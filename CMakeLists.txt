@@ -43,6 +43,9 @@ add_library(NemCore STATIC
   src/NemCore/TerminalEmulator.cpp
   src/NemCore/TerminalKeys.cpp
   src/NemCore/ConPtyProcess.cpp
+  # 端末のバッファ（AD-4・terminal.md）: エミュレータ + ConPTY を Buffer につなぐ・端末コマンド 10 件
+  src/NemCore/TerminalSession.cpp
+  src/NemCore/TerminalCommands.cpp
   # 機能群（features.md）: 子プロセス（W-11）・shell-command・compile・grep（W-5）・Dired（W-19）・customize・help
   src/NemCore/ProcessRunner.cpp
   src/NemCore/ShellCommand.cpp
@@ -161,6 +164,8 @@ add_executable(nem-selftest
   src/nem-selftest/RemoteTests.cpp
   ${NEM_SELFTEST_SCRIPT_SOURCES}
   src/nem-selftest/TerminalTests.cpp
+  # 端末のバッファ（TerminalSession・TerminalBuffer・TerminalHost・端末コマンド。窓なし・ConPTY なし）
+  src/nem-selftest/TerminalSessionTests.cpp
   src/nem-selftest/RenderTests.cpp
   src/nem-selftest/FeaturesTests.cpp
   src/nem-selftest/HighlightTests.cpp

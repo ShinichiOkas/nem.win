@@ -33,6 +33,8 @@ namespace nemtest { void runCoreTests(void (*check)(bool, const wchar_t*)); }
 namespace nemtest { void runSearchMacroTests(void (*check)(bool, const wchar_t*)); }
 // AssistTests.cpp（NemAssist: LLM の要求の形・SSE・ツールの往復・資格情報・*AI* の書式・ai の開始検査。実 API は呼ばない）
 namespace nemtest { void runAssistTests(void (*check)(bool, const wchar_t*)); }
+// TerminalSessionTests.cpp（端末のバッファ: TerminalSession・TerminalBuffer・TerminalHost・端末コマンド。窓なし・ConPTY なし。terminal.md）
+namespace nemtest { void runTerminalSessionTests(void (*check)(bool, const wchar_t*)); }
 
 namespace {
 
@@ -127,6 +129,9 @@ int wmain() {
 
     // 18. LLM の仕組み（AssistTests.cpp）: 要求の形・SSE・ツールの往復・資格情報（app.nem.win.test/ に書いて消す）・*AI* の書式・ai の開始検査（ai.md）
     nemtest::runAssistTests(check);
+
+    // 19. 端末のバッファ（TerminalSessionTests.cpp）: 出力 → Buffer の行・キーの振り分け（W-8・W-22）・bracketed paste・リサイズ・終了行の文言（terminal.md）
+    nemtest::runTerminalSessionTests(check);
 
     std::wprintf(L"%d/%d passed\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;
