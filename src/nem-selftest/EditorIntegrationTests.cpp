@@ -204,6 +204,68 @@ void testSetOption(void (*check)(bool, const wchar_t*)) {
     check(threw2, L"set-option without askString -> cannot collect interactively");
 }
 
+// ---- describe-option・customize-group・customize-option の引数無しの対話（nem.mac の readString の問い） ----
+void testOptionPrompts(void (*check)(bool, const wchar_t*)) {
+    nem::Editor ed;
+    std::vector<std::wstring> prompts, histories;
+    std::wstring answer;
+    ed.askString = [&](const std::wstring& prompt, const std::wstring& history, std::function<void(const std::wstring&)> done) {
+        prompts.push_back(prompt);
+        histories.push_back(history);
+        done(answer);
+    };
+    std::wstring helpName, helpText;
+    ed.host.showSpecialBuffer = [&](const std::wstring& name, const std::wstring& text, const std::wstring&) { helpName = name; helpText = text; };
+
+    // describe-option: 問い「Describe option: 」→ 名前を受けて *Help* に出す
+    answer = L"tab-width";
+    ed.registry.run(L"describe-option");
+    check(prompts.size() == 1 && prompts[0] == L"Describe option: " && histories[0] == L"option", L"describe-option: asks 'Describe option: ' (history option)");
+    check(helpName == L"*Help*" && helpText.find(L"tab-width") == 0, L"describe-option: answer shown in *Help*");
+
+    // 引数ありの呼び出し（call）は問わない
+    prompts.clear(); helpName.clear();
+    Value a = Value::obj(); a.set(L"name", Value::string(L"tab-width"));
+    ed.registry.call(L"describe-option", a);
+    check(prompts.empty() && helpName == L"*Help*", L"describe-option with name argument: no prompt");
+
+    // 無い名前は 設定項目がありません（問いの後の誤り）
+    answer = L"no-such-option";
+    bool threw = false;
+    try { ed.registry.run(L"describe-option"); } catch (const nem::NemError& e) { threw = e.message == L"設定項目がありません: no-such-option"; }
+    check(threw, L"describe-option: unknown name -> 設定項目がありません: <name>");
+
+    // customize-group: 問い「Customize group: 」
+    prompts.clear(); histories.clear();
+    answer = L"faces";
+    ed.registry.run(L"customize-group");
+    check(prompts.size() == 1 && prompts[0] == L"Customize group: ", L"customize-group: asks 'Customize group: '");
+
+    // customize-option: 問い「Customize option: 」（履歴 option）
+    prompts.clear(); histories.clear();
+    answer = L"tab-width";
+    ed.registry.run(L"customize-option");
+    check(prompts.size() == 1 && prompts[0] == L"Customize option: " && histories[0] == L"option", L"customize-option: asks 'Customize option: ' (history option)");
+    answer = L"no-such-option";
+    bool threw2 = false;
+    try { ed.registry.run(L"customize-option"); } catch (const nem::NemError& e) { threw2 = e.message == L"設定項目がありません: no-such-option"; }
+    check(threw2, L"customize-option: unknown name -> 設定項目がありません: <name>");
+
+    // 引数ありなら問わない
+    prompts.clear();
+    Value g = Value::obj(); g.set(L"group", Value::string(L"faces"));
+    ed.registry.call(L"customize-group", g);
+    Value o = Value::obj(); o.set(L"name", Value::string(L"tab-width"));
+    ed.registry.call(L"customize-option", o);
+    check(prompts.empty(), L"customize-group/customize-option with arguments: no prompt");
+
+    // 口が無ければ「対話では集められません」
+    nem::Editor ed2;
+    bool threw3 = false;
+    try { ed2.registry.run(L"describe-option"); } catch (const nem::NemError& e) { threw3 = e.message.find(L"対話では集められません") != std::wstring::npos; }
+    check(threw3, L"describe-option without askString -> cannot collect interactively");
+}
+
 // ---- 機能群の宣言と registry.json の突き合わせ（名前・引数の名前と型） ----
 void testRegistryMatch(void (*check)(bool, const wchar_t*)) {
     const wchar_t* names[] = {
@@ -284,6 +346,7 @@ void runEditorIntegrationTests(void (*check)(bool, const wchar_t*)) {
         test08(check);
         test15(check);
         testSetOption(check);
+        testOptionPrompts(check);
         testRegistryMatch(check);
         testKeyboardQuit(check);
     } catch (const nem::NemError& e) {
