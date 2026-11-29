@@ -84,6 +84,12 @@ Bindings::Bindings(Editor& editor, ScriptHost& host) : editor_(editor), host_(ho
     host_.invokeDelegate = [this](const std::wstring& kind, const std::wstring& a, const std::wstring& b)
         -> std::optional<std::wstring> { return invoke(kind, a, b); };
     editor_.highlighter.setSyntaxResolver([this](const std::wstring& mode) { return syntaxFor(mode); });
+    // indent/electric/preview を中核の口へ（ModeRegistry の解決子。TAB・RET・electric・preview-buffer のときだけ呼ばれる。AD-5）
+    editor_.modes.setIndentResolver([this](const std::wstring& mode, long long line) { return indentColumn(mode, line); });
+    editor_.modes.setElectricResolver([this](const std::wstring& mode) { return electricChars(mode); });
+    editor_.modes.setPreviewResolver([this](const std::wstring& mode, const std::wstring& text, const std::wstring& dir) {
+        return preview(mode, text, dir);
+    });
     registerEvalExpression();
     registerLoadFile();
 }
@@ -91,6 +97,9 @@ Bindings::Bindings(Editor& editor, ScriptHost& host) : editor_(editor), host_(ho
 Bindings::~Bindings() {
     host_.invokeDelegate = nullptr;
     editor_.highlighter.setSyntaxResolver(nullptr);
+    editor_.modes.setIndentResolver(nullptr);
+    editor_.modes.setElectricResolver(nullptr);
+    editor_.modes.setPreviewResolver(nullptr);
 }
 
 std::wstring Bindings::invoke(const std::wstring& kind, const std::wstring& a, const std::wstring& b) {
