@@ -2,6 +2,7 @@
 #include "NemCore/Editor.h"
 #include "NemCore/KeyName.h"
 #include "NemCore/SearchMacroCommands.h"
+#include "NemCore/TerminalSession.h"
 
 #include <windows.h>
 
@@ -45,11 +46,13 @@ Editor::Editor() : modes(options, hooks, keymaps), highlighter(faces) {
     installRegistries();
     installEditorHost();
     installExtras();
+    installTerminalHost(); // 登録簿が揃った後に 1 回
     attachBuffer(*raw);
 }
 
 Editor::~Editor() {
     stopRemote();
+    terminalHost_.reset(); // 端末の子を Buffer より先に終わらせる（メンバの破棄順に頼らない）
 }
 
 void Editor::installHooks() {
@@ -265,6 +268,22 @@ void Editor::installExtras() {
     startupWarnings = extras->loadState();
 }
 
+void Editor::installTerminalHost() {
+    // 端末のバッファの集合。窓は「選んでいる窓が先頭」（Frames::allWindows はフレーム順なので並べ替える）。
+    // wake／redraw／defaultColors・pumpAll・modeLineName・styleAt は NemWin が差し込む（terminalHost() を公開するだけ）。
+    TerminalHostHooks th;
+    th.windows = [this]() -> std::vector<Window*> {
+        std::vector<Window*> ws = frames_->allWindows();
+        Window* sel = &frames_->selectedWindow();
+        auto it = std::find(ws.begin(), ws.end(), sel);
+        if (it != ws.end() && it != ws.begin()) std::rotate(ws.begin(), it, it + 1);
+        return ws;
+    };
+    terminalHost_ = std::make_unique<TerminalHost>(*this, std::move(th));
+    // 端末コマンド（terminal・shell・terminal-*）と host.startTerminal（shell-command … &）を結ぶ。登録簿が揃った後に 1 回。
+    registerTerminalCommands(*this, *terminalHost_);
+}
+
 void Editor::attachBuffer(Buffer& b) {
     b.onChanged = [this](const Buffer& buf, long long pos) { highlighter.noteChange(buf, pos); };
     modes.setBufferName(&b, b.name());
@@ -348,6 +367,8 @@ void Editor::killBuffer(const std::wstring& name) {
     if (it == buffers_.end()) throw NemError(L"No such buffer: " + name);
     Buffer* raw = it->get();
     syncPointToWindow();
+    // 端末のバッファなら、消す前に子を終わらせる（terminal.md §2.8。TerminalHost に hook が無いので呼ぶ側が先に呼ぶ）。
+    if (terminalHost_) terminalHost_->bufferKilled(*raw);
     // 代わりのバッファ（出していなかった最近のもの）。無ければ *scratch* を作る（§2.5）。
     Buffer* fallback = otherBufferFor(raw);
     if (!fallback) {
@@ -487,6 +508,8 @@ std::optional<long long> metaDigit(const std::wstring& keyName) {
 void Editor::feedKey(const std::wstring& rawKey) {
     const std::wstring k = key::normalize(rawKey);
 
+    // 順は「端末 → 検索の対話 → 通常」。char モードの端末のバッファなら打鍵は端末へ（キー列の途中では渡さない）。
+    if (terminalHost_ && !dispatcher.pending() && terminalHost_->handleKey(k)) return;
     // isearch・query-replace の対話中のキーは、キーの処理より先に渡す（消費されたらここで終わり）。
     if (extras && extras->interacting() && extras->handleKey(k)) return;
 
@@ -542,6 +565,8 @@ void Editor::feedKeys(const std::wstring& sequence) {
 
 void Editor::insertText(const std::wstring& text) {
     if (text.empty()) return;
+    // 順は「端末 → 検索の対話 → 通常」。char モードの端末のバッファなら確定文字列は端末へ（terminal-send-string）。
+    if (terminalHost_ && !dispatcher.pending() && terminalHost_->handleText(text)) return;
     // 対話中（isearch・query-replace）の文字は対話へ先に渡す。
     if (extras && extras->interacting() && extras->handleText(text)) return;
     // 前置きの途中の 1 文字はキーとして扱う（conformance.md の 4）。

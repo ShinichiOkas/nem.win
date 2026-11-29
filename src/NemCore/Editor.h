@@ -34,6 +34,7 @@
 namespace nem {
 
 class SearchMacroExtras; // SearchMacroCommands.h（Editor.h を含むので前方宣言。Editor.cpp で束ねる）
+class TerminalHost;      // TerminalSession.h（同じく前方宣言。端末のバッファの集合。Editor.cpp で束ねる）
 
 // 前置引数（concepts.md §12）。C-u = 4、C-u C-u = 16、数字、`-`。
 struct PrefixArgument {
@@ -141,13 +142,16 @@ public:
     std::unique_ptr<HelpEngine> help;
     // 検索・置換・マクロ・レジスタ・ミニバッファ履歴（SearchMacroCommands.cpp）。起動時に loadState を呼ぶ。
     std::unique_ptr<SearchMacroExtras> extras;
+    // 端末のバッファの集合（TerminalSession.cpp・TerminalCommands.cpp）。hooks.wake／redraw／defaultColors・pumpAll・modeLineName・styleAt は NemWin が差し込む。
+    std::unique_ptr<TerminalHost> terminalHost_;
+    TerminalHost& terminalHost() { return *terminalHost_; }
     // 起動時に読めなかったもの（macros.json・history.json）の文言（起動のまとめ用）。
     std::vector<std::wstring> startupWarnings;
 
     // ---- キーの処理（keys.md §4.3 ＋ 前置引数 §12） ----
     //   1 打ずつ feedKey に渡す。割り当てのコマンドは run（対話）で実行し、誤り（NemError）はエコー領域に出して
     //   投げない（利用者の操作と同じ）。C-u・M-数字・M-- と、前置引数の途中の修飾なしの数字・`-` はここで前置引数に畳む。
-    //   isearch・query-replace の対話中は先に extras->handleKey へ渡す。
+    //   順は「端末（char モードのバッファ: terminalHost_->handleKey）→ 検索の対話（extras->handleKey）→ 通常」。
     KeyDispatcher dispatcher;
     void feedKey(const std::wstring& keyName);
     void feedKeys(const std::wstring& sequence); // "C-u 3 x" を空白で割って順に
@@ -188,6 +192,7 @@ private:
     void installRegistries();
     void installEditorHost();
     void installExtras();
+    void installTerminalHost();  // TerminalHost を作り、登録簿が揃った後に registerTerminalCommands を 1 回呼ぶ
     void attachBuffer(Buffer& b);   // 変更の通知（色付け）・モードの状態を結び付ける
 
     std::vector<std::unique_ptr<Buffer>> buffers_; // 最近使った順（先頭がいま）
