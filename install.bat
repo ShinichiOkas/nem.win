@@ -3,7 +3,10 @@ REM nem.win install: submodule -> toolchain check -> build.ps1
 REM Run after clone and after every git pull. ASCII / CRLF.
 setlocal
 cd /d "%~dp0"
-set N=4
+set N=5
+REM WebView2 SDK (NuGet Microsoft.Web.WebView2). Pinned version; bump here when needed.
+set WV2_VER=1.0.4370.26
+set WV2_DIR=external\webview2-sdk
 
 echo [1/%N%] cleaning leftovers (*.deleteme, ~*)
 del /q /s "*.deleteme" >nul 2>&1
@@ -14,7 +17,25 @@ git submodule update --init --recursive
 if errorlevel 1 goto :fail_submodule
 if not exist "external\nem.mac\docs\spec\README.md" goto :fail_submodule_empty
 
-echo [3/%N%] checking MSVC (cl.exe) and cmake
+echo [3/%N%] WebView2 SDK %WV2_VER% (NuGet Microsoft.Web.WebView2 into %WV2_DIR%)
+REM Windows SDK does not ship WebView2.h; fetch the .nupkg (zip) from nuget.org and expand it.
+REM Only the header and the static loader are used (W-2). No DLL is distributed.
+if exist "%WV2_DIR%\build\native\include\WebView2.h" if exist "%WV2_DIR%\build\native\x64\WebView2LoaderStatic.lib" goto :have_wv2
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$ErrorActionPreference='Stop';" ^
+  "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;" ^
+  "$v='%WV2_VER%'; $dir='%WV2_DIR%';" ^
+  "$zip=Join-Path $env:TEMP ('microsoft.web.webview2.'+$v+'.zip');" ^
+  "Invoke-WebRequest -Uri ('https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/'+$v+'/microsoft.web.webview2.'+$v+'.nupkg') -OutFile $zip -UseBasicParsing;" ^
+  "if (Test-Path $dir) { Remove-Item -Recurse -Force $dir };" ^
+  "Expand-Archive -Path $zip -DestinationPath $dir -Force;" ^
+  "Remove-Item $zip -Force"
+if errorlevel 1 goto :fail_wv2
+if not exist "%WV2_DIR%\build\native\include\WebView2.h" goto :fail_wv2
+if not exist "%WV2_DIR%\build\native\x64\WebView2LoaderStatic.lib" goto :fail_wv2
+:have_wv2
+
+echo [4/%N%] checking MSVC (cl.exe) and cmake
 where cl.exe >nul 2>&1
 if not errorlevel 1 goto :have_cl
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -34,7 +55,7 @@ if errorlevel 1 goto :fail_no_cmake
 :have_cmake
 cmake --version | findstr /i version
 
-echo [4/%N%] build.ps1 (CMake configure + build + install nem.exe)
+echo [5/%N%] build.ps1 (CMake configure + build + install nem.exe)
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1"
 if errorlevel 1 goto :fail_build
 echo OK: nem.win is built and nem.exe is installed.
@@ -49,6 +70,10 @@ exit /b 1
 :fail_no_vs
 echo FAIL: MSVC (cl.exe) not found. Install Visual Studio 2022 Build Tools with the C++ workload:
 echo   winget install Microsoft.VisualStudio.2022.BuildTools --override "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+exit /b 1
+:fail_wv2
+echo FAIL: WebView2 SDK %WV2_VER% could not be fetched or is incomplete under %WV2_DIR%
+echo   (needs network to api.nuget.org; expected build\native\include\WebView2.h and build\native\x64\WebView2LoaderStatic.lib)
 exit /b 1
 :fail_no_cmake
 echo FAIL: cmake not found. Install: winget install Kitware.CMake  (or add the CMake component to Build Tools)
