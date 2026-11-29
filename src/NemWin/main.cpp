@@ -8,6 +8,7 @@
 #include "NemCore/Buffer.h"
 #include "NemCore/Command.h"
 #include "NemCore/Editor.h"
+#include "NemCore/TerminalSession.h"
 #include "NemScript/Bindings.h"
 #include "NemScript/Loader.h"
 #include "NemScript/ScriptHost.h"
@@ -110,8 +111,11 @@ nem::win::FrameModel BuildFrameModel(App& app) {
         v.point = static_cast<size_t>(w->point());
         v.topLine = static_cast<size_t>(w->startLine());
         v.selected = (w == selected);
-        // 未配線: modeline（端末のバッファは modeLineName(buf)・統合点 7）・lineStyles（Highlighter の StyleTable → StyleRun）。
-        //   空のままなら Renderer が `-UUU:----F1  名前` の形を作り、既定の見た目で描く。
+        // 統合点 7: 端末のバッファはモードラインに Term:char／Term:copy／Term:exited を出す（端末でなければ空のまま）。
+        std::wstring term = app.editor.terminalHost().modeLineName(w->buffer());
+        if (!term.empty()) v.modeline = L"-UUU:----F1  " + w->buffer().name() + L"   (" + term + L")";
+        // 未配線: lineStyles（Highlighter の StyleTable → StyleRun・端末の TerminalBuffer::styleAt(line, utf16Col) → 色）。
+        //   空のままなら Renderer が既定の見た目で描く。
         m.windows.push_back(std::move(v));
     }
     m.root = ToLayoutNode(frame.layout(), order);
@@ -458,6 +462,26 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     app.editor.minibufferText = [&app]() { return app.minibufferInput; };
     app.editor.setMinibufferText = [&app, hwnd](const std::wstring& s) { app.minibufferInput = s; InvalidateRect(hwnd, nullptr, FALSE); };
     app.editor.flash = [&app, hwnd](const std::wstring& s) { app.minibufferFlash = s; InvalidateRect(hwnd, nullptr, FALSE); };
+
+    // 統合点 7: 端末のバッファ（TerminalHost）。wake は読み取りスレッドから来る → PostMessage → UI で pumpAll → 再描画。
+    {
+        auto& th = app.editor.terminalHost();
+        th.hooks.windows = [&app]() { return app.editor.frames().allWindows(); };
+        th.hooks.redraw = [hwnd]() { InvalidateRect(hwnd, nullptr, FALSE); };
+        th.hooks.wake = [hwnd]() {
+            PostToMain(hwnd, []() {
+                if (!g_app) return;
+                if (g_app->editor.terminalHost().pumpAll()) InvalidateRect(g_app->hwnd, nullptr, FALSE);
+            });
+        };
+        th.hooks.defaultColors = [&app]() -> std::pair<uint32_t, uint32_t> {
+            auto toRgb = [](const nem::win::Rgba& c) -> uint32_t {
+                auto ch = [](float v) -> uint32_t { int i = static_cast<int>(v * 255.0f + 0.5f); return static_cast<uint32_t>(i < 0 ? 0 : (i > 255 ? 255 : i)); };
+                return (ch(c.r) << 16) | (ch(c.g) << 8) | ch(c.b);
+            };
+            return { toRgb(app.theme.foreground()), toRgb(app.theme.background()) };
+        };
+    }
 
     // 統合点 6: OS のクリップボード（CF_UNICODETEXT・LF⇄CRLF・W-20）。kill → 書く、yank の前 → 読む。
     app.clipboard.init(hwnd);
