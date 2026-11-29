@@ -8,7 +8,7 @@
 #include <string>
 
 // RemoteTests.cpp（外部操作の口と nem-mcp の検査）
-void runRemoteTests(void (*check)(bool, const wchar_t*));
+namespace nemtest { void runRemoteTests(void (*check)(bool, const wchar_t*)); }
 // TerminalTests.cpp（端末エミュレータ・キー表・ConPTY の検査）
 namespace nemtest { void runTerminalTests(void (*check)(bool, const wchar_t*)); }
 // ScriptTests.cpp（ScriptHost: 非表示の WebView2・nem.*・W-2）
@@ -86,7 +86,7 @@ int wmain() {
     check(b.text() == L"abcあ" && b.length() == 4, L"Buffer setText/append/length");
 
     // 7. 外部操作の口と nem-mcp（RemoteTests.cpp）
-    runRemoteTests(check);
+    nemtest::runRemoteTests(check);
 
     // 8. 端末（TerminalTests.cpp）
     nemtest::runTerminalTests(check);

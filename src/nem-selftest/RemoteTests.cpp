@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <string>
 
+namespace nemtest {
+
 namespace {
 
 using nem::Value;
@@ -44,6 +46,8 @@ std::wstring tempSocketPath() {
 }
 
 } // namespace
+
+} // namespace nemtest
 
 void runRemoteTests(CheckFn check) {
     using namespace nem;
