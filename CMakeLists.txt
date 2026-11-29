@@ -29,11 +29,15 @@ add_library(NemCore STATIC
   src/NemCore/StyleTable.cpp
   src/NemCore/Faces.cpp
   src/NemCore/RemoteServer.cpp
+  src/NemCore/TerminalEmulator.cpp
+  src/NemCore/TerminalKeys.cpp
+  src/NemCore/ConPtyProcess.cpp
 )
 target_include_directories(NemCore PUBLIC src)
 # FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName、Persist の ACL（SDDL の変換）
 # RemoteServer の AF_UNIX ソケット（Winsock2: ws2_32）とソケットファイルの ACL（advapi32）
-target_link_libraries(NemCore PUBLIC ole32 shell32 advapi32 ws2_32)
+# TerminalEmulator の文字種（OS の ICU・icu.dll・W-13: icu.lib）
+target_link_libraries(NemCore PUBLIC ole32 shell32 advapi32 ws2_32 icu)
 
 # ---- WebView2 SDK（W-2: JS エンジンは Windows 標準の WebView2 ランタイム。同梱・自前のエンジンは置かない） ----
 # ヘッダ WebView2.h と静的 loader WebView2LoaderStatic.lib は Microsoft が NuGet で配る（Microsoft.Web.WebView2）。
@@ -73,6 +77,8 @@ target_link_libraries(nem-mcp PRIVATE NemCore)
 add_executable(nem-selftest
   src/nem-selftest/main.cpp
   src/nem-selftest/RemoteTests.cpp
+  src/nem-selftest/ScriptTests.cpp
+  src/nem-selftest/TerminalTests.cpp
   src/nem-mcp/McpBridge.cpp
 )
 target_link_libraries(nem-selftest PRIVATE NemCore NemScript)
