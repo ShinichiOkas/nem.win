@@ -149,7 +149,7 @@ Value HelpEngine::describeOption(const std::wstring& name) {
     if (customize_) for (const auto& o : customize_->options()) if (o.name == name) d = &o;
     if (!d) throw NemError(L"設定項目がありません: " + name);
     Value cur = customize_->optionValue(name);
-    std::wstring t = name + L"  (" + d->type + L"・" + (d->bufferLocal ? L"バッファごと" : L"全体") + L"・" + d->group + L")\n\n";
+    std::wstring t = name + L"  (" + d->type + L"・" + (d->scope == OptionScope::Buffer ? L"バッファごと" : L"全体") + L"・" + d->group + L")\n\n";
     t += L"値: " + customizeValueText(cur) + L"\n";
     t += L"既定値: " + customizeValueText(d->def) + L"\n\n";
     t += d->doc + L"\n\n";
