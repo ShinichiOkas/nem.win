@@ -13,6 +13,8 @@ void runRemoteTests(void (*check)(bool, const wchar_t*));
 namespace nemtest { void runTerminalTests(void (*check)(bool, const wchar_t*)); }
 // ScriptTests.cpp（ScriptHost: 非表示の WebView2・nem.*・W-2）
 namespace nemtest { void runScriptTests(void (*check)(bool, const wchar_t*)); }
+// RenderTests.cpp（NemWin: 格子・窓の配置・顔・Theme の色表・クリップボードの行末。窓無しの計算だけ）
+namespace nemtest { void runRenderTests(void (*check)(bool, const wchar_t*)); }
 
 namespace {
 
@@ -77,6 +79,9 @@ int wmain() {
 
     // 9. JS（ScriptTests.cpp）: WebView2 ランタイムが無ければ失敗（skip にしない・W-2）
     nemtest::runScriptTests(check);
+
+    // 10. 描画周り（RenderTests.cpp）: 格子・配置・顔・Theme の色表・クリップボードの行末
+    nemtest::runRenderTests(check);
 
     std::wprintf(L"%d/%d passed\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;
