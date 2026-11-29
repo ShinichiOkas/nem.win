@@ -66,6 +66,18 @@ public:
     };
     std::function<std::optional<PresetForAssist>(const std::wstring&)> presetFinder();
     std::function<std::vector<std::wstring>()> presetNames();
+    // Assistant::presets への橋（NemScript は NemAssist をリンクしないので型はテンプレートで受ける。{name, doc, tools, system} の集成体なら何でも）。
+    //   main.cpp の 2 行: assistant.presets.find = bindings.presetFinderAs<nem::assist::AIPreset>();
+    //                     assistant.presets.names = bindings.presetNames();
+    template <class AssistPreset>
+    std::function<std::optional<AssistPreset>(const std::wstring&)> presetFinderAs() {
+        auto f = presetFinder();
+        return [f](const std::wstring& name) -> std::optional<AssistPreset> {
+            auto p = f(name);
+            if (!p) return std::nullopt;
+            return AssistPreset{p->name, p->doc, p->tools, p->system};
+        };
+    }
 
     // ---- JS が宣言したモードの付属（コアの ModeRegistry に置き場が無い物。中核に要る API） ----
     // 色付けの規則（子 → 親の順で最初の物。無ければ nullptr）。highlighter.setSyntaxResolver に入れてある。
