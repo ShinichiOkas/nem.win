@@ -7,7 +7,7 @@
 
 | 番号 | 問い | 採る案 | 状態 | 根拠・測定の予定 |
 |---|---|---|---|---|
-| W-1 | 実装言語と UI の土台 | **C++20 ＋ Win32 ＋ DirectWrite/Direct2D。CMake ＋ MSVC（Visual Studio Build Tools だけ。IDE 不要）。x64 のみ（32 ビットは作らない）。コンパイラは MSVC のみ（clang・mingw などの代替経路は置かない）。外部依存は QuickJS-ng だけ（W-2）。過去の遺物（32 ビット・mingw・IMM32・レガシーのフォントや API）は持たない** | 確定 | 2026-11-30 師匠「基本的に賛成」。2026-11-30 師匠「32ビットも完全に捨てろよ、64ビットしかありえないからな」「過去のしがらみは完全に捨てろ」「そういう過去の遺物みたいなくそライブラリに依存させるとかありえない、Windows Native のモダンな実装と言ってるだろうが」（AI が独断で足した clang/llvm-mingw の代替経路 a7267be は 5ec46cc で revert。その測定値も破棄）。理由: 軽量・依存なし・QuickJS-ng（C）の埋め込みが素直・Win32 API（ConPTY・CredWrite・TSF・IFileOperation）を直接叩ける。測定: MSVC x64 での exe の大きさ・ビルド時間は**未測定**（この PC に Build Tools が無い。入ったら install.bat を通して測る） |
+| W-1 | 実装言語と UI の土台 | **C++20 ＋ Win32 ＋ DirectWrite/Direct2D。CMake ＋ MSVC（Visual Studio Build Tools だけ。IDE 不要）。x64 のみ（32 ビットは作らない）。コンパイラは MSVC のみ（clang・mingw などの代替経路は置かない）。外部依存はゼロ（W-2）。過去の遺物（32 ビット・mingw・IMM32・レガシーのフォントや API）は持たない** | 確定 | 2026-11-30 師匠「基本的に賛成」。2026-11-30 師匠「32ビットも完全に捨てろよ、64ビットしかありえないからな」「過去のしがらみは完全に捨てろ」「そういう過去の遺物みたいなくそライブラリに依存させるとかありえない、Windows Native のモダンな実装と言ってるだろうが」（AI が独断で足した clang/llvm-mingw の代替経路 a7267be は 5ec46cc で revert。その測定値も破棄）。理由: 軽量・依存なし・Win32 API（ConPTY・CredWrite・TSF・IFileOperation）を直接叩ける。測定: MSVC x64 での exe の大きさ・ビルド時間は**未測定**（この PC に Build Tools が無い。入ったら install.bat を通して測る） |
 | W-2 | 拡張言語・JS エンジン | **JavaScript（標準の完全な JS。サブセット・JS 風の自前言語は作らない）。エンジンは Windows 標準の WebView2 ランタイム（Edge の V8。Windows 11 に同梱され OS 側で更新され続ける）。同梱・自前の JS エンジン（QuickJS-ng を含む）は置かない。外部依存はゼロ** | 確定 | 2026-11-30 師匠「JSで行きましょう」→「なるほどWebView2に決定しよう。いろいろ検討する時間が無駄でバカバカしい、もう決定で進め」。JS を採る理由は言語の好みではなく、mac で OS 標準のエンジン（JavaScriptCore）があり**メンテフリーで常に最新の実装が得られる**から（師匠「スクラッチで作ったらメンテが必要になって無駄なコストが発生する」）。Windows でこの理由を満たすのは WebView2 だけ。QuickJS-ng（同梱・版を自分で追う）と自前実装（サブセット＝仕様の矮小化）は却下。測る: ホスト〈nem〉⇄ V8 の往復の遅さ（TAB の字下げ・フックが 1 コマ 16 ms に収まるか）、WebView2 の起動時間、ランタイム不在時の案内（Evergreen ブートストラップ）。結果は決定を覆さず、作り方（呼び出しの束ね方・非表示の WebView2 の持ち方）に反映する |
 | W-3 | LLM の設定の置き場 | `~/.nem/llm.json`（レジストリは使わない。秘密は入れない） | 仮 | nem.mac が UserDefaults のままでも nem.win は llm.json で始める。持ち運びの実機で確かめる |
 | W-4 | 外部操作の口の通り道 | AF_UNIX `%USERPROFILE%\.nem\nem.sock` を既定、名前付きパイプは代わり | 仮 | 測る: Windows 10 1803+ の AF_UNIX の可用性、権限（0600 相当を ACL でどう作るか）、nem-mcp からの見つけ方。ダメなら名前付きパイプ `\\.\pipe\nem-<sid>` に切り替える |
@@ -58,3 +58,4 @@
 |---|---|
 | 2026-11-30 | 初版。W-1・W-2 を師匠の決定で確定、W-3〜W-23 を仮採用 |
 | 2026-11-30 | W-1 に最初の測定値（exe 858 KB・clang）、W-24〜W-27 を仮で追加 |
+| 2026-11-30 | W-1 の文から QuickJS-ng の残存を削除（W-2 に揃える）。os-integration.md の関連付けの登録時期を W-24 に揃える |

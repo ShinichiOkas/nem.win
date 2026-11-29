@@ -18,7 +18,7 @@
 | 連携 | 内容 | Windows の仕組み | nem.mac の対応物 | 状態 | W-* | 層 |
 |---|---|---|---|---|---|---|
 | エクスプローラーの「プログラムから開く」 | 右クリック > プログラムから開く に nem が出る | `HKCU\Software\Classes\Applications\nem.exe\shell\open\command`（`"%1"`）と `OpenWithList`／`SupportedTypes` | Finder の「このアプリで開く」（CFBundleDocumentTypes） | 未着手 | W-23 | コア |
-| 既定のアプリ・ファイルの関連付け | 拡張子を nem に関連付けて、ダブルクリックで開く | `HKCU\Software\Classes\.ext` と ProgID（`nem.File` など）。登録はインストール時（`install.bat`／`build.ps1`）か初回起動。ユーザーの既定の選択は `UserChoice` が OS 保護でスクリプトから書けないため、設定アプリ（ms-settings:defaultapps）を開いて利用者が選ぶ | Finder のダブルクリック・CFBundleDocumentTypes | 未着手 | W-23 | コア |
+| 既定のアプリ・ファイルの関連付け | 拡張子を nem に関連付けて、ダブルクリックで開く | `HKCU\Software\Classes\.ext` と ProgID（`nem.File` など）。登録は初回起動時（`HKCU`。`install.bat` では触らない。W-24）。ユーザーの既定の選択は `UserChoice` が OS 保護でスクリプトから書けないため、設定アプリ（ms-settings:defaultapps）を開いて利用者が選ぶ | Finder のダブルクリック・CFBundleDocumentTypes | 未着手 | W-23 | コア |
 | 「nem で開く」の右クリック項目 | 任意のファイル・フォルダーの右クリックに直接出す | `HKCU\Software\Classes\*\shell\nem`（クラシックメニュー。Windows 11 では「その他のオプション」の中）。Windows 11 の新しいメニューに直接出すのは IExplorerCommand＋パッケージ ID が要る（要確認） | Finder のサービス | 未着手 | W-23 | クラシックはコア／新メニューはプラグイン |
 | URL スキーム `nemac:` | `nemac://open?path=…&line=…&column=…` で起動・既存の nem へ渡す | `HKCU\Software\Classes\nemac`（`URL Protocol`・`shell\open\command`）。引数は起動の口（W-23）へ流す | CFBundleURLTypes の `nemac://`（いまは open だけ） | 未着手 | W-6・W-23 | コア（プラグインの土台でもある） |
 | コマンドライン起動と単一インスタンス | `nem.exe [+行] ファイル…`。起動中の nem があればそこへ `find-file` を送り、無ければ自分が立ち上がる | 名前付き mutex で起動中を見つける。渡す道は外部操作の口（AF_UNIX `%USERPROFILE%\.nem\nem.sock`。ダメなら名前付きパイプ）、口が無ければ `WM_COPYDATA`。`+行` は files-state.md §4.2 に従う | ランチャー `~/.local/bin/nem`（zsh）と URL 経由 | 未着手 | W-4・W-23 | コア |
