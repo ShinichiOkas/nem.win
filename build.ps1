@@ -25,6 +25,14 @@ if ([string]::IsNullOrEmpty($InstallDir)) {
 
 $buildDir = Join-Path $PSScriptRoot "build"
 
+# WebView2 SDK（W-2）。install.bat の [3/5] が external/webview2-sdk に取る。無ければ失敗（ここでは取らない: 取るのは install.bat の責務）
+$wv2 = Join-Path $PSScriptRoot "external\webview2-sdk"
+if (-not (Test-Path -LiteralPath (Join-Path $wv2 "build\native\include\WebView2.h")) -or
+    -not (Test-Path -LiteralPath (Join-Path $wv2 "build\native\x64\WebView2LoaderStatic.lib"))) {
+    Write-Host "[build] FAIL: WebView2 SDK not found under $wv2 (run install.bat)"
+    exit 1
+}
+
 Step "configure (CMake, $Config, x64) -> $buildDir"
 # Visual Studio のジェネレータが見つかればそれ、無ければ既定（VsDevCmd 下なら NMake/Ninja）
 $gen = @()
