@@ -19,6 +19,9 @@ add_library(NemCore STATIC
   src/NemCore/Value.cpp
   src/NemCore/Command.cpp
   src/NemCore/Buffer.cpp
+  # 中核（concepts.md・commands.md）: エディタの状態（バッファの集合・kill ring・前置引数・キーの処理）と台本 01〜06 の本実装
+  src/NemCore/Editor.cpp
+  src/NemCore/Builtins.cpp
   src/NemCore/SurvivalCommands.cpp
   src/NemCore/Coding.cpp
   src/NemCore/FileIO.cpp
@@ -102,6 +105,12 @@ add_executable(nem-mcp
   src/nem-mcp/McpBridge.cpp
 )
 target_link_libraries(nem-mcp PRIVATE NemCore)
+
+# ---- nem-spec: コンソール exe。registry.json（nem-registry/1）の出力と共通仕様の台本（conformance）の実行器（CLAUDE.md「正はどこか」） ----
+add_executable(nem-spec
+  src/nem-spec/main.cpp
+)
+target_link_libraries(nem-spec PRIVATE NemCore)
 
 # ---- nem-selftest: コンソール exe。NemCore を叩く最小の検査 ----
 add_executable(nem-selftest
