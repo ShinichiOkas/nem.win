@@ -25,6 +25,7 @@ add_library(NemCore STATIC
   src/NemCore/Persist.cpp
   src/NemCore/PartialEdit.cpp
   src/NemCore/Window.cpp
+  src/NemCore/Frames.cpp
   src/NemCore/KeyName.cpp
   src/NemCore/Keymap.cpp
   src/NemCore/Options.cpp
