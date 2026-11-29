@@ -57,8 +57,7 @@ public:
     Value describeCommand(const std::wstring& name, bool interactive);
     // describe-key。keySequence は読み終えたキー列、command はそのキーが引けたコマンド（無ければ nullopt）。
     Value describeKey(const std::wstring& keySequence, const std::optional<std::wstring>& command, bool briefly);
-    // describe-option。無い名前は誤り「設定項目がありません: <名前>」。
-    Value describeOption(const std::wstring& name);
+    // describe-option の本文は OptionRegistry::describeOption（Options.cpp）が正。登録は FeatureCommands.cpp（*Help* に出す）。
     // list-commands: 実装済みのコマンドの名前（名前順）を *Help* に並べ、配列で返す。
     Value listCommands();
     // apropos-command: 実装済みのうち名前か説明に合うものを名前順に *Apropos* に並べ、名前の配列を返す。

@@ -144,19 +144,6 @@ Value HelpEngine::describeKey(const std::wstring& keySequence, const std::option
     return Value::null();
 }
 
-Value HelpEngine::describeOption(const std::wstring& name) {
-    const OptionDecl* d = customize_ ? customize_->findOption(name) : nullptr; // 宣言は Editor の OptionRegistry が正
-    if (!d) throw NemError(L"設定項目がありません: " + name);
-    Value cur = customize_->optionValue(name);
-    std::wstring t = name + L"  (" + d->type + L"・" + (d->scope == OptionScope::Buffer ? L"バッファごと" : L"全体") + L"・" + d->group + L")\n\n";
-    t += L"値: " + customizeValueText(cur) + L"\n";
-    t += L"既定値: " + customizeValueText(d->def) + L"\n\n";
-    t += d->doc + L"\n\n";
-    t += L"変え方: M-x set-option（C-u でこのバッファだけ）・M-x customize-option " + name + L"・~/.nem/init.js の nem.setOption\n";
-    showHelp(L"*Help*", t);
-    return Value::null();
-}
-
 Value HelpEngine::listCommands() {
     std::vector<std::wstring> names;
     for (const auto& c : commands_) if (c.implemented) names.push_back(c.name);
@@ -227,7 +214,6 @@ void HelpEngine::registerCommands(CommandRegistry& reg) {
     reg.define(L"describe-command", L"コマンドの説明", [this]() -> std::wstring { (void)this; return L"Describe command: "; });
     reg.define(L"describe-key", L"キーの説明", [this]() -> std::wstring { (void)this; return L"Describe key: "; });
     reg.define(L"describe-key-briefly", L"キーが呼ぶコマンドの名前だけ", [this]() -> std::wstring { (void)this; return L"Describe key briefly: "; });
-    reg.define(L"describe-option", L"設定項目の説明", [this]() -> std::wstring { (void)this; return L"Describe option: "; });
     reg.define(L"list-commands", L"実装済みのコマンドの一覧", wrap([this] { return listCommands(); }));
     reg.define(L"apropos-command", L"名前・説明でコマンドを探す", [this]() -> std::wstring { (void)this; return L"Apropos command (regexp): "; });
     reg.define(L"help-for-help", L"ヘルプの一覧", wrap([this] { return helpForHelp(); }));
