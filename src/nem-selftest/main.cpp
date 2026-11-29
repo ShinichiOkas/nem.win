@@ -31,6 +31,8 @@ namespace nemtest { void runLaunchTests(void (*check)(bool, const wchar_t*)); }
 namespace nemtest { void runCoreTests(void (*check)(bool, const wchar_t*)); }
 // SearchMacroTests.cpp（検索・置換・マクロ・レジスタ・ミニバッファ履歴。台本 07/12/13/20/21）
 namespace nemtest { void runSearchMacroTests(void (*check)(bool, const wchar_t*)); }
+// AssistTests.cpp（NemAssist: LLM の要求の形・SSE・ツールの往復・資格情報・*AI* の書式・ai の開始検査。実 API は呼ばない）
+namespace nemtest { void runAssistTests(void (*check)(bool, const wchar_t*)); }
 
 namespace {
 
@@ -122,6 +124,9 @@ int wmain() {
 
     // 17. 中核（CoreTests.cpp）: Value/JSON・引数の検査の文言・書記素の位置・kill ring・取り消し・前置引数・mark/領域・読み取り専用（台本 01〜06 の要点）
     nemtest::runCoreTests(check);
+
+    // 18. LLM の仕組み（AssistTests.cpp）: 要求の形・SSE・ツールの往復・資格情報（app.nem.win.test/ に書いて消す）・*AI* の書式・ai の開始検査（ai.md）
+    nemtest::runAssistTests(check);
 
     std::wprintf(L"%d/%d passed\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;

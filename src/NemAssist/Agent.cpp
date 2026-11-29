@@ -143,7 +143,7 @@ std::wstring Assistant::now() const {
 
 long long Assistant::maxSteps() const {
     if (opts_) {
-        nem::Value v = opts_->value(L"ai-max-steps", &ed_.currentBuffer());
+        nem::Value v = opts_->value(L"ai-max-steps", ed_.currentBufferId());
         if (v.isInt()) return v.i;
     }
     return 40;
@@ -151,7 +151,7 @@ long long Assistant::maxSteps() const {
 
 std::wstring Assistant::presetOption() const {
     if (opts_) {
-        nem::Value v = opts_->value(L"ai-preset", &ed_.currentBuffer());
+        nem::Value v = opts_->value(L"ai-preset", ed_.currentBufferId());
         if (v.isString() && !v.s.empty()) return v.s;
     }
     return L"default";
