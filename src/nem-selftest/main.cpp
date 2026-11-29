@@ -17,6 +17,8 @@ namespace nemtest { void runScriptTests(void (*check)(bool, const wchar_t*)); }
 namespace nemtest { void runFeaturesTests(void (*check)(bool, const wchar_t*)); }
 // RenderTests.cpp（NemWin: 格子・窓の配置・顔・Theme の色表・クリップボードの行末。窓無しの計算だけ）
 namespace nemtest { void runRenderTests(void (*check)(bool, const wchar_t*)); }
+// KeymapTests.cpp（キー名・キーマップ・前置き。conformance 19-keys）／OptionsModesTests.cpp（設定項目・モード・フック。conformance 11-options-modes）
+namespace nemtest { void runKeymapTests(void (*check)(bool, const wchar_t*)); void runOptionsModesTests(void (*check)(bool, const wchar_t*)); }
 // HighlightTests.cpp（色付けの処理本体・jit-lock・顔の登録簿・AI の組。JS は使わず規則を C++ のデータで渡す・AD-5）
 namespace nemtest { void runHighlightTests(void (*check)(bool, const wchar_t*)); }
 // FilesWindowsTests.cpp（文字コード・ファイル入出力・~/.nem の状態・部分編集・窓とフレーム。台本 08/09/10/15/16）
@@ -102,6 +104,10 @@ int wmain() {
 
     // 14. 起動の口（LaunchTests.cpp）: 引数 +行／nemac: URL・WM_COPYDATA の往復・FileAssoc の dryRun・HDROP（窓なし・レジストリに書かない）
     nemtest::runLaunchTests(check);
+
+    // 15. キー（KeymapTests.cpp）: 台本 19／設定項目・モード・フック（OptionsModesTests.cpp）: 台本 11
+    nemtest::runKeymapTests(check);
+    nemtest::runOptionsModesTests(check);
 
     std::wprintf(L"%d/%d passed\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;
