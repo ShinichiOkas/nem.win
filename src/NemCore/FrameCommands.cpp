@@ -159,6 +159,22 @@ void registerFrameCommands(Editor& ed) {
             newFrame(*E);
             return Value::string(E->switchToBuffer(name).name());
         });
+    // 引数無しの対話: nem.mac Frames.swift は readString("Switch to buffer in other frame (default <他のバッファ>): ", completion: .buffers(e))
+    //   〈バッファ名・requireMatch なし・history "buffer"〉。既定は otherBuffer、無ければ *scratch*。空の入力なら既定。
+    if (Command* c = reg.findMutable(L"switch-to-buffer-other-frame")) {
+        c->collect = [E](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+            if (const Value* v = args.get(L"name"); v && v->isString() && !v->s.empty()) { proceed(args); return; }
+            if (!E->askString) throw NemError(L"switch-to-buffer-other-frame: 引数 name が要ります（対話では集められません）");
+            Buffer* other = E->otherBufferFor(&E->currentBuffer());
+            std::wstring def = other ? other->name() : std::wstring(L"*scratch*");
+            AskOptions opts;
+            for (Buffer* b : E->buffers()) opts.candidates.push_back(b->name());
+            E->askString(L"Switch to buffer in other frame (default " + def + L"): ", L"buffer", [args, def, proceed](const std::wstring& n) mutable {
+                args.set(L"name", Value::string(n.empty() ? def : n));
+                proceed(args);
+            }, opts);
+        };
+    }
 
     // dired-other-frame {directory}: 新しいフレームで Dired（C-x 5 d）。戻り値はバッファ名。
     def(reg, L"dired-other-frame", L"新しいフレームで Dired を開く（C-x 5 d）。戻り値はバッファ名",
