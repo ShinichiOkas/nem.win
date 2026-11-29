@@ -342,6 +342,113 @@ void testOptionPrompts(void (*check)(bool, const wchar_t*)) {
     ed4.host.showSpecialBuffer = [](const std::wstring&, const std::wstring&, const std::wstring&) {};
     ed4.registry.run(L"describe-option");
     check(p4 == L"Describe option: ", L"askString with 3-arg hook still works (options dropped)");
+
+    // ---- 残りの askString の対話（nem.mac の readString に揃えた問い・候補・旗・履歴・initial。load-file は NemScript なので見ない） ----
+    nem::Editor ed5;
+    std::vector<std::wstring> p5, h5;
+    std::vector<nem::AskOptions> o5;
+    std::vector<std::wstring> answers5;
+    bool answer5 = true;   // false なら記録だけして done を呼ばない（本文を走らせない: 保存した履歴・マクロに触る物）
+    ed5.askString = [&](const std::wstring& prompt, const std::wstring& history, std::function<void(const std::wstring&)> done, const nem::AskOptions& o) {
+        p5.push_back(prompt); h5.push_back(history); o5.push_back(o);
+        if (!answer5) return;
+        std::wstring a = answers5.empty() ? L"" : answers5.front();
+        if (!answers5.empty()) answers5.erase(answers5.begin());
+        done(a);
+    };
+    ed5.host.showSpecialBuffer = [](const std::wstring&, const std::wstring&, const std::wstring&) {};
+    auto reset5 = [&] { p5.clear(); h5.clear(); o5.clear(); answers5.clear(); answer5 = true; };
+    auto run5 = [&](const wchar_t* name, const std::optional<long long>& prefix = std::nullopt) {
+        try { ed5.registry.run(name, prefix); } catch (const nem::NemError&) {}
+    };
+
+    // switch-to-buffer: バッファ名の候補・requireMatch なし・履歴 buffer・問いに既定（他のバッファ）
+    ed5.getOrCreateBuffer(L"alpha");
+    reset5(); answers5 = {L"alpha"};
+    run5(L"switch-to-buffer");
+    check(p5.size() == 1 && p5[0].rfind(L"Switch to buffer (default ", 0) == 0 && h5[0] == L"buffer" && has(o5[0].candidates, L"alpha")
+              && has(o5[0].candidates, L"*scratch*") && !o5[0].requireMatch && ed5.currentBuffer().name() == L"alpha",
+          L"switch-to-buffer: asks 'Switch to buffer (default ...): ', candidates = buffer names, no requireMatch, history buffer");
+
+    // kill-buffer: 候補はバッファ名・requireMatch・履歴 buffer・空の答えは現在のバッファ
+    reset5(); answers5 = {L""};
+    run5(L"kill-buffer");
+    check(p5.size() == 1 && p5[0] == L"Kill buffer (default alpha): " && h5[0] == L"buffer" && o5[0].requireMatch && has(o5[0].candidates, L"alpha")
+              && ed5.currentBuffer().name() != L"alpha",
+          L"kill-buffer: asks 'Kill buffer (default <current>): ', requireMatch, history buffer, empty answer = current");
+
+    // switch-to-buffer-other-frame: 同じ候補・履歴 buffer（本文は走らせない）
+    reset5(); answer5 = false;
+    run5(L"switch-to-buffer-other-frame");
+    check(p5.size() == 1 && p5[0].rfind(L"Switch to buffer in other frame (default ", 0) == 0 && h5[0] == L"buffer" && has(o5[0].candidates, L"*scratch*"),
+          L"switch-to-buffer-other-frame: asks 'Switch to buffer in other frame (default ...): ', buffer candidates, history buffer");
+
+    // execute-extended-command: 実装済みのコマンド名・requireMatch・asciiOnly・spaceCompletes・履歴 command。前後の空白は捨てる。C-u 4 で "4 M-x "
+    reset5(); answers5 = {L"  describe-option ", L"tab-width"};
+    run5(L"execute-extended-command");
+    check(p5.size() == 2 && p5[0] == L"M-x " && h5[0] == L"command" && has(o5[0].candidates, L"describe-option") && o5[0].requireMatch && o5[0].asciiOnly
+              && o5[0].spaceCompletes && p5[1] == L"Describe option: ",
+          L"execute-extended-command: asks 'M-x ', implemented command names, requireMatch, asciiOnly, spaceCompletes, history command, trims input");
+    bool noUnimpl5 = p5.size() == 2;
+    if (noUnimpl5) for (const std::wstring& n : o5[0].candidates) { const nem::Command* c = ed5.registry.find(n); if (!c || !c->implemented) noUnimpl5 = false; }
+    check(noUnimpl5, L"execute-extended-command: unimplemented commands are not candidates");
+    reset5(); answer5 = false;
+    run5(L"execute-extended-command", 4);
+    check(p5.size() == 1 && p5[0] == L"4 M-x ", L"execute-extended-command with prefix: asks '4 M-x '");
+
+    // キーボードマクロ: name-last-kbd-macro（補完なし・履歴 minibuffer）・delete-kbd-macro（名前付きマクロの候補・requireMatch・履歴 minibuffer）
+    reset5(); answer5 = false;
+    run5(L"name-last-kbd-macro");
+    check(p5.size() == 1 && p5[0] == L"Name for last kbd macro: " && h5[0] == L"minibuffer" && o5[0].candidates.empty() && !o5[0].requireMatch,
+          L"name-last-kbd-macro: asks 'Name for last kbd macro: ', no completion, history minibuffer");
+    reset5(); answer5 = false;
+    run5(L"delete-kbd-macro");
+    check(p5.size() == 1 && p5[0] == L"Delete kbd macro: " && h5[0] == L"minibuffer" && o5[0].requireMatch && !o5[0].asciiOnly,
+          L"delete-kbd-macro: asks 'Delete kbd macro: ', named-macro candidates with requireMatch, history minibuffer");
+
+    // clear-minibuffer-history: 履歴の名前の候補・requireMatch なし・履歴 minibuffer（本文は走らせない: 保存した履歴に触る）
+    reset5(); answer5 = false;
+    run5(L"clear-minibuffer-history");
+    check(p5.size() == 1 && p5[0] == L"Clear history (空で全部): " && h5[0] == L"minibuffer" && !o5[0].requireMatch,
+          L"clear-minibuffer-history: asks 'Clear history (空で全部): ', history-name candidates, no requireMatch, history minibuffer");
+
+    // レジスタ: 問いの文言だけ nem.mac の readChar と同じ。補完なし・履歴なし（空）
+    const wchar_t* regCmds[] = {L"copy-to-register", L"insert-register", L"point-to-register", L"jump-to-register"};
+    const wchar_t* regPrompts[] = {L"Copy to register: ", L"Insert register: ", L"Point to register: ", L"Jump to register: "};
+    bool regOk = true;
+    for (int i = 0; i < 4; ++i) {
+        reset5(); answer5 = false;
+        run5(regCmds[i]);
+        if (!(p5.size() == 1 && p5[0] == regPrompts[i] && h5[0].empty() && o5[0].candidates.empty() && !o5[0].requireMatch)) regOk = false;
+    }
+    check(regOk, L"registers: copy/insert/point/jump-to-register ask nem.mac's prompt, no completion, no history");
+
+    // describe-key・describe-key-briefly: 問いは nem.mac の readKeySequence と同じ。履歴なし（空）
+    reset5(); answers5 = {L"C-x C-f"};
+    run5(L"describe-key");
+    check(p5.size() == 1 && p5[0] == L"Describe the following key: " && h5[0].empty(), L"describe-key: asks 'Describe the following key: ', no history");
+    reset5(); answers5 = {L"C-x C-f"};
+    run5(L"describe-key-briefly");
+    check(p5.size() == 1 && p5[0] == L"Describe key briefly: " && h5[0].empty(), L"describe-key-briefly: asks 'Describe key briefly: ', no history");
+
+    // customize-set: *Customize Option: tab-width* の項目の行で RET → "Set tab-width (integer): "・initial は現在値・履歴 minibuffer・答えで値が変わる
+    {
+        Value o = Value::obj(); o.set(L"name", Value::string(L"tab-width"));
+        ed5.registry.call(L"customize-option", o);
+        nem::Buffer& cb = ed5.currentBuffer();
+        std::wstring before = ed5.options.value(L"tab-width", ed5.currentBufferId()).description();
+        bool placed = false;
+        for (long long l = 1; l <= cb.lineCount(); ++l) {
+            long long s = cb.lineStartOfLine(l);
+            if (cb.substring(s, cb.lineEnd(s)).rfind(L"  tab-width:", 0) == 0) { cb.setPoint(s); placed = true; break; }
+        }
+        reset5(); answers5 = {L"9"};
+        run5(L"customize-set");
+        check(placed && cb.name() == L"*Customize Option: tab-width*" && p5.size() == 1 && p5[0] == L"Set tab-width (integer): " && h5[0] == L"minibuffer"
+                  && o5[0].initial == before && o5[0].candidates.empty(),
+              L"customize-set: asks 'Set <name> (<type>): ' with current value as initial, no completion, history minibuffer");
+        check(ed5.options.value(L"tab-width", ed5.currentBufferId()).i == 9, L"customize-set via askString: value set");
+    }
 }
 
 // ---- 機能群の宣言と registry.json の突き合わせ（名前・引数の名前と型） ----
