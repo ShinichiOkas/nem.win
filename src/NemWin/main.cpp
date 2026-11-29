@@ -39,6 +39,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using Microsoft::WRL::ComPtr;
@@ -193,6 +194,74 @@ std::vector<std::vector<nem::win::StyleRun>> BuildLineStyles(App& app, nem::Buff
     return out;
 }
 
+// 統合点 7（styleAt）: 端末の見た目 TermStyle → 描画の Face。Default は none（既定の見た目）・Palette は indexed・Rgb は fromRgb。
+//   Inverse は前景と背景を入れ替える（両方 Default なら既定色〈theme〉の RGB を入れ替えて使う）。Dim は Face に口が無いので捨てる。
+nem::win::Face ToFaceFromTerm(App& app, const nem::TermStyle& s) {
+    auto conv = [](const nem::TermColor& c) -> nem::win::ColorRef {
+        switch (c.kind) {
+        case nem::TermColor::Palette: return nem::win::ColorRef::indexed(static_cast<int>(c.value));
+        case nem::TermColor::Rgb:     return nem::win::ColorRef::fromRgb(c.value);
+        default:                      return nem::win::ColorRef::none();
+        }
+    };
+    nem::win::Face f;
+    nem::win::ColorRef fg = conv(s.fg), bg = conv(s.bg);
+    if (s.attrs & nem::TermInverse) {
+        auto toRgb = [](const nem::win::Rgba& c) -> uint32_t {
+            auto ch = [](float v) -> uint32_t { int i = static_cast<int>(v * 255.0f + 0.5f); return static_cast<uint32_t>(i < 0 ? 0 : (i > 255 ? 255 : i)); };
+            return (ch(c.r) << 16) | (ch(c.g) << 8) | ch(c.b);
+        };
+        if (s.fg.kind == nem::TermColor::Default) fg = nem::win::ColorRef::fromRgb(toRgb(app.theme.foreground()));
+        if (s.bg.kind == nem::TermColor::Default) bg = nem::win::ColorRef::fromRgb(toRgb(app.theme.background()));
+        std::swap(fg, bg);
+    }
+    f.fg = fg;
+    f.bg = bg;
+    f.bold = (s.attrs & nem::TermBold) != 0;
+    f.italic = (s.attrs & nem::TermItalic) != 0;
+    f.underline = (s.attrs & nem::TermUnderline) != 0;
+    f.strike = (s.attrs & nem::TermStrike) != 0;
+    return f;
+}
+
+// 統合点 7（styleAt）: 端末のバッファの見えている行の色を StyleRun の列に直す（lineStyles と同じ型）。
+//   TerminalBuffer::styleAt(行〈1 始まり〉, UTF-16 の桁) → スタイル番号 → session().styleOf → Face。番号 0 は既定（run を作らない）。
+std::vector<std::vector<nem::win::StyleRun>> BuildTerminalLineStyles(App& app, nem::TerminalBuffer& tb, nem::Buffer& b, long long topLine) {
+    std::vector<std::vector<nem::win::StyleRun>> out;
+    const long long lineCount = b.lineCount();
+    const long long last = std::min(lineCount - 1, topLine + kVisibleLinesGuess);
+    if (topLine < 0 || topLine > last) return out;
+    const nem::TerminalSession& session = tb.session();
+    std::map<uint32_t, nem::win::Face> faceCache;
+    out.reserve(static_cast<size_t>(last - topLine + 1));
+    for (long long line = topLine; line <= last; ++line) {
+        std::vector<nem::win::StyleRun> runs;
+        const long long start = b.lineStartOfLine(line + 1);
+        const long long end = b.lineEnd(start);
+        const size_t s16 = b.utf16Offset(start);
+        const size_t e16 = b.utf16Offset(end);
+        size_t i = 0;
+        const size_t n = e16 > s16 ? e16 - s16 : 0;
+        while (i < n) {
+            uint32_t id = tb.styleAt(line + 1, i);
+            size_t j = i + 1;
+            while (j < n && tb.styleAt(line + 1, j) == id) ++j;
+            if (id != 0) {
+                auto it = faceCache.find(id);
+                if (it == faceCache.end()) it = faceCache.emplace(id, ToFaceFromTerm(app, session.styleOf(id))).first;
+                nem::win::StyleRun r;
+                r.start = i;
+                r.length = j - i;
+                r.face = it->second;
+                runs.push_back(std::move(r));
+            }
+            i = j;
+        }
+        out.push_back(std::move(runs));
+    }
+    return out;
+}
+
 // 統合点 3: editor.frames() の写しを FrameModel に組む（窓ごとのポイントは Editor が同期済み）。
 nem::win::FrameModel BuildFrameModel(App& app) {
     nem::win::FrameModel m;
@@ -210,8 +279,12 @@ nem::win::FrameModel BuildFrameModel(App& app) {
         if (!term.empty()) v.modeline = L"-UUU:----F1  " + w->buffer().name() + L"   (" + term + L")";
         // 統合点 3: lineStyles（Highlighter の jit-lock → StyleRun）。端末のバッファは色付けの対象外。
         //   空のままなら Renderer が既定の見た目で描く。
-        // 未配線: 端末の TerminalBuffer::styleAt(line, utf16Col) → StyleRun（uint32 の色の形が Face に写せるか未確認）。
-        if (term.empty()) v.lineStyles = BuildLineStyles(app, w->buffer(), w->startLine());
+        // 統合点 7: 端末のバッファは TerminalBuffer::styleAt（スタイル番号）→ TerminalSession::styleOf（TermStyle）→ Face で StyleRun を作る。
+        if (term.empty()) {
+            v.lineStyles = BuildLineStyles(app, w->buffer(), w->startLine());
+        } else if (nem::TerminalBuffer* tb = app.editor.terminalHost().find(&w->buffer())) {
+            v.lineStyles = BuildTerminalLineStyles(app, *tb, w->buffer(), w->startLine());
+        }
         m.windows.push_back(std::move(v));
     }
     m.root = ToLayoutNode(frame.layout(), order);
