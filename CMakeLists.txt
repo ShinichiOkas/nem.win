@@ -26,6 +26,7 @@ add_library(NemCore STATIC
   src/NemCore/Keymap.cpp
   src/NemCore/Options.cpp
   src/NemCore/StyleTable.cpp
+  src/NemCore/Faces.cpp
 )
 target_include_directories(NemCore PUBLIC src)
 # FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName、Persist の ACL（SDDL の変換）
