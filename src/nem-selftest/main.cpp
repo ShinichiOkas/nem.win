@@ -1,0 +1,67 @@
+// nem-selftest: NemCore を叩く最小の検査（コンソール exe）。失敗があれば終了コード 1。
+#include "NemCore/Buffer.h"
+#include "NemCore/Command.h"
+
+#include <cstdio>
+#include <fcntl.h>
+#include <io.h>
+#include <string>
+
+namespace {
+
+int g_failed = 0;
+int g_total = 0;
+
+void check(bool ok, const wchar_t* what) {
+    ++g_total;
+    if (ok) {
+        std::wprintf(L"ok   %ls\n", what);
+    } else {
+        ++g_failed;
+        std::wprintf(L"FAIL %ls\n", what);
+    }
+}
+
+} // namespace
+
+int wmain() {
+    // 日本語を含む出力を壊さないため UTF-16 でコンソールへ出す。
+    _setmode(_fileno(stdout), _O_U16TEXT);
+
+    nem::CommandRegistry reg;
+    nem::registerSurvivalCommands(reg);
+
+    // 1. Survival Card の基本コマンドが 20 件以上、未実装として載っている
+    check(reg.size() >= 20, L"registry has >= 20 commands");
+    const nem::Command* ff = reg.find(L"find-file");
+    check(ff != nullptr, L"find-file is registered");
+    check(ff && !ff->implemented, L"find-file is implemented=false");
+
+    // 2. 未実装のコマンドを呼ぶと「未実装: <name>」
+    auto r = reg.call(L"find-file");
+    check(r.has_value() && *r == L"未実装: find-file", L"call(find-file) -> 未実装: find-file");
+
+    // 3. 無い名前は nullopt
+    check(!reg.call(L"no-such-command").has_value(), L"call(no-such-command) -> nullopt");
+
+    // 4. 実装つきの登録は呼べる
+    reg.define(L"hello", L"test", []() { return std::wstring(L"hi"); });
+    auto h = reg.call(L"hello");
+    check(h.has_value() && *h == L"hi" && reg.find(L"hello")->implemented, L"define(hello) runs and implemented=true");
+
+    // 5. names() は辞書順
+    auto names = reg.names();
+    bool sorted = true;
+    for (size_t i = 1; i < names.size(); ++i) if (names[i - 1] > names[i]) sorted = false;
+    check(sorted && names.size() == reg.size(), L"names() sorted and complete");
+
+    // 6. Buffer の最小
+    nem::Buffer b;
+    check(b.name() == L"*scratch*", L"Buffer default name is *scratch*");
+    b.setText(L"abc");
+    b.append(L"あ");
+    check(b.text() == L"abcあ" && b.length() == 4, L"Buffer setText/append/length");
+
+    std::wprintf(L"%d/%d passed\n", g_total - g_failed, g_total);
+    return g_failed == 0 ? 0 : 1;
+}
