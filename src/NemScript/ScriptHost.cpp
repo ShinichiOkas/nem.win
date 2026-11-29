@@ -341,6 +341,7 @@ std::wstring ScriptHost::jsonQuote(const std::wstring& s) {
 
 // JS → ホスト。kind: "message" | "call" | "define"。戻りは JS が受ける文字列。
 std::wstring ScriptHost::onInvoke(const std::wstring& kind, const std::wstring& a, const std::wstring& b) {
+    if (invokeDelegate) { if (auto r = invokeDelegate(kind, a, b)) return *r; } // Bindings（nem.* の受け皿）が先に見る
     if (kind == L"message") {
         if (onMessage_) onMessage_(a);
         return L"";

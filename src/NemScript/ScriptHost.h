@@ -13,6 +13,7 @@
 #include <wrl/client.h>
 
 #include <functional>
+#include <optional>
 #include <string>
 
 struct ICoreWebView2;
@@ -57,8 +58,11 @@ public:
     // 初期化にかかった時間（ms）。ready になるまで -1。
     double initMillis() const { return initMillis_; }
 
-    // HostBridge から呼ばれる（JS → ホスト）。
+    // HostBridge から呼ばれる（JS → ホスト）。invokeDelegate があれば先にそれへ渡し、nullopt のときだけ自前の message/define/call を見る。
     std::wstring onInvoke(const std::wstring& kind, const std::wstring& a, const std::wstring& b);
+
+    // nem.* の受け皿（Bindings）が入れる振り分け口。kind を受けなければ nullopt を返す。
+    std::function<std::optional<std::wstring>(const std::wstring& kind, const std::wstring& a, const std::wstring& b)> invokeDelegate;
 
 private:
     void onControllerCreated(ICoreWebView2Controller* controller);
