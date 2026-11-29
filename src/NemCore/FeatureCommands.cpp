@@ -231,11 +231,14 @@ void registerFeatureCommands(Editor& ed) {
         L"string", false, L"read", true,
         [E](const CallContext& cc) -> Value { return E->help->describeCommand(cc.string(L"name"), cc.calledInteractively); },
         askOneString(E, L"name", L"Describe command: ", L"command", [E] { return commandNameOptions(E); }));
-    // describe-key・describe-key-briefly は引数なし（registry.json）。キー列はミニバッファで読む（口が無ければ誤り）。
+    // describe-key・describe-key-briefly は引数なし（registry.json）。
+    //   nem.mac Help.swift は readKeySequence("Describe the following key: ")・readKeySequence("Describe key briefly: ")（キーを 1 つずつ読み、
+    //   束縛に届いたら止まる）。中核の口は文字列を受ける askString しか無いので、問いの文言だけ揃え、キー列は文字列（"C-x C-f" など）で受ける。
+    //   キー列を押して読む作りは NemWin 側の仕事（補完なし・履歴に足さない）。
     def(reg, L"describe-key", L"キー列が走らせるコマンドとその説明を示す（<f1> k）", {}, L"null", false, L"write", false,
         [E](const CallContext&) -> Value {
             if (!E->askString) cannotAsk(L"key");
-            E->askString(L"Describe key: ", L"", [E](const std::wstring& seq) {
+            E->askString(L"Describe the following key: ", L"", [E](const std::wstring& seq) {
                 std::wstring brief = E->keymaps.describeKeyBriefly(seq);
                 std::optional<std::wstring> cmd;
                 const std::wstring tag = L" runs the command ";
