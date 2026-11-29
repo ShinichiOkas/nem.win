@@ -80,6 +80,56 @@ void insertAtPoint(Buffer& b, const std::wstring& text) {
     // 挿入の先頭と末尾が書記素にまたがって結合した場合（結合文字）も size の差で追従する。
 }
 
+// 行（1 始まり）の頭の空白を桁 col に書き換える（options-modes.md §2.9）。
+//   indent-tabs-mode が真なら 桁 ÷ tab-width 個のタブ＋余りの空白、偽なら空白だけ。同じなら書き換えない。
+//   ポイントが字下げの中（空白の上）にあれば字下げの直後へ、字下げより後ろにあれば同じ文字の上に保つ。負の桁は 0。
+void reindentLine(Editor& e, Buffer& b, long long line1, long long col) {
+    if (col < 0) col = 0;
+    BufferId id = &b;
+    Value tw = e.options.value(L"tab-width", id);
+    Value itm = e.options.value(L"indent-tabs-mode", id);
+    long long tabWidth = (tw.isInt() && tw.i > 0) ? tw.i : 8;
+    bool useTabs = itm.isBool() && itm.b;
+    std::wstring ws;
+    if (useTabs) {
+        ws.assign(static_cast<size_t>(col / tabWidth), L'\t');
+        ws.append(static_cast<size_t>(col % tabWidth), L' ');
+    } else {
+        ws.assign(static_cast<size_t>(col), L' ');
+    }
+    long long start = b.lineStartOfLine(line1);
+    long long end = b.lineEnd(start);
+    long long wsEnd = start;
+    while (wsEnd < end) {
+        std::wstring g = b.graphemeAt(wsEnd);
+        if (g == L" " || g == L"\t") ++wsEnd; else break;
+    }
+    if (b.substring(start, wsEnd) == ws) return;
+    long long p = b.point();
+    b.deleteRange(start, wsEnd);
+    b.insert(start, ws);
+    long long newEnd = start + static_cast<long long>(ws.size());   // 空白・タブは 1 書記素ずつ
+    if (p >= start && p <= wsEnd) b.setPoint(newEnd);
+    else if (p > wsEnd) b.setPoint(p + (newEnd - wsEnd));
+    else b.setPoint(p);
+}
+
+// モードの字下げ（ModeRegistry の解決子。TAB・RET・electric のときだけ呼ぶ。AD-5）で行 line1（1 始まり）を字下げし直す。
+//   字下げしたら true。列に indent が無い・数以外を返した → false。
+//   JS の誤り（NemError「indent: JS error: …」）→ その文言をエコーにして false（コマンドは続ける。§2.9）。
+bool indentLineByMode(Editor& e, Buffer& b, long long line1) {
+    std::optional<long long> col;
+    try {
+        col = e.modes.indentColumn(&b, line1 - 1);   // JS の indent(line) は 0 始まり
+    } catch (const NemError& err) {
+        e.echo(err.message);
+        return false;
+    }
+    if (!col) return false;
+    reindentLine(e, b, line1, *col);
+    return true;
+}
+
 // 前置引数の数字（digit-argument・negative-argument で使う）。
 // キーの名前から数を読む。M-3 のようなキー名は Editor の外（キーの処理）が渡す。
 } // namespace
@@ -183,19 +233,57 @@ void registerBuiltins(Editor& ed) {
                  std::wstring t = c.string(L"text");
                  std::wstring all;
                  for (long long k = 0; k < n; ++k) all += t;
-                 insertAtPoint(e.currentBuffer(), all);
+                 Buffer& b = e.currentBuffer();
+                 insertAtPoint(b, all);
+                 // electric（options-modes.md §2.9・js-api.md §3.4）: 1 文字で、モードの electric の集まりに入るなら行を字下げし直す。
+                 //   集まりに入るかはコアが先に見る（AD-5。入らなければ JS を呼ばない）。
+                 if (!all.empty() && graphemeCount(all) == 1 && e.modes.isElectric(&b, all))
+                     indentLineByMode(e, b, b.lineOf(b.point()));
                  return Value::null();
              },
              {Param::requiredString(L"text", L"入れる文字（列）"), Param::count(1, L"繰り返し回数。0 なら何もしない・負は誤り")});
 
-    defPlain(L"newline", L"改行を count 回入れる（0 なら何もしない・負は誤り）", true, L"null",
+    defPlain(L"newline", L"改行を count 個挿入する", true, L"null",
              [](Editor& e, const CallContext& c) {
                  long long n = c.integer(L"count", 1);
                  throwIfNegative(L"newline", n);
-                 insertAtPoint(e.currentBuffer(), std::wstring(static_cast<size_t>(n), L'\n'));
+                 Buffer& b = e.currentBuffer();
+                 insertAtPoint(b, std::wstring(static_cast<size_t>(n), L'\n'));
+                 // RET（§2.9）: 改行を入れた後、列に字下げの関数があれば新しい行を字下げする。
+                 if (n > 0) indentLineByMode(e, b, b.lineOf(b.point()));
                  return Value::null();
              },
-             {Param::count(1, L"繰り返し回数。0 なら何もしない・負は誤り")});
+             {Param::count(1, L"繰り返し回数（C-u の前置引数）。0 なら何もしない。負は誤り（Emacs と同じ）")});
+
+    // TAB（§2.9・registry.json）: 列に字下げの関数があればその行の桁を尋ねて字下げし直す。
+    //   関数が無い・数を返さない・JS の誤り（エコー「indent: JS error: …」）→ タブ文字を挿入する。
+    defPlain(L"indent-for-tab-command", L"モードの規則で行を字下げする（モードに字下げが無ければタブを挿入する）", true, L"null",
+             [](Editor& e, const CallContext&) {
+                 Buffer& b = e.currentBuffer();
+                 if (!indentLineByMode(e, b, b.lineOf(b.point()))) insertAtPoint(b, L"\t");
+                 return Value::null();
+             });
+
+    // preview-buffer（features.md §18・§2.8）: 列にプレビューのあるモードなら表示側の窓に出す。戻り値 true。
+    //   列に無ければ誤り「このモードにはプレビューがありません: <mode>」。表示側（Editor::showPreview）が無ければ
+    //   「未実装: preview-buffer（表示側が無い）」。モードの preview の誤り（JS error・文字列でない）はコマンドの誤り。
+    {
+        Command pc;
+        pc.name = L"preview-buffer";
+        pc.doc = L"バッファのプレビューを別の窓に出す（Markdown など。打つと追従する）";
+        pc.returnType = L"boolean";
+        pc.returns = L"プレビューできたか";
+        pc.recordable = false;
+        pc.body = [E](const CallContext&) -> Value {
+            Buffer& b = E->currentBuffer();
+            std::optional<std::wstring> html = E->modes.previewHTML(&b, b.text(), b.defaultDirectory());
+            if (!html) throw NemError(L"このモードにはプレビューがありません: " + E->modes.state(&b).major);
+            if (!E->showPreview) throw NemError(L"未実装: preview-buffer（表示側が無い）");
+            E->showPreview(b, *html);
+            return Value::boolean(true);
+        };
+        reg.define(std::move(pc));
+    }
 
     defPlain(L"insert", L"文字列 text をポイントに入れる。戻り値は入れた後のポイント", true, L"integer",
              [](Editor& e, const CallContext& c) {
@@ -525,7 +613,7 @@ void registerBuiltins(Editor& ed) {
 
     // 本実装にした名前の remote を write のままにする（read の宣言だけ上で直した）。
     // 読み取り専用で本体の前に拒むもの（commands.md §7）
-    for (const wchar_t* n : {L"self-insert-command", L"insert", L"newline", L"delete-char", L"delete-backward-char",
+    for (const wchar_t* n : {L"self-insert-command", L"insert", L"newline", L"indent-for-tab-command", L"delete-char", L"delete-backward-char",
                              L"delete-region", L"kill-line", L"kill-word", L"backward-kill-word", L"kill-region",
                              L"undo", L"yank-pop"}) {
         reg.setModifying(n, true);

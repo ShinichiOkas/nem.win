@@ -170,6 +170,9 @@ public:
     // 主スレッドへの渡し口（NemWin が入れる。無ければ受けたスレッドで処理する）。
     std::function<void(std::function<void()>)> runOnMain;
     std::function<void()> redisplay;
+    // プレビューの窓（features.md §18）。NemWin（WebView2）が差し込む。無ければ preview-buffer は「未実装: preview-buffer（表示側が無い）」。
+    //   html はモードの preview が返した完全な HTML 文書。基準の場所（baseURL）はバッファのディレクトリ。
+    std::function<void(Buffer& buffer, const std::wstring& html)> showPreview;
 
     // ---- バッファのファイルの状態（files-state.md §3。FileIO の FileState を Buffer に結び付ける表） ----
     std::map<const Buffer*, FileState> fileStates;
