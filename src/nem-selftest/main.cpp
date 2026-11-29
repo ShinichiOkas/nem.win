@@ -9,6 +9,8 @@
 
 // RemoteTests.cpp（外部操作の口と nem-mcp の検査）
 void runRemoteTests(void (*check)(bool, const wchar_t*));
+// TerminalTests.cpp（端末エミュレータ・キー表・ConPTY の検査）
+namespace nemtest { void runTerminalTests(void (*check)(bool, const wchar_t*)); }
 
 namespace {
 
@@ -67,6 +69,9 @@ int wmain() {
 
     // 7. 外部操作の口と nem-mcp（RemoteTests.cpp）
     runRemoteTests(check);
+
+    // 8. 端末（TerminalTests.cpp）
+    nemtest::runTerminalTests(check);
 
     std::wprintf(L"%d/%d passed\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;
