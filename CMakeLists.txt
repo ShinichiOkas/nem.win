@@ -75,11 +75,17 @@ target_link_libraries(NemCore PUBLIC ole32 shell32 advapi32 ws2_32 icu shlwapi u
 set(NEM_WEBVIEW2_SDK "${CMAKE_SOURCE_DIR}/external/webview2-sdk" CACHE PATH "WebView2 SDK (NuGet Microsoft.Web.WebView2 の展開先)")
 set(NEM_WEBVIEW2_INCLUDE "${NEM_WEBVIEW2_SDK}/build/native/include")
 set(NEM_WEBVIEW2_LIB "${NEM_WEBVIEW2_SDK}/build/native/x64/WebView2LoaderStatic.lib")
+# SDK が無いときは WebView2 に依存する NemScript と nem（exe）だけを作らず、NemCore・nem-spec・nem-selftest・nem-mcp は作る
+# （Build Tools のある PC で SDK の取得に失敗しても台本・selftest を先に流せるようにする。WebView2 を任意扱いにするのではない。本体 nem には必須のまま）。
 if(NOT EXISTS "${NEM_WEBVIEW2_INCLUDE}/WebView2.h" OR NOT EXISTS "${NEM_WEBVIEW2_LIB}")
-  message(FATAL_ERROR "WebView2 SDK が ${NEM_WEBVIEW2_SDK} に無い。install.bat を流す（nuget.org から Microsoft.Web.WebView2 を取る）")
+  set(NEM_HAVE_WEBVIEW2 OFF)
+  message(WARNING "WebView2 SDK が見つかりません（${NEM_WEBVIEW2_SDK}）。NemScript と nem は作りません。install.bat の [3/5] で取得してください（nuget.org から Microsoft.Web.WebView2 を取る）")
+else()
+  set(NEM_HAVE_WEBVIEW2 ON)
 endif()
 
 # ---- NemScript: 非表示の WebView2（Edge の V8）に nem.* を束ねる。NemCore はこれに依存しない ----
+if(NEM_HAVE_WEBVIEW2)
 add_library(NemScript STATIC
   src/NemScript/ScriptHost.cpp
 )
@@ -87,8 +93,10 @@ target_include_directories(NemScript PUBLIC src)
 target_include_directories(NemScript SYSTEM PUBLIC "${NEM_WEBVIEW2_INCLUDE}")
 # WebView2LoaderStatic.lib は version.lib・shlwapi.lib に依存する。HostBridge（IDispatch）は oleaut32。
 target_link_libraries(NemScript PUBLIC NemCore "${NEM_WEBVIEW2_LIB}" ole32 oleaut32 version shlwapi user32)
+endif()
 
 # ---- nem: Win32 の exe（サブシステム WINDOWS） ----
+if(NEM_HAVE_WEBVIEW2)
 add_executable(nem WIN32
   src/NemWin/main.cpp
   src/NemWin/Renderer.cpp
@@ -107,6 +115,7 @@ add_executable(nem WIN32
 # JumpList の InitPropVariantFromString は propsys。shell32（CommandLineToArgvW・SHAddToRecentDocs・DragQueryFileW）・
 # advapi32（FileAssoc のレジストリ）・ole32（RegisterDragDrop）は NemCore から PUBLIC で来る。
 target_link_libraries(nem PRIVATE NemCore NemScript d2d1 dwrite dwmapi windowsapp ole32 oleaut32 uuid user32 gdi32 shell32 advapi32 propsys)
+endif()
 
 # ---- nem-mcp: コンソール exe。標準入出力の MCP サーバー（nem の口 nem.sock へ取り次ぐ。AD-3・remote-mcp.md §3） ----
 add_executable(nem-mcp
@@ -122,10 +131,16 @@ add_executable(nem-spec
 target_link_libraries(nem-spec PRIVATE NemCore)
 
 # ---- nem-selftest: コンソール exe。NemCore を叩く最小の検査 ----
+# ScriptTests.cpp（ScriptHost・WebView2）は SDK があるときだけ入れる（無ければ空）
+if(NEM_HAVE_WEBVIEW2)
+  set(NEM_SELFTEST_SCRIPT_SOURCES src/nem-selftest/ScriptTests.cpp)
+else()
+  set(NEM_SELFTEST_SCRIPT_SOURCES)
+endif()
 add_executable(nem-selftest
   src/nem-selftest/main.cpp
   src/nem-selftest/RemoteTests.cpp
-  src/nem-selftest/ScriptTests.cpp
+  ${NEM_SELFTEST_SCRIPT_SOURCES}
   src/nem-selftest/TerminalTests.cpp
   src/nem-selftest/RenderTests.cpp
   src/nem-selftest/FeaturesTests.cpp
@@ -150,4 +165,9 @@ add_executable(nem-selftest
 )
 # Renderer/Theme のリンクに要る物（d2d1・dwrite・dwmapi・windowsapp）。selftest は窓を作らないが、シンボルの解決に要る。
 # Launch/FileAssoc/DropTarget: shell32（CommandLineToArgvW・DragQueryFileW）・advapi32（レジストリ）・ole32（RegisterDragDrop）
-target_link_libraries(nem-selftest PRIVATE NemCore NemScript d2d1 dwrite dwmapi windowsapp ole32 user32 shell32 advapi32)
+target_link_libraries(nem-selftest PRIVATE NemCore d2d1 dwrite dwmapi windowsapp ole32 user32 shell32 advapi32)
+# NemScript（WebView2）は SDK があるときだけリンクし、main.cpp の runScriptTests の宣言・呼び出しを NEM_HAVE_WEBVIEW2 で有効にする
+if(NEM_HAVE_WEBVIEW2)
+  target_link_libraries(nem-selftest PRIVATE NemScript)
+  target_compile_definitions(nem-selftest PRIVATE NEM_HAVE_WEBVIEW2=1)
+endif()
