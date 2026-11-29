@@ -1,0 +1,189 @@
+// NemCore: 機能群（features.md）のコマンドを Param/Value 版で登録簿へ載せる（registry.json の params・returnType・remote に一致）。
+//   shell-command・compile・grep・Dired・customize・help の 40 件。本体はエンジン（ShellCommand/Compile/Grep/Dired/Customize/Help）のメソッド。
+//   エンジン自身の registerCommands（引数なしの旧い define）の後に呼び、同じ名前を上書きする。list-commands は registry.json に無いので触らない。
+//   Win32 の窓・描画に依存しない。
+#include "NemCore/Editor.h"
+
+namespace nem {
+
+namespace {
+
+void def(CommandRegistry& reg, const wchar_t* name, const wchar_t* doc, std::vector<Param> params, const wchar_t* returnType,
+         bool recordable, const wchar_t* remote, bool interactive, std::function<Value(const CallContext&)> body) {
+    Command c;
+    c.name = name;
+    c.doc = doc;
+    c.params = std::move(params);
+    c.returnType = returnType;
+    c.recordable = recordable;
+    c.interactive = interactive;
+    c.remote = remote;
+    c.body = std::move(body);
+    reg.define(std::move(c));
+}
+
+// 省略可の文字列（既定 null＝値なし）。
+Param optStr(const wchar_t* name, const wchar_t* doc) { return Param::optional(name, L"string", doc, Value::null()); }
+
+std::optional<std::wstring> optArg(const CallContext& cc, const wchar_t* name) {
+    if (!cc.has(name)) return std::nullopt;
+    return cc.string(name);
+}
+
+// 引数なしの対話のコマンドで、ミニバッファの口が無いとき（台本・外の口）。
+[[noreturn]] void cannotAsk(const wchar_t* what) {
+    throw NemError(std::wstring(L"引数 ") + what + L" が要ります（対話では集められません）");
+}
+
+} // namespace
+
+void registerFeatureCommands(Editor& ed) {
+    CommandRegistry& reg = ed.registry;
+    Editor* E = &ed;
+
+    // help の where-is はキーの役（KeymapService）の whereIsCommand を引く。
+    if (E->help) E->help->keysFor = [E](const std::wstring& cmd) { return E->keymaps.whereIsCommand(cmd); };
+
+    // ---- shell-command（§4） ----
+    def(reg, L"shell-command", L"シェルのコマンドを走らせる（M-!）。& で終われば端末で。戻り値 {status, output, timedOut} か端末のバッファ名",
+        {Param::requiredString(L"command", L"コマンド行"), Param::optional(L"insert", L"boolean", L"出力をポイントに挿す（C-u）", Value::boolean(false))},
+        L"object|string", true, L"write", true,
+        [E](const CallContext& cc) -> Value { return shellCommand(E->host, cc.string(L"command"), cc.boolean(L"insert", false)); });
+
+    def(reg, L"shell-command-on-region", L"領域をシェルのコマンドの標準入力に渡す（M-|）。戻り値 {status, output, timedOut}",
+        {Param::requiredString(L"command", L"コマンド行"), Param::optional(L"replace", L"boolean", L"領域を出力で置き換える（C-u）", Value::boolean(false))},
+        L"object", true, L"write", true,
+        [E](const CallContext& cc) -> Value { return shellCommandOnRegion(E->host, cc.string(L"command"), cc.boolean(L"replace", false)); });
+
+    // ---- compile（§5） ----
+    def(reg, L"compile", L"ビルドする（*compilation*。裏で走る）。command・directory を省けばプロジェクトの既定",
+        {optStr(L"command", L"コマンド行（省略でプロジェクトの既定）"), optStr(L"directory", L"走らせるディレクトリ（省略でプロジェクトの根）")},
+        L"object", true, L"write", true,
+        [E](const CallContext& cc) -> Value { return E->compile->compile(cc.string(L"command"), cc.string(L"directory")); });
+    def(reg, L"recompile", L"最後のコンパイルを同じディレクトリでもう一度（g）", {}, L"null", true, L"write", false,
+        [E](const CallContext&) -> Value { E->compile->recompile(); return Value::null(); });
+    def(reg, L"kill-compilation", L"走っているコンパイルを止める", {}, L"null", true, L"write", false,
+        [E](const CallContext&) -> Value { E->compile->killCompilation(); return Value::null(); });
+    def(reg, L"next-error", L"次のエラーの場所へ（M-g n）", {Param::count()}, L"null", true, L"write", false,
+        [E](const CallContext& cc) -> Value { E->compile->nextError(cc.integer(L"count", 1)); E->syncPointToWindow(); return Value::null(); });
+    def(reg, L"previous-error", L"前のエラーの場所へ（M-g p）", {Param::count()}, L"null", true, L"write", false,
+        [E](const CallContext& cc) -> Value { E->compile->previousError(cc.integer(L"count", 1)); E->syncPointToWindow(); return Value::null(); });
+    def(reg, L"compile-goto-error", L"ポイントの行のエラーへ（RET）", {}, L"null", true, L"write", false,
+        [E](const CallContext&) -> Value { E->compile->compileGotoError(); E->syncPointToWindow(); return Value::null(); });
+    def(reg, L"compilation-next-error", L"*compilation* の中で次のエラーの行へ（n）", {}, L"null", true, L"write", false,
+        [E](const CallContext&) -> Value { E->compile->compilationNextError(1); E->syncPointToWindow(); return Value::null(); });
+    def(reg, L"compilation-previous-error", L"*compilation* の中で前のエラーの行へ（p）", {}, L"null", true, L"write", false,
+        [E](const CallContext&) -> Value { E->compile->compilationPreviousError(1); E->syncPointToWindow(); return Value::null(); });
+    def(reg, L"project-info", L"プロジェクトの根・種類・既定のコマンド（無ければ null）", {}, L"object|null", false, L"read", false,
+        [E](const CallContext&) -> Value { return E->compile->projectInfo(); });
+
+    // ---- grep（§6） ----
+    def(reg, L"grep", L"grep を走らせる（*grep*）。pattern を与えれば待って結果を返す。command だけなら裏で走らせ null",
+        {optStr(L"pattern", L"検索の正規表現"), optStr(L"directory", L"ディレクトリ（省略でいまのバッファのもの）"),
+         optStr(L"command", L"コマンド行（grep-command の代わり）"), Param::optional(L"limit", L"integer", L"結果の行数の上限", Value::integer(200))},
+        L"string|null", true, L"write", true,
+        [E](const CallContext& cc) -> Value {
+            return E->grep->grep(optArg(cc, L"pattern"), optArg(cc, L"directory"), optArg(cc, L"command"), cc.integer(L"limit", 200));
+        });
+
+    // ---- Dired（§7） ----
+    def(reg, L"dired", L"ディレクトリを Dired で開く（C-x d）。戻り値はバッファ名",
+        {Param::requiredString(L"directory", L"ディレクトリ（~ 可）")}, L"string", true, L"write", true,
+        [E](const CallContext& cc) -> Value { return E->dired->dired(cc.string(L"directory")); });
+    def(reg, L"dired-list", L"Dired の中身 {directory, entries}", {}, L"object", false, L"read", false,
+        [E](const CallContext&) -> Value { return E->dired->diredList(); });
+    def(reg, L"dired-flag-file-deletion", L"削除の印 D を付ける（d）", {Param::count()}, L"null", true, L"write", false,
+        [E](const CallContext& cc) -> Value { E->dired->flagFileDeletion(cc.integer(L"count", 1)); E->syncPointToWindow(); return Value::null(); });
+    def(reg, L"dired-unmark", L"印を外す（u）", {Param::count()}, L"null", true, L"write", false,
+        [E](const CallContext& cc) -> Value { E->dired->unmark(cc.integer(L"count", 1)); E->syncPointToWindow(); return Value::null(); });
+    def(reg, L"dired-do-flagged-delete", L"D の印のファイルを削除する（x）。戻り値は消した数",
+        {Param::optional(L"confirm", L"boolean", L"確認せずに消す", Value::boolean(false))}, L"integer", true, L"write", true,
+        [E](const CallContext& cc) -> Value { return E->dired->doFlaggedDelete(cc.boolean(L"confirm", false)); });
+    def(reg, L"dired-find-file", L"ポイントの行のファイル・ディレクトリを開く（RET）", {}, L"null", true, L"write", false,
+        [E](const CallContext&) -> Value { E->dired->findFile(); E->syncPointToWindow(); return Value::null(); });
+    def(reg, L"dired-up-directory", L"親のディレクトリへ（^）", {}, L"null", true, L"write", false,
+        [E](const CallContext&) -> Value { E->dired->upDirectory(); E->syncPointToWindow(); return Value::null(); });
+    def(reg, L"dired-sort-toggle-or-edit", L"名前順と日付順を切り替える（s）", {}, L"null", true, L"write", false,
+        [E](const CallContext&) -> Value { E->dired->sortToggle(); E->syncPointToWindow(); return Value::null(); });
+    def(reg, L"dired-next-line", L"次の項目へ（n）", {Param::count()}, L"null", true, L"write", false,
+        [E](const CallContext& cc) -> Value { E->dired->nextLine(cc.integer(L"count", 1)); E->syncPointToWindow(); return Value::null(); });
+    def(reg, L"dired-previous-line", L"前の項目へ（p）", {Param::count()}, L"null", true, L"write", false,
+        [E](const CallContext& cc) -> Value { E->dired->previousLine(cc.integer(L"count", 1)); E->syncPointToWindow(); return Value::null(); });
+    def(reg, L"dired-do-copy", L"ポイントの行のファイルを写す（C）", {Param::requiredString(L"to", L"写す先（~ 可）")}, L"null", true, L"write", true,
+        [E](const CallContext& cc) -> Value { E->dired->doCopy(cc.string(L"to")); return Value::null(); });
+
+    // ---- customize（§17） ----
+    def(reg, L"customize", L"設定項目と顔を *Customize* に並べる", {}, L"null", false, L"write", false,
+        [E](const CallContext&) -> Value { E->customize->customize(); return Value::null(); });
+    def(reg, L"customize-group", L"群の設定項目を並べる", {Param::requiredString(L"group", L"群の名前")}, L"null", false, L"write", true,
+        [E](const CallContext& cc) -> Value { E->customize->customizeGroup(cc.string(L"group")); return Value::null(); });
+    def(reg, L"customize-option", L"1 つの設定項目を出す", {Param::requiredString(L"name", L"設定項目の名前")}, L"null", false, L"write", true,
+        [E](const CallContext& cc) -> Value { E->customize->customizeOption(cc.string(L"name")); return Value::null(); });
+    def(reg, L"save-options", L"変えた設定項目と顔を custom.json へ保存する。戻り値は保存先", {}, L"string", true, L"write", false,
+        [E](const CallContext&) -> Value { return Value::string(E->customize->saveOptions()); });
+    def(reg, L"customize-set", L"ポイントの項目の値を変える（RET。真偽値は切り替え、ほかはミニバッファで尋ねる）", {}, L"null", false, L"write", false,
+        [E](const CallContext&) -> Value {
+            Value q = E->customize->customizeSet(std::nullopt);
+            if (q.isString()) {
+                // 問いの文言が返った（真偽値でない項目）。ミニバッファで尋ねる。無ければエコーに出す。
+                if (E->askString) E->askString(q.s, L"customize-set", [E](const std::wstring& input) { E->customize->customizeSet(input); });
+                else E->echo(q.s);
+            }
+            return Value::null();
+        });
+    def(reg, L"customize-save", L"ポイントの項目を保存する（s）", {}, L"null", false, L"write", false,
+        [E](const CallContext&) -> Value { E->customize->customizeSave(); return Value::null(); });
+    def(reg, L"customize-reset", L"ポイントの項目を既定に戻す（r）", {}, L"null", false, L"write", false,
+        [E](const CallContext&) -> Value { E->customize->customizeReset(); return Value::null(); });
+    def(reg, L"customize-next", L"次の項目へ（n・TAB）", {}, L"null", false, L"write", false,
+        [E](const CallContext&) -> Value { E->customize->customizeNext(1); E->syncPointToWindow(); return Value::null(); });
+    def(reg, L"customize-previous", L"前の項目へ（p・S-TAB）", {}, L"null", false, L"write", false,
+        [E](const CallContext&) -> Value { E->customize->customizePrevious(1); E->syncPointToWindow(); return Value::null(); });
+    def(reg, L"customize-refresh", L"*Customize* を作り直す（g）", {}, L"null", false, L"write", false,
+        [E](const CallContext&) -> Value { E->customize->customizeRefresh(); return Value::null(); });
+
+    // ---- help（§11。<f1>） ----
+    def(reg, L"describe-command", L"コマンドの説明（<f1> f）。対話なら *Help* にも出す", {Param::requiredString(L"name", L"コマンド名")},
+        L"string", false, L"read", true,
+        [E](const CallContext& cc) -> Value { return E->help->describeCommand(cc.string(L"name"), cc.calledInteractively); });
+    // describe-key・describe-key-briefly は引数なし（registry.json）。キー列はミニバッファで読む（口が無ければ誤り）。
+    def(reg, L"describe-key", L"キー列が走らせるコマンドとその説明を示す（<f1> k）", {}, L"null", false, L"write", false,
+        [E](const CallContext&) -> Value {
+            if (!E->askString) cannotAsk(L"key");
+            E->askString(L"Describe key: ", L"", [E](const std::wstring& seq) {
+                std::wstring brief = E->keymaps.describeKeyBriefly(seq);
+                std::optional<std::wstring> cmd;
+                const std::wstring tag = L" runs the command ";
+                size_t p = brief.find(tag);
+                if (p != std::wstring::npos) cmd = brief.substr(p + tag.size());
+                E->help->describeKey(seq, cmd, false);
+            });
+            return Value::null();
+        });
+    def(reg, L"describe-key-briefly", L"キー列が走らせるコマンドの名前だけ示す（<f1> c）", {}, L"null", false, L"write", false,
+        [E](const CallContext&) -> Value {
+            if (!E->askString) cannotAsk(L"key");
+            E->askString(L"Describe key briefly: ", L"", [E](const std::wstring& seq) { E->echo(E->keymaps.describeKeyBriefly(seq)); });
+            return Value::null();
+        });
+    def(reg, L"describe-option", L"設定項目の説明（<f1> v）", {Param::requiredString(L"name", L"設定項目の名前")}, L"null", false, L"write", true,
+        [E](const CallContext& cc) -> Value { E->help->describeOption(cc.string(L"name")); return Value::null(); });
+    def(reg, L"apropos-command", L"名前・説明が合うコマンドを *Apropos* に並べる（<f1> a）。戻り値は名前の配列",
+        {Param::requiredString(L"pattern", L"正規表現")}, L"array", false, L"write", true,
+        [E](const CallContext& cc) -> Value { return E->help->aproposCommand(cc.string(L"pattern")); });
+    def(reg, L"where-is", L"コマンドに割り当てられたキーを示す（<f1> w）。無ければ null", {Param::requiredString(L"name", L"コマンド名")},
+        L"string|null", false, L"write", true,
+        [E](const CallContext& cc) -> Value {
+            std::wstring name = cc.string(L"name");
+            Value r = E->help->whereIs(name);
+            if (cc.calledInteractively) E->echo(r.isString() ? name + L" is on " + r.s : name + L" is not on any key");
+            return r;
+        });
+    def(reg, L"help-for-help", L"ヘルプの一覧を *Help* に出す（<f1> <f1>）", {}, L"null", false, L"write", false,
+        [E](const CallContext&) -> Value { E->help->helpForHelp(); return Value::null(); });
+
+    // 登録簿の宣言を help に写す（describe-command・apropos-command が引く表）。
+    E->help->importRegistry(reg);
+}
+
+} // namespace nem
