@@ -95,6 +95,10 @@ endif()
 if(NEM_HAVE_WEBVIEW2)
 add_library(NemScript STATIC
   src/NemScript/ScriptHost.cpp
+  # nem.* の受け皿（js-api.md §3）: invoke(kind,a,b) をコアの登録簿へ振り分ける。Bootstrap.js.h は ScriptHost.cpp が含む
+  src/NemScript/Bindings.cpp
+  # 起動時の JS の読み込み（同梱 Resources/modes/*.js → ~/.nem/init.js。js-api.md §5・W-9）
+  src/NemScript/Loader.cpp
 )
 target_include_directories(NemScript PUBLIC src)
 target_include_directories(NemScript SYSTEM PUBLIC "${NEM_WEBVIEW2_INCLUDE}")
@@ -159,7 +163,7 @@ target_link_libraries(nem-spec PRIVATE NemCore)
 # ---- nem-selftest: コンソール exe。NemCore を叩く最小の検査 ----
 # ScriptTests.cpp（ScriptHost・WebView2）は SDK があるときだけ入れる（無ければ空）
 if(NEM_HAVE_WEBVIEW2)
-  set(NEM_SELFTEST_SCRIPT_SOURCES src/nem-selftest/ScriptTests.cpp)
+  set(NEM_SELFTEST_SCRIPT_SOURCES src/nem-selftest/ScriptTests.cpp src/nem-selftest/JsApiTests.cpp)
 else()
   set(NEM_SELFTEST_SCRIPT_SOURCES)
 endif()

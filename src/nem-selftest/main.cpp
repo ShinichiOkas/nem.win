@@ -14,6 +14,8 @@ namespace nemtest { void runTerminalTests(void (*check)(bool, const wchar_t*)); 
 // ScriptTests.cpp（ScriptHost: 非表示の WebView2・nem.*・W-2）。WebView2 SDK があるときだけ（CMake の NEM_HAVE_WEBVIEW2）
 #ifdef NEM_HAVE_WEBVIEW2
 namespace nemtest { void runScriptTests(void (*check)(bool, const wchar_t*)); }
+// JsApiTests.cpp（nem.* の受け皿 Bindings・Bootstrap.js.h・Loader: 同梱 JS の読み込み・nem.call の引数・文言・defineMajorMode・eval-expression）
+namespace nemtest { void runJsApiTests(void (*check)(bool, const wchar_t*)); }
 #endif
 // FeaturesTests.cpp（機能群: ProcessRunner・shell-command・compile・grep・Dired・customize・help）
 namespace nemtest { void runFeaturesTests(void (*check)(bool, const wchar_t*)); }
@@ -137,6 +139,11 @@ int wmain() {
 
     // 20. Editor の統合点（EditorIntegrationTests.cpp）: Frames・部分編集・set-option の 2 段の対話・機能群の宣言と registry.json の突き合わせ（台本 08/10/15）
     nemtest::runEditorIntegrationTests(check);
+
+    // 21. nem.*（JsApiTests.cpp）: Bindings・Bootstrap.js.h・Loader。WebView2 ランタイムが無ければ失敗（skip にしない・W-2）
+#ifdef NEM_HAVE_WEBVIEW2
+    nemtest::runJsApiTests(check);
+#endif
 
     std::wprintf(L"%d/%d passed\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;
