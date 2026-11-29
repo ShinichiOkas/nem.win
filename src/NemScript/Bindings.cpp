@@ -451,6 +451,20 @@ void Bindings::registerLoadFile() {
     c.implemented = true;
     c.recordable = true;
     c.remote = L"write";
+    c.interactive = true;
+    // 引数無しの対話: nem.mac CommandSystem.swift は readString("Load file: ", initial: <~ 表記の defaultDirectory>/, completion: .files(relativeTo: defaultDirectory))
+    //   〈履歴 "file"〉。ファイル名の補完候補（ディレクトリの中身）は NemWin 側が差し込む仕事なので、ここは問い・initial・履歴名だけ渡す。
+    c.collect = [this](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+        if (const Value* v = args.get(L"path"); v && v->isString() && !v->s.empty()) { proceed(args); return; }
+        if (!editor_.askString) throw NemError(L"load-file: 引数 path が要ります（対話では集められません）");
+        AskOptions opts;
+        std::wstring dir = editor_.currentBuffer().defaultDirectory();
+        if (!dir.empty()) opts.initial = displayPath(dir) + L"/";
+        editor_.askString(L"Load file: ", L"file", [args, proceed](const std::wstring& input) mutable {
+            args.set(L"path", Value::string(input));
+            proceed(args);
+        }, opts);
+    };
     c.body = [this](const CallContext& ctx) -> Value {
         std::wstring given = ctx.string(L"path");
         std::wstring abs = resolvePath(given);
