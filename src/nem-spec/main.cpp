@@ -105,12 +105,82 @@ Value buildRegistry(Editor& ed) {
     remote.set(L"read", read);
     remote.set(L"never", never);
     root.set(L"remote", remote);
-    // 設定項目・モード・顔・フックの登録簿は別の役のもので、Editor にはまだ束ねていない（報告に残す）。空で出す。
-    root.set(L"options", Value::array());
-    root.set(L"majorModes", Value::array());
-    root.set(L"minorModes", Value::array());
-    root.set(L"faces", Value::array());
-    root.set(L"hooks", Value::array());
+    // 設定項目（options-modes.md §1）
+    Value options = Value::array();
+    for (const auto& n : ed.options.names()) {
+        const OptionDecl* d = ed.options.find(n);
+        if (!d) continue;
+        Value o = Value::obj();
+        o.set(L"name", Value::string(d->name));
+        o.set(L"type", Value::string(d->type));
+        o.set(L"default", d->def);
+        o.set(L"doc", Value::string(d->doc));
+        o.set(L"scope", Value::string(OptionDecl::scopeName(d->scope)));
+        o.set(L"group", Value::string(d->group));
+        options.list.push_back(o);
+    }
+    root.set(L"options", options);
+    // メジャーモード（§2.1）。electricChars・indent・preview・syntax は JS の宣言の項（コアの表には無い）: 空・false で出す。
+    auto keymapOf = [](const std::vector<std::pair<std::wstring, std::wstring>>& keys) {
+        Value arr = Value::array();
+        for (const auto& kv : keys) {
+            Value e = Value::obj();
+            e.set(L"key", Value::string(kv.first));
+            e.set(L"command", Value::string(kv.second));
+            arr.list.push_back(e);
+        }
+        return arr;
+    };
+    Value majors = Value::array();
+    for (const auto& n : ed.modes.majorNames()) {
+        const MajorModeDecl* d = ed.modes.findMajor(n);
+        if (!d) continue;
+        Value m = Value::obj();
+        m.set(L"name", Value::string(d->name));
+        m.set(L"parent", Value::string(d->parent));
+        m.set(L"lighter", Value::string(d->lighter));
+        m.set(L"doc", Value::string(d->doc));
+        m.set(L"readOnly", Value::boolean(d->readOnly));
+        Value pats = Value::array();
+        for (const auto& p : d->filePatterns) pats.list.push_back(Value::string(p));
+        m.set(L"filePatterns", pats);
+        m.set(L"optionDefaults", Value::obj(d->optionDefaults));
+        m.set(L"keymap", keymapOf(d->keys));
+        m.set(L"electricChars", Value::array());
+        m.set(L"indent", Value::boolean(false));
+        m.set(L"preview", Value::boolean(false));
+        m.set(L"syntax", Value::boolean(false));
+        majors.list.push_back(m);
+    }
+    root.set(L"majorModes", majors);
+    // マイナーモード（§2.7）
+    Value minors = Value::array();
+    for (const auto& n : ed.modes.minorNames()) {
+        const MinorModeDecl* d = ed.modes.findMinor(n);
+        if (!d) continue;
+        Value m = Value::obj();
+        m.set(L"name", Value::string(d->name));
+        m.set(L"lighter", Value::string(d->lighter));
+        m.set(L"doc", Value::string(d->doc));
+        m.set(L"global", Value::boolean(d->global));
+        m.set(L"derived", Value::boolean(static_cast<bool>(d->isEnabled)));
+        m.set(L"keymap", keymapOf(d->keys));
+        minors.list.push_back(m);
+    }
+    root.set(L"minorModes", minors);
+    // 顔（§3.6）
+    Value faces = Value::array();
+    for (const auto& n : ed.faces.names()) {
+        Value f = Value::obj();
+        f.set(L"name", Value::string(n));
+        f.set(L"style", faceToValue(ed.faces.style(n)));
+        faces.list.push_back(f);
+    }
+    root.set(L"faces", faces);
+    // フック（§2.5）: 名前の配列
+    Value hooks = Value::array();
+    for (const auto& n : ed.hooks.declaredNames()) hooks.list.push_back(Value::string(n));
+    root.set(L"hooks", hooks);
     return root;
 }
 
