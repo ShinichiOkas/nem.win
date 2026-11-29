@@ -56,6 +56,7 @@ struct AskOptions {
     bool requireMatch = false;             // RET で候補に一致しない入力を受けない
     bool asciiOnly = false;                // 英字だけを打つ（入力の間 IME を閉じる。keys.md）
     bool spaceCompletes = false;           // SPC で単語の補完・? で候補の一覧
+    std::wstring initial;                  // 入力の初期値（nem.mac の readString の initial。空なら無し。customize-set の現在値・load-file のディレクトリ）
 };
 
 // askString の差し込みの包み。NemWin は 4 引数（AskOptions つき）で差し込む。3 引数の差し込み（候補と旗を捨てる）も受ける（既存の差し込み・selftest）。
