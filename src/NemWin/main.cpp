@@ -11,6 +11,7 @@
 #include "NemScript/Bindings.h"
 #include "NemScript/Loader.h"
 #include "NemScript/ScriptHost.h"
+#include "NemWin/KeyTranslate.h"
 #include "NemWin/Launch.h"
 
 #include <windows.h>
@@ -229,37 +230,57 @@ void RunMinibufferCommand(App& app, HWND hwnd) {
     }
 }
 
-// 文字キーをミニバッファへ。WM_CHAR で受ける（Alt なし・Ctrl なしの文字だけ）。
-void OnChar(App& app, HWND hwnd, wchar_t ch) {
-    if (!app.minibufferActive) return;
-    if (ch == L'\r') { RunMinibufferCommand(app, hwnd); InvalidateRect(hwnd, nullptr, FALSE); return; }
-    if (ch == L'\b') { if (!app.minibufferInput.empty()) app.minibufferInput.pop_back(); InvalidateRect(hwnd, nullptr, FALSE); return; }
-    if (ch < 0x20) return; // 制御文字は捨てる（C-g は WM_KEYDOWN 側）
-    app.minibufferInput.push_back(ch);
+// ミニバッファを抜ける（C-g）。
+void QuitMinibuffer(App& app, HWND hwnd) {
+    app.minibufferActive = false;
+    app.minibufferInput.clear();
+    app.minibufferPrompt.clear();
+    app.minibufferDone = nullptr;
+    app.editor.echo(L"Quit");
     InvalidateRect(hwnd, nullptr, FALSE);
 }
 
-// WM_KEYDOWN / WM_SYSKEYDOWN。Alt=Meta。処理したら true、OS に残すなら false。
-bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, bool alt) {
+// 統合点 2: WM_CHAR。ミニバッファが開いていればそこへ。それ以外は KeyTranslate を通して editor.insertText／feedKey。
+void OnChar(App& app, HWND hwnd, WPARAM wParam, LPARAM lParam) {
+    wchar_t ch = static_cast<wchar_t>(wParam);
+    if (app.minibufferActive) {
+        if (ch == L'\r') { RunMinibufferCommand(app, hwnd); InvalidateRect(hwnd, nullptr, FALSE); return; }
+        if (ch == L'\b') { if (!app.minibufferInput.empty()) app.minibufferInput.pop_back(); InvalidateRect(hwnd, nullptr, FALSE); return; }
+        if (ch < 0x20) return; // 制御文字は捨てる（C-g は WM_KEYDOWN 側）
+        app.minibufferInput.push_back(ch);
+        InvalidateRect(hwnd, nullptr, FALSE);
+        return;
+    }
+    auto r = nem::win::translateChar(wParam, lParam, app.editor.dispatcher.pending());
+    using K = nem::win::KeyTranslation::Kind;
+    if (r.kind == K::Text && !r.text.empty()) app.editor.insertText(r.text);
+    else if (r.kind == K::Key && !r.keyName.empty()) app.editor.feedKey(r.keyName);
+    else return;
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+// 統合点 2: WM_KEYDOWN / WM_SYSKEYDOWN。Alt=Meta。処理したら true、OS に残すなら false（Alt+F4・Alt+Space・F10・W-15）。
+bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
     bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
-    if (alt) {
-        if (vk == VK_F4 || vk == VK_SPACE) return false; // W-15: OS に残す
-        if (vk == 'X') {                                 // M-x: コマンド名を聞く（RET で登録簿を呼ぶ）
-            BeginMinibuffer(app, hwnd, L"M-x ", nullptr);
-            return true;
-        }
+    if (app.minibufferActive) {
+        // ミニバッファの間の最小の処理（補完・履歴は統合点 5）。文字は WM_CHAR へ。
+        if (ctrl && vk == 'G') { QuitMinibuffer(app, hwnd); return true; }
+        if (alt) return (vk != VK_F4 && vk != VK_SPACE); // Alt の組は食べる（OS のメニューを鳴らさない）
         return false;
     }
-    if (ctrl && vk == 'G') {                             // C-g: ミニバッファを抜ける
-        app.minibufferActive = false;
-        app.minibufferInput.clear();
-        app.minibufferPrompt.clear();
-        app.minibufferDone = nullptr;
-        app.echo = L"Quit";
+    auto r = nem::win::translateKeyDown(vk, lParam, app.editor.dispatcher.pending());
+    using K = nem::win::KeyTranslation::Kind;
+    switch (r.kind) {
+    case K::PassToOS: return false;
+    case K::Ignore:   return false;
+    case K::Text:     return false; // WM_CHAR に任せる
+    case K::Key:
+        // M-x は中核の keymap（execute-extended-command）が受ける。中核の対話は editor.askString（統合点 5）で UI に戻る。
+        app.editor.feedKey(r.keyName);
         InvalidateRect(hwnd, nullptr, FALSE);
         return true;
     }
-    return false; // それ以外は何もしない（文字は WM_CHAR へ）
+    return false;
 }
 
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -279,17 +300,16 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_ERASEBKGND:
         return 1; // Direct2D が全部塗る
     case WM_SYSKEYDOWN:
-        if (app && OnKeyDown(*app, hwnd, wParam, true)) return 0;
+        if (app && OnKeyDown(*app, hwnd, wParam, lParam, true)) return 0;
         return DefWindowProc(hwnd, msg, wParam, lParam);
     case WM_KEYDOWN:
-        if (app && OnKeyDown(*app, hwnd, wParam, false)) return 0;
+        if (app && OnKeyDown(*app, hwnd, wParam, lParam, false)) return 0;
         return DefWindowProc(hwnd, msg, wParam, lParam);
     case WM_SYSCHAR:
-        // Alt+x の WM_SYSCHAR をメニューのニーモニックとして鳴らさせない。
-        if (wParam == L'x' || wParam == L'X') return 0;
-        return DefWindowProc(hwnd, msg, wParam, lParam);
+        // Alt の組の WM_SYSCHAR をメニューのニーモニックとして鳴らさせない（Alt+Space は WM_SYSKEYDOWN で OS に残している）。
+        return 0;
     case WM_CHAR:
-        if (app) OnChar(*app, hwnd, static_cast<wchar_t>(wParam));
+        if (app) OnChar(*app, hwnd, wParam, lParam);
         return 0;
     case WM_COPYDATA:
         // 統合点 1: 2 つ目の nem（Launch::sendToRunningInstance）からの find-file。要求が空なら前に出すだけ。
