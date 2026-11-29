@@ -62,7 +62,6 @@ public:
 
 private:
     void onControllerCreated(ICoreWebView2Controller* controller);
-    void installBootstrap();
     void defineJsCommand(const std::wstring& name, const std::wstring& doc);
 
     CommandRegistry& registry_;
