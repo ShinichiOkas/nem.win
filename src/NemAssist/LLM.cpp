@@ -1,9 +1,12 @@
 // NemAssist: 提供元ごとの要求と応答の形（ai.md §1・§3・§5.3）。
 #include "NemAssist/LLM.h"
 
+#include "NemCore/Persist.h"
+
 #include <windows.h>
 
 #include <algorithm>
+#include <cwctype>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -110,14 +113,16 @@ std::wstring providerLabel(Provider p, const std::wstring& model) {
 
 LLMSettings::LLMSettings(std::wstring path) : path_(std::move(path)) {
     if (path_.empty()) {
-        auto home = environmentVariable(L"USERPROFILE");
-        path_ = (home ? *home : std::wstring(L".")) + L"\\.nem\\llm.json";
+        // 撮影・検証の起動（NEM_SNAPSHOT）は ~/.nem を読みも書きもしない（files-state.md §1.1）
+        noFile_ = nem::isSnapshotLaunch();
+        path_ = nem::stateFilePath(nem::StateFile::LlmJson);
     }
     load();
 }
 
 void LLMSettings::load() {
     data_.clear();
+    if (noFile_) return;
     std::ifstream f(std::filesystem::path(path_), std::ios::binary);
     if (!f) return;
     std::stringstream ss;
@@ -131,6 +136,8 @@ void LLMSettings::load() {
 }
 
 bool LLMSettings::save() const {
+    if (noFile_) return true; // 撮影の起動は書かない（メモリ上の値だけ生きる）
+    try { nem::ensureNemDirectory(); } catch (const nem::NemError&) { /* 下の書き込みの失敗で分かる */ }
     Json o = Json::obj();
     for (const auto& [k, v] : data_) o.set(w2u(k), Json::string(w2u(v)));
     std::error_code ec;
@@ -448,6 +455,14 @@ void LLMClient::listModels(Provider p, std::function<void(bool, std::vector<std:
         JsonResult jr = toJsonResult(r);
         if (!jr.ok) { if (done) done(false, {}, u2w(jr.error)); return; }
         if (done) done(true, parseModelList(p, jr.value), L"");
+    });
+}
+
+void LLMClient::agentRequest(Provider p, const std::wstring& model, const Json& body, std::function<void(JsonResult)> done) {
+    LLMConfig c = config(p, model);
+    HttpRequest req = buildAgentRequest(c, body);
+    http_.sendAsync(req, [done](HttpResult r) {
+        if (done) done(toJsonResult(r));
     });
 }
 

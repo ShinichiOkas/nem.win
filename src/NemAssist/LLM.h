@@ -35,7 +35,7 @@ bool supportsToolCalls(Provider p);
 // 設定（W-3）: ~/.nem/llm.json。読み書きは平らな object（"llm.provider": "anthropic" …）。
 class LLMSettings {
 public:
-    // path が空なら %USERPROFILE%\.nem\llm.json。
+    // path が空なら nem::stateFilePath(LlmJson)（%USERPROFILE%\.nem\llm.json。NEM_HOME で差し替わる）。
     explicit LLMSettings(std::wstring path = L"");
 
     Provider provider() const;                     // 知らない値・無いときは apple
@@ -55,6 +55,7 @@ public:
 
 private:
     std::wstring path_;
+    bool noFile_ = false; // 撮影の起動: ファイルに触らない
     std::map<std::wstring, std::wstring> data_;
 };
 
@@ -100,6 +101,9 @@ public:
                   std::function<void(TextResult)> done, std::function<void(const std::wstring&)> onDelta = nullptr);
 
     void listModels(Provider p, std::function<void(bool ok, std::vector<std::wstring> models, std::wstring error)> done);
+
+    // エージェントの 1 往復（§5.2）。body は buildAgentBody の出力。鍵・host は設定から差し込む。
+    void agentRequest(Provider p, const std::wstring& model, const Json& body, std::function<void(JsonResult)> done);
 
     // 探す順どおりの API キー。
     std::optional<std::string> apiKey(Provider p) const;
