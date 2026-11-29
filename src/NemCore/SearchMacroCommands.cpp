@@ -263,6 +263,8 @@ void SearchMacroExtras::registerCommands() {
         bool interactive = false;
         std::wstring remote = L"write";
         std::function<Value(const CallContext&)> body;
+        // 引数無しの対話で集める処理（§6.1）。無ければ従来どおり（前置引数→count・欠けていれば誤り）。
+        std::function<void(const std::optional<long long>&, Value, const std::function<void(Value)>&)> collect;
     };
     auto add = [&reg](Def d) {
         Command c;
@@ -275,7 +277,25 @@ void SearchMacroExtras::registerCommands() {
         c.remote = std::move(d.remote);
         c.implemented = true;
         c.body = std::move(d.body);
+        c.collect = std::move(d.collect);
         reg.define(std::move(c));
+    };
+    // 文字列の引数 1 つ（param）を、無ければミニバッファで尋ねて集める（FeatureCommands の askOneString と同じ作法）。
+    //   prompt は尋ねる時点で作る（default つきの問い）。history は履歴の名前。makeOptions は尋ねる時点で AskOptions を作る（無ければ補完なし）。
+    //   emptyMeansOmit が真なら空の入力は引数を置かない（clear-minibuffer-history の「空で全部」）。
+    Editor* E = &ed_;
+    auto askOne = [E](const wchar_t* param, std::function<std::wstring()> prompt, std::wstring history,
+                      std::function<AskOptions()> makeOptions = nullptr, bool emptyMeansOmit = false) {
+        return [E, param, prompt, history, makeOptions, emptyMeansOmit](const std::optional<long long>&, Value args,
+                                                                        const std::function<void(Value)>& proceed) {
+            if (const Value* v = args.get(param); v && v->isString() && !v->s.empty()) { proceed(args); return; }
+            if (!E->askString) throw NemError(std::wstring(L"引数 ") + param + L" が要ります（対話では集められません）");
+            AskOptions opts = makeOptions ? makeOptions() : AskOptions{};
+            E->askString(prompt(), history, [args, param, proceed, emptyMeansOmit](const std::wstring& input) mutable {
+                if (!(emptyMeansOmit && input.empty())) args.set(param, Value::string(input));
+                proceed(args);
+            }, opts);
+        };
     };
 
     const std::wstring queryDoc = L"探す文字列（regexp では ICU の正規表現）";
@@ -393,6 +413,7 @@ void SearchMacroExtras::registerCommands() {
                  return Value::null();
              });
          }});
+    // 引数無しの対話: nem.mac Macros.swift は ask("name", "Name for last kbd macro: ")（補完なし・履歴は既定の minibuffer）。
     add({L"name-last-kbd-macro", L"最後のマクロに名前を付けてコマンドにする（M-x で呼べ、AI のツールにもなる）",
          {Param::requiredString(L"name", L"コマンド名")}, L"null", false, true, L"write",
          [this](const CallContext& ctx) -> Value {
@@ -400,7 +421,8 @@ void SearchMacroExtras::registerCommands() {
                  macros.nameLastKbdMacro(ctx.string(L"name"));
                  return Value::null();
              });
-         }});
+         },
+         askOne(L"name", [] { return std::wstring(L"Name for last kbd macro: "); }, L"minibuffer")});
     add({L"kbd-macro-contents", L"最後のマクロ（または name のマクロ）の中身を返す。AI のツールコールと同じ形",
          {Param::optional(L"name", L"string", L"名前を付けたマクロ（省略で最後のマクロ）")}, L"array", false, false, L"read",
          [this](const CallContext& ctx) -> Value {
@@ -419,13 +441,20 @@ void SearchMacroExtras::registerCommands() {
                  return out;
              });
          }});
+    // 引数無しの対話: nem.mac Persist.swift は readString("Delete kbd macro: ", completion: .list(namedMacros.keys, requireMatch: true))（履歴は既定の minibuffer）。
     add({L"delete-kbd-macro", L"名前を付けたマクロを消す（保存からも）", {Param::requiredString(L"name", L"マクロの名前")},
          L"null", false, true, L"write", [this](const CallContext& ctx) -> Value {
              return guarded([&]() -> Value {
                  macros.deleteKbdMacro(ctx.string(L"name"));
                  return Value::null();
              });
-         }});
+         },
+         askOne(L"name", [] { return std::wstring(L"Delete kbd macro: "); }, L"minibuffer", [this] {
+             AskOptions o;
+             for (const auto& kv : macros.listKbdMacros()) o.candidates.push_back(kv.first);
+             o.requireMatch = true;
+             return o;
+         })});
     add({L"describe-kbd-macro", L"最後のマクロの中身を *Help* に出す（コマンドと引数の列）", {}, L"null", false, false, L"write",
          [this](const CallContext&) -> Value {
              return guarded([&]() -> Value {
@@ -436,34 +465,43 @@ void SearchMacroExtras::registerCommands() {
          }});
 
     // ---- レジスタ（features.md §6）----
+    // 引数無しの対話: nem.mac EditingExtras.swift は readChar("Copy to register: ") など（1 文字を読む。補完なし・履歴に足さない）。
+    //   中核の口は文字列を受ける askString しか無いので、問いの文言だけ揃え、補完なし・履歴なし（空）で尋ねる。1 文字で確定する作りは NemWin 側の仕事。
+    auto askRegister = [&askOne](const wchar_t* prompt) {
+        return askOne(L"register", [prompt] { return std::wstring(prompt); }, L"");
+    };
     add({L"copy-to-register", L"領域をレジスタに写す（C-x r s）", {Param::requiredString(L"register", regDoc)}, L"null", true, true,
          L"write", [this](const CallContext& ctx) -> Value {
              return guarded([&]() -> Value {
                  registers.copyToRegister(ctx.string(L"register"));
                  return Value::null();
              });
-         }});
+         },
+         askRegister(L"Copy to register: ")});
     add({L"insert-register", L"レジスタの文字列をポイントに入れる（C-x r i）", {Param::requiredString(L"register", regDoc)}, L"null",
          true, true, L"write", [this](const CallContext& ctx) -> Value {
              return guarded([&]() -> Value {
                  registers.insertRegister(ctx.string(L"register"));
                  return Value::null();
              });
-         }});
+         },
+         askRegister(L"Insert register: ")});
     add({L"point-to-register", L"ポイントの位置をレジスタに覚える（C-x r SPC）", {Param::requiredString(L"register", regDoc)}, L"null",
          true, true, L"write", [this](const CallContext& ctx) -> Value {
              return guarded([&]() -> Value {
                  registers.pointToRegister(ctx.string(L"register"));
                  return Value::null();
              });
-         }});
+         },
+         askRegister(L"Point to register: ")});
     add({L"jump-to-register", L"レジスタに覚えた位置へ飛ぶ（C-x r j）", {Param::requiredString(L"register", regDoc)}, L"null", true,
          true, L"write", [this](const CallContext& ctx) -> Value {
              return guarded([&]() -> Value {
                  registers.jumpToRegister(ctx.string(L"register"));
                  return Value::null();
              });
-         }});
+         },
+         askRegister(L"Jump to register: ")});
     ed_.registry.setModifying(L"insert-register", true);
 
     // ---- ミニバッファの履歴（features.md §7）----
@@ -474,6 +512,8 @@ void SearchMacroExtras::registerCommands() {
              for (const auto& s : history.history(ctx.string(L"name", L"minibuffer"))) out.list.push_back(Value::string(s));
              return out;
          }});
+    // 引数無しの対話: nem.mac MinibufferHistory.swift は readString("Clear history (空で全部): ", completion: .list(履歴の名前の一覧))
+    //   〈requireMatch なし・履歴は既定の minibuffer〉。空の入力なら name を置かず全部消す。
     add({L"clear-minibuffer-history", L"ミニバッファの履歴を消す（name を省くと全部。保存した履歴からも）",
          {Param::optional(L"name", L"string", L"履歴の名前（command・file・buffer・shell-command・grep・ai など）")}, L"null", false,
          true, L"write", [this](const CallContext& ctx) -> Value {
@@ -483,7 +523,12 @@ void SearchMacroExtras::registerCommands() {
                  history.clear(name);
                  return Value::null();
              });
-         }});
+         },
+         askOne(L"name", [] { return std::wstring(L"Clear history (空で全部): "); }, L"minibuffer", [this] {
+             AskOptions o;
+             for (const auto& kv : history.all()) o.candidates.push_back(kv.first);
+             return o;
+         }, true)});
     add({L"previous-history-element", L"ミニバッファに履歴の一つ前の入力を出す（M-p・↑）", {}, L"null", false, false, L"write",
          [this](const CallContext&) -> Value {
              return guarded([&]() -> Value {
