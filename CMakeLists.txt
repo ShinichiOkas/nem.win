@@ -21,12 +21,13 @@ add_library(NemCore STATIC
   src/NemCore/SurvivalCommands.cpp
   src/NemCore/Coding.cpp
   src/NemCore/FileIO.cpp
+  src/NemCore/Persist.cpp
   src/NemCore/KeyName.cpp
   src/NemCore/Keymap.cpp
 )
 target_include_directories(NemCore PUBLIC src)
-# FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName
-target_link_libraries(NemCore PUBLIC ole32 shell32)
+# FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName、Persist の ACL（SDDL の変換）
+target_link_libraries(NemCore PUBLIC ole32 shell32 advapi32)
 
 # ---- QuickJS-ng（W-2・唯一の外部依存）: 次の段で入れる ----
 # 置き場: external/quickjs-ng（git submodule）。入れたら src/NemScript/ とともに
