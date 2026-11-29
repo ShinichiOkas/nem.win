@@ -161,6 +161,7 @@ Face FaceTable::overlay(const Face& under, const Face& over) {
     r.italic = under.italic || over.italic;
     r.underline = under.underline || over.underline;
     r.strike = under.strike || over.strike;
+    r.dim = under.dim || over.dim;
     return r;
 }
 
@@ -340,6 +341,7 @@ void Renderer::drawText(std::wstring_view text, int col, int row, const Face& fa
     float w = cols * grid_.cellW, h = grid_.cellH;
     Rgba defFg{ defaultFg.r, defaultFg.g, defaultFg.b, defaultFg.a };
     Rgba fg = theme_.resolve(face.fg, defFg);
+    if (face.dim) fg.a *= 0.55f; // 薄い（SGR 2・faint）: 前景のアルファを落とす（背景・下線・打ち消し線も同じ筆で薄くなる）
     if (face.bg.kind != ColorRef::Kind::None) {
         target_->FillRectangle(D2D1::RectF(x, y, x + w, y + h), brush(toD2d(theme_.resolve(face.bg, theme_.background()))));
     }
@@ -372,7 +374,7 @@ bool sameFace(const Face* a, const Face* b) {
     if (!a || !b) return false;
     return a->fg.kind == b->fg.kind && a->fg.index == b->fg.index && a->fg.rgb == b->fg.rgb && a->fg.name == b->fg.name &&
            a->bg.kind == b->bg.kind && a->bg.index == b->bg.index && a->bg.rgb == b->bg.rgb && a->bg.name == b->bg.name &&
-           a->bold == b->bold && a->italic == b->italic && a->underline == b->underline && a->strike == b->strike;
+           a->bold == b->bold && a->italic == b->italic && a->underline == b->underline && a->strike == b->strike && a->dim == b->dim;
 }
 
 } // namespace

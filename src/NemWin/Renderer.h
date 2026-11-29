@@ -42,7 +42,8 @@ struct Face {
     bool italic = false;
     bool underline = false;
     bool strike = false;
-    bool isDefault() const { return fg.kind == ColorRef::Kind::None && bg.kind == ColorRef::Kind::None && !bold && !italic && !underline && !strike; }
+    bool dim = false;       // 薄い（端末の SGR 2・faint）。前景のアルファを落として描く（Renderer::drawText）
+    bool isDefault() const { return fg.kind == ColorRef::Kind::None && bg.kind == ColorRef::Kind::None && !bold && !italic && !underline && !strike && !dim; }
 };
 
 // 顔の表（名前 → 顔）。組み込みの既定の顔（generated/modes.md「既定の顔」の名前）を持つ。
