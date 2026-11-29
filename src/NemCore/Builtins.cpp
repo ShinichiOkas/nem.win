@@ -597,6 +597,50 @@ void registerBuiltins(Editor& ed) {
         reg.define(std::move(c));
     }
 
+    // ---- execute-extended-command（M-x）。nem.mac Builtins.swift: params [command, prefix?]・recordable false・
+    //      対話は readString(prefix ? "<prefix> M-x " : "M-x ", completion: .commands(e))〈実装済みのコマンド名・spaceCompletes・requireMatch・
+    //      history "command"・asciiOnly〉。本体は名前が空でなければ run(name, prefix) ----
+    {
+        Command c;
+        c.name = L"execute-extended-command";
+        c.doc = L"名前でコマンドを実行する（M-x）";
+        c.params = {Param::requiredString(L"command", L"コマンド名"), Param::optional(L"prefix", L"integer", L"前置引数", Value::null())};
+        c.returnType = L"null";
+        c.recordable = false;
+        c.interactive = true;
+        c.body = [E](const CallContext& cc) -> Value {
+            std::wstring n = cc.string(L"command");
+            if (!n.empty()) {
+                std::optional<long long> p;
+                if (cc.has(L"prefix")) p = cc.integer(L"prefix");
+                E->registry.run(n, p);
+            }
+            return Value::null();
+        };
+        c.collect = [E](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
+            if (const Value* v = args.get(L"command"); v && v->isString() && !v->s.empty()) { proceed(args); return; }
+            if (!E->askString) throw NemError(L"execute-extended-command: 引数 command が要ります（対話では集められません）");
+            AskOptions opts;
+            for (const std::wstring& n : E->registry.names()) {
+                const Command* cmd = E->registry.find(n);
+                if (cmd && cmd->implemented) opts.candidates.push_back(n);
+            }
+            opts.requireMatch = true;
+            opts.asciiOnly = true;
+            opts.spaceCompletes = true;
+            std::wstring prompt = prefix ? std::to_wstring(*prefix) + L" M-x " : std::wstring(L"M-x ");
+            E->askString(prompt, L"command", [args, prefix, proceed](const std::wstring& input) mutable {
+                std::wstring n = input;
+                while (!n.empty() && (n.front() == L' ' || n.front() == L'\t')) n.erase(n.begin());
+                while (!n.empty() && (n.back() == L' ' || n.back() == L'\t')) n.pop_back();
+                args.set(L"command", Value::string(n));
+                if (prefix) args.set(L"prefix", Value::integer(*prefix));
+                proceed(args);
+            }, opts);
+        };
+        reg.define(std::move(c));
+    }
+
     // ---- call-command（名前で構造化して呼ぶ。入れ子にできない） ----
 
     defPlain(L"call-command", L"名前 name のコマンドを引数 args で呼び、戻り値を返す（ツールの一覧に無いコマンドを呼ぶとき）", false, L"any",
