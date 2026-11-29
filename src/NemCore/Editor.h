@@ -224,6 +224,14 @@ public:
     // プレビューの窓（features.md §18）。NemWin（WebView2）が差し込む。無ければ preview-buffer は「未実装: preview-buffer（表示側が無い）」。
     //   html はモードの preview が返した完全な HTML 文書。基準の場所（baseURL）はバッファのディレクトリ。
     std::function<void(Buffer& buffer, const std::wstring& html)> showPreview;
+    // プレビューの追従の記録（中核側。features.md §18）。
+    //   previewShown: preview-buffer が showPreview を呼んだ直後に「このバッファを追従している」と記録する（Builtins.cpp）。
+    //   previewClosed: 表示側（NemWin）が窓を閉じたときに呼ぶ。追従の記録を消す（閉じたら追従をやめる）。
+    //   closePreview: 追従しているバッファが killBuffer で消えるときに中核が呼ぶ口（「バッファを閉じたらプレビューの窓も閉じる」）。NemWin が差し込む。
+    void previewShown(Buffer& buffer);
+    void previewClosed(Buffer& buffer);
+    Buffer* previewBuffer() const { return previewBuffer_; }
+    std::function<void(Buffer& buffer)> closePreview;
 
     // ---- バッファのファイルの状態（files-state.md §3。FileIO の FileState を Buffer に結び付ける表） ----
     std::map<const Buffer*, FileState> fileStates;
@@ -255,6 +263,7 @@ private:
     std::wstring lastClipboard_;                   // 最後に書いた／読んだクリップボードの文字列
     std::wstring currentMessage_;
     std::unique_ptr<RemoteServer> remote_;
+    Buffer* previewBuffer_ = nullptr;             // プレビューが追従しているバッファ（無ければ nullptr。features.md §18）
 };
 
 // 台本 01〜06 のコマンドの本実装を登録簿に載せる（Builtins.cpp）。

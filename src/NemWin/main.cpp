@@ -714,11 +714,16 @@ LRESULT CALLBACK PreviewWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             app->previewEnv.Reset();
             app->previewHwnd = nullptr;
             app->previewReady = false;
+            // 中核へ「プレビューを閉じた」と伝える（Editor::previewClosed。追従の記録が消える。features.md §18「閉じたら追従をやめる」）。
+            //   バッファ名を消す前に引く。バッファが既に無ければ（killBuffer の後）中核側の記録も既に無い。
+            if (!app->previewBufferName.empty()) {
+                if (nem::Buffer* b = app->editor.findBuffer(app->previewBufferName)) app->editor.previewClosed(*b);
+            }
             app->previewBufferName.clear();
             app->previewLastText.clear();
             app->previewPendingHtml.clear();
             if (app->hwnd) KillTimer(app->hwnd, kPreviewTimerId);
-            // 未配線: 中核へ「プレビューを閉じた」と伝える口は Editor.h に無い（showPreview だけ）。次の preview-buffer で窓を作り直す。
+            // 次の preview-buffer で窓を作り直す。
         }
         return 0;
     }
@@ -1161,8 +1166,14 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
     // 統合点 10: editor.showPreview（features.md §18）。別の Win32 窓（NemWinPreview）の WebView2 に HTML を出し、
     //   バッファのディレクトリを仮想ホスト nem.preview に割り当て（相対の参照の基準）、SetTimer 250 ms で本文の変化に追従する。
-    //   窓を閉じたら（WM_DESTROY）追従を止め、次の preview-buffer で作り直す。
+    //   窓を閉じたら（WM_DESTROY）中核へ previewClosed を伝えて追従を止め、次の preview-buffer で作り直す。
     app.editor.showPreview = [&app](nem::Buffer& b, const std::wstring& html) { ShowPreview(app, b, html); };
+    // 追従しているバッファが kill-buffer で消えるとき中核が呼ぶ（features.md §18「バッファを閉じたらプレビューの窓も閉じる」）。
+    //   窓を壊す（DestroyWindow は WM_DESTROY を同期で届け、そこで previewBufferName などを片付けて previewClosed を呼び返す。
+    //   この時点でバッファはまだ buffers_ にある。killBuffer 側でも記録を消すので二重に呼んでも害は無い）。
+    app.editor.closePreview = [&app](nem::Buffer& b) {
+        if (app.previewHwnd && app.previewBufferName == b.name()) DestroyWindow(app.previewHwnd);
+    };
     // 統合点 11: describe-key の readKeySequence（キーを 1 打ずつ読み、束縛か未定義に届いたら止まる）・レジスタの readChar（1 文字で即確定）。
     //   いずれも問いをミニバッファに出し、打鍵の間は TSF で IME を閉じる。C-g で取り消し（echo "Quit"・done は呼ばない）。
     app.editor.readKeySequence = [&app, hwnd](const std::wstring& prompt, std::function<void(const std::wstring&)> done) {

@@ -280,6 +280,7 @@ void registerBuiltins(Editor& ed) {
             if (!html) throw NemError(L"このモードにはプレビューがありません: " + E->modes.state(&b).major);
             if (!E->showPreview) throw NemError(L"未実装: preview-buffer（表示側が無い）");
             E->showPreview(b, *html);
+            E->previewShown(b); // 追従の記録（閉じたら previewClosed で消える・バッファを消すと closePreview を呼ぶ。features.md §18）
             return Value::boolean(true);
         };
         reg.define(std::move(pc));
