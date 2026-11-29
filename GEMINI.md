@@ -33,7 +33,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 ## 作業の約束
 
 - 作る順序は UI ファースト。窓・ミニバッファ・M-x が動く骨格を先に作り、中身が無いコマンドは `defineUnimplemented` で「未実装: 名前」と答えさせる（登録簿には `implemented: false` で載せる）
-- 新しいファイルの既定は UTF-8・LF（Windows でも CRLF を既定にしない）。バッチだけ ASCII・CRLF（`.gitattributes`）
+- 新しいファイルの既定は UTF-8・LF（Windows でも CRLF を既定にしない）。バッチだけ ASCII・CRLF（`.gitattributes`）。**`.ps1` だけは UTF-8 BOM 付き**（Windows PowerShell 5.1 が BOM 無しの日本語コメントを誤って読み構文エラーになるため。2026-11-30 骨格の役が確認）
 - Emacs のキーを OS の標準キーより優先する。CUA（Ctrl+C／Ctrl+V）は持たない。Alt＝Meta。Alt+F4・Alt+Space は OS に残し、F10 はメニュー（W-15）
 - 変更したら `nem-selftest` を通す。画面に関わる変更は `scripts/snapshot.ps1` で撮って確かめる
 - 自動化・ビルドのスクリプトは PowerShell（`.ps1`）。bash は使わない

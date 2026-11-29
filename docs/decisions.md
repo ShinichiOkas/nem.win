@@ -7,7 +7,7 @@
 
 | 番号 | 問い | 採る案 | 状態 | 根拠・測定の予定 |
 |---|---|---|---|---|
-| W-1 | 実装言語と UI の土台 | **C++20 ＋ Win32 ＋ DirectWrite/Direct2D。CMake ＋ MSVC（Visual Studio Build Tools だけ。IDE 不要）**。単一 exe・ランタイム配布なし | 確定 | 2026-11-30 師匠「基本的に賛成」。理由: 軽量・依存なし・QuickJS-ng（C）の埋め込みが素直・Win32 API（ConPTY・CredWrite・TSF・IFileOperation）を直接叩ける |
+| W-1 | 実装言語と UI の土台 | **C++20 ＋ Win32 ＋ DirectWrite/Direct2D。CMake ＋ MSVC（Visual Studio Build Tools だけ。IDE 不要）**。単一 exe・ランタイム配布なし | 確定 | 2026-11-30 師匠「基本的に賛成」。理由: 軽量・依存なし・QuickJS-ng（C）の埋め込みが素直・Win32 API（ConPTY・CredWrite・TSF・IFileOperation）を直接叩ける。測定 2026-11-30: OS 同梱の d2d1/dwrite/user32/gdi32 だけでリンクでき、exe 858 KB（clang 静的リンク）。MSVC での大きさは未測定 |
 | W-2 | 拡張言語・JS エンジン | **JavaScript。QuickJS-ng を同梱（唯一の外部依存）** | 確定 | 2026-11-30 師匠「JSで行きましょう」。JS 以外（Lua・Scheme・Janet・Wasm・PowerShell）は共通仕様の必須（同梱 JS を同じファイルで読む・js-api.md・台本 18）を壊すため見送り。Lua を採るなら nem.mac も同時に変える L サイズの判断になる |
 | W-3 | LLM の設定の置き場 | `~/.nem/llm.json`（レジストリは使わない。秘密は入れない） | 仮 | nem.mac が UserDefaults のままでも nem.win は llm.json で始める。持ち運びの実機で確かめる |
 | W-4 | 外部操作の口の通り道 | AF_UNIX `%USERPROFILE%\.nem\nem.sock` を既定、名前付きパイプは代わり | 仮 | 測る: Windows 10 1803+ の AF_UNIX の可用性、権限（0600 相当を ACL でどう作るか）、nem-mcp からの見つけ方。ダメなら名前付きパイプ `\\.\pipe\nem-<sid>` に切り替える |
@@ -57,3 +57,4 @@
 | 日付 | 内容 |
 |---|---|
 | 2026-11-30 | 初版。W-1・W-2 を師匠の決定で確定、W-3〜W-23 を仮採用 |
+| 2026-11-30 | W-1 に最初の測定値（exe 858 KB・clang）、W-24〜W-27 を仮で追加 |
