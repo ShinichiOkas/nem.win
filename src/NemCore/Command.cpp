@@ -129,8 +129,11 @@ Value CommandRegistry::execute(const Command& c, Value checkedArgs, bool interac
     if (c.modifying && hooks.readOnlyBufferName) {
         if (auto ro = hooks.readOnlyBufferName()) throw NemError(L"Buffer is read-only: " + *ro);
     }
-    // 3. 取り消しの区切り（対話でない・記録しない・書き換えない の 3 つがそろえば入れない）
-    if (hooks.undoBoundary && (interactive || c.recordable || c.modifying)) hooks.undoBoundary(c.name);
+    // 外（MCP・JS・ツール）から読むだけのコマンドを呼んでも、利用者の操作のつながり
+    // （kill の結合・連続入力の取り消し単位・C-n の桁・yank-pop）を切らない（nem.mac の quiet）。
+    const bool quiet = !interactive && !c.recordable && !c.modifying;
+    // 3. 取り消しの区切り（quiet なら入れない）
+    if (hooks.undoBoundary && !quiet) hooks.undoBoundary(c.name);
     // 4. 記録（run で・recordable・実装済み。本体の前）
     if (interactive && c.recordable && invocationObserver) invocationObserver(recordedInvocation(c, checkedArgs));
     // 5. 本体
@@ -147,15 +150,19 @@ Value CommandRegistry::execute(const Command& c, Value checkedArgs, bool interac
         }
     } catch (...) {
         --depth_;
-        if (hooks.afterBody) hooks.afterBody(c.name);
-        if (depth_ == 0 && hooks.setLastCommand && !keepsLastCommand(c.name)) hooks.setLastCommand(c.name);
+        if (!quiet) {
+            if (hooks.afterBody) hooks.afterBody(c.name);
+            if (depth_ == 0 && hooks.setLastCommand && !keepsLastCommand(c.name)) hooks.setLastCommand(c.name);
+        }
         throw;
     }
     --depth_;
-    // 6. 本体の後
-    if (hooks.afterBody) hooks.afterBody(c.name);
-    // 7. 直前のコマンド（いちばん外側だけ）
-    if (depth_ == 0 && hooks.setLastCommand && !keepsLastCommand(c.name)) hooks.setLastCommand(c.name);
+    if (!quiet) {
+        // 6. 本体の後
+        if (hooks.afterBody) hooks.afterBody(c.name);
+        // 7. 直前のコマンド（いちばん外側だけ）
+        if (depth_ == 0 && hooks.setLastCommand && !keepsLastCommand(c.name)) hooks.setLastCommand(c.name);
+    }
     return result;
 }
 
