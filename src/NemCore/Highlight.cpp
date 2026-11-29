@@ -275,7 +275,7 @@ StyleId Highlighter::overlay(StyleId base, const std::wstring& face) {
 
 void Highlighter::invalidateAll() {
     faceIds_.clear();
-    for (auto& [b, h] : buffers_) { h.clear(); h.fontMode.clear(); h.rules = nullptr; }
+    for (auto& kv : buffers_) { BufferHighlight& h = kv.second; h.clear(); h.fontMode.clear(); h.rules = nullptr; }
 }
 
 std::pair<std::vector<StyleId>, LineState> Highlighter::line(const std::wstring& text, LineState entry, const SyntaxRules& r) {

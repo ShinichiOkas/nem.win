@@ -104,6 +104,7 @@ add_executable(nem-selftest
   src/nem-selftest/TerminalTests.cpp
   src/nem-selftest/RenderTests.cpp
   src/nem-selftest/FeaturesTests.cpp
+  src/nem-selftest/HighlightTests.cpp
   src/nem-mcp/McpBridge.cpp
   # RenderTests が引く NemWin の純粋な計算（格子・配置・顔・Theme の色表・クリップボードの行末）。窓は作らない。
   src/NemWin/Renderer.cpp

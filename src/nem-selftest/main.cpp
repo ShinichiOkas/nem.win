@@ -17,6 +17,8 @@ namespace nemtest { void runScriptTests(void (*check)(bool, const wchar_t*)); }
 namespace nemtest { void runFeaturesTests(void (*check)(bool, const wchar_t*)); }
 // RenderTests.cpp（NemWin: 格子・窓の配置・顔・Theme の色表・クリップボードの行末。窓無しの計算だけ）
 namespace nemtest { void runRenderTests(void (*check)(bool, const wchar_t*)); }
+// HighlightTests.cpp（色付けの処理本体・jit-lock・顔の登録簿・AI の組。JS は使わず規則を C++ のデータで渡す・AD-5）
+namespace nemtest { void runHighlightTests(void (*check)(bool, const wchar_t*)); }
 
 namespace {
 
@@ -87,6 +89,9 @@ int wmain() {
 
     // 11. 機能群（FeaturesTests.cpp）: ProcessRunner（W-11）・shell-command・compile・grep（W-5）・Dired（W-19）・customize・help
     nemtest::runFeaturesTests(check);
+
+    // 12. 色付け（HighlightTests.cpp）: 処理本体・jit-lock・codeBlock・highlightHTML・顔の登録簿・AI の組
+    nemtest::runHighlightTests(check);
 
     std::wprintf(L"%d/%d passed\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;
