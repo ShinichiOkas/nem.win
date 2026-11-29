@@ -469,8 +469,7 @@ void CustomizeEngine::registerCommands(CommandRegistry& reg) {
         return [f]() -> std::wstring { try { return f().description(); } catch (const NemError& e) { return e.message; } };
     };
     reg.define(L"customize", L"設定項目と顔を *Customize* に並べて変える", wrap([this] { return customize(); }));
-    reg.define(L"customize-group", L"群の設定項目だけを並べる", [this]() -> std::wstring { (void)this; return L"Customize group: "; });
-    reg.define(L"customize-option", L"1 つの設定項目だけを出す", [this]() -> std::wstring { (void)this; return L"Customize option: "; });
+    // customize-group・customize-option（引数あり）は FeatureCommands.cpp が Param/Value 版で登録する（registry.json の params・returnType に一致）。
     reg.define(L"save-options", L"既定と違う全体の値を custom.json に書く", wrap([this] { return Value::string(saveOptions()); }));
     reg.define(L"customize-set", L"ポイントの項目の値を変える（真偽値は切り替え）", wrap([this] { return customizeSet(std::nullopt); }));
     reg.define(L"customize-save", L"save-options を呼んで表示を作り直す", wrap([this] { return customizeSave(); }));
