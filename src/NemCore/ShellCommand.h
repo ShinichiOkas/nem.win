@@ -36,6 +36,26 @@ struct EditorHost {
     std::function<std::optional<std::wstring>(const std::wstring& bufferName, const std::wstring& command)> startTerminal;
     // 履歴に足す（履歴の名前・値）。
     std::function<void(const std::wstring& history, const std::wstring& value)> addHistory;
+
+    // ---- compile・grep・Dired・customize・help が使う口 ----
+    // 名前のバッファ（無ければ作る）の本文を置き換え、モードを付ける。窓には出さない。
+    std::function<void(const std::wstring& bufferName, const std::wstring& text, const std::wstring& mode)> setBufferText;
+    // 名前のバッファの末尾に足す（末尾にポイントがある窓は追う）。
+    std::function<void(const std::wstring& bufferName, const std::wstring& text)> appendToBuffer;
+    // 名前のバッファを別の窓に出す（既に出ていれば何もしない）。
+    std::function<void(const std::wstring& bufferName)> displayBufferOtherWindow;
+    // ファイルを別の窓に開き、1 始まりの行・桁へポイントを置く（桁は行末を超えれば行末）。
+    std::function<void(const std::wstring& path, long long line, long long column)> openFileOtherWindow;
+    // 名前のバッファの、1 始まりの行へ窓を動かす（*compilation* の窓）。
+    std::function<void(const std::wstring& bufferName, long long line)> moveBufferWindowToLine;
+    // いまのバッファの、ポイントの行（1 始まり）。
+    std::function<long long()> currentLine;
+    // いまのバッファをこの窓に切り替える（名前）。
+    std::function<void(const std::wstring& bufferName)> switchToBuffer;
+    // 状態の置き場（%USERPROFILE%\.nem。末尾の区切りなし）。無ければ環境変数から求める。
+    std::function<std::wstring()> stateDirectory;
+    // 設定項目を全体の値として変える（customize）。
+    std::function<void(const std::wstring& name, const Value& v)> setOption;
 };
 
 // shell-command の本体（構造化の呼び出し）。戻り値 {status, output, timedOut} か、`&` のときは端末のバッファ名（string）。
