@@ -201,10 +201,16 @@ void registerFeatureCommands(Editor& ed) {
     def(reg, L"customize-set", L"ポイントの項目の値を変える（RET。真偽値は切り替え、ほかはミニバッファで尋ねる）", {}, L"null", false, L"write", false,
         [E](const CallContext&) -> Value {
             Value q = E->customize->customizeSet(std::nullopt);
-            if (q.isString()) {
-                // 問いの文言が返った（真偽値でない項目）。ミニバッファで尋ねる。無ければエコーに出す。
-                if (E->askString) E->askString(q.s, L"customize-set", [E](const std::wstring& input) { E->customize->customizeSet(input); });
-                else E->echo(q.s);
+            if (q.isObject()) {
+                // 問い {prompt, initial} が返った（真偽値でない項目）。nem.mac Customize.swift は readString("Set <名> (<型>): ", initial: 現在値)・
+                //   readString("Face <名> (例: …): ", initial: 顔の文言)〈補完なし・履歴は既定の minibuffer〉。ミニバッファで尋ねる。無ければエコーに出す。
+                const Value* p = q.get(L"prompt");
+                const Value* ini = q.get(L"initial");
+                std::wstring prompt = (p && p->isString()) ? p->s : L"";
+                AskOptions opts;
+                opts.initial = (ini && ini->isString()) ? ini->s : L"";
+                if (E->askString) E->askString(prompt, L"minibuffer", [E](const std::wstring& input) { E->customize->customizeSet(input); }, opts);
+                else E->echo(prompt + opts.initial);
             }
             return Value::null();
         });

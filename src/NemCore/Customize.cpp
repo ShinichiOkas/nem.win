@@ -402,8 +402,15 @@ Value CustomizeEngine::customizeSet(const std::optional<std::wstring>& input) {
     if (!v) throw NemError(L"項目の行で使います");
     const CustomizeItem* it = itemAtPoint(*v);
     if (!it) throw NemError(L"項目の行で使います");
+    // input が無ければ問いを返す: {prompt, initial}（nem.mac Customize.swift の readString と同じ文言。現在値は initial）。
+    auto ask = [](const std::wstring& prompt, const std::wstring& initial) {
+        Value q = Value::obj();
+        q.set(L"prompt", Value::string(prompt));
+        q.set(L"initial", Value::string(initial));
+        return q;
+    };
     if (it->isFace) {
-        if (!input) return Value::string(L"Face " + it->name + L": " + faceValue(it->name).text());
+        if (!input) return ask(L"Face " + it->name + L" (例: fg=#c03030 bold・4 italic・default): ", faceValue(it->name).text());
         setFaceValue(it->name, FaceSpec::parse(*input));
         refreshAll();
         return Value::null();
@@ -416,7 +423,7 @@ Value CustomizeEngine::customizeSet(const std::optional<std::wstring>& input) {
         refreshAll();
         return Value::null();
     }
-    if (!input) return Value::string(L"Set " + d->name + L": " + (cur.isString() ? cur.s : customizeValueText(cur)));
+    if (!input) return ask(L"Set " + d->name + L" (" + d->type + L"): ", cur.isString() ? cur.s : customizeValueText(cur));
     Value nv = parseOptionInput(d->type, *input);
     if (!nv.matchesType(d->type)) throw NemError(L"型が合いません: " + d->name + L" は " + d->type);
     setOptionValue(d->name, nv);
