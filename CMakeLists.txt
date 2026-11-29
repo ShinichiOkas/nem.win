@@ -21,6 +21,8 @@ add_library(NemCore STATIC
   src/NemCore/SurvivalCommands.cpp
   src/NemCore/Coding.cpp
   src/NemCore/FileIO.cpp
+  src/NemCore/KeyName.cpp
+  src/NemCore/Keymap.cpp
 )
 target_include_directories(NemCore PUBLIC src)
 # FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName

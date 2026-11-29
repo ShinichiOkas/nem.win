@@ -1,0 +1,54 @@
+// NemCore: キー名の文法（keys.md §1〜§2）。構文解析・正規化・キー列の分割。
+// Win32 には依存しない（OS のキーからキー名への変換は NemWin/KeyTranslate にある）。
+#pragma once
+
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace nem::key {
+
+// 1 つのキー名を分解した形。基は 1 文字（"a"・"%"）か名前（"RET"・"TAB"・"DEL"・"ESC"・"SPC"・"<f1>"・"<up>" など）。
+struct Key {
+    bool ctrl = false;   // C-
+    bool meta = false;   // M-
+    bool shift = false;  // S-（普通のバッファでは S-RET だけ。端末へ行くキーでは名前キーの Shift を残す）
+    bool super_ = false; // s-（前置きの途中のメニューに無い ⌘ の組。Windows では出ない）
+    std::wstring base;
+
+    bool hasModifier() const { return ctrl || meta || shift || super_; }
+};
+
+// キー名を分解する。修飾は "C-" "M-" "S-" "s-" の繰り返し（順不同・重複可）。空文字列なら nullopt。
+std::optional<Key> parse(const std::wstring& keyName);
+
+// 分解した形から正規の書き方へ（修飾は C- M- S- s- の順）。
+std::wstring format(const Key& k);
+
+// 正規化（必須）: 修飾の順を C- M- S- s- にそろえ、重なった修飾は 1 つにする（"M-C-s" → "C-M-s"）。
+// 入力の側と割り当ての側の両方で使う。読めない名前はそのまま返す。
+std::wstring normalize(const std::wstring& keyName);
+
+// キー列（"C-x C-f"）を空白で割る。連続した空白は 1 つと同じ（空の要素は捨てる）。各キーは正規化する。
+std::vector<std::wstring> splitSequence(const std::wstring& sequence);
+
+// キー列を半角空白でつなぐ。
+std::wstring joinSequence(const std::vector<std::wstring>& keys);
+
+// 基が名前のキーか（RET TAB DEL ESC SPC <backtab> <left> … <f12>）。"<" や ">" 1 文字は文字のキー。
+bool isNamedBase(const std::wstring& base);
+
+// 既知の名前キーの一覧に載っているか（<f13> 以上や <kp-…> は無い）。
+bool isKnownNamedBase(const std::wstring& base);
+
+// 修飾も名前も無い 1 文字（書記素 1 つ）のキーか。割り当てに当たらなければ self-insert-command になる（keys.md §4.3）。
+// "SPC" も真（空白 1 文字を挿入する）。
+bool isSelfInsertable(const std::wstring& keyName);
+
+// 1 文字キー → 挿入する文字列（"SPC" → " "）。self-insertable でなければ nullopt。
+std::optional<std::wstring> insertedText(const std::wstring& keyName);
+
+// Meta を足す（ESC の畳み込みに使う。keys.md §4.3 の 7）: "x" → "M-x"、"C-s" → "C-M-s"、既に Meta つきならそのまま。
+std::wstring withMeta(const std::wstring& keyName);
+
+} // namespace nem::key
