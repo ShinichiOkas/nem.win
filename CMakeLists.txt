@@ -39,12 +39,21 @@ add_library(NemCore STATIC
   src/NemCore/TerminalEmulator.cpp
   src/NemCore/TerminalKeys.cpp
   src/NemCore/ConPtyProcess.cpp
+  # 機能群（features.md）: 子プロセス（W-11）・shell-command・compile・grep（W-5）・Dired（W-19）・customize・help
+  src/NemCore/ProcessRunner.cpp
+  src/NemCore/ShellCommand.cpp
+  src/NemCore/Compile.cpp
+  src/NemCore/Grep.cpp
+  src/NemCore/Dired.cpp
+  src/NemCore/Customize.cpp
+  src/NemCore/Help.cpp
 )
 target_include_directories(NemCore PUBLIC src)
 # FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName、Persist の ACL（SDDL の変換）
 # RemoteServer の AF_UNIX ソケット（Winsock2: ws2_32）とソケットファイルの ACL（advapi32）
 # TerminalEmulator の文字種（OS の ICU・icu.dll・W-13: icu.lib）
-target_link_libraries(NemCore PUBLIC ole32 shell32 advapi32 ws2_32 icu)
+# Dired の自然順（shlwapi: StrCmpLogicalW・W-19）とごみ箱（IFileOperation: ole32・shell32・uuid）
+target_link_libraries(NemCore PUBLIC ole32 shell32 advapi32 ws2_32 icu shlwapi uuid)
 
 # ---- WebView2 SDK（W-2: JS エンジンは Windows 標準の WebView2 ランタイム。同梱・自前のエンジンは置かない） ----
 # ヘッダ WebView2.h と静的 loader WebView2LoaderStatic.lib は Microsoft が NuGet で配る（Microsoft.Web.WebView2）。
@@ -77,7 +86,7 @@ add_executable(nem WIN32
   src/NemWin/Dpi.cpp
 )
 # Theme は C++/WinRT の UISettings（windowsapp）と DwmSetWindowAttribute（dwmapi）。Tsf は TSF（msctf.lib は不要・COM のみ）。
-target_link_libraries(nem PRIVATE NemCore NemScript d2d1 dwrite dwmapi windowsapp ole32 oleaut32 user32 gdi32)
+target_link_libraries(nem PRIVATE NemCore NemScript d2d1 dwrite dwmapi windowsapp ole32 oleaut32 uuid user32 gdi32)
 
 # ---- nem-mcp: コンソール exe。標準入出力の MCP サーバー（nem の口 nem.sock へ取り次ぐ。AD-3・remote-mcp.md §3） ----
 add_executable(nem-mcp
@@ -93,6 +102,7 @@ add_executable(nem-selftest
   src/nem-selftest/ScriptTests.cpp
   src/nem-selftest/TerminalTests.cpp
   src/nem-selftest/RenderTests.cpp
+  src/nem-selftest/FeaturesTests.cpp
   src/nem-mcp/McpBridge.cpp
   # RenderTests が引く NemWin の純粋な計算（格子・配置・顔・Theme の色表・クリップボードの行末）。窓は作らない。
   src/NemWin/Renderer.cpp
