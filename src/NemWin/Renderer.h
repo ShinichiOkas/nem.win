@@ -71,7 +71,8 @@ struct StyleRun {
 
 class Grid {
 public:
-    // 1 コードポイントの幅（桁）。East Asian Width の W・F は 2、結合文字（Mn/Me）は 0、それ以外は 1。OS の ICU（icu.h。W-13）で引く。
+    // 1 コードポイントの幅（桁）。East Asian Width の W・F は 2、結合文字（Mn/Me）・ZWJ・異体字選択子は 0、それ以外は 1。
+    // 範囲表は自前（外部依存ゼロ。ICU 版は W-13 で OS の icu.dll に替える余地を残す。要確認）。
     static int charWidth(char32_t cp);
     // UTF-16 文字列の幅（桁）。サロゲートペアは 1 コードポイントにまとめる。TAB は次の tabWidth の倍数まで。
     static int textWidth(std::wstring_view s, int tabWidth = 8);
