@@ -213,7 +213,6 @@ nem::win::FrameModel BuildFrameModel(App& app) {
     // 統合点 2: IME の未確定文字列（TSF の onCompositionChanged で写したもの。カーソル位置に下線で出す）
     m.composition = app.composition;
     m.compositionCaret = app.compositionCaret;
-    // 未配線: composition／compositionCaret（TSF の未確定文字列・統合点 2 の TSF）
     m.faces = &app.faces;
     return m;
 }
@@ -771,6 +770,11 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         }
         app.assistant->install(); // 登録簿が揃った後に 1 回
     }
+
+    // 未配線: 統合点 10 — editor.showPreview（別窓の WebView2・0.25 s の追従・baseURL はバッファのディレクトリ）。
+    //   未設定のままなら中核が preview-buffer を「未実装: preview-buffer（表示側が無い）」と答える（落とさない）。
+    // 未配線: 統合点 11 — describe-key の readKeySequence・register の readChar・load-file のファイル名 TAB 補完（履歴名 file）。
+    //   中核の口の名前を確かめていない（Editor.h に readKeySequence／readChar は無い）。
 
     // 統合点 4: 外部操作の口（remote-enabled が t か NEM_SOCKET があれば開く）。
     app.editor.startRemoteIfEnabled();
