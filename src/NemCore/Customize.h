@@ -1,6 +1,7 @@
 // NemCore: customize（*Customize* バッファ）。features.md §17・options-modes.md §1.6/§1.7。Win32 の窓・描画に依存しない。
 // 設定項目と顔を並べて変え、custom.json へ保存する。状態は [既定]／[変更（未保存）]／[保存済み]。
-// 中核の Faces はまだ接続していないので、項目の表（OptionDecl。定義は Options.h）は CustomizeEngine に登録して使う。
+// 設定項目の宣言と全体の値は Editor の OptionRegistry（Options.h）を正として読む・書く。保存・読み込みも OptionRegistry の口を呼ぶ。
+// 顔は中核の Faces とまだ接続していないので、組み込みの顔の表はここに登録して使う（別の役）。
 #pragma once
 
 #include "NemCore/Command.h"
@@ -53,14 +54,17 @@ struct CustomizeItem {
 
 class CustomizeEngine {
 public:
-    explicit CustomizeEngine(EditorHost& host);
+    // options は Editor の OptionRegistry（宣言と全体の値の正）。CustomizeEngine より長生きであること。
+    CustomizeEngine(EditorHost& host, OptionRegistry& options);
 
-    // ---- 項目・顔の表（中核が揃うまでの口。揃ったら中核の表を写す）----
-    void declareOption(const OptionDecl& d);
+    // ---- 項目・顔の表 ----
+    // 設定項目の宣言は OptionRegistry のもの（define は OptionRegistry へ）。
+    const OptionRegistry& options() const { return opts_; }
+    const OptionDecl* findOption(const std::wstring& name) const { return opts_.find(name); }
+    // 顔は中核の Faces が揃うまでの口（組み込みの顔をここに登録する）。
     void declareFace(const std::wstring& name, const FaceSpec& builtin);
-    const std::vector<OptionDecl>& options() const { return options_; }
 
-    // 全体の値（既定と違うものだけ持つ）。host の getOption/setOption があればそれも呼ぶ。
+    // 全体の値（無ければ既定値）。読む・書く・消すは OptionRegistry へ取り次ぐ（バッファごとの値は扱わない）。
     Value optionValue(const std::wstring& name) const;
     void setOptionValue(const std::wstring& name, const Value& v);
     void resetOption(const std::wstring& name);
@@ -69,11 +73,15 @@ public:
     void resetFace(const std::wstring& name);
 
     // ---- custom.json ----
+    // OptionRegistry::customFilePath。無ければ <状態の置き場>\custom.json。
     std::wstring customJsonPath() const;
-    // 全体の値のうち既定と違うもの＋組み込みと違う顔を書く。戻り値は書いたパス。
+    // OptionRegistry::saveOptions を呼ぶ（既定と違う全体の値＋未登録の値＋組み込みと違う顔）。戻り値は書いたパス。
     std::wstring saveOptions();
-    // 読む（無ければ何もしない）。型が合わない値は飛ばす。
-    void loadCustomJson();
+    // 読む（無ければ何もしない）。項目は OptionRegistry::loadCustomJsonText（型が合わない値は飛ばす）、@faces はここで読む。
+    // 戻り値は起動のまとめに残す文言。
+    std::vector<std::wstring> loadCustomJson();
+    // 組み込みと違う顔（custom.json の @faces の形）。OptionRegistry::facesForSave に差す。
+    Value facesCustomValue() const;
     // save-options が最後に書いた中身（[保存済み] の判定に使う）。
     const std::map<std::wstring, Value>& savedValues() const { return saved_; }
 
@@ -104,13 +112,11 @@ private:
     View* currentView();
     const CustomizeItem* itemAtPoint(View& v) const;
     void show(View& v);
-    const OptionDecl* findOption(const std::wstring& name) const;
     std::wstring stateDir() const;
 
     EditorHost& host_;
-    std::vector<OptionDecl> options_;
-    std::map<std::wstring, Value> values_;    // 全体の値（既定と違うものだけ）
-    std::map<std::wstring, Value> saved_;     // 保存した値
+    OptionRegistry& opts_;                    // 宣言と全体の値の正（Editor の options）
+    std::map<std::wstring, Value> saved_;     // 保存した値（既定と違うものだけ。[保存済み] の判定）
     std::map<std::wstring, FaceSpec> builtinFaces_;
     std::map<std::wstring, FaceSpec> faces_;  // いまの顔（組み込みと違うものだけ）
     std::map<std::wstring, FaceSpec> savedFaces_;
