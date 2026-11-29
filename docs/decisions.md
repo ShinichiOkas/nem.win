@@ -7,7 +7,7 @@
 
 | 番号 | 問い | 採る案 | 状態 | 根拠・測定の予定 |
 |---|---|---|---|---|
-| W-1 | 実装言語と UI の土台 | **C++20 ＋ Win32 ＋ DirectWrite/Direct2D。CMake ＋ MSVC（Visual Studio Build Tools だけ。IDE 不要）**。単一 exe・ランタイム配布なし | 確定 | 2026-11-30 師匠「基本的に賛成」。理由: 軽量・依存なし・QuickJS-ng（C）の埋め込みが素直・Win32 API（ConPTY・CredWrite・TSF・IFileOperation）を直接叩ける。測定 2026-11-30: OS 同梱の d2d1/dwrite/user32/gdi32 だけでリンクでき、exe 858 KB（clang 静的リンク）。MSVC での大きさは未測定 |
+| W-1 | 実装言語と UI の土台 | **C++20 ＋ Win32 ＋ DirectWrite/Direct2D。CMake ＋ MSVC（Visual Studio Build Tools だけ。IDE 不要）。x64 のみ（32 ビットは作らない）。コンパイラは MSVC のみ（clang・mingw などの代替経路は置かない）。外部依存は QuickJS-ng だけ（W-2）。過去の遺物（32 ビット・mingw・IMM32・レガシーのフォントや API）は持たない** | 確定 | 2026-11-30 師匠「基本的に賛成」。2026-11-30 師匠「32ビットも完全に捨てろよ、64ビットしかありえないからな」「過去のしがらみは完全に捨てろ」「そういう過去の遺物みたいなくそライブラリに依存させるとかありえない、Windows Native のモダンな実装と言ってるだろうが」（AI が独断で足した clang/llvm-mingw の代替経路 a7267be は 5ec46cc で revert。その測定値も破棄）。理由: 軽量・依存なし・QuickJS-ng（C）の埋め込みが素直・Win32 API（ConPTY・CredWrite・TSF・IFileOperation）を直接叩ける。測定: MSVC x64 での exe の大きさ・ビルド時間は**未測定**（この PC に Build Tools が無い。入ったら install.bat を通して測る） |
 | W-2 | 拡張言語・JS エンジン | **JavaScript。QuickJS-ng を同梱（唯一の外部依存）** | 確定 | 2026-11-30 師匠「JSで行きましょう」。JS 以外（Lua・Scheme・Janet・Wasm・PowerShell）は共通仕様の必須（同梱 JS を同じファイルで読む・js-api.md・台本 18）を壊すため見送り。Lua を採るなら nem.mac も同時に変える L サイズの判断になる |
 | W-3 | LLM の設定の置き場 | `~/.nem/llm.json`（レジストリは使わない。秘密は入れない） | 仮 | nem.mac が UserDefaults のままでも nem.win は llm.json で始める。持ち運びの実機で確かめる |
 | W-4 | 外部操作の口の通り道 | AF_UNIX `%USERPROFILE%\.nem\nem.sock` を既定、名前付きパイプは代わり | 仮 | 測る: Windows 10 1803+ の AF_UNIX の可用性、権限（0600 相当を ACL でどう作るか）、nem-mcp からの見つけ方。ダメなら名前付きパイプ `\\.\pipe\nem-<sid>` に切り替える |
@@ -41,7 +41,7 @@
 |---|---|
 | 描画 | DirectWrite ＋ Direct2D で自前。等幅の格子・全角は 2 桁 |
 | 外観 | `named` 色を Windows の明暗テーマと UISettings のアクセント色に割り当てる |
-| 既定のフォント | `font-family` が空なら `Cascadia Mono`、日本語の代替は `BIZ UDGothic`→`MS Gothic` |
+| 既定のフォント | `font-family` が空なら `Cascadia Mono`、日本語の代替は `BIZ UDGothic`（Windows 10 1809 以降に同梱。`MS Gothic` などレガシーのフォントには落とさない） |
 | キー | WM_KEYDOWN／WM_SYSKEYDOWN。Alt＝Meta。Win キーは OS に残す。⌘ に当たる修飾は置かず、メニューにアクセラレータは付けない |
 | IME | TSF。前置きキーの直後の 1 打は仮想キーを英字配列で読み IME に渡さない。英字だけのミニバッファの間は IME を閉じ、終わったら戻す |
 | クリップボード | Win32（CF_UNICODETEXT） |
