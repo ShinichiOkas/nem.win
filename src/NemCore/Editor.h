@@ -28,6 +28,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -47,6 +48,47 @@ struct PrefixArgument {
     void universal() { if (value && !digits) *value *= 4; else value = 4; digits = false; }
     void digit(long long d) { value = digits && value ? *value * 10 + d : d; digits = true; }
     void negative() { minusOnly = !minusOnly; }
+};
+
+// ミニバッファで文字列を尋ねるときの選択肢（concepts.md「ミニバッファ・補完」。nem.mac の CompletionTable を運ぶ。UI は NemWin が作る）。
+struct AskOptions {
+    std::vector<std::wstring> candidates;  // 補完候補（空なら補完なし。絞り込みは前方一致）
+    bool requireMatch = false;             // RET で候補に一致しない入力を受けない
+    bool asciiOnly = false;                // 英字だけを打つ（入力の間 IME を閉じる。keys.md）
+    bool spaceCompletes = false;           // SPC で単語の補完・? で候補の一覧
+};
+
+// askString の差し込みの包み。NemWin は 4 引数（AskOptions つき）で差し込む。3 引数の差し込み（候補と旗を捨てる）も受ける（既存の差し込み・selftest）。
+//   呼ぶ側は askString(prompt, history, done) でも askString(prompt, history, done, opts) でもよい。
+class AskStringHook {
+public:
+    using Done = std::function<void(const std::wstring&)>;
+    using Fn3 = std::function<void(const std::wstring& prompt, const std::wstring& history, Done done)>;
+    using Fn4 = std::function<void(const std::wstring& prompt, const std::wstring& history, Done done, const AskOptions& opts)>;
+
+    AskStringHook() = default;
+    AskStringHook(std::nullptr_t) {}
+    template <class F, std::enable_if_t<std::is_invocable_v<F&, const std::wstring&, const std::wstring&, Done, const AskOptions&>, int> = 0>
+    AskStringHook(F f) : fn4_(std::move(f)) {}
+    template <class F, std::enable_if_t<!std::is_invocable_v<F&, const std::wstring&, const std::wstring&, Done, const AskOptions&>
+                                        && std::is_invocable_v<F&, const std::wstring&, const std::wstring&, Done>, int> = 0>
+    AskStringHook(F f) : fn3_(std::move(f)) {}
+    AskStringHook& operator=(std::nullptr_t) { fn3_ = nullptr; fn4_ = nullptr; return *this; }
+    template <class F, std::enable_if_t<std::is_invocable_v<F&, const std::wstring&, const std::wstring&, Done, const AskOptions&>, int> = 0>
+    AskStringHook& operator=(F f) { fn3_ = nullptr; fn4_ = std::move(f); return *this; }
+    template <class F, std::enable_if_t<!std::is_invocable_v<F&, const std::wstring&, const std::wstring&, Done, const AskOptions&>
+                                        && std::is_invocable_v<F&, const std::wstring&, const std::wstring&, Done>, int> = 0>
+    AskStringHook& operator=(F f) { fn4_ = nullptr; fn3_ = std::move(f); return *this; }
+
+    explicit operator bool() const { return static_cast<bool>(fn4_) || static_cast<bool>(fn3_); }
+    void operator()(const std::wstring& prompt, const std::wstring& history, Done done, const AskOptions& opts = {}) const {
+        if (fn4_) fn4_(prompt, history, std::move(done), opts);
+        else if (fn3_) fn3_(prompt, history, std::move(done));
+    }
+
+private:
+    Fn3 fn3_;
+    Fn4 fn4_;
 };
 
 class Editor {
@@ -119,7 +161,9 @@ public:
     //   無ければ（台本・外の口）、前置引数の無い対話の呼び出しは「引数 … が要ります（対話では集められません）」。
     std::function<void(const std::wstring& prompt, std::function<void(long long)> done)> askNumber;
     //   文字列を尋ねる（set-option の 2 段の対話・features の対話。history は履歴の名前。空なら履歴に足さない）。
-    std::function<void(const std::wstring& prompt, const std::wstring& history, std::function<void(const std::wstring&)> done)> askString;
+    //   第 4 引数 AskOptions（補完候補・requireMatch・asciiOnly・spaceCompletes。nem.mac の CompletionTable）は省ける。
+    //   差し込みは 3 引数（候補と旗を捨てる）でも 4 引数でもよい（AskStringHook が見分ける）。NemWin は 4 引数で差し込むこと。
+    AskStringHook askString;
     //   ミニバッファの履歴（M-p/M-n）の口。NemWin が差し込む。SearchMacroExtras へ取り次ぐ。
     std::function<std::optional<std::wstring>()> currentHistoryName; // 読んでいなければ nullopt
     std::function<std::wstring()> minibufferText;
