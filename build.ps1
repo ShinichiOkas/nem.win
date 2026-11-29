@@ -4,10 +4,15 @@
 #   1. -InstallDir <パス>
 #   2. 環境変数 AGENT_INSTALL_DIR
 #   3. 既定 $env:USERPROFILE\.local\bin
+# ツールチェーン（W-1）: 既定は MSVC（本線・配布用）。-Toolchain Clang は AI の確かめ用の代替経路
+#   -ClangRoot <llvm-mingw の bin の親>（環境変数 NEM_CLANG_ROOT でも可）。cmake が無ければ失敗にする（直接コンパイルはしない）
 param(
     [string]$InstallDir = "",
     [string]$Config = "Release",
-    [switch]$NoInstall
+    [switch]$NoInstall,
+    [ValidateSet("MSVC", "Clang")]
+    [string]$Toolchain = "MSVC",
+    [string]$ClangRoot = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -25,19 +30,60 @@ if ([string]::IsNullOrEmpty($InstallDir)) {
 
 $buildDir = Join-Path $PSScriptRoot "build"
 
-Step "configure (CMake, $Config, x64) -> $buildDir"
-# Visual Studio のジェネレータが見つかればそれ、無ければ既定（VsDevCmd 下なら NMake/Ninja）
-$gen = @()
-if (Get-Command ninja.exe -ErrorAction SilentlyContinue) {
-    $gen = @("-G", "Ninja", "-DCMAKE_BUILD_TYPE=$Config")
+# cmake 自体が無ければ失敗（cmake 無しの直接コンパイルはしない）。環境変数 NEM_CMAKE で exe を指定できる
+$cmake = $null
+if (-not [string]::IsNullOrEmpty($env:NEM_CMAKE) -and (Test-Path -LiteralPath $env:NEM_CMAKE)) {
+    $cmake = $env:NEM_CMAKE
 } else {
-    $gen = @("-G", "Visual Studio 17 2022", "-A", "x64")
+    $c = Get-Command cmake.exe -ErrorAction SilentlyContinue
+    if ($c) { $cmake = $c.Source }
 }
-& cmake -S $PSScriptRoot -B $buildDir @gen
+if (-not $cmake) {
+    Write-Host "[build] FAIL: cmake.exe not found. install: winget install Kitware.CMake  (or unzip cmake-*-windows-x86_64.zip to a user dir and set NEM_CMAKE=<...>\bin\cmake.exe)"
+    exit 1
+}
+
+Step "configure (CMake, $Config, x64, toolchain=$Toolchain) -> $buildDir"
+$gen = @()
+$compilers = @()
+if ($Toolchain -eq "Clang") {
+    # llvm-mingw（clang++）。-ClangRoot > NEM_CLANG_ROOT > PATH 上の clang++
+    if ([string]::IsNullOrEmpty($ClangRoot) -and -not [string]::IsNullOrEmpty($env:NEM_CLANG_ROOT)) { $ClangRoot = $env:NEM_CLANG_ROOT }
+    $clangBin = ""
+    if (-not [string]::IsNullOrEmpty($ClangRoot)) {
+        $clangBin = Join-Path $ClangRoot "bin"
+        if (-not (Test-Path -LiteralPath (Join-Path $clangBin "clang++.exe"))) {
+            Write-Host "[build] FAIL: clang++.exe not found under $clangBin (-ClangRoot / NEM_CLANG_ROOT = llvm-mingw root, the parent of bin)"
+            exit 1
+        }
+        $env:PATH = "$clangBin;$env:PATH"
+    } elseif (-not (Get-Command clang++.exe -ErrorAction SilentlyContinue)) {
+        Write-Host "[build] FAIL: clang++.exe not on PATH. pass -ClangRoot <llvm-mingw root> or set NEM_CLANG_ROOT"
+        exit 1
+    }
+    # project(nem LANGUAGES CXX) なので C コンパイラは渡さない（渡すと「使われない変数」の警告になる）
+    $cxx = (Get-Command clang++.exe).Source
+    $compilers = @("-DCMAKE_CXX_COMPILER=$cxx")
+    if (Get-Command ninja.exe -ErrorAction SilentlyContinue) {
+        $gen = @("-G", "Ninja", "-DCMAKE_BUILD_TYPE=$Config")
+    } else {
+        $make = Get-Command mingw32-make.exe -ErrorAction SilentlyContinue
+        if (-not $make) { Write-Host "[build] FAIL: neither ninja.exe nor mingw32-make.exe found (llvm-mingw ships mingw32-make under bin)"; exit 1 }
+        $gen = @("-G", "MinGW Makefiles", "-DCMAKE_BUILD_TYPE=$Config", "-DCMAKE_MAKE_PROGRAM=$($make.Source)")
+    }
+} else {
+    # MSVC（本線）: Ninja があればそれ、無ければ Visual Studio のジェネレータ
+    if (Get-Command ninja.exe -ErrorAction SilentlyContinue) {
+        $gen = @("-G", "Ninja", "-DCMAKE_BUILD_TYPE=$Config")
+    } else {
+        $gen = @("-G", "Visual Studio 17 2022", "-A", "x64")
+    }
+}
+& $cmake -S $PSScriptRoot -B $buildDir @gen @compilers
 if ($LASTEXITCODE -ne 0) { Write-Host "[build] FAIL: cmake configure"; exit 1 }
 
 Step "build ($Config)"
-& cmake --build $buildDir --config $Config --parallel
+& $cmake --build $buildDir --config $Config --parallel
 if ($LASTEXITCODE -ne 0) { Write-Host "[build] FAIL: cmake build"; exit 1 }
 
 # 出力の場所はジェネレータで変わる（Ninja: build/、VS: build/Release/）

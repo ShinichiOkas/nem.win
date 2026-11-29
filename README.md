@@ -27,6 +27,12 @@ install.bat
 
 画面の確かめ: `powershell -File scripts\snapshot.ps1` が nem.exe を起こして `M-x find-file` を送り、`out\snapshot.png` に撮る。
 
+### clang の代替経路（AI の確かめ用。配布は MSVC）
+
+- Build Tools の無い PC では [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases)（zip を展開するだけ）で同じソースを静的リンク（`-static`）して通せる: `build.ps1 -Toolchain Clang -ClangRoot <llvm-mingw の展開先（bin の親）> -NoInstall`（`-ClangRoot` は環境変数 `NEM_CLANG_ROOT` でも可）
+- cmake は必須（直接コンパイルの代替はしない）。無ければ `winget install Kitware.CMake`、winget が使えなければ [cmake-*-windows-x86_64.zip](https://github.com/Kitware/CMake/releases) をユーザー領域に展開し、環境変数 `NEM_CMAKE=<展開先>\bin\cmake.exe` で指す
+- ジェネレータは Ninja があれば Ninja、無ければ `MinGW Makefiles`（llvm-mingw 同梱の `mingw32-make`）。clang-cl も CMake 上は MSVC 扱いで通る（未検証）
+
 ## nem.mac との関係
 
 - 共通仕様の正は nem.mac の `docs/spec/`（`external/nem.mac` に submodule で取り込む）。コマンド名・キー・JS API・`~/.nem`・外部操作の口はそれに揃える
