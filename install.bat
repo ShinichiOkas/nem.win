@@ -47,7 +47,6 @@ call "%VSINSTALL%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 -no_logo 
 where cl.exe >nul 2>&1
 if errorlevel 1 goto :fail_no_vs
 :have_cl
-:continue_after_wv2
 where cmake.exe >nul 2>&1
 if not errorlevel 1 goto :have_cmake
 if defined VSINSTALL set "PATH=%VSINSTALL%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;%PATH%"
@@ -74,12 +73,7 @@ echo   winget install Microsoft.VisualStudio.2022.BuildTools --override "--add M
 exit /b 1
 :warn_wv2
 echo [WARN] WebView2 SDK could not be fetched. NemScript and nem.exe will NOT be built (NemCore, nem-spec, nem-selftest, nem-mcp are built). Retry install.bat with network, or set NEM_WEBVIEW2_SDK.
-goto :continue_after_wv2
-:fail_wv2_unused
-echo FAIL: WebView2 SDK %WV2_VER% could not be fetched or is incomplete under %WV2_DIR%
-echo   (needs network to api.nuget.org; expected build\native\include\WebView2.h and build\native\x64\WebView2LoaderStatic.lib)
-exit /b 1
-:continue_after_wv2
+goto :have_wv2
 :fail_no_cmake
 echo FAIL: cmake not found. Install: winget install Kitware.CMake  (or add the CMake component to Build Tools)
 exit /b 1
