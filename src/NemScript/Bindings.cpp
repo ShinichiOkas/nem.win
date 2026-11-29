@@ -427,7 +427,8 @@ void Bindings::registerEvalExpression() {
         if (const Value* v = args.get(L"code"); v && v->isString()) { proceed(args); return; }
         if (!editor_.askString) throw NemError(L"eval-expression: 引数 code が要ります（対話では集められません）");
         auto done = proceed;
-        editor_.askString(L"Eval: ", L"eval-expression", [args, done](const std::wstring& text) mutable {
+        // nem.mac Builtins.swift: ask("code", { _ in "Eval (JS): " })〈completion・history 無し → 履歴は既定の "minibuffer"〉
+        editor_.askString(L"Eval (JS): ", L"minibuffer", [args, done](const std::wstring& text) mutable {
             args.set(L"code", Value::string(text));
             done(args);
         });
