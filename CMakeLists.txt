@@ -30,6 +30,7 @@ add_library(NemCore STATIC
   src/NemCore/Keymap.cpp
   src/NemCore/Options.cpp
   src/NemCore/Hooks.cpp
+  src/NemCore/Modes.cpp
   src/NemCore/StyleTable.cpp
   src/NemCore/Faces.cpp
   src/NemCore/Highlight.cpp
@@ -69,8 +70,14 @@ target_link_libraries(NemScript PUBLIC NemCore "${NEM_WEBVIEW2_LIB}" ole32 oleau
 # ---- nem: Win32 の exe（サブシステム WINDOWS） ----
 add_executable(nem WIN32
   src/NemWin/main.cpp
+  src/NemWin/Renderer.cpp
+  src/NemWin/Theme.cpp
+  src/NemWin/Tsf.cpp
+  src/NemWin/Clipboard.cpp
+  src/NemWin/Dpi.cpp
 )
-target_link_libraries(nem PRIVATE NemCore NemScript d2d1 dwrite user32 gdi32)
+# Theme は C++/WinRT の UISettings（windowsapp）と DwmSetWindowAttribute（dwmapi）。Tsf は TSF（msctf.lib は不要・COM のみ）。
+target_link_libraries(nem PRIVATE NemCore NemScript d2d1 dwrite dwmapi windowsapp ole32 oleaut32 user32 gdi32)
 
 # ---- nem-mcp: コンソール exe。標準入出力の MCP サーバー（nem の口 nem.sock へ取り次ぐ。AD-3・remote-mcp.md §3） ----
 add_executable(nem-mcp
