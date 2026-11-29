@@ -30,6 +30,7 @@ add_library(NemCore STATIC
   src/NemCore/Hooks.cpp
   src/NemCore/StyleTable.cpp
   src/NemCore/Faces.cpp
+  src/NemCore/Highlight.cpp
   src/NemCore/RemoteServer.cpp
   src/NemCore/TerminalEmulator.cpp
   src/NemCore/TerminalKeys.cpp
