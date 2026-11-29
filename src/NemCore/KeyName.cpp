@@ -50,7 +50,7 @@ std::optional<Key> parse(const std::wstring& keyName) {
     Key k;
     size_t pos = 0;
     // 修飾の前置きを読む。基が無くなるところ（残りが 1 文字・名前）では止める。
-    while (pos + 2 < keyName.size() || (pos + 2 == keyName.size() && false)) {
+    while (pos + 2 < keyName.size()) {
         if (startsWith(keyName, pos, L"C-")) { k.ctrl = true; pos += 2; }
         else if (startsWith(keyName, pos, L"M-")) { k.meta = true; pos += 2; }
         else if (startsWith(keyName, pos, L"S-")) { k.shift = true; pos += 2; }
