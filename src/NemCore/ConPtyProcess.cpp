@@ -2,6 +2,8 @@
 #include "NemCore/ConPtyProcess.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <iterator>
 #include <map>
 
 namespace nem {
