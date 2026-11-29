@@ -14,6 +14,9 @@
 #include "NemScript/ScriptHost.h"
 #include "NemWin/Clipboard.h"
 #include "NemWin/Dpi.h"
+#include "NemWin/DropTarget.h"
+#include "NemWin/FileAssoc.h"
+#include "NemWin/JumpList.h"
 #include "NemWin/KeyTranslate.h"
 #include "NemWin/Launch.h"
 #include "NemWin/Renderer.h"
@@ -80,6 +83,9 @@ struct App {
 
     // 統合点 6: OS のクリップボード（CF_UNICODETEXT・LF⇄CRLF・W-20）
     nem::win::ClipboardBridge clipboard;
+
+    // 統合点 9: エクスプローラーからの D&D（RegisterDragDrop）。attach の戻り。WM_DESTROY で detach。
+    nem::drop::DropTarget* dropTarget = nullptr;
 
     // JS（W-2: 非表示の WebView2）。起こせなければ nullptr のまま（eval-expression が理由を出す）
     std::unique_ptr<nem::ScriptHost> script;
@@ -409,6 +415,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         return 0;
     }
     case WM_DESTROY:
+        // 統合点 9: D&D を外す（RevokeDragDrop）。窓が消える前に。
+        if (app && app->dropTarget) { nem::drop::detach(hwnd, app->dropTarget); app->dropTarget = nullptr; }
         PostQuitMessage(0);
         return 0;
     }
@@ -430,9 +438,13 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     auto reqs = nem::launch::parseCommandLine(GetCommandLineW());
     if (!inst.isFirst()) { nem::launch::sendToRunningInstance(reqs); return 0; }
 
-    // COM（TSF・WebView2・ジャンプリスト・D&D が使う。STA）
-    HRESULT coHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    // COM（TSF・WebView2・ジャンプリスト・D&D が使う。STA）。統合点 9: D&D（RegisterDragDrop）には OLE が要るので
+    // OleInitialize で初期化する（中で CoInitializeEx(STA) も済む。終わりは OleUninitialize）。
+    HRESULT coHr = OleInitialize(nullptr);
     bool coInited = SUCCEEDED(coHr);
+
+    // 統合点 9: ジャンプリスト・トーストで使う AppUserModelID（窓を作る前に 1 回。失敗しても続ける）。
+    nem::jumplist::setAppUserModelId();
 
     App app;
     g_app = &app;
@@ -470,6 +482,40 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     app.theme.applyToTitleBar(hwnd);
     uint64_t themeToken = nem::win::Theme::watch(hwnd);
     ShowWindow(hwnd, nCmdShow);
+
+    // 統合点 9: エクスプローラーからの D&D。落とされた物は find-file で開く（ディレクトリも同じ口）。失敗なら nullptr（D&D 無しで続ける）。
+    app.dropTarget = nem::drop::attach(hwnd, [&app](const nem::launch::OpenRequest& r) {
+        try { app.registry.call(L"find-file", r.toArgs()); }
+        catch (const nem::NemError& e) { app.editor.echo(e.message); }
+        if (app.hwnd) InvalidateRect(app.hwnd, nullptr, FALSE);
+    });
+
+    // 統合点 9: ファイルの関連付け・nemac: の登録（HKCU・W-24。最初の nem のときだけ＝ここは isFirst の後なので常に最初）。
+    // 既に同じ値なら書かない。失敗しても起動は続ける（結果は起動のまとめの echo に）。
+    std::wstring startupNotes;
+    {
+        const std::wstring exePath = nem::assoc::currentExePath();
+        auto reg = nem::assoc::registerIfNeeded(exePath);
+        if (reg.written > 0) startupNotes += L"関連付け " + std::to_wstring(reg.written) + L" 件を登録。";
+        if (!reg.ok()) startupNotes += L"関連付けの失敗 " + std::to_wstring(reg.errors.size()) + L" 件: " + reg.errors.front() + L" ";
+        // 統合点 9: ジャンプリスト（タスク「新しい窓」＋ 最近使ったファイル）。失敗しても続ける。
+        std::wstring jl = nem::jumplist::rebuild(exePath);
+        if (!jl.empty()) startupNotes += L"ジャンプリスト: " + jl;
+    }
+    if (!startupNotes.empty()) app.echo = startupNotes;
+
+    // 統合点 9: 最近使ったファイル（SHAddToRecentDocs）。find-file／save-buffer／write-file の本体の後に、いまのバッファのパスを渡す。
+    // Editor（installEditorHost）が入れた afterBody は先に呼ぶ（上書きしない・包むだけ）。
+    {
+        auto prevAfterBody = app.registry.hooks.afterBody;
+        app.registry.hooks.afterBody = [&app, prevAfterBody](const std::wstring& name) {
+            if (prevAfterBody) prevAfterBody(name);
+            if (name == L"find-file" || name == L"save-buffer" || name == L"write-file") {
+                const std::wstring& p = app.editor.currentBuffer().filePath();
+                if (!p.empty()) nem::jumplist::noteRecentFile(p);
+            }
+        };
+    }
 
     // 統合点 4: 主スレッドへの渡し口（別スレッドから PostMessage）。remoteHost の runOnMain は editor.runOnMain を使う。
     app.editor.runOnMain = [hwnd](std::function<void()> fn) { PostToMain(hwnd, std::move(fn)); };
@@ -617,6 +663,6 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     app.bindings.reset();
     app.script.reset();
     g_app = nullptr;
-    if (coInited) CoUninitialize();
+    if (coInited) OleUninitialize(); // OleInitialize と対（統合点 9）
     return static_cast<int>(m.wParam);
 }
