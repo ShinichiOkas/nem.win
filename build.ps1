@@ -77,4 +77,5 @@ try {
     exit 1
 }
 Step "OK: $dest"
+$mcp = Find-Exe "nem-mcp.exe"; if ($mcp) { Copy-Item -LiteralPath $mcp -Destination (Join-Path $InstallDir "nem-mcp.exe") -Force; Step "OK: $(Join-Path $InstallDir 'nem-mcp.exe')" } else { Write-Host "[build] WARN: nem-mcp.exe not found under $buildDir (not installed)" }
 exit 0
