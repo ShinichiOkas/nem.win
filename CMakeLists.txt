@@ -85,9 +85,16 @@ add_executable(nem WIN32
   src/NemWin/Clipboard.cpp
   src/NemWin/Dpi.cpp
   src/NemWin/KeyTranslate.cpp
+  # 起動の口と OS 連携（W-23〜W-25・W-27）: 引数と単一インスタンス・関連付け（HKCU）・ジャンプリスト・D&D
+  src/NemWin/Launch.cpp
+  src/NemWin/FileAssoc.cpp
+  src/NemWin/JumpList.cpp
+  src/NemWin/DropTarget.cpp
 )
 # Theme は C++/WinRT の UISettings（windowsapp）と DwmSetWindowAttribute（dwmapi）。Tsf は TSF（msctf.lib は不要・COM のみ）。
-target_link_libraries(nem PRIVATE NemCore NemScript d2d1 dwrite dwmapi windowsapp ole32 oleaut32 uuid user32 gdi32)
+# JumpList の InitPropVariantFromString は propsys。shell32（CommandLineToArgvW・SHAddToRecentDocs・DragQueryFileW）・
+# advapi32（FileAssoc のレジストリ）・ole32（RegisterDragDrop）は NemCore から PUBLIC で来る。
+target_link_libraries(nem PRIVATE NemCore NemScript d2d1 dwrite dwmapi windowsapp ole32 oleaut32 uuid user32 gdi32 shell32 advapi32 propsys)
 
 # ---- nem-mcp: コンソール exe。標準入出力の MCP サーバー（nem の口 nem.sock へ取り次ぐ。AD-3・remote-mcp.md §3） ----
 add_executable(nem-mcp
@@ -106,11 +113,19 @@ add_executable(nem-selftest
   src/nem-selftest/FeaturesTests.cpp
   src/nem-selftest/HighlightTests.cpp
   src/nem-selftest/FilesWindowsTests.cpp
+  src/nem-selftest/LaunchTests.cpp
+  src/nem-selftest/KeymapTests.cpp
+  src/nem-selftest/OptionsModesTests.cpp
   src/nem-mcp/McpBridge.cpp
   # RenderTests が引く NemWin の純粋な計算（格子・配置・顔・Theme の色表・クリップボードの行末）。窓は作らない。
   src/NemWin/Renderer.cpp
   src/NemWin/Theme.cpp
   src/NemWin/Clipboard.cpp
+  # LaunchTests が引く起動の口（引数・URL・WM_COPYDATA のペイロード）・FileAssoc（dryRun だけ。書かない）・DropTarget（pathsFromHDrop）
+  src/NemWin/Launch.cpp
+  src/NemWin/FileAssoc.cpp
+  src/NemWin/DropTarget.cpp
 )
 # Renderer/Theme のリンクに要る物（d2d1・dwrite・dwmapi・windowsapp）。selftest は窓を作らないが、シンボルの解決に要る。
-target_link_libraries(nem-selftest PRIVATE NemCore NemScript d2d1 dwrite dwmapi windowsapp ole32 user32)
+# Launch/FileAssoc/DropTarget: shell32（CommandLineToArgvW・DragQueryFileW）・advapi32（レジストリ）・ole32（RegisterDragDrop）
+target_link_libraries(nem-selftest PRIVATE NemCore NemScript d2d1 dwrite dwmapi windowsapp ole32 user32 shell32 advapi32)
