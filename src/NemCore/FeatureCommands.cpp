@@ -166,8 +166,13 @@ void registerFeatureCommands(Editor& ed) {
             E->askString(L"Describe key briefly: ", L"", [E](const std::wstring& seq) { E->echo(E->keymaps.describeKeyBriefly(seq)); });
             return Value::null();
         });
-    def(reg, L"describe-option", L"設定項目の説明（<f1> v）", {Param::requiredString(L"name", L"設定項目の名前")}, L"null", false, L"write", true,
-        [E](const CallContext& cc) -> Value { E->help->describeOption(cc.string(L"name")); return Value::null(); });
+    // describe-option の本文は OptionRegistry::describeOption（Options.cpp）が正（バッファごとの値を知れる側）。*Help* に出し null を返す（registry.json）。
+    def(reg, L"describe-option", L"設定項目の説明を *Help* に出す", {Param::requiredString(L"name", L"設定項目の名前")}, L"null", false, L"write", true,
+        [E](const CallContext& cc) -> Value {
+            std::wstring text = E->options.describeOption(cc.string(L"name"), E->currentBufferId());
+            if (E->host.showSpecialBuffer) E->host.showSpecialBuffer(L"*Help*", text, L"help-mode");
+            return Value::null();
+        });
     def(reg, L"apropos-command", L"名前・説明が合うコマンドを *Apropos* に並べる（<f1> a）。戻り値は名前の配列",
         {Param::requiredString(L"pattern", L"正規表現")}, L"array", false, L"write", true,
         [E](const CallContext& cc) -> Value { return E->help->aproposCommand(cc.string(L"pattern")); });
