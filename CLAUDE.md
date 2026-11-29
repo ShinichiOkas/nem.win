@@ -2,18 +2,29 @@
 
 Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS 版）と**同じコンセプト・同じ共通仕様**で作る。移植ではなくネイティブ実装（描画・入力・OS 連携は Windows のやり方）。外から見える面（コマンド・キー・JS API・`~/.nem`・外部操作の口・AI の組）は nem.mac の `docs/spec/` に揃える（2026-11-29 師匠。nem.mac の Skill `nem-win-shares-the-spec`）。
 
+## プロジェクトのコア（絶対・2026-11-30 師匠。すべての W-* と作業の約束の上位）
+
+師匠の言葉（原文）: 「何のためにネイティブ実装するかよく考えろ。最新のOSのパワーを余すところなく活用するためだ。そのためにレガシーや互換性、移植性といったものを完全に切り捨てるところにこのプロジェクトのコアがある。それを外す選択肢は一切許さん。」
+
+- **ネイティブ実装の目的は、最新の Windows のパワーを余すところなく活用すること。** 技術の選択はすべてこの一点で判断する
+- **レガシー・互換性・実装の移植性は完全に切り捨てる。** 対象は最新の Windows（x64）だけ。古い Windows への配慮・別のコンパイラやツールチェーンへの配慮・レガシーの API／ライブラリ／フォント／エンジンは持たない。「念のため」「動く環境を広げるため」の分岐は作らない
+- **このコアを外す選択肢は一切無い。** AI が推奨・代案として出すことも許されない（2026-11-30 の逸脱: clang/mingw の代替経路・QuickJS-ng 同梱・JS サブセットの自前実装。いずれもコアに反し却下）
+- コアに触れそうな判断（OS の版の下限・使う API の世代・エンジン・ツールチェーン）は、コアに照らして自明なら「最新・ネイティブ」の側を採り、どの判断に拠ったかを 1 行で報告する。自明でないときだけ師匠に推奨つき 1 行で聞く
+- 共通仕様（nem.mac と揃える「外から見える面」。2026-11-29 師匠）はこのコアと別の層。揃えるのはコマンド・キー・JS API・`~/.nem`・口の手順であり、実装の作りは Windows 最新のやり方で作る
+
 ## 正はどこか
 
 - **共通仕様の正は nem.mac**（`../nem.mac/docs/spec/`・`docs/architecture.md` AD-1〜AD-6・`docs/survival.md`・同梱の JS `Resources/modes/*.js`）。nem.win はこれを読んで作る。食い違いがバグなら nem.mac を直す提案を出す（片方だけ変えない）
 - 揃っていることの確かめは `generated/registry.json` との突き合わせ（`scripts/spec-diff.py`）と、台本 `conformance/*.json` を nem.win の実行器で通すこと（conformance.md）
-- Windows 固有の決定は本リポジトリの `docs/decisions.md`（W-1〜W-23。platform.md §4 の番号を引き継ぐ）
+- Windows 固有の決定は本リポジトリの `docs/decisions.md`（W-1〜W-27。platform.md §4 の番号を引き継ぐ）
 
 ## 方針（2026-11-30 師匠の決定）
 
-- **W-1: C++20 ＋ Win32 ＋ DirectWrite/Direct2D。ビルドは CMake ＋ MSVC（Visual Studio Build Tools だけ。IDE 不要）**。単一 exe・ランタイム配布なし（師匠「基本的に賛成」）
-- **W-2: 拡張言語は JavaScript（QuickJS-ng を同梱。唯一の外部依存）**（師匠「JSで行きましょう」。Lua 等は共通仕様の必須〈同梱 JS を同じファイルで読む・js-api.md・台本 18〉を壊すため見送り）
-- **W-3〜W-23 は platform.md §4 の推奨を仮採用し、完全決定とせず実装・測定して確定する**（師匠「あとは推奨通りですが、完全決定とせず実装、測定して確定してゆきましょう」）。確定したら `docs/decisions.md` の行を「仮」→「確定」に書き換え、根拠（測定値・実機の結果）を添える
-- 軽快・軽量・快速が第一。依存を増やさない（QuickJS-ng 以外の外部ライブラリは入れない）
+- **Windows ネイティブのモダンな実装。過去のしがらみは完全に捨てる**（師匠「過去のしがらみは完全に捨てろ」「Windows Native のモダンな実装」）。**x64 のみ**（32 ビットは作らない。師匠「64ビットしかありえない」）。レガシーの API・ライブラリ・フォント・ツールチェーン（mingw・IMM32・MS Gothic など）は持たない
+- **W-1: C++20 ＋ Win32 ＋ DirectWrite/Direct2D。ビルドは CMake ＋ MSVC（Visual Studio Build Tools だけ。IDE 不要）。コンパイラは MSVC のみ（clang・mingw などの代替経路は置かない）**。単一 exe・ランタイム配布なし（師匠「基本的に賛成」）
+- **W-2: 拡張言語は JavaScript（標準の完全な JS。サブセット・JS 風の自前言語は作らない）。エンジンは Windows 標準の WebView2 ランタイム（Edge の V8。OS 側で更新され続ける）。同梱・自前の JS エンジンは置かない**（師匠「WebView2に決定しよう。もう決定で進め」）。JS を採る理由は、mac で OS 標準のエンジンがあり**メンテフリーで常に最新の実装が得られる**から（師匠「スクラッチで作ったらメンテが必要になって無駄なコストが発生する」）。QuickJS-ng（同梱・版を自分で追う）と自前実装（仕様の矮小化）は却下
+- **W-3〜W-27 は platform.md §4 の推奨を仮採用し、完全決定とせず実装・測定して確定する**（師匠「あとは推奨通りですが、完全決定とせず実装、測定して確定してゆきましょう」）。確定したら `docs/decisions.md` の行を「仮」→「確定」に書き換え、根拠（測定値・実機の結果）を添える
+- 軽快・軽量・快速が第一。**外部依存はゼロ**（OS 同梱の物だけを使う。外部ライブラリ・代替ツールチェーンは入れない）。技術の選択（言語・コンパイラ・エンジン・ライブラリ）を変える・広げるのは師匠にしか決められない判断。検証の都合で広げない（確かめられないなら「未確認」と書いて待つ）
 - Windows ネイティブとして、OS とアプリの連携機能にはすべて対応する（エクスプローラーの「プログラムから開く」・ジャンプリスト・D&D・Windows の検索・共有・通知・明暗テーマ）。一覧と状態は `docs/os-integration.md`
 - LLM API はネイティブ対応（Ollama・Anthropic・OpenAI・Gemini・Grok）。SDK は使わず WinHTTP で直接呼ぶ。API キーは資格情報マネージャー（CredWrite／CredRead）
 
@@ -23,7 +34,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 |---|---|---|
 | `src/NemCore/` | UI 非依存の中核（Buffer・Command 登録簿・Keymap・Options・Modes・Highlight・TerminalEmulator・RemoteServer）。**Win32 の窓・描画に依存させない** | `Sources/NemCore`（AppKit 非依存） |
 | `src/NemWin/` | Win32 の窓・DirectWrite 描画・WM_KEYDOWN→キー名・TSF・クリップボード・ConPTY・資格情報 | AppKit 側 |
-| `src/NemScript/` | QuickJS-ng への `nem.*`（別名 `ne.*`）の束ね | `Sources/NemScript` |
+| `src/NemScript/` | WebView2（非表示・ICoreWebView2）の V8 への `nem.*`（別名 `ne.*`）の束ね。ホスト⇄V8 の往復はここで束ねる | `Sources/NemScript`（JavaScriptCore） |
 | `src/nem-mcp/` | 標準入出力の MCP サーバー（nem の口へ取り次ぐ） | `Sources/nem-mcp` |
 | `src/nem-selftest/` | 自己検査 | `Sources/nem-selftest` |
 | `src/nem-spec/` | registry.json の出力と conformance の実行器 | `Sources/nem-spec` |
