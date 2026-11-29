@@ -31,6 +31,8 @@ namespace nemtest { void runFilesWindowsTests(void (*check)(bool, const wchar_t*
 namespace nemtest { void runLaunchTests(void (*check)(bool, const wchar_t*)); }
 // CoreTests.cpp（中核: Value/JSON・引数の検査の文言・書記素の位置・kill ring・取り消し・前置引数・mark/領域・読み取り専用。台本 01〜06 の要点）
 namespace nemtest { void runCoreTests(void (*check)(bool, const wchar_t*)); }
+// 字下げ・electric・プレビューの解決子（IndentTests.cpp・options-modes.md §2.9・features.md §18）
+namespace nemtest { void runIndentTests(void (*check)(bool, const wchar_t*)); }
 // SearchMacroTests.cpp（検索・置換・マクロ・レジスタ・ミニバッファ履歴。台本 07/12/13/20/21）
 namespace nemtest { void runSearchMacroTests(void (*check)(bool, const wchar_t*)); }
 // AssistTests.cpp（NemAssist: LLM の要求の形・SSE・ツールの往復・資格情報・*AI* の書式・ai の開始検査。実 API は呼ばない）
@@ -130,6 +132,9 @@ int wmain() {
 
     // 17. 中核（CoreTests.cpp）: Value/JSON・引数の検査の文言・書記素の位置・kill ring・取り消し・前置引数・mark/領域・読み取り専用（台本 01〜06 の要点）
     nemtest::runCoreTests(check);
+
+    // 17b. 字下げ・electric・プレビューの解決子（IndentTests.cpp）: TAB・RET・electric・preview-buffer が ModeRegistry の解決子を呼ぶ／空なら既定（options-modes.md §2.9・features.md §18）
+    nemtest::runIndentTests(check);
 
     // 18. LLM の仕組み（AssistTests.cpp）: 要求の形・SSE・ツールの往復・資格情報（app.nem.win.test/ に書いて消す）・*AI* の書式・ai の開始検査（ai.md）
     nemtest::runAssistTests(check);

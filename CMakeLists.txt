@@ -183,6 +183,8 @@ add_executable(nem-selftest
   src/nem-selftest/OptionsModesTests.cpp
   # 中核（Value/JSON・引数の検査・書記素の位置・kill ring・取り消し・前置引数・mark/領域。台本 01〜06 の要点）
   src/nem-selftest/CoreTests.cpp
+  # 字下げ・electric・プレビューの解決子（TAB・RET・electric・preview-buffer が ModeRegistry の口を呼ぶ／空なら既定。options-modes.md §2.9・features.md §18）
+  src/nem-selftest/IndentTests.cpp
   # 検索・置換・マクロ・レジスタ・ミニバッファ履歴（台本 07/12/13/20/21）
   src/nem-selftest/SearchMacroTests.cpp
   # LLM の仕組み（NemAssist: 要求の形・SSE・ツールの往復・資格情報・*AI* の書式・ai の開始検査。ai.md。実 API は呼ばない）
