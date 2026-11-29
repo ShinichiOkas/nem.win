@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <functional>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -69,7 +70,13 @@ struct App {
     nem::AskOptions minibufferOpts;  // 候補（前方一致・TAB）・requireMatch・spaceCompletes・asciiOnly
     std::wstring minibufferHistory;  // 履歴の名前（空なら履歴に足さない）
     std::wstring minibufferFlash;    // 「 [No match]」などの一時表示（次の打鍵で消す）
+    std::function<void()> minibufferCancel; // C-g で呼ぶ（統合点 8: AssistHost の readString は done(nullopt) を受ける）
+    bool minibufferSecret = false;   // 統合点 8: readSecret（画面に * を出す）
     std::wstring echo;               // 結果の表示（未実装: … など）
+
+    // 統合点 8: AssistHost::setTimer（SetTimer）。id → 呼ぶ処理。WM_TIMER で 1 回呼んで消す。
+    std::map<UINT_PTR, std::function<void()>> timers;
+    UINT_PTR nextTimerId = 0x5000;
 
     // 統合点 6: OS のクリップボード（CF_UNICODETEXT・LF⇄CRLF・W-20）
     nem::win::ClipboardBridge clipboard;
@@ -119,9 +126,11 @@ nem::win::FrameModel BuildFrameModel(App& app) {
         m.windows.push_back(std::move(v));
     }
     m.root = ToLayoutNode(frame.layout(), order);
-    m.minibuffer = app.minibufferActive ? (app.minibufferPrompt + app.minibufferInput + app.minibufferFlash) : app.echo;
+    // 統合点 8: readSecret（API キー等）は入力を * に伏せる。長さは保つ（カーソル位置を変えない）。
+    const std::wstring shownInput = app.minibufferSecret ? std::wstring(app.minibufferInput.size(), L'*') : app.minibufferInput;
+    m.minibuffer = app.minibufferActive ? (app.minibufferPrompt + shownInput + app.minibufferFlash) : app.echo;
     m.minibufferActive = app.minibufferActive;
-    m.minibufferCursor = app.minibufferPrompt.size() + app.minibufferInput.size(); // flash の前にカーソル
+    m.minibufferCursor = app.minibufferPrompt.size() + shownInput.size(); // flash の前にカーソル
     // 未配線: composition／compositionCaret（TSF の未確定文字列・統合点 2 の TSF）
     m.faces = &app.faces;
     return m;
@@ -191,6 +200,8 @@ void BeginMinibuffer(App& app, HWND hwnd, const std::wstring& prompt,
     app.minibufferOpts = opts;
     app.minibufferHistory = history;
     app.minibufferFlash.clear();
+    app.minibufferCancel = nullptr;
+    app.minibufferSecret = false;
     app.echo.clear();
     // 未配線: asciiOnly のとき TSF で IME を閉じる（tsf.setImeOpen(false)。統合点 2 の TSF が入ったら足す）
     InvalidateRect(hwnd, nullptr, FALSE);
@@ -216,6 +227,8 @@ void RunMinibufferCommand(App& app, HWND hwnd) {
     app.minibufferDone = nullptr;
     app.minibufferOpts = {};
     app.minibufferFlash.clear();
+    app.minibufferCancel = nullptr;
+    app.minibufferSecret = false;
     // 未配線: 履歴への追加は中核（SearchMacroExtras）が askString の done の中で行う想定。ここでは名前を持つだけ。
     app.minibufferHistory.clear();
     if (done) {
@@ -238,11 +251,15 @@ void RunMinibufferCommand(App& app, HWND hwnd) {
 
 // ミニバッファを抜ける（C-g）。
 void QuitMinibuffer(App& app, HWND hwnd) {
+    auto cancel = std::move(app.minibufferCancel);
     app.minibufferActive = false;
     app.minibufferInput.clear();
     app.minibufferPrompt.clear();
     app.minibufferDone = nullptr;
+    app.minibufferCancel = nullptr;
+    app.minibufferSecret = false;
     app.editor.echo(L"Quit");
+    if (cancel) cancel(); // AssistHost の readString／readSecret に done(nullopt)（C-g）を返す
     InvalidateRect(hwnd, nullptr, FALSE);
 }
 
@@ -329,6 +346,21 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_TIMER:
         // 統合点 3: 再描画の束ね（Renderer::requestRedraw が 16 ms に 1 回の InvalidateRect にする）。
         if (app && wParam == nem::win::kRedrawTimerId) { app->renderer.onRedrawTimer(hwnd); return 0; }
+        // 統合点 8: AssistHost::setTimer の 1 回きりのタイマー。呼ぶ前に表から外す（中で setTimer を呼び直しても壊れない）。
+        if (app) {
+            auto it = app->timers.find(wParam);
+            if (it != app->timers.end()) {
+                auto fn = std::move(it->second);
+                app->timers.erase(it);
+                KillTimer(hwnd, wParam);
+                if (fn) {
+                    try { fn(); }
+                    catch (const nem::NemError& e) { app->editor.echo(e.message); }
+                }
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+        }
         return DefWindowProc(hwnd, msg, wParam, lParam);
     case WM_DPICHANGED:
         // 統合点 3: Per-Monitor V2。OS の勧める矩形に動かし Renderer に DPI を伝える。
@@ -520,7 +552,43 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     app.http = std::make_unique<nem::assist::Http>([hwnd](std::function<void()> fn) { PostToMain(hwnd, std::move(fn)); });
     app.llm = std::make_unique<nem::assist::LLMClient>(*app.llmSettings, *app.secrets, *app.http);
     {
-        nem::assist::AssistHost host; // 未配線: AssistHost の readString／readSecret／minibufferBusy／setTimer／displayBuffer（統合点 8）
+        // 統合点 8: AssistHost。文言・候補は NemAssist が持ち、NemWin はミニバッファ・タイマー・窓だけを貸す。
+        nem::assist::AssistHost host;
+        App* appPtr = &app;
+        host.readString = [appPtr, hwnd](const std::wstring& prompt, std::vector<std::wstring> completions, bool requireMatch,
+                                         const std::wstring& history, std::function<void(std::optional<std::wstring>)> done) {
+            auto shared = std::make_shared<std::function<void(std::optional<std::wstring>)>>(std::move(done));
+            nem::AskOptions opts;
+            opts.candidates = std::move(completions);
+            opts.requireMatch = requireMatch;
+            BeginMinibuffer(*appPtr, hwnd, prompt,
+                            [shared](const std::wstring& s) { if (*shared) (*shared)(s); },
+                            opts, history);
+            appPtr->minibufferCancel = [shared]() { if (*shared) (*shared)(std::nullopt); };
+        };
+        host.readSecret = [appPtr, hwnd](const std::wstring& prompt, std::function<void(std::optional<std::wstring>)> done) {
+            auto shared = std::make_shared<std::function<void(std::optional<std::wstring>)>>(std::move(done));
+            BeginMinibuffer(*appPtr, hwnd, prompt,
+                            [shared](const std::wstring& s) { if (*shared) (*shared)(s); });
+            appPtr->minibufferSecret = true; // BuildFrameModel で * に伏せる（BeginMinibuffer が false に戻すので後で立てる）
+            appPtr->minibufferCancel = [shared]() { if (*shared) (*shared)(std::nullopt); };
+        };
+        host.minibufferBusy = [appPtr]() { return appPtr->minibufferActive; };
+        host.setTimer = [appPtr, hwnd](unsigned ms, std::function<void()> f) {
+            UINT_PTR id = appPtr->nextTimerId++;
+            appPtr->timers[id] = std::move(f);
+            if (!SetTimer(hwnd, id, ms == 0 ? 1u : ms, nullptr)) {
+                // SetTimer が失敗したら UI スレッドの次の回で呼ぶ（落とさない）
+                auto fn = std::move(appPtr->timers[id]);
+                appPtr->timers.erase(id);
+                PostToMain(hwnd, std::move(fn));
+            }
+        };
+        host.displayBuffer = [appPtr, hwnd](const std::wstring& bufferName) {
+            if (auto* b = appPtr->editor.findBuffer(bufferName)) appPtr->editor.showInOtherWindow(*b);
+            InvalidateRect(hwnd, nullptr, FALSE);
+        };
+        // clock は未設定（NemAssist の既定の時計を使う）
         app.assistant = std::make_unique<nem::assist::Assistant>(app.editor, &app.editor.options, *app.llm, std::move(host));
         if (app.bindings) {
             app.assistant->presets.find = app.bindings->presetFinderAs<nem::assist::AIPreset>();
