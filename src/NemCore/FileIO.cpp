@@ -1,0 +1,349 @@
+// NemCore: ファイルの読み書き（files-state.md §3）とパスの表記（W-10）の実装。
+#include "NemCore/FileIO.h"
+#include "NemCore/Value.h"
+
+#include <windows.h>
+#include <objbase.h>
+#include <shobjidl.h>
+
+#include <algorithm>
+
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "shell32.lib")
+
+namespace nem {
+
+namespace {
+
+bool isSep(wchar_t c) { return c == L'\\' || c == L'/'; }
+
+bool startsWithNoCase(const std::wstring& s, const std::wstring& prefix) {
+    if (s.size() < prefix.size()) return false;
+    return CompareStringOrdinal(s.c_str(), static_cast<int>(prefix.size()), prefix.c_str(),
+                                static_cast<int>(prefix.size()), TRUE) == CSTR_EQUAL;
+}
+
+// ルート（`C:\`・`\\server\share`）か。
+bool isRootPath(const std::wstring& p) {
+    if (p.size() == 3 && p[1] == L':' && isSep(p[2])) return true;
+    if (p.size() >= 2 && isSep(p[0]) && isSep(p[1])) {
+        // \\server\share の区切りの数が 3 以下ならルート
+        int seps = 0;
+        for (size_t i = 2; i < p.size(); ++i) if (isSep(p[i])) ++seps;
+        return seps <= 1;
+    }
+    return false;
+}
+
+void ensureDirectory(const std::wstring& dir) {
+    if (dir.empty() || isRootPath(dir) || isDirectory(dir)) return;
+    ensureDirectory(directoryOf(dir));
+    if (!CreateDirectoryW(dir.c_str(), nullptr)) {
+        const DWORD e = GetLastError();
+        if (e != ERROR_ALREADY_EXISTS) throw NemError(dir + L" に書けません: " + win32ErrorMessage(e));
+    }
+}
+
+} // namespace
+
+// ---- パス ----
+
+std::wstring homeDirectory() {
+    wchar_t buf[MAX_PATH * 4];
+    const DWORD n = GetEnvironmentVariableW(L"USERPROFILE", buf, static_cast<DWORD>(std::size(buf)));
+    if (n == 0 || n >= std::size(buf)) return L"";
+    std::wstring h(buf, n);
+    while (h.size() > 3 && isSep(h.back())) h.pop_back();
+    return h;
+}
+
+std::wstring expandTilde(const std::wstring& path) {
+    if (path.empty() || path[0] != L'~') return path;
+    if (path.size() == 1) return homeDirectory();
+    if (isSep(path[1])) return homeDirectory() + L"\\" + path.substr(2);
+    return path;
+}
+
+bool isAbsolutePath(const std::wstring& path) {
+    if (path.size() >= 3 && ((path[0] >= L'A' && path[0] <= L'Z') || (path[0] >= L'a' && path[0] <= L'z')) &&
+        path[1] == L':' && isSep(path[2])) return true;
+    if (path.size() >= 2 && isSep(path[0]) && isSep(path[1])) return true;
+    return false;
+}
+
+std::wstring absolutePath(const std::wstring& path, const std::wstring& baseDir) {
+    std::wstring p = expandTilde(path);
+    if (!isAbsolutePath(p)) {
+        std::wstring base = expandTilde(baseDir);
+        if (base.empty()) {
+            wchar_t cwd[MAX_PATH * 4];
+            const DWORD n = GetCurrentDirectoryW(static_cast<DWORD>(std::size(cwd)), cwd);
+            base = (n > 0 && n < std::size(cwd)) ? std::wstring(cwd, n) : L"";
+        }
+        if (!base.empty() && !isSep(base.back())) base += L'\\';
+        p = base + p;
+    }
+    // `.`・`..` を解き、`/` を `\` に
+    std::wstring full;
+    {
+        DWORD n = GetFullPathNameW(p.c_str(), 0, nullptr, nullptr);
+        if (n == 0) {
+            full = p;
+        } else {
+            full.resize(n);
+            n = GetFullPathNameW(p.c_str(), n, full.data(), nullptr);
+            full.resize(n);
+        }
+    }
+    for (auto& c : full) if (c == L'/') c = L'\\';
+    if (full.size() >= 2 && full[1] == L':' && full[0] >= L'a' && full[0] <= L'z') full[0] = static_cast<wchar_t>(full[0] - L'a' + L'A');
+    while (full.size() > 1 && isSep(full.back()) && !isRootPath(full)) full.pop_back();
+    return full;
+}
+
+std::wstring displayPath(const std::wstring& absPath) {
+    const std::wstring home = homeDirectory();
+    if (home.empty()) return absPath;
+    if (CompareStringOrdinal(absPath.c_str(), -1, home.c_str(), -1, TRUE) == CSTR_EQUAL) return L"~";
+    if (startsWithNoCase(absPath, home + L"\\")) return L"~/" + absPath.substr(home.size() + 1);
+    return absPath;
+}
+
+std::wstring fileNameOf(const std::wstring& path) {
+    size_t i = path.size();
+    while (i > 0 && isSep(path[i - 1])) --i;
+    const size_t end = i;
+    while (i > 0 && !isSep(path[i - 1])) --i;
+    return path.substr(i, end - i);
+}
+
+std::wstring directoryOf(const std::wstring& path) {
+    if (isRootPath(path)) return path;
+    size_t i = path.size();
+    while (i > 0 && isSep(path[i - 1])) --i;
+    while (i > 0 && !isSep(path[i - 1])) --i;
+    std::wstring d = path.substr(0, i);
+    while (d.size() > 1 && isSep(d.back()) && !isRootPath(d)) d.pop_back();
+    return d;
+}
+
+std::wstring toSlashes(const std::wstring& path) {
+    std::wstring s = path;
+    for (auto& c : s) if (c == L'\\') c = L'/';
+    return s;
+}
+
+// ---- OS のファイル ----
+
+std::wstring win32ErrorMessage(unsigned long code) {
+    wchar_t* buf = nullptr;
+    const DWORD n = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+                                   nullptr, code, 0, reinterpret_cast<LPWSTR>(&buf), 0, nullptr);
+    std::wstring m;
+    if (n > 0 && buf) {
+        m.assign(buf, n);
+        LocalFree(buf);
+    } else {
+        m = L"error " + std::to_wstring(code);
+    }
+    while (!m.empty() && (m.back() == L'\r' || m.back() == L'\n' || m.back() == L' ')) m.pop_back();
+    return m;
+}
+
+bool fileExists(const std::wstring& absPath) {
+    return GetFileAttributesW(absPath.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+bool isDirectory(const std::wstring& absPath) {
+    const DWORD a = GetFileAttributesW(absPath.c_str());
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+std::optional<std::vector<unsigned char>> readFileBytes(const std::wstring& absPath) {
+    HANDLE h = CreateFileW(absPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) {
+        const DWORD e = GetLastError();
+        if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) return std::nullopt;
+        throw NemError(L"Cannot read " + absPath + L": " + win32ErrorMessage(e));
+    }
+    LARGE_INTEGER size{};
+    if (!GetFileSizeEx(h, &size)) {
+        const DWORD e = GetLastError();
+        CloseHandle(h);
+        throw NemError(L"Cannot read " + absPath + L": " + win32ErrorMessage(e));
+    }
+    std::vector<unsigned char> out(static_cast<size_t>(size.QuadPart));
+    size_t done = 0;
+    while (done < out.size()) {
+        DWORD got = 0;
+        const DWORD want = static_cast<DWORD>(std::min<size_t>(out.size() - done, 1u << 30));
+        if (!ReadFile(h, out.data() + done, want, &got, nullptr)) {
+            const DWORD e = GetLastError();
+            CloseHandle(h);
+            throw NemError(L"Cannot read " + absPath + L": " + win32ErrorMessage(e));
+        }
+        if (got == 0) break;
+        done += got;
+    }
+    out.resize(done);
+    CloseHandle(h);
+    return out;
+}
+
+void writeFileAtomic(const std::wstring& absPath, const std::vector<unsigned char>& bytes) {
+    ensureDirectory(directoryOf(absPath));
+    const std::wstring tmp = absPath + L".nem-tmp-" + std::to_wstring(GetCurrentProcessId());
+    HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) throw NemError(absPath + L" に書けません: " + win32ErrorMessage(GetLastError()));
+    size_t done = 0;
+    while (done < bytes.size()) {
+        DWORD put = 0;
+        const DWORD want = static_cast<DWORD>(std::min<size_t>(bytes.size() - done, 1u << 30));
+        if (!WriteFile(h, bytes.data() + done, want, &put, nullptr)) {
+            const DWORD e = GetLastError();
+            CloseHandle(h);
+            DeleteFileW(tmp.c_str());
+            throw NemError(absPath + L" に書けません: " + win32ErrorMessage(e));
+        }
+        done += put;
+    }
+    FlushFileBuffers(h);
+    CloseHandle(h);
+    if (!MoveFileExW(tmp.c_str(), absPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        const DWORD e = GetLastError();
+        DeleteFileW(tmp.c_str());
+        throw NemError(absPath + L" に書けません: " + win32ErrorMessage(e));
+    }
+}
+
+std::optional<unsigned long long> lastWriteTime(const std::wstring& absPath) {
+    WIN32_FILE_ATTRIBUTE_DATA d{};
+    if (!GetFileAttributesExW(absPath.c_str(), GetFileExInfoStandard, &d)) return std::nullopt;
+    ULARGE_INTEGER t;
+    t.LowPart = d.ftLastWriteTime.dwLowDateTime;
+    t.HighPart = d.ftLastWriteTime.dwHighDateTime;
+    return t.QuadPart;
+}
+
+void moveToTrash(const std::wstring& absPath) {
+    const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    const bool uninit = SUCCEEDED(init); // RPC_E_CHANGED_MODE なら既に初期化済み（Uninitialize しない）
+    auto fail = [&](HRESULT hr) {
+        if (uninit) CoUninitialize();
+        throw NemError(absPath + L" をごみ箱へ移せません: " + win32ErrorMessage(static_cast<unsigned long>(hr)));
+    };
+    IFileOperation* op = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&op));
+    if (FAILED(hr)) fail(hr);
+    hr = op->SetOperationFlags(FOF_NO_UI | FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE);
+    if (FAILED(hr)) { op->Release(); fail(hr); }
+    IShellItem* item = nullptr;
+    hr = SHCreateItemFromParsingName(absPath.c_str(), nullptr, IID_PPV_ARGS(&item));
+    if (FAILED(hr)) { op->Release(); fail(hr); }
+    hr = op->DeleteItem(item, nullptr);
+    item->Release();
+    if (FAILED(hr)) { op->Release(); fail(hr); }
+    hr = op->PerformOperations();
+    BOOL aborted = FALSE;
+    op->GetAnyOperationsAborted(&aborted);
+    op->Release();
+    if (FAILED(hr)) fail(hr);
+    if (aborted) fail(E_ABORT);
+    if (uninit) CoUninitialize();
+}
+
+// ---- バッファのファイルの状態 ----
+
+LoadResult loadFile(const std::wstring& absPath, std::optional<Encoding> forced) {
+    LoadResult r;
+    auto bytes = readFileBytes(absPath);
+    if (!bytes.has_value()) {
+        r.existed = false;
+        r.coding = FileCoding::defaults();
+        return r;
+    }
+    r.existed = true;
+    try {
+        DecodeResult d = decodeFileBytes(*bytes, forced);
+        r.text = std::move(d.text);
+        r.coding = d.coding;
+    } catch (const NemError& e) {
+        throw NemError(L"Cannot read " + absPath + L": " + e.message);
+    }
+    r.lastWrite = lastWriteTime(absPath).value_or(0);
+    return r;
+}
+
+bool modifiedOutside(const FileState& st) {
+    if (!st.path.has_value() || st.lastWrite == 0) return false;
+    auto t = lastWriteTime(*st.path);
+    return t.has_value() && *t != st.lastWrite;
+}
+
+std::vector<unsigned char> encodeForSave(const std::wstring& text, const FileState& st) {
+    return encodeFileBytes(text, st.coding);
+}
+
+void saveToFile(FileState& st, const std::wstring& text) {
+    if (!st.path.has_value()) throw NemError(L"Buffer has no file（path を与える）");
+    const auto bytes = encodeForSave(text, st);
+    writeFileAtomic(*st.path, bytes);
+    st.lastWrite = lastWriteTime(*st.path).value_or(0);
+}
+
+std::wstring setBufferFileCodingSystem(FileState& st, const std::optional<std::wstring>& coding, const std::optional<std::wstring>& eol) {
+    FileCoding c = st.coding;
+    if (coding.has_value() && !coding->empty()) {
+        ParsedCodingName p = parseCodingName(*coding);
+        c.encoding = p.encoding;
+        c.bom = (p.encoding == Encoding::Utf8) ? p.bom : false;
+        if (p.lineEnding.has_value()) c.lineEnding = *p.lineEnding;
+    }
+    if (eol.has_value() && !eol->empty()) c.lineEnding = parseEolName(*eol); // eol が勝つ
+    st.coding = c;
+    st.saveExplicit = c;
+    return c.name();
+}
+
+namespace {
+
+LoadResult reread(FileState& st, std::optional<Encoding> forced) {
+    if (!st.path.has_value()) throw NemError(L"このバッファは読み直せません");
+    LoadResult r = loadFile(*st.path, forced);
+    st.lastWrite = r.lastWrite;
+    st.coding = st.saveExplicit.has_value() ? *st.saveExplicit : r.coding;
+    return r;
+}
+
+} // namespace
+
+LoadResult revertWithCoding(FileState& st, const std::optional<std::wstring>& coding) {
+    if (coding.has_value() && !coding->empty()) {
+        ParsedCodingName p = parseCodingName(*coding); // -with-signature・-dos は読むときには使わない
+        st.readExplicit = p.encoding;
+        st.saveExplicit.reset();
+        return reread(st, p.encoding);
+    }
+    st.readExplicit.reset();
+    return reread(st, std::nullopt);
+}
+
+LoadResult revertBuffer(FileState& st) {
+    return reread(st, st.readExplicit);
+}
+
+CodingDescription describeCoding(const FileCoding& c) {
+    return CodingDescription{c.codingName(), c.eolName(), c.encoding == Encoding::Utf8 && c.bom, c.name()};
+}
+
+std::wstring uniqueBufferName(const std::wstring& base, const std::vector<std::wstring>& existing) {
+    auto taken = [&](const std::wstring& n) { return std::find(existing.begin(), existing.end(), n) != existing.end(); };
+    if (!taken(base)) return base;
+    for (int k = 2;; ++k) {
+        const std::wstring n = base + L"<" + std::to_wstring(k) + L">";
+        if (!taken(n)) return n;
+    }
+}
+
+} // namespace nem
