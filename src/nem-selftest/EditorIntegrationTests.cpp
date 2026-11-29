@@ -8,6 +8,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -264,6 +265,83 @@ void testOptionPrompts(void (*check)(bool, const wchar_t*)) {
     bool threw3 = false;
     try { ed2.registry.run(L"describe-option"); } catch (const nem::NemError& e) { threw3 = e.message.find(L"対話では集められません") != std::wstring::npos; }
     check(threw3, L"describe-option without askString -> cannot collect interactively");
+
+    // ---- 4 引数の差し込み: 補完候補・requireMatch・asciiOnly・spaceCompletes が届く（nem.mac の CompletionTable と同じ値） ----
+    nem::Editor ed3;
+    std::vector<nem::AskOptions> opts;
+    std::vector<std::wstring> hist3;
+    std::wstring answer3;
+    ed3.askString = [&](const std::wstring&, const std::wstring& history, std::function<void(const std::wstring&)> done, const nem::AskOptions& o) {
+        opts.push_back(o);
+        hist3.push_back(history);
+        done(answer3);
+    };
+    ed3.host.showSpecialBuffer = [](const std::wstring&, const std::wstring&, const std::wstring&) {};
+    auto has = [](const std::vector<std::wstring>& v, const std::wstring& s) { return std::find(v.begin(), v.end(), s) != v.end(); };
+
+    // describe-option: 設定項目名の一覧・requireMatch・asciiOnly・spaceCompletes・履歴 option
+    answer3 = L"tab-width";
+    ed3.registry.run(L"describe-option");
+    check(opts.size() == 1 && opts[0].candidates == ed3.options.names() && has(opts[0].candidates, L"tab-width")
+              && opts[0].requireMatch && opts[0].asciiOnly && opts[0].spaceCompletes && hist3[0] == L"option",
+          L"describe-option: candidates = option names, requireMatch, asciiOnly, spaceCompletes, history option");
+
+    // customize-option: 同じ
+    opts.clear(); hist3.clear();
+    ed3.registry.run(L"customize-option");
+    check(opts.size() == 1 && opts[0].candidates == ed3.options.names() && opts[0].requireMatch && opts[0].asciiOnly && opts[0].spaceCompletes
+              && hist3[0] == L"option",
+          L"customize-option: candidates = option names, requireMatch, asciiOnly, spaceCompletes, history option");
+
+    // customize-group: 群の一覧 + faces・requireMatch・asciiOnly なし・履歴 minibuffer
+    opts.clear(); hist3.clear();
+    answer3 = L"faces";
+    ed3.registry.run(L"customize-group");
+    bool groupsOk = opts.size() == 1 && has(opts[0].candidates, L"faces") && opts[0].requireMatch && !opts[0].asciiOnly && !opts[0].spaceCompletes
+                    && hist3[0] == L"minibuffer";
+    if (groupsOk) {
+        for (const std::wstring& n : ed3.options.names()) {
+            const nem::OptionDecl* d = ed3.options.find(n);
+            if (d && !has(opts[0].candidates, d->group)) groupsOk = false;
+        }
+    }
+    check(groupsOk, L"customize-group: candidates = groups + faces, requireMatch, no asciiOnly, history minibuffer");
+
+    // set-option: 1 段目は設定項目名の補完（requireMatch・asciiOnly・spaceCompletes・履歴 option）、2 段目は補完なし（履歴 minibuffer）
+    opts.clear(); hist3.clear();
+    std::vector<std::wstring> answers3 = {L"tab-width", L"7"};
+    ed3.askString = [&](const std::wstring&, const std::wstring& history, std::function<void(const std::wstring&)> done, const nem::AskOptions& o) {
+        opts.push_back(o);
+        hist3.push_back(history);
+        std::wstring a = answers3.empty() ? L"" : answers3.front();
+        if (!answers3.empty()) answers3.erase(answers3.begin());
+        done(a);
+    };
+    ed3.registry.run(L"set-option");
+    check(opts.size() == 2 && opts[0].candidates == ed3.options.names() && opts[0].requireMatch && opts[0].asciiOnly && opts[0].spaceCompletes
+              && hist3[0] == L"option" && opts[1].candidates.empty() && !opts[1].requireMatch && !opts[1].asciiOnly && hist3[1] == L"minibuffer",
+          L"set-option: 1st prompt option-name completion (history option), 2nd prompt no completion (history minibuffer)");
+    check(ed3.options.value(L"tab-width", ed3.currentBufferId()).i == 7, L"set-option via 4-arg askString: value set");
+
+    // describe-command・where-is: 実装済みのコマンド名・requireMatch・asciiOnly・spaceCompletes・履歴 command
+    opts.clear(); hist3.clear();
+    answers3 = {L"describe-option", L"describe-option"};
+    ed3.registry.run(L"describe-command");
+    ed3.registry.run(L"where-is");
+    check(opts.size() == 2 && has(opts[0].candidates, L"describe-option") && opts[0].requireMatch && opts[0].asciiOnly && opts[0].spaceCompletes
+              && hist3[0] == L"command" && has(opts[1].candidates, L"where-is") && opts[1].requireMatch && hist3[1] == L"command",
+          L"describe-command/where-is: candidates = implemented command names, requireMatch, asciiOnly, history command");
+    bool noUnimpl = true;
+    for (const std::wstring& n : opts[0].candidates) { const nem::Command* c = ed3.registry.find(n); if (!c || !c->implemented) noUnimpl = false; }
+    check(noUnimpl, L"describe-command: unimplemented commands are not candidates");
+
+    // 3 引数の差し込みもそのまま通る（候補と旗は捨てる）
+    nem::Editor ed4;
+    std::wstring p4;
+    ed4.askString = [&](const std::wstring& prompt, const std::wstring&, std::function<void(const std::wstring&)> done) { p4 = prompt; done(L"tab-width"); };
+    ed4.host.showSpecialBuffer = [](const std::wstring&, const std::wstring&, const std::wstring&) {};
+    ed4.registry.run(L"describe-option");
+    check(p4 == L"Describe option: ", L"askString with 3-arg hook still works (options dropped)");
 }
 
 // ---- 機能群の宣言と registry.json の突き合わせ（名前・引数の名前と型） ----
