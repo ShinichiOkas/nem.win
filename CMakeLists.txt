@@ -25,12 +25,15 @@ add_library(NemCore STATIC
   src/NemCore/KeyName.cpp
   src/NemCore/Keymap.cpp
   src/NemCore/Options.cpp
+  src/NemCore/Hooks.cpp
   src/NemCore/StyleTable.cpp
   src/NemCore/Faces.cpp
+  src/NemCore/RemoteServer.cpp
 )
 target_include_directories(NemCore PUBLIC src)
 # FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName、Persist の ACL（SDDL の変換）
-target_link_libraries(NemCore PUBLIC ole32 shell32 advapi32)
+# RemoteServer の AF_UNIX ソケット（Winsock2: ws2_32）とソケットファイルの ACL（advapi32）
+target_link_libraries(NemCore PUBLIC ole32 shell32 advapi32 ws2_32)
 
 # ---- WebView2 SDK（W-2: JS エンジンは Windows 標準の WebView2 ランタイム。同梱・自前のエンジンは置かない） ----
 # ヘッダ WebView2.h と静的 loader WebView2LoaderStatic.lib は Microsoft が NuGet で配る（Microsoft.Web.WebView2）。
@@ -59,8 +62,17 @@ add_executable(nem WIN32
 )
 target_link_libraries(nem PRIVATE NemCore NemScript d2d1 dwrite user32 gdi32)
 
+# ---- nem-mcp: コンソール exe。標準入出力の MCP サーバー（nem の口 nem.sock へ取り次ぐ。AD-3・remote-mcp.md §3） ----
+add_executable(nem-mcp
+  src/nem-mcp/main.cpp
+  src/nem-mcp/McpBridge.cpp
+)
+target_link_libraries(nem-mcp PRIVATE NemCore)
+
 # ---- nem-selftest: コンソール exe。NemCore を叩く最小の検査 ----
 add_executable(nem-selftest
   src/nem-selftest/main.cpp
+  src/nem-selftest/RemoteTests.cpp
+  src/nem-mcp/McpBridge.cpp
 )
 target_link_libraries(nem-selftest PRIVATE NemCore NemScript)
