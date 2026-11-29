@@ -85,4 +85,5 @@ Step "OK: $dest"
     Write-Host "[build] WARN: nem.exe not built (WebView2 SDK missing); skipped install of $dest"
 }
 $mcp = Find-Exe "nem-mcp.exe"; if ($mcp) { Copy-Item -LiteralPath $mcp -Destination (Join-Path $InstallDir "nem-mcp.exe") -Force; Step "OK: $(Join-Path $InstallDir 'nem-mcp.exe')" } else { Write-Host "[build] WARN: nem-mcp.exe not found under $buildDir (not installed)" }
+$agent = Find-Exe "nem-agent.exe"; if ($agent) { Copy-Item -LiteralPath $agent -Destination (Join-Path $InstallDir "nem-agent.exe") -Force; Step "OK: $(Join-Path $InstallDir 'nem-agent.exe')" } else { Write-Host "[build] WARN: nem-agent.exe not found under $buildDir (not installed)" }
 exit 0

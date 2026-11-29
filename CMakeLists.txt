@@ -95,6 +95,19 @@ target_include_directories(NemScript SYSTEM PUBLIC "${NEM_WEBVIEW2_INCLUDE}")
 target_link_libraries(NemScript PUBLIC NemCore "${NEM_WEBVIEW2_LIB}" ole32 oleaut32 version shlwapi user32)
 endif()
 
+# ---- NemAssist: LLM の仕組み（ai.md）。WinHTTP（SSE・NDJSON）・資格情報マネージャー（CredWriteW/CredReadW）・提供元の要求の形・エージェントの往復 ----
+# NemCore と同じく Win32 の窓・描画・WebView2 に依存させない（nem-agent・nem-selftest がコンソールから使う）。
+add_library(NemAssist STATIC
+  src/NemAssist/Json.cpp
+  src/NemAssist/Secrets.cpp
+  src/NemAssist/Http.cpp
+  src/NemAssist/LLM.cpp
+  src/NemAssist/Agent.cpp
+)
+target_include_directories(NemAssist PUBLIC src)
+# Http は WinHTTP（winhttp）、Secrets は資格情報マネージャー（advapi32: CredReadW/CredWriteW/CredDeleteW）
+target_link_libraries(NemAssist PUBLIC NemCore winhttp advapi32)
+
 # ---- nem: Win32 の exe（サブシステム WINDOWS） ----
 if(NEM_HAVE_WEBVIEW2)
 add_executable(nem WIN32
@@ -114,8 +127,14 @@ add_executable(nem WIN32
 # Theme は C++/WinRT の UISettings（windowsapp）と DwmSetWindowAttribute（dwmapi）。Tsf は TSF（msctf.lib は不要・COM のみ）。
 # JumpList の InitPropVariantFromString は propsys。shell32（CommandLineToArgvW・SHAddToRecentDocs・DragQueryFileW）・
 # advapi32（FileAssoc のレジストリ）・ole32（RegisterDragDrop）は NemCore から PUBLIC で来る。
-target_link_libraries(nem PRIVATE NemCore NemScript d2d1 dwrite dwmapi windowsapp ole32 oleaut32 uuid user32 gdi32 shell32 advapi32 propsys)
+target_link_libraries(nem PRIVATE NemCore NemAssist NemScript d2d1 dwrite dwmapi windowsapp ole32 oleaut32 uuid user32 gdi32 shell32 advapi32 propsys)
 endif()
+
+# ---- nem-agent: コンソール exe。M-x ai を 1 回走らせる（ai.md §7）。窓・WebView2 は持たない ----
+add_executable(nem-agent
+  src/nem-agent/main.cpp
+)
+target_link_libraries(nem-agent PRIVATE NemAssist NemCore)
 
 # ---- nem-mcp: コンソール exe。標準入出力の MCP サーバー（nem の口 nem.sock へ取り次ぐ。AD-3・remote-mcp.md §3） ----
 add_executable(nem-mcp
@@ -153,6 +172,8 @@ add_executable(nem-selftest
   src/nem-selftest/CoreTests.cpp
   # 検索・置換・マクロ・レジスタ・ミニバッファ履歴（台本 07/12/13/20/21）
   src/nem-selftest/SearchMacroTests.cpp
+  # LLM の仕組み（NemAssist: 要求の形・SSE・ツールの往復・資格情報・*AI* の書式・ai の開始検査。ai.md。実 API は呼ばない）
+  src/nem-selftest/AssistTests.cpp
   src/nem-mcp/McpBridge.cpp
   # RenderTests が引く NemWin の純粋な計算（格子・配置・顔・Theme の色表・クリップボードの行末）。窓は作らない。
   src/NemWin/Renderer.cpp
@@ -165,7 +186,7 @@ add_executable(nem-selftest
 )
 # Renderer/Theme のリンクに要る物（d2d1・dwrite・dwmapi・windowsapp）。selftest は窓を作らないが、シンボルの解決に要る。
 # Launch/FileAssoc/DropTarget: shell32（CommandLineToArgvW・DragQueryFileW）・advapi32（レジストリ）・ole32（RegisterDragDrop）
-target_link_libraries(nem-selftest PRIVATE NemCore d2d1 dwrite dwmapi windowsapp ole32 user32 shell32 advapi32)
+target_link_libraries(nem-selftest PRIVATE NemCore NemAssist d2d1 dwrite dwmapi windowsapp ole32 user32 shell32 advapi32)
 # NemScript（WebView2）は SDK があるときだけリンクし、main.cpp の runScriptTests の宣言・呼び出しを NEM_HAVE_WEBVIEW2 で有効にする
 if(NEM_HAVE_WEBVIEW2)
   target_link_libraries(nem-selftest PRIVATE NemScript)
