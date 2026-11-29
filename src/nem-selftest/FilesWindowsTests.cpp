@@ -409,7 +409,7 @@ void test10(CheckFn check) {
         check(errorOf([&] { g.deleteWindow(g.selectedWindow()); }) == L"Attempt to delete minibuffer or sole ordinary window",
               L"10: delete-window on the sole window -> error");
         nem::Window& second = g.split(true);
-        check(g.windows().size() == 2 && &g.windows()[1] == &second, L"10: split-window-right puts the new window on the right");
+        check(g.windows().size() == 2 && g.windows()[1] == &second, L"10: split-window-right puts the new window on the right");
         g.otherWindow(-1);
         check(&g.selectedWindow() == g.windows()[0], L"10: other-window -1 wraps backwards");
         g.deleteWindow(g.selectedWindow());
@@ -487,6 +487,46 @@ void testPersist(CheckFn check) {
     SetEnvironmentVariableW(L"NEM_HOME", nullptr);
 }
 
+// ---- §4.1 開く要求の受け側（起動の口の OpenRequest::toArgs() の形） ----
+
+void testOpenArgs(CheckFn check) {
+    Value a = Value::obj();
+    a.set(L"path", Value::string(L"sub/a.txt"));
+    a.set(L"line", Value::integer(3));
+    a.set(L"column", Value::integer(2));
+    nem::OpenArgs o = nem::parseOpenArgs(a, g_tmp);
+    check(nem::toSlashes(o.path) == tmpSlash() + L"/sub/a.txt" && o.line == 3 && o.column == 2, L"open-args: path/line/column are read");
+    Value s = Value::string(L"x.txt");
+    check(nem::toSlashes(nem::parseOpenArgs(s, g_tmp).path) == tmpSlash() + L"/x.txt", L"open-args: a bare string is the path");
+    check(errorOf([&] { nem::parseOpenArgs(Value::obj(), g_tmp); }) == L"path を与える", L"open-args: missing path -> error");
+    const std::wstring unc = L"\\\\wsl$\\Ubuntu\\home\\me\\f.txt";
+    Value u = Value::obj();
+    u.set(L"path", Value::string(unc));
+    check(nem::parseOpenArgs(u, g_tmp).path == unc, L"open-args: UNC path stays (W-27)");
+
+    Buffer b(L"*scratch*");
+    b.insert(0, L"ab\ncde\nf");
+    check(nem::positionForLineColumn(b, std::nullopt, std::nullopt) == 0, L"open-args: no line -> 0");
+    check(nem::positionForLineColumn(b, 0, std::nullopt) == 0, L"open-args: line 0 -> first line");
+    check(nem::positionForLineColumn(b, 2, 2) == 4, L"open-args: line 2 column 2");
+    check(nem::positionForLineColumn(b, 2, 99) == 6, L"open-args: column beyond the end -> end of line");
+    check(nem::positionForLineColumn(b, 99, std::nullopt) == 7, L"open-args: line beyond the end -> last line");
+
+    // 保存の通知
+    std::wstring saved;
+    nem::fileEvents().saved = [&](const std::wstring& p) { saved = p; };
+    FileState st;
+    st.path = nem::absolutePath(L"ev.txt", g_tmp);
+    nem::saveToFile(st, L"z");
+    check(saved == *st.path, L"open-args: saved event fires with the absolute path");
+    nem::fileEvents().saved = nullptr;
+    std::wstring opened;
+    nem::fileEvents().opened = [&](const std::wstring& p) { opened = p; };
+    nem::notifyFileOpened(*st.path);
+    check(opened == *st.path, L"open-args: opened event fires");
+    nem::fileEvents().opened = nullptr;
+}
+
 // ---- 文字コードの部品 ----
 
 void testCoding(CheckFn check) {
@@ -523,6 +563,7 @@ void runFilesWindowsTests(CheckFn check) {
         test16(check);
         test10(check);
         testPersist(check);
+        testOpenArgs(check);
     } catch (const std::exception& e) {
         check(false, L"files/windows tests: unexpected exception");
         (void)e;

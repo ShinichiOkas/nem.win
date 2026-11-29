@@ -290,6 +290,45 @@ void saveToFile(FileState& st, const std::wstring& text) {
     const auto bytes = encodeForSave(text, st);
     writeFileAtomic(*st.path, bytes);
     st.lastWrite = lastWriteTime(*st.path).value_or(0);
+    if (fileEvents().saved) fileEvents().saved(*st.path);
+}
+
+// ---- §4.1 開く要求（起動の口の OpenRequest::toArgs() が作る引数を受ける側） ----
+
+OpenArgs parseOpenArgs(const Value& args, const std::wstring& baseDir) {
+    OpenArgs o;
+    if (args.isString()) {
+        // 旧い呼び方（文字列 1 つ）はそれを path とみなす
+        o.path = absolutePath(args.s, baseDir);
+        return o;
+    }
+    const Value* p = args.get(L"path");
+    if (!p || !p->isString() || p->s.empty()) throw NemError(L"path を与える");
+    o.path = absolutePath(p->s, baseDir);
+    if (const Value* l = args.get(L"line"); l && l->kind == Value::Kind::Int) o.line = l->i;
+    if (const Value* c = args.get(L"column"); c && c->kind == Value::Kind::Int) o.column = c->i;
+    return o;
+}
+
+long long positionForLineColumn(const Buffer& b, std::optional<long long> line, std::optional<long long> column) {
+    if (!line.has_value()) return 0;
+    // 行は 1 始まり。0 以下は 1 行目、行数を超えれば最終行（§4.1 の 3）
+    const long long lines = b.lineCount();
+    const long long ln = std::min(std::max<long long>(1, *line), lines);
+    const long long start = b.lineStartOfLine(ln);
+    const long long end = b.lineEnd(start);
+    // 桁は 1 始まりの文字（書記素）の数。省略・1 以下は行頭、行末を超えれば行末
+    const long long col = std::max<long long>(1, column.value_or(1));
+    return std::min(start + (col - 1), end);
+}
+
+FileEvents& fileEvents() {
+    static FileEvents ev;
+    return ev;
+}
+
+void notifyFileOpened(const std::wstring& absPath) {
+    if (fileEvents().opened) fileEvents().opened(absPath);
 }
 
 std::wstring setBufferFileCodingSystem(FileState& st, const std::optional<std::wstring>& coding, const std::optional<std::wstring>& eol) {

@@ -4,8 +4,11 @@
 // Editor 側はこの関数を呼んでバッファの本文と結び付ける（接続の口は末尾の「中核に要る API」）。
 #pragma once
 
+#include "NemCore/Buffer.h"
 #include "NemCore/Coding.h"
+#include "NemCore/Value.h"
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -110,9 +113,34 @@ CodingDescription describeCoding(const FileCoding& c);
 // §3.4 バッファ名: ファイル名が既にあれば `名前<2>`・`名前<3>`…。
 std::wstring uniqueBufferName(const std::wstring& base, const std::vector<std::wstring>& existing);
 
+// ---- §4.1 開く要求（起動の口 NemWin/Launch の OpenRequest::toArgs() が作る引数を受ける側） ----
+
+// find-file の構造化引数 {path: string, line?: integer, column?: integer}（registry.json の形）を読んだもの。
+struct OpenArgs {
+    std::wstring path;                 // 絶対パス（OS の表記・W-10。相対は baseDir から。`\\wsl$\…` の UNC はそのまま・W-27）
+    std::optional<long long> line;     // 1 始まり（丸めは positionForLineColumn）
+    std::optional<long long> column;   // 1 始まり・文字（書記素）の数
+};
+// args は Value のオブジェクト。path が無い・文字列でない → NemError「path を与える」。line/column は整数以外なら無視。
+// 文字列 1 つ（旧い呼び方）が来たときはそれを path とみなす。
+OpenArgs parseOpenArgs(const Value& args, const std::wstring& baseDir);
+// §4.1 の 3: 行は 0 以下なら 1 行目・行数を超えれば最終行、桁は行末で切る。line が無ければ 0（先頭）。戻り値は書記素の位置。
+long long positionForLineColumn(const Buffer& b, std::optional<long long> line, std::optional<long long> column);
+
+// 開く・保存のたびに外へ知らせる口（ジャンプリストの最近使ったファイル `nem::jumplist::noteRecentFile` などを main.cpp で配線する）。
+//   saved は saveToFile が成功のたびに呼ぶ。opened は Editor の find-file が（Dired でなくファイルを）開いたときに notifyFileOpened で呼ぶ。
+struct FileEvents {
+    std::function<void(const std::wstring& absPath)> opened;
+    std::function<void(const std::wstring& absPath)> saved;
+};
+FileEvents& fileEvents();
+void notifyFileOpened(const std::wstring& absPath);
+
 // ---- 中核に要る API（接続のとき Editor から呼ぶ。ここでは宣言だけ） ----
-// find-file: absolutePath → 既に開いているバッファ（path で比べる）があればそれ → 無ければ loadFile → uniqueBufferName →
-//   バッファを作り text を置き、FileState を結び付け、existed=false ならエコー「(New file)」→ モードを決め find-file-hook。
+// find-file(args): parseOpenArgs → isDirectory(path) なら Dired（Dired.h は別の役。無ければ「未実装: dired」で落とさない）→
+//   既に開いているバッファ（path で比べる）があればそれ → 無ければ loadFile → uniqueBufferName →
+//   バッファを作り text を置き、FileState を結び付け、existed=false ならエコー「(New file)」→ モードを決め find-file-hook →
+//   positionForLineColumn で窓のポイントを置き recenter → notifyFileOpened(path)。誤りはエコーに出して残りの要求を続ける（§4.1 の 4）。
 // save-buffer: 変更なしなら「(No changes need to be saved)」→ saveToFile → 変更の印を外し「Wrote <絶対パス>」→ after-save-hook。
 // write-file: path を absolutePath にして FileState.path を替え saveToFile → バッファ名をファイル名に（uniqueBufferName）。
 // revert-buffer / revert-buffer-with-coding-system: 上の関数で読み直し、本文を置き換え（取り消しに残さない）、

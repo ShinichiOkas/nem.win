@@ -38,7 +38,7 @@ std::optional<std::wstring> readStateText(StateFile f);
 
 // JSON のオブジェクトとして読む。無い → nullopt。JSON でない・オブジェクトでない → 使わず nullopt を返し、
 // unreadable に名前（例 "macros.json"）を足す（起動のまとめ「読めなかったもの: …」の材料。§1.3）。
-std::optional<Value> readStateObject(StateFile f, std::vector<std::wstring>* unreadable);
+std::optional<Value> readStateObject(StateFile f, std::vector<std::wstring>* unreadable = nullptr);
 
 // UTF-8・BOM なしで原子的に書く（一時ファイル → 置き換え）。ディレクトリが無ければ作る。
 // 書けなければ NemError「<ファイル名> に書けません: <理由>」（エコーに出して続けるのは呼ぶ側）。
