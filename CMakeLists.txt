@@ -16,6 +16,7 @@ add_compile_options(/utf-8 /W4 /EHsc /permissive-)
 
 # ---- NemCore: UI 非依存の中核（Win32 の窓・描画に依存させない） ----
 add_library(NemCore STATIC
+  src/NemCore/Value.cpp
   src/NemCore/Command.cpp
   src/NemCore/Buffer.cpp
   src/NemCore/SurvivalCommands.cpp
