@@ -177,15 +177,15 @@ Value OptionRegistry::listOptions(BufferId buffer) const {
 std::wstring OptionRegistry::describeOption(const std::wstring& name, BufferId buffer) const {
     const OptionDecl* d = find(name);
     if (!d) throw NemError(L"設定項目がありません: " + name);
-    // 名前（型・範囲・群）／値（このバッファだけの値ならその旨）／既定値／説明／変え方
+    // 名前（型・範囲・群）／値（このバッファだけの値ならその旨）／既定値／説明／変え方（features.md §15・options-modes.md §1.4）。
+    // 文は nem.mac の Options.swift `describe-option` と一字一句同じ（行は \n でつなぎ、末尾に改行を付けない）。
     std::wstring out;
-    out += name + L" (" + d->type + L"・" + OptionDecl::scopeName(d->scope) + L"・" + d->group + L")\n";
-    out += L"値: " + value(name, buffer).description();
-    if (hasLocal(name, buffer)) out += L"（このバッファだけの値）";
+    out += name + L"  (" + d->type + L"・" + (d->scope == OptionScope::Buffer ? L"バッファごと" : L"全体") + L"・" + d->group + L")\n";
     out += L"\n";
+    out += L"値: " + value(name, buffer).description() + (hasLocal(name, buffer) ? L"（このバッファだけの値）" : L"") + L"\n";
     out += L"既定値: " + d->def.description() + L"\n";
     out += L"\n" + d->doc + L"\n\n";
-    out += L"変え方: M-x set-option RET " + name + L" RET <値> RET（C-u を付けるとこのバッファだけ）。M-x customize-option RET " + name + L" RET でも変えられる。\n";
+    out += std::wstring(d->scope == OptionScope::Buffer ? L"M-x set-option で変える（C-u をつけるとこのバッファだけ）。" : L"M-x set-option で変える。");
     return out;
 }
 
@@ -284,9 +284,7 @@ void OptionRegistry::registerCommands(CommandRegistry& reg, std::function<Buffer
     reg.define(L"list-options", L"設定項目の一覧を返す", {}, L"array", false,
                [this, cur](const CallContext&) -> Value { return listOptions(cur()); });
     reg.setRemote(L"list-options", L"read");
-    reg.define(L"describe-option", L"設定項目の説明を *Help* に出す（<f1> o・<f1> v）",
-               {Param::requiredString(L"name", L"設定項目の名前")}, L"string", false,
-               [this, cur](const CallContext& c) -> Value { return Value::string(describeOption(c.string(L"name"), cur())); });
+    // describe-option の登録は FeatureCommands.cpp（本文はこの describeOption。*Help* に出して null を返す）。
     reg.define(L"save-options", L"既定値と違う設定と顔を custom.json に書く", {}, L"string", false,
                [this](const CallContext&) -> Value { return Value::string(saveOptions()); });
 }

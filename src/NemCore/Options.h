@@ -83,7 +83,7 @@ public:
     // 起動のまとめに残す文言（custom.json の型違いなど）。
     const std::vector<std::wstring>& startupMessages() const { return messages_; }
 
-    // ---- 登録簿へ define する（set-option・get-option・list-options・describe-option・save-options） ----
+    // ---- 登録簿へ define する（set-option・get-option・list-options・save-options。describe-option は FeatureCommands.cpp が本文 describeOption を使って登録する） ----
     // currentBuffer は「いま働いているバッファ」の鍵を返す（無ければ null）。
     void registerCommands(CommandRegistry& reg, std::function<BufferId()> currentBuffer);
 
