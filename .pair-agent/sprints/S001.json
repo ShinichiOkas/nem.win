@@ -1,0 +1,10 @@
+{
+  "sprint_id": "S001",
+  "title": "仕様の決定と骨格",
+  "size": "M",
+  "status": "active",
+  "opened": "2026-11-30",
+  "closed": null,
+  "agreement": ".pair-agent/agreements/S001-skeleton.md",
+  "results": {}
+}
