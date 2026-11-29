@@ -17,7 +17,9 @@ Windows 専用・ネイティブの Emacs 系エディタ。[nem.mac](https://gi
 winget install Microsoft.VisualStudio.2022.BuildTools --override "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 ```
 
-clone と `git pull` の後は `install.bat` だけで整う（submodule → ツールの確認 → `build.ps1` → selftest → `nem.exe` の配置）。
+clone と `git pull` の後は `install.bat` だけで整う（submodule → WebView2 SDK の取得 → ツールの確認 → `build.ps1` → selftest → `nem.exe` の配置）。
+
+JS エンジンは Windows 標準の WebView2 ランタイム（Edge の V8・W-2）。ヘッダと静的 loader は `install.bat` が NuGet `Microsoft.Web.WebView2` の `.nupkg` を `external/webview2-sdk/` に展開して使う（Windows SDK には同梱されていない。DLL は配布しない）。
 
 ```
 install.bat
