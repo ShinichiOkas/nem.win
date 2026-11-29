@@ -1,9 +1,10 @@
 // NemCore: customize（*Customize* バッファ）。features.md §17・options-modes.md §1.6/§1.7。Win32 の窓・描画に依存しない。
 // 設定項目と顔を並べて変え、custom.json へ保存する。状態は [既定]／[変更（未保存）]／[保存済み]。
-// 中核の Options・Faces はまだ接続していないので、項目の表（OptionDecl）は CustomizeEngine に登録して使う。
+// 中核の Faces はまだ接続していないので、項目の表（OptionDecl。定義は Options.h）は CustomizeEngine に登録して使う。
 #pragma once
 
 #include "NemCore/Command.h"
+#include "NemCore/Options.h"
 #include "NemCore/ShellCommand.h"
 #include "NemCore/Value.h"
 
@@ -13,16 +14,6 @@
 #include <vector>
 
 namespace nem {
-
-// 設定項目の宣言（options-modes.md §1）。中核の Options が揃ったらそこから写す。
-struct OptionDecl {
-    std::wstring name;
-    std::wstring type;    // integer | string | boolean | array | object | any
-    std::wstring group;   // display・editing・dired・grep・shell など
-    std::wstring doc;
-    bool bufferLocal = false; // バッファごとに上書きできる
-    Value def;            // 既定値
-};
 
 // 顔の見た目（文字表記 `fg=<色> bg=<色> bold italic underline strike`。何も無ければ `default`）。
 struct FaceSpec {
