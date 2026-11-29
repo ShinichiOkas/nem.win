@@ -62,6 +62,10 @@ add_library(NemCore STATIC
   src/NemCore/MinibufferHistory.cpp
   # 上の 5 つを Editor（中核）の登録簿に載せる接続層（registry.json の名前・引数・型）
   src/NemCore/SearchMacroCommands.cpp
+  # Editor の統合点: 窓とフレームのコマンド（台本 10）・部分編集／読み直し／文字コード／set-option の 2 段の対話（台本 08/15）・機能群 40 件の Param/Value 版
+  src/NemCore/FrameCommands.cpp
+  src/NemCore/PartialEditCommands.cpp
+  src/NemCore/FeatureCommands.cpp
 )
 target_include_directories(NemCore PUBLIC src)
 # FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName、Persist の ACL（SDDL の変換）
@@ -179,6 +183,8 @@ add_executable(nem-selftest
   src/nem-selftest/SearchMacroTests.cpp
   # LLM の仕組み（NemAssist: 要求の形・SSE・ツールの往復・資格情報・*AI* の書式・ai の開始検査。ai.md。実 API は呼ばない）
   src/nem-selftest/AssistTests.cpp
+  # Editor の統合点（Frames・部分編集・set-option の 2 段の対話・機能群の宣言と registry.json の突き合わせ。台本 08/10/15）
+  src/nem-selftest/EditorIntegrationTests.cpp
   src/nem-mcp/McpBridge.cpp
   # RenderTests が引く NemWin の純粋な計算（格子・配置・顔・Theme の色表・クリップボードの行末）。窓は作らない。
   src/NemWin/Renderer.cpp

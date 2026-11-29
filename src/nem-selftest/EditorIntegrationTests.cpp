@@ -1,0 +1,296 @@
+// EditorIntegrationTests.cpp: Editor の統合点（Frames・部分編集・set-option の 2 段の対話・機能群の宣言）の検査。
+//   台本 10（buffer-list の順・split/delete/other-window）・08（buffer-lines/search-lines）・15（apply-patch）を nem-spec を通さず直接叩き、
+//   機能群のコマンドの宣言が external/nem.mac/docs/spec/generated/registry.json（名前・引数の名前と型）に一致するかを見る。
+//   Win32 の窓・描画・WebView2 は使わない。
+#include "NemCore/Coding.h"
+#include "NemCore/Editor.h"
+#include "NemCore/FileIO.h"
+
+#include <windows.h>
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace nemtest {
+
+namespace {
+
+using nem::Value;
+
+std::wstring errorOf(nem::Editor& ed, const wchar_t* name, const Value& args = Value::obj()) {
+    try { ed.registry.call(name, args); return L""; } catch (const nem::NemError& e) { return e.message; }
+}
+
+std::vector<std::wstring> namesOf(const Value& list) {
+    std::vector<std::wstring> out;
+    for (const Value& e : list.list) { const Value* n = e.get(L"name"); out.push_back(n && n->isString() ? n->s : L"?"); }
+    return out;
+}
+
+// registry.json を探す（カレントと exe の場所から上へ辿る）。無ければ空。
+std::wstring findRegistryJson() {
+    const std::filesystem::path rel = std::filesystem::path(L"external") / L"nem.mac" / L"docs" / L"spec" / L"generated" / L"registry.json";
+    std::vector<std::filesystem::path> starts;
+    std::error_code ec;
+    starts.push_back(std::filesystem::current_path(ec));
+    wchar_t buf[MAX_PATH * 2];
+    DWORD n = GetModuleFileNameW(nullptr, buf, static_cast<DWORD>(std::size(buf)));
+    if (n > 0 && n < std::size(buf)) starts.push_back(std::filesystem::path(std::wstring(buf, n)).parent_path());
+    for (std::filesystem::path p : starts) {
+        for (int i = 0; i < 8 && !p.empty(); ++i) {
+            std::filesystem::path c = p / rel;
+            if (std::filesystem::exists(c, ec)) return c.wstring();
+            std::filesystem::path parent = p.parent_path();
+            if (parent == p) break;
+            p = parent;
+        }
+    }
+    return L"";
+}
+
+// ---- 台本 10: バッファの一覧の順・窓・フレーム ----
+void test10(void (*check)(bool, const wchar_t*)) {
+    nem::Editor ed;
+    check(ed.currentBuffer().name() == L"*scratch*" && ed.frames().count() == 1 && ed.frames().current().windows().size() == 1,
+          L"editor: starts with one frame, one window, *scratch*");
+
+    Value a = Value::obj(); a.set(L"name", Value::string(L"x.txt"));
+    ed.registry.call(L"switch-to-buffer", a);
+    Value b = Value::obj(); b.set(L"name", Value::string(L"x.txt<2>"));
+    ed.registry.call(L"switch-to-buffer", b);
+    check(ed.currentBuffer().name() == L"x.txt<2>", L"switch-to-buffer: current is x.txt<2>");
+
+    auto names = namesOf(ed.registry.call(L"buffer-list"));
+    check(names.size() == 3 && names[0] == L"*scratch*" && names[1] == L"x.txt" && names[2] == L"x.txt<2>",
+          L"buffer-list: least recently used first, current last [*scratch*, x.txt, x.txt<2>]");
+
+    // split-window-below: 2 つの窓、どちらも x.txt<2>・ポイント 0。選んでいる窓は元のまま
+    ed.registry.call(L"split-window-below");
+    Value wl = ed.registry.call(L"window-list");
+    bool twoSame = wl.list.size() == 2;
+    for (const Value& w : wl.list) {
+        const Value* bn = w.get(L"buffer"); const Value* pt = w.get(L"point");
+        if (!(bn && bn->isString() && bn->s == L"x.txt<2>" && pt && pt->isInt() && pt->i == 0)) twoSame = false;
+    }
+    check(twoSame, L"split-window-below: two windows on x.txt<2> at point 0");
+    const Value* sel0 = wl.list.size() == 2 ? wl.list[0].get(L"selected") : nullptr;
+    check(sel0 && sel0->isBool() && sel0->b, L"split-window-below: selection stays on the original (first) window");
+
+    // other-window で 2 つ目を選び、そこで switch-to-buffer すると、その窓だけが替わる
+    ed.registry.call(L"other-window");
+    ed.registry.call(L"switch-to-buffer", a);
+    wl = ed.registry.call(L"window-list");
+    const Value* b0 = wl.list.size() == 2 ? wl.list[0].get(L"buffer") : nullptr;
+    const Value* b1 = wl.list.size() == 2 ? wl.list[1].get(L"buffer") : nullptr;
+    check(b0 && b1 && b0->s == L"x.txt<2>" && b1->s == L"x.txt" && ed.currentBuffer().name() == L"x.txt",
+          L"other-window + switch-to-buffer: only the selected window changes");
+
+    // 窓ごとのポイント: 2 つ目の窓で動かしても 1 つ目の窓のポイントは動かない
+    ed.currentBuffer().setText(L"abc\ndef\n");
+    Value g = Value::obj(); g.set(L"position", Value::integer(5));
+    try { ed.registry.call(L"goto-char", g); } catch (const nem::NemError&) { ed.currentBuffer().setPoint(5); }
+    ed.registry.call(L"other-window");
+    check(ed.currentBuffer().name() == L"x.txt<2>" && ed.frames().selectedWindow().point() == 0,
+          L"other-window: back on first window, its own point (0) is restored");
+    ed.registry.call(L"other-window");
+    check(ed.currentBuffer().name() == L"x.txt" && ed.currentBuffer().point() == 5, L"window point is kept per window (5)");
+
+    // delete-other-windows → 1 つ。delete-window の最後の 1 つは誤り
+    ed.registry.call(L"delete-other-windows");
+    check(ed.frames().current().windows().size() == 1 && ed.currentBuffer().name() == L"x.txt", L"delete-other-windows: one window remains (x.txt)");
+    check(errorOf(ed, L"delete-window") == L"Attempt to delete minibuffer or sole ordinary window", L"delete-window on sole window -> error wording");
+
+    // kill-buffer（いまのバッファ）: 窓は代わりのバッファに替わり、一覧から消える。いまが末尾
+    ed.registry.call(L"kill-buffer");
+    names = namesOf(ed.registry.call(L"buffer-list"));
+    bool gone = true; for (auto& n : names) if (n == L"x.txt") gone = false;
+    check(gone && names.size() == 2 && names.back() == ed.currentBuffer().name(), L"kill-buffer: removed from list, window shows fallback, current last");
+    check(ed.frames().selectedWindow().buffer().name() == ed.currentBuffer().name(), L"kill-buffer: selected window and currentBuffer agree");
+
+    // フレーム
+    Value fid = ed.registry.call(L"make-frame");
+    check(fid.isInt() && ed.frames().count() == 2, L"make-frame: returns id, two frames");
+    Value fl = ed.registry.call(L"frame-list");
+    check(fl.list.size() == 2, L"frame-list: two entries");
+    ed.registry.call(L"other-frame");
+    ed.registry.call(L"delete-other-frames");
+    check(ed.frames().count() == 1, L"delete-other-frames: one frame");
+    check(errorOf(ed, L"delete-frame") == L"Attempt to delete the sole visible or iconified frame", L"delete-frame on sole frame -> error wording");
+
+    // list-buffers: *Buffer List* が他の窓に出る（窓が 1 つなら分けてから）。選んでいる窓は変わらない
+    std::wstring before = ed.currentBuffer().name();
+    ed.registry.call(L"list-buffers");
+    bool shown = false;
+    for (nem::Window* w : ed.frames().current().windows()) if (w->buffer().name() == L"*Buffer List*") shown = true;
+    check(shown && ed.frames().current().windows().size() == 2 && ed.currentBuffer().name() == before,
+          L"list-buffers: *Buffer List* in the other window, selection unchanged");
+    nem::Buffer* lb = ed.findBuffer(L"*Buffer List*");
+    check(lb && lb->majorMode == L"buffer-menu-mode" && lb->text().find(L"*scratch*") != std::wstring::npos, L"list-buffers: buffer-menu-mode, lists *scratch*");
+
+    // buffer-menu-this-window: 一覧でない行は誤り
+    check(errorOf(ed, L"buffer-menu-this-window") == L"この行にバッファはありません", L"buffer-menu-this-window outside *Buffer List* -> error wording");
+}
+
+// ---- 台本 08: buffer-lines / search-lines（buffer 引数の解決はここ） ----
+void test08(void (*check)(bool, const wchar_t*)) {
+    nem::Editor ed;
+    ed.currentBuffer().setText(L"alpha\nbeta\ngamma\n");
+    Value r = ed.registry.call(L"buffer-lines");
+    check(r.isString() && r.s.find(L"*scratch*: 1-") == 0 && r.s.find(L"| alpha") != std::wstring::npos, L"buffer-lines: header and numbered lines");
+    Value s = Value::obj(); s.set(L"regexp", Value::string(L"a$"));
+    r = ed.registry.call(L"search-lines", s);
+    check(r.isString() && r.s.find(L"| alpha") != std::wstring::npos && r.s.find(L"| beta") == std::wstring::npos && r.s.find(L"| gamma") != std::wstring::npos,
+          L"search-lines: matching lines only");
+    Value o = Value::obj(); o.set(L"name", Value::string(L"other"));
+    ed.registry.call(L"switch-to-buffer", o);
+    Value bl = Value::obj(); bl.set(L"buffer", Value::string(L"*scratch*"));
+    r = ed.registry.call(L"buffer-lines", bl);
+    check(r.isString() && r.s.find(L"| beta") != std::wstring::npos, L"buffer-lines {buffer}: reads the named buffer");
+    Value nb = Value::obj(); nb.set(L"buffer", Value::string(L"nope"));
+    check(errorOf(ed, L"buffer-lines", nb) == L"No such buffer: nope", L"buffer-lines unknown buffer -> No such buffer: nope");
+}
+
+// ---- 台本 15: apply-patch / replace-text ----
+void test15(void (*check)(bool, const wchar_t*)) {
+    nem::Editor ed;
+    ed.currentBuffer().setText(L"one\ntwo\nthree\n");
+    Value p = Value::obj();
+    p.set(L"patch", Value::string(L"--- a\n+++ b\n@@ -1,3 +1,3 @@\n one\n-two\n+TWO\n three\n"));
+    Value r = ed.registry.call(L"apply-patch", p);
+    check(r.isString() && r.s.find(L"ok: ") == 0 && ed.currentBuffer().text() == L"one\nTWO\nthree\n", L"apply-patch: unified diff applied, returns ok:");
+    check(ed.currentMessage().find(L"パッチを当てました") == 0, L"apply-patch: echo パッチを当てました");
+    Value rt = Value::obj(); rt.set(L"old", Value::string(L"TWO")); rt.set(L"new", Value::string(L"two"));
+    r = ed.registry.call(L"replace-text", rt);
+    check(r.isString() && r.s.find(L"ok: 1 か所") == 0 && ed.currentBuffer().text() == L"one\ntwo\nthree\n", L"replace-text: one occurrence");
+    ed.currentBuffer().setReadOnly(true);
+    check(errorOf(ed, L"replace-text", rt) == L"Buffer is read-only: *scratch*", L"replace-text on read-only -> Buffer is read-only: *scratch*");
+}
+
+// ---- set-option の 2 段の対話（options.md §1.4） ----
+void testSetOption(void (*check)(bool, const wchar_t*)) {
+    nem::Editor ed;
+    std::vector<std::wstring> prompts;
+    std::vector<std::wstring> answers = {L"tab-width", L"3"};
+    ed.askString = [&](const std::wstring& prompt, const std::wstring&, std::function<void(const std::wstring&)> done) {
+        prompts.push_back(prompt);
+        std::wstring a = answers.empty() ? L"" : answers.front();
+        if (!answers.empty()) answers.erase(answers.begin());
+        done(a);
+    };
+    ed.registry.run(L"set-option");
+    check(prompts.size() == 2 && prompts[0] == L"Set option: " && prompts[1].find(L"Set tab-width to (integer, now ") == 0,
+          L"set-option: two prompts 'Set option: ' then 'Set <name> to (<type>, now <value>): '");
+    Value tw = ed.options.value(L"tab-width", ed.currentBufferId());
+    check(tw.isInt() && tw.i == 3, L"set-option: value parsed with parseInput (tab-width = 3)");
+    check(ed.currentMessage() == L"tab-width = 3", L"set-option: echo '<name> = <value>'");
+
+    // C-u → local
+    answers = {L"tab-width", L"5"};
+    ed.registry.run(L"set-option", 4);
+    check(ed.options.hasLocal(L"tab-width", ed.currentBufferId()) && ed.options.value(L"tab-width", ed.currentBufferId()).i == 5,
+          L"set-option with C-u: buffer-local value");
+
+    // 型に合わない入力は parseInput の誤り（投げる）
+    answers = {L"tab-width", L"abc"};
+    bool threw = false;
+    try { ed.registry.run(L"set-option"); } catch (const nem::NemError&) { threw = true; }
+    check(threw, L"set-option: non-integer input for integer option -> NemError from parseInput");
+
+    // 口が無ければ「対話では集められません」
+    nem::Editor ed2;
+    bool threw2 = false;
+    try { ed2.registry.run(L"set-option"); } catch (const nem::NemError& e) { threw2 = e.message.find(L"対話では集められません") != std::wstring::npos; }
+    check(threw2, L"set-option without askString -> cannot collect interactively");
+}
+
+// ---- 機能群の宣言と registry.json の突き合わせ（名前・引数の名前と型） ----
+void testRegistryMatch(void (*check)(bool, const wchar_t*)) {
+    const wchar_t* names[] = {
+        L"shell-command", L"shell-command-on-region", L"compile", L"recompile", L"kill-compilation", L"next-error", L"previous-error",
+        L"compile-goto-error", L"compilation-next-error", L"compilation-previous-error", L"project-info", L"grep",
+        L"dired", L"dired-list", L"dired-flag-file-deletion", L"dired-unmark", L"dired-do-flagged-delete", L"dired-find-file",
+        L"dired-up-directory", L"dired-sort-toggle-or-edit", L"dired-next-line", L"dired-previous-line", L"dired-do-copy",
+        L"customize", L"customize-group", L"customize-option", L"save-options", L"customize-set", L"customize-save", L"customize-reset",
+        L"customize-next", L"customize-previous", L"customize-refresh",
+        L"describe-command", L"describe-key", L"describe-key-briefly", L"describe-option", L"apropos-command", L"where-is", L"help-for-help",
+        // 窓・フレーム・部分編集・set-option も同じ表で見る
+        L"list-buffers", L"buffer-list", L"window-list", L"frame-list", L"split-window-below", L"split-window-right", L"delete-window",
+        L"delete-other-windows", L"other-window", L"make-frame", L"delete-frame", L"delete-other-frames", L"other-frame",
+        L"find-file-other-frame", L"switch-to-buffer-other-frame", L"dired-other-frame", L"buffer-menu-this-window",
+        L"buffer-lines", L"search-lines", L"replace-text", L"apply-patch", L"revert-buffer", L"revert-buffer-with-coding-system",
+        L"describe-coding-system", L"set-buffer-file-coding-system", L"set-option", L"keyboard-quit",
+    };
+    std::wstring path = findRegistryJson();
+    if (path.empty()) { check(false, L"registry.json: external/nem.mac/docs/spec/generated/registry.json not found (submodule?)"); return; }
+    auto bytes = nem::readFileBytes(path);
+    if (!bytes) { check(false, L"registry.json: unreadable"); return; }
+    const unsigned char* d = bytes->data(); size_t sz = bytes->size();
+    if (sz >= 3 && d[0] == 0xEF && d[1] == 0xBB && d[2] == 0xBF) { d += 3; sz -= 3; }
+    auto text = nem::strictDecodeUtf8(d, sz);
+    if (!text) { check(false, L"registry.json: not UTF-8"); return; }
+    Value j = Value::parseJson(*text);
+    const Value* cmds = j.get(L"commands");
+    if (!cmds) { check(false, L"registry.json: no commands array"); return; }
+
+    nem::Editor ed;
+    Value schemas = ed.registry.commandSchemas();
+    int mismatches = 0;
+    for (const wchar_t* n : names) {
+        const Value* spec = nullptr;
+        for (const Value& c : cmds->list) { const Value* cn = c.get(L"name"); if (cn && cn->isString() && cn->s == n) { spec = &c; break; } }
+        const nem::Command* ours = ed.registry.find(n);
+        bool ok = spec && ours && ours->implemented;
+        if (ok) {
+            const Value* ps = spec->get(L"params");
+            size_t count = ps ? ps->list.size() : 0;
+            ok = ours->params.size() == count;
+            for (size_t i = 0; ok && i < count; ++i) {
+                const Value* pn = ps->list[i].get(L"name"); const Value* pt = ps->list[i].get(L"type"); const Value* pr = ps->list[i].get(L"required");
+                ok = pn && pt && pn->s == ours->params[i].name && pt->s == ours->params[i].type &&
+                     (!pr || !pr->isBool() || pr->b == ours->params[i].required());
+            }
+            const Value* rt = spec->get(L"returnType"); if (ok && rt && rt->isString()) ok = rt->s == ours->returnType;
+            const Value* rm = spec->get(L"remote"); if (ok && rm && rm->isString()) ok = rm->s == ours->remote;
+            const Value* rc = spec->get(L"recordable"); if (ok && rc && rc->isBool()) ok = rc->b == ours->recordable;
+            // commandSchemas にも載っている（実装済みの宣言）
+            bool inSchemas = false;
+            for (const Value& s : schemas.list) { const Value* sn = s.get(L"name"); if (sn && sn->s == n) inSchemas = true; }
+            ok = ok && inSchemas;
+        }
+        if (!ok) { ++mismatches; std::wstring m = std::wstring(L"registry.json mismatch: ") + n; check(false, m.c_str()); }
+    }
+    check(mismatches == 0, L"features/frames/partial-edit commands match registry.json (name, params name/type/required, returnType, remote, recordable)");
+}
+
+// ---- keyboard-quit（C-g）: 対話を止め、領域の強調を外し、Quit をエコー ----
+void testKeyboardQuit(void (*check)(bool, const wchar_t*)) {
+    nem::Editor ed;
+    ed.currentBuffer().setText(L"abc");
+    ed.currentBuffer().setMark(0);
+    ed.currentBuffer().markActive = true;
+    ed.prefix.universal();
+    ed.feedKey(L"C-g");
+    check(!ed.currentBuffer().markActive && !ed.prefix.present() && ed.currentMessage() == L"Quit", L"keyboard-quit: mark inactive, prefix cleared, echo Quit");
+    const nem::Command* kq = ed.registry.find(L"keyboard-quit");
+    check(kq && kq->implemented && !kq->recordable, L"keyboard-quit is implemented and not recordable");
+}
+
+} // namespace
+
+void runEditorIntegrationTests(void (*check)(bool, const wchar_t*)) {
+    try {
+        test10(check);
+        test08(check);
+        test15(check);
+        testSetOption(check);
+        testRegistryMatch(check);
+        testKeyboardQuit(check);
+    } catch (const nem::NemError& e) {
+        check(false, (L"editor integration tests: unexpected NemError: " + e.message).c_str());
+    } catch (const std::exception&) {
+        check(false, L"editor integration tests: unexpected exception");
+    }
+}
+
+} // namespace nemtest

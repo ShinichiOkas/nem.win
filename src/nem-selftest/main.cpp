@@ -33,6 +33,8 @@ namespace nemtest { void runCoreTests(void (*check)(bool, const wchar_t*)); }
 namespace nemtest { void runSearchMacroTests(void (*check)(bool, const wchar_t*)); }
 // AssistTests.cpp（NemAssist: LLM の要求の形・SSE・ツールの往復・資格情報・*AI* の書式・ai の開始検査。実 API は呼ばない）
 namespace nemtest { void runAssistTests(void (*check)(bool, const wchar_t*)); }
+// EditorIntegrationTests.cpp（Editor の統合点: Frames・部分編集・set-option の 2 段の対話・機能群の宣言と registry.json の突き合わせ。台本 08/10/15）
+namespace nemtest { void runEditorIntegrationTests(void (*check)(bool, const wchar_t*)); }
 // TerminalSessionTests.cpp（端末のバッファ: TerminalSession・TerminalBuffer・TerminalHost・端末コマンド。窓なし・ConPTY なし。terminal.md）
 namespace nemtest { void runTerminalSessionTests(void (*check)(bool, const wchar_t*)); }
 
@@ -132,6 +134,9 @@ int wmain() {
 
     // 19. 端末のバッファ（TerminalSessionTests.cpp）: 出力 → Buffer の行・キーの振り分け（W-8・W-22）・bracketed paste・リサイズ・終了行の文言（terminal.md）
     nemtest::runTerminalSessionTests(check);
+
+    // 20. Editor の統合点（EditorIntegrationTests.cpp）: Frames・部分編集・set-option の 2 段の対話・機能群の宣言と registry.json の突き合わせ（台本 08/10/15）
+    nemtest::runEditorIntegrationTests(check);
 
     std::wprintf(L"%d/%d passed\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;
