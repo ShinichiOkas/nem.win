@@ -12,6 +12,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cmath>
+#include <cstring>
 
 namespace nem {
 
@@ -187,7 +188,6 @@ bool containsNonInteger(const Value& v) {
 // 口の共有の状態（受け付けたスレッドと主スレッドに渡した仕事が、サーバーの寿命と無関係に使えるよう shared_ptr で持つ）
 struct Shared {
     RemoteHost host;
-    std::mutex inlineMutex; // runOnMain が無いとき、処理を 1 件ずつにする
 };
 
 bool allowedWith(const RemoteHost& h, const std::wstring& name) {

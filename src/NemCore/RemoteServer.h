@@ -87,7 +87,6 @@ private:
     void acceptLoop();
     void clientLoop(std::shared_ptr<Client> c);
     void process(std::shared_ptr<Client> c, const std::string& line);
-    void removeClient(const std::shared_ptr<Client>& c);
     Value toolsList() const;
 
     RemoteHost host_;
