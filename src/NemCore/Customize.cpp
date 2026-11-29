@@ -36,16 +36,6 @@ std::wstring readFileUtf8(const std::wstring& path) {
     return utf8ToWide(s);
 }
 
-bool writeFileUtf8(const std::wstring& path, const std::wstring& text) {
-    size_t pos = path.find_last_of(L"\\/");
-    if (pos != std::wstring::npos) CreateDirectoryW(path.substr(0, pos).c_str(), nullptr);
-    std::ofstream f(path, std::ios::binary | std::ios::trunc);
-    if (!f) return false;
-    std::string u = wideToUtf8(text);
-    f.write(u.data(), static_cast<std::streamsize>(u.size()));
-    return static_cast<bool>(f);
-}
-
 bool isHexColor(const std::wstring& w) {
     if (w.size() != 7 || w[0] != L'#') return false;
     for (size_t i = 1; i < 7; ++i) if (!iswxdigit(w[i])) return false;
@@ -178,39 +168,19 @@ std::wstring customizeStatusText(CustomizeStatus s) {
 
 // ---- CustomizeEngine ----
 
-CustomizeEngine::CustomizeEngine(EditorHost& host) : host_(host) {}
-
-void CustomizeEngine::declareOption(const OptionDecl& d) {
-    for (auto& o : options_) if (o.name == d.name) { o = d; return; }
-    options_.push_back(d);
+CustomizeEngine::CustomizeEngine(EditorHost& host, OptionRegistry& options) : host_(host), opts_(options) {
+    // 顔は組み込みと違うものを custom.json の @faces に書く（OptionRegistry が保存のときに呼ぶ）。別の役が差していれば残す。
+    if (!opts_.facesForSave) opts_.facesForSave = [this]() { return facesCustomValue(); };
 }
 
 void CustomizeEngine::declareFace(const std::wstring& name, const FaceSpec& builtin) { builtinFaces_[name] = builtin; }
 
-const OptionDecl* CustomizeEngine::findOption(const std::wstring& name) const {
-    for (const auto& o : options_) if (o.name == name) return &o;
-    return nullptr;
-}
+// 全体の値（無ければ既定値）。customize はバッファごとの値を扱わない。未登録は null。
+Value CustomizeEngine::optionValue(const std::wstring& name) const { return opts_.value(name, nullptr); }
 
-Value CustomizeEngine::optionValue(const std::wstring& name) const {
-    if (host_.getOption) { auto v = host_.getOption(name); if (v) return *v; }
-    auto it = values_.find(name);
-    if (it != values_.end()) return it->second;
-    const OptionDecl* d = findOption(name);
-    return d ? d->def : Value::null();
-}
+void CustomizeEngine::setOptionValue(const std::wstring& name, const Value& v) { opts_.setOption(name, v, false, nullptr); }
 
-void CustomizeEngine::setOptionValue(const std::wstring& name, const Value& v) {
-    const OptionDecl* d = findOption(name);
-    if (d && d->def == v) values_.erase(name); else values_[name] = v;
-    if (host_.setOption) host_.setOption(name, v);
-}
-
-void CustomizeEngine::resetOption(const std::wstring& name) {
-    values_.erase(name);
-    const OptionDecl* d = findOption(name);
-    if (d && host_.setOption) host_.setOption(name, d->def);
-}
+void CustomizeEngine::resetOption(const std::wstring& name) { opts_.resetGlobal(name); }
 
 FaceSpec CustomizeEngine::faceValue(const std::wstring& name) const {
     auto it = faces_.find(name);
@@ -233,45 +203,56 @@ std::wstring CustomizeEngine::stateDir() const {
     return (n ? std::wstring(buf, n) : L".") + L"\\.nem";
 }
 
-std::wstring CustomizeEngine::customJsonPath() const { return stateDir() + L"\\custom.json"; }
+std::wstring CustomizeEngine::customJsonPath() const {
+    if (opts_.customFilePath) return *opts_.customFilePath;
+    return stateDir() + L"\\custom.json";
+}
+
+Value CustomizeEngine::facesCustomValue() const {
+    Value fv = Value::obj();
+    for (const auto& kv : faces_) {
+        auto b = builtinFaces_.find(kv.first);
+        if (b != builtinFaces_.end() && b->second == kv.second) continue;
+        fv.set(kv.first, faceToValue(kv.second));
+    }
+    return fv;
+}
 
 std::wstring CustomizeEngine::saveOptions() {
-    Value root = Value::obj();
+    if (!opts_.customFilePath) opts_.customFilePath = customJsonPath(); // 既定の置き場（~/.nem/custom.json）
+    std::wstring path = opts_.saveOptions();                           // 書けなければ NemError
+    // 書いた中身を [保存済み] の判定に取っておく（全体の値のうち既定と違うもの）。
     saved_.clear();
-    for (const auto& kv : values_) {
-        const OptionDecl* d = findOption(kv.first);
-        if (d && d->def == kv.second) continue;
-        root.set(kv.first, kv.second);
-        saved_[kv.first] = kv.second;
+    for (const auto& name : opts_.names()) {
+        auto g = opts_.globalValue(name);
+        const OptionDecl* d = opts_.find(name);
+        if (g && d && !(d->def == *g)) saved_[name] = *g;
     }
     savedFaces_.clear();
-    if (!faces_.empty()) {
-        Value fv = Value::obj();
-        for (const auto& kv : faces_) {
-            auto b = builtinFaces_.find(kv.first);
-            if (b != builtinFaces_.end() && b->second == kv.second) continue;
-            fv.set(kv.first, faceToValue(kv.second));
-            savedFaces_[kv.first] = kv.second;
-        }
-        if (!fv.object.empty()) root.set(L"@faces", fv);
+    for (const auto& kv : faces_) {
+        auto b = builtinFaces_.find(kv.first);
+        if (b != builtinFaces_.end() && b->second == kv.second) continue;
+        savedFaces_[kv.first] = kv.second;
     }
-    std::wstring path = customJsonPath();
-    writeFileUtf8(path, root.jsonString());
     return path;
 }
 
-void CustomizeEngine::loadCustomJson() {
+std::vector<std::wstring> CustomizeEngine::loadCustomJson() {
+    std::vector<std::wstring> out;
     std::wstring text = readFileUtf8(customJsonPath());
-    if (text.empty()) return;
+    if (text.empty()) return out;
     Value root;
-    try { root = Value::parseJson(text); } catch (...) { return; }
-    if (!root.isObject()) return;
+    try { root = Value::parseJson(text); } catch (...) { return out; }
+    if (!root.isObject()) return out;
+    // 項目は OptionRegistry が読む（型の合わないものは飛ばす・未登録は取っておく）。
+    out = opts_.loadCustomJsonText(text);
+    std::vector<std::wstring> skippedFaces;
     for (const auto& kv : root.object) {
         if (kv.first == L"@faces") {
             if (!kv.second.isObject()) continue;
             for (const auto& f : kv.second.object) {
                 auto spec = faceFromValue(f.second);
-                if (!spec) continue;
+                if (!spec) { skippedFaces.push_back(L"@faces." + f.first); continue; }
                 faces_[f.first] = *spec;
                 savedFaces_[f.first] = *spec;
             }
@@ -279,17 +260,22 @@ void CustomizeEngine::loadCustomJson() {
         }
         if (!kv.first.empty() && kv.first[0] == L'@') continue;
         const OptionDecl* d = findOption(kv.first);
-        if (d && !kv.second.matchesType(d->type)) continue; // 型が合わないものは飛ばす
-        values_[kv.first] = kv.second;
-        saved_[kv.first] = kv.second;
-        if (d && host_.setOption) host_.setOption(kv.first, kv.second);
+        if (d && !kv.second.matchesType(d->type)) continue; // 型が合わないものは飛ばされている
+        saved_[kv.first] = kv.second;                        // 未登録の項目は、statusOf が宣言後に型を検める
     }
+    if (!skippedFaces.empty()) {
+        std::wstring m = L"custom.json: 型の合わない値を飛ばしました: ";
+        for (size_t i = 0; i < skippedFaces.size(); ++i) { if (i) m += L", "; m += skippedFaces[i]; }
+        out.push_back(m);
+    }
+    return out;
 }
 
 CustomizeStatus CustomizeEngine::statusOf(const std::wstring& name) const {
     Value cur = optionValue(name);
     const OptionDecl* d = findOption(name);
     auto s = saved_.find(name);
+    if (s != saved_.end() && d && !s->second.matchesType(d->type)) s = saved_.end(); // 後から宣言されて型が合わない記録は無かったことに
     if (s != saved_.end()) return s->second == cur ? CustomizeStatus::Saved : CustomizeStatus::Modified;
     if (d && d->def == cur) return CustomizeStatus::Default;
     return CustomizeStatus::Modified;
@@ -322,10 +308,12 @@ std::wstring CustomizeEngine::render(const std::wstring& group, const std::wstri
     const bool facesOnly = group == L"faces";
     if (!facesOnly) {
         std::vector<const OptionDecl*> decls;
-        for (const auto& o : options_) {
-            if (!option.empty() && o.name != option) continue;
-            if (!group.empty() && o.group != group) continue;
-            decls.push_back(&o);
+        for (const auto& n : opts_.names()) {
+            const OptionDecl* o = opts_.find(n);
+            if (!o) continue;
+            if (!option.empty() && o->name != option) continue;
+            if (!group.empty() && o->group != group) continue;
+            decls.push_back(o);
         }
         std::sort(decls.begin(), decls.end(), [](const OptionDecl* a, const OptionDecl* b) {
             if (a->group != b->group) return a->group < b->group;
@@ -351,7 +339,7 @@ std::wstring CustomizeEngine::render(const std::wstring& group, const std::wstri
         for (const auto& kv : faces_) if (!builtinFaces_.count(kv.first)) names.push_back(kv.first);
         std::sort(names.begin(), names.end());
         if (!names.empty()) {
-            if (!facesOnly && !options_.empty()) emit(L"");
+            if (!facesOnly && opts_.size() > 0) emit(L"");
             emit(L"■ faces（顔: 色付けの色。例: fg=#c03030 bold・4 italic・default）");
             for (const auto& n : names) {
                 if (items) items->push_back(CustomizeItem{true, n, line + 1});
