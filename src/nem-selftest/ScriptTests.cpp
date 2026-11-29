@@ -4,6 +4,7 @@
 #include "NemScript/ScriptHost.h"
 
 #include <algorithm>
+#include <cwchar>
 #include <string>
 #include <vector>
 

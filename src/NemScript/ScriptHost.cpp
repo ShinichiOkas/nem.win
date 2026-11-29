@@ -1,6 +1,9 @@
 // NemScript: WebView2（非表示）を JS エンジンとして持つ ScriptHost の実装。
 #include "NemScript/ScriptHost.h"
 
+#include <objbase.h>   // CoInitializeEx（WIN32_LEAN_AND_MEAN だと windows.h が ole2.h を含まない）
+#include <oaidl.h>     // IDispatch / VARIANT
+#include <oleauto.h>   // VariantChangeType / SysAllocStringLen
 #include <WebView2.h>
 #include <wrl.h>
 #include <wrl/event.h>

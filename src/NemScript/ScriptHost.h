@@ -9,6 +9,7 @@
 #include "NemCore/Command.h"
 
 #include <windows.h>
+#include <oaidl.h>      // IDispatch（WIN32_LEAN_AND_MEAN だと windows.h が含まない）
 #include <wrl/client.h>
 
 #include <functional>
