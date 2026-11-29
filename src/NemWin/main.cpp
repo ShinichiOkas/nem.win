@@ -21,6 +21,7 @@
 #include "NemWin/Launch.h"
 #include "NemWin/Renderer.h"
 #include "NemWin/Theme.h"
+#include "NemWin/Tsf.h"
 
 #include <windows.h>
 #include <d2d1.h>
@@ -87,6 +88,12 @@ struct App {
     // 統合点 9: エクスプローラーからの D&D（RegisterDragDrop）。attach の戻り。WM_DESTROY で detach。
     nem::drop::DropTarget* dropTarget = nullptr;
 
+    // 統合点 2: IME（TSF だけ。IMM32 は使わない）。確定文字は insertText、未確定文字列は FrameModel::composition へ。
+    nem::win::TsfInput tsf;
+    std::wstring composition;        // 未確定文字列（描画に写す）
+    size_t compositionCaret = 0;
+    bool imeClosedForMinibuffer = false; // asciiOnly のミニバッファで IME を閉じた（抜けるときに restoreImeOpen）
+
     // JS（W-2: 非表示の WebView2）。起こせなければ nullptr のまま（eval-expression が理由を出す）
     std::unique_ptr<nem::ScriptHost> script;
 
@@ -137,6 +144,9 @@ nem::win::FrameModel BuildFrameModel(App& app) {
     m.minibuffer = app.minibufferActive ? (app.minibufferPrompt + shownInput + app.minibufferFlash) : app.echo;
     m.minibufferActive = app.minibufferActive;
     m.minibufferCursor = app.minibufferPrompt.size() + shownInput.size(); // flash の前にカーソル
+    // 統合点 2: IME の未確定文字列（TSF の onCompositionChanged で写したもの。カーソル位置に下線で出す）
+    m.composition = app.composition;
+    m.compositionCaret = app.compositionCaret;
     // 未配線: composition／compositionCaret（TSF の未確定文字列・統合点 2 の TSF）
     m.faces = &app.faces;
     return m;
@@ -209,8 +219,20 @@ void BeginMinibuffer(App& app, HWND hwnd, const std::wstring& prompt,
     app.minibufferCancel = nullptr;
     app.minibufferSecret = false;
     app.echo.clear();
-    // 未配線: asciiOnly のとき TSF で IME を閉じる（tsf.setImeOpen(false)。統合点 2 の TSF が入ったら足す）
+    // 統合点 2（keys.md §7.2 ②）: 英字だけの読み込みの間は TSF で IME を閉じる（配列は替えない）。抜けるときに restoreImeOpen。
+    if (opts.asciiOnly && app.tsf.isActive() && !app.imeClosedForMinibuffer) {
+        app.tsf.setImeOpen(false);
+        app.imeClosedForMinibuffer = true;
+    }
     InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+// ミニバッファを抜けるとき、閉じていた IME を元に戻す（RET・C-g の両方から）。
+void RestoreImeAfterMinibuffer(App& app) {
+    if (app.imeClosedForMinibuffer) {
+        app.imeClosedForMinibuffer = false;
+        if (app.tsf.isActive()) app.tsf.restoreImeOpen();
+    }
 }
 
 // RET: 聞いていた続き（minibufferDone）があればそれを呼ぶ。無ければ M-x のコマンド名として登録簿を呼ぶ。
@@ -235,6 +257,7 @@ void RunMinibufferCommand(App& app, HWND hwnd) {
     app.minibufferFlash.clear();
     app.minibufferCancel = nullptr;
     app.minibufferSecret = false;
+    RestoreImeAfterMinibuffer(app);
     // 未配線: 履歴への追加は中核（SearchMacroExtras）が askString の done の中で行う想定。ここでは名前を持つだけ。
     app.minibufferHistory.clear();
     if (done) {
@@ -264,6 +287,7 @@ void QuitMinibuffer(App& app, HWND hwnd) {
     app.minibufferDone = nullptr;
     app.minibufferCancel = nullptr;
     app.minibufferSecret = false;
+    RestoreImeAfterMinibuffer(app);
     app.editor.echo(L"Quit");
     if (cancel) cancel(); // AssistHost の readString／readSecret に done(nullopt)（C-g）を返す
     InvalidateRect(hwnd, nullptr, FALSE);
@@ -290,7 +314,7 @@ void OnChar(App& app, HWND hwnd, WPARAM wParam, LPARAM lParam) {
                 return;
             }
         }
-        if (app.minibufferOpts.asciiOnly && ch > 0x7E) return; // 英字だけの読み込み（IME を閉じる TSF は未配線）
+        if (app.minibufferOpts.asciiOnly && ch > 0x7E) return; // 英字だけの読み込み（IME は BeginMinibuffer で TSF が閉じている。保険の弾き）
         app.minibufferInput.push_back(ch);
         InvalidateRect(hwnd, nullptr, FALSE);
         return;
@@ -381,11 +405,23 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             InvalidateRect(hwnd, nullptr, FALSE);
         }
         return 0;
+    case WM_SETFOCUS:
+        if (app) app->tsf.onFocus(true);   // 統合点 2: TSF に焦点を伝える
+        return 0;
+    case WM_KILLFOCUS:
+        if (app) app->tsf.onFocus(false);
+        return 0;
     case WM_SYSKEYDOWN:
         if (app && OnKeyDown(*app, hwnd, wParam, lParam, true)) return 0;
         return DefWindowProc(hwnd, msg, wParam, lParam);
     case WM_KEYDOWN:
-        if (app && OnKeyDown(*app, hwnd, wParam, lParam, false)) return 0;
+        if (!app) return DefWindowProc(hwnd, msg, wParam, lParam);
+        // 統合点 2（keys.md §7.1 ①）: 前置きの途中でなければ IME（TIP）に先に見せる。食べたら何もしない。
+        if (!app->editor.dispatcher.pending() && app->tsf.isActive() && app->tsf.handleKeyDown(wParam, lParam)) return 0;
+        if (OnKeyDown(*app, hwnd, wParam, lParam, false)) return 0;
+        return DefWindowProc(hwnd, msg, wParam, lParam);
+    case WM_KEYUP:
+        if (app && app->tsf.isActive() && app->tsf.handleKeyUp(wParam, lParam)) return 0;
         return DefWindowProc(hwnd, msg, wParam, lParam);
     case WM_SYSCHAR:
         // Alt の組の WM_SYSCHAR をメニューのニーモニックとして鳴らさせない（Alt+Space は WM_SYSKEYDOWN で OS に残している）。
@@ -482,6 +518,33 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     app.theme.applyToTitleBar(hwnd);
     uint64_t themeToken = nem::win::Theme::watch(hwnd);
     ShowWindow(hwnd, nCmdShow);
+
+    // 統合点 2: IME（TSF）。確定文字は insertText、未確定文字列は FrameModel::composition、候補窓の位置は Renderer::caretRect。
+    // 起こせなければ IME 無しで動く（isActive が false。WM_CHAR の文字はそのまま入る）。
+    {
+        nem::win::TsfCallbacks cb;
+        cb.onCommit = [&app](const std::wstring& text) {
+            if (text.empty()) return;
+            if (app.minibufferActive) { app.minibufferInput += text; }
+            else {
+                try { app.editor.insertText(text); }
+                catch (const nem::NemError& e) { app.editor.echo(e.message); }
+            }
+            if (app.hwnd) InvalidateRect(app.hwnd, nullptr, FALSE);
+        };
+        cb.onCompositionChanged = [&app](const std::wstring& composition, size_t caret) {
+            app.composition = composition;
+            app.compositionCaret = caret;
+            if (app.hwnd) InvalidateRect(app.hwnd, nullptr, FALSE);
+        };
+        cb.caretRectProvider = [&app](RECT& out) {
+            auto r = app.renderer.caretRect();
+            if (!r) return false;
+            out = *r;
+            return true;
+        };
+        app.tsf.init(hwnd, std::move(cb)); // 失敗しても続ける（IME 無し）
+    }
 
     // 統合点 9: エクスプローラーからの D&D。落とされた物は find-file で開く（ディレクトリも同じ口）。失敗なら nullptr（D&D 無しで続ける）。
     app.dropTarget = nem::drop::attach(hwnd, [&app](const nem::launch::OpenRequest& r) {
@@ -659,6 +722,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         DispatchMessageW(&m);
     }
     nem::win::Theme::unwatch(themeToken);
+    app.tsf.shutdown(); // 統合点 2: OleUninitialize の前に TSF を畳む
     app.assistant.reset();
     app.bindings.reset();
     app.script.reset();
