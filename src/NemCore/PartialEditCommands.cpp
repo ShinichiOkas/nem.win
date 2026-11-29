@@ -199,6 +199,8 @@ void registerPartialEditCommands(Editor& ed) {
             return Value::null();
         };
         // 対話: 1 段目「Set option: 」で名前、2 段目「Set <name> to (<type>, now <value>): 」で値（読み方は parseInput）。C-u は local。
+        //   nem.mac Options.swift: 1 段目は optionNames の補完〈設定項目名・spaceCompletes・requireMatch・history "option"・asciiOnly〉、
+        //   2 段目は補完なし（履歴は既定の minibuffer）。
         c.collect = [E](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
             if (prefix) args.set(L"local", Value::boolean(true));
             auto askValue = [E, proceed](Value a) {
@@ -210,7 +212,7 @@ void registerPartialEditCommands(Editor& ed) {
                 if (!decl) throw NemError(L"設定項目がありません: " + name);
                 if (!E->askString) throw NemError(L"引数 value が要ります（対話では集められません）");
                 std::wstring now = E->options.value(name, E->currentBufferId()).description();
-                E->askString(L"Set " + name + L" to (" + decl->type + L", now " + now + L"): ", L"set-option-value",
+                E->askString(L"Set " + name + L" to (" + decl->type + L", now " + now + L"): ", L"minibuffer",
                              [E, a, proceed, decl](const std::wstring& input) mutable {
                                  a.set(L"value", E->options.parseInput(*decl, input));
                                  proceed(a);
@@ -219,10 +221,15 @@ void registerPartialEditCommands(Editor& ed) {
             const Value* n = args.get(L"name");
             if (n && n->isString() && !n->s.empty()) { askValue(args); return; }
             if (!E->askString) throw NemError(L"引数 name が要ります（対話では集められません）");
-            E->askString(L"Set option: ", L"set-option", [args, askValue](const std::wstring& input) mutable {
+            AskOptions opts;
+            opts.candidates = E->options.names();
+            opts.requireMatch = true;
+            opts.asciiOnly = true;
+            opts.spaceCompletes = true;
+            E->askString(L"Set option: ", L"option", [args, askValue](const std::wstring& input) mutable {
                 args.set(L"name", Value::string(input));
                 askValue(args);
-            });
+            }, opts);
         };
         reg.define(std::move(c));
     }
