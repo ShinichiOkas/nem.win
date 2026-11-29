@@ -178,22 +178,7 @@ void registerFileCommands(Editor& ed) {
         reg.define(std::move(c));
     }
 
-    // buffer-list: [{name, file, modified, size}]（最近使っていない順・いまが末尾。台本 10）
-    reg.define(L"buffer-list", L"バッファの一覧 [{name, file, modified, size}]", {}, L"array", false,
-               [E](const CallContext&) -> Value {
-                   Value arr = Value::array();
-                   for (Buffer* b : E->buffers()) {
-                       Value e = Value::obj();
-                       e.set(L"name", Value::string(b->name()));
-                       e.set(L"file", b->filePath().empty() ? Value::null() : Value::string(b->filePath()));
-                       e.set(L"modified", Value::boolean(b->modified()));
-                       e.set(L"size", Value::integer(b->size()));
-                       arr.list.push_back(e);
-                   }
-                   return arr;
-               });
-    reg.setRemote(L"buffer-list", L"read");
-    if (Command* bl = reg.findMutable(L"buffer-list")) bl->returns = L"[{name, file, modified, size}]";
+    // buffer-list は FrameCommands.cpp（Frames の bufferListValue。最近使っていない順・いまが末尾。台本 10）。
 }
 
 } // namespace nem
