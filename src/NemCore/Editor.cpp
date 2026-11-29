@@ -239,7 +239,11 @@ void Editor::installEditorHost() {
     compile = std::make_unique<CompileEngine>(host);
     grep = std::make_unique<GrepEngine>(host, *compile);
     dired = std::make_unique<DiredEngine>(host);
-    customize = std::make_unique<CustomizeEngine>(host);
+    // customize は Editor の options（OptionRegistry）を正として読む・書く。custom.json の置き場は %USERPROFILE%\.nem\custom.json。
+    if (!options.customFilePath) options.customFilePath = host.stateDirectory() + L"\\custom.json";
+    customize = std::make_unique<CustomizeEngine>(host, options);
+    // 読み込みの順（options-modes.md §1.6）: 既定値（登録時）→ custom.json → 同梱のモード → init.js。文言は起動のまとめへ。
+    for (const auto& m : customize->loadCustomJson()) startupWarnings.push_back(m);
     help = std::make_unique<HelpEngine>(host, customize.get());
     registerShellCommands(registry, host);
     compile->registerCommands(registry);
@@ -265,7 +269,7 @@ void Editor::installExtras() {
     extras->minibufferText_ = [this]() -> std::wstring { return minibufferText ? minibufferText() : std::wstring(); };
     extras->setMinibufferText_ = [this](const std::wstring& s) { if (setMinibufferText) setMinibufferText(s); };
     extras->flash_ = [this](const std::wstring& s) { if (flash) flash(s); else echo(s); };
-    startupWarnings = extras->loadState();
+    for (const auto& m : extras->loadState()) startupWarnings.push_back(m); // custom.json の文言（installEditorHost）に続けて足す
 }
 
 void Editor::installTerminalHost() {
