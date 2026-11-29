@@ -7,6 +7,9 @@
 #include <io.h>
 #include <string>
 
+// RemoteTests.cpp（外部操作の口と nem-mcp の検査）
+void runRemoteTests(void (*check)(bool, const wchar_t*));
+
 namespace {
 
 int g_failed = 0;
@@ -61,6 +64,9 @@ int wmain() {
     b.setText(L"abc");
     b.append(L"あ");
     check(b.text() == L"abcあ" && b.length() == 4, L"Buffer setText/append/length");
+
+    // 7. 外部操作の口と nem-mcp（RemoteTests.cpp）
+    runRemoteTests(check);
 
     std::wprintf(L"%d/%d passed\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;
