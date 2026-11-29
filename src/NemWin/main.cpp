@@ -3,12 +3,15 @@
 //   Ctrl+g でミニバッファを抜ける。Alt+F4 は OS に残す（W-15）。それ以外のキーは何もしない。
 #include "NemCore/Buffer.h"
 #include "NemCore/Command.h"
+#include "NemScript/ScriptHost.h"
 
 #include <windows.h>
 #include <d2d1.h>
 #include <dwrite.h>
 #include <wrl/client.h>
 
+#include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -25,9 +28,14 @@ struct App {
     nem::Buffer buffer{L"*scratch*"};
 
     // ミニバッファの状態
-    bool minibufferActive = false;   // M-x でコマンド名を打っている間 true
-    std::wstring minibufferInput;    // 打っている名前
+    bool minibufferActive = false;   // 何かを打っている間 true
+    std::wstring minibufferPrompt;   // "M-x " や "Eval: "
+    std::wstring minibufferInput;    // 打っている文字列
+    std::function<void(const std::wstring&)> minibufferDone; // RET で呼ぶ（空なら M-x のコマンド名として扱う）
     std::wstring echo;               // 結果の表示（未実装: … など）
+
+    // JS（W-2: 非表示の WebView2）。起こせなければ nullptr のまま（eval-expression が理由を出す）
+    std::unique_ptr<nem::ScriptHost> script;
 
     // 描画
     ComPtr<ID2D1Factory> d2dFactory;
@@ -146,7 +154,7 @@ void Paint(App& app, HWND hwnd) {
     // ミニバッファ（下 1 行）。
     std::wstring mb;
     if (app.minibufferActive) {
-        mb = L"M-x " + app.minibufferInput;
+        mb = app.minibufferPrompt + app.minibufferInput;
     } else {
         mb = app.echo;
     }
@@ -162,20 +170,46 @@ void Paint(App& app, HWND hwnd) {
     if (hr == D2DERR_RECREATE_TARGET) DiscardDeviceResources(app);
 }
 
-// RET: 打った名前で登録簿を呼び、結果をミニバッファに出す。
-void RunMinibufferCommand(App& app) {
-    std::wstring name = app.minibufferInput;
+// ミニバッファで文字列を聞き始める。RET で done(入力) を呼ぶ。
+void BeginMinibuffer(App& app, HWND hwnd, const std::wstring& prompt,
+                     std::function<void(const std::wstring&)> done) {
+    app.minibufferActive = true;
+    app.minibufferPrompt = prompt;
+    app.minibufferInput.clear();
+    app.minibufferDone = std::move(done);
+    app.echo.clear();
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+// RET: 聞いていた続き（minibufferDone）があればそれを呼ぶ。無ければ M-x のコマンド名として登録簿を呼ぶ。
+void RunMinibufferCommand(App& app, HWND hwnd) {
+    std::wstring input = app.minibufferInput;
+    auto done = std::move(app.minibufferDone);
     app.minibufferActive = false;
     app.minibufferInput.clear();
-    if (name.empty()) { app.echo.clear(); return; }
-    auto r = app.registry.call(name);
-    app.echo = r ? *r : (L"コマンドがありません: " + name);
+    app.minibufferPrompt.clear();
+    app.minibufferDone = nullptr;
+    if (done) { done(input); return; }
+    if (input.empty()) { app.echo.clear(); return; }
+
+    // eval-expression {code}: 対話では code をミニバッファで聞く（registry.json の名前。キー M-: は次の段）。
+    if (input == L"eval-expression") {
+        BeginMinibuffer(app, hwnd, L"Eval: ", [&app](const std::wstring& code) {
+            if (code.empty()) { app.echo.clear(); return; }
+            if (!app.script) { app.echo = L"JS error: WebView2 を起こせていません（ランタイムの有無を確かめる）"; return; }
+            app.echo = app.script->evalDisplay(code);
+        });
+        return;
+    }
+
+    auto r = app.registry.call(input);
+    app.echo = r ? *r : (L"コマンドがありません: " + input);
 }
 
 // 文字キーをミニバッファへ。WM_CHAR で受ける（Alt なし・Ctrl なしの文字だけ）。
 void OnChar(App& app, HWND hwnd, wchar_t ch) {
     if (!app.minibufferActive) return;
-    if (ch == L'\r') { RunMinibufferCommand(app); InvalidateRect(hwnd, nullptr, FALSE); return; }
+    if (ch == L'\r') { RunMinibufferCommand(app, hwnd); InvalidateRect(hwnd, nullptr, FALSE); return; }
     if (ch == L'\b') { if (!app.minibufferInput.empty()) app.minibufferInput.pop_back(); InvalidateRect(hwnd, nullptr, FALSE); return; }
     if (ch < 0x20) return; // 制御文字は捨てる（C-g は WM_KEYDOWN 側）
     app.minibufferInput.push_back(ch);
@@ -187,11 +221,8 @@ bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, bool alt) {
     bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     if (alt) {
         if (vk == VK_F4 || vk == VK_SPACE) return false; // W-15: OS に残す
-        if (vk == 'X') {                                 // M-x
-            app.minibufferActive = true;
-            app.minibufferInput.clear();
-            app.echo.clear();
-            InvalidateRect(hwnd, nullptr, FALSE);
+        if (vk == 'X') {                                 // M-x: コマンド名を聞く（RET で登録簿を呼ぶ）
+            BeginMinibuffer(app, hwnd, L"M-x ", nullptr);
             return true;
         }
         return false;
@@ -199,6 +230,8 @@ bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, bool alt) {
     if (ctrl && vk == 'G') {                             // C-g: ミニバッファを抜ける
         app.minibufferActive = false;
         app.minibufferInput.clear();
+        app.minibufferPrompt.clear();
+        app.minibufferDone = nullptr;
         app.echo = L"Quit";
         InvalidateRect(hwnd, nullptr, FALSE);
         return true;
@@ -269,6 +302,16 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
                                 nullptr, nullptr, hInstance, nullptr);
     if (!hwnd) return 1;
     ShowWindow(hwnd, nCmdShow);
+
+    // JS エンジン（W-2）: 非表示の WebView2 を起こす。親は ScriptHost 自前の非表示窓（メイン窓のフォーカスに触らせない）。
+    // 初期化は非同期。eval-expression の最初の 1 回が準備を待つ（ScriptHost::eval）。
+    app.script = std::make_unique<nem::ScriptHost>(app.registry, [hwnd](const std::wstring& text) {
+        if (g_app) { g_app->echo = text; InvalidateRect(hwnd, nullptr, FALSE); }
+    });
+    if (!app.script->start(nullptr)) {
+        app.script.reset();
+        app.echo = L"JS error: WebView2 を起こせません（ランタイムの有無を確かめる）";
+    }
 
     MSG m{};
     while (GetMessageW(&m, nullptr, 0, 0)) {
