@@ -1,8 +1,15 @@
 // nem-spec: コンソール exe。registry.json（nem-registry/1）の出力と、共通仕様の台本（conformance）の実行器。
 //   --registry                 正規形の JSON を標準出力へ（external/nem.mac/scripts/spec-diff.py で nem.mac と比べる）
 //   --conformance <台本.json…>  台本を順に流し、落ちた段を `FAIL <台本> #<段> : …` で出す。1 本でも落ちれば終了コード 1
-// NemCore だけに依存する（Win32 の窓・描画・WebView2 は使わない）。
+// NemCore に依存する（Win32 の窓・描画は使わない）。--registry は WebView2 SDK があるとき（NEM_HAVE_WEBVIEW2）だけ NemScript で
+//   同梱の JS（Resources/modes/*.js）を読み、electricChars・indent・preview・syntax を宣言から出す（nem.mac の nem-spec と同じ）。
+//   無いときは空・false のまま出し、標準エラーに「WebView2 なしのため JS の宣言は出せない」と書く。
 #include "NemCore/Editor.h"
+#if NEM_HAVE_WEBVIEW2
+#include "NemScript/Bindings.h"
+#include "NemScript/Loader.h"
+#include "NemScript/ScriptHost.h"
+#endif
 
 #include <fcntl.h>
 #include <io.h>
@@ -12,6 +19,9 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -84,7 +94,16 @@ Value keymapEntries(const Keymap& k) {
     return arr;
 }
 
-Value buildRegistry(Editor& ed) {
+// JS の宣言から来るメジャーモードの付属（nem.mac の nem-spec と同じ項）。NemScript が無いときは常に nullopt。
+struct ModeDeclExtras {
+    bool indent = false;
+    bool preview = false;
+    bool syntax = false;
+    std::wstring electric; // 宣言の electric の文字列（1 文字ずつ electricChars の配列に割る）
+};
+using ModeDeclLookup = std::function<std::optional<ModeDeclExtras>(const std::wstring& mode)>;
+
+Value buildRegistry(Editor& ed, const ModeDeclLookup& declOf) {
     Value root = Value::obj();
     root.set(L"format", Value::string(L"nem-registry/1"));
     root.set(L"implementation", Value::string(L"nem.win"));
@@ -120,7 +139,8 @@ Value buildRegistry(Editor& ed) {
         options.list.push_back(o);
     }
     root.set(L"options", options);
-    // メジャーモード（§2.1）。electricChars・indent・preview・syntax は JS の宣言の項（コアの表には無い）: 空・false で出す。
+    // メジャーモード（§2.1）。electricChars・indent・preview・syntax は JS の宣言の項（コアの表には無い）。
+    //   declOf（NemScript の Bindings::modeDeclInfo）があればそこから出す。無ければ（WebView2 なし・JS が宣言していないモード）空・false。
     auto keymapOf = [](const std::vector<std::pair<std::wstring, std::wstring>>& keys) {
         Value arr = Value::array();
         for (const auto& kv : keys) {
@@ -146,10 +166,19 @@ Value buildRegistry(Editor& ed) {
         m.set(L"filePatterns", pats);
         m.set(L"optionDefaults", Value::obj(d->optionDefaults));
         m.set(L"keymap", keymapOf(d->keys));
-        m.set(L"electricChars", Value::array());
-        m.set(L"indent", Value::boolean(false));
-        m.set(L"preview", Value::boolean(false));
-        m.set(L"syntax", Value::boolean(false));
+        std::optional<ModeDeclExtras> x = declOf ? declOf(d->name) : std::nullopt;
+        // electricChars は nem.mac と同じく 1 文字ずつ（UTF-16 の 1 単位）の文字列の配列を辞書順で出す
+        Value electric = Value::array();
+        if (x) {
+            std::vector<std::wstring> chars;
+            for (wchar_t c : x->electric) chars.emplace_back(1, c);
+            std::sort(chars.begin(), chars.end());
+            for (const auto& c : chars) electric.list.push_back(Value::string(c));
+        }
+        m.set(L"electricChars", electric);
+        m.set(L"indent", Value::boolean(x && x->indent));
+        m.set(L"preview", Value::boolean(x && x->preview));
+        m.set(L"syntax", Value::boolean(x && x->syntax));
         majors.list.push_back(m);
     }
     root.set(L"majorModes", majors);
@@ -339,8 +368,45 @@ int wmain(int argc, wchar_t** argv) {
     std::wstring mode = argv[1];
     if (mode == L"--registry") {
         Editor ed;
-        outln(buildRegistry(ed).jsonString());
+        ModeDeclLookup declOf;
+#if NEM_HAVE_WEBVIEW2
+        // 同梱の JS を読んで宣言の項（electricChars・indent・preview・syntax）を出す（nem.mac の nem-spec と同じ）。init.js は読まない（機械出力の隔離）。
+        ScriptHost host(ed.registry, [](const std::wstring&) {});
+        std::unique_ptr<Bindings> bindings;
+        if (host.start(nullptr) && host.waitReady(15000)) {
+            bindings = std::make_unique<Bindings>(ed, host);
+            wchar_t buf[MAX_PATH * 2] = {};
+            DWORD n = GetModuleFileNameW(nullptr, buf, static_cast<DWORD>(std::size(buf)));
+            std::wstring exeDir;
+            if (n > 0 && n < std::size(buf)) { std::wstring p(buf, n); size_t i = p.find_last_of(L"\\/"); if (i != std::wstring::npos) exeDir = p.substr(0, i); }
+            std::wstring dir = Loader::bundledModesDirectory(exeDir);
+            if (dir.empty()) {
+                fputs("nem-spec: bundled modes directory not found (Resources\\modes / NEM_RESOURCES / external\\nem.mac); JS declarations are left empty\n", stderr);
+            } else {
+                Loader loader(host);
+                Loader::Result r = loader.loadAll(dir, L"");
+                if (r.errorCount() > 0) fputs(("nem-spec: " + wideToUtf8(r.summary) + "\n").c_str(), stderr);
+                declOf = [&bindings](const std::wstring& mode) -> std::optional<ModeDeclExtras> {
+                    auto info = bindings->modeDeclInfo(mode);
+                    if (!info) return std::nullopt;
+                    ModeDeclExtras x;
+                    x.indent = info->hasIndent;
+                    x.preview = info->hasPreview;
+                    x.syntax = info->hasSyntax;
+                    x.electric = info->electric;
+                    return x;
+                };
+            }
+        } else {
+            fputs("nem-spec: WebView2 runtime not available; JS declarations (electricChars/indent/preview/syntax) are left empty\n", stderr);
+        }
+        outln(buildRegistry(ed, declOf).jsonString());
         return 0;
+#else
+        fputs("nem-spec: built without WebView2 (NEM_HAVE_WEBVIEW2); JS declarations (electricChars/indent/preview/syntax) cannot be emitted and are left empty\n", stderr);
+        outln(buildRegistry(ed, declOf).jsonString());
+        return 0;
+#endif
     }
     if (mode == L"--conformance") {
         if (argc < 3) return usage();

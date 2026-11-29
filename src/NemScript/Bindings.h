@@ -89,6 +89,15 @@ public:
     std::wstring electricChars(const std::wstring& mode) const;
     // preview(text, directory) を JS で呼ぶ。無ければ nullopt。文字列を返さなければ NemError「<mode>: preview は文字列（HTML）を返す」。
     std::optional<std::wstring> preview(const std::wstring& mode, const std::wstring& text, const std::wstring& directory);
+    // そのモード自身の宣言の付属（親は辿らない。nem-spec の registry.json 用: nem.mac の nem-spec と同じく宣言の項を出す）。
+    //   JS が宣言していないモード（コアの仮の宣言だけ）は nullopt。
+    struct ModeDeclInfo {
+        bool hasIndent = false;
+        bool hasPreview = false;
+        bool hasSyntax = false;
+        std::wstring electric;   // electric の文字（宣言の値そのまま。空なら無し）
+    };
+    std::optional<ModeDeclInfo> modeDeclInfo(const std::wstring& mode) const;
 
     // タイマーの呼び戻しの後の描き直し（Bootstrap が kind "redraw" で呼ぶ）。editor.redisplay へ。
     // load-file の前に JS のタイマーを全部消す（nem.clearAllTimers と同じ）。

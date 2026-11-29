@@ -202,6 +202,17 @@ std::wstring Bindings::electricChars(const std::wstring& mode) const {
     return L"";
 }
 
+std::optional<Bindings::ModeDeclInfo> Bindings::modeDeclInfo(const std::wstring& mode) const {
+    auto e = modeExtras_.find(mode);
+    if (e == modeExtras_.end()) return std::nullopt;
+    ModeDeclInfo info;
+    info.hasIndent = e->second.hasIndent;
+    info.hasPreview = e->second.hasPreview;
+    info.hasSyntax = static_cast<bool>(e->second.rules);
+    info.electric = e->second.electric;
+    return info;
+}
+
 std::optional<std::wstring> Bindings::preview(const std::wstring& mode, const std::wstring& text, const std::wstring& directory) {
     auto chain = editor_.modes.chain(mode);
     for (auto it = chain.rbegin(); it != chain.rend(); ++it) {
