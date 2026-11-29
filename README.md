@@ -21,6 +21,9 @@ clone と `git pull` の後は `install.bat` だけで整う（submodule → Web
 
 JS エンジンは Windows 標準の WebView2 ランタイム（Edge の V8・W-2）。ヘッダと静的 loader は `install.bat` が NuGet `Microsoft.Web.WebView2` の `.nupkg` を `external/webview2-sdk/` に展開して使う（Windows SDK には同梱されていない。DLL は配布しない）。
 
+WebView2 SDK が無いと `NemScript` と `nem` は作られない（`NemCore`・`nem-spec`・`nem-selftest`・`nem-mcp`・`nem-agent` は作られる。CMake は WARNING を出して続ける）。
+SDK は `install.bat` の [3/5] で取得する。
+
 ```
 install.bat
 ```
