@@ -421,6 +421,27 @@ void ModeRegistry::registerCommands(CommandRegistry& reg, std::function<BufferId
     reg.setRemote(L"mode-info", L"read");
 }
 
+// ---- 字下げ・electric・プレビューの解決子（§2.9・§4.1。実体は NemScript が差し込む） ----
+
+std::optional<long long> ModeRegistry::indentColumn(BufferId buffer, long long line) const {
+    if (!indentOf_) return std::nullopt;
+    const BufferModeState* s = findState(buffer);
+    return indentOf_(s ? s->major : std::wstring(L"fundamental-mode"), line);
+}
+
+bool ModeRegistry::isElectric(BufferId buffer, const std::wstring& ch) const {
+    if (!electricOf_ || ch.empty()) return false;
+    const BufferModeState* s = findState(buffer);
+    std::wstring set = electricOf_(s ? s->major : std::wstring(L"fundamental-mode"));
+    return !set.empty() && set.find(ch) != std::wstring::npos;
+}
+
+std::optional<std::wstring> ModeRegistry::previewHTML(BufferId buffer, const std::wstring& text, const std::wstring& directory) const {
+    if (!previewOf_) return std::nullopt;
+    const BufferModeState* s = findState(buffer);
+    return previewOf_(s ? s->major : std::wstring(L"fundamental-mode"), text, directory);
+}
+
 // ------------------------------------------------------------
 // コアのモード（registry.json の majorModes のうちコア宣言の 11 件・minorModes 2 件）
 // ------------------------------------------------------------

@@ -109,6 +109,28 @@ public:
     // 色付けをやり直す印（§2.3 の 7）。表示側が入れる。
     std::function<void(BufferId)> invalidateHighlight;
 
+    // ---- 字下げ・electric・プレビューの解決子（options-modes.md §2.9・§4.1、js-api.md §3.4。AD-5） ----
+    //   JS を呼ぶ実体は NemScript（Bindings）が差し込む。NemCore は口だけ持ち、WebView2 に依存しない
+    //   （Highlighter::setSyntaxResolver と同じ作法）。既定は空＝「モードに無い」。
+    //   indent: モード名・0 始まりの行番号 → 字下げの桁。列（子→親）に indent が無い・数以外を返したら nullopt。
+    //     JS の誤りは NemError で投げる。文言はそのままエコーになる（「indent: JS error: …」）。呼ぶ側はエコーにしてコマンドを続ける。
+    using IndentResolver = std::function<std::optional<long long>(const std::wstring& mode, long long line)>;
+    //   electric: モード名 → 打つと字下げし直す文字の集まり（列で最初の物。無ければ空）。JS は呼ばない（宣言の値）。
+    using ElectricResolver = std::function<std::wstring(const std::wstring& mode)>;
+    //   preview: モード名・バッファの全文・ディレクトリ → プレビューの HTML。列に preview が無ければ nullopt。
+    //     文字列を返さない・JS の誤りは NemError（preview-buffer の誤りになる）。
+    using PreviewResolver =
+        std::function<std::optional<std::wstring>(const std::wstring& mode, const std::wstring& text, const std::wstring& directory)>;
+    void setIndentResolver(IndentResolver f) { indentOf_ = std::move(f); }
+    void setElectricResolver(ElectricResolver f) { electricOf_ = std::move(f); }
+    void setPreviewResolver(PreviewResolver f) { previewOf_ = std::move(f); }
+    bool hasIndentResolver() const { return static_cast<bool>(indentOf_); }
+    // いまのバッファのメジャーモードで引く。解決子が無ければ nullopt／false／nullopt。
+    std::optional<long long> indentColumn(BufferId buffer, long long line) const;
+    // 1 文字 ch が electric の集まりに入るか（コアが先に見る。入っていれば呼ぶ側が indentColumn で字下げし直す）。
+    bool isElectric(BufferId buffer, const std::wstring& ch) const;
+    std::optional<std::wstring> previewHTML(BufferId buffer, const std::wstring& text, const std::wstring& directory) const;
+
     // ---- 登録簿へ define する（<mode> ごとのコマンド・describe-mode・mode-info・auto-fill-mode・read-only-mode） ----
     void registerCommands(CommandRegistry& reg, std::function<BufferId()> currentBuffer);
 
@@ -138,6 +160,9 @@ private:
     std::vector<std::wstring> globalMinor_;             // 入っている全体のマイナーモード（入れた順）
     std::vector<std::pair<std::wstring, std::wstring>> autoModeRules_;
     std::map<BufferId, BufferModeState> states_;
+    IndentResolver indentOf_;       // 空なら「モードに字下げが無い」
+    ElectricResolver electricOf_;   // 空なら electric の文字は無い
+    PreviewResolver previewOf_;     // 空なら「このモードにはプレビューがありません」
 };
 
 // コアが宣言するメジャーモード 11 件（fundamental/special/text/prog/help/completion-list/customize/dired/buffer-menu/compilation/grep）と
