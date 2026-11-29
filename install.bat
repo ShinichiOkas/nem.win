@@ -17,7 +17,7 @@ git submodule update --init --recursive
 if errorlevel 1 goto :fail_submodule
 if not exist "external\nem.mac\docs\spec\README.md" goto :fail_submodule_empty
 
-echo [3/%N%] WebView2 SDK %WV2_VER% (NuGet Microsoft.Web.WebView2 into %WV2_DIR%)
+echo [3/%N%] WebView2 SDK %WV2_VER% (NuGet Microsoft.Web.WebView2 into %WV2_DIR%, WARN on failure: nem.exe is skipped)
 REM Windows SDK does not ship WebView2.h; fetch the .nupkg (zip) from nuget.org and expand it.
 REM Only the header and the static loader are used (W-2). No DLL is distributed.
 if exist "%WV2_DIR%\build\native\include\WebView2.h" if exist "%WV2_DIR%\build\native\x64\WebView2LoaderStatic.lib" goto :have_wv2
@@ -30,9 +30,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "if (Test-Path $dir) { Remove-Item -Recurse -Force $dir };" ^
   "Expand-Archive -Path $zip -DestinationPath $dir -Force;" ^
   "Remove-Item $zip -Force"
-if errorlevel 1 goto :fail_wv2
-if not exist "%WV2_DIR%\build\native\include\WebView2.h" goto :fail_wv2
-if not exist "%WV2_DIR%\build\native\x64\WebView2LoaderStatic.lib" goto :fail_wv2
+if errorlevel 1 goto :warn_wv2
+if not exist "%WV2_DIR%\build\native\include\WebView2.h" goto :warn_wv2
+if not exist "%WV2_DIR%\build\native\x64\WebView2LoaderStatic.lib" goto :warn_wv2
 :have_wv2
 
 echo [4/%N%] checking MSVC (cl.exe) and cmake
@@ -47,6 +47,7 @@ call "%VSINSTALL%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 -no_logo 
 where cl.exe >nul 2>&1
 if errorlevel 1 goto :fail_no_vs
 :have_cl
+:continue_after_wv2
 where cmake.exe >nul 2>&1
 if not errorlevel 1 goto :have_cmake
 if defined VSINSTALL set "PATH=%VSINSTALL%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;%PATH%"
@@ -71,10 +72,14 @@ exit /b 1
 echo FAIL: MSVC (cl.exe) not found. Install Visual Studio 2022 Build Tools with the C++ workload:
 echo   winget install Microsoft.VisualStudio.2022.BuildTools --override "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 exit /b 1
-:fail_wv2
+:warn_wv2
+echo [WARN] WebView2 SDK could not be fetched. NemScript and nem.exe will NOT be built (NemCore, nem-spec, nem-selftest, nem-mcp are built). Retry install.bat with network, or set NEM_WEBVIEW2_SDK.
+goto :continue_after_wv2
+:fail_wv2_unused
 echo FAIL: WebView2 SDK %WV2_VER% could not be fetched or is incomplete under %WV2_DIR%
 echo   (needs network to api.nuget.org; expected build\native\include\WebView2.h and build\native\x64\WebView2LoaderStatic.lib)
 exit /b 1
+:continue_after_wv2
 :fail_no_cmake
 echo FAIL: cmake not found. Install: winget install Kitware.CMake  (or add the CMake component to Build Tools)
 exit /b 1
