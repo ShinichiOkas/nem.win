@@ -19,6 +19,10 @@ namespace nemtest { void runFeaturesTests(void (*check)(bool, const wchar_t*)); 
 namespace nemtest { void runRenderTests(void (*check)(bool, const wchar_t*)); }
 // HighlightTests.cpp（色付けの処理本体・jit-lock・顔の登録簿・AI の組。JS は使わず規則を C++ のデータで渡す・AD-5）
 namespace nemtest { void runHighlightTests(void (*check)(bool, const wchar_t*)); }
+// FilesWindowsTests.cpp（文字コード・ファイル入出力・~/.nem の状態・部分編集・窓とフレーム。台本 08/09/10/15/16）
+namespace nemtest { void runFilesWindowsTests(void (*check)(bool, const wchar_t*)); }
+// LaunchTests.cpp（起動の口: 引数 +行／nemac: URL・WM_COPYDATA の往復・FileAssoc の dryRun・HDROP。窓なし・レジストリに書かない）
+namespace nemtest { void runLaunchTests(void (*check)(bool, const wchar_t*)); }
 
 namespace {
 
@@ -92,6 +96,12 @@ int wmain() {
 
     // 12. 色付け（HighlightTests.cpp）: 処理本体・jit-lock・codeBlock・highlightHTML・顔の登録簿・AI の組
     nemtest::runHighlightTests(check);
+
+    // 13. ファイル・文字コード・~/.nem・部分編集・窓とフレーム（FilesWindowsTests.cpp）: 台本 08/09/10/15/16
+    nemtest::runFilesWindowsTests(check);
+
+    // 14. 起動の口（LaunchTests.cpp）: 引数 +行／nemac: URL・WM_COPYDATA の往復・FileAssoc の dryRun・HDROP（窓なし・レジストリに書かない）
+    nemtest::runLaunchTests(check);
 
     std::wprintf(L"%d/%d passed\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;
