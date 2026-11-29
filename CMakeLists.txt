@@ -92,6 +92,12 @@ add_executable(nem-selftest
   src/nem-selftest/RemoteTests.cpp
   src/nem-selftest/ScriptTests.cpp
   src/nem-selftest/TerminalTests.cpp
+  src/nem-selftest/RenderTests.cpp
   src/nem-mcp/McpBridge.cpp
+  # RenderTests が引く NemWin の純粋な計算（格子・配置・顔・Theme の色表・クリップボードの行末）。窓は作らない。
+  src/NemWin/Renderer.cpp
+  src/NemWin/Theme.cpp
+  src/NemWin/Clipboard.cpp
 )
-target_link_libraries(nem-selftest PRIVATE NemCore NemScript)
+# Renderer/Theme のリンクに要る物（d2d1・dwrite・dwmapi・windowsapp）。selftest は窓を作らないが、シンボルの解決に要る。
+target_link_libraries(nem-selftest PRIVATE NemCore NemScript d2d1 dwrite dwmapi windowsapp ole32 user32)
