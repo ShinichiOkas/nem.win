@@ -24,6 +24,7 @@ add_library(NemCore STATIC
   src/NemCore/FileIO.cpp
   src/NemCore/Persist.cpp
   src/NemCore/PartialEdit.cpp
+  src/NemCore/Window.cpp
   src/NemCore/KeyName.cpp
   src/NemCore/Keymap.cpp
   src/NemCore/Options.cpp
@@ -31,6 +32,7 @@ add_library(NemCore STATIC
   src/NemCore/StyleTable.cpp
   src/NemCore/Faces.cpp
   src/NemCore/Highlight.cpp
+  src/NemCore/AIPresets.cpp
   src/NemCore/RemoteServer.cpp
   src/NemCore/TerminalEmulator.cpp
   src/NemCore/TerminalKeys.cpp
