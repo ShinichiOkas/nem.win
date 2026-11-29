@@ -47,6 +47,10 @@ public:
     // eval-expression（M-: / M-ESC :）: param code（string・必須）・returnType string・recordable・remote write・interactive。
     // 本体は ScriptHost::evalDisplay。JS の誤りは戻りの文字列 "JS error: …"（コマンドの誤りにしない）。タイマーは消さない。
     void registerEvalExpression();
+    // load-file（コアに無ければ仮に登録する。中核に要る API）: param path（string・必須）。読む前に JS のタイマーを全部消し、
+    // 誤りは NemError「JS error（N 行目）: …」（行が取れなければ「JS error: …」）。無いファイルは「ファイルがありません: <パス>」。
+    // 成功は「Loaded <表示パス>」をエコーに出して "ok" を返す（js-api.md §2.2・W-21）。
+    void registerLoadFile();
 
     // ---- AI の組（LLM の役との統合点）。JS の defineAIPreset はここに入る。system が関数なら JS を呼び戻す ----
     AIPresets& presets() { return presets_; }
@@ -120,6 +124,8 @@ private:
         std::wstring electric;
     };
     std::map<std::wstring, ModeExtras> modeExtras_;
+    // 置き換えられた規則（BufferHighlight が生のポインタで指しているかもしれないので捨てずに保つ）
+    std::vector<std::unique_ptr<SyntaxRules>> retiredRules_;
     // プロジェクトの型（command が関数の物。CompileEngine に関数の口が無ければここで保つ）
     std::map<std::wstring, Value> projectTypes_;
 };
