@@ -1,5 +1,7 @@
 build/
 out/
+# WebView2 SDK（NuGet Microsoft.Web.WebView2）の展開先。install.bat が取る
+external/webview2-sdk/
 *.user
 *.suo
 .vs/

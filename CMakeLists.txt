@@ -29,18 +29,35 @@ target_include_directories(NemCore PUBLIC src)
 # FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName、Persist の ACL（SDDL の変換）
 target_link_libraries(NemCore PUBLIC ole32 shell32 advapi32)
 
-# ---- QuickJS-ng（W-2・唯一の外部依存）: 次の段で入れる ----
-# 置き場: external/quickjs-ng（git submodule）。入れたら src/NemScript/ とともに
-#   add_subdirectory(external/quickjs-ng) 相当で静的に結び、NemCore とは分けて NemScript から束ねる。
+# ---- WebView2 SDK（W-2: JS エンジンは Windows 標準の WebView2 ランタイム。同梱・自前のエンジンは置かない） ----
+# ヘッダ WebView2.h と静的 loader WebView2LoaderStatic.lib は Microsoft が NuGet で配る（Microsoft.Web.WebView2）。
+# Windows SDK（最新）には同梱されていない（2026-11-30 確認: Windows Kits 配下に WebView2.h は無い）ので
+# install.bat が nuget.org から .nupkg（zip）を取って external/webview2-sdk/ に展開する（.gitignore 済み。DLL は配布しない）。
+# 置き先は -DNEM_WEBVIEW2_SDK=<dir> で差し替えられる。
+set(NEM_WEBVIEW2_SDK "${CMAKE_SOURCE_DIR}/external/webview2-sdk" CACHE PATH "WebView2 SDK (NuGet Microsoft.Web.WebView2 の展開先)")
+set(NEM_WEBVIEW2_INCLUDE "${NEM_WEBVIEW2_SDK}/build/native/include")
+set(NEM_WEBVIEW2_LIB "${NEM_WEBVIEW2_SDK}/build/native/x64/WebView2LoaderStatic.lib")
+if(NOT EXISTS "${NEM_WEBVIEW2_INCLUDE}/WebView2.h" OR NOT EXISTS "${NEM_WEBVIEW2_LIB}")
+  message(FATAL_ERROR "WebView2 SDK が ${NEM_WEBVIEW2_SDK} に無い。install.bat を流す（nuget.org から Microsoft.Web.WebView2 を取る）")
+endif()
+
+# ---- NemScript: 非表示の WebView2（Edge の V8）に nem.* を束ねる。NemCore はこれに依存しない ----
+add_library(NemScript STATIC
+  src/NemScript/ScriptHost.cpp
+)
+target_include_directories(NemScript PUBLIC src)
+target_include_directories(NemScript SYSTEM PUBLIC "${NEM_WEBVIEW2_INCLUDE}")
+# WebView2LoaderStatic.lib は version.lib・shlwapi.lib に依存する。HostBridge（IDispatch）は oleaut32。
+target_link_libraries(NemScript PUBLIC NemCore "${NEM_WEBVIEW2_LIB}" ole32 oleaut32 version shlwapi user32)
 
 # ---- nem: Win32 の exe（サブシステム WINDOWS） ----
 add_executable(nem WIN32
   src/NemWin/main.cpp
 )
-target_link_libraries(nem PRIVATE NemCore d2d1 dwrite user32 gdi32)
+target_link_libraries(nem PRIVATE NemCore NemScript d2d1 dwrite user32 gdi32)
 
 # ---- nem-selftest: コンソール exe。NemCore を叩く最小の検査 ----
 add_executable(nem-selftest
   src/nem-selftest/main.cpp
 )
-target_link_libraries(nem-selftest PRIVATE NemCore)
+target_link_libraries(nem-selftest PRIVATE NemCore NemScript)
