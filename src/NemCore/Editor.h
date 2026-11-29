@@ -5,6 +5,7 @@
 
 #include "NemCore/Buffer.h"
 #include "NemCore/Command.h"
+#include "NemCore/Keymap.h"
 
 #include <deque>
 #include <functional>
@@ -19,9 +20,13 @@ namespace nem {
 struct PrefixArgument {
     std::optional<long long> value;   // 数（C-u の回数は 4^n）
     bool minusOnly = false;           // `-` だけ（数が続かなければ -1）
+    bool digits = false;              // 数字を打ち始めた（C-u 3 → 4 を捨てて 3。続く数字は 10 倍して足す）
     bool present() const { return value.has_value() || minusOnly; }
     long long numeric() const { if (value) return minusOnly ? -*value : *value; return minusOnly ? -1 : 1; }
-    void clear() { value.reset(); minusOnly = false; }
+    void clear() { value.reset(); minusOnly = false; digits = false; }
+    void universal() { if (value && !digits) *value *= 4; else value = 4; digits = false; }
+    void digit(long long d) { value = digits && value ? *value * 10 + d : d; digits = true; }
+    void negative() { minusOnly = !minusOnly; }
 };
 
 class Editor {
@@ -71,6 +76,16 @@ public:
     // ---- ミニバッファで尋ねる口（§6.1。goto-char・goto-line の collect が使う。Win32 側が差し込む） ----
     //   無ければ（台本・外の口）、前置引数の無い対話の呼び出しは「引数 … が要ります（対話では集められません）」。
     std::function<void(const std::wstring& prompt, std::function<void(long long)> done)> askNumber;
+
+    // ---- キーの処理（keys.md §4.3 ＋ 前置引数 §12） ----
+    //   1 打ずつ feedKey に渡す。割り当てのコマンドは run（対話）で実行し、誤り（NemError）はエコー領域に出して
+    //   投げない（利用者の操作と同じ）。C-u・M-数字・M-- と、前置引数の途中の修飾なしの数字・`-` はここで前置引数に畳む。
+    KeymapService keymaps;
+    KeyDispatcher dispatcher;
+    void feedKey(const std::wstring& keyName);
+    void feedKeys(const std::wstring& sequence); // "C-u 3 x" を空白で割って順に
+    // IME などで確定した文字列（台本の type）。前置きの途中で 1 文字なら、キーとして扱う。
+    void insertText(const std::wstring& text);
 
     // ---- 登録簿（AD-1）。ExecuteHooks を差し込み済み ----
     CommandRegistry registry;

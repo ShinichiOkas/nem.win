@@ -1,5 +1,6 @@
 // NemCore: Editor の実装（concepts.md §2.3〜§2.5・§4.3・§5・§6.1・§12、commands.md §5.2）。
 #include "NemCore/Editor.h"
+#include "NemCore/KeyName.h"
 
 #include <algorithm>
 
@@ -167,6 +168,91 @@ void Editor::syncClipboardBeforeYank() {
 void Editor::echo(const std::wstring& message) {
     currentMessage_ = message;
     if (echoCallback) echoCallback(message);
+}
+
+// ---- キーの処理（keys.md §4.3 ＋ concepts.md §12） ----
+
+namespace {
+
+// 修飾なしの 1 桁の数字なら その値。
+std::optional<long long> bareDigit(const std::wstring& keyName) {
+    if (keyName.size() == 1 && keyName[0] >= L'0' && keyName[0] <= L'9') return keyName[0] - L'0';
+    return std::nullopt;
+}
+
+// "M-3" のようなキー名の基の数字。
+std::optional<long long> metaDigit(const std::wstring& keyName) {
+    auto k = key::parse(keyName);
+    if (!k || k->base.size() != 1) return std::nullopt;
+    if (k->base[0] >= L'0' && k->base[0] <= L'9') return k->base[0] - L'0';
+    return std::nullopt;
+}
+
+} // namespace
+
+void Editor::feedKey(const std::wstring& rawKey) {
+    const std::wstring k = key::normalize(rawKey);
+
+    // 前置引数の途中: 修飾なしの数字は桁を足し、`-`（数字の前）は負にする（C-u 3 → 3、C-u - → -1）。
+    if (prefix.present() && !dispatcher.pending()) {
+        if (auto d = bareDigit(k)) { prefix.digit(*d); return; }
+        if (k == L"-" && !prefix.digits) { prefix.negative(); return; }
+    }
+
+    KeyDispatcher::Outcome out = dispatcher.feed(k, keymaps.stack());
+    switch (out.kind) {
+    case KeyDispatcher::Kind::Prefix:
+        echo(out.echo);
+        return;
+    case KeyDispatcher::Kind::Quit:
+    case KeyDispatcher::Kind::Undefined:
+        prefix.clear();
+        echo(out.echo);
+        return;
+    case KeyDispatcher::Kind::KeyboardQuit:
+        out.command = L"keyboard-quit";
+        break;
+    case KeyDispatcher::Kind::Command:
+    case KeyDispatcher::Kind::SelfInsert:
+        break;
+    }
+
+    // 前置引数を作るコマンドは run を通さない（run は前置引数を使って消すため。直前のコマンドも変えない §5.2 の 7）。
+    if (out.kind == KeyDispatcher::Kind::Command) {
+        if (out.command == L"universal-argument") { prefix.universal(); return; }
+        if (out.command == L"negative-argument") { prefix.negative(); return; }
+        if (out.command == L"digit-argument") {
+            if (!out.sequence.empty()) if (auto d = metaDigit(out.sequence.back())) prefix.digit(*d);
+            return;
+        }
+    }
+
+    try {
+        if (out.kind == KeyDispatcher::Kind::SelfInsert) {
+            registry.run(L"self-insert-command", std::nullopt, out.text);
+        } else {
+            registry.run(out.command);
+        }
+    } catch (const NemError& e) {
+        prefix.clear();
+        echo(e.message); // 利用者の操作では誤りはエコー領域に出し、投げない
+    }
+}
+
+void Editor::feedKeys(const std::wstring& sequence) {
+    for (const std::wstring& k : key::splitSequence(sequence)) feedKey(k);
+}
+
+void Editor::insertText(const std::wstring& text) {
+    if (text.empty()) return;
+    // 前置きの途中の 1 文字はキーとして扱う（conformance.md の 4）。
+    if (dispatcher.pending() && graphemeCount(text) == 1) { feedKey(text); return; }
+    try {
+        registry.run(L"self-insert-command", std::nullopt, text);
+    } catch (const NemError& e) {
+        prefix.clear();
+        echo(e.message);
+    }
 }
 
 } // namespace nem
