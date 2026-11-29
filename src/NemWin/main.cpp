@@ -1,16 +1,26 @@
 // NemWin: Win32 の窓 1 つ。DirectWrite+Direct2D で等幅の格子にテキストを出す最小の骨格。
 //   下 1 行がミニバッファ。Alt+x（M-x）でコマンド名を打ち、RET で登録簿を名前で呼び、戻り値をミニバッファに出す。
 //   Ctrl+g でミニバッファを抜ける。Alt+F4 は OS に残す（W-15）。それ以外のキーは何もしない。
+#include "NemAssist/Agent.h"
+#include "NemAssist/Http.h"
+#include "NemAssist/LLM.h"
+#include "NemAssist/Secrets.h"
 #include "NemCore/Buffer.h"
 #include "NemCore/Command.h"
+#include "NemCore/Editor.h"
+#include "NemScript/Bindings.h"
+#include "NemScript/Loader.h"
 #include "NemScript/ScriptHost.h"
+#include "NemWin/Launch.h"
 
 #include <windows.h>
 #include <d2d1.h>
 #include <dwrite.h>
 #include <wrl/client.h>
 
+#include <cstdint>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
@@ -23,9 +33,25 @@ const wchar_t* kClassName = L"NemWinMain";
 const wchar_t* kTitle = L"nem";
 const float kFontSize = 16.0f;
 
+// UI スレッドへ処理を届けるメッセージ（runOnMain・redisplay・Http の Dispatcher・端末の wake が使う）。
+// wParam は new した std::function<void()>*（受け側が delete する）。
+constexpr UINT WM_NEM_RUN_ON_MAIN = WM_APP + 0x52; // 'R'
+
 struct App {
-    nem::CommandRegistry registry;
-    nem::Buffer buffer{L"*scratch*"};
+    // 中核（統合点 1）。custom.json は Editor の構築（installEditorHost）で読まれる。registry は editor.registry。
+    nem::Editor editor;
+    HWND hwnd = nullptr;
+    nem::CommandRegistry& registry = editor.registry;
+
+    // nem.* の受け皿・同梱 JS の読み込み（ScriptHost の後に作る）
+    std::unique_ptr<nem::Bindings> bindings;
+
+    // LLM の仕組み（NemAssist）。Http の Dispatcher は PostMessage で UI スレッドへ。
+    std::unique_ptr<nem::assist::LLMSettings> llmSettings;
+    std::unique_ptr<nem::assist::Secrets> secrets;
+    std::unique_ptr<nem::assist::Http> http;
+    std::unique_ptr<nem::assist::LLMClient> llm;
+    std::unique_ptr<nem::assist::Assistant> assistant;
 
     // ミニバッファの状態
     bool minibufferActive = false;   // 何かを打っている間 true
@@ -133,8 +159,9 @@ void Paint(App& app, HWND hwnd) {
     int minibufferRow = rows - 1;
     int modelineRow = rows - 2;
 
-    // 本文: バッファの行を上から並べる。
-    const std::wstring& text = app.buffer.text();
+    // 本文: いまのバッファの行を上から並べる（Renderer の FrameModel への差し替えは統合点 3）。
+    nem::Buffer& buffer = app.editor.currentBuffer();
+    const std::wstring& text = buffer.text();
     int row = 0;
     size_t pos = 0;
     while (row < modelineRow) {
@@ -149,7 +176,7 @@ void Paint(App& app, HWND hwnd) {
     // モードライン（下から 2 行目）。
     D2D1_RECT_F ml = D2D1::RectF(0.0f, modelineRow * app.cellH, size.width, (modelineRow + 1) * app.cellH);
     app.target->FillRectangle(ml, app.modelineBrush.Get());
-    DrawLine(app, L"-UUU:----F1  " + app.buffer.name() + L"   All L1   (Fundamental)", modelineRow, size.width);
+    DrawLine(app, L"-UUU:----F1  " + buffer.name() + L"   All L1   (Fundamental)", modelineRow, size.width);
 
     // ミニバッファ（下 1 行）。
     std::wstring mb;
@@ -192,18 +219,14 @@ void RunMinibufferCommand(App& app, HWND hwnd) {
     if (done) { done(input); return; }
     if (input.empty()) { app.echo.clear(); return; }
 
-    // eval-expression {code}: 対話では code をミニバッファで聞く（registry.json の名前。キー M-: は次の段）。
-    if (input == L"eval-expression") {
-        BeginMinibuffer(app, hwnd, L"Eval: ", [&app](const std::wstring& code) {
-            if (code.empty()) { app.echo.clear(); return; }
-            if (!app.script) { app.echo = L"JS error: WebView2 を起こせていません（ランタイムの有無を確かめる）"; return; }
-            app.echo = app.script->evalDisplay(code);
-        });
-        return;
+    // 統合点 1: 登録簿は Editor のもの。eval-expression・load-file は Bindings が登録簿に載せる（対話は editor.askString）。
+    //   Value 版の call は ExecuteHooks（対話の collect・前置引数・誤りのエコー）を通る。NemError はエコーに出して投げない。
+    try {
+        nem::Value r = app.registry.call(input, nem::Value::obj());
+        (void)r; // 戻り値のエコーは ExecuteHooks 側（editor.echo）。ここでは重ねて出さない
+    } catch (const nem::NemError& e) {
+        app.editor.echo(e.message);
     }
-
-    auto r = app.registry.call(input);
-    app.echo = r ? *r : (L"コマンドがありません: " + input);
 }
 
 // 文字キーをミニバッファへ。WM_CHAR で受ける（Alt なし・Ctrl なしの文字だけ）。
@@ -268,6 +291,27 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_CHAR:
         if (app) OnChar(*app, hwnd, static_cast<wchar_t>(wParam));
         return 0;
+    case WM_COPYDATA:
+        // 統合点 1: 2 つ目の nem（Launch::sendToRunningInstance）からの find-file。要求が空なら前に出すだけ。
+        if (!app) return 0;
+        return static_cast<LRESULT>(nem::launch::onCopyData(static_cast<std::intptr_t>(lParam),
+            [app](const nem::launch::OpenRequest& r) {
+                try { app->registry.call(L"find-file", r.toArgs()); }
+                catch (const nem::NemError& e) { app->editor.echo(e.message); }
+                InvalidateRect(app->hwnd, nullptr, FALSE);
+            },
+            [hwnd]() { SetForegroundWindow(hwnd); }));
+    case WM_NEM_RUN_ON_MAIN: {
+        // 統合点 4: runOnMain／redisplay／Dispatcher／端末の wake が別スレッドから PostMessage した処理を UI スレッドで走らせる。
+        auto* fn = reinterpret_cast<std::function<void()>*>(wParam);
+        if (fn) {
+            try { (*fn)(); }
+            catch (const nem::NemError& e) { if (app) app->editor.echo(e.message); }
+            catch (...) {}
+            delete fn;
+        }
+        return 0;
+    }
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;
@@ -275,13 +319,33 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     return DefWindowProc(hwnd, msg, wParam, lParam);
 }
 
+// 別スレッドから UI スレッドへ処理を届ける（PostMessage）。hwnd が無ければその場で呼ぶ。
+void PostToMain(HWND hwnd, std::function<void()> fn) {
+    if (!hwnd) { fn(); return; }
+    auto* heap = new std::function<void()>(std::move(fn));
+    if (!PostMessageW(hwnd, WM_NEM_RUN_ON_MAIN, reinterpret_cast<WPARAM>(heap), 0)) delete heap;
+}
+
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
+    // 統合点 1: 起動の口（Launch）。+行・nemac: URL・単一インスタンス。2 つ目なら起動中の nem へ渡して終わる。
+    nem::launch::SingleInstance inst;
+    auto reqs = nem::launch::parseCommandLine(GetCommandLineW());
+    if (!inst.isFirst()) { nem::launch::sendToRunningInstance(reqs); return 0; }
+
+    // COM（TSF・WebView2・ジャンプリスト・D&D が使う。STA）
+    HRESULT coHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    bool coInited = SUCCEEDED(coHr);
+
     App app;
     g_app = &app;
-    nem::registerSurvivalCommands(app.registry);
-    app.buffer.setText(L"nem.win (skeleton)\nM-x でコマンド名を打ち RET で呼ぶ。C-g でやめる。\n");
+    // Editor の構築子が survival・builtins・file・frame・partial-edit・feature の登録と custom.json の読み込みを済ませる。
+    app.editor.echoCallback = [&app](const std::wstring& text) {
+        app.echo = text;
+        if (app.hwnd) InvalidateRect(app.hwnd, nullptr, FALSE);
+    };
+    app.editor.currentBuffer().setText(L"nem.win\nM-x でコマンド名を打ち RET で呼ぶ。C-g でやめる。\n");
     app.echo = L"nem.win: M-x find-file を試す";
 
     if (!CreateDeviceIndependent(app)) {
@@ -301,23 +365,73 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
                                 CW_USEDEFAULT, CW_USEDEFAULT, 960, 640,
                                 nullptr, nullptr, hInstance, nullptr);
     if (!hwnd) return 1;
+    app.hwnd = hwnd;
     ShowWindow(hwnd, nCmdShow);
 
+    // 統合点 4: 主スレッドへの渡し口（別スレッドから PostMessage）。remoteHost の runOnMain は editor.runOnMain を使う。
+    app.editor.runOnMain = [hwnd](std::function<void()> fn) { PostToMain(hwnd, std::move(fn)); };
+    app.editor.redisplay = [hwnd]() { InvalidateRect(hwnd, nullptr, FALSE); };
+
     // JS エンジン（W-2）: 非表示の WebView2 を起こす。親は ScriptHost 自前の非表示窓（メイン窓のフォーカスに触らせない）。
-    // 初期化は非同期。eval-expression の最初の 1 回が準備を待つ（ScriptHost::eval）。
-    app.script = std::make_unique<nem::ScriptHost>(app.registry, [hwnd](const std::wstring& text) {
-        if (g_app) { g_app->echo = text; InvalidateRect(hwnd, nullptr, FALSE); }
+    // 初期化は非同期。最初の eval が準備を待つ（ScriptHost::eval）。
+    app.script = std::make_unique<nem::ScriptHost>(app.registry, [&app](const std::wstring& text) {
+        app.editor.echo(text);
     });
     if (!app.script->start(nullptr)) {
         app.script.reset();
-        app.echo = L"JS error: WebView2 を起こせません（ランタイムの有無を確かめる）";
+        app.editor.echo(L"JS error: WebView2 を起こせません（ランタイムの有無を確かめる）");
     }
+
+    // 統合点 1: nem.* の受け皿 → 同梱の JS（Resources/modes/*.js）→ ~/.nem/init.js。
+    std::wstring exeDir;
+    {
+        wchar_t buf[MAX_PATH * 4] = {};
+        DWORD n = GetModuleFileNameW(nullptr, buf, static_cast<DWORD>(std::size(buf)));
+        exeDir.assign(buf, n);
+        size_t slash = exeDir.find_last_of(L"\\/");
+        if (slash != std::wstring::npos) exeDir.erase(slash);
+    }
+    if (app.script) {
+        app.bindings = std::make_unique<nem::Bindings>(app.editor, *app.script);
+        nem::Loader loader(*app.script);
+        auto r = loader.loadAll(nem::Loader::bundledModesDirectory(exeDir), nem::Loader::initJsPath());
+        if (!r.summary.empty()) app.editor.echo(r.summary);
+    }
+
+    // 統合点 1・8: LLM の仕組み（NemAssist）。Dispatcher は PostMessage で UI スレッドへ（統合点 4 と同じ作法）。
+    app.llmSettings = std::make_unique<nem::assist::LLMSettings>();
+    app.secrets = std::make_unique<nem::assist::Secrets>();
+    app.http = std::make_unique<nem::assist::Http>([hwnd](std::function<void()> fn) { PostToMain(hwnd, std::move(fn)); });
+    app.llm = std::make_unique<nem::assist::LLMClient>(*app.llmSettings, *app.secrets, *app.http);
+    {
+        nem::assist::AssistHost host; // 未配線: AssistHost の readString／readSecret／minibufferBusy／setTimer／displayBuffer（統合点 8）
+        app.assistant = std::make_unique<nem::assist::Assistant>(app.editor, &app.editor.options, *app.llm, std::move(host));
+        if (app.bindings) {
+            app.assistant->presets.find = app.bindings->presetFinderAs<nem::assist::AIPreset>();
+            app.assistant->presets.names = app.bindings->presetNames();
+        }
+        app.assistant->install(); // 登録簿が揃った後に 1 回
+    }
+
+    // 統合点 4: 外部操作の口（remote-enabled が t か NEM_SOCKET があれば開く）。
+    app.editor.startRemoteIfEnabled();
+
+    // 起動時の要求（files-state.md §4.1: 起動前の要求は貯めて最後に開く）。
+    for (const auto& r : reqs) {
+        try { app.registry.call(L"find-file", r.toArgs()); }
+        catch (const nem::NemError& e) { app.editor.echo(e.message); }
+    }
+    InvalidateRect(hwnd, nullptr, FALSE);
 
     MSG m{};
     while (GetMessageW(&m, nullptr, 0, 0)) {
         TranslateMessage(&m);
         DispatchMessageW(&m);
     }
+    app.assistant.reset();
+    app.bindings.reset();
+    app.script.reset();
     g_app = nullptr;
+    if (coInited) CoUninitialize();
     return static_cast<int>(m.wParam);
 }
