@@ -145,8 +145,7 @@ Value HelpEngine::describeKey(const std::wstring& keySequence, const std::option
 }
 
 Value HelpEngine::describeOption(const std::wstring& name) {
-    const OptionDecl* d = nullptr;
-    if (customize_) for (const auto& o : customize_->options()) if (o.name == name) d = &o;
+    const OptionDecl* d = customize_ ? customize_->findOption(name) : nullptr; // 宣言は Editor の OptionRegistry が正
     if (!d) throw NemError(L"設定項目がありません: " + name);
     Value cur = customize_->optionValue(name);
     std::wstring t = name + L"  (" + d->type + L"・" + (d->scope == OptionScope::Buffer ? L"バッファごと" : L"全体") + L"・" + d->group + L")\n\n";
