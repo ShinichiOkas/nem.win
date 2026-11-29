@@ -10,6 +10,7 @@
 #include <propkey.h>
 #include <wrl/client.h>
 
+#include <cstdio>
 #include <string>
 
 using Microsoft::WRL::ComPtr;
