@@ -4,6 +4,8 @@
 //   Win32 の窓・描画に依存しない。
 #include "NemCore/Editor.h"
 
+#include <algorithm>
+
 namespace nem {
 
 namespace {
@@ -41,18 +43,56 @@ void def(CommandRegistry& reg, const wchar_t* name, const wchar_t* doc, std::vec
 
 // 文字列の引数 1 つ（param）を、無ければミニバッファで尋ねて集める collect（set-option の 1 段目と同じ作法）。
 //   history は履歴の名前（nem.mac の CompletionTable.history に合わせる）。
-//   補完候補・requireMatch・asciiOnly は Editor::askString の口が運ばないので渡せない（口の拡張は別の判断）。
+//   makeOptions は尋ねる時点で AskOptions（補完候補・requireMatch・asciiOnly・spaceCompletes）を作る（候補は宣言が増えても追従する）。無ければ補完なし。
 std::function<void(const std::optional<long long>&, Value, const std::function<void(Value)>&)>
-askOneString(Editor* E, const wchar_t* param, std::wstring prompt, std::wstring history) {
-    return [E, param, prompt, history](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+askOneString(Editor* E, const wchar_t* param, std::wstring prompt, std::wstring history,
+             std::function<AskOptions()> makeOptions = nullptr) {
+    return [E, param, prompt, history, makeOptions](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
         const Value* v = args.get(param);
         if (v && v->isString() && !v->s.empty()) { proceed(args); return; }
         if (!E->askString) throw NemError(std::wstring(L"引数 ") + param + L" が要ります（対話では集められません）");
+        AskOptions opts = makeOptions ? makeOptions() : AskOptions{};
         E->askString(prompt, history, [args, param, proceed](const std::wstring& input) mutable {
             args.set(param, Value::string(input));
             proceed(args);
-        });
+        }, opts);
     };
+}
+
+// nem.mac Options.swift の optionNames: 設定項目の名前の補完〈spaceCompletes・requireMatch・history "option"・asciiOnly〉。
+AskOptions optionNameOptions(Editor* E) {
+    AskOptions o;
+    o.candidates = E->options.names();
+    o.requireMatch = true;
+    o.asciiOnly = true;
+    o.spaceCompletes = true;
+    return o;
+}
+
+// nem.mac Completion.swift の commands: 実装済みのコマンド名の補完〈spaceCompletes・requireMatch・history "command"・asciiOnly〉。
+AskOptions commandNameOptions(Editor* E) {
+    AskOptions o;
+    for (const std::wstring& n : E->registry.names()) {
+        const Command* c = E->registry.find(n);
+        if (c && c->implemented) o.candidates.push_back(n);
+    }
+    o.requireMatch = true;
+    o.asciiOnly = true;
+    o.spaceCompletes = true;
+    return o;
+}
+
+// nem.mac Customize.swift の customize-group: 群の一覧 + "faces"〈requireMatch。履歴は既定の minibuffer〉。
+AskOptions groupNameOptions(Editor* E) {
+    AskOptions o;
+    for (const std::wstring& n : E->options.names()) {
+        const OptionDecl* d = E->options.find(n);
+        if (!d) continue;
+        if (std::find(o.candidates.begin(), o.candidates.end(), d->group) == o.candidates.end()) o.candidates.push_back(d->group);
+    }
+    o.candidates.push_back(L"faces");
+    o.requireMatch = true;
+    return o;
 }
 
 // 省略可の文字列（既定 null＝値なし）。
@@ -149,14 +189,13 @@ void registerFeatureCommands(Editor& ed) {
     def(reg, L"customize", L"設定項目と顔を *Customize* に並べる", {}, L"null", false, L"write", false,
         [E](const CallContext&) -> Value { E->customize->customize(); return Value::null(); });
     // 引数無しの対話: nem.mac Customize.swift は readString("Customize group: ", .list(群の一覧 + "faces", requireMatch: true))（履歴は既定の minibuffer）。
-    //   補完候補・requireMatch は askString の口が運ばないので問いの文言と履歴名だけ結ぶ。
     def(reg, L"customize-group", L"群の設定項目を並べる", {Param::requiredString(L"group", L"群の名前")}, L"null", false, L"write", true,
         [E](const CallContext& cc) -> Value { E->customize->customizeGroup(cc.string(L"group")); return Value::null(); },
-        askOneString(E, L"group", L"Customize group: ", L"minibuffer"));
+        askOneString(E, L"group", L"Customize group: ", L"minibuffer", [E] { return groupNameOptions(E); }));
     // 引数無しの対話: nem.mac は readString("Customize option: ", 設定項目の名前の補完〈spaceCompletes・requireMatch・history "option"・asciiOnly〉)。
     def(reg, L"customize-option", L"1 つの設定項目を出す", {Param::requiredString(L"name", L"設定項目の名前")}, L"null", false, L"write", true,
         [E](const CallContext& cc) -> Value { E->customize->customizeOption(cc.string(L"name")); return Value::null(); },
-        askOneString(E, L"name", L"Customize option: ", L"option"));
+        askOneString(E, L"name", L"Customize option: ", L"option", [E] { return optionNameOptions(E); }));
     def(reg, L"save-options", L"変えた設定項目と顔を custom.json へ保存する。戻り値は保存先", {}, L"string", true, L"write", false,
         [E](const CallContext&) -> Value { return Value::string(E->customize->saveOptions()); });
     def(reg, L"customize-set", L"ポイントの項目の値を変える（RET。真偽値は切り替え、ほかはミニバッファで尋ねる）", {}, L"null", false, L"write", false,
@@ -181,9 +220,11 @@ void registerFeatureCommands(Editor& ed) {
         [E](const CallContext&) -> Value { E->customize->customizeRefresh(); return Value::null(); });
 
     // ---- help（§11。<f1>） ----
+    // 引数無しの対話: nem.mac Builtins.swift は ask("name", "Describe command: ", completion: .commands)〈実装済みのコマンド名・spaceCompletes・requireMatch・history "command"・asciiOnly〉。
     def(reg, L"describe-command", L"コマンドの説明（<f1> f）。対話なら *Help* にも出す", {Param::requiredString(L"name", L"コマンド名")},
         L"string", false, L"read", true,
-        [E](const CallContext& cc) -> Value { return E->help->describeCommand(cc.string(L"name"), cc.calledInteractively); });
+        [E](const CallContext& cc) -> Value { return E->help->describeCommand(cc.string(L"name"), cc.calledInteractively); },
+        askOneString(E, L"name", L"Describe command: ", L"command", [E] { return commandNameOptions(E); }));
     // describe-key・describe-key-briefly は引数なし（registry.json）。キー列はミニバッファで読む（口が無ければ誤り）。
     def(reg, L"describe-key", L"キー列が走らせるコマンドとその説明を示す（<f1> k）", {}, L"null", false, L"write", false,
         [E](const CallContext&) -> Value {
@@ -206,17 +247,19 @@ void registerFeatureCommands(Editor& ed) {
         });
     // describe-option の本文は OptionRegistry::describeOption（Options.cpp）が正（バッファごとの値を知れる側）。*Help* に出し null を返す（registry.json）。
     //   引数無しの対話: nem.mac Options.swift は readString("Describe option: ", 設定項目の名前の補完〈spaceCompletes・requireMatch・history "option"・asciiOnly〉)。
-    //   補完候補・requireMatch・asciiOnly は askString の口が運ばないので問いの文言と履歴名だけ結ぶ。
     def(reg, L"describe-option", L"設定項目の説明を *Help* に出す", {Param::requiredString(L"name", L"設定項目の名前")}, L"null", false, L"write", true,
         [E](const CallContext& cc) -> Value {
             std::wstring text = E->options.describeOption(cc.string(L"name"), E->currentBufferId());
             if (E->host.showSpecialBuffer) E->host.showSpecialBuffer(L"*Help*", text, L"help-mode");
             return Value::null();
         },
-        askOneString(E, L"name", L"Describe option: ", L"option"));
+        askOneString(E, L"name", L"Describe option: ", L"option", [E] { return optionNameOptions(E); }));
+    // 引数無しの対話: nem.mac Help.swift は ask("pattern", "Search for a command (word or regexp): ")（補完なし・履歴は既定の minibuffer）。
     def(reg, L"apropos-command", L"名前・説明が合うコマンドを *Apropos* に並べる（<f1> a）。戻り値は名前の配列",
         {Param::requiredString(L"pattern", L"正規表現")}, L"array", false, L"write", true,
-        [E](const CallContext& cc) -> Value { return E->help->aproposCommand(cc.string(L"pattern")); });
+        [E](const CallContext& cc) -> Value { return E->help->aproposCommand(cc.string(L"pattern")); },
+        askOneString(E, L"pattern", L"Search for a command (word or regexp): ", L"minibuffer"));
+    // 引数無しの対話: nem.mac Help.swift は ask("name", "Where is command: ", completion: .commands)〈実装済みのコマンド名・spaceCompletes・requireMatch・history "command"・asciiOnly〉。
     def(reg, L"where-is", L"コマンドに割り当てられたキーを示す（<f1> w）。無ければ null", {Param::requiredString(L"name", L"コマンド名")},
         L"string|null", false, L"write", true,
         [E](const CallContext& cc) -> Value {
@@ -224,7 +267,8 @@ void registerFeatureCommands(Editor& ed) {
             Value r = E->help->whereIs(name);
             if (cc.calledInteractively) E->echo(r.isString() ? name + L" is on " + r.s : name + L" is not on any key");
             return r;
-        });
+        },
+        askOneString(E, L"name", L"Where is command: ", L"command", [E] { return commandNameOptions(E); }));
     def(reg, L"help-for-help", L"ヘルプの一覧を *Help* に出す（<f1> <f1>）", {}, L"null", false, L"write", false,
         [E](const CallContext&) -> Value { E->help->helpForHelp(); return Value::null(); });
 
