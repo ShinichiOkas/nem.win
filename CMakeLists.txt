@@ -22,6 +22,7 @@ add_library(NemCore STATIC
   # 中核（concepts.md・commands.md）: エディタの状態（バッファの集合・kill ring・前置引数・キーの処理）と台本 01〜06 の本実装
   src/NemCore/Editor.cpp
   src/NemCore/Builtins.cpp
+  src/NemCore/FileCommands.cpp
   src/NemCore/SurvivalCommands.cpp
   src/NemCore/Coding.cpp
   src/NemCore/FileIO.cpp

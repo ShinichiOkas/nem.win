@@ -10,6 +10,7 @@
 #include "NemCore/Customize.h"
 #include "NemCore/Dired.h"
 #include "NemCore/Faces.h"
+#include "NemCore/FileIO.h"
 #include "NemCore/Grep.h"
 #include "NemCore/Help.h"
 #include "NemCore/Highlight.h"
@@ -22,6 +23,7 @@
 
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -131,6 +133,12 @@ public:
     std::function<void(std::function<void()>)> runOnMain;
     std::function<void()> redisplay;
 
+    // ---- バッファのファイルの状態（files-state.md §3。FileIO の FileState を Buffer に結び付ける表） ----
+    std::map<const Buffer*, FileState> fileStates;
+    FileState& fileStateOf(Buffer& b) { return fileStates[&b]; }
+    // path（絶対パス）を結び付けているバッファ。無ければ nullptr。
+    Buffer* bufferForPath(const std::wstring& absPath);
+
     // 本体の実行中に本文が変わったかを見るための印（commands.md §5.2 の 6）。
     std::wstring textBeforeCommand;
 
@@ -153,5 +161,9 @@ private:
 
 // 台本 01〜06 のコマンドの本実装を登録簿に載せる（Builtins.cpp）。
 void registerBuiltins(Editor& ed);
+
+// ファイル・バッファ系の最小の本実装（FileCommands.cpp・files-state.md §3〜§4.1・台本 10 の一部）:
+//   find-file・save-buffer・write-file・kill-buffer・switch-to-buffer・buffer-list。窓（Frames）には束ねていない。
+void registerFileCommands(Editor& ed);
 
 } // namespace nem

@@ -1,0 +1,197 @@
+// NemCore: ファイル・バッファ系コマンドの最小の本実装（files-state.md §3〜§4.1・台本 10 の一部）。
+//   find-file・save-buffer・write-file・kill-buffer・switch-to-buffer・buffer-list。
+//   FileIO の部品（loadFile・saveToFile・parseOpenArgs・positionForLineColumn・uniqueBufferName・notifyFileOpened）を
+//   Editor のバッファに結び付ける。窓（Frames）には束ねていない（Frames の配線は別）。Win32 の窓・描画に依存しない。
+#include "NemCore/Editor.h"
+
+#include <algorithm>
+
+namespace nem {
+
+namespace {
+
+std::vector<std::wstring> bufferNames(Editor& ed) {
+    std::vector<std::wstring> names;
+    for (Buffer* b : ed.buffers()) names.push_back(b->name());
+    return names;
+}
+
+// §4.1: ファイルを開いていまのバッファにし、バッファ名を返す。
+std::wstring openFile(Editor& ed, const OpenArgs& oa) {
+    // 既に開いているバッファ（path で比べる）
+    Buffer* existing = ed.bufferForPath(oa.path);
+    if (existing) {
+        ed.switchToBuffer(existing->name());
+        existing->setPoint(positionForLineColumn(*existing, oa.line, oa.column));
+        return existing->name();
+    }
+    LoadResult lr = loadFile(oa.path);
+    std::wstring name = uniqueBufferName(fileNameOf(oa.path), bufferNames(ed));
+    Buffer& b = ed.getOrCreateBuffer(name);
+    b.setText(lr.text);
+    b.setFilePath(oa.path);
+    b.setDefaultDirectory(directoryOf(oa.path));
+    FileState& st = ed.fileStateOf(b);
+    st.path = oa.path;
+    st.coding = lr.coding;
+    st.lastWrite = lr.lastWrite;
+    ed.switchToBuffer(name);
+    // モードを決め（§2.4）、find-file-hook を走らせる
+    ed.modes.applyModeForFile(&b, oa.path);
+    ed.hooks.run(L"find-file-hook", b.name());
+    b.setPoint(positionForLineColumn(b, oa.line, oa.column));
+    if (!lr.existed) ed.echo(L"(New file)");
+    notifyFileOpened(oa.path);
+    return b.name();
+}
+
+} // namespace
+
+Buffer* Editor::bufferForPath(const std::wstring& absPath) {
+    for (auto& b : buffers_) {
+        auto it = fileStates.find(b.get());
+        if (it != fileStates.end() && it->second.path && *it->second.path == absPath) return b.get();
+        if (b->filePath() == absPath && !absPath.empty()) return b.get();
+    }
+    return nullptr;
+}
+
+void registerFileCommands(Editor& ed) {
+    CommandRegistry& reg = ed.registry;
+    Editor* E = &ed;
+
+    // find-file {path, line?, column?}: ディレクトリなら Dired。戻り値はバッファ名。
+    {
+        Command c;
+        c.name = L"find-file";
+        c.doc = L"ファイルを開く（ディレクトリなら Dired）。戻り値はバッファ名";
+        c.params = {Param::requiredString(L"path", L"ファイルのパス（~ 可）")};
+        c.returnType = L"string";
+        c.returns = L"バッファ名";
+        c.recordable = true;
+        c.interactive = true;
+        c.body = [E](const CallContext& cc) -> Value {
+            OpenArgs oa = parseOpenArgs(cc.args, E->currentBuffer().defaultDirectory());
+            if (isDirectory(oa.path)) {
+                if (E->dired) { E->dired->dired(oa.path); return Value::string(E->currentBuffer().name()); }
+                throw NemError(L"未実装: dired");
+            }
+            return Value::string(openFile(*E, oa));
+        };
+        reg.define(std::move(c));
+    }
+
+    // save-buffer {path?}: 変更なしなら「(No changes need to be saved)」。ファイルの無いバッファは path が要る。
+    {
+        Command c;
+        c.name = L"save-buffer";
+        c.doc = L"いまのバッファをファイルへ保存する";
+        c.params = {Param::optional(L"path", L"string", L"保存先（ファイルの無いバッファだけ）")};
+        c.returnType = L"null";
+        c.recordable = true;
+        c.interactive = true;
+        c.body = [E](const CallContext& cc) -> Value {
+            Buffer& b = E->currentBuffer();
+            FileState& st = E->fileStateOf(b);
+            if (!st.path && cc.has(L"path")) {
+                std::wstring p = absolutePath(cc.string(L"path"), b.defaultDirectory());
+                st.path = p;
+                b.setFilePath(p);
+            }
+            if (!st.path) throw NemError(L"Buffer has no file（path を与える）");
+            if (!b.modified()) { E->echo(L"(No changes need to be saved)"); return Value::null(); }
+            saveToFile(st, b.text());
+            b.setModified(false);
+            E->echo(L"Wrote " + *st.path);
+            E->hooks.run(L"after-save-hook", b.name());
+            return Value::null();
+        };
+        reg.define(std::move(c));
+    }
+
+    // write-file {path}: 保存先を替えて保存し、バッファ名をファイル名に。
+    {
+        Command c;
+        c.name = L"write-file";
+        c.doc = L"いまのバッファを別のファイルへ保存し、そのファイルのバッファにする";
+        c.params = {Param::requiredString(L"path", L"ファイルのパス（~ 可）")};
+        c.returnType = L"null";
+        c.recordable = true;
+        c.interactive = true;
+        c.body = [E](const CallContext& cc) -> Value {
+            Buffer& b = E->currentBuffer();
+            std::wstring p = absolutePath(cc.string(L"path"), b.defaultDirectory());
+            FileState& st = E->fileStateOf(b);
+            st.path = p;
+            b.setFilePath(p);
+            b.setDefaultDirectory(directoryOf(p));
+            saveToFile(st, b.text());
+            b.setModified(false);
+            std::vector<std::wstring> others;
+            for (Buffer* o : E->buffers()) if (o != &b) others.push_back(o->name());
+            std::wstring newName = uniqueBufferName(fileNameOf(p), others);
+            b.setName(newName);
+            E->modes.setBufferName(&b, newName);
+            E->modes.applyModeForFile(&b, p);
+            E->echo(L"Wrote " + p);
+            E->hooks.run(L"after-save-hook", b.name());
+            return Value::null();
+        };
+        reg.define(std::move(c));
+    }
+
+    // kill-buffer {name?}: 省略ならいまのバッファ。
+    {
+        Command c;
+        c.name = L"kill-buffer";
+        c.doc = L"バッファを閉じる（省略でいまのバッファ）";
+        c.params = {Param::optional(L"name", L"string", L"バッファ名")};
+        c.returnType = L"null";
+        c.recordable = true;
+        c.interactive = true;
+        c.body = [E](const CallContext& cc) -> Value {
+            std::wstring name = cc.has(L"name") ? cc.string(L"name") : E->currentBuffer().name();
+            if (Buffer* b = E->findBuffer(name)) E->fileStates.erase(b);
+            E->killBuffer(name);
+            return Value::null();
+        };
+        reg.define(std::move(c));
+    }
+
+    // switch-to-buffer {name}: 無ければ作る。戻り値はバッファ名。
+    {
+        Command c;
+        c.name = L"switch-to-buffer";
+        c.doc = L"名前のバッファに切り替える（無ければ作る）。戻り値はバッファ名";
+        c.params = {Param::requiredString(L"name", L"バッファ名")};
+        c.returnType = L"string";
+        c.returns = L"バッファ名";
+        c.recordable = true;
+        c.interactive = true;
+        c.body = [E](const CallContext& cc) -> Value {
+            std::wstring name = cc.string(L"name");
+            E->getOrCreateBuffer(name);
+            return Value::string(E->switchToBuffer(name).name());
+        };
+        reg.define(std::move(c));
+    }
+
+    // buffer-list: [{name, file, modified, size}]（最近使っていない順・いまが末尾。台本 10）
+    reg.define(L"buffer-list", L"バッファの一覧 [{name, file, modified, size}]", {}, L"array", false,
+               [E](const CallContext&) -> Value {
+                   Value arr = Value::array();
+                   for (Buffer* b : E->buffers()) {
+                       Value e = Value::obj();
+                       e.set(L"name", Value::string(b->name()));
+                       e.set(L"file", b->filePath().empty() ? Value::null() : Value::string(b->filePath()));
+                       e.set(L"modified", Value::boolean(b->modified()));
+                       e.set(L"size", Value::integer(b->size()));
+                       arr.list.push_back(e);
+                   }
+                   return arr;
+               });
+    reg.setRemote(L"buffer-list", L"read");
+    if (Command* bl = reg.findMutable(L"buffer-list")) bl->returns = L"[{name, file, modified, size}]";
+}
+
+} // namespace nem

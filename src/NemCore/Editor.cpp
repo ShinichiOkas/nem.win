@@ -193,6 +193,8 @@ void Editor::installEditorHost() {
     dired->registerCommands(registry);
     customize->registerCommands(registry);
     help->registerCommands(registry);
+    // ファイル・バッファ系の最小の本実装（find-file・save-buffer・write-file・kill-buffer・switch-to-buffer・buffer-list）
+    registerFileCommands(*this);
     // 機能群の登録の後にも本実装を載せ直す（同じ名前の上書きを防ぐ。台本 01〜06 のコマンドが正）。
     registerBuiltins(*this);
 }
