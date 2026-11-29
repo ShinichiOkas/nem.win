@@ -1,5 +1,6 @@
 // NemScript: WebView2（非表示）を JS エンジンとして持つ ScriptHost の実装。
 #include "NemScript/ScriptHost.h"
+#include "NemScript/Bootstrap.js.h"   // kBootstrapBindings（nem.* の JS 側。kBootstrap の後に連ねる）
 
 #include <objbase.h>   // CoInitializeEx（WIN32_LEAN_AND_MEAN だと windows.h が ole2.h を含まない）
 #include <oaidl.h>     // IDispatch / VARIANT
@@ -242,8 +243,16 @@ void ScriptHost::onControllerCreated(ICoreWebView2Controller* ctl) {
         Callback<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler>(
             [this](HRESULT hrAdd, LPCWSTR) -> HRESULT {
                 if (FAILED(hrAdd)) { failed_ = true; return S_OK; }
-                if (FAILED(webview_->NavigateToString(L"<!doctype html><html><head></head><body></body></html>")))
-                    failed_ = true;
+                // kBootstrap の後に nem.* の全部（Bootstrap.js.h）を連ねる（置き換えではない）。登録順に走る。
+                webview_->AddScriptToExecuteOnDocumentCreated(
+                    kBootstrapBindings,
+                    Callback<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler>(
+                        [this](HRESULT hrAdd2, LPCWSTR) -> HRESULT {
+                            if (FAILED(hrAdd2)) { failed_ = true; return S_OK; }
+                            if (FAILED(webview_->NavigateToString(L"<!doctype html><html><head></head><body></body></html>")))
+                                failed_ = true;
+                            return S_OK;
+                        }).Get());
                 return S_OK;
             }).Get());
 }
