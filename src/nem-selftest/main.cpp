@@ -11,6 +11,8 @@
 void runRemoteTests(void (*check)(bool, const wchar_t*));
 // TerminalTests.cpp（端末エミュレータ・キー表・ConPTY の検査）
 namespace nemtest { void runTerminalTests(void (*check)(bool, const wchar_t*)); }
+// ScriptTests.cpp（ScriptHost: 非表示の WebView2・nem.*・W-2）
+namespace nemtest { void runScriptTests(void (*check)(bool, const wchar_t*)); }
 
 namespace {
 
@@ -72,6 +74,9 @@ int wmain() {
 
     // 8. 端末（TerminalTests.cpp）
     nemtest::runTerminalTests(check);
+
+    // 9. JS（ScriptTests.cpp）: WebView2 ランタイムが無ければ失敗（skip にしない・W-2）
+    nemtest::runScriptTests(check);
 
     std::wprintf(L"%d/%d passed\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;
