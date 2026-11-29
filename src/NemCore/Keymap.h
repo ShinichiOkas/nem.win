@@ -124,8 +124,8 @@ void installDefaultMinibufferKeymap(Keymap& minibuffer);
 void installDefaultTerminalKeymap(Keymap& terminal);
 
 // ------------------------------------------------------------
-// キーのコマンド（global-set-key・local-set-key・define-key・where-is・describe-key・describe-key-briefly・describe-bindings）
-// Command.h の run は引数を取れないので、呼ぶ前に setArg で引数を置く（中核に「引数つきの call」が入ったら差し替える）。
+// キーのコマンド（global-set-key・local-set-key・where-is・describe-key・describe-key-briefly・describe-bindings）
+// 引数つきの define（Param / Value / CallContext）で登録簿へ載せる。
 // ------------------------------------------------------------
 class KeymapService {
 public:
@@ -138,11 +138,6 @@ public:
     std::function<Keymap*()> currentLocalKeymap;    // local-set-key の先（いまのメジャーモードのキーマップ）。無ければ誤り
 
     KeymapService();
-
-    // 引数の置き場（run が引数を取れない間の補助）。
-    void setArg(const std::wstring& name, const std::wstring& value) { args_[name] = value; }
-    void clearArgs() { args_.clear(); }
-    std::optional<std::wstring> arg(const std::wstring& name) const;
 
     KeymapStack stack() const;
 
@@ -157,9 +152,6 @@ public:
 
     // 登録簿へ define する。
     void registerCommands(CommandRegistry& reg);
-
-private:
-    std::map<std::wstring, std::wstring> args_;
 };
 
 } // namespace nem

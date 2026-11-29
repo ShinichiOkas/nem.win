@@ -281,12 +281,6 @@ KeymapService::KeymapService() {
     installDefaultTerminalKeymap(terminal);
 }
 
-std::optional<std::wstring> KeymapService::arg(const std::wstring& name) const {
-    auto it = args_.find(name);
-    if (it == args_.end()) return std::nullopt;
-    return it->second;
-}
-
 KeymapStack KeymapService::stack() const {
     if (currentStack) return currentStack();
     KeymapStack s;
@@ -358,27 +352,38 @@ std::wstring KeymapService::describeBindings() const {
 }
 
 void KeymapService::registerCommands(CommandRegistry& reg) {
-    // run は引数を取れない。引数は setArg で置いてから call する（中核に「引数つきの call」が要る）。
-    reg.define(L"where-is", L"コマンドに割り当てられたキーを示す", [this]() -> std::wstring {
-        auto n = arg(L"name").value_or(L"");
-        auto k = whereIsCommand(n);
-        return k ? *k : n + L" is not on any key";
-    });
-    reg.define(L"describe-key-briefly", L"キー列が走らせるコマンドの名前を示す（<f1> c）", [this]() -> std::wstring {
-        return describeKeyBriefly(arg(L"key").value_or(L""));
-    });
-    reg.define(L"describe-key", L"キー列が走らせるコマンドとその説明を示す（<f1> k）", [this]() -> std::wstring {
-        return describeKeyBriefly(arg(L"key").value_or(L""));
-    });
-    reg.define(L"describe-bindings", L"いまのバッファで効くキーの一覧を *Help* に出す（<f1> b）", [this]() -> std::wstring {
-        return describeBindings();
-    });
-    reg.define(L"global-set-key", L"全体のキーマップにキー列を割り当てる", [this]() -> std::wstring {
-        return globalSetKey(arg(L"key").value_or(L""), arg(L"command").value_or(L""));
-    });
-    reg.define(L"local-set-key", L"いまのメジャーモードのキーマップにキー列を割り当てる", [this]() -> std::wstring {
-        return localSetKey(arg(L"key").value_or(L""), arg(L"command").value_or(L""));
-    });
+    // where-is{name} -> string|null（registry.json）。無ければ null を返し、文言はミニバッファ側で "<name> is not on any key"。
+    reg.define(L"where-is", L"コマンドに割り当てられたキーを示す",
+               {Param::requiredString(L"name", L"コマンド名")}, L"string|null", false,
+               [this](const CallContext& c) -> Value {
+                   auto k = whereIsCommand(c.string(L"name"));
+                   return k ? Value::string(*k) : Value::null();
+               });
+    reg.setRemote(L"where-is", L"read");
+    reg.define(L"describe-key-briefly", L"キー列が走らせるコマンドの名前を示す（<f1> c）",
+               {Param::requiredString(L"key", L"キー列（例 C-x C-f）")}, L"string", false,
+               [this](const CallContext& c) -> Value { return Value::string(describeKeyBriefly(c.string(L"key"))); });
+    reg.define(L"describe-key", L"キー列が走らせるコマンドとその説明を示す（<f1> k）",
+               {Param::requiredString(L"key", L"キー列（例 C-x C-f）")}, L"string", false,
+               [this](const CallContext& c) -> Value { return Value::string(describeKeyBriefly(c.string(L"key"))); });
+    reg.define(L"describe-bindings", L"いまのバッファで効くキーの一覧を *Help* に出す（<f1> b）",
+               {}, L"string", false,
+               [this](const CallContext&) -> Value { return Value::string(describeBindings()); });
+    // registry.json に無い補助（JS の nem.bindKey が全体に足す口と同じ中身）。
+    reg.define(L"global-set-key", L"全体のキーマップにキー列を割り当てる",
+               {Param::requiredString(L"key", L"キー列"), Param::requiredString(L"command", L"コマンド名")}, L"null", false,
+               [this](const CallContext& c) -> Value {
+                   auto e = globalSetKey(c.string(L"key"), c.string(L"command"));
+                   if (!e.empty()) throw NemError(e);
+                   return Value::null();
+               });
+    reg.define(L"local-set-key", L"いまのメジャーモードのキーマップにキー列を割り当てる",
+               {Param::requiredString(L"key", L"キー列"), Param::requiredString(L"command", L"コマンド名")}, L"null", false,
+               [this](const CallContext& c) -> Value {
+                   auto e = localSetKey(c.string(L"key"), c.string(L"command"));
+                   if (!e.empty()) throw NemError(e);
+                   return Value::null();
+               });
 }
 
 } // namespace nem
