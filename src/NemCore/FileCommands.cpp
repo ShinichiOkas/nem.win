@@ -1,7 +1,7 @@
 // NemCore: ファイル・バッファ系コマンドの最小の本実装（files-state.md §3〜§4.1・台本 10 の一部）。
 //   find-file・save-buffer・write-file・kill-buffer・switch-to-buffer・buffer-list。
 //   FileIO の部品（loadFile・saveToFile・parseOpenArgs・positionForLineColumn・uniqueBufferName・notifyFileOpened）を
-//   Editor のバッファに結び付ける。窓（Frames）には束ねていない（Frames の配線は別）。Win32 の窓・描画に依存しない。
+//   Editor のバッファに結び付ける。窓は Editor の Frames（switchToBuffer・killBuffer が窓に出す・替える）に束ねる。Win32 の窓・描画に依存しない。
 #include "NemCore/Editor.h"
 
 #include <algorithm>
@@ -16,36 +16,38 @@ std::vector<std::wstring> bufferNames(Editor& ed) {
     return names;
 }
 
-// §4.1: ファイルを開いていまのバッファにし、バッファ名を返す。
-std::wstring openFile(Editor& ed, const OpenArgs& oa) {
+} // namespace
+
+// §4.1: ファイルを開いていまのバッファにし、バッファ名を返す（find-file・find-file-other-frame・openFileOtherWindow が使う）。
+std::wstring Editor::openFile(const OpenArgs& oa) {
     // 既に開いているバッファ（path で比べる）
-    Buffer* existing = ed.bufferForPath(oa.path);
+    Buffer* existing = bufferForPath(oa.path);
     if (existing) {
-        ed.switchToBuffer(existing->name());
+        switchToBuffer(existing->name());
         existing->setPoint(positionForLineColumn(*existing, oa.line, oa.column));
+        syncPointToWindow();
         return existing->name();
     }
     LoadResult lr = loadFile(oa.path);
-    std::wstring name = uniqueBufferName(fileNameOf(oa.path), bufferNames(ed));
-    Buffer& b = ed.getOrCreateBuffer(name);
+    std::wstring name = uniqueBufferName(fileNameOf(oa.path), bufferNames(*this));
+    Buffer& b = getOrCreateBuffer(name);
     b.setText(lr.text);
     b.setFilePath(oa.path);
     b.setDefaultDirectory(directoryOf(oa.path));
-    FileState& st = ed.fileStateOf(b);
+    FileState& st = fileStateOf(b);
     st.path = oa.path;
     st.coding = lr.coding;
     st.lastWrite = lr.lastWrite;
-    ed.switchToBuffer(name);
+    switchToBuffer(name);
     // モードを決め（§2.4）、find-file-hook を走らせる
-    ed.modes.applyModeForFile(&b, oa.path);
-    ed.hooks.run(L"find-file-hook", b.name());
+    modes.applyModeForFile(&b, oa.path);
+    hooks.run(L"find-file-hook", b.name());
     b.setPoint(positionForLineColumn(b, oa.line, oa.column));
-    if (!lr.existed) ed.echo(L"(New file)");
+    syncPointToWindow();
+    if (!lr.existed) echo(L"(New file)");
     notifyFileOpened(oa.path);
     return b.name();
 }
-
-} // namespace
 
 Buffer* Editor::bufferForPath(const std::wstring& absPath) {
     for (auto& b : buffers_) {
@@ -76,7 +78,7 @@ void registerFileCommands(Editor& ed) {
                 if (E->dired) { E->dired->dired(oa.path); return Value::string(E->currentBuffer().name()); }
                 throw NemError(L"未実装: dired");
             }
-            return Value::string(openFile(*E, oa));
+            return Value::string(E->openFile(oa));
         };
         reg.define(std::move(c));
     }

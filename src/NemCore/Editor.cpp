@@ -1,6 +1,7 @@
-// NemCore: Editor の実装（concepts.md §2.3〜§2.5・§4.3・§5・§6.1・§12、commands.md §5.2）と、他の役の登録簿の束ね（統合点）。
+// NemCore: Editor の実装（concepts.md §2.3〜§2.5・§4.3・§5・§6.1・§7・§8・§12、commands.md §5.2）と、他の役の登録簿の束ね（統合点）。
 #include "NemCore/Editor.h"
 #include "NemCore/KeyName.h"
+#include "NemCore/SearchMacroCommands.h"
 
 #include <windows.h>
 
@@ -37,12 +38,14 @@ std::wstring envVar(const wchar_t* name) {
 
 Editor::Editor() : modes(options, hooks, keymaps), highlighter(faces) {
     auto scratch = std::make_unique<Buffer>(L"*scratch*");
-    current_ = scratch.get();
+    Buffer* raw = scratch.get();
     buffers_.push_back(std::move(scratch));
+    frames_ = std::make_unique<Frames>(*raw); // 最初のフレーム・最初の窓は *scratch*（§7）
     installHooks();
     installRegistries();
     installEditorHost();
-    attachBuffer(*current_);
+    installExtras();
+    attachBuffer(*raw);
 }
 
 Editor::~Editor() {
@@ -53,7 +56,7 @@ void Editor::installHooks() {
     // 2: 読み取り専用（書き換えるコマンドだけ見る。見張りを外している間は拒まない）。Buffer の印とモード（special-mode・read-only-mode）の両方。
     registry.hooks.readOnlyBufferName = [this]() -> std::optional<std::wstring> {
         if (inhibitReadOnly > 0) return std::nullopt;
-        if (currentBuffer().readOnly() || modes.isReadOnly(current_)) return currentBuffer().name();
+        if (currentBuffer().readOnly() || modes.isReadOnly(currentBufferId())) return currentBuffer().name();
         return std::nullopt;
     };
     // 3: 取り消しの区切り（連続入力の結合を除く）。いちばん外側なら本文の写しも取る（6 で比べる）。
@@ -77,6 +80,8 @@ void Editor::installHooks() {
         if (deactivatesMark(name)) b.markActive = false;
         // 上下移動以外のコマンドで goal column を忘れる（§3.3）
         if (name != L"next-line" && name != L"previous-line") b.goalColumn.reset();
+        // 作業のポイント（Buffer::point）を選んでいる窓の目印へ写す（描画・window-list が窓のポイントを読む。§7）
+        syncPointToWindow();
     };
     // 7: 直前のコマンド（いちばん外側だけ。keyboard-quit・universal-argument 系は Command 側で除く）
     registry.hooks.setLastCommand = [this](const std::wstring& name) {
@@ -93,7 +98,7 @@ void Editor::installHooks() {
 }
 
 void Editor::installRegistries() {
-    auto currentId = [this]() -> BufferId { return current_; };
+    auto currentId = [this]() -> BufferId { return currentBufferId(); };
 
     // 設定項目・フック・モード（キー系統・設定・モード・フックの役）
     registerCoreOptions(options);
@@ -102,8 +107,8 @@ void Editor::installRegistries() {
     hooks.message = [this](const std::wstring& m) { echo(m); };
     registerCoreModes(modes);
     registerBundledModes(modes);
-    keymaps.currentStack = [this]() { return modes.keymapStack(current_, false); };
-    keymaps.currentLocalKeymap = [this]() -> Keymap* { return modes.majorKeymap(modes.state(current_).major); };
+    keymaps.currentStack = [this]() { return modes.keymapStack(currentBufferId(), false); };
+    keymaps.currentLocalKeymap = [this]() -> Keymap* { return modes.majorKeymap(modes.state(currentBufferId()).major); };
 
     // 色付け（色付けの役）: モードの API を呼び戻しで束ねる。規則（SyntaxRules）の表はコアに無い（JS が宣言する・AD-5）ので、
     // 解決は nullptr（規則の無いモード＝色を付けない）。JS の口がそろったら差し替える。
@@ -126,13 +131,13 @@ void Editor::installEditorHost() {
     host.currentDirectory = [this]() { return currentBuffer().defaultDirectory(); };
     host.echo = [this](const std::wstring& m) { echo(m); };
     host.getOption = [this](const std::wstring& n) -> std::optional<Value> {
-        Value v = options.value(n, current_);
+        Value v = options.value(n, currentBufferId());
         if (v.isNull() && !options.find(n)) return std::nullopt;
         return v;
     };
     host.setOption = [this](const std::wstring& n, const Value& v) { options.setOption(n, v, false, nullptr); };
     host.currentBufferName = [this]() { return currentBuffer().name(); };
-    host.currentBufferReadOnly = [this]() { return currentBuffer().readOnly() || modes.isReadOnly(current_); };
+    host.currentBufferReadOnly = [this]() { return currentBuffer().readOnly() || modes.isReadOnly(currentBufferId()); };
     host.insertAtPointMarkEnd = [this](const std::wstring& t) {
         Buffer& b = currentBuffer();
         long long p = b.point();
@@ -168,19 +173,65 @@ void Editor::installEditorHost() {
         }
     };
     host.appendToBuffer = [this](const std::wstring& name, const std::wstring& text) { getOrCreateBuffer(name).append(text); };
-    // 窓はコアに束ねていない（Frames の配線は未）。別の窓に出す＝いまのバッファにする、で最小の振る舞い。表示側が上書きする。
+    // 別の窓に出す（窓が 1 つなら上下に分けてから。選んでいる窓は変えない。features.md §20）。
     host.showSpecialBuffer = [this](const std::wstring& name, const std::wstring& text, const std::wstring& mode) {
         host.setBufferText(name, text, mode);
-        switchToBuffer(name);
+        showInOtherWindow(getOrCreateBuffer(name));
     };
-    host.displayBufferOtherWindow = [this](const std::wstring& name) { getOrCreateBuffer(name); switchToBuffer(name); };
+    host.displayBufferOtherWindow = [this](const std::wstring& name) {
+        Buffer& b = getOrCreateBuffer(name);
+        for (Window* w : frames_->current().windows()) if (&w->buffer() == &b) return; // 既に出ていれば何もしない
+        showInOtherWindow(b);
+    };
     host.switchToBuffer = [this](const std::wstring& name) { getOrCreateBuffer(name); switchToBuffer(name); };
+    // ファイルを別の窓に開き、1 始まりの行・桁へポイントを置く。
+    host.openFileOtherWindow = [this](const std::wstring& path, long long line, long long column) {
+        std::wstring abs = absolutePath(path, currentBuffer().defaultDirectory());
+        Buffer* keep = &currentBuffer();
+        long long keepPoint = keep->point();
+        OpenArgs oa;
+        oa.path = abs;
+        oa.line = line;
+        oa.column = column;
+        std::wstring name = openFile(oa);     // いまの窓に開く
+        Buffer* opened = findBuffer(name);
+        if (opened && opened != keep) {
+            // いまの窓は元のバッファへ戻し、開いたバッファを他の窓に出す
+            Window& sel = frames_->selectedWindow();
+            sel.show(*opened);                 // （同じなので何もしない。窓のポイントは開いた位置）
+            long long where = opened->point();
+            sel.show(*keep);
+            keep->setPoint(keepPoint);
+            syncPointFromWindow();
+            showInOtherWindow(*opened);
+            for (Window* w : frames_->current().windows()) {
+                if (&w->buffer() == opened && w != &frames_->selectedWindow()) w->gotoPoint(where);
+            }
+            // 使った順は「開いたもの」を先頭に（find-file-other-window の流儀）
+            auto it = std::find_if(buffers_.begin(), buffers_.end(), [&](const std::unique_ptr<Buffer>& p) { return p.get() == opened; });
+            if (it != buffers_.end()) { std::unique_ptr<Buffer> p = std::move(*it); buffers_.erase(it); buffers_.insert(buffers_.begin(), std::move(p)); }
+        }
+    };
+    // 名前のバッファの、1 始まりの行へ窓を動かす（*compilation* の窓）。
+    host.moveBufferWindowToLine = [this](const std::wstring& name, long long line) {
+        Buffer* b = findBuffer(name);
+        if (!b) return;
+        const long long p = b->lineStartOfLine(line);
+        bool moved = false;
+        for (Window* w : frames_->current().windows()) {
+            if (&w->buffer() != b) continue;
+            w->gotoPoint(p);
+            if (w == &frames_->selectedWindow()) b->setPoint(p);
+            moved = true;
+        }
+        if (!moved) b->setPoint(p);
+    };
     host.currentLine = [this]() { return currentBuffer().lineOf(currentBuffer().point()); };
     host.stateDirectory = [this]() {
         std::wstring home = envVar(L"USERPROFILE");
         return home + L"\\.nem";
     };
-    // startTerminal・addHistory・openFileOtherWindow・moveBufferWindowToLine は未接続（nullptr。機能は最小の振る舞いに落ちる）。
+    // startTerminal は端末の役（TerminalSession）が差し込む。addHistory は installExtras（SearchMacroExtras）が埋める。
 
     compile = std::make_unique<CompileEngine>(host);
     grep = std::make_unique<GrepEngine>(host, *compile);
@@ -193,10 +244,25 @@ void Editor::installEditorHost() {
     dired->registerCommands(registry);
     customize->registerCommands(registry);
     help->registerCommands(registry);
-    // ファイル・バッファ系の最小の本実装（find-file・save-buffer・write-file・kill-buffer・switch-to-buffer・buffer-list）
+    // ファイル・バッファ系・窓とフレーム・部分編集・機能群の本実装（Param/Value 版。エンジンの登録の上書き）
     registerFileCommands(*this);
+    registerFrameCommands(*this);
+    registerPartialEditCommands(*this);
+    registerFeatureCommands(*this);
     // 機能群の登録の後にも本実装を載せ直す（同じ名前の上書きを防ぐ。台本 01〜06 のコマンドが正）。
     registerBuiltins(*this);
+}
+
+void Editor::installExtras() {
+    // 検索・置換・マクロ・レジスタ・履歴。登録簿の観測者は SearchMacroExtras が連鎖して差し替える（上書きしない）。
+    extras = std::make_unique<SearchMacroExtras>(*this);
+    extras->currentHistoryName_ = [this]() -> std::optional<std::wstring> {
+        return currentHistoryName ? currentHistoryName() : std::nullopt;
+    };
+    extras->minibufferText_ = [this]() -> std::wstring { return minibufferText ? minibufferText() : std::wstring(); };
+    extras->setMinibufferText_ = [this](const std::wstring& s) { if (setMinibufferText) setMinibufferText(s); };
+    extras->flash_ = [this](const std::wstring& s) { if (flash) flash(s); else echo(s); };
+    startupWarnings = extras->loadState();
 }
 
 void Editor::attachBuffer(Buffer& b) {
@@ -212,6 +278,12 @@ Buffer* Editor::findBuffer(const std::wstring& name) {
     return nullptr;
 }
 
+Buffer& Editor::resolveBuffer(const std::wstring& name) {
+    if (name.empty()) return currentBuffer();
+    if (Buffer* b = findBuffer(name)) return *b;
+    throw NemError(L"No such buffer: " + name);
+}
+
 Buffer& Editor::getOrCreateBuffer(const std::wstring& name) {
     if (Buffer* b = findBuffer(name)) return *b;
     auto nb = std::make_unique<Buffer>(name);
@@ -222,32 +294,76 @@ Buffer& Editor::getOrCreateBuffer(const std::wstring& name) {
     return *raw;
 }
 
+void Editor::syncPointToWindow() {
+    frames_->selectedWindow().gotoPoint(currentBuffer().point());
+}
+
+void Editor::syncPointFromWindow() {
+    currentBuffer().setPoint(frames_->selectedWindow().point());
+}
+
+void Editor::selectWindow(Window& w) {
+    syncPointToWindow();
+    Frame* f = frames_->frameOf(&w);
+    if (!f) return;
+    frames_->selectFrame(*f);
+    f->selectWindow(w);
+    syncPointFromWindow();
+}
+
 Buffer& Editor::switchToBuffer(const std::wstring& name) {
     auto it = std::find_if(buffers_.begin(), buffers_.end(),
                            [&](const std::unique_ptr<Buffer>& b) { return b->name() == name; });
     if (it == buffers_.end()) throw NemError(L"No such buffer: " + name);
+    syncPointToWindow();
     std::unique_ptr<Buffer> b = std::move(*it);
     buffers_.erase(it);
-    current_ = b.get();
+    Buffer* raw = b.get();
     buffers_.insert(buffers_.begin(), std::move(b)); // 最近使った順の先頭へ（§2.4）
-    return *current_;
+    frames_->selectedWindow().show(*raw);            // いまの窓に出す（前のバッファへ窓のポイントを書き戻す）
+    syncPointFromWindow();
+    return *raw;
+}
+
+void Editor::showInOtherWindow(Buffer& b) {
+    syncPointToWindow();
+    Frame& f = frames_->current();
+    if (f.windows().size() == 1) f.split(false);
+    Window* target = nullptr;
+    for (Window* w : f.windows()) if (w != &f.selectedWindow()) { target = w; break; }
+    if (!target) target = &f.selectedWindow();
+    target->show(b);
+    syncPointFromWindow();
+}
+
+Buffer* Editor::otherBufferFor(const Buffer* excluding) {
+    std::vector<Buffer*> rest;
+    for (auto& b : buffers_) if (b.get() != excluding) rest.push_back(b.get());
+    return otherBuffer(rest, *frames_, excluding);
 }
 
 void Editor::killBuffer(const std::wstring& name) {
     auto it = std::find_if(buffers_.begin(), buffers_.end(),
                            [&](const std::unique_ptr<Buffer>& b) { return b->name() == name; });
     if (it == buffers_.end()) throw NemError(L"No such buffer: " + name);
-    bool wasCurrent = (it->get() == current_);
     Buffer* raw = it->get();
+    syncPointToWindow();
+    // 代わりのバッファ（出していなかった最近のもの）。無ければ *scratch* を作る（§2.5）。
+    Buffer* fallback = otherBufferFor(raw);
+    if (!fallback) {
+        buffers_.push_back(std::make_unique<Buffer>(L"*scratch*"));
+        fallback = buffers_.back().get();
+        attachBuffer(*fallback);
+        it = std::find_if(buffers_.begin(), buffers_.end(),
+                          [&](const std::unique_ptr<Buffer>& b) { return b.get() == raw; });
+    }
+    frames_->replaceBuffer(*raw, *fallback); // 出していた窓を替える（消す前に。窓のポイントを元のバッファへ書き戻すため）
     modes.forgetBuffer(raw);
     options.clearBufferValues(raw);
     highlighter.forget(*raw);
+    lineItems.erase(raw);
     buffers_.erase(it);
-    if (buffers_.empty()) {
-        buffers_.push_back(std::make_unique<Buffer>(L"*scratch*")); // §2.5: *scratch* が無くなれば作る
-        attachBuffer(*buffers_.front());
-    }
-    if (wasCurrent) current_ = buffers_.front().get();
+    syncPointFromWindow();
 }
 
 std::vector<Buffer*> Editor::buffers() {
@@ -255,6 +371,13 @@ std::vector<Buffer*> Editor::buffers() {
     std::vector<Buffer*> out;
     out.reserve(buffers_.size());
     for (auto it = buffers_.rbegin(); it != buffers_.rend(); ++it) out.push_back(it->get());
+    return out;
+}
+
+std::vector<Buffer*> Editor::buffersMostRecentFirst() {
+    std::vector<Buffer*> out;
+    out.reserve(buffers_.size());
+    for (auto& b : buffers_) out.push_back(b.get());
     return out;
 }
 
@@ -364,6 +487,9 @@ std::optional<long long> metaDigit(const std::wstring& keyName) {
 void Editor::feedKey(const std::wstring& rawKey) {
     const std::wstring k = key::normalize(rawKey);
 
+    // isearch・query-replace の対話中のキーは、キーの処理より先に渡す（消費されたらここで終わり）。
+    if (extras && extras->interacting() && extras->handleKey(k)) return;
+
     // 前置引数の途中: 修飾なしの数字は桁を足し、`-`（数字の前）は負にする（C-u 3 → 3、C-u - → -1）。
     if (prefix.present() && !dispatcher.pending()) {
         if (auto d = bareDigit(k)) { prefix.digit(*d); return; }
@@ -416,6 +542,8 @@ void Editor::feedKeys(const std::wstring& sequence) {
 
 void Editor::insertText(const std::wstring& text) {
     if (text.empty()) return;
+    // 対話中（isearch・query-replace）の文字は対話へ先に渡す。
+    if (extras && extras->interacting() && extras->handleText(text)) return;
     // 前置きの途中の 1 文字はキーとして扱う（conformance.md の 4）。
     if (dispatcher.pending() && graphemeCount(text) == 1) { feedKey(text); return; }
     try {
