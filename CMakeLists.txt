@@ -57,6 +57,8 @@ add_library(NemCore STATIC
   src/NemCore/Macros.cpp
   src/NemCore/Registers.cpp
   src/NemCore/MinibufferHistory.cpp
+  # 上の 5 つを Editor（中核）の登録簿に載せる接続層（registry.json の名前・引数・型）
+  src/NemCore/SearchMacroCommands.cpp
 )
 target_include_directories(NemCore PUBLIC src)
 # FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName、Persist の ACL（SDDL の変換）
