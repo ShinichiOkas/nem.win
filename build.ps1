@@ -1,4 +1,4 @@
-# nem.win のビルドと配置（PowerShell のみ。bash は使わない）
+﻿# nem.win のビルドと配置（PowerShell のみ。bash は使わない）
 #   CMake configure + build（Release, x64, build/）→ nem.exe を PATH 上の置き先へコピー
 # 置き先の決め方（CLAUDE.md の規則）:
 #   1. -InstallDir <パス>

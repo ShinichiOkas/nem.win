@@ -1,4 +1,4 @@
-# nem.exe を起こし、Alt+x -> find-file -> RET を送って窓を PNG に撮る（out/snapshot.png）。
+﻿# nem.exe を起こし、Alt+x -> find-file -> RET を送って窓を PNG に撮る（out/snapshot.png）。
 # 人の目視に回さない: 撮った画像をエージェントが Read して「未実装: find-file」を確かめる。
 #   使い方: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\snapshot.ps1 [-Exe <nem.exe のパス>] [-Out <png>]
 param(
