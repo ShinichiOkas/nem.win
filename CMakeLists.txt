@@ -50,6 +50,12 @@ add_library(NemCore STATIC
   src/NemCore/Dired.cpp
   src/NemCore/Customize.cpp
   src/NemCore/Help.cpp
+  # 検索と置換（文字列・正規表現〈OS の ICU: uregex_*〉・isearch・query-replace）・キーボードマクロ（AD-2）・レジスタ・ミニバッファ履歴。台本 07/12/13/20/21
+  src/NemCore/RegexSearch.cpp
+  src/NemCore/QueryReplace.cpp
+  src/NemCore/Macros.cpp
+  src/NemCore/Registers.cpp
+  src/NemCore/MinibufferHistory.cpp
 )
 target_include_directories(NemCore PUBLIC src)
 # FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName、Persist の ACL（SDDL の変換）
@@ -125,6 +131,10 @@ add_executable(nem-selftest
   src/nem-selftest/LaunchTests.cpp
   src/nem-selftest/KeymapTests.cpp
   src/nem-selftest/OptionsModesTests.cpp
+  # 中核（Value/JSON・引数の検査・書記素の位置・kill ring・取り消し・前置引数・mark/領域。台本 01〜06 の要点）
+  src/nem-selftest/CoreTests.cpp
+  # 検索・置換・マクロ・レジスタ・ミニバッファ履歴（台本 07/12/13/20/21）
+  src/nem-selftest/SearchMacroTests.cpp
   src/nem-mcp/McpBridge.cpp
   # RenderTests が引く NemWin の純粋な計算（格子・配置・顔・Theme の色表・クリップボードの行末）。窓は作らない。
   src/NemWin/Renderer.cpp

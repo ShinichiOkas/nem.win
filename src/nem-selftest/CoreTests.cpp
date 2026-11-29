@@ -1,0 +1,149 @@
+// CoreTests.cpp: 中核（Value/JSON・引数の検査の文言・Buffer の書記素の位置・kill ring・取り消し・前置引数・mark/領域・Builtins）の検査。
+//   台本 01〜06 の要点を nem-spec を通さず直接叩く。Win32 の窓・描画・WebView2 は使わない。
+#include "NemCore/Editor.h"
+
+#include <string>
+
+namespace nemtest {
+
+namespace {
+
+// 誤りの文言を取る（投げなければ空）。
+std::wstring errorOf(nem::Editor& ed, const wchar_t* name, const nem::Value& args = nem::Value::obj()) {
+    try {
+        ed.registry.call(name, args);
+        return L"";
+    } catch (const nem::NemError& e) {
+        return e.message;
+    }
+}
+
+} // namespace
+
+void runCoreTests(void (*check)(bool, const wchar_t*)) {
+    using nem::Value;
+
+    // ---- Value / JSON（commands.md §3.3 正規形） ----
+    {
+        Value v = Value::parseJson(L"{\"b\": 1, \"a\": \"x/y日\", \"c\": [true, null]}");
+        check(v.jsonString() == L"{\"a\":\"x/y日\",\"b\":1,\"c\":[true,null]}", L"Value: canonical JSON (sorted keys, no spaces, / and non-ASCII unescaped)");
+        bool rejected = false;
+        try { Value::parseJson(L"1.5"); } catch (const nem::NemError&) { rejected = true; }
+        check(rejected, L"Value: non-integer number is rejected");
+        check(Value::integer(3).matchesType(L"integer") && Value::null().matchesType(L"object|null") && !Value::string(L"s").matchesType(L"integer"),
+              L"Value: matchesType with | joins");
+    }
+
+    // ---- 引数の検査の文言（commands.md §4・台本 06） ----
+    {
+        nem::Editor ed;
+        Value a = Value::obj(); a.set(L"cnt", Value::integer(1));
+        check(errorOf(ed, L"forward-char", a) == L"forward-char: 知らない引数 cnt", L"args: unknown argument wording");
+        Value b = Value::obj(); b.set(L"position", Value::string(L"x"));
+        check(errorOf(ed, L"goto-char", b) == L"goto-char: 引数 position は integer です（\"x\"）", L"args: type mismatch wording");
+        check(errorOf(ed, L"goto-char") == L"goto-char: 引数 position が要ります", L"args: required missing wording");
+        check(errorOf(ed, L"no-such-command-xyz") == L"no-such-command-xyz は定義されていません", L"args: undefined command wording");
+        Value nested = Value::obj(); nested.set(L"name", Value::string(L"call-command"));
+        check(errorOf(ed, L"call-command", nested) == L"call-command は入れ子にできません", L"call-command: nested is an error");
+        const nem::Command* ff = ed.registry.find(L"find-file");
+        check(ff && !ff->implemented && errorOf(ed, L"find-file") == L"未実装: find-file", L"Editor registry keeps survival commands unimplemented");
+    }
+
+    // ---- Buffer: 書記素の位置・行と桁（concepts.md §3・台本 01） ----
+    {
+        nem::Editor ed;
+        ed.insertText(L"日本語\n🇯🇵x");
+        nem::Buffer& b = ed.currentBuffer();
+        check(b.size() == 6 && b.point() == 6, L"Buffer: grapheme size (flag = 1 grapheme) and point after insertText");
+        check(b.lineOf(6) == 2 && b.columnOf(6) == 2 && b.lineCount() == 2, L"Buffer: line 1-based, column 0-based");
+        Value args = Value::obj(); args.set(L"start", Value::integer(4)); args.set(L"end", Value::integer(6));
+        check(ed.registry.call(L"buffer-substring", args) == Value::string(L"🇯🇵x"), L"buffer-substring by grapheme range");
+        Value g = Value::obj(); g.set(L"position", Value::integer(100));
+        check(ed.registry.call(L"goto-char", g) == Value::integer(6), L"goto-char clamps to size and returns position");
+        Value l = Value::obj(); l.set(L"line", Value::integer(2));
+        check(ed.registry.call(L"goto-line", l) == Value::integer(4), L"goto-line returns line start");
+        Value info = ed.registry.call(L"buffer-info");
+        const Value* modified = info.get(L"modified");
+        const Value* file = info.get(L"file");
+        check(modified && modified->isBool() && modified->b && file && file->isNull(), L"buffer-info: modified true, file null");
+    }
+
+    // ---- kill ring の結合と yank（concepts.md §5・台本 02） ----
+    {
+        nem::Editor ed;
+        ed.insertText(L"one two three");
+        Value z = Value::obj(); z.set(L"position", Value::integer(0));
+        ed.registry.call(L"goto-char", z);
+        ed.registry.run(L"kill-word");
+        ed.registry.call(L"point"); // quiet な読み取りは kill の結合を切らない
+        ed.registry.run(L"kill-word");
+        check(ed.killRing().size() == 1 && ed.killRingEntry(0) == std::wstring(L"one two"), L"kill ring: consecutive kill-word joins (quiet read in between)");
+        ed.registry.run(L"yank");
+        check(ed.currentBuffer().text() == L"one two three" && ed.currentBuffer().mark() == 0 && !ed.currentBuffer().markActive,
+              L"yank: inserts newest kill, mark at start, not active");
+        nem::Editor empty;
+        check(errorOf(empty, L"yank") == L"Kill ring is empty", L"yank: empty ring wording");
+    }
+
+    // ---- 取り消し（concepts.md §6・台本 03） ----
+    {
+        nem::Editor ed;
+        ed.feedKeys(L"a b");
+        ed.feedKeys(L"C-f"); // 連続入力を切る（誤りはエコーへ）
+        ed.feedKeys(L"c");
+        ed.registry.run(L"undo");
+        check(ed.currentBuffer().text() == L"ab", L"undo: removes last command unit (merged self-insert run stays)");
+        ed.registry.run(L"undo");
+        check(ed.currentBuffer().text() == L"", L"undo: merged self-insert run undone as one unit");
+        check(errorOf(ed, L"undo") == L"No further undo information", L"undo: exhausted wording");
+    }
+
+    // ---- 前置引数（concepts.md §12・台本 04） ----
+    {
+        nem::Editor ed;
+        ed.feedKeys(L"C-u 3 x");
+        check(ed.currentBuffer().text() == L"xxx" && ed.currentBuffer().point() == 3, L"prefix: C-u 3 x inserts xxx");
+        ed.feedKeys(L"C-u C-b");
+        check(ed.currentBuffer().point() == 0, L"prefix: C-u C-b moves to edge (error to echo)");
+        Value m = Value::obj(); m.set(L"count", Value::integer(-1));
+        check(errorOf(ed, L"forward-char", m) == L"Beginning of buffer" && ed.currentBuffer().point() == 0, L"forward-char count:-1 at start errors");
+        ed.feedKeys(L"C-u C-u a");
+        check(ed.currentBuffer().text() == L"aaaaaaaaaaaaaaaaxxx" && ed.currentBuffer().point() == 16, L"prefix: C-u C-u a inserts 16 a");
+        Value neg = Value::obj(); neg.set(L"text", Value::string(L"q")); neg.set(L"count", Value::integer(-2));
+        check(errorOf(ed, L"self-insert-command", neg) == L"Negative repetition argument -2", L"self-insert-command: negative count wording");
+    }
+
+    // ---- mark・領域（concepts.md §4・台本 05） ----
+    {
+        nem::Editor ed;
+        check(errorOf(ed, L"exchange-point-and-mark") == L"No mark set in this buffer", L"exchange-point-and-mark: no mark wording");
+        check(errorOf(ed, L"kill-region") == L"The mark is not set now, so there is no region", L"kill-region: no mark wording");
+        check(ed.registry.call(L"region").isNull(), L"region: null without mark");
+        ed.insertText(L"abcdef");
+        Value z = Value::obj(); z.set(L"position", Value::integer(1));
+        ed.registry.call(L"goto-char", z);
+        ed.registry.run(L"set-mark-command");
+        check(ed.currentMessage() == L"Mark set", L"set-mark-command echoes Mark set");
+        Value c3 = Value::obj(); c3.set(L"count", Value::integer(3));
+        ed.registry.run(L"forward-char", 3);
+        Value r = ed.registry.call(L"region");
+        check(r.get(L"start") && r.get(L"start")->i == 1 && r.get(L"end")->i == 4 && r.get(L"text")->s == L"bcd" && r.get(L"active")->b,
+              L"region: {start,end,text,active}");
+        ed.registry.run(L"kill-region");
+        check(ed.currentBuffer().text() == L"aef" && ed.killRingEntry(0) == std::wstring(L"bcd"), L"kill-region removes region into kill ring");
+        ed.registry.run(L"mark-whole-buffer");
+        Value whole = ed.registry.call(L"region");
+        check(whole.get(L"start")->i == 0 && whole.get(L"end")->i == 3, L"mark-whole-buffer: whole region");
+    }
+
+    // ---- 読み取り専用（commands.md §7） ----
+    {
+        nem::Editor ed;
+        ed.currentBuffer().setReadOnly(true);
+        Value t = Value::obj(); t.set(L"text", Value::string(L"x"));
+        check(errorOf(ed, L"insert", t) == L"Buffer is read-only: *scratch*", L"read-only buffer rejects modifying command before body");
+        check(errorOf(ed, L"point").empty(), L"read-only buffer allows reading commands");
+    }
+}
+
+} // namespace nemtest

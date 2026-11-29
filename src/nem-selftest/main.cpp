@@ -116,6 +116,9 @@ int wmain() {
     // 16. 検索・置換・マクロ・レジスタ・ミニバッファ履歴（SearchMacroTests.cpp）: 台本 07/12/13/20/21
     nemtest::runSearchMacroTests(check);
 
+    // 17. 中核（CoreTests.cpp）: Value/JSON・引数の検査の文言・書記素の位置・kill ring・取り消し・前置引数・mark/領域・読み取り専用（台本 01〜06 の要点）
+    nemtest::runCoreTests(check);
+
     std::wprintf(L"%d/%d passed\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;
 }
