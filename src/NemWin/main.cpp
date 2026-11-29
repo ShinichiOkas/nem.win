@@ -32,6 +32,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <iterator>
 #include <map>
@@ -261,11 +262,46 @@ std::wstring CommonPrefix(const std::vector<std::wstring>& v) {
     return p;
 }
 
+// 統合点 11: ファイル名の補完候補（履歴名 file: load-file・find-file 等の問い）。入力をディレクトリ＋接頭辞に分け、
+//   ディレクトリの中身から前方一致する名前を「打っていたディレクトリ ＋ 名前」の形で返す（ディレクトリは末尾に `\`。W-10）。
+//   `~` は %USERPROFILE% に展開して探す（表示はそのまま `~` を保つ）。読めないディレクトリは候補なし（落とさない）。
+std::vector<std::wstring> FileCompletionCandidates(const std::wstring& input) {
+    namespace fs = std::filesystem;
+    std::vector<std::wstring> out;
+    size_t cut = input.find_last_of(L"\\/");
+    std::wstring dirTyped = (cut == std::wstring::npos) ? L"" : input.substr(0, cut + 1);
+    std::wstring prefix = (cut == std::wstring::npos) ? input : input.substr(cut + 1);
+    std::wstring dirReal = dirTyped;
+    if (!dirReal.empty() && dirReal[0] == L'~' && (dirReal.size() == 1 || dirReal[1] == L'\\' || dirReal[1] == L'/')) {
+        wchar_t buf[MAX_PATH * 4] = {};
+        DWORD n = GetEnvironmentVariableW(L"USERPROFILE", buf, static_cast<DWORD>(std::size(buf)));
+        if (n > 0 && n < std::size(buf)) dirReal = std::wstring(buf, n) + dirReal.substr(1);
+    }
+    std::error_code ec;
+    fs::path dirPath = dirReal.empty() ? fs::current_path(ec) : fs::path(dirReal);
+    if (ec) return out;
+    for (fs::directory_iterator it(dirPath, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+        std::wstring name = it->path().filename().wstring();
+        if (name.size() < prefix.size() || name.compare(0, prefix.size(), prefix) != 0) continue;
+        std::error_code ec2;
+        bool isDir = it->is_directory(ec2);
+        out.push_back(dirTyped + name + (isDir ? L"\\" : L""));
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 // 統合点 5: TAB の補完（前方一致）。1 件なら確定・複数なら共通の頭まで伸ばす・無ければ [No match]。
 //   wordOnly（SPC）は次の区切り（空白・`-`）までだけ伸ばす。
+//   統合点 11: 履歴名が file のときは候補をディレクトリの中身から作る（FileCompletionCandidates。opts.candidates は使わない）。
 void CompleteMinibuffer(App& app, HWND hwnd, bool wordOnly) {
-    if (app.minibufferOpts.candidates.empty()) return;
-    auto hits = MatchingCandidates(app, app.minibufferInput);
+    std::vector<std::wstring> hits;
+    if (app.minibufferHistory == L"file") {
+        hits = FileCompletionCandidates(app.minibufferInput);
+    } else {
+        if (app.minibufferOpts.candidates.empty()) return;
+        hits = MatchingCandidates(app, app.minibufferInput);
+    }
     if (hits.empty()) { app.minibufferFlash = L" [No match]"; InvalidateRect(hwnd, nullptr, FALSE); return; }
     std::wstring target = (hits.size() == 1) ? hits[0] : CommonPrefix(hits);
     if (wordOnly && target.size() > app.minibufferInput.size()) {
@@ -275,8 +311,15 @@ void CompleteMinibuffer(App& app, HWND hwnd, bool wordOnly) {
     if (target.size() <= app.minibufferInput.size()) {
         // 伸びない: 候補の一覧をエコーに出す（文言の体裁は最小。中核の一覧表示が入れば差し替える）
         if (hits.size() > 1) {
+            // 統合点 11: ファイル補完の一覧はディレクトリを除いた名前だけ（末尾の `\` は残す）
+            auto shown = [&](const std::wstring& h) -> std::wstring {
+                if (app.minibufferHistory != L"file") return h;
+                size_t endPos = (!h.empty() && (h.back() == L'\\' || h.back() == L'/')) ? h.size() - 1 : h.size();
+                size_t cut = h.find_last_of(L"\\/", endPos ? endPos - 1 : 0);
+                return (cut == std::wstring::npos) ? h : h.substr(cut + 1);
+            };
             std::wstring list;
-            for (size_t i = 0; i < hits.size() && i < 30; ++i) { if (i) list += L"  "; list += hits[i]; }
+            for (size_t i = 0; i < hits.size() && i < 30; ++i) { if (i) list += L"  "; list += shown(hits[i]); }
             if (hits.size() > 30) list += L"  ...";
             app.minibufferFlash = L" {" + list + L"}";
         } else {
@@ -882,7 +925,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     app.editor.readChar = [&app, hwnd](const std::wstring& prompt, std::function<void(const std::wstring&)> done) {
         BeginKeyRead(app, hwnd, prompt, std::move(done), true);
     };
-    // 未配線: 統合点 11（残り）— load-file のファイル名 TAB 補完（履歴名 file）。
+    // 統合点 11: load-file・find-file 等（履歴名 file）のファイル名 TAB 補完は CompleteMinibuffer（FileCompletionCandidates）で効く。
 
     // 統合点 4: 外部操作の口（remote-enabled が t か NEM_SOCKET があれば開く）。
     app.editor.startRemoteIfEnabled();
