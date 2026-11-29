@@ -11,6 +11,7 @@
 #include "NemScript/Bindings.h"
 #include "NemScript/Loader.h"
 #include "NemScript/ScriptHost.h"
+#include "NemWin/Clipboard.h"
 #include "NemWin/Dpi.h"
 #include "NemWin/KeyTranslate.h"
 #include "NemWin/Launch.h"
@@ -22,10 +23,12 @@
 #include <dwrite.h>
 #include <wrl/client.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -57,12 +60,18 @@ struct App {
     std::unique_ptr<nem::assist::LLMClient> llm;
     std::unique_ptr<nem::assist::Assistant> assistant;
 
-    // ミニバッファの状態
+    // ミニバッファの状態（統合点 5: 中核の askString が差し込む。文言・候補は中核が持つ）
     bool minibufferActive = false;   // 何かを打っている間 true
-    std::wstring minibufferPrompt;   // "M-x " や "Eval: "
+    std::wstring minibufferPrompt;   // "M-x " や "Eval (JS): "
     std::wstring minibufferInput;    // 打っている文字列
     std::function<void(const std::wstring&)> minibufferDone; // RET で呼ぶ（空なら M-x のコマンド名として扱う）
+    nem::AskOptions minibufferOpts;  // 候補（前方一致・TAB）・requireMatch・spaceCompletes・asciiOnly
+    std::wstring minibufferHistory;  // 履歴の名前（空なら履歴に足さない）
+    std::wstring minibufferFlash;    // 「 [No match]」などの一時表示（次の打鍵で消す）
     std::wstring echo;               // 結果の表示（未実装: … など）
+
+    // 統合点 6: OS のクリップボード（CF_UNICODETEXT・LF⇄CRLF・W-20）
+    nem::win::ClipboardBridge clipboard;
 
     // JS（W-2: 非表示の WebView2）。起こせなければ nullptr のまま（eval-expression が理由を出す）
     std::unique_ptr<nem::ScriptHost> script;
@@ -106,9 +115,9 @@ nem::win::FrameModel BuildFrameModel(App& app) {
         m.windows.push_back(std::move(v));
     }
     m.root = ToLayoutNode(frame.layout(), order);
-    m.minibuffer = app.minibufferActive ? (app.minibufferPrompt + app.minibufferInput) : app.echo;
+    m.minibuffer = app.minibufferActive ? (app.minibufferPrompt + app.minibufferInput + app.minibufferFlash) : app.echo;
     m.minibufferActive = app.minibufferActive;
-    m.minibufferCursor = m.minibuffer.size();
+    m.minibufferCursor = app.minibufferPrompt.size() + app.minibufferInput.size(); // flash の前にカーソル
     // 未配線: composition／compositionCaret（TSF の未確定文字列・統合点 2 の TSF）
     m.faces = &app.faces;
     return m;
@@ -119,26 +128,98 @@ void Paint(App& app, HWND hwnd) {
     app.renderer.paint(hwnd, model);
 }
 
-// ミニバッファで文字列を聞き始める。RET で done(入力) を呼ぶ。
+// 統合点 5: 前方一致の候補（opts.candidates から prefix で絞る）。
+std::vector<std::wstring> MatchingCandidates(const App& app, const std::wstring& prefix) {
+    std::vector<std::wstring> out;
+    for (const auto& c : app.minibufferOpts.candidates) {
+        if (c.size() >= prefix.size() && c.compare(0, prefix.size(), prefix) == 0) out.push_back(c);
+    }
+    return out;
+}
+
+// 共通の前置（候補の列の最長共通の頭）。
+std::wstring CommonPrefix(const std::vector<std::wstring>& v) {
+    if (v.empty()) return L"";
+    std::wstring p = v[0];
+    for (size_t i = 1; i < v.size() && !p.empty(); ++i) {
+        size_t k = 0;
+        while (k < p.size() && k < v[i].size() && p[k] == v[i][k]) ++k;
+        p.resize(k);
+    }
+    return p;
+}
+
+// 統合点 5: TAB の補完（前方一致）。1 件なら確定・複数なら共通の頭まで伸ばす・無ければ [No match]。
+//   wordOnly（SPC）は次の区切り（空白・`-`）までだけ伸ばす。
+void CompleteMinibuffer(App& app, HWND hwnd, bool wordOnly) {
+    if (app.minibufferOpts.candidates.empty()) return;
+    auto hits = MatchingCandidates(app, app.minibufferInput);
+    if (hits.empty()) { app.minibufferFlash = L" [No match]"; InvalidateRect(hwnd, nullptr, FALSE); return; }
+    std::wstring target = (hits.size() == 1) ? hits[0] : CommonPrefix(hits);
+    if (wordOnly && target.size() > app.minibufferInput.size()) {
+        size_t cut = target.find_first_of(L" -", app.minibufferInput.size());
+        if (cut != std::wstring::npos) target.resize(cut + 1);
+    }
+    if (target.size() <= app.minibufferInput.size()) {
+        // 伸びない: 候補の一覧をエコーに出す（文言の体裁は最小。中核の一覧表示が入れば差し替える）
+        if (hits.size() > 1) {
+            std::wstring list;
+            for (size_t i = 0; i < hits.size() && i < 30; ++i) { if (i) list += L"  "; list += hits[i]; }
+            if (hits.size() > 30) list += L"  ...";
+            app.minibufferFlash = L" {" + list + L"}";
+        } else {
+            app.minibufferFlash = L" [Sole completion]";
+        }
+    } else {
+        app.minibufferInput = target;
+    }
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+// ミニバッファで文字列を聞き始める。RET で done(入力) を呼ぶ。opts は中核の AskOptions（統合点 5）。
 void BeginMinibuffer(App& app, HWND hwnd, const std::wstring& prompt,
-                     std::function<void(const std::wstring&)> done) {
+                     std::function<void(const std::wstring&)> done,
+                     const nem::AskOptions& opts = {}, const std::wstring& history = L"") {
     app.minibufferActive = true;
     app.minibufferPrompt = prompt;
-    app.minibufferInput.clear();
+    app.minibufferInput = opts.initial;
     app.minibufferDone = std::move(done);
+    app.minibufferOpts = opts;
+    app.minibufferHistory = history;
+    app.minibufferFlash.clear();
     app.echo.clear();
+    // 未配線: asciiOnly のとき TSF で IME を閉じる（tsf.setImeOpen(false)。統合点 2 の TSF が入ったら足す）
     InvalidateRect(hwnd, nullptr, FALSE);
 }
 
 // RET: 聞いていた続き（minibufferDone）があればそれを呼ぶ。無ければ M-x のコマンド名として登録簿を呼ぶ。
 void RunMinibufferCommand(App& app, HWND hwnd) {
     std::wstring input = app.minibufferInput;
+    // 統合点 5: requireMatch — 候補に無い入力は受けない（前方一致で 1 件に絞れるならそれに確定）。
+    if (app.minibufferOpts.requireMatch && !app.minibufferOpts.candidates.empty()) {
+        const auto& cs = app.minibufferOpts.candidates;
+        bool exact = std::find(cs.begin(), cs.end(), input) != cs.end();
+        if (!exact) {
+            auto hits = MatchingCandidates(app, input);
+            if (hits.size() == 1) { input = hits[0]; app.minibufferInput = input; }
+            else { app.minibufferFlash = hits.empty() ? L" [No match]" : L" [Incomplete]"; InvalidateRect(hwnd, nullptr, FALSE); return; }
+        }
+    }
     auto done = std::move(app.minibufferDone);
     app.minibufferActive = false;
     app.minibufferInput.clear();
     app.minibufferPrompt.clear();
     app.minibufferDone = nullptr;
-    if (done) { done(input); return; }
+    app.minibufferOpts = {};
+    app.minibufferFlash.clear();
+    // 未配線: 履歴への追加は中核（SearchMacroExtras）が askString の done の中で行う想定。ここでは名前を持つだけ。
+    app.minibufferHistory.clear();
+    if (done) {
+        try { done(input); }
+        catch (const nem::NemError& e) { app.editor.echo(e.message); }
+        InvalidateRect(hwnd, nullptr, FALSE);
+        return;
+    }
     if (input.empty()) { app.echo.clear(); return; }
 
     // 統合点 1: 登録簿は Editor のもの。eval-expression・load-file は Bindings が登録簿に載せる（対話は editor.askString）。
@@ -165,9 +246,24 @@ void QuitMinibuffer(App& app, HWND hwnd) {
 void OnChar(App& app, HWND hwnd, WPARAM wParam, LPARAM lParam) {
     wchar_t ch = static_cast<wchar_t>(wParam);
     if (app.minibufferActive) {
+        app.minibufferFlash.clear();
         if (ch == L'\r') { RunMinibufferCommand(app, hwnd); InvalidateRect(hwnd, nullptr, FALSE); return; }
         if (ch == L'\b') { if (!app.minibufferInput.empty()) app.minibufferInput.pop_back(); InvalidateRect(hwnd, nullptr, FALSE); return; }
+        if (ch == L'\t') { CompleteMinibuffer(app, hwnd, false); return; }          // 統合点 5: TAB 補完
         if (ch < 0x20) return; // 制御文字は捨てる（C-g は WM_KEYDOWN 側）
+        if (app.minibufferOpts.spaceCompletes && !app.minibufferOpts.candidates.empty()) {
+            if (ch == L' ') { CompleteMinibuffer(app, hwnd, true); return; }       // SPC で単語の補完
+            if (ch == L'?') {                                                      // ? で候補の一覧
+                auto hits = MatchingCandidates(app, app.minibufferInput);
+                std::wstring list;
+                for (size_t i = 0; i < hits.size() && i < 30; ++i) { if (i) list += L"  "; list += hits[i]; }
+                if (hits.size() > 30) list += L"  ...";
+                app.minibufferFlash = hits.empty() ? L" [No match]" : (L" {" + list + L"}");
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return;
+            }
+        }
+        if (app.minibufferOpts.asciiOnly && ch > 0x7E) return; // 英字だけの読み込み（IME を閉じる TSF は未配線）
         app.minibufferInput.push_back(ch);
         InvalidateRect(hwnd, nullptr, FALSE);
         return;
@@ -184,9 +280,15 @@ void OnChar(App& app, HWND hwnd, WPARAM wParam, LPARAM lParam) {
 bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
     bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     if (app.minibufferActive) {
-        // ミニバッファの間の最小の処理（補完・履歴は統合点 5）。文字は WM_CHAR へ。
+        // ミニバッファの間の処理。文字・TAB・RET・BS は WM_CHAR へ。履歴（M-p/M-n）は中核のコマンドに渡し、
+        // 中核が minibufferText／setMinibufferText／flash（統合点 5 の 4 口）で UI に戻す。
         if (ctrl && vk == 'G') { QuitMinibuffer(app, hwnd); return true; }
-        if (alt) return (vk != VK_F4 && vk != VK_SPACE); // Alt の組は食べる（OS のメニューを鳴らさない）
+        if (alt) {
+            if (vk == VK_F4 || vk == VK_SPACE) return false;   // W-15: OS に残す
+            if (vk == 'P') { app.editor.feedKey(L"M-p"); InvalidateRect(hwnd, nullptr, FALSE); return true; }
+            if (vk == 'N') { app.editor.feedKey(L"M-n"); InvalidateRect(hwnd, nullptr, FALSE); return true; }
+            return true; // ほかの Alt の組は食べる（OS のメニューを鳴らさない）
+        }
         return false;
     }
     auto r = nem::win::translateKeyDown(vk, lParam, app.editor.dispatcher.pending());
@@ -336,6 +438,31 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     // 統合点 4: 主スレッドへの渡し口（別スレッドから PostMessage）。remoteHost の runOnMain は editor.runOnMain を使う。
     app.editor.runOnMain = [hwnd](std::function<void()> fn) { PostToMain(hwnd, std::move(fn)); };
     app.editor.redisplay = [hwnd]() { InvalidateRect(hwnd, nullptr, FALSE); };
+
+    // 統合点 5: ミニバッファで尋ねる口。askString は 4 引数（AskOptions つき）で差し込む（3 引数だと補完が落ちる）。
+    app.editor.askString = [&app, hwnd](const std::wstring& prompt, const std::wstring& history,
+                                        nem::AskStringHook::Done done, const nem::AskOptions& opts) {
+        BeginMinibuffer(app, hwnd, prompt, std::move(done), opts, history);
+    };
+    app.editor.askNumber = [&app, hwnd](const std::wstring& prompt, std::function<void(long long)> done) {
+        BeginMinibuffer(app, hwnd, prompt, [&app, done](const std::wstring& s) {
+            try { done(std::stoll(s)); }
+            catch (const std::exception&) { app.editor.echo(L"数ではありません: " + s); }
+        });
+    };
+    // 履歴（M-p/M-n）の 4 口。文言・履歴の中身は中核（SearchMacroExtras）が持つ。NemWin は入力欄の読み書きだけ。
+    app.editor.currentHistoryName = [&app]() -> std::optional<std::wstring> {
+        if (!app.minibufferActive) return std::nullopt;
+        return app.minibufferHistory;
+    };
+    app.editor.minibufferText = [&app]() { return app.minibufferInput; };
+    app.editor.setMinibufferText = [&app, hwnd](const std::wstring& s) { app.minibufferInput = s; InvalidateRect(hwnd, nullptr, FALSE); };
+    app.editor.flash = [&app, hwnd](const std::wstring& s) { app.minibufferFlash = s; InvalidateRect(hwnd, nullptr, FALSE); };
+
+    // 統合点 6: OS のクリップボード（CF_UNICODETEXT・LF⇄CRLF・W-20）。kill → 書く、yank の前 → 読む。
+    app.clipboard.init(hwnd);
+    app.editor.clipboardWrite = [&app](const std::wstring& s) { app.clipboard.writeText(s); };
+    app.editor.clipboardRead = [&app]() -> std::optional<std::wstring> { return app.clipboard.readText(); };
 
     // JS エンジン（W-2）: 非表示の WebView2 を起こす。親は ScriptHost 自前の非表示窓（メイン窓のフォーカスに触らせない）。
     // 初期化は非同期。最初の eval が準備を待つ（ScriptHost::eval）。
