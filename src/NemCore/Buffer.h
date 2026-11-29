@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -91,6 +92,9 @@ public:
     bool markActive = false;
     // 上下移動の目標の桁（§3.3 goal column）。上下以外のコマンドで忘れる。
     std::optional<long long> goalColumn;
+
+    // 変更の通知（insert・deleteRange・setText の後に、変更の位置〈書記素〉を渡す。色付け Highlighter::noteChange の配線に使う）。
+    std::function<void(const Buffer&, long long position)> onChanged;
 
     // ---- 取り消し（§6） ----
     void undoBoundary();          // 直前が区切りか、記録が空なら足さない

@@ -326,6 +326,7 @@ void Buffer::insert(long long position, const std::wstring& t) {
     adjustMarkersForInsert(position, after - before);
     record(UndoRecord{UndoRecord::Kind::Insert, position, t});
     modified_ = true;
+    if (onChanged) onChanged(*this, position);
 }
 
 std::wstring Buffer::deleteRange(long long start, long long end) {
@@ -340,6 +341,7 @@ std::wstring Buffer::deleteRange(long long start, long long end) {
     adjustMarkersForDelete(start, end);
     record(UndoRecord{UndoRecord::Kind::Delete, start, removed});
     modified_ = true;
+    if (onChanged) onChanged(*this, start);
     return removed;
 }
 
@@ -354,6 +356,7 @@ void Buffer::setText(const std::wstring& t) {
         ++it;
     }
     modified_ = false;
+    if (onChanged) onChanged(*this, 0); // 全体の置き換えは先頭から付け直す
 }
 
 void Buffer::append(const std::wstring& t) {
