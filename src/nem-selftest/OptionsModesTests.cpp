@@ -302,7 +302,8 @@ void runOptionsModesTests(void (*check)(bool, const wchar_t*)) {
         nem::BufferId cur = a;
         opts.registerCommands(reg, [&]() { return cur; });
         modes.registerCommands(reg, [&]() { return cur; });
-        check(reg.find(L"set-option") && reg.find(L"get-option") && reg.find(L"list-options") && reg.find(L"describe-option") && reg.find(L"save-options"),
+        // describe-option は FeatureCommands.cpp（Editor）が登録する（EditorIntegrationTests が見る）。
+        check(reg.find(L"set-option") && reg.find(L"get-option") && reg.find(L"list-options") && reg.find(L"save-options"),
               L"commands: option commands registered");
         check(reg.find(L"c-mode") && reg.find(L"markdown-mode") && reg.find(L"auto-fill-mode") && reg.find(L"read-only-mode") &&
                   reg.find(L"mode-info") && reg.find(L"describe-mode"),
