@@ -8,6 +8,7 @@
 #include <shellapi.h>
 
 #include <cwctype>
+#include <iterator>
 #include <string>
 
 namespace nem::launch {
