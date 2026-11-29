@@ -342,7 +342,7 @@ std::wstring CustomizeEngine::render(const std::wstring& group, const std::wstri
             }
             if (items) items->push_back(CustomizeItem{false, d->name, line + 1});
             emit(padStatus(L"  " + d->name + L": " + customizeValueText(optionValue(d->name)), customizeStatusText(statusOf(d->name))));
-            emit(L"      " + d->doc + L"（" + d->type + (d->bufferLocal ? L"・バッファごとに上書きできる" : L"") + L"）");
+            emit(L"      " + d->doc + L"（" + d->type + (d->scope == OptionScope::Buffer ? L"・バッファごとに上書きできる" : L"") + L"）");
         }
     }
     if (option.empty() && (group.empty() || facesOnly)) {
