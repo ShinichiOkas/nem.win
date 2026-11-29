@@ -8,6 +8,8 @@
 #include "NemCore/Buffer.h"
 #include "NemCore/Command.h"
 #include "NemCore/Editor.h"
+#include "NemCore/Highlight.h"
+#include "NemCore/StyleTable.h"
 #include "NemCore/TerminalSession.h"
 #include "NemScript/Bindings.h"
 #include "NemScript/Loader.h"
@@ -119,6 +121,68 @@ nem::win::LayoutNode ToLayoutNode(const nem::Layout& l, const std::vector<nem::W
     return n;
 }
 
+// 統合点 3（lineStyles）: 中核の Color → 描画の ColorRef、FaceStyle → Face の写し。
+nem::win::ColorRef ToColorRef(const nem::Color& c) {
+    switch (c.kind) {
+    case nem::Color::Kind::Indexed: return nem::win::ColorRef::indexed(c.index);
+    case nem::Color::Kind::Rgb:     return nem::win::ColorRef::fromRgb((static_cast<uint32_t>(c.r) << 16) | (static_cast<uint32_t>(c.g) << 8) | c.b);
+    case nem::Color::Kind::Named:   return nem::win::ColorRef::named(c.name);
+    default:                        return nem::win::ColorRef::none();
+    }
+}
+
+nem::win::Face ToFace(const nem::FaceStyle& s) {
+    nem::win::Face f;
+    f.fg = ToColorRef(s.fg);
+    f.bg = ToColorRef(s.bg);
+    f.bold = s.bold;
+    f.italic = s.italic;
+    f.underline = s.underline;
+    f.strike = s.strike;
+    return f;
+}
+
+// 統合点 3（lineStyles）: 窓に見えている行の色（Highlighter の jit-lock）を StyleRun の列に直す。
+//   Highlighter は行ごとに書記素ごとの StyleId を持つ。StyleRun は UTF-16 の区間なので Buffer::utf16Offset で直す。
+//   見えている行数は描画側（Renderer）が格子から決めるためここでは分からず、topLine から kVisibleLinesGuess 行まで付ける。
+constexpr long long kVisibleLinesGuess = 200;
+std::vector<std::vector<nem::win::StyleRun>> BuildLineStyles(App& app, nem::Buffer& b, long long topLine) {
+    std::vector<std::vector<nem::win::StyleRun>> out;
+    const long long lineCount = b.lineCount();
+    const long long last = std::min(lineCount - 1, topLine + kVisibleLinesGuess);
+    if (topLine < 0 || topLine > last) return out;
+    try { app.editor.highlighter.fontify(b, last); }
+    catch (...) { return out; } // 色付けの失敗で描画を落とさない（既定の見た目で描く）
+    const nem::StyleTable& table = app.editor.faces.styles();
+    out.reserve(static_cast<size_t>(last - topLine + 1));
+    for (long long line = topLine; line <= last; ++line) {
+        std::vector<nem::win::StyleRun> runs;
+        const std::vector<nem::StyleId>* ids = app.editor.highlighter.lineStyles(b, line);
+        if (ids && !ids->empty()) {
+            const long long startGrapheme = b.lineStartOfLine(line + 1); // 1 始まり
+            const size_t lineUtf16 = b.utf16Offset(startGrapheme);
+            size_t i = 0;
+            while (i < ids->size()) {
+                nem::StyleId id = (*ids)[i];
+                size_t j = i + 1;
+                while (j < ids->size() && (*ids)[j] == id) ++j;
+                if (id != 0) {
+                    nem::win::StyleRun r;
+                    size_t s = b.utf16Offset(startGrapheme + static_cast<long long>(i)) - lineUtf16;
+                    size_t e = b.utf16Offset(startGrapheme + static_cast<long long>(j)) - lineUtf16;
+                    r.start = s;
+                    r.length = e > s ? e - s : 0;
+                    r.face = ToFace(table.style(id));
+                    if (r.length > 0) runs.push_back(std::move(r));
+                }
+                i = j;
+            }
+        }
+        out.push_back(std::move(runs));
+    }
+    return out;
+}
+
 // 統合点 3: editor.frames() の写しを FrameModel に組む（窓ごとのポイントは Editor が同期済み）。
 nem::win::FrameModel BuildFrameModel(App& app) {
     nem::win::FrameModel m;
@@ -134,8 +198,10 @@ nem::win::FrameModel BuildFrameModel(App& app) {
         // 統合点 7: 端末のバッファはモードラインに Term:char／Term:copy／Term:exited を出す（端末でなければ空のまま）。
         std::wstring term = app.editor.terminalHost().modeLineName(w->buffer());
         if (!term.empty()) v.modeline = L"-UUU:----F1  " + w->buffer().name() + L"   (" + term + L")";
-        // 未配線: lineStyles（Highlighter の StyleTable → StyleRun・端末の TerminalBuffer::styleAt(line, utf16Col) → 色）。
+        // 統合点 3: lineStyles（Highlighter の jit-lock → StyleRun）。端末のバッファは色付けの対象外。
         //   空のままなら Renderer が既定の見た目で描く。
+        // 未配線: 端末の TerminalBuffer::styleAt(line, utf16Col) → StyleRun（uint32 の色の形が Face に写せるか未確認）。
+        if (term.empty()) v.lineStyles = BuildLineStyles(app, w->buffer(), w->startLine());
         m.windows.push_back(std::move(v));
     }
     m.root = ToLayoutNode(frame.layout(), order);
