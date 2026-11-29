@@ -11,8 +11,11 @@
 #include "NemScript/Bindings.h"
 #include "NemScript/Loader.h"
 #include "NemScript/ScriptHost.h"
+#include "NemWin/Dpi.h"
 #include "NemWin/KeyTranslate.h"
 #include "NemWin/Launch.h"
+#include "NemWin/Renderer.h"
+#include "NemWin/Theme.h"
 
 #include <windows.h>
 #include <d2d1.h>
@@ -64,138 +67,56 @@ struct App {
     // JS（W-2: 非表示の WebView2）。起こせなければ nullptr のまま（eval-expression が理由を出す）
     std::unique_ptr<nem::ScriptHost> script;
 
-    // 描画
-    ComPtr<ID2D1Factory> d2dFactory;
-    ComPtr<IDWriteFactory> dwriteFactory;
-    ComPtr<IDWriteTextFormat> textFormat;
-    ComPtr<ID2D1HwndRenderTarget> target;
-    ComPtr<ID2D1SolidColorBrush> fgBrush;
-    ComPtr<ID2D1SolidColorBrush> bgBrush;
-    ComPtr<ID2D1SolidColorBrush> modelineBrush;
-    float cellW = 8.0f;   // 等幅の格子の 1 桁の幅
-    float cellH = 20.0f;  // 1 行の高さ
+    // 統合点 3: 描画（Renderer・Theme）。FrameModel は editor.frames() の写し（BuildFrameModel）。
+    nem::win::Theme theme;
+    nem::win::Renderer renderer;
+    nem::win::FaceTable faces;
 };
 
 App* g_app = nullptr;
 
-// 等幅フォントを作る。Cascadia Mono、無ければ Consolas（docs/decisions.md 固有の部品）。
-bool CreateTextFormat(App& app) {
-    const wchar_t* families[] = { L"Cascadia Mono", L"Consolas" };
-    for (const wchar_t* family : families) {
-        ComPtr<IDWriteTextFormat> fmt;
-        HRESULT hr = app.dwriteFactory->CreateTextFormat(
-            family, nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
-            DWRITE_FONT_STRETCH_NORMAL, kFontSize, L"ja-jp", &fmt);
-        if (FAILED(hr)) continue;
-        // フォントが実在するかはシステムの一覧で確かめる（無い名前でも CreateTextFormat は成功する）。
-        ComPtr<IDWriteFontCollection> coll;
-        if (SUCCEEDED(app.dwriteFactory->GetSystemFontCollection(&coll))) {
-            UINT32 idx = 0; BOOL exists = FALSE;
-            coll->FindFamilyName(family, &idx, &exists);
-            if (!exists) continue;
-        }
-        fmt->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-        app.textFormat = fmt;
-
-        // 格子の寸法: 「M」1 文字のレイアウトから 1 桁の幅と 1 行の高さを取る。
-        ComPtr<IDWriteTextLayout> layout;
-        if (SUCCEEDED(app.dwriteFactory->CreateTextLayout(L"M", 1, fmt.Get(), 1000.0f, 1000.0f, &layout))) {
-            DWRITE_TEXT_METRICS m{};
-            if (SUCCEEDED(layout->GetMetrics(&m))) {
-                app.cellW = m.widthIncludingTrailingWhitespace;
-                app.cellH = m.height;
-            }
-        }
-        return true;
+// 統合点 3: 中核の Layout（木）を Renderer の LayoutNode に写す。葉は order（frame.windows() の順）の添字。
+nem::win::LayoutNode ToLayoutNode(const nem::Layout& l, const std::vector<nem::Window*>& order) {
+    if (l.kind == nem::Layout::Kind::Leaf) {
+        int idx = -1;
+        for (size_t i = 0; i < order.size(); ++i) { if (order[i] == l.window) { idx = static_cast<int>(i); break; } }
+        return nem::win::LayoutNode::leaf(idx);
     }
-    return false;
+    nem::win::LayoutNode n;
+    n.kind = (l.kind == nem::Layout::Kind::Stacked) ? nem::win::LayoutNode::Kind::Stacked
+                                                   : nem::win::LayoutNode::Kind::SideBySide;
+    for (const auto& c : l.children) n.children.push_back(ToLayoutNode(c, order));
+    return n;
 }
 
-bool CreateDeviceIndependent(App& app) {
-    if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, app.d2dFactory.GetAddressOf()))) return false;
-    if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
-                                   reinterpret_cast<IUnknown**>(app.dwriteFactory.GetAddressOf())))) return false;
-    return CreateTextFormat(app);
-}
-
-bool CreateDeviceResources(App& app, HWND hwnd) {
-    if (app.target) return true;
-    RECT rc{};
-    GetClientRect(hwnd, &rc);
-    D2D1_SIZE_U size = D2D1::SizeU(static_cast<UINT32>(rc.right - rc.left), static_cast<UINT32>(rc.bottom - rc.top));
-    HRESULT hr = app.d2dFactory->CreateHwndRenderTarget(
-        D2D1::RenderTargetProperties(),
-        D2D1::HwndRenderTargetProperties(hwnd, size),
-        &app.target);
-    if (FAILED(hr)) return false;
-    app.target->CreateSolidColorBrush(D2D1::ColorF(0.90f, 0.90f, 0.90f), &app.fgBrush);
-    app.target->CreateSolidColorBrush(D2D1::ColorF(0.12f, 0.12f, 0.12f), &app.bgBrush);
-    app.target->CreateSolidColorBrush(D2D1::ColorF(0.25f, 0.25f, 0.30f), &app.modelineBrush);
-    return true;
-}
-
-void DiscardDeviceResources(App& app) {
-    app.fgBrush.Reset();
-    app.bgBrush.Reset();
-    app.modelineBrush.Reset();
-    app.target.Reset();
-}
-
-// 1 行を格子の (row) に描く。桁は等幅に任せる（全角 2 桁の揃えは次の段）。
-void DrawLine(App& app, const std::wstring& text, int row, float width) {
-    if (text.empty()) return;
-    D2D1_RECT_F rect = D2D1::RectF(0.0f, row * app.cellH, width, (row + 1) * app.cellH);
-    app.target->DrawText(text.c_str(), static_cast<UINT32>(text.size()), app.textFormat.Get(), rect,
-                         app.fgBrush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+// 統合点 3: editor.frames() の写しを FrameModel に組む（窓ごとのポイントは Editor が同期済み）。
+nem::win::FrameModel BuildFrameModel(App& app) {
+    nem::win::FrameModel m;
+    nem::Frame& frame = app.editor.frames().current();
+    std::vector<nem::Window*> order = frame.windows();
+    const nem::Window* selected = &frame.selectedWindow();
+    for (nem::Window* w : order) {
+        nem::win::WindowView v;
+        v.buffer = &w->buffer();
+        v.point = static_cast<size_t>(w->point());
+        v.topLine = static_cast<size_t>(w->startLine());
+        v.selected = (w == selected);
+        // 未配線: modeline（端末のバッファは modeLineName(buf)・統合点 7）・lineStyles（Highlighter の StyleTable → StyleRun）。
+        //   空のままなら Renderer が `-UUU:----F1  名前` の形を作り、既定の見た目で描く。
+        m.windows.push_back(std::move(v));
+    }
+    m.root = ToLayoutNode(frame.layout(), order);
+    m.minibuffer = app.minibufferActive ? (app.minibufferPrompt + app.minibufferInput) : app.echo;
+    m.minibufferActive = app.minibufferActive;
+    m.minibufferCursor = m.minibuffer.size();
+    // 未配線: composition／compositionCaret（TSF の未確定文字列・統合点 2 の TSF）
+    m.faces = &app.faces;
+    return m;
 }
 
 void Paint(App& app, HWND hwnd) {
-    if (!CreateDeviceResources(app, hwnd)) return;
-    app.target->BeginDraw();
-    app.target->Clear(D2D1::ColorF(0.12f, 0.12f, 0.12f));
-
-    D2D1_SIZE_F size = app.target->GetSize();
-    int rows = static_cast<int>(size.height / app.cellH);
-    if (rows < 2) rows = 2;
-    int minibufferRow = rows - 1;
-    int modelineRow = rows - 2;
-
-    // 本文: いまのバッファの行を上から並べる（Renderer の FrameModel への差し替えは統合点 3）。
-    nem::Buffer& buffer = app.editor.currentBuffer();
-    const std::wstring& text = buffer.text();
-    int row = 0;
-    size_t pos = 0;
-    while (row < modelineRow) {
-        size_t nl = text.find(L'\n', pos);
-        std::wstring line = (nl == std::wstring::npos) ? text.substr(pos) : text.substr(pos, nl - pos);
-        DrawLine(app, line, row, size.width);
-        ++row;
-        if (nl == std::wstring::npos) break;
-        pos = nl + 1;
-    }
-
-    // モードライン（下から 2 行目）。
-    D2D1_RECT_F ml = D2D1::RectF(0.0f, modelineRow * app.cellH, size.width, (modelineRow + 1) * app.cellH);
-    app.target->FillRectangle(ml, app.modelineBrush.Get());
-    DrawLine(app, L"-UUU:----F1  " + buffer.name() + L"   All L1   (Fundamental)", modelineRow, size.width);
-
-    // ミニバッファ（下 1 行）。
-    std::wstring mb;
-    if (app.minibufferActive) {
-        mb = app.minibufferPrompt + app.minibufferInput;
-    } else {
-        mb = app.echo;
-    }
-    DrawLine(app, mb, minibufferRow, size.width);
-    if (app.minibufferActive) {
-        // 打っている位置のカーソル（1 桁の箱）。
-        float x = static_cast<float>(mb.size()) * app.cellW;
-        D2D1_RECT_F cur = D2D1::RectF(x, minibufferRow * app.cellH, x + app.cellW, (minibufferRow + 1) * app.cellH);
-        app.target->FillRectangle(cur, app.fgBrush.Get());
-    }
-
-    HRESULT hr = app.target->EndDraw();
-    if (hr == D2DERR_RECREATE_TARGET) DiscardDeviceResources(app);
+    nem::win::FrameModel model = BuildFrameModel(app);
+    app.renderer.paint(hwnd, model);
 }
 
 // ミニバッファで文字列を聞き始める。RET で done(入力) を呼ぶ。
@@ -294,11 +215,28 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         return 0;
     }
     case WM_SIZE:
-        if (app && app->target) app->target->Resize(D2D1::SizeU(LOWORD(lParam), HIWORD(lParam)));
+        if (app) app->renderer.resize(LOWORD(lParam), HIWORD(lParam));
         InvalidateRect(hwnd, nullptr, FALSE);
         return 0;
     case WM_ERASEBKGND:
         return 1; // Direct2D が全部塗る
+    case WM_TIMER:
+        // 統合点 3: 再描画の束ね（Renderer::requestRedraw が 16 ms に 1 回の InvalidateRect にする）。
+        if (app && wParam == nem::win::kRedrawTimerId) { app->renderer.onRedrawTimer(hwnd); return 0; }
+        return DefWindowProc(hwnd, msg, wParam, lParam);
+    case WM_DPICHANGED:
+        // 統合点 3: Per-Monitor V2。OS の勧める矩形に動かし Renderer に DPI を伝える。
+        if (app) return nem::win::onDpiChanged(hwnd, wParam, lParam, app->renderer, kFontSize);
+        return 0;
+    case nem::win::WM_NEM_THEME_CHANGED:
+        // 統合点 9: OS の明暗・アクセント色の変化（Theme::watch）。
+        if (app) {
+            app->theme = nem::win::Theme::fromSystem();
+            app->renderer.setTheme(app->theme);
+            app->theme.applyToTitleBar(hwnd);
+            InvalidateRect(hwnd, nullptr, FALSE);
+        }
+        return 0;
     case WM_SYSKEYDOWN:
         if (app && OnKeyDown(*app, hwnd, wParam, lParam, true)) return 0;
         return DefWindowProc(hwnd, msg, wParam, lParam);
@@ -368,7 +306,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     app.editor.currentBuffer().setText(L"nem.win\nM-x でコマンド名を打ち RET で呼ぶ。C-g でやめる。\n");
     app.echo = L"nem.win: M-x find-file を試す";
 
-    if (!CreateDeviceIndependent(app)) {
+    // 統合点 3: 外観（UISettings の明暗・アクセント）と描画（DirectWrite・Direct2D）。DPI は Per-Monitor V2（窓を作る前に 1 回）。
+    nem::win::enablePerMonitorV2();
+    app.theme = nem::win::Theme::fromSystem();
+    if (!app.renderer.init(app.theme, kFontSize)) {
         MessageBoxW(nullptr, L"Direct2D / DirectWrite の初期化に失敗しました", kTitle, MB_ICONERROR);
         return 1;
     }
@@ -386,6 +327,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
                                 nullptr, nullptr, hInstance, nullptr);
     if (!hwnd) return 1;
     app.hwnd = hwnd;
+    // 統合点 3・9: 窓の DPI を Renderer に伝え、タイトルバーを明暗に合わせ、テーマの変化（WM_NEM_THEME_CHANGED）を見る。
+    app.renderer.setDpi(nem::win::dpiForWindow(hwnd));
+    app.theme.applyToTitleBar(hwnd);
+    uint64_t themeToken = nem::win::Theme::watch(hwnd);
     ShowWindow(hwnd, nCmdShow);
 
     // 統合点 4: 主スレッドへの渡し口（別スレッドから PostMessage）。remoteHost の runOnMain は editor.runOnMain を使う。
@@ -448,6 +393,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         TranslateMessage(&m);
         DispatchMessageW(&m);
     }
+    nem::win::Theme::unwatch(themeToken);
     app.assistant.reset();
     app.bindings.reset();
     app.script.reset();
