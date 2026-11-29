@@ -208,9 +208,16 @@ int runScript(const fs::path& scriptPath, int& failures) {
             if (expect && *expect != got) fail(L"readFile: 期待 " + expect->jsonString() + L" / 実際 " + got.jsonString());
             continue;
         }
-        if (step.get(L"remote")) {
-            // 外部操作の口の処理（RemoteServer::handle）への直接の受け渡しは、口の役の統合点。台本 01〜06 では使わない。
-            fail(L"remote の段は未対応");
+        if (const Value* rq = step.get(L"remote")) {
+            // 外部操作の口の 1 行を、ソケットを通さず口の処理（RemoteServer::handle）へ直接渡す（conformance.md の 4）。開かない。
+            RemoteServer server(ed.remoteHost(), L"");
+            std::string replyUtf8 = server.handle(wideToUtf8(rq->jsonString()));
+            Value got;
+            try { got = Value::parseJson(utf8ToWide(replyUtf8)); } catch (const NemError& e) {
+                fail(L"remote: 応答が JSON でない: " + e.message); continue;
+            }
+            got = mapStrings(got, [&](const std::wstring& s) { return fromTmp(normalizeSlashes(s)); });
+            if (expect && *expect != got) fail(L"remote: 期待 " + expect->jsonString() + L" / 実際 " + got.jsonString());
             continue;
         }
         const Value* call = step.get(L"call");
