@@ -466,9 +466,19 @@ void SearchMacroExtras::registerCommands() {
 
     // ---- レジスタ（features.md §6）----
     // 引数無しの対話: nem.mac EditingExtras.swift は readChar("Copy to register: ") など（1 文字を読む。補完なし・履歴に足さない）。
-    //   中核の口は文字列を受ける askString しか無いので、問いの文言だけ揃え、補完なし・履歴なし（空）で尋ねる。1 文字で確定する作りは NemWin 側の仕事。
-    auto askRegister = [&askOne](const wchar_t* prompt) {
-        return askOne(L"register", [prompt] { return std::wstring(prompt); }, L"");
+    //   中核の口は Editor::readChar（NemWin が差し込む。1 文字で即確定）。未差し込み（台本・selftest）なら askString に落とし、
+    //   問いの文言だけ揃えて補完なし・履歴なし（空）で尋ねる。
+    auto askRegister = [E](const wchar_t* prompt) {
+        return [E, prompt](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+            if (const Value* v = args.get(L"register"); v && v->isString() && !v->s.empty()) { proceed(args); return; }
+            auto done = [args, proceed](const std::wstring& input) mutable {
+                args.set(L"register", Value::string(input));
+                proceed(args);
+            };
+            if (E->readChar) { E->readChar(prompt, std::move(done)); return; }
+            if (!E->askString) throw NemError(L"引数 register が要ります（対話では集められません）");
+            E->askString(prompt, L"", std::move(done), AskOptions{});
+        };
     };
     add({L"copy-to-register", L"領域をレジスタに写す（C-x r s）", {Param::requiredString(L"register", regDoc)}, L"null", true, true,
          L"write", [this](const CallContext& ctx) -> Value {

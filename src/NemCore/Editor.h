@@ -165,6 +165,12 @@ public:
     //   第 4 引数 AskOptions（補完候補・requireMatch・asciiOnly・spaceCompletes。nem.mac の CompletionTable）は省ける。
     //   差し込みは 3 引数（候補と旗を捨てる）でも 4 引数でもよい（AskStringHook が見分ける）。NemWin は 4 引数で差し込むこと。
     AskStringHook askString;
+    //   キー列を 1 打ずつ読んで束縛に届いたら止まる（nem.mac Help.swift の readKeySequence。describe-key／describe-key-briefly）。
+    //   done にはキー名の列（"C-x C-f" など）。NemWin が差し込む。無ければ askString に落として文字列で受ける（台本・selftest の従来の経路）。
+    std::function<void(const std::wstring& prompt, std::function<void(const std::wstring&)> done)> readKeySequence;
+    //   1 文字を読んで即確定する（nem.mac EditingExtras.swift の readChar。レジスタの名前）。補完なし・履歴に足さない。
+    //   NemWin が差し込む。無ければ askString に落とす。
+    std::function<void(const std::wstring& prompt, std::function<void(const std::wstring&)> done)> readChar;
     //   ミニバッファの履歴（M-p/M-n）の口。NemWin が差し込む。SearchMacroExtras へ取り次ぐ。
     std::function<std::optional<std::wstring>()> currentHistoryName; // 読んでいなければ nullopt
     std::function<std::wstring()> minibufferText;

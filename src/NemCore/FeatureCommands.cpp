@@ -233,12 +233,16 @@ void registerFeatureCommands(Editor& ed) {
         askOneString(E, L"name", L"Describe command: ", L"command", [E] { return commandNameOptions(E); }));
     // describe-key・describe-key-briefly は引数なし（registry.json）。
     //   nem.mac Help.swift は readKeySequence("Describe the following key: ")・readKeySequence("Describe key briefly: ")（キーを 1 つずつ読み、
-    //   束縛に届いたら止まる）。中核の口は文字列を受ける askString しか無いので、問いの文言だけ揃え、キー列は文字列（"C-x C-f" など）で受ける。
-    //   キー列を押して読む作りは NemWin 側の仕事（補完なし・履歴に足さない）。
+    //   束縛に届いたら止まる）。中核の口は Editor::readKeySequence（NemWin が差し込む。キーを押して読む作り）。
+    //   未差し込み（台本・selftest）なら askString に落とし、キー列を文字列（"C-x C-f" など）で受ける（補完なし・履歴に足さない）。
+    auto readKeys = [E](const wchar_t* prompt, std::function<void(const std::wstring&)> done) {
+        if (E->readKeySequence) { E->readKeySequence(prompt, std::move(done)); return; }
+        if (!E->askString) cannotAsk(L"key");
+        E->askString(prompt, L"", std::move(done));
+    };
     def(reg, L"describe-key", L"キー列が走らせるコマンドとその説明を示す（<f1> k）", {}, L"null", false, L"write", false,
-        [E](const CallContext&) -> Value {
-            if (!E->askString) cannotAsk(L"key");
-            E->askString(L"Describe the following key: ", L"", [E](const std::wstring& seq) {
+        [E, readKeys](const CallContext&) -> Value {
+            readKeys(L"Describe the following key: ", [E](const std::wstring& seq) {
                 std::wstring brief = E->keymaps.describeKeyBriefly(seq);
                 std::optional<std::wstring> cmd;
                 const std::wstring tag = L" runs the command ";
@@ -249,9 +253,8 @@ void registerFeatureCommands(Editor& ed) {
             return Value::null();
         });
     def(reg, L"describe-key-briefly", L"キー列が走らせるコマンドの名前だけ示す（<f1> c）", {}, L"null", false, L"write", false,
-        [E](const CallContext&) -> Value {
-            if (!E->askString) cannotAsk(L"key");
-            E->askString(L"Describe key briefly: ", L"", [E](const std::wstring& seq) { E->echo(E->keymaps.describeKeyBriefly(seq)); });
+        [E, readKeys](const CallContext&) -> Value {
+            readKeys(L"Describe key briefly: ", [E](const std::wstring& seq) { E->echo(E->keymaps.describeKeyBriefly(seq)); });
             return Value::null();
         });
     // describe-option の本文は OptionRegistry::describeOption（Options.cpp）が正（バッファごとの値を知れる側）。*Help* に出し null を返す（registry.json）。
