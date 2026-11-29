@@ -84,6 +84,7 @@ add_executable(nem WIN32
   src/NemWin/Tsf.cpp
   src/NemWin/Clipboard.cpp
   src/NemWin/Dpi.cpp
+  src/NemWin/KeyTranslate.cpp
 )
 # Theme は C++/WinRT の UISettings（windowsapp）と DwmSetWindowAttribute（dwmapi）。Tsf は TSF（msctf.lib は不要・COM のみ）。
 target_link_libraries(nem PRIVATE NemCore NemScript d2d1 dwrite dwmapi windowsapp ole32 oleaut32 uuid user32 gdi32)
