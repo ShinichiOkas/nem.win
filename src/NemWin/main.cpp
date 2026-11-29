@@ -98,17 +98,22 @@ struct App {
     std::map<UINT_PTR, std::function<void()>> timers;
     UINT_PTR nextTimerId = 0x5000;
 
-    // 統合点 10: プレビューの窓（features.md §18）。別の Win32 窓に表示用の WebView2 を 1 つ。環境は ScriptHost と同じ
-    //   利用者データのフォルダ（%LOCALAPPDATA%\nem\webview2）で作る（同じフォルダなら同じブラウザのプロセスを共有する）。
-    //   追従: 主窓の SetTimer 250 ms（kPreviewTimerId）で本文が変わっていればモードの preview を引き直して再表示。
-    HWND previewHwnd = nullptr;
-    Microsoft::WRL::ComPtr<ICoreWebView2Environment> previewEnv;
-    Microsoft::WRL::ComPtr<ICoreWebView2Controller> previewController;
-    Microsoft::WRL::ComPtr<ICoreWebView2> previewWebView;
-    std::wstring previewBufferName;  // 追従しているバッファ（名前で引く。消えていれば追従をやめる）
-    std::wstring previewLastText;    // 最後に表示した時点の本文（変化の検出）
-    std::wstring previewPendingHtml; // WebView2 の準備ができる前に受けた HTML（準備後に出す）
-    bool previewReady = false;
+    // 統合点 10: プレビューの窓（features.md §18）。バッファごとに 1 つの Win32 窓（題 "Preview: <バッファ名>"）に表示用の WebView2。
+    //   環境は ScriptHost と同じ利用者データのフォルダ（%LOCALAPPDATA%\nem\webview2）で作る（同じフォルダなら同じブラウザのプロセスを共有する）。
+    //   追従: 主窓の SetTimer 250 ms（kPreviewTimerId）で、各窓のバッファの本文が変わっていればモードの preview を引き直して再表示。
+    //   作り直しでもスクロールの位置を保つ（再表示の前に window.scrollY を取り、NavigationCompleted で scrollTo）。
+    struct PreviewWindow {
+        HWND hwnd = nullptr;
+        Microsoft::WRL::ComPtr<ICoreWebView2Environment> env;
+        Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller;
+        Microsoft::WRL::ComPtr<ICoreWebView2> webView;
+        std::wstring bufferName;   // 追従しているバッファ（名前。findBuffer で引き直し、消えていれば追従をやめる）
+        std::wstring lastText;     // 最後に表示した時点の本文（変化の検出）
+        std::wstring pendingHtml;  // WebView2 の準備ができる前に受けた HTML（準備後に出す）
+        bool ready = false;
+        double scrollY = 0;        // 作り直しの前に取ったスクロール位置（NavigationCompleted で戻す）
+    };
+    std::map<nem::Buffer*, std::unique_ptr<PreviewWindow>> previews; // バッファ → 窓（閉じたら消す。killBuffer は closePreview 経由で閉じる）
 
     // 統合点 6: OS のクリップボード（CF_UNICODETEXT・LF⇄CRLF・W-20）
     nem::win::ClipboardBridge clipboard;
@@ -656,12 +661,43 @@ bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
 }
 
 // ---- 統合点 10: プレビューの窓（features.md §18） ----
-//   別の Win32 窓（NemWinPreview）に表示用の WebView2 を 1 つ作り、モードの preview が返した HTML を NavigateToString で出す。
+//   バッファごとに 1 つの Win32 窓（NemWinPreview。題 "Preview: <バッファ名>"）に表示用の WebView2 を作り、モードの preview が返した HTML を
+//   NavigateToString で出す。初めて出すときは nem の主窓の右隣（8 px あけて）に同じ大きさ（画面外ならモニタの作業領域に収める）。
 //   相対の画像・CSS が引けるように、バッファのディレクトリを仮想ホスト nem.preview に割り当て（SetVirtualHostNameToFolderMapping）、
-//   HTML の <head> に <base href="https://nem.preview/"> を差す。追従は主窓の SetTimer 250 ms（本文が変わっていれば preview を引き直す）。
+//   HTML の <head> に <base href="https://nem.preview/"> を差す。追従は主窓の SetTimer 250 ms（各窓のバッファの本文が変わっていれば preview を引き直す）。
 constexpr UINT_PTR kPreviewTimerId = 0x4F52; // 'OR'（Renderer の kRedrawTimerId・AssistHost の 0x5000〜 と重ねない）
 const wchar_t* kPreviewClassName = L"NemWinPreview";
 const wchar_t* kPreviewHost = L"nem.preview";
+using PreviewWindow = App::PreviewWindow;
+
+// 窓のハンドルから PreviewWindow を引く（無ければ nullptr）。WndProc と非同期の完了ハンドラが使う（閉じた後に届いた完了を捨てるため）。
+PreviewWindow* FindPreviewByHwnd(App& app, HWND hwnd) {
+    for (auto& [b, pw] : app.previews) if (pw && pw->hwnd == hwnd) return pw.get();
+    return nullptr;
+}
+
+PreviewWindow* FindPreview(App& app, nem::Buffer& b) {
+    auto it = app.previews.find(&b);
+    return it == app.previews.end() ? nullptr : it->second.get();
+}
+
+// 初回の置き場: 主窓の右隣（8 px あけて）・同じ大きさ。はみ出すならモニタの作業領域（タスクバーを除く）に収める。
+RECT PreviewInitialRect(HWND mainHwnd) {
+    RECT m{};
+    if (!mainHwnd || !GetWindowRect(mainHwnd, &m)) return RECT{ CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT + 720, CW_USEDEFAULT + 640 };
+    const LONG w = m.right - m.left, h = m.bottom - m.top;
+    LONG x = m.right + 8, y = m.top;
+    HMONITOR mon = MonitorFromWindow(mainHwnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{}; mi.cbSize = sizeof(mi);
+    if (mon && GetMonitorInfoW(mon, &mi)) {
+        const RECT& wa = mi.rcWork;
+        if (x + w > wa.right) x = wa.right - w;
+        if (x < wa.left) x = wa.left;
+        if (y + h > wa.bottom) y = wa.bottom - h;
+        if (y < wa.top) y = wa.top;
+    }
+    return RECT{ x, y, x + w, y + h };
+}
 
 // ScriptHost と同じ利用者データのフォルダ（%LOCALAPPDATA%\nem\webview2）。同じフォルダならブラウザのプロセスを共有する。
 std::wstring PreviewUserDataFolder() {
@@ -685,55 +721,80 @@ std::wstring WithPreviewBase(const std::wstring& html) {
 }
 
 // バッファのディレクトリを仮想ホストに割り当てる（WebView2 の準備ができてから）。
-void MapPreviewBase(App& app, const std::wstring& dir) {
-    if (!app.previewWebView || dir.empty()) return;
+void MapPreviewBase(PreviewWindow& pw, const std::wstring& dir) {
+    if (!pw.webView || dir.empty()) return;
     ComPtr<ICoreWebView2_3> wv3;
-    if (SUCCEEDED(app.previewWebView.As(&wv3)) && wv3)
+    if (SUCCEEDED(pw.webView.As(&wv3)) && wv3)
         wv3->SetVirtualHostNameToFolderMapping(kPreviewHost, dir.c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
 }
 
 // HTML を出す。WebView2 の準備ができる前なら貯めて、準備後に出す。
-void NavigatePreview(App& app, const std::wstring& html) {
-    if (!app.previewReady || !app.previewWebView) { app.previewPendingHtml = html; return; }
-    if (FAILED(app.previewWebView->NavigateToString(html.c_str()))) app.editor.echo(L"preview: 表示に失敗しました");
+//   作り直し（2 回目以降）はスクロールの位置を保つ: 先に window.scrollY を取り、取れたら NavigateToString（NavigationCompleted で scrollTo）。
+void NavigatePreview(App& app, PreviewWindow& pw, const std::wstring& html) {
+    if (!pw.ready || !pw.webView) { pw.pendingHtml = html; return; }
+    HWND hwnd = pw.hwnd;
+    std::wstring h = html;
+    HRESULT hr = pw.webView->ExecuteScript(L"window.scrollY",
+        Microsoft::WRL::Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
+            [hwnd, h](HRESULT hrExec, LPCWSTR json) -> HRESULT {
+                App* a = g_app;
+                if (!a) return S_OK;
+                PreviewWindow* p = FindPreviewByHwnd(*a, hwnd);
+                if (!p || !p->webView) return S_OK; // 閉じた後に届いた
+                p->scrollY = 0;
+                if (SUCCEEDED(hrExec) && json) { try { p->scrollY = std::stod(json); } catch (...) { p->scrollY = 0; } }
+                if (FAILED(p->webView->NavigateToString(h.c_str()))) a->editor.echo(L"preview: 表示に失敗しました");
+                return S_OK;
+            }).Get());
+    if (FAILED(hr)) {
+        pw.scrollY = 0;
+        if (FAILED(pw.webView->NavigateToString(html.c_str()))) app.editor.echo(L"preview: 表示に失敗しました");
+    }
 }
 
 LRESULT CALLBACK PreviewWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     App* app = g_app;
     switch (msg) {
     case WM_SIZE:
-        if (app && app->previewController) { RECT rc{}; GetClientRect(hwnd, &rc); app->previewController->put_Bounds(rc); }
+        if (app) {
+            if (PreviewWindow* pw = FindPreviewByHwnd(*app, hwnd); pw && pw->controller) {
+                RECT rc{}; GetClientRect(hwnd, &rc); pw->controller->put_Bounds(rc);
+            }
+        }
         return 0;
     case WM_CLOSE:
         DestroyWindow(hwnd);
         return 0;
     case WM_DESTROY:
         if (app) {
-            if (app->previewController) app->previewController->Close();
-            app->previewWebView.Reset();
-            app->previewController.Reset();
-            app->previewEnv.Reset();
-            app->previewHwnd = nullptr;
-            app->previewReady = false;
-            // 中核へ「プレビューを閉じた」と伝える（Editor::previewClosed。追従の記録が消える。features.md §18「閉じたら追従をやめる」）。
-            //   バッファ名を消す前に引く。バッファが既に無ければ（killBuffer の後）中核側の記録も既に無い。
-            if (!app->previewBufferName.empty()) {
-                if (nem::Buffer* b = app->editor.findBuffer(app->previewBufferName)) app->editor.previewClosed(*b);
+            // この窓の PreviewWindow だけ片付ける（他のバッファの窓は触らない）。
+            for (auto it = app->previews.begin(); it != app->previews.end(); ++it) {
+                PreviewWindow* pw = it->second.get();
+                if (!pw || pw->hwnd != hwnd) continue;
+                if (pw->controller) pw->controller->Close();
+                pw->webView.Reset();
+                pw->controller.Reset();
+                pw->env.Reset();
+                pw->hwnd = nullptr;
+                pw->ready = false;
+                // 中核へ「このバッファのプレビューを閉じた」と伝える（Editor::previewClosed。features.md §18「閉じたら追従をやめる」）。
+                //   バッファは名前で引き直す（killBuffer の後なら引けない＝中核側の記録も既に無い。キーの Buffer* は参照しない）。
+                if (nem::Buffer* b = app->editor.findBuffer(pw->bufferName)) {
+                    if (b == it->first) app->editor.previewClosed(*b);
+                }
+                app->previews.erase(it);
+                break;
             }
-            app->previewBufferName.clear();
-            app->previewLastText.clear();
-            app->previewPendingHtml.clear();
-            if (app->hwnd) KillTimer(app->hwnd, kPreviewTimerId);
-            // 次の preview-buffer で窓を作り直す。
+            if (app->previews.empty() && app->hwnd) KillTimer(app->hwnd, kPreviewTimerId);
         }
         return 0;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-// プレビューの窓と WebView2 を（無ければ）作る。環境・コントローラは非同期。失敗は false（echo は呼ぶ側）。
-bool EnsurePreviewWindow(App& app, HINSTANCE hInstance) {
-    if (app.previewHwnd) return true;
+// バッファのプレビューの窓と WebView2 を新しく作る（題 "Preview: <バッファ名>"・主窓の右隣に同じ大きさ）。環境・コントローラは非同期。
+//   失敗は nullptr（echo は呼ぶ側）。完了ハンドラは hwnd で PreviewWindow を引き直す（閉じた後に届いた完了は捨てる）。
+PreviewWindow* CreatePreviewWindow(App& app, nem::Buffer& b, HINSTANCE hInstance) {
     static bool registered = false;
     if (!registered) {
         WNDCLASSW wc{};
@@ -742,74 +803,112 @@ bool EnsurePreviewWindow(App& app, HINSTANCE hInstance) {
         wc.lpszClassName = kPreviewClassName;
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
         wc.hbrBackground = reinterpret_cast<HBRUSH>(GetStockObject(WHITE_BRUSH));
-        if (!RegisterClassW(&wc)) return false;
+        if (!RegisterClassW(&wc)) return nullptr;
         registered = true;
     }
-    app.previewHwnd = CreateWindowExW(0, kPreviewClassName, L"nem preview", WS_OVERLAPPEDWINDOW,
-                                      CW_USEDEFAULT, CW_USEDEFAULT, 720, 640, nullptr, nullptr, hInstance, nullptr);
-    if (!app.previewHwnd) return false;
-    app.previewReady = false;
+    const RECT r = PreviewInitialRect(app.hwnd);
+    const std::wstring title = L"Preview: " + b.name();
+    HWND hwnd = CreateWindowExW(0, kPreviewClassName, title.c_str(), WS_OVERLAPPEDWINDOW,
+                                r.left, r.top, r.right - r.left, r.bottom - r.top, nullptr, nullptr, hInstance, nullptr);
+    if (!hwnd) return nullptr;
+    auto pw = std::make_unique<PreviewWindow>();
+    pw->hwnd = hwnd;
+    pw->bufferName = b.name();
+    PreviewWindow* raw = pw.get();
+    app.previews[&b] = std::move(pw);
     std::wstring udf = PreviewUserDataFolder();
     HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(
         nullptr, udf.empty() ? nullptr : udf.c_str(), nullptr,
         Microsoft::WRL::Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
-            [](HRESULT hrEnv, ICoreWebView2Environment* env) -> HRESULT {
+            [hwnd](HRESULT hrEnv, ICoreWebView2Environment* env) -> HRESULT {
                 App* a = g_app;
-                if (!a || !a->previewHwnd) return S_OK;
+                if (!a) return S_OK;
+                PreviewWindow* p = FindPreviewByHwnd(*a, hwnd);
+                if (!p) return S_OK; // 閉じた後に届いた
                 if (FAILED(hrEnv) || !env) { a->editor.echo(L"preview: WebView2 の環境を作れません（ランタイムの有無を確かめる）"); return S_OK; }
-                a->previewEnv = env;
+                p->env = env;
                 HRESULT h = env->CreateCoreWebView2Controller(
-                    a->previewHwnd,
+                    hwnd,
                     Microsoft::WRL::Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
-                        [](HRESULT hrCtl, ICoreWebView2Controller* ctl) -> HRESULT {
+                        [hwnd](HRESULT hrCtl, ICoreWebView2Controller* ctl) -> HRESULT {
                             App* a2 = g_app;
-                            if (!a2 || !a2->previewHwnd) return S_OK;
+                            if (!a2) return S_OK;
+                            PreviewWindow* p2 = FindPreviewByHwnd(*a2, hwnd);
+                            if (!p2) return S_OK; // 閉じた後に届いた
                             if (FAILED(hrCtl) || !ctl) { a2->editor.echo(L"preview: WebView2 を起こせません"); return S_OK; }
-                            a2->previewController = ctl;
-                            if (FAILED(ctl->get_CoreWebView2(&a2->previewWebView)) || !a2->previewWebView) return S_OK;
-                            RECT rc{}; GetClientRect(a2->previewHwnd, &rc);
+                            p2->controller = ctl;
+                            if (FAILED(ctl->get_CoreWebView2(&p2->webView)) || !p2->webView) return S_OK;
+                            RECT rc{}; GetClientRect(hwnd, &rc);
                             ctl->put_Bounds(rc);
                             ctl->put_IsVisible(TRUE);
-                            if (nem::Buffer* b = a2->editor.findBuffer(a2->previewBufferName)) MapPreviewBase(*a2, b->defaultDirectory());
-                            a2->previewReady = true;
-                            if (!a2->previewPendingHtml.empty()) {
-                                std::wstring h = std::move(a2->previewPendingHtml);
-                                a2->previewPendingHtml.clear();
-                                NavigatePreview(*a2, h);
+                            // 作り直してもスクロールの位置を保つ（features.md §18）: 読み込みが終わったら、再表示の前に取った scrollY へ戻す。
+                            p2->webView->add_NavigationCompleted(
+                                Microsoft::WRL::Callback<ICoreWebView2NavigationCompletedEventHandler>(
+                                    [hwnd](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs*) -> HRESULT {
+                                        App* a3 = g_app;
+                                        if (!a3) return S_OK;
+                                        PreviewWindow* p3 = FindPreviewByHwnd(*a3, hwnd);
+                                        if (!p3 || !p3->webView || p3->scrollY <= 0) return S_OK;
+                                        const std::wstring js = L"window.scrollTo(0, " + std::to_wstring(p3->scrollY) + L")";
+                                        p3->webView->ExecuteScript(js.c_str(),
+                                            Microsoft::WRL::Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
+                                                [](HRESULT, LPCWSTR) -> HRESULT { return S_OK; }).Get());
+                                        return S_OK;
+                                    }).Get(), nullptr);
+                            if (nem::Buffer* b2 = a2->editor.findBuffer(p2->bufferName)) MapPreviewBase(*p2, b2->defaultDirectory());
+                            p2->ready = true;
+                            if (!p2->pendingHtml.empty()) {
+                                std::wstring h2 = std::move(p2->pendingHtml);
+                                p2->pendingHtml.clear();
+                                NavigatePreview(*a2, *p2, h2);
                             }
                             return S_OK;
                         }).Get());
                 if (FAILED(h)) a->editor.echo(L"preview: WebView2 を起こせません");
                 return S_OK;
             }).Get());
-    if (FAILED(hr)) { DestroyWindow(app.previewHwnd); app.previewHwnd = nullptr; return false; }
-    ShowWindow(app.previewHwnd, SW_SHOWNOACTIVATE); // 焦点は主窓に残す（打ち続けられる）
-    return true;
+    if (FAILED(hr)) { DestroyWindow(hwnd); return nullptr; } // WM_DESTROY が map から消す
+    ShowWindow(hwnd, SW_SHOWNOACTIVATE); // 焦点は主窓に残す（打ち続けられる）
+    return raw;
 }
 
-// editor.showPreview の中身。バッファを覚えて HTML を出し、250 ms の追従を始める。
+// editor.showPreview の中身。バッファの窓が無ければ作り、あれば前に出す（焦点は主窓のまま）。HTML を出し、250 ms の追従を始める。
 void ShowPreview(App& app, nem::Buffer& b, const std::wstring& html) {
     HINSTANCE hInst = reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(app.hwnd, GWLP_HINSTANCE));
-    if (!EnsurePreviewWindow(app, hInst)) { app.editor.echo(L"preview: 窓を作れません"); return; }
-    app.previewBufferName = b.name();
-    app.previewLastText = b.text();
-    MapPreviewBase(app, b.defaultDirectory()); // 準備前なら ready の中で引き直す
-    NavigatePreview(app, WithPreviewBase(html));
+    PreviewWindow* pw = FindPreview(app, b);
+    if (pw && !pw->hwnd) { app.previews.erase(&b); pw = nullptr; }
+    if (!pw) {
+        pw = CreatePreviewWindow(app, b, hInst);
+        if (!pw) { app.editor.echo(L"preview: 窓を作れません"); return; }
+    } else {
+        // 既にあれば前に出して作り直すだけ（features.md §18）。題はバッファ名の変更（rename）に追従させる。
+        SetWindowTextW(pw->hwnd, (L"Preview: " + b.name()).c_str());
+        SetWindowPos(pw->hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+    pw->bufferName = b.name();
+    pw->lastText = b.text();
+    MapPreviewBase(*pw, b.defaultDirectory()); // 準備前なら ready の中で引き直す
+    NavigatePreview(app, *pw, WithPreviewBase(html));
     SetTimer(app.hwnd, kPreviewTimerId, 250, nullptr);
 }
 
-// 250 ms ごと: 追従しているバッファの本文が変わっていれば preview を引き直して出す。バッファが消えていれば追従をやめる。
+// 250 ms ごと: 各窓のバッファの本文が変わっていれば preview を引き直して出す。バッファが消えていればその窓を閉じる。
 void OnPreviewTimer(App& app) {
-    if (!app.previewHwnd || app.previewBufferName.empty()) { KillTimer(app.hwnd, kPreviewTimerId); return; }
-    nem::Buffer* b = app.editor.findBuffer(app.previewBufferName);
-    if (!b) { KillTimer(app.hwnd, kPreviewTimerId); app.previewBufferName.clear(); return; }
-    if (b->text() == app.previewLastText) return;
-    app.previewLastText = b->text();
-    std::optional<std::wstring> html;
-    try { html = app.editor.modes.previewHTML(b, b->text(), b->defaultDirectory()); }
-    catch (const nem::NemError& e) { app.editor.echo(e.message); return; }
-    catch (...) { return; }
-    if (html) NavigatePreview(app, WithPreviewBase(*html));
+    if (app.previews.empty()) { KillTimer(app.hwnd, kPreviewTimerId); return; }
+    std::vector<HWND> gone;
+    for (auto& [key, pw] : app.previews) {
+        if (!pw || !pw->hwnd) continue;
+        nem::Buffer* b = app.editor.findBuffer(pw->bufferName);
+        if (!b || b != key) { gone.push_back(pw->hwnd); continue; } // バッファが消えた（killBuffer の closePreview が届かなかったときの保険）
+        if (b->text() == pw->lastText) continue;
+        pw->lastText = b->text();
+        std::optional<std::wstring> html;
+        try { html = app.editor.modes.previewHTML(b, b->text(), b->defaultDirectory()); }
+        catch (const nem::NemError& e) { app.editor.echo(e.message); continue; }
+        catch (...) { continue; }
+        if (html) NavigatePreview(app, *pw, WithPreviewBase(*html));
+    }
+    for (HWND h : gone) DestroyWindow(h); // 反復の外で（WM_DESTROY が map から消す）
 }
 
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -910,8 +1009,13 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_DESTROY:
         // 統合点 9: D&D を外す（RevokeDragDrop）。窓が消える前に。
         if (app && app->dropTarget) { nem::drop::detach(hwnd, app->dropTarget); app->dropTarget = nullptr; }
-        // 統合点 10: プレビューの窓が開いていれば閉じる（PreviewWndProc の WM_DESTROY が WebView2 を片付ける）。
-        if (app && app->previewHwnd) { KillTimer(hwnd, kPreviewTimerId); DestroyWindow(app->previewHwnd); }
+        // 統合点 10: 開いているプレビューの窓を全部閉じる（PreviewWndProc の WM_DESTROY が WebView2 を片付け、map から消す）。
+        if (app && !app->previews.empty()) {
+            KillTimer(hwnd, kPreviewTimerId);
+            std::vector<HWND> hs;
+            for (auto& [b, pw] : app->previews) if (pw && pw->hwnd) hs.push_back(pw->hwnd);
+            for (HWND h : hs) DestroyWindow(h); // 反復の外で（WM_DESTROY が map を変える）
+        }
         PostQuitMessage(0);
         return 0;
     }
@@ -1170,10 +1274,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     //   窓を閉じたら（WM_DESTROY）中核へ previewClosed を伝えて追従を止め、次の preview-buffer で作り直す。
     app.editor.showPreview = [&app](nem::Buffer& b, const std::wstring& html) { ShowPreview(app, b, html); };
     // 追従しているバッファが kill-buffer で消えるとき中核が呼ぶ（features.md §18「バッファを閉じたらプレビューの窓も閉じる」）。
-    //   窓を壊す（DestroyWindow は WM_DESTROY を同期で届け、そこで previewBufferName などを片付けて previewClosed を呼び返す。
-    //   この時点でバッファはまだ buffers_ にある。killBuffer 側でも記録を消すので二重に呼んでも害は無い）。
+    //   該当バッファの窓だけ壊す（DestroyWindow は WM_DESTROY を同期で届け、そこで PreviewWindow を map から消して previewClosed を呼び返す。
+    //   この時点でバッファはまだ buffers_ にある。killBuffer 側でも記録を消すので二重に呼んでも害は無い。他のバッファの窓は触らない）。
     app.editor.closePreview = [&app](nem::Buffer& b) {
-        if (app.previewHwnd && app.previewBufferName == b.name()) DestroyWindow(app.previewHwnd);
+        if (PreviewWindow* pw = FindPreview(app, b); pw && pw->hwnd) DestroyWindow(pw->hwnd);
     };
     // 統合点 11: describe-key の readKeySequence（キーを 1 打ずつ読み、束縛か未定義に届いたら止まる）・レジスタの readChar（1 文字で即確定）。
     //   いずれも問いをミニバッファに出し、打鍵の間は TSF で IME を閉じる。C-g で取り消し（echo "Quit"・done は呼ばない）。

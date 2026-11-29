@@ -385,11 +385,11 @@ void Editor::killBuffer(const std::wstring& name) {
     frames_->replaceBuffer(*raw, *fallback); // 出していた窓を替える（消す前に。窓のポイントを元のバッファへ書き戻すため）
     // プレビューが追従しているバッファなら、消す前に窓を閉じる（features.md §18「バッファを閉じたらプレビューの窓も閉じる」）。
     //   closePreview（NemWin）は中で previewClosed を呼び返してもよい。無くても記録はここで消す。
-    if (previewBuffer_ == raw) {
+    if (isPreviewing(*raw)) {
         if (closePreview) {
             try { closePreview(*raw); } catch (...) {}
         }
-        previewBuffer_ = nullptr;
+        previewClosed(*raw); // closePreview が呼び返していなくても記録を消す
     }
     modes.forgetBuffer(raw);
     options.clearBufferValues(raw);
@@ -399,12 +399,18 @@ void Editor::killBuffer(const std::wstring& name) {
     syncPointFromWindow();
 }
 
-// プレビューの追従の記録（features.md §18）。追従は 1 つの窓・1 つのバッファ（別のバッファで preview-buffer すれば乗り換える）。
-void Editor::previewShown(Buffer& buffer) { previewBuffer_ = &buffer; }
+// プレビューの追従の記録（features.md §18）。窓はバッファごとに 1 つなので記録もバッファごと（同じバッファで再び preview-buffer しても 1 つのまま）。
+void Editor::previewShown(Buffer& buffer) {
+    if (!isPreviewing(buffer)) previewBuffers_.push_back(&buffer);
+}
 
-// 表示側が窓を閉じた。追従していたバッファなら記録を消す（閉じたら追従をやめる。別のバッファの記録は触らない）。
+// 表示側が窓を閉じた。そのバッファの記録だけ消す（閉じたら追従をやめる。別のバッファの記録は触らない）。
 void Editor::previewClosed(Buffer& buffer) {
-    if (previewBuffer_ == &buffer) previewBuffer_ = nullptr;
+    previewBuffers_.erase(std::remove(previewBuffers_.begin(), previewBuffers_.end(), &buffer), previewBuffers_.end());
+}
+
+bool Editor::isPreviewing(const Buffer& buffer) const {
+    return std::find(previewBuffers_.begin(), previewBuffers_.end(), &buffer) != previewBuffers_.end();
 }
 
 std::vector<Buffer*> Editor::buffers() {

@@ -228,9 +228,12 @@ public:
     //   previewShown: preview-buffer が showPreview を呼んだ直後に「このバッファを追従している」と記録する（Builtins.cpp）。
     //   previewClosed: 表示側（NemWin）が窓を閉じたときに呼ぶ。追従の記録を消す（閉じたら追従をやめる）。
     //   closePreview: 追従しているバッファが killBuffer で消えるときに中核が呼ぶ口（「バッファを閉じたらプレビューの窓も閉じる」）。NemWin が差し込む。
+    //   記録はバッファごと（窓はバッファごとに 1 つ。features.md §18）。previewBuffer() は互換の口で、最初の 1 つか nullptr。
     void previewShown(Buffer& buffer);
     void previewClosed(Buffer& buffer);
-    Buffer* previewBuffer() const { return previewBuffer_; }
+    bool isPreviewing(const Buffer& buffer) const;
+    Buffer* previewBuffer() const { return previewBuffers_.empty() ? nullptr : previewBuffers_.front(); }
+    const std::vector<Buffer*>& previewBuffers() const { return previewBuffers_; }
     std::function<void(Buffer& buffer)> closePreview;
 
     // ---- バッファのファイルの状態（files-state.md §3。FileIO の FileState を Buffer に結び付ける表） ----
@@ -263,7 +266,7 @@ private:
     std::wstring lastClipboard_;                   // 最後に書いた／読んだクリップボードの文字列
     std::wstring currentMessage_;
     std::unique_ptr<RemoteServer> remote_;
-    Buffer* previewBuffer_ = nullptr;             // プレビューが追従しているバッファ（無ければ nullptr。features.md §18）
+    std::vector<Buffer*> previewBuffers_;         // プレビューが追従しているバッファ（バッファごとに 1 窓。空なら無し。features.md §18）
 };
 
 // 台本 01〜06 のコマンドの本実装を登録簿に載せる（Builtins.cpp）。
