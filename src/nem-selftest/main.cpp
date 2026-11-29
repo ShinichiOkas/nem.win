@@ -11,8 +11,10 @@
 namespace nemtest { void runRemoteTests(void (*check)(bool, const wchar_t*)); }
 // TerminalTests.cpp（端末エミュレータ・キー表・ConPTY の検査）
 namespace nemtest { void runTerminalTests(void (*check)(bool, const wchar_t*)); }
-// ScriptTests.cpp（ScriptHost: 非表示の WebView2・nem.*・W-2）
+// ScriptTests.cpp（ScriptHost: 非表示の WebView2・nem.*・W-2）。WebView2 SDK があるときだけ（CMake の NEM_HAVE_WEBVIEW2）
+#ifdef NEM_HAVE_WEBVIEW2
 namespace nemtest { void runScriptTests(void (*check)(bool, const wchar_t*)); }
+#endif
 // FeaturesTests.cpp（機能群: ProcessRunner・shell-command・compile・grep・Dired・customize・help）
 namespace nemtest { void runFeaturesTests(void (*check)(bool, const wchar_t*)); }
 // RenderTests.cpp（NemWin: 格子・窓の配置・顔・Theme の色表・クリップボードの行末。窓無しの計算だけ）
@@ -91,8 +93,10 @@ int wmain() {
     // 8. 端末（TerminalTests.cpp）
     nemtest::runTerminalTests(check);
 
-    // 9. JS（ScriptTests.cpp）: WebView2 ランタイムが無ければ失敗（skip にしない・W-2）
+    // 9. JS（ScriptTests.cpp）: WebView2 ランタイムが無ければ失敗（skip にしない・W-2）。SDK が無いビルドでは検査そのものが入らない
+#ifdef NEM_HAVE_WEBVIEW2
     nemtest::runScriptTests(check);
+#endif
 
     // 10. 描画周り（RenderTests.cpp）: 格子・配置・顔・Theme の色表・クリップボードの行末
     nemtest::runRenderTests(check);
