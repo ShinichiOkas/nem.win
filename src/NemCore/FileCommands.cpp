@@ -16,6 +16,14 @@ std::vector<std::wstring> bufferNames(Editor& ed) {
     return names;
 }
 
+// nem.mac Completion.swift の buffers: バッファ名の補完〈requireMatch なし・history "buffer"・SPC は文字のまま〉。
+//   kill-buffer は呼ぶ側で requireMatch を立てる（nem.mac の .with { requireMatch = true }）。
+AskOptions bufferNameOptions(Editor& ed) {
+    AskOptions o;
+    o.candidates = bufferNames(ed);
+    return o;
+}
+
 } // namespace
 
 // §4.1: ファイルを開いていまのバッファにし、バッファ名を返す（find-file・find-file-other-frame・openFileOtherWindow が使う）。
@@ -157,6 +165,19 @@ void registerFileCommands(Editor& ed) {
             E->killBuffer(name);
             return Value::null();
         };
+        // 引数無しの対話: nem.mac Builtins.swift は readString("Kill buffer (default <いま>): ", completion: .buffers(e).with { requireMatch = true })
+        //   〈バッファ名・history "buffer"〉。空の入力ならいまのバッファ。
+        c.collect = [E](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+            if (const Value* v = args.get(L"name"); v && v->isString() && !v->s.empty()) { proceed(args); return; }
+            if (!E->askString) throw NemError(L"kill-buffer: 引数 name が要ります（対話では集められません）");
+            std::wstring cur = E->currentBuffer().name();
+            AskOptions opts = bufferNameOptions(*E);
+            opts.requireMatch = true;
+            E->askString(L"Kill buffer (default " + cur + L"): ", L"buffer", [args, cur, proceed](const std::wstring& n) mutable {
+                args.set(L"name", Value::string(n.empty() ? cur : n));
+                proceed(args);
+            }, opts);
+        };
         reg.define(std::move(c));
     }
 
@@ -174,6 +195,18 @@ void registerFileCommands(Editor& ed) {
             std::wstring name = cc.string(L"name");
             E->getOrCreateBuffer(name);
             return Value::string(E->switchToBuffer(name).name());
+        };
+        // 引数無しの対話: nem.mac Builtins.swift は readString("Switch to buffer (default <他のバッファ>): ", completion: .buffers(e))
+        //   〈バッファ名・requireMatch なし（無い名前は作る）・history "buffer"〉。既定は otherBuffer、無ければ *scratch*。空の入力なら既定。
+        c.collect = [E](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+            if (const Value* v = args.get(L"name"); v && v->isString() && !v->s.empty()) { proceed(args); return; }
+            if (!E->askString) throw NemError(L"switch-to-buffer: 引数 name が要ります（対話では集められません）");
+            Buffer* other = E->otherBufferFor(&E->currentBuffer());
+            std::wstring def = other ? other->name() : std::wstring(L"*scratch*");
+            E->askString(L"Switch to buffer (default " + def + L"): ", L"buffer", [args, def, proceed](const std::wstring& n) mutable {
+                args.set(L"name", Value::string(n.empty() ? def : n));
+                proceed(args);
+            }, bufferNameOptions(*E));
         };
         reg.define(std::move(c));
     }
