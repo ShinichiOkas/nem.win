@@ -80,6 +80,15 @@ struct App {
     bool minibufferSecret = false;   // 統合点 8: readSecret（画面に * を出す）
     std::wstring echo;               // 結果の表示（未実装: … など）
 
+    // 統合点 11: readKeySequence（describe-key）／readChar（レジスタ）。ミニバッファの問いを出し、WM_KEYDOWN／WM_CHAR を 1 打ずつ受ける。
+    //   keyReadDispatcher は editor.dispatcher と別の物（前置きか束縛かの判定だけに使う。コマンドは走らせない）。
+    bool keyReadActive = false;      // readKeySequence の途中（束縛か未定義に届くまで続く）
+    bool charReadActive = false;     // readChar の途中（1 文字で即確定）
+    std::wstring keyReadPrompt;
+    std::vector<std::wstring> keyReadKeys;   // 受けたキー名の列（ESC を畳む前）
+    nem::KeyDispatcher keyReadDispatcher;
+    std::function<void(const std::wstring&)> keyReadDone;
+
     // 統合点 8: AssistHost::setTimer（SetTimer）。id → 呼ぶ処理。WM_TIMER で 1 回呼んで消す。
     std::map<UINT_PTR, std::function<void()>> timers;
     UINT_PTR nextTimerId = 0x5000;
@@ -207,9 +216,18 @@ nem::win::FrameModel BuildFrameModel(App& app) {
     m.root = ToLayoutNode(frame.layout(), order);
     // 統合点 8: readSecret（API キー等）は入力を * に伏せる。長さは保つ（カーソル位置を変えない）。
     const std::wstring shownInput = app.minibufferSecret ? std::wstring(app.minibufferInput.size(), L'*') : app.minibufferInput;
-    m.minibuffer = app.minibufferActive ? (app.minibufferPrompt + shownInput + app.minibufferFlash) : app.echo;
-    m.minibufferActive = app.minibufferActive;
-    m.minibufferCursor = app.minibufferPrompt.size() + shownInput.size(); // flash の前にカーソル
+    if (app.keyReadActive || app.charReadActive) {
+        // 統合点 11: readKeySequence／readChar の問い。前置きの途中は "C-x-" のような途中表示を続ける（keys.md §5）。
+        std::wstring pend = app.keyReadDispatcher.echoText();
+        if (pend.empty() && !app.keyReadKeys.empty()) { for (size_t i = 0; i < app.keyReadKeys.size(); ++i) { if (i) pend += L' '; pend += app.keyReadKeys[i]; } pend += L'-'; }
+        m.minibuffer = app.keyReadPrompt + pend;
+        m.minibufferActive = true;
+        m.minibufferCursor = m.minibuffer.size();
+    } else {
+        m.minibuffer = app.minibufferActive ? (app.minibufferPrompt + shownInput + app.minibufferFlash) : app.echo;
+        m.minibufferActive = app.minibufferActive;
+        m.minibufferCursor = app.minibufferPrompt.size() + shownInput.size(); // flash の前にカーソル
+    }
     // 統合点 2: IME の未確定文字列（TSF の onCompositionChanged で写したもの。カーソル位置に下線で出す）
     m.composition = app.composition;
     m.compositionCaret = app.compositionCaret;
@@ -358,9 +376,81 @@ void QuitMinibuffer(App& app, HWND hwnd) {
     InvalidateRect(hwnd, nullptr, FALSE);
 }
 
+// 統合点 11: readKeySequence／readChar の開始。問いをミニバッファに出し、打鍵の間は TSF で IME を閉じる（asciiOnly 相当）。
+void BeginKeyRead(App& app, HWND hwnd, const std::wstring& prompt, std::function<void(const std::wstring&)> done, bool singleChar) {
+    app.keyReadActive = !singleChar;
+    app.charReadActive = singleChar;
+    app.keyReadPrompt = prompt;
+    app.keyReadKeys.clear();
+    app.keyReadDispatcher.reset();
+    app.keyReadDone = std::move(done);
+    app.echo.clear();
+    if (app.tsf.isActive() && !app.imeClosedForMinibuffer) {
+        app.tsf.setImeOpen(false);
+        app.imeClosedForMinibuffer = true;
+    }
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+// 統合点 11: 読み取りを終える（確定・C-g の両方から）。done を返して呼ぶ側が呼ぶ。
+std::function<void(const std::wstring&)> EndKeyRead(App& app) {
+    auto done = std::move(app.keyReadDone);
+    app.keyReadActive = false;
+    app.charReadActive = false;
+    app.keyReadPrompt.clear();
+    app.keyReadKeys.clear();
+    app.keyReadDispatcher.reset();
+    app.keyReadDone = nullptr;
+    RestoreImeAfterMinibuffer(app);
+    return done;
+}
+
+// 統合点 11: readKeySequence に 1 打。前置きなら続きを待ち、束縛（コマンド・self-insert）か未定義に届いたら done("C-x C-f" の形)。
+void FeedKeyRead(App& app, HWND hwnd, const std::wstring& keyName) {
+    app.keyReadKeys.push_back(keyName);
+    nem::KeyDispatcher::Outcome o = app.keyReadDispatcher.feed(keyName, app.editor.keymaps.stack());
+    if (o.kind == nem::KeyDispatcher::Kind::Prefix) { InvalidateRect(hwnd, nullptr, FALSE); return; }
+    const std::vector<std::wstring>& keys = o.sequence.empty() ? app.keyReadKeys : o.sequence; // ESC を Meta に畳んだ列があればそれ
+    std::wstring seq;
+    for (size_t i = 0; i < keys.size(); ++i) { if (i) seq += L' '; seq += keys[i]; }
+    auto done = EndKeyRead(app);
+    if (o.kind == nem::KeyDispatcher::Kind::Quit) { app.editor.echo(L"Quit"); InvalidateRect(hwnd, nullptr, FALSE); return; }
+    if (done) {
+        try { done(seq); }
+        catch (const nem::NemError& e) { app.editor.echo(e.message); }
+    }
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+// 統合点 11: C-g で読み取りを取り消す。
+void QuitKeyRead(App& app, HWND hwnd) {
+    EndKeyRead(app);
+    app.editor.echo(L"Quit");
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
 // 統合点 2: WM_CHAR。ミニバッファが開いていればそこへ。それ以外は KeyTranslate を通して editor.insertText／feedKey。
 void OnChar(App& app, HWND hwnd, WPARAM wParam, LPARAM lParam) {
     wchar_t ch = static_cast<wchar_t>(wParam);
+    // 統合点 11: readChar は 1 文字で即確定（制御文字は捨てる。C-g は WM_KEYDOWN 側）。
+    if (app.charReadActive) {
+        if (ch < 0x20) return;
+        auto done = EndKeyRead(app);
+        if (done) {
+            try { done(std::wstring(1, ch)); }
+            catch (const nem::NemError& e) { app.editor.echo(e.message); }
+        }
+        InvalidateRect(hwnd, nullptr, FALSE);
+        return;
+    }
+    // 統合点 11: readKeySequence。WM_KEYDOWN で既にキー名にした打鍵は Ignore。修飾の無い文字はその文字をキー名にする。
+    if (app.keyReadActive) {
+        auto r = nem::win::translateChar(wParam, lParam, app.keyReadDispatcher.pending());
+        using K = nem::win::KeyTranslation::Kind;
+        if (r.kind == K::Key && !r.keyName.empty()) FeedKeyRead(app, hwnd, r.keyName);
+        else if (r.kind == K::Text && !r.text.empty()) FeedKeyRead(app, hwnd, r.text);
+        return;
+    }
     if (app.minibufferActive) {
         app.minibufferFlash.clear();
         if (ch == L'\r') { RunMinibufferCommand(app, hwnd); InvalidateRect(hwnd, nullptr, FALSE); return; }
@@ -395,6 +485,17 @@ void OnChar(App& app, HWND hwnd, WPARAM wParam, LPARAM lParam) {
 // 統合点 2: WM_KEYDOWN / WM_SYSKEYDOWN。Alt=Meta。処理したら true、OS に残すなら false（Alt+F4・Alt+Space・F10・W-15）。
 bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
     bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+    // 統合点 11: readKeySequence／readChar の間。C-g は取り消し。Alt+F4・Alt+Space は OS に残す（W-15）。
+    if (app.keyReadActive || app.charReadActive) {
+        if (ctrl && vk == 'G') { QuitKeyRead(app, hwnd); return true; }
+        if (alt && (vk == VK_F4 || vk == VK_SPACE)) return false;
+        if (app.charReadActive) return false; // 文字は WM_CHAR で受ける（修飾つきは捨てる）
+        auto r = nem::win::translateKeyDown(vk, lParam, app.keyReadDispatcher.pending());
+        using K = nem::win::KeyTranslation::Kind;
+        if (r.kind == K::Key && !r.keyName.empty()) { FeedKeyRead(app, hwnd, r.keyName); return true; }
+        if (r.kind == K::PassToOS) return false;
+        return r.kind != K::Text; // Text は WM_CHAR に任せる。Ignore は食べる
+    }
     if (app.minibufferActive) {
         // ミニバッファの間の処理。文字・TAB・RET・BS は WM_CHAR へ。履歴（M-p/M-n）は中核のコマンドに渡し、
         // 中核が minibufferText／setMinibufferText／flash（統合点 5 の 4 口）で UI に戻す。
@@ -773,8 +874,15 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
     // 未配線: 統合点 10 — editor.showPreview（別窓の WebView2・0.25 s の追従・baseURL はバッファのディレクトリ）。
     //   未設定のままなら中核が preview-buffer を「未実装: preview-buffer（表示側が無い）」と答える（落とさない）。
-    // 未配線: 統合点 11 — describe-key の readKeySequence・register の readChar・load-file のファイル名 TAB 補完（履歴名 file）。
-    //   中核の口の名前を確かめていない（Editor.h に readKeySequence／readChar は無い）。
+    // 統合点 11: describe-key の readKeySequence（キーを 1 打ずつ読み、束縛か未定義に届いたら止まる）・レジスタの readChar（1 文字で即確定）。
+    //   いずれも問いをミニバッファに出し、打鍵の間は TSF で IME を閉じる。C-g で取り消し（echo "Quit"・done は呼ばない）。
+    app.editor.readKeySequence = [&app, hwnd](const std::wstring& prompt, std::function<void(const std::wstring&)> done) {
+        BeginKeyRead(app, hwnd, prompt, std::move(done), false);
+    };
+    app.editor.readChar = [&app, hwnd](const std::wstring& prompt, std::function<void(const std::wstring&)> done) {
+        BeginKeyRead(app, hwnd, prompt, std::move(done), true);
+    };
+    // 未配線: 統合点 11（残り）— load-file のファイル名 TAB 補完（履歴名 file）。
 
     // 統合点 4: 外部操作の口（remote-enabled が t か NEM_SOCKET があれば開く）。
     app.editor.startRemoteIfEnabled();
