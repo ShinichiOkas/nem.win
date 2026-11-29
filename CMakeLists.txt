@@ -19,6 +19,7 @@ add_library(NemCore STATIC
   src/NemCore/Command.cpp
   src/NemCore/Buffer.cpp
   src/NemCore/SurvivalCommands.cpp
+  src/NemCore/Coding.cpp
 )
 target_include_directories(NemCore PUBLIC src)
 
