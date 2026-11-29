@@ -1,0 +1,55 @@
+# nem.win の固有の決定（W-1〜W-23）
+
+番号は nem.mac の `docs/spec/platform.md` §4 を引き継ぐ。**状態**は「確定」か「仮」。
+
+- **確定**: 師匠が決めた、または実装・測定の結果で裏付けた。変えるときは師匠の判断を取る
+- **仮**: platform.md の推奨を仮に採用して実装を進める。実装・測定して確定する（2026-11-30 師匠「完全決定とせず実装、測定して確定してゆきましょう」）。確定したら状態を書き換え、根拠（測定値・実機の結果・日付）を添える
+
+| 番号 | 問い | 採る案 | 状態 | 根拠・測定の予定 |
+|---|---|---|---|---|
+| W-1 | 実装言語と UI の土台 | **C++20 ＋ Win32 ＋ DirectWrite/Direct2D。CMake ＋ MSVC（Visual Studio Build Tools だけ。IDE 不要）**。単一 exe・ランタイム配布なし | 確定 | 2026-11-30 師匠「基本的に賛成」。理由: 軽量・依存なし・QuickJS-ng（C）の埋め込みが素直・Win32 API（ConPTY・CredWrite・TSF・IFileOperation）を直接叩ける |
+| W-2 | 拡張言語・JS エンジン | **JavaScript。QuickJS-ng を同梱（唯一の外部依存）** | 確定 | 2026-11-30 師匠「JSで行きましょう」。JS 以外（Lua・Scheme・Janet・Wasm・PowerShell）は共通仕様の必須（同梱 JS を同じファイルで読む・js-api.md・台本 18）を壊すため見送り。Lua を採るなら nem.mac も同時に変える L サイズの判断になる |
+| W-3 | LLM の設定の置き場 | `~/.nem/llm.json`（レジストリは使わない。秘密は入れない） | 仮 | nem.mac が UserDefaults のままでも nem.win は llm.json で始める。持ち運びの実機で確かめる |
+| W-4 | 外部操作の口の通り道 | AF_UNIX `%USERPROFILE%\.nem\nem.sock` を既定、名前付きパイプは代わり | 仮 | 測る: Windows 10 1803+ の AF_UNIX の可用性、権限（0600 相当を ACL でどう作るか）、nem-mcp からの見つけ方。ダメなら名前付きパイプ `\\.\pipe\nem-<sid>` に切り替える |
+| W-5 | grep の既定 | `git grep -n` があればそれ、無ければ `findstr /s /n` | 仮 | 出力の書式 `file:line:text` を features.md に合わせる。`grep-command` の既定値は固有として spec-diff の allow に入れる |
+| W-6 | URL スキームの名前 | 両版とも `nemac:` を残す（`HKCU\Software\Classes\nemac`） | 仮 | 改名の益が無ければそのまま確定 |
+| W-7 | 端末内の AI（`M-x siri` 相当） | 当面作らない（未実装として登録） | 仮 | Windows AI の API（Phi Silica）が普通の PC に来たら作る |
+| W-8 | 端末の中の Ctrl+V | `C-v` として端末へ送る。貼り付けは Shift+Insert と `C-y` | 仮 | 実機で Claude Code を動かして確かめる |
+| W-9 | 同梱の JS の取り込み | nem.mac の `Resources/modes/` を git submodule で取り込む。手で写さない | 仮 | CI（selftest）で「同梱の JS が nem.mac の版と同じ」を確かめる。OS で違う中身は `nem.platform` の分岐として nem.mac 側に足す |
+| W-10 | パスの正規化と外へ出す表記 | 中も外も OS の表記（`\`・ドライブ文字は大文字）。台本の実行器だけが比べる前に `/` へ揃える。`~` は `~/`＋残りを OS の区切りで | 仮 | 台本 09・13 を通して決める |
+| W-11 | シェル・引用・出力の文字コード | 端末は `pwsh.exe`→`powershell.exe`→`%ComSpec%`。M-!・M-\|・compile・grep・`&` は `cmd.exe /d /s /c "…"`。引用は cmd の `"…"`（`"`→`\"`、`%`→`%%`）。出力は UTF-8→CP932 の判定、子には `chcp 65001` 相当 | 仮 | 同梱 project-types.js の `gradlew.bat build`・`cmake … && …` が動くかで確かめる |
+| W-12 | 誤りの行の正規表現を Windows パス・MSVC 形に広げるか | 両版で広げる。決めるまでは今の正規表現 | 仮 | nem.mac への提案と同時に |
+| W-13 | ICU と Unicode の版 | OS の ICU（`icu.dll`）を使い、版は揃えない。台本に版で変わる文字を入れない | 仮 | 書記素の境界・正規表現の文字クラスを台本 01・07 で確かめる |
+| W-14 | CP932 の変換表 | Windows の CP932（MultiByteToWideChar）に両版で揃える | 仮 | WAVE DASH 系・NEC/IBM 拡張を台本 16 に足して確かめる |
+| W-15 | OS に残すキー | Alt+F4・Alt+Space は OS に残す（`M-<f4>`・`M-SPC` はキー名にしない）。F10 はメニュー。char モードの貼り付けは Shift+Insert と `C-y` | 仮 | 実機で確かめる |
+| W-16 | 既知の「現状」の揃え方 | すべて Emacs に寄せて nem.mac を直す。直すまでは nem.mac の現状が仕様 | 仮 | nem.mac 側の進み次第 |
+| W-17 | 非同期のツールが書くバッファ | 呼んだ時点のバッファを目印で覚えてそこへ書く | 仮 | ai.md §5.4 に従う |
+| W-18 | 端末内 AI の提供元の名前 | 提供元 `local-os`（仮）を両版に足し、mac では `apple` の別名。コマンド名 `siri` は残す | 仮 | W-7 と一緒に |
+| W-19 | Dired の権限の欄と自然順 | 読み取り専用なら `r-xr-xr-x`、ほかは `rwxrwxrwx`。自然順は `StrCmpLogicalW` | 仮 | mac と食い違う名前は台本に入れない |
+| W-20 | 細かいもの | 入口で CRLF→LF・クリップボードは CRLF で書き LF で読む・`*Messages*` は作らない・mark ring は作らない・`setBufferText` は取り消しに残さない・BOM は読み飛ばす・AltGr で文字が出るなら文字入力・Insert は `<insert>` | 仮 | AI の 3 つ（anthropic の要求・nem-agent の終了コード・gemini のツールコール）は nem.mac で揃えてから |
+| W-21 | macros.json と JS コマンドの名前のぶつかり | JS が勝つ（後勝ち）。置き換えたら起動のまとめに「マクロ <名前> を JS のコマンドが置き換えました」 | 仮 | — |
+| W-22 | Ctrl+Shift+文字 | Shift を落として `C-a` として扱う（mac と同じ）。char モードの端末だけ `C-S-…` を残す | 仮 | keys.md §2 に従う |
+| W-23 | 状態の置き場と起動の口 | 状態は `%USERPROFILE%\.nem`。起動の口は `nem.exe` 自身が兼ね、起動中の nem へは外部操作の口（W-4）で `find-file` を送る（口が無ければ WM_COPYDATA） | 仮 | W-4 の結果に連動 |
+
+## 固有の部品の対応（platform.md §1 の Windows 側）
+
+| 部品 | nem.win |
+|---|---|
+| 描画 | DirectWrite ＋ Direct2D で自前。等幅の格子・全角は 2 桁 |
+| 外観 | `named` 色を Windows の明暗テーマと UISettings のアクセント色に割り当てる |
+| 既定のフォント | `font-family` が空なら `Cascadia Mono`、日本語の代替は `BIZ UDGothic`→`MS Gothic` |
+| キー | WM_KEYDOWN／WM_SYSKEYDOWN。Alt＝Meta。Win キーは OS に残す。⌘ に当たる修飾は置かず、メニューにアクセラレータは付けない |
+| IME | TSF。前置きキーの直後の 1 打は仮想キーを英字配列で読み IME に渡さない。英字だけのミニバッファの間は IME を閉じ、終わったら戻す |
+| クリップボード | Win32（CF_UNICODETEXT） |
+| ごみ箱 | IFileOperation（FOFX_RECYCLEONDELETE） |
+| 秘密 | 資格情報マネージャー（CredWrite／CredRead、CRED_TYPE_GENERIC）。対象名 `app.nem.win.llm/<提供元>` |
+| HTTP | WinHTTP（SDK は使わない） |
+| 端末（PTY） | ConPTY（CreatePseudoConsole） |
+| インストール | `install.bat`・`build.ps1`。exe の置き先は ① `-InstallDir` ② `AGENT_INSTALL_DIR` ③ `%USERPROFILE%\.local\bin` |
+| プラグイン | コアは Build Tools だけでビルド。パッケージ拡張（MSIX）が要るものはプラグイン。プラグインが無くてもコアは完全に動く |
+
+## 変更の記録
+
+| 日付 | 内容 |
+|---|---|
+| 2026-11-30 | 初版。W-1・W-2 を師匠の決定で確定、W-3〜W-23 を仮採用 |

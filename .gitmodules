@@ -1,0 +1,3 @@
+[submodule "external/nem.mac"]
+	path = external/nem.mac
+	url = https://github.com/ShinichiOkas/nem.mac.git
