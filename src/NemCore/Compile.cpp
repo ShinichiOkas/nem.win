@@ -270,6 +270,28 @@ CompilationState& CompileEngine::startInBuffer(const std::wstring& bufferName, c
     return ref;
 }
 
+CompilationState& CompileEngine::setStaticResult(const std::wstring& bufferName, const std::wstring& command,
+                                                 const std::wstring& directory, const std::vector<std::wstring>& lines, bool isGrep) {
+    if (CompilationState* old = stateOf(bufferName)) {
+        if (old->process && old->process->running()) { old->process->kill(); old->process->waitAndPump(nullptr, nullptr, 3000); }
+    }
+    auto st = std::make_unique<CompilationState>();
+    st->bufferName = bufferName;
+    st->directory = normalizeDir(directory);
+    st->command = command;
+    st->isGrep = isGrep;
+    st->currentError = 0;
+    st->startTick = static_cast<long long>(GetTickCount64());
+    const std::wstring mode = isGrep ? L"grep-mode" : L"compilation-mode";
+    if (host_.setBufferText) host_.setBufferText(bufferName, L"", mode);
+    for (const auto& l : lines) appendLine(*st, l);
+    if (host_.displayBufferOtherWindow) host_.displayBufferOtherWindow(bufferName);
+    lastBuffer_ = bufferName;
+    CompilationState& ref = *st;
+    states_[bufferName] = std::move(st);
+    return ref;
+}
+
 Value CompileEngine::compile(const std::wstring& commandIn, const std::wstring& directoryIn) {
     std::wstring cur = host_.currentDirectory ? host_.currentDirectory() : L".";
     auto dflt = defaultCompileCommand(cur);

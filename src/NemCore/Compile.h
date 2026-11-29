@@ -102,6 +102,9 @@ public:
     // name のバッファで command を裏で走らせ、見出しを書く。見出しの種類（compilation／grep）で文言を変える。
     CompilationState& startInBuffer(const std::wstring& bufferName, const std::wstring& command,
                                     const std::wstring& directory, bool isGrep);
+    // 走らせずに結果の行をそのまま置く（pattern を渡した grep。走っているものがあれば止める）。next-error の対象にする。
+    CompilationState& setStaticResult(const std::wstring& bufferName, const std::wstring& command,
+                                      const std::wstring& directory, const std::vector<std::wstring>& lines, bool isGrep);
     // 「最後に走らせた」バッファ名（next-error の対象）。
     void setLastBuffer(const std::wstring& bufferName) { lastBuffer_ = bufferName; }
     CompilationState* stateOf(const std::wstring& bufferName);
