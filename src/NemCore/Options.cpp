@@ -1,0 +1,325 @@
+// NemCore: 設定項目（options-modes.md §1）の実装。
+#include "NemCore/Options.h"
+
+#include <algorithm>
+#include <cwctype>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+namespace nem {
+
+namespace {
+
+std::wstring trim(const std::wstring& s) {
+    size_t b = 0, e = s.size();
+    while (b < e && std::iswspace(s[b])) ++b;
+    while (e > b && std::iswspace(s[e - 1])) --e;
+    return s.substr(b, e - b);
+}
+
+std::wstring lower(std::wstring s) {
+    for (auto& c : s) c = static_cast<wchar_t>(std::towlower(c));
+    return s;
+}
+
+bool isKnownType(const std::wstring& t) {
+    return t == L"integer" || t == L"string" || t == L"boolean" || t == L"array" || t == L"object" || t == L"any";
+}
+
+} // namespace
+
+// ------------------------------------------------------------
+// 宣言
+// ------------------------------------------------------------
+void OptionRegistry::define(OptionDecl d) {
+    if (!d.def.matchesType(d.type)) {
+        throw NemError(d.name + L": 既定値 " + d.def.jsonString() + L" は " + d.type + L" ではありません");
+    }
+    const std::wstring name = d.name;
+    decls_[name] = std::move(d);
+    // custom.json から取っておいた未登録の値を、宣言の時点で検める（§1.6）。
+    auto it = pendingCustom_.find(name);
+    if (it != pendingCustom_.end()) {
+        const OptionDecl& decl = decls_[name];
+        if (it->second.matchesType(decl.type)) {
+            global_[name] = it->second;
+        } else {
+            messages_.push_back(L"型の合わない設定の値を捨てました: " + name + L"（" + it->second.jsonString() + L" は " + decl.type + L" ではない）");
+        }
+        pendingCustom_.erase(it);
+    }
+}
+
+const OptionDecl* OptionRegistry::find(const std::wstring& name) const {
+    auto it = decls_.find(name);
+    return it == decls_.end() ? nullptr : &it->second;
+}
+
+std::vector<std::wstring> OptionRegistry::names() const {
+    std::vector<std::wstring> v;
+    for (const auto& [k, _] : decls_) v.push_back(k);
+    return v; // std::map なので辞書順
+}
+
+// ------------------------------------------------------------
+// 引く
+// ------------------------------------------------------------
+Value OptionRegistry::value(const std::wstring& name, BufferId buffer) const {
+    const OptionDecl* d = find(name);
+    if (!d) return Value::null();
+    if (d->scope == OptionScope::Buffer && buffer) {
+        auto bi = local_.find(buffer);
+        if (bi != local_.end()) {
+            auto vi = bi->second.find(name);
+            if (vi != bi->second.end()) return vi->second;
+        }
+    }
+    auto gi = global_.find(name);
+    if (gi != global_.end()) return gi->second;
+    return d->def;
+}
+
+bool OptionRegistry::hasLocal(const std::wstring& name, BufferId buffer) const {
+    if (!buffer) return false;
+    auto bi = local_.find(buffer);
+    return bi != local_.end() && bi->second.count(name) > 0;
+}
+
+std::optional<Value> OptionRegistry::globalValue(const std::wstring& name) const {
+    auto gi = global_.find(name);
+    if (gi == global_.end()) return std::nullopt;
+    return gi->second;
+}
+
+// ------------------------------------------------------------
+// 設定
+// ------------------------------------------------------------
+void OptionRegistry::setOption(const std::wstring& name, const Value& v, bool local, BufferId buffer) {
+    const OptionDecl* d = find(name);
+    if (!d) throw NemError(L"設定項目がありません: " + name);
+    if (!v.matchesType(d->type)) throw NemError(name + L" は " + d->type + L" です（" + v.jsonString() + L"）");
+    if (local) {
+        if (d->scope != OptionScope::Buffer) throw NemError(name + L" はバッファごとに設定できません");
+        if (buffer) local_[buffer][name] = v;
+    } else {
+        global_[name] = v; // バッファごとの値は消さない
+    }
+    if (onChanged) onChanged(name);
+}
+
+Value OptionRegistry::getOption(const std::wstring& name, BufferId buffer) const {
+    if (!find(name)) throw NemError(L"設定項目がありません: " + name);
+    return value(name, buffer);
+}
+
+void OptionRegistry::clearBufferValues(BufferId buffer) { local_.erase(buffer); }
+
+void OptionRegistry::clearLocal(const std::wstring& name, BufferId buffer) {
+    auto bi = local_.find(buffer);
+    if (bi == local_.end()) return;
+    bi->second.erase(name);
+    if (bi->second.empty()) local_.erase(bi);
+}
+
+void OptionRegistry::resetGlobal(const std::wstring& name) {
+    if (global_.erase(name) && onChanged) onChanged(name);
+}
+
+// ------------------------------------------------------------
+// 対話の入力の読み方（§1.4）
+// ------------------------------------------------------------
+Value OptionRegistry::parseInput(const OptionDecl& d, const std::wstring& input) const {
+    if (d.type == L"integer") {
+        std::wstring t = trim(input);
+        try {
+            size_t used = 0;
+            long long v = std::stoll(t, &used, 10);
+            if (!t.empty() && used == t.size()) return Value::integer(v);
+        } catch (...) {}
+        throw NemError(d.name + L" は整数です: " + input);
+    }
+    if (d.type == L"boolean") {
+        std::wstring t = lower(trim(input));
+        if (t == L"t" || t == L"true" || t == L"yes" || t == L"on" || t == L"1") return Value::boolean(true);
+        if (t == L"nil" || t == L"false" || t == L"no" || t == L"off" || t == L"0") return Value::boolean(false);
+        throw NemError(d.name + L" は真偽値です（t / nil）: " + input);
+    }
+    if (d.type == L"string") return Value::string(input);
+    // array・object・any: 空白を除いて JSON として読む
+    try {
+        return Value::parseJson(trim(input));
+    } catch (const NemError&) {
+        throw NemError(d.name + L" は JSON で書きます: " + input);
+    }
+}
+
+// ------------------------------------------------------------
+// コマンドの中身
+// ------------------------------------------------------------
+Value OptionRegistry::listOptions(BufferId buffer) const {
+    Value arr = Value::array();
+    for (const auto& [name, d] : decls_) {
+        Value o = Value::obj();
+        o.set(L"name", Value::string(name));
+        o.set(L"type", Value::string(d.type));
+        o.set(L"value", value(name, buffer));
+        o.set(L"default", d.def);
+        o.set(L"doc", Value::string(d.doc));
+        o.set(L"scope", Value::string(OptionDecl::scopeName(d.scope)));
+        o.set(L"group", Value::string(d.group));
+        o.set(L"local", Value::boolean(hasLocal(name, buffer)));
+        arr.list.push_back(std::move(o));
+    }
+    return arr;
+}
+
+std::wstring OptionRegistry::describeOption(const std::wstring& name, BufferId buffer) const {
+    const OptionDecl* d = find(name);
+    if (!d) throw NemError(L"設定項目がありません: " + name);
+    // 名前（型・範囲・群）／値（このバッファだけの値ならその旨）／既定値／説明／変え方
+    std::wstring out;
+    out += name + L" (" + d->type + L"・" + OptionDecl::scopeName(d->scope) + L"・" + d->group + L")\n";
+    out += L"値: " + value(name, buffer).description();
+    if (hasLocal(name, buffer)) out += L"（このバッファだけの値）";
+    out += L"\n";
+    out += L"既定値: " + d->def.description() + L"\n";
+    out += L"\n" + d->doc + L"\n\n";
+    out += L"変え方: M-x set-option RET " + name + L" RET <値> RET（C-u を付けるとこのバッファだけ）。M-x customize-option RET " + name + L" RET でも変えられる。\n";
+    return out;
+}
+
+// ------------------------------------------------------------
+// custom.json（§1.6）
+// ------------------------------------------------------------
+std::wstring OptionRegistry::customJsonText() const {
+    Value root = Value::obj();
+    // 既定値と違う全体の値
+    for (const auto& [name, v] : global_) {
+        auto di = decls_.find(name);
+        if (di != decls_.end() && v == di->second.def) continue;
+        root.set(name, v);
+    }
+    // まだ登録されていない項目の値も残す
+    for (const auto& [name, v] : pendingCustom_) root.set(name, v);
+    // 顔
+    if (facesForSave) {
+        Value faces = facesForSave();
+        if (faces.isObject() && !faces.object.empty()) root.set(L"@faces", std::move(faces));
+    }
+    return root.jsonString();
+}
+
+std::vector<std::wstring> OptionRegistry::loadCustomJsonText(const std::wstring& text) {
+    std::vector<std::wstring> out;
+    Value root;
+    try {
+        root = Value::parseJson(text);
+    } catch (const NemError&) {
+        return out; // JSON でなければ何もしない
+    }
+    if (!root.isObject()) return out;
+    std::vector<std::wstring> skipped;
+    for (const auto& [k, v] : root.object) {
+        if (!k.empty() && k.front() == L'@') continue; // @faces は顔の仕組みが読む
+        auto di = decls_.find(k);
+        if (di == decls_.end()) {
+            pendingCustom_[k] = v; // 後で宣言された時点で型を検める
+            continue;
+        }
+        if (!v.matchesType(di->second.type)) { skipped.push_back(k); continue; }
+        global_[k] = v;
+    }
+    if (!skipped.empty()) {
+        std::wstring m = L"custom.json: 型の合わない値を飛ばしました: ";
+        for (size_t i = 0; i < skipped.size(); ++i) { if (i) m += L", "; m += skipped[i]; }
+        out.push_back(m);
+    }
+    for (const auto& m : out) messages_.push_back(m);
+    return out;
+}
+
+std::vector<std::wstring> OptionRegistry::loadCustomJsonFile() {
+    if (!customFilePath) return {};
+    std::ifstream in(std::filesystem::path(*customFilePath), std::ios::binary);
+    if (!in) return {}; // ファイルが無ければ何もしない
+    std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (bytes.size() >= 3 && static_cast<unsigned char>(bytes[0]) == 0xEF && static_cast<unsigned char>(bytes[1]) == 0xBB &&
+        static_cast<unsigned char>(bytes[2]) == 0xBF) bytes.erase(0, 3); // BOM は読み飛ばす（W-20）
+    return loadCustomJsonText(utf8ToWide(bytes));
+}
+
+std::wstring OptionRegistry::saveOptions() const {
+    if (!customFilePath) throw NemError(L"custom ファイルの場所が決まっていません");
+    std::filesystem::path p(*customFilePath);
+    std::error_code ec;
+    if (p.has_parent_path()) std::filesystem::create_directories(p.parent_path(), ec);
+    std::ofstream outFile(p, std::ios::binary | std::ios::trunc);
+    if (!outFile) throw NemError(L"custom.json を書けません: " + *customFilePath);
+    const std::string bytes = wideToUtf8(customJsonText());
+    outFile.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    return *customFilePath;
+}
+
+// ------------------------------------------------------------
+// コマンド登録
+// ------------------------------------------------------------
+void OptionRegistry::registerCommands(CommandRegistry& reg, std::function<BufferId()> currentBuffer) {
+    auto cur = [currentBuffer]() -> BufferId { return currentBuffer ? currentBuffer() : nullptr; };
+
+    reg.define(L"set-option", L"設定項目に値を入れる（local: t でいまのバッファだけ）",
+               {Param::requiredString(L"name", L"設定項目の名前"),
+                Param{L"value", L"any", L"値（項目の型に合うもの）", std::nullopt},
+                Param::optional(L"local", L"boolean", L"いまのバッファだけに設定する（scope: buffer の項目だけ）", Value::boolean(false))},
+               L"null", true,
+               [this, cur](const CallContext& c) -> Value {
+                   const Value* v = c.arg(L"value");
+                   setOption(c.string(L"name"), v ? *v : Value::null(), c.boolean(L"local"), cur());
+                   return Value::null();
+               });
+    reg.define(L"get-option", L"設定項目の値を返す（いまのバッファでの値）",
+               {Param::requiredString(L"name", L"設定項目の名前")}, L"any", false,
+               [this, cur](const CallContext& c) -> Value { return getOption(c.string(L"name"), cur()); });
+    reg.setRemote(L"get-option", L"read");
+    reg.define(L"list-options", L"設定項目の一覧を返す", {}, L"array", false,
+               [this, cur](const CallContext&) -> Value { return listOptions(cur()); });
+    reg.setRemote(L"list-options", L"read");
+    reg.define(L"describe-option", L"設定項目の説明を *Help* に出す（<f1> o・<f1> v）",
+               {Param::requiredString(L"name", L"設定項目の名前")}, L"string", false,
+               [this, cur](const CallContext& c) -> Value { return Value::string(describeOption(c.string(L"name"), cur())); });
+    reg.define(L"save-options", L"既定値と違う設定と顔を custom.json に書く", {}, L"string", false,
+               [this](const CallContext&) -> Value { return Value::string(saveOptions()); });
+}
+
+// ------------------------------------------------------------
+// 宣言の一覧（registry.json の options）
+// ------------------------------------------------------------
+void registerCoreOptions(OptionRegistry& o) {
+    using S = OptionScope;
+    o.define({L"ai-max-steps", L"integer", Value::integer(40), L"M-x ai が LLM と往復する回数の上限", S::Global, L"ai"});
+    o.define({L"ai-preset", L"string", Value::string(L"default"),
+              L"M-x ai の組（指示とツール。nem.defineAIPreset で定義。同梱は Resources/modes/ai-presets.js）", S::Global, L"ai"});
+    o.define({L"delete-by-moving-to-trash", L"boolean", Value::boolean(true),
+              L"Dired の x で消すとき、ゴミ箱へ移す（nil ならすぐ消す）", S::Global, L"dired"});
+    o.define({L"fill-column", L"integer", Value::integer(70), L"M-q で詰め直す幅（桁数）", S::Buffer, L"editing"});
+    o.define({L"font-family", L"string", Value::string(L""),
+              L"フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）", S::Global, L"display"});
+    o.define({L"font-size", L"integer", Value::integer(13), L"文字の大きさ（ポイント）", S::Global, L"display"});
+    o.define({L"grep-command", L"string", Value::string(L"grep -rnHI --exclude-dir=.git -e"),
+              L"M-x grep が走らせるコマンド（後ろに探す語と場所が付く。ripgrep なら rg -n --no-heading --color=never -e）", S::Global, L"grep"});
+    o.define({L"indent-tabs-mode", L"boolean", Value::boolean(false), L"字下げにタブ文字を使う（nil なら空白だけ）", S::Buffer, L"editing"});
+    o.define({L"remote-allow-write", L"boolean", Value::boolean(false),
+              L"外（nem-mcp・Claude Code など）から、バッファを書き換えるコマンドも呼べるようにする（nil なら読むだけ）", S::Global, L"remote"});
+    o.define({L"remote-enabled", L"boolean", Value::boolean(true),
+              L"起動時に ~/.nem/nem.sock を開いて外からのコマンドを受ける（変えたら nem を起動し直す）", S::Global, L"remote"});
+    o.define({L"savehist-mode", L"boolean", Value::boolean(true),
+              L"ミニバッファの履歴（M-x・ファイル名・grep・AI の依頼など）を ~/.nem/history.json に残し、次に起動したときも M-p で使えるようにする", S::Global, L"editing"});
+    o.define({L"shell-command-timeout", L"integer", Value::integer(30), L"M-! と M-| がコマンドの終わりを待つ秒数（過ぎたら止める）", S::Global, L"shell"});
+    o.define({L"tab-width", L"integer", Value::integer(8), L"タブ文字の幅（桁数）", S::Buffer, L"editing"});
+}
+
+void registerBundledModeOptions(OptionRegistry& o) {
+    o.define({L"c-basic-offset", L"integer", Value::integer(4), L"C 系のモードの字下げの幅（桁数）", OptionScope::Buffer, L"c"});
+}
+
+} // namespace nem
