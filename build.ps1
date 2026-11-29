@@ -25,12 +25,14 @@ if ([string]::IsNullOrEmpty($InstallDir)) {
 
 $buildDir = Join-Path $PSScriptRoot "build"
 
-# WebView2 SDK（W-2）。install.bat の [3/5] が external/webview2-sdk に取る。無ければ失敗（ここでは取らない: 取るのは install.bat の責務）
+# WebView2 SDK（W-2）。install.bat の [3/5] が external/webview2-sdk に取る（ここでは取らない: 取るのは install.bat の責務）。
+# 無ければ WARN して続ける: CMake 側（NEM_HAVE_WEBVIEW2）が NemScript と nem を作らず、NemCore・nem-spec・nem-selftest・nem-mcp だけ作る。
 $wv2 = Join-Path $PSScriptRoot "external\webview2-sdk"
+$haveWv2 = $true
 if (-not (Test-Path -LiteralPath (Join-Path $wv2 "build\native\include\WebView2.h")) -or
     -not (Test-Path -LiteralPath (Join-Path $wv2 "build\native\x64\WebView2LoaderStatic.lib"))) {
-    Write-Host "[build] FAIL: WebView2 SDK not found under $wv2 (run install.bat)"
-    exit 1
+    Write-Host "[build] WARN: WebView2 SDK not found under $wv2 (run install.bat [3/5]). NemScript and nem.exe will not be built; selftest runs without ScriptTests"
+    $haveWv2 = $false
 }
 
 Step "configure (CMake, $Config, x64) -> $buildDir"
@@ -57,7 +59,7 @@ function Find-Exe([string]$name) {
 
 $nem = Find-Exe "nem.exe"
 $selftest = Find-Exe "nem-selftest.exe"
-if (-not $nem) { Write-Host "[build] FAIL: nem.exe not found under $buildDir"; exit 1 }
+if ($haveWv2 -and -not $nem) { Write-Host "[build] FAIL: nem.exe not found under $buildDir"; exit 1 }
 if (-not $selftest) { Write-Host "[build] FAIL: nem-selftest.exe not found under $buildDir"; exit 1 }
 
 Step "selftest: $selftest"
@@ -69,6 +71,7 @@ if ($NoInstall) { Step "skip install (-NoInstall)"; exit 0 }
 Step "install nem.exe -> $InstallDir"
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 $dest = Join-Path $InstallDir "nem.exe"
+if ($nem) {
 try {
     Copy-Item -LiteralPath $nem -Destination $dest -Force
 } catch {
@@ -77,5 +80,9 @@ try {
     exit 1
 }
 Step "OK: $dest"
+} else {
+    # WebView2 SDK が無いビルドでは nem.exe は作られない（CMake の NEM_HAVE_WEBVIEW2）。コピーしない
+    Write-Host "[build] WARN: nem.exe not built (WebView2 SDK missing); skipped install of $dest"
+}
 $mcp = Find-Exe "nem-mcp.exe"; if ($mcp) { Copy-Item -LiteralPath $mcp -Destination (Join-Path $InstallDir "nem-mcp.exe") -Force; Step "OK: $(Join-Path $InstallDir 'nem-mcp.exe')" } else { Write-Host "[build] WARN: nem-mcp.exe not found under $buildDir (not installed)" }
 exit 0
