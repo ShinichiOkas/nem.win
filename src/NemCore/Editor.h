@@ -68,6 +68,10 @@ public:
     void echo(const std::wstring& message);
     const std::wstring& currentMessage() const { return currentMessage_; }
 
+    // ---- ミニバッファで尋ねる口（§6.1。goto-char・goto-line の collect が使う。Win32 側が差し込む） ----
+    //   無ければ（台本・外の口）、前置引数の無い対話の呼び出しは「引数 … が要ります（対話では集められません）」。
+    std::function<void(const std::wstring& prompt, std::function<void(long long)> done)> askNumber;
+
     // ---- 登録簿（AD-1）。ExecuteHooks を差し込み済み ----
     CommandRegistry registry;
 

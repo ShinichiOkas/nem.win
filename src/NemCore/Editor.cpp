@@ -30,6 +30,9 @@ Editor::Editor() {
     current_ = scratch.get();
     buffers_.push_back(std::move(scratch));
     installHooks();
+    // 登録簿: まず Survival Card の全部を未実装で載せ、台本 01〜06 のコマンドを本実装で置き換える（同じ名前は後が勝つ）。
+    registerSurvivalCommands(registry);
+    registerBuiltins(*this);
 }
 
 void Editor::installHooks() {
