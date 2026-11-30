@@ -197,7 +197,7 @@
 | T083 | `<f1>` a（apropos） | 済 | 役D: 中核の検査で確認。正規表現を std::wregex から OS の ICU に替え、書式を nem.mac に揃えた。窓は確認中 |
 | T084 | `<f1>` m（describe-mode） | 済 | 役D: 中核の検査で確認。直した: 文字列を返すだけで *Help* に出なかった。窓は確認中 |
 | T085 | `<f1>` b（describe-bindings） | 済 | 役D: 中核の検査で確認。直した: *Help* に出なかった。並びはマイナー → メジャー（子→親）→ 全体。窓は確認中 |
-| T086 | `<f1>` t（nem の基本の操作の一覧） | 済 | 役D: help-with-tutorial を実装し中核の検査で確認（*nem Survival Card*・いまの窓・読み取り専用・キーは実際の割り当てから・Option は Alt、macOS だけの siri と ⌘, は載せない）。窓は確認中 |
+| T086 | `<f1>` t（nem の基本の操作の一覧） | 済 | 役D: 窓で確認（撮影: <f1> t でいまの窓に *nem Survival Card*）。help-with-tutorial を実装（読み取り専用・キーは実際の割り当てから・Option は Alt、macOS だけの siri と ⌘, は載せない。割り当ての変更に追従するのは中核の検査）。cd コマンドが未登録のため、カードの「カレントディレクトリを変える」は（なし） |
 
 ## 対象外（保留・除外）
 
