@@ -1,0 +1,49 @@
+# 段 1 の試作の結果（2026-11-30）
+
+試作は `proto/`（ブランチ rewrite）。今の src を土台にしない 1 本の exe（C++20・MSVC・x64・CMake、外部の依存なし、WebView2 SDK 1.0.4370.26）。作り: UI スレッド（表示しない窓・WebView2・内側のメッセージの輪なし）、中核のスレッド（事象の列を 1 つずつ処理するアクター。JS の答えは `WaitForSingleObject` で待つ）、JS → 中核は `hostObjects.sync` の 1 つの口、入れ子は答え `C<関数>\x1f<引数>` の折り返し、入口の終わりは MessageChannel の 1 手（マイクロタスクを流し切った後）。試験の手順は JS（`proto/t-*.js`）が積み、中核が流す。窓の応答は、別スレッドが 1 ms ごとに自分の窓へ PostMessage した札の遅れの最大で測った。
+
+比べる基準（JavaScriptCore の側）: nem.mac は素の `JSContext()`（`external/nem.mac/Sources/NemScript/Scripting.swift:52`）で、ファイルは `evaluateScript`（:65・:92）＝ classic script、`console` は :448 で置き換える。素の大域には `window`・`document`・`location`・`top`・`chrome` が無い。B8 の期待値は「素の大域での ECMAScript の意味」（JavaScriptCore はこの PC で測れない）。
+
+## 賭けごとの結果
+
+| # | 判定 | 数値・事実 | 未確認 |
+|---|---|---|---|
+| B1 | 合格（頁） | 1 万回の nem.* の入口: 打鍵 50 個は入口の後に key0〜key49 の順、タイマーは入口の後で走り描き直し、マイクロタスクは入口の中。窓の遅れの最大 1.75 ms、UI がホスト呼び出しで待った最大 0.146 ms。worker からの非同期の nem.* も固まらずに処理 | — |
+| B1 の事実 | — | 中核の処理が 100 ms の nem.* を 1 回呼ぶと、UI も 101 ms 止まる（UI が Invoke の中で答えを待つ作り）。中核の処理の本体が 1 コマを超える nem.* は窓を止める | — |
+| B2 | 一部合格 | 入口（中核 → UI → V8 → UI → 中核）n=1000: p50 0.341・p95 0.551・p99 0.776 ms。同期の呼び出し n=3000: p50 0.100・p95 0.200 ms（頁の performance.now の分解能は 0.1 ms） | cIndent 1 回、markdown の見出し探し 1 万行 |
+| B3 | 一部合格 | 無改変の c-family.js を ExecuteScript で読み、`int main()` の行末で c-insert-block: 固まらない。nem.* の順は insert { → newline → indent(1)〈getOption・lineText…〉→ newline → indent(2) → insert } → indent(2)（electric）→ indent-for-tab-command → indent(2) → previous-line → indent-for-tab-command → indent(1)。窓の遅れの最大 1.27 ms。本文 `"int main(){\n    \n}"`・point 16 | 本文と順の nem.mac との照合（仮の Editor の newline・字下げは仮。mac の記録なし）、findFile とフック、c-mode のまま load-file し直し、preview の highlight、入れ子の途中の B1 の ①〜③ |
+| B4 | 合格（入れ子でない） | タイマーの async 関数: `timer-begin → await-done → timer-end → redraw`。戻る時点で失敗: `JS error（async）: Error: boom` | 入れ子の中の async、hanoi そのもの |
+| B5 | 合格（確かめた範囲） | `let __lx = 1` の後の script で `__lx + 1` = 2、2 度目の `const` は `SyntaxError: Identifier '__cc' has already been declared`、3 行目の throw は line 3、nem.* の誤りは `Error: forward-char: 引数 count の 1.5（数は整数だけ）` | NaN・Infinity の変換、台本 18 の全段、load-file の `JS error（N 行目）` の文言 |
+| B6 | 不合格（この測り方で） | 窓 18〜25 ms、D3D11＋flip model＋DirectComposition＋D2D の装置の作成 239〜256 ms、最初の 1 コマ 270〜289 ms（条件 ≤ 100 ms）。WebView2 の環境 6 ms、頁と包みの準備 346〜412 ms | 装置の作成を別スレッドで並べる形、打鍵の受け付けの時刻（試作は中核を装置の後に起こした） |
+| B7 | 未確認 | B8 が外れたので止めた。proto-ime.exe は作っていない | (a)(b) とも |
+| B8 | **不合格（頁の realm）** | 下 | — |
+
+## B8: 頁の大域の名前（止めた理由）
+
+確かめ方: 起動の包み（`proto/bootstrap.js`、文書の作成時に最初に走る）が大域の名前を記録して、ECMAScript の組み込み以外を `delete` で消す。その後、名前ごとに 3 つの形を別々の classic script（ExecuteScript）で評価した: F1 `var N; N === undefined`、F2 `var N = 1; N === 1`、F3 `function N(){}; typeof N === "function"`。
+
+- 頁の大域の自分の名前 991 個、鎖（Window.prototype 3・WindowProperties 0・EventTarget.prototype 5）。候補 932 個のうち **927 個は消せて 3 つの形とも素の大域と同じ**。
+- **違う動きが 5 個残る**（js-api §1.1 の 1 つの realm・classic script、§1.2 の大域、§6 のトップレベルの var・function の書き方に当たる）:
+
+| 名前 | F1 `var N;` | F2 `var N = 1` | F3 `function N(){}` | 消せない理由 |
+|---|---|---|---|---|
+| `window`・`document`・`top` | false | false（代入が効かない） | SyntaxError（already been declared） | Web IDL の LegacyUnforgeable（構成不可） |
+| `location` | false | DOMException（URL への代入。頁を移ろうとする） | SyntaxError | 同上 |
+| `chrome` | false | true | true（ただし nem.* が壊れる） | hostObjects の代理が大域の `chrome` を後から引く。消すと nem.* が `ReferenceError: chrome is not defined`（実測） |
+
+### W-2（WebView2 の V8）の中の別の場の実測
+
+| 案 | 名前の衝突 | classic script（§1.1） | 同期のホスト呼び出し | 判定 |
+|---|---|---|---|---|
+| ShadowRealm | （`--js-flags=--harmony-shadow-realm` を付けた時だけ在る） | **満たさない**: evaluate ごとにトップレベルの let が見えない（`__a is not defined`） | 包んだ関数で同期に呼べる | 不可 |
+| 専用の worker（同じ WebView2 の中） | **0**（自分の名前 258 個は全部消せる。候補 227 個で 3 つの形とも同じ） | 満たす（`importScripts(blob)` で let が後から見える・2 度目の const は SyntaxError） | worker に `chrome.webview` は無い。① 同期の XHR → WebResourceRequested（`http://nem.invalid/`）: p50 1.3・p95 1.7 ms ② SharedArrayBuffer＋Atomics.wait、頁が hostObjects.sync で取り次ぐ（頁は `https://nem.invalid/` を WebResourceRequested が COOP/COEP つきで返し cross-origin isolated）: **p50 0.180・p95 0.265 ms** | 名前と classic script は満たす。同期の p95 は頁の 0.200 ms より遅く B2 の ≤ 0.2 ms を超える。B1〜B5 をこの場で通したかは**未確認** |
+
+worker の案は JsHost の作り（JS は worker、頁は取り次ぎだけ）と W-2 の使い方を変えるので、試作では採らず、ここで止めた。決めるのは利用者。
+
+## 安全
+
+窓は表示しない（`WS_EX_NOACTIVATE`・ShowWindow を呼ばない）。実入力の注入なし（打鍵は自分の窓への PostMessage）。WebView2 のユーザーデータは `%TEMP%\nem-proto-udf-<pid>`。外への通信なし（頁は NavigateToString か WebResourceRequested が返す `.invalid`）。スクリプトのダイアログを切り、Job（KILL_ON_JOB_CLOSE）と見張りの時限で子を必ず終わらせた。走らせた後に `nem-proto-udf` の msedgewebview2 は 0 本。
+
+## 走らせ方
+
+`proto/build/proto.exe proto/t-b8.js`（B8・worker・ShadowRealm は `--args "--js-flags=--harmony-shadow-realm"`）、`proto/t-b1.js`（B1〜B6・worker の XHR）、`proto/t-sab.js --https`（worker の SharedArrayBuffer）。ビルドは VsDevCmd（x64）の下で `cmake -S proto -B proto/build -G Ninja -DCMAKE_BUILD_TYPE=Release` と `cmake --build proto/build --parallel 8`。
