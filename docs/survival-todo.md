@@ -153,7 +153,7 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T062 | M-x shell（= M-x terminal。ConPTY） | 済 | 窓で確認（撮影）: M-x shell → *shell*（Term:char）で PowerShell 7.6 が起動し、echo の出力が出る。terminal の command は既定のシェルに渡すよう直した（64fd891。組んだコマンド行は中核の検査で確認・窓では command 付きは未撮影）。C-c C-j・C-c C-k の切り替えは窓では未確認 |
+| T062 | M-x shell（= M-x terminal。ConPTY） | 済 | 窓で確認（撮影）: M-x shell → *shell*（Term:char）で PowerShell 7.6 が起動し、echo の出力が出る。terminal の command は既定のシェルに渡すよう直した（64fd891。組んだコマンド行は中核の検査で確認・窓では command 付きは未撮影）。役A: 窓で確認（C-c C-j でモードラインが Term:copy、C-c C-k で Term:char に戻り打った echo が通る。80 行の出力で末尾が見え続け、上下に分けても大きさが追従する） |
 | T063 | M-!（shell-command） | 済 | 窓で確認（撮影）: M-! → 「Shell command: 」→ echo の 1 行がエコーに出る。末尾 & は *Async Shell Command* の端末で走り出力が出る。直した不具合: 引数を尋ねない（3f24dfd）・時間切れが孫プロセスに効かない（3f24dfd）・& が「端末が未接続」になる（64fd891）。*Shell Command Output* の窓は T064 で確認。C-u M-! は T066 |
 | T064 | M-\|（shell-command-on-region） | 済 | 窓で確認（撮影）: C-x h M-\| sort → *Shell Command Output* が別の窓に出て並び替わった 3 行、元の領域はそのまま。引数を尋ねない不具合を直した（3f24dfd）。注意: Windows の sort.exe は短い LF だけの入力で ?? を返す（OS の道具の癖。nem を通さず cmd で流しても同じ） |
 | T065 | C-u M-\|（結果で領域を置換） | 済 | 窓で確認（撮影）: C-x h C-u M-\| sort → 領域が並び替えた出力に置き換わる。引数を尋ねない不具合を直した（3f24dfd）。マークとポイントの位置は中核の検査で確認 |
