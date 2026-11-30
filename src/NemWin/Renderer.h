@@ -140,6 +140,12 @@ std::vector<WindowRect> layoutWindows(const LayoutNode& root, int cols, int rows
 
 // ---- 描画の本体 ----
 
+// 窓の中の格子の大きさ（桁・行。行は最後のミニバッファの 1 行を含む）。
+struct GridSize {
+    int cols = 1;
+    int rows = 2;
+};
+
 constexpr UINT_PTR kRedrawTimerId = 0x4E45; // 'NE'
 constexpr UINT kRedrawIntervalMs = 16;
 
@@ -162,6 +168,8 @@ public:
     void onRedrawTimer(HWND hwnd);                // WM_TIMER(kRedrawTimerId)
 
     const Grid& grid() const { return grid_; }
+    // クライアント領域に入る格子の大きさ（paint と、描画の前に各窓の行数・桁数を決める側が同じ式を使う）。
+    GridSize gridSize(HWND hwnd) const;
     float fontSize() const { return fontSize_; }
 
     // カーソル（選んでいる窓のポイント）の画素の矩形。TSF の GetTextExt・候補窓の位置に使う。paint の後に有効。

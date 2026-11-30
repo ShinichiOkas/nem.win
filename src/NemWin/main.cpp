@@ -138,6 +138,8 @@ struct App {
 
 App* g_app = nullptr;
 
+void PostToMain(HWND hwnd, std::function<void()> fn); // 定義は WndProc の後
+
 // 統合点 3: 中核の Layout（木）を Renderer の LayoutNode に写す。葉は order（frame.windows() の順）の添字。
 nem::win::LayoutNode ToLayoutNode(const nem::Layout& l, const std::vector<nem::Window*>& order) {
     if (l.kind == nem::Layout::Kind::Leaf) {
@@ -292,8 +294,10 @@ nem::win::FrameModel BuildFrameModel(App& app) {
     for (nem::Window* w : order) {
         nem::win::WindowView v;
         v.buffer = &w->buffer();
-        v.point = static_cast<size_t>(w->point());
-        v.topLine = static_cast<size_t>(w->startLine());
+        // 描画（Renderer）が受けるのは UTF-16 のオフセットと「読み飛ばす行の数」（0 始まり）。中核は書記素の位置と 1 始まりの行番号。
+        v.point = w->buffer().utf16Offset(w->point());
+        const long long topLine = std::max<long long>(0, w->startLine() - 1);
+        v.topLine = static_cast<size_t>(topLine);
         v.selected = (w == selected);
         // リージョン（ポイントとマークの間）。マークが有効（markActive）なバッファだけ。位置は書記素 → UTF-16 のオフセットに直す。
         if (w->buffer().markActive) {
@@ -314,9 +318,9 @@ nem::win::FrameModel BuildFrameModel(App& app) {
         //   空のままなら Renderer が既定の見た目で描く。
         // 統合点 7: 端末のバッファは TerminalBuffer::styleAt（スタイル番号）→ TerminalSession::styleOf（TermStyle）→ Face で StyleRun を作る。
         if (term.empty()) {
-            v.lineStyles = BuildLineStyles(app, w->buffer(), w->startLine());
+            v.lineStyles = BuildLineStyles(app, w->buffer(), topLine);
         } else if (nem::TerminalBuffer* tb = app.editor.terminalHost().find(&w->buffer())) {
-            v.lineStyles = BuildTerminalLineStyles(app, *tb, w->buffer(), w->startLine());
+            v.lineStyles = BuildTerminalLineStyles(app, *tb, w->buffer(), topLine);
         }
         m.windows.push_back(std::move(v));
     }
@@ -342,7 +346,35 @@ nem::win::FrameModel BuildFrameModel(App& app) {
     return m;
 }
 
+// 描画の前: 各窓に見える行数・桁数（格子から。モードラインの 1 行を除く）を入れ、ポイントが見えるように先頭行を合わせる
+//   （nem.mac の FrameView.drawWindow と同じ順。C-l の recenterRequested もここで効く）。
+//   窓の大きさが替わったら、端末の大きさを追従させる pumpAll を描画の外（次のメッセージ）で回す。
+void SyncWindowGeometry(App& app, HWND hwnd) {
+    RECT client{};
+    if (IsIconic(hwnd) || !GetClientRect(hwnd, &client) || client.right <= client.left || client.bottom <= client.top) return; // 最小化中は触らない
+    const auto size = app.renderer.gridSize(hwnd);
+    nem::Frame& frame = app.editor.frames().current();
+    const std::vector<nem::Window*> order = frame.windows();
+    bool sizeChanged = false;
+    for (const auto& r : nem::win::layoutWindows(ToLayoutNode(frame.layout(), order), size.cols, size.rows - 1)) {
+        if (r.windowIndex < 0 || static_cast<size_t>(r.windowIndex) >= order.size()) continue;
+        nem::Window& w = *order[static_cast<size_t>(r.windowIndex)];
+        const long long lines = std::max(1, r.rows - 1);
+        const long long columns = std::max(1, r.cols);
+        if (w.visibleLines != lines || w.visibleColumns != columns) sizeChanged = true;
+        w.visibleLines = lines;
+        w.visibleColumns = columns;
+        w.ensurePointVisible();
+    }
+    if (sizeChanged) {
+        PostToMain(hwnd, []() {
+            if (g_app && g_app->editor.terminalHost().pumpAll()) InvalidateRect(g_app->hwnd, nullptr, FALSE);
+        });
+    }
+}
+
 void Paint(App& app, HWND hwnd) {
+    SyncWindowGeometry(app, hwnd);
     nem::win::FrameModel model = BuildFrameModel(app);
     app.renderer.paint(hwnd, model);
 }
@@ -1197,8 +1229,11 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
     // 統合点 9: ファイルの関連付け・nemac: の登録（HKCU・W-24。最初の nem のときだけ＝ここは isFirst の後なので常に最初）。
     // 既に同じ値なら書かない。失敗しても起動は続ける（結果は起動のまとめの echo に）。
+    // 環境変数 NEM_NO_SHELL_REGISTER が立っていたら、シェルへの書き込み（関連付け・nemac:・ジャンプリスト・最近使ったファイル）をしない
+    //   （撮影・確かめで build の nem.exe を起こすとき、利用者の関連付けを build の exe に向けないため）。
+    const bool noShellRegister = GetEnvironmentVariableW(L"NEM_NO_SHELL_REGISTER", nullptr, 0) > 1;
     std::wstring startupNotes;
-    {
+    if (!noShellRegister) {
         const std::wstring exePath = nem::assoc::currentExePath();
         auto reg = nem::assoc::registerIfNeeded(exePath);
         if (reg.written > 0) startupNotes += L"関連付け " + std::to_wstring(reg.written) + L" 件を登録。";
@@ -1211,7 +1246,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
     // 統合点 9: 最近使ったファイル（SHAddToRecentDocs）。find-file／save-buffer／write-file の本体の後に、いまのバッファのパスを渡す。
     // Editor（installEditorHost）が入れた afterBody は先に呼ぶ（上書きしない・包むだけ）。
-    {
+    if (!noShellRegister) {
         auto prevAfterBody = app.registry.hooks.afterBody;
         app.registry.hooks.afterBody = [&app, prevAfterBody](const std::wstring& name) {
             if (prevAfterBody) prevAfterBody(name);

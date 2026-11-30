@@ -329,6 +329,16 @@ void Renderer::resize(UINT width, UINT height) {
     if (target_) target_->Resize(D2D1::SizeU(width, height));
 }
 
+GridSize Renderer::gridSize(HWND hwnd) const {
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    const float toDip = 96.0f / dpi_;
+    GridSize g;
+    g.cols = std::max(1, grid_.colsFor(static_cast<float>(rc.right - rc.left) * toDip));
+    g.rows = std::max(2, grid_.rowsFor(static_cast<float>(rc.bottom - rc.top) * toDip));
+    return g;
+}
+
 ID2D1SolidColorBrush* Renderer::brush(const D2D1_COLOR_F& color) {
     solid_->SetColor(color);
     return solid_.Get();
@@ -550,9 +560,9 @@ void Renderer::paint(HWND hwnd, const FrameModel& model) {
     target_->BeginDraw();
     target_->Clear(toD2d(theme_.background()));
 
-    D2D1_SIZE_F size = target_->GetSize();
-    int cols = std::max(1, grid_.colsFor(size.width));
-    int rows = std::max(2, grid_.rowsFor(size.height));
+    const GridSize size = gridSize(hwnd);
+    const int cols = size.cols;
+    const int rows = size.rows;
     const FaceTable& faces = model.faces ? *model.faces : defaultFaces_;
 
     // 窓の領域は上から (rows - 1) 行。最後の 1 行がミニバッファ。
