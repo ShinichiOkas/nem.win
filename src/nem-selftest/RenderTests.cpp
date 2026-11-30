@@ -297,6 +297,21 @@ void runRenderTests(void (*check)(bool, const wchar_t*)) {
     check(nem::win::lineScrollColumns(79, 80) == 39 && nem::win::lineScrollColumns(150, 80) == 110,
           L"lineScrollColumns: scrolls the cursor to the middle when it would leave the window");
 
+    // ---- compile・grep の出力のバッファは「変更あり」にしない（モードラインは %%。nem.mac と同じ） ----
+    {
+        nem::Editor ed;
+        bool unmodified = true;
+        for (const wchar_t* name : {L"*grep*", L"*compilation*"}) {
+            ed.compile->setStaticResult(name, L"cmd", L".", {L"one", L"two"}, name[1] == L'g');
+            nem::Buffer* out = ed.findBuffer(name);
+            if (!out || out->modified() || out->text().find(L"two") == std::wstring::npos) { unmodified = false; continue; }
+            ed.switchToBuffer(name);
+            const std::wstring line = nem::win::modeLineText(ed.frames().selectedWindow(), nem::FileCoding{}, true, false, L"Grep");
+            if (line.find(L"U:%%") == std::wstring::npos) unmodified = false;
+        }
+        check(unmodified, L"modeline: *grep* and *compilation* show %% (output is not a modification)");
+    }
+
     // ---- ミニバッファの 1 行の横の送り（fitMinibuffer）: 打っている所と後ろの注記が必ず見える ----
     {
         using nem::win::fitMinibuffer;

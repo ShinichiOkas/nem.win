@@ -190,7 +190,12 @@ void Editor::installEditorHost() {
         }
         highlighter.setOwnStyles(*b, std::move(lines));
     };
-    host.appendToBuffer = [this](const std::wstring& name, const std::wstring& text) { getOrCreateBuffer(name).append(text); };
+    // compile・grep の出力を足す口。利用者の変更ではないので、書くたびに変更の印を下ろす（nem.mac の Compile.swift。モードラインは %%）。
+    host.appendToBuffer = [this](const std::wstring& name, const std::wstring& text) {
+        Buffer& b = getOrCreateBuffer(name);
+        b.append(text);
+        b.setModified(false);
+    };
     // 別の窓に出す（窓が 1 つなら上下に分けてから。選んでいる窓は変えない。features.md §20）。
     host.showSpecialBuffer = [this](const std::wstring& name, const std::wstring& text, const std::wstring& mode) {
         host.setBufferText(name, text, mode);
