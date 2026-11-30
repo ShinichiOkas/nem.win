@@ -40,6 +40,8 @@ $envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCAL
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 $p = $null
+. (Join-Path $PSScriptRoot "lock.ps1")
+$lock = Enter-NemLock
 try {
     $args2 = @($Files)
     if ($args2.Count -gt 0) { $p = Start-Process -FilePath $Exe -ArgumentList $args2 -WorkingDirectory $tmp -PassThru }
@@ -77,6 +79,7 @@ try {
     if (-not $p.WaitForExit(5000)) { Write-Host "[check] WARN: did not exit on WM_CLOSE; killing the process this script started"; $p.Kill(); $p.WaitForExit(3000) | Out-Null }
     else { Write-Host "[check] exit=$($p.ExitCode)" }
 } finally {
+    Exit-NemLock $lock
     if ($p -and -not $p.HasExited) { $p.Kill() }
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue

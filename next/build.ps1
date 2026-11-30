@@ -21,22 +21,11 @@ if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
     }
 }
 
-$mutex = New-Object System.Threading.Mutex($false, "Global\nem-win-build")
-$held = $false
+. (Join-Path $root "lock.ps1")
+$lock = $null
+$self = $null
 try {
-    try { $held = $mutex.WaitOne([TimeSpan]::FromMinutes(20)) } catch [System.Threading.AbandonedMutexException] { $held = $true }
-    if (-not $held) { Write-Host "[next] FAIL: build mutex timeout"; exit 1 }
-    # 利用者が同じ PC で作業する: コミットの残り（CommitLimit − CommittedBytes）が 2 GB 未満の間は始めずに待つ
-    $waited = 0
-    while ($true) {
-        $mem = Get-CimInstance -ClassName Win32_PerfRawData_PerfOS_Memory
-        $freeGB = ($mem.CommitLimit - $mem.CommittedBytes) / 1GB
-        if ($freeGB -ge 2) { break }
-        if ($waited -ge 600) { Write-Host ("[next] FAIL: commit headroom {0:N1} GB < 2 GB for 10 minutes" -f $freeGB); exit 1 }
-        if ($waited % 60 -eq 0) { Write-Host ("[next] waiting: commit headroom {0:N1} GB < 2 GB" -f $freeGB) }
-        Start-Sleep -Seconds 10
-        $waited += 10
-    }
+    $lock = Enter-NemLock
     # ビルドの道具（ninja・cl・link）は子が引き継ぐので、このプロセスを BelowNormal にして利用者の作業を先にする
     $self = [System.Diagnostics.Process]::GetCurrentProcess()
     $oldPriority = $self.PriorityClass
@@ -55,7 +44,6 @@ try {
     Copy-Item -Path (Join-Path (Split-Path $root -Parent) "external\nem.mac\Resources\modes\*.js") -Destination $modes -Force
 } finally {
     if ($self) { $self.PriorityClass = $oldPriority }
-    if ($held) { $mutex.ReleaseMutex() }
-    $mutex.Dispose()
+    Exit-NemLock $lock
 }
 exit 0

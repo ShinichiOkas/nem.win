@@ -14,6 +14,8 @@ $envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCAL
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 $out = Join-Path $tmp "out.txt"
+. (Join-Path $PSScriptRoot "lock.ps1")
+$lock = Enter-NemLock
 try {
     $p = Start-Process -FilePath (Resolve-Path $Exe).Path -ArgumentList "--drive", ('"' + (Resolve-Path $Script).Path + '"'), ('"' + $out + '"') -WorkingDirectory $WorkDir -PassThru
     $null = $p.Handle
@@ -21,6 +23,7 @@ try {
     Write-Host "[drive] exit=$($p.ExitCode)"
     if (Test-Path -LiteralPath $out) { Get-Content -Encoding UTF8 -LiteralPath $out }
 } finally {
+    Exit-NemLock $lock
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }

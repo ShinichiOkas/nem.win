@@ -41,6 +41,8 @@ New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1" }
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
+. (Join-Path $root "lock.ps1")
+$lock = Enter-NemLock
 try {
     $out = Join-Path $Dest "registry.json"
     $p = Start-Process -FilePath $target -ArgumentList "--dump-registry", ('"' + $out + '"') -WorkingDirectory $tmp -PassThru
@@ -51,6 +53,7 @@ try {
         Write-Host ("[deploy] registry.json: commands={0} implemented={1}" -f @($cmds).Count, @($cmds | Where-Object { $_.implemented }).Count)
     }
 } finally {
+    Exit-NemLock $lock
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
