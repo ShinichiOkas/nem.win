@@ -220,19 +220,16 @@ void registerCoreCommands(Editor& ed) {
     r.complete = e->bufferCompleter();
     return r;
   });
-  ed.implement(L"buffer-menu-this-window", nothing([e](const CallContext&) {
-                 Buffer& b = e->working();
-                 const std::wstring line = b.lineText(b.currentLine());
-                 // 名前の列は 5 桁目から（list-buffers の形）。後ろは大きさの列
-                 for (Buffer* x : e->bufferList()) {
-                   if (line.size() > 4 && line.compare(4, x->name.size(), x->name) == 0 &&
-                       (line.size() == 4 + x->name.size() || line[4 + x->name.size()] == L' ')) {
-                     e->switchToBuffer(*x);
-                     return;
-                   }
-                 }
-                 throw NemError(L"この行にバッファがありません");
-               }));
+  ed.implement(L"buffer-menu-this-window", [e](const CallContext&) {
+    Buffer& b = e->working();
+    const auto* rows = b.get<std::vector<BufferId>>(L"buffer-menu-rows");
+    const LineNo row = b.currentLine() - 2;  // 見出しの 2 行の下
+    if (!rows || row < 0 || row >= static_cast<LineNo>(rows->size())) throw NemError(L"この行にバッファはありません");
+    Buffer* target = e->buffer((*rows)[static_cast<std::size_t>(row)]);
+    if (!target) throw NemError(L"この行にバッファはありません");
+    e->switchToBuffer(*target);
+    return Value::string(target->name);
+  });
 
   // ---------------------------------------------------------------- 前置引数
   ed.implement(L"universal-argument", nothing([e](const CallContext&) { e->handleKey(L"C-u"); }));

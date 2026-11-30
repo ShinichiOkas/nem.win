@@ -125,6 +125,28 @@ std::function<Value(const CallContext&)> v(std::function<void(const CallContext&
   };
 }
 
+// *Buffer List* の本文（features §20）。並びは使った順で古いものが上。rows[i] は本文の 2 + i 行目のバッファ。
+std::wstring bufferListText(Editor& ed, std::vector<BufferId>& rows) {
+  std::vector<Buffer*> list = ed.bufferList();
+  std::reverse(list.begin(), list.end());
+  Pos width = 20;
+  for (Buffer* b : list) width = std::max(width, text::graphemeCount(b->name));
+  auto pad = [width](const std::wstring& s) {
+    const Pos n = text::graphemeCount(s);
+    return s + std::wstring(static_cast<std::size_t>(width > n ? width - n : 0), L' ');
+  };
+  std::wstring out = L" MR " + pad(L"Buffer") + L"  Size  File\n -- " + pad(L"------") + L"  ----  ----\n";
+  const BufferId current = ed.working().id;
+  for (Buffer* b : list) {
+    std::wstring size = std::to_wstring(b->size());
+    if (size.size() < 6) size.insert(0, 6 - size.size(), L' ');
+    out += std::wstring(L" ") + (b->id == current ? L"." : L" ") + (b->modified() ? L"*" : L" ") + L" " + pad(b->name) + L" " + size + L"  " +
+           (b->file.path ? *b->file.path : std::wstring()) + L"\n";
+    rows.push_back(b->id);
+  }
+  return out;
+}
+
 }  // namespace
 
 void registerBasicCommands(Editor& ed) {
@@ -556,20 +578,21 @@ void registerBasicCommands(Editor& ed) {
     return r;
   });
   ed.implement(L"list-buffers", v([e](const CallContext&) {
-                 std::wstring text = L" MR Name                          Size  Mode            File\n";
-                 for (Buffer* b : e->bufferList()) {
-                   std::wstring l = L" ";
-                   l += b->modified() ? L"*" : L" ";
-                   l += b->readOnly() ? L"%" : L" ";
-                   l += L" " + b->name;
-                   if (l.size() < 32) l += std::wstring(32 - l.size(), L' ');
-                   l += L" " + std::to_wstring(b->size());
-                   if (l.size() < 40) l += std::wstring(40 - l.size(), L' ');
-                   l += L" " + e->modes().modeLineName(b->id);
-                   if (b->file.path) l += L"  " + displayPath(*b->file.path);
-                   text += l + L"\n";
-                 }
-                 e->showText(L"*Buffer List*", text, L"buffer-menu-mode");
+                 auto rows = std::make_shared<std::vector<BufferId>>();
+                 const std::wstring text = bufferListText(*e, *rows);
+                 Buffer& list = e->showText(L"*Buffer List*", text, L"buffer-menu-mode");
+                 list.ensure<std::vector<BufferId>>(L"buffer-menu-rows") = *rows;
+                 // g（revert-buffer）は同じバッファを作り直す
+                 const BufferId id = list.id;
+                 list.ensure<std::function<void()>>(L"revert") = [e, id] {
+                   Buffer* x = e->buffer(id);
+                   if (!x) return;
+                   std::vector<BufferId> next;
+                   const LineNo line = x->currentLine();
+                   x->setContent(bufferListText(*e, next));
+                   x->setPoint(x->text.lineStart(line));
+                   x->ensure<std::vector<BufferId>>(L"buffer-menu-rows") = std::move(next);
+                 };
                }));
 
   // 呼び方（キー・JS・call-command・ツール）によらず、未保存のファイルがあれば確かめる（nem.mac と同じ。commands.md §6 の注）
