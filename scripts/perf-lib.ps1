@@ -107,7 +107,9 @@ function Enter-Isolation {
         "PSModuleAnalysisCachePath" = (Join-Path $root "ModuleAnalysisCache")
         "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"
         "NEM_SELFTEST_LIVE_LLM" = $null; "NEM_SOCKET" = $null; "NEM_RESOURCES" = $null; "NEM_SNAPSHOT" = $null
-        "NEM_SNAPSHOT_PNG" = $null; "NEM_INSTALL_CHECK" = $null
+        # NEM_SNAPSHOT_PNG: 撮影の起動と同じく、nem は前面もキー入力も取らず、ほかの窓の下に出る（W-30）。
+        #   利用者がそのとき打った字が測定の窓に入らないようにするため。このファイルは作らない（撮影の依頼を送らない）
+        "NEM_SNAPSHOT_PNG" = (Join-Path $root "snapshot.png"); "NEM_INSTALL_CHECK" = $null
         "NEM_PERF_LOG" = $null; "NEM_PERF_TEST_DELAY_MS" = $null; "NEM_PERF_NO_FLUSH" = $null
     }
     $saved = @{}
