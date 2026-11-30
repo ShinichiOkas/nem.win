@@ -182,6 +182,7 @@ nem.nope();'
 nem.defineMajorMode({name: "pv-num-mode", preview: function () { return 3; }});
 nem.defineMajorMode({name: "pv-throw-mode", preview: function () { throw new Error("pvx"); }});
 nem.defineMajorMode({name: "pv-ok-mode", preview: function (text, directory) { globalThis.pvArgs = text + "|" + (directory.length > 0); return "<p>" + text + "</p>"; }});
+nem.defineMajorMode({name: "pv-kid-mode", parent: "pv-ok-mode"});
 nem.defineAIPreset({name: "zz-num", tools: ["pwd"], system: function (c) { globalThis.aiCtx = Object.keys(c).sort().join() + "|" + c.buffer + "|" + (c.cwd.length > 0); return 3; }});
 nem.defineAIPreset({name: "aa-throw", tools: ["pwd"], system: function () { throw new Error("sys"); }});
 '@
@@ -192,6 +193,7 @@ nem.defineAIPreset({name: "aa-throw", tools: ["pwd"], system: function () { thro
             "key M-x`ntype pv-num-mode`nkey RET`nkey M-x`ntype preview-buffer`nkey RET`ndump num`n" +
             "key M-x`ntype pv-throw-mode`nkey RET`nkey M-x`ntype preview-buffer`nkey RET`ndump throw`n" +
             "type abc`nkey M-x`ntype pv-ok-mode`nkey RET`nkey M-x`ntype preview-buffer`nkey RET`n" + (Eval-Step "pvArgs" "ok") +
+            "key M-x`ntype pv-kid-mode`nkey RET`nkey M-x`ntype preview-buffer`nkey RET`ndump kid`n" +
             (Eval-Step "nem.setOption('ai-preset', 'zz-num'); try { nem.call('ai', {task: 't', provider: 'ollama'}); 'started' } catch (e) { String(e) }" "ai1") +
             (Eval-Step "aiCtx" "ctx") +
             (Eval-Step "nem.setOption('ai-preset', 'aa-throw'); try { nem.call('ai', {task: 't', provider: 'ollama'}); 'started' } catch (e) { String(e) }" "ai2") +
@@ -201,6 +203,7 @@ nem.defineAIPreset({name: "aa-throw", tools: ["pwd"], system: function () { thro
     Check "preview must return a string" ((Section $o "num").Contains("<pre>pv-num-mode: preview は文字列（HTML）を返す</pre>")) (Section $o "num")
     Check "preview error is shown" ((Section $o "throw").Contains("<pre>JS error: Error: pvx</pre>") -and (Echo-Of (Section $o "throw")) -eq "JS error: Error: pvx") (Section $o "throw")
     Check "preview gets text and directory" ((Echo-Of (Section $o "ok")) -eq "abc|true") (Echo-Of (Section $o "ok"))
+    Check "preview is inherited from the parent mode" ((Section $o "kid").Contains("<p>abc</p>") -and (Echo-Of (Section $o "kid")) -notlike "*プレビューがありません*") (Section $o "kid")
     Check "ai system must return a string" ((Echo-Of (Section $o "ai1")) -eq "Error: zz-num: system は文字列を返す") (Echo-Of (Section $o "ai1"))
     Check "ai system gets cwd and buffer" ((Echo-Of (Section $o "ctx")) -eq "buffer,cwd|*scratch*|true") (Echo-Of (Section $o "ctx"))
     Check "ai system error is the command error" ((Echo-Of (Section $o "ai2")) -eq "Error: JS error: Error: sys") (Echo-Of (Section $o "ai2"))
@@ -263,6 +266,25 @@ nem.defineAIPreset({name: "aa-throw", tools: ["pwd"], system: function () { thro
         Check "state lives in USERPROFILE\.nem without NEM_HOME" ((Test-Path -LiteralPath (Join-Path $dot "custom.json")) -and (Test-Path -LiteralPath $hpath)) (Echo-Of (Section $o "saved"))
         Check "history names" ($names -eq "buffer,command,minibuffer,option") $names
     } finally { [Environment]::SetEnvironmentVariable("NEM_HOME", $home_) }
+
+    # ---- 11) compile-commands.json を覚えて書く（§1.6）と端末のバッファの C-x C-q（options-modes §2.7）。
+    # fake の行がある台本は子が全部偽になる（nem/FakeProcess.h。CreateProcess も ConPTY も起こさない）。本物のコマンドは走らない。
+    # 偽が効かなかった時にも何も起きないように、渡すコマンドは存在しない名前にする
+    $proj = Join-Path $tmp "cc-proj"
+    New-Item -ItemType Directory -Force -Path $proj | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $proj "Makefile"), "all:`n", $utf8)
+    [System.IO.File]::WriteAllText((Join-Path $proj "x.txt"), "x`n", $utf8)
+    Put "compile-commands.json" '{"C:/other/dir": "kept"}'
+    $o = Run-Nem ("fake 0 ok done`nfake 0 ok done`nsleep 2500`nkey C-x`nkey C-f`ntype cc-proj/x.txt`nkey RET`n" +
+        (Eval-Step "nem.call('compile', {command: 'nem-no-such-program build'}); 'x'" "ran") +
+        "sleep 500`nkey C-x`nkey b`ntype x.txt`nkey RET`nkey M-x`ntype compile`nkey RET`ndump asked`nkey C-g`n")
+    $cc = (Get-State "compile-commands.json")
+    $j = if ($cc) { $cc | ConvertFrom-Json -AsHashtable } else { @{} }
+    Check "compile remembers the command for the project root and keeps other keys" (($j["C:/other/dir"] -eq "kept") -and (@($j.Keys | Where-Object { $_ -like "*cc-proj*" -and $j[$_] -eq "nem-no-such-program build" }).Count -eq 1)) ([string]$cc)
+    Check "the remembered command is the next default" ((Section $o "asked").Contains("nem-no-such-program build")) (Section $o "asked")
+    Check "only the fake child was asked to run" (([regex]::Matches($o, '(?m)^##### fake-run command=\[nem-no-such-program build\]')).Count -eq 1) (($o -split "`n" | Where-Object { $_ -like "##### fake*" }) -join " ")
+    $o = Run-Nem ("fake 0 hold prompt`nsleep 2500`nkey M-x`ntype shell`nkey RET`nsleep 500`ndump term`nkey C-x`nkey C-q`ndump ro`n")
+    Check "C-x C-q in a terminal buffer is refused" ((Echo-Of (Section $o "ro")) -eq "端末のバッファは C-c C-j / C-c C-k で切り替える") ((Section $o "ro"))
 } finally {
     Exit-NemLock $lock
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }

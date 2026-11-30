@@ -105,7 +105,7 @@ void checkSurvivalCard(const Value& card) {
   auto fail = [](const std::wstring& why) { throw NemError(L"setSurvivalCard: " + why); };
   auto optionalString = [&](const wchar_t* key) {
     const Value* v = card.get(key);
-    if (v && !v->isNull() && !v->isString()) fail(std::wstring(key) + L" は文字列");
+    if (v && !v->isString()) fail(std::wstring(key) + L" は文字列");
   };
   optionalString(L"title");
   optionalString(L"intro");
@@ -122,7 +122,7 @@ void checkSurvivalCard(const Value& card) {
       if (!i.isList() || i.list.size() != 2 || !i.list[0].isString() || !i.list[1].isString()) fail(bad);
   }
   const Value* preferred = card.get(L"preferredKeys");
-  if (!preferred || preferred->isNull()) return;
+  if (!preferred) return;
   if (!preferred->isObject()) fail(L"preferredKeys はオブジェクト（コマンド → キーの配列）");
   for (const auto& [command, keys] : preferred->object) {
     const std::wstring bad = L"preferredKeys の値はキー（文字列）の配列: " + command;

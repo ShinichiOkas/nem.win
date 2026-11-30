@@ -216,6 +216,9 @@
   eq("card section title", sc({sections: [{items: []}]}), "Error: setSurvivalCard: 区分には title（文字列）が要ります");
   eq("card preferred", sc({sections: [], preferredKeys: 3}), "Error: setSurvivalCard: preferredKeys はオブジェクト（コマンド → キーの配列）");
   eq("card preferred value", sc({sections: [], preferredKeys: {a: "x"}}), "Error: setSurvivalCard: preferredKeys の値はキー（文字列）の配列: a");
+  eq("card null title", sc({title: null, sections: []}), "Error: setSurvivalCard: title は文字列");
+  eq("card undefined title is absent", sc({title: undefined, sections: []}), "no error");
+  eq("card null preferred", sc({sections: [], preferredKeys: null}), "Error: setSurvivalCard: preferredKeys はオブジェクト（コマンド → キーの配列）");
   eq("card without items", sc({sections: [{title: "x"}]}), "no error");
 
   // §3.7 project types・files
