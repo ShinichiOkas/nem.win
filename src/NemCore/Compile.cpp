@@ -431,7 +431,7 @@ void CompileEngine::finished(CompilationState& st, int status, bool killed) {
         std::wstring e = killed ? L"Compilation interrupt" : (status == 0 ? L"Compilation finished" : L"Compilation exited abnormally with code " + std::to_wstring(status));
         if (!killed && status != 0) {
             if (const auto missing = missingProgram(st.command, st.directory))
-                e += L": " + missingProgramText(*missing) + L"。M-x customize-external-tools";
+                e += L": " + *missing + L" が見つかりません。M-x customize-external-tools";
         }
         if (errors > 0) e += L"（エラー・警告 " + std::to_wstring(errors) + L" 件。C-x ` で次へ）";
         if (host_.echo) host_.echo(e);

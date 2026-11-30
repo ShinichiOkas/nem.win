@@ -38,7 +38,9 @@ ToolReport probeRuntime(const ScriptRuntimeStatus& status) {
         r.fixes.push_back(std::wstring(L"WebView2 Runtime（Evergreen）を入れるか修復して、nem を起こし直す: ") + kRuntimeSource);
     } else if (!files) {
         r.state = ToolState::Partial;
-        r.fixes.push_back(L"nem.win のフォルダで install.bat か build.ps1 を走らせて、同梱の JS を置き直す");
+        // いまの build.ps1・install.bat は exe だけを置き先へ写す（同梱の JS は写さない）
+        r.fixes.push_back(L"nem.win の external\\nem.mac\\Resources\\modes を nem.exe の隣の Resources\\modes に写すか、環境変数 NEM_RESOURCES を "
+                          L"nem.win の external\\nem.mac\\Resources にして nem を起こし直す");
     } else if (!status.loadSummary.empty()) {
         r.state = ToolState::Partial;
         r.fixes.push_back(L"上の誤りが出ている JS（init.js など）を直して、M-x load-file か nem の起こし直しで読み直す");

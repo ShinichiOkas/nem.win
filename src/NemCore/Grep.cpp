@@ -47,7 +47,7 @@ bool grepFailed(const std::wstring& command, const std::wstring& directory, int 
 
 std::wstring grepFailureCause(const std::wstring& command, const std::wstring& directory, const std::wstring& firstOutput) {
     // エコーは 1 行で右が切れるので短く言う（出力は *grep* に、直し方は状態の画面にある）
-    if (const auto missing = missingProgram(command, directory)) return missingProgramText(*missing);
+    if (const auto missing = missingProgram(command, directory)) return *missing + L" が見つかりません";
     if (firstOutput.find(L"not a git repository") != std::wstring::npos) return L"git の管理外です";
     if (firstOutput.empty()) return L"出力はありません";
     return firstOutput.size() > 200 ? firstOutput.substr(0, 200) + L"…" : firstOutput;

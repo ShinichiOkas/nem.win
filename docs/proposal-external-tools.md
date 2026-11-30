@@ -82,11 +82,11 @@ grep（`grep`・ripgrep）／シェル（`$SHELL`）／端末（PTY とシェル
 
 | 場所 | nem.mac の仕様 | nem.win の今（提案） |
 |---|---|---|
-| features.md §3 の grep のエコー | 「`Grep: N 件（C-x \` で次へ）`」か「`Grep: 見つかりません`」 | 失敗（終了コード 2 以上、または 0 でなく先頭のコマンドが無い）で 0 件のとき「`Grep: 失敗しました（終了コード N）: <原因>。M-x customize-external-tools`」。件数があって失敗なら件数の文の後ろに「`。終了コード N`」。**今の仕様は終了コード 128 でも「見つかりません」と言う** |
+| features.md §3 の grep のエコー | 「`Grep: N 件（C-x \` で次へ）`」か「`Grep: 見つかりません`」 | 失敗（終了コード 2 以上、または 0 でなく先頭のコマンドが無い）で 0 件のとき「`Grep: 失敗しました（終了コード N）: <原因>。M-x customize-external-tools`」（原因は「`<語> が見つかりません`」「`git の管理外です`」か出力の最初の行）。件数があって失敗なら件数の文の後ろに「`。終了コード N`」。**今の仕様は終了コード 128 でも「見つかりません」と言う** |
 | §3 の終わりの行 | 終了コード 0 か 1 で 0 件なら `no matches found` | 先頭のコマンドが無いときは終了コード 1 でも `Grep exited abnormally with code 1` |
 | §3 の `pattern` を渡す grep | 終了コード 2 以上なら誤り | 先頭のコマンドが無ければ終了コード 1 でも誤り。そのとき出力の前に原因の 1 行を足す |
 | §4 の M-!・M-\| | 「`(Shell command failed with code N)`」 | 先頭のコマンドが無ければ後ろに「` <語> が見つかりません（PATH）`」を足す |
-| §2 の compile のエコー | 「`Compilation exited abnormally with code N`」 | 先頭のコマンドが無ければ後ろに「`: <語> が見つかりません（PATH）。M-x customize-external-tools`」を足す |
+| §2 の compile のエコー | 「`Compilation exited abnormally with code N`」 | 先頭のコマンドが無ければ後ろに「`: <語> が見つかりません。M-x customize-external-tools`」を足す |
 | ai.md の提供元の誤り | 通信の誤りは「`通信できません: <理由>`」 | ollama は後ろに「`。ollama（<接続先>）が動いているか確かめてください`」を足す。`apple` は Windows では「`Windows では使えません。M-x llm-select-provider で提供元を選んでください`」に言い替える（固有） |
 | JavaScript を起こせないとき | （mac は起こらない） | `eval-expression`・`load-file` は「WebView2 ランタイムが使えないので JavaScript を実行できません」と答える（固有） |
 
