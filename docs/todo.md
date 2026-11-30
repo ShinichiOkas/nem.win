@@ -1,6 +1,6 @@
 # nem.win 作り直しの TODO（大きい機能の単位）
 
-**起動版:** 02:29 の版。Markdown の表は列の位置だけをそろえる（Mac 側との決定どおり）。行番号が出せる。**新しい版を試す前に、開いている nem-next をすべて閉じる。** kill-buffer は確かめずに閉じる。場所: `S:\work\develop\nem.win\out\next\nem-next.exe`
+**起動版:** 02:31 の版。長い行の折り返し（M-x toggle-truncate-lines）と横送り、行番号。画面の作りは Mac の新しい仕様（0bd73ac）に合わせ直し中で、まだ違う。**新しい版を試す前に、開いている nem-next をすべて閉じる。** 場所: `S:\work\develop\nem.win\out\next\nem-next.exe`
 
 **起動版で使える（確かめ済み）: 17 / 29**　入った（未確認）: 8
 
