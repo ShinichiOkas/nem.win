@@ -324,8 +324,9 @@ std::wstring OptionRegistry::saveOptions() {
             root.set(k, v);
             continue;
         }
-        auto di = decls_.find(k);
-        if (di == decls_.end() || (!v.matchesType(di->second.type) && !global_.count(k))) root.set(k, v);
+        // 登録されていない名前の値は残す。登録済みの項目の型の合わない値は残さない（読むときに飛ばした値・
+        // 宣言の時点で捨てた値は保存で消える。options-modes §1.6・Options.swift saveCustomOptions）
+        if (!decls_.count(k)) root.set(k, v);
     }
     if (facesForSave) {
         Value faces = facesForSave(diskFaces);

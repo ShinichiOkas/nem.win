@@ -1,4 +1,6 @@
 // 起動の順（js-api §5）: コアの設定項目とモード（Registry.cpp）→ custom.json → 同梱の JS → init.js → コマンドラインのファイル。
+#include <windows.h>
+
 #include "nem/core/Editor.h"
 #include "nem/core/Persist.h"
 #include "nem/StartupTrace.h"
@@ -36,7 +38,9 @@ void Editor::startup() {
   if (js && config.loadStartup) {
     std::wstring init;
     try {
-      if (config.loadUserFiles) init = stateFilePath(StateFile::InitJs);
+      // 撮影の起動は利用者の ~/.nem を読まない（files-state §1.1）。NEM_HOME で置き場を分けた撮影は、場面を作る init.js を読む
+      if (config.loadUserFiles && (!isSnapshotLaunch() || GetEnvironmentVariableW(L"NEM_HOME", nullptr, 0) > 0))
+        init = stateFilePath(StateFile::InitJs);
     } catch (const NemError&) {
     }
     const std::vector<std::wstring> errors = js->loadStartup(config.resourceDirectory + L"\\modes", init);

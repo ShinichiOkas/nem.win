@@ -450,6 +450,13 @@ DefaultCompile describeDefaultCompile(Editor& ed, const std::wstring& directory)
 void registerCompile(Editor& ed) {
   Editor* e = &ed;
   auto sh = std::make_shared<Shared>();
+  // 読めない compile-commands.json は起動の知らせに出す（files-state §1.3）
+  ed.onStartupLoad.push_back([e](std::vector<std::wstring>& problems) {
+    if (!e->config.loadUserFiles || isSnapshotLaunch()) return;
+    std::vector<std::wstring> unreadable;
+    (void)readStateObject(StateFile::CompileCommandsJson, &unreadable);
+    for (const auto& name : unreadable) problems.push_back(L"読めなかったもの: " + name);
+  });
 
   Command& c = ed.implement(L"compile", [e, sh](const CallContext& cc) {
     std::wstring command = cc.string(L"command");

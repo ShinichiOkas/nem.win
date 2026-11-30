@@ -234,7 +234,7 @@ class Customize {
     Value out = disk.isObject() ? disk : Value::obj();
     for (const auto& face : ed_.faces()) {
       const std::wstring& name = face.name;
-      if (layered(name) || (bad_.count(name) && !touched_.count(name))) continue;
+      if (layered(name)) continue;
       const FaceSpec cur = current(name);
       if (!(cur == builtin(name))) {
         Value entry = Value::obj();
@@ -247,6 +247,12 @@ class Customize {
         std::erase_if(out.object, [&](const auto& p) { return p.first == name; });
       }
     }
+    // 読むときに飛ばした顔は保存で消える（nem.mac は顔の表の違いだけを書く）
+    std::erase_if(out.object, [&](const auto& p) {
+      if (!bad_.count(p.first) || touched_.count(p.first)) return false;
+      const view::FaceStyle* face = ed_.findFace(p.first);
+      return !face || current(p.first) == builtin(p.first);
+    });
     return out;
   }
 
