@@ -1,6 +1,6 @@
 # nem.win 作り直しの TODO（大きい機能の単位）
 
-**起動版:** 02:16 の版。内容を失う不具合（JS からの終了・setBufferText・保存の失敗・長いパス・隠し属性）を直した。**新しい版を試す前に、開いている nem-next をすべて閉じる。** kill-buffer は確かめずに閉じる。場所: `S:\work\develop\nem.win\out\next\nem-next.exe`
+**起動版:** 02:17 の版（C-v・M-v は端で誤りを出さない）。02:16 の版:内容を失う不具合（JS からの終了・setBufferText・保存の失敗・長いパス・隠し属性）を直した。**新しい版を試す前に、開いている nem-next をすべて閉じる。** kill-buffer は確かめずに閉じる。場所: `S:\work\develop\nem.win\out\next\nem-next.exe`
 
 **起動版で使える（確かめ済み）: 18 / 29**　入った（未確認）: 7
 
