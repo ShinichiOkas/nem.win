@@ -1,0 +1,12 @@
+// 機能の登録の一覧。機能を載せ替える役は register<機能>(Editor&) を書いてここに 1 行足す。
+#include "nem/core/Editor.h"
+
+namespace nem::core {
+
+void registerBasicCommands(Editor& ed);
+
+void registerAllFeatures(Editor& ed) {
+  registerBasicCommands(ed);
+}
+
+}  // namespace nem::core

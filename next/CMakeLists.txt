@@ -39,8 +39,16 @@ target_link_libraries(NemText PUBLIC icu)
 add_library(NemCore STATIC src/core/Core.cpp src/core/JsPort.cpp
   src/core/Command.cpp src/core/KeyName.cpp src/core/Keymap.cpp src/core/Options.cpp src/core/Hooks.cpp src/core/Modes.cpp
   src/core/Coding.cpp src/core/FileIO.cpp src/core/Persist.cpp
+  src/core/Editor.cpp src/core/Run.cpp src/core/View.cpp src/core/Commands.cpp src/core/Registry.cpp src/core/Features.cpp src/core/Startup.cpp
   src/text/CoreHighlighter.cpp)  # 色付けの本体を中核の口につなぐ（役 C）
-target_link_libraries(NemCore PUBLIC NemText NemBoundary)
+target_link_libraries(NemCore PUBLIC NemText NemBoundary PRIVATE shell32 ole32 uuid advapi32 user32)
+# registry.json（共通仕様の生成物）を中核に埋め込む（コマンド・キー・顔・設定項目の正）
+set(nem_registry "${CMAKE_CURRENT_SOURCE_DIR}/../external/nem.mac/docs/spec/generated/registry.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${nem_registry}")
+file(READ "${nem_registry}" nem_registry_hex HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," nem_registry_bytes "${nem_registry_hex}")
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/registry_data.inc" CONTENT "${nem_registry_bytes}\n" @ONLY)
+target_include_directories(NemCore PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 add_library(NemJsHost STATIC src/jshost/WebView2Host.cpp)
 target_link_libraries(NemJsHost PUBLIC NemBoundary)

@@ -143,3 +143,8 @@ FileEvents& fileEvents();
 void notifyFileOpened(const std::wstring& absPath);
 
 } // namespace nem::core
+
+namespace nem::core {
+// ディレクトリの中身（"."・".." は除く）。読めなければ空。
+std::vector<std::pair<std::wstring, bool>> listDirectory(const std::wstring& absDir);
+}

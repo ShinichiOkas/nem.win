@@ -470,3 +470,24 @@ std::wstring uniqueBufferName(const std::wstring& base, const std::vector<std::w
 }
 
 } // namespace nem::core
+
+namespace nem::core {
+
+std::vector<std::pair<std::wstring, bool>> listDirectory(const std::wstring& absDir) {
+    std::vector<std::pair<std::wstring, bool>> r;
+    std::wstring pattern = absDir;
+    if (!pattern.empty() && pattern.back() != L'\\' && pattern.back() != L'/') pattern += L'\\';
+    pattern += L'*';
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(pattern.c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return r;
+    do {
+        const std::wstring n = fd.cFileName;
+        if (n == L"." || n == L"..") continue;
+        r.emplace_back(n, (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return r;
+}
+
+}  // namespace nem::core

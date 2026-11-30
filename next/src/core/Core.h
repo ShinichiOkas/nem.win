@@ -4,7 +4,7 @@
 #include "nem/Input.h"
 #include "nem/JsPort.h"
 #include "nem/Snapshot.h"
-#include "nem/Text.h"
+#include "nem/core/Editor.h"
 
 namespace nem::core {
 
@@ -13,7 +13,10 @@ class Core {
   Core(view::SnapshotSink& sink, js::JsHost& host, const js::Clock& clock);
   ~Core();
   input::Inbox& inbox();
-  // 中核のスレッドを起こして輪を回す（Quit で終わる）。
+  Editor& editor();
+  // 登録簿と最初のフレームを作る（start の前・呼び手のスレッドで）。
+  void configure(const EditorConfig& config);
+  // 中核のスレッドを起こして輪を回す（Quit か終了のコマンドで終わる）。
   Status start();
   void join();
   // 窓なし（nem-spec の台本）: 同じ中核を呼び手のスレッドで 1 つずつ回す。

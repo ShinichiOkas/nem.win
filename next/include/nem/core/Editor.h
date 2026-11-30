@@ -79,7 +79,7 @@ class Buffer {
   // プロセスの出力の追記（読み取り専用でも書く・modified を立てない・ポイントが末尾なら追う）
   void appendOutput(std::wstring_view s);
 
-  bool readOnly() const { return readOnly_; }   // 中身は ModeRegistry（Editor::setReadOnly で変える）
+  bool readOnly() const;                         // 中身は ModeRegistry（Editor::setReadOnly で変える）
 
   // 機能ごとの状態（Dired の一覧・compile の出力の場所・端末の画面など）。鍵は機能の名前。
   std::map<std::wstring, std::shared_ptr<void>> data;
@@ -103,7 +103,7 @@ class Buffer {
   text::MarkerId point_;
   std::optional<text::MarkerId> mark_;
   bool modified_ = false;
-  bool readOnly_ = false;
+  const ModeRegistry* modeRegistry_ = nullptr;
 };
 
 // ---------------------------------------------------------------- 窓とフレーム（concepts §7〜§8）
@@ -349,6 +349,8 @@ class Editor {
   void setDark(bool dark) { dark_ = dark; }
   input::Seq processedSeq = 0;
   void startup();                              // 起動の順（js-api §5）
+  void installExecuteHooks();
+  static bool graphemeCountOne(const std::wstring& s);
   void runDueTimers(std::chrono::steady_clock::time_point now);
   std::optional<std::chrono::steady_clock::time_point> nextTimer() const;
   bool dirty = true;                           // 次に写しを出す
@@ -356,6 +358,7 @@ class Editor {
  private:
   struct Impl;
   std::unique_ptr<Impl> impl_;
+  void closeCompletions();
   CommandRegistry commands_;
   KeymapService keymaps_;
   OptionRegistry options_;
