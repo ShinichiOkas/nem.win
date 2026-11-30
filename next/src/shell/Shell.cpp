@@ -7,8 +7,9 @@
 //   down を TSF に渡していないキーは up も渡さない。
 //
 // 環境変数（試験・撮影）:
-//   NEM_SHELL_OFFSCREEN=1  画面の外に、前面もキー入力も取らずに出す
-//   NEM_SNAPSHOT=<path>    描くたびに絵を BMP で書く（IME の開閉には触れない）
+//   NEM_SHELL_OFFSCREEN=1・NEM_NO_ACTIVATE=1・NEM_SNAPSHOT のどれかで「試験の形」: 窓は画面の外で前面もキー入力も取らない
+//   （非アクティブ・タスクバーに出ない・クリックでも前に出ない・メニューを開かない・警告音なし・IME の開閉とクリップボードに触れない）
+//   NEM_SNAPSHOT=<path>    描くたびに絵を BMP で書く
 //   NEM_SHELL_LOG=<path>   打鍵の振り分けと IME の出来事を書く（打った字が残るので、調べる時だけ）
 #include "Shell.h"
 
@@ -377,7 +378,7 @@ struct Shell::Impl {
 
   // keys §7.2: 英字だけの問いの間は IME を閉じる（前面の窓だけ。試験・撮影では利用者の入力の状態に触れない）
   void syncAsciiOnly() {
-    if (offscreen || !capturePath.empty() || !current) return;
+    if (offscreen || !current) return;
     if (focused && GetForegroundWindow() == focused->hwnd) ime.setAsciiOnly(current->input.wantsASCIIInput);
   }
 
@@ -511,6 +512,9 @@ struct Shell::Impl {
       }
       case WM_ERASEBKGND:
         return 1;
+      case WM_MOUSEACTIVATE:
+        if (offscreen) return MA_NOACTIVATE;
+        break;
       case WM_SIZE:
         if (wp != SIZE_MINIMIZED && f.hwnd) {
           sendResize(f, false);
@@ -562,6 +566,8 @@ struct Shell::Impl {
         if (wp == L' ') break;  // Alt+Space は OS
         return 0;
       case WM_SYSCOMMAND:
+        // 試験の形ではメニューを開かない（開くとキー入力を取る）
+        if (offscreen && ((wp & 0xFFF0) == SC_KEYMENU || (wp & 0xFFF0) == SC_MOUSEMENU)) return 0;
         // Alt を単独で押して離してもメニューへ移らない。F10 はメニュー（W-15）
         if ((wp & 0xFFF0) == SC_KEYMENU && lp == 0 && !f10Pressed) return 0;
         f10Pressed = false;
@@ -589,13 +595,13 @@ struct Shell::Impl {
         const int button = msg == WM_LBUTTONDOWN ? 0 : (msg == WM_RBUTTONDOWN ? 1 : 2);
         ime.commitComposition();
         f.buttonDown = button;
-        SetCapture(hwnd);
+        if (!offscreen) SetCapture(hwnd);
         sendMouse(f, input::MouseEvent::Kind::Down, button, lp, wp, 0);
         return 0;
       }
       case WM_LBUTTONDBLCLK:
         f.buttonDown = 0;
-        SetCapture(hwnd);
+        if (!offscreen) SetCapture(hwnd);
         sendMouse(f, input::MouseEvent::Kind::DoubleClick, 0, lp, wp, 0);
         return 0;
       case WM_LBUTTONUP:
@@ -693,8 +699,8 @@ Status Shell::start() {
   if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
     // すでに初期化済みならそのまま使う
   }
-  p.offscreen = envValue(L"NEM_SHELL_OFFSCREEN") == L"1";
   p.capturePath = envValue(L"NEM_SNAPSHOT");
+  p.offscreen = envValue(L"NEM_SHELL_OFFSCREEN") == L"1" || envValue(L"NEM_NO_ACTIVATE") == L"1" || !p.capturePath.empty();
   p.dark = systemUsesDarkTheme();
   // 描画の装置は裏のスレッドで並べて作る（architecture-win.md「起動の最初の描画」）
   p.deviceThread = std::thread([&p] {
@@ -766,6 +772,8 @@ Status Shell::start() {
   if (post) PostMessageW(wake, WM_NEM_SNAPSHOT, 0, 0);
   return Status::ok();
 }
+
+bool Shell::testMode() const { return impl_->offscreen; }
 
 void Shell::publish(view::SnapshotPtr snapshot) {
   Impl& p = *impl_;

@@ -1,5 +1,5 @@
 // クリップボードと警告音（OS の葉）。クリップボードの読み書きは main の src/NemWin/Clipboard.cpp から。
-// NEM_NO_CLIPBOARD=1 なら OS のクリップボードに触れず、プロセスの中だけで持つ（試験で利用者の物を壊さない）。
+// NEM_NO_CLIPBOARD=1（と試験の形）なら OS のクリップボードに触れず、プロセスの中だけで持つ（試験で利用者の物を壊さない）。
 #include <windows.h>
 
 #include <cstring>
@@ -14,9 +14,9 @@ namespace {
 std::mutex g_localMutex;
 std::optional<std::wstring> g_local;
 
-bool clipboardDisabled() {
+bool envIsOne(const wchar_t* name) {
   wchar_t buf[8];
-  const DWORD n = GetEnvironmentVariableW(L"NEM_NO_CLIPBOARD", buf, ARRAYSIZE(buf));
+  const DWORD n = GetEnvironmentVariableW(name, buf, ARRAYSIZE(buf));
   return n == 1 && buf[0] == L'1';
 }
 
@@ -42,7 +42,7 @@ bool openRetry(HWND owner) {
 }  // namespace
 
 std::optional<std::wstring> Shell::readClipboard() {
-  if (clipboardDisabled()) {
+  if (testMode() || envIsOne(L"NEM_NO_CLIPBOARD")) {
     std::lock_guard<std::mutex> lock(g_localMutex);
     return g_local;
   }
@@ -65,7 +65,7 @@ std::optional<std::wstring> Shell::readClipboard() {
 }
 
 void Shell::writeClipboard(const std::wstring& text) {
-  if (clipboardDisabled()) {
+  if (testMode() || envIsOne(L"NEM_NO_CLIPBOARD")) {
     std::lock_guard<std::mutex> lock(g_localMutex);
     g_local = text;
     return;
@@ -91,6 +91,8 @@ void Shell::writeClipboard(const std::wstring& text) {
   if (mem) GlobalFree(mem);
 }
 
-void Shell::beep() { MessageBeep(MB_OK); }
+void Shell::beep() {
+  if (!testMode()) MessageBeep(MB_OK);
+}
 
 }  // namespace nem::shell

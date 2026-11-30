@@ -23,6 +23,7 @@ class Shell final : public view::SnapshotSink {
   std::optional<std::wstring> readClipboard();
   void writeClipboard(const std::wstring& text);
   void beep();
+  bool testMode() const;  // 試験の形（Shell.cpp の頭の環境変数）。前面・キー入力・音・クリップボードに触れない
 
  private:
   struct Impl;
