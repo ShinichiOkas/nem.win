@@ -245,6 +245,40 @@ dump alive
         @("alive", "has", "ALIVE"))
     if ([System.IO.File]::ReadAllText((Join-Path $work "qc.txt")) -ne "orig`n") { $script:failed++; Write-Host "FAIL quit-confirm-file-untouched" }
 
+    # 置換の問いの最中の閉じるボタン: 置換を終えてから終了を尋ねる。答えの字が置換に入って本文が変わらない（B15）
+    [System.IO.File]::WriteAllText((Join-Path $work "qr.txt"), "aaa`nbbb`n", $utf8)
+    Test-Sections "quit-during-replace" @"
+sleep 1500
+key C-x
+key C-f
+key C-a
+key C-k
+type {W}\qr.txt
+key RET
+type X
+key M-%
+type a
+key RET
+type Z
+key RET
+dump replacing
+close
+dump ask
+type yno
+key C-a
+key C-k
+type no
+key RET
+dump after
+type ALIVE
+dump alive
+"@ @(
+        @("replacing", "has", "Z"),
+        @("ask", "has", "Modified buffers exist (qr.txt); exit anyway? (yes or no) "),
+        @("after", "has", "| Xaaa"),
+        @("alive", "has", "ALIVE"))
+    if ([System.IO.File]::ReadAllText((Join-Path $work "qr.txt")) -ne "aaa`nbbb`n") { $script:failed++; Write-Host "FAIL quit-during-replace-file-untouched" }
+
     # 2 つのフレームの片方の閉じるボタンを続けて押しても、終了の確かめにも終了にも進まない
     Test-Sections "close-twice-two-frames" @"
 sleep 1500
