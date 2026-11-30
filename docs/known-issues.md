@@ -84,7 +84,7 @@
 | K-DATA-3 | 改行が混ざったファイル（CR LF が 1 つでもあれば）は保存で単独の LF も CR LF になる（files-state §3.2 の仕様どおり）。CP932 として読めてしまうバイナリも同じ形でバイトが変わる | next/src/core/Coding.cpp normalizeLineEndings（役 S） |
 | K-DATA-4 | （解消・役 票の掃除・5a52da5・ceb0de9）在るファイルの置き換えを ReplaceFileW にし、個別の権限・代替データストリーム・作成日時を引き継ぐ（使えない置き場は前の MoveFileExW）。確かめ: Everyone の読みを足し代替ストリームを付けたファイルを開いて保存し、SDDL・ストリーム・作成日時が前と同じ。他のプロセスが掴んだファイルと読み取り専用のファイルは「書けません」で元の中身が残り、一時ファイルも残らない。Dired の長いパス（369 字）の一覧と写しは働く（削除は走らせていない）。**未確認**: シンボリックリンク（作るのに管理者の権限が要る）・ネットワークの共有・Dired 以外の一覧の長いパス | next/src/core/FileIO.cpp writeFileAtomic・next/src/features/dired/Dired.cpp |
 | K-DATA-5 | nem.setBufferText をファイルのバッファに当てると、仕様どおり（js-api §3.4「書いた後は変更なし」）変更の印が下りる。打った分は C-/ で戻せるが、戻さないままだと終了もシャットダウンも確かめない。変えるなら nem.mac と仕様への提案 | external/nem.mac/docs/spec/js-api.md setBufferText・next/src/core/Editor.cpp setTextKeepingUndo（役 S） |
-| K-DATA-6 | 正規表現の打ち切りの上限は本文の長さに比べて広げる（小さい本文は数秒で止まる。大きい本文で戻り読みが爆発すると分の単位で待ちうる。未測定）。色付けの正規表現（Highlight.cpp）には上限が無い。llm の置き換えの後の取り消し・ディスク一杯・2 つ目の起動の受け渡しは実行して確かめていない（受け渡しはコードを読んだだけ） | next/src/text/Search.cpp attach（役 S） |
+| K-DATA-6 | 正規表現の打ち切りの上限は本文の長さに比べて広げる（小さい本文は数秒で止まる。大きい本文で戻り読みが爆発すると分の単位で待ちうる。未測定）。色付けの正規表現にも上限を付けた（役 票の掃除。直し前は (a+)+b の色付けを利用者のモードに入れて a を 40 字打つと中核が固まり、90 秒の打ち切りで落とした。直し後は続けて打てる。爆発する式が多くの行に当たる時の合計の待ちは未測定）。llm の置き換えの後の取り消しは偽の相手で確かめた（ai-fake）。ディスク一杯・2 つ目の起動の受け渡しは実行して確かめていない（受け渡しはコードを読んだだけ） | next/src/text/Search.cpp attach・next/src/text/Highlight.cpp LineRegex::bind（役 S） |
 | K-X-1 | 概念・コマンド・キーの必須で、動かして確かめていない物が 5 行（端末の実プロセスの終了・OS の本物のクリップボード・本物の IME（keys §2.1・§7.2）・AltGr で字が出る配列）。この作業の守りの内では確かめられず、合格に数えていない | docs/spec-audit/concepts-commands-keys.md（役 X） |
 | K-X-2 | JS で定義したコマンドは宣言の戻り値の型が null だが、JS の関数の戻り値を返す（nem.mac の Scripting.swift も同じ）。共通の台本の実行器は call の段で型の違いとして落とす。仕様（commands §11.0）か nem.mac への直しの提案 | external/nem.mac/Sources/NemScript/Scripting.swift defineCommand（役 X） |
 | K-SPEC-5 | js-api §2.2 の表は「マイナーモードの toggled の誤りはエコーに出し、入り切りは済んでいる」、options-modes §2.7 と Mac のソース（Modes.swift setMinorMode）は「入り切りを戻してコマンドの誤り」。nem.win はソースに合わせた。nem.mac への文書の直しの提案（役 Z） | external/nem.mac/docs/spec/js-api.md §2.2 |
@@ -102,7 +102,7 @@
 | K-DATA-2 | 仕様と nem.mac が確かめずに上書きする（Mac と同じ作り）。外で書き換わったファイルの保存・未保存の kill-buffer に確かめを足すかは利用者の判断が要る |
 | K-DATA-3 | 改行をそろえるのは files-state §3.2 の仕様（Mac と同じ） |
 | K-DATA-5 | 変更の印を下ろすのは js-api §3.4 の仕様。変えるなら nem.mac と仕様の側から |
-| K-DATA-6 | 打ち切りの上限を変えるには大きい本文で暴走する式の測りが要る。色付けの式の上限は未着手（利用者のモードの式が暴走した時だけ） |
+| K-DATA-6 | 検索の側の上限を詰めるには大きい本文で暴走する式の測りが要る。ディスク一杯は本物の一杯の置き場が要る |
 | K-JS-2 | 上限があるのは、固まって保存できなくなるのを避けるため（Mac は上限なし）。realm の自動の作り直しは init.js が 2 回走るので、扱いの決めが要る |
 | K-CUST-3 | 読めなかった custom.json を上書きしない側に倒してある（内容は失わない） |
 | K-FEAT-1 | 本物の子を走らせる試験は権限の判定で拒否され、利用者の判断が出ていない |
