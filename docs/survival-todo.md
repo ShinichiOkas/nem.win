@@ -1,6 +1,6 @@
 # Survival Card の TODO（抜けの確かめ。作り直しの版）
 
-**起動版で確かめた: 24 / 211**（12-01 00:37 作成）
+**起動版で確かめた: 27 / 211**（12-01 00:44 作成）
 
 - **旧いコードで付けたチェックは全部外した。** 項目は旧い一覧の全部（確かめた記録の備考は外した。`docs/archive/survival-todo-oldcode.md`）と、Survival Card にあって旧い一覧に無いコマンド。
 - 「起動版で確かめた」に ☑ が付くのは、起動版で確かめた記録（`docs/survival-todo-checked.json`）があるものだけ。
@@ -109,7 +109,7 @@
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
 | ☐ | T047 | M-q（fill-paragraph） | 未実装 |
-| ☐ | T048 | M-x revert-buffer | 実装あり |
+| ☑ 00:41 自動の打鍵 | T048 | M-x revert-buffer | 実装あり |
 | ☐ | T049 | M-/（dabbrev。前 → 後ろ → ほかのバッファ） | 未実装 |
 
 ## 操作: Query Replace
@@ -148,8 +148,8 @@
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T067 | C-x RET f（文字コード。UTF-8・CP932） | 未実装 |
-| ☐ | T068 | C-x RET r（改行。LF・CRLF） | 未実装 |
+| ☐ | T067 | C-x RET f（文字コード。UTF-8・CP932） | 実装あり |
+| ☐ | T068 | C-x RET r（改行。LF・CRLF） | 実装あり |
 
 ## 操作: Keyboard Macros
 
@@ -174,22 +174,22 @@
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
 | ☑ 00:28 自動の打鍵（TAB の補完） | T077 | M-x の TAB・SPC 補完 |  |
-| ☐ | T078 | `<f1>` k（describe-key） | 実装あり |
+| ☑ 00:41 自動の打鍵 | T078 | `<f1>` k（describe-key） | 実装あり |
 | ☐ | T079 | `<f1>` c（describe-key-briefly） | 実装あり |
 | ☐ | T080 | `<f1>` w（where-is） | 実装あり |
 | ☐ | T081 | `<f1>` x（describe-command） | 実装あり |
-| ☐ | T082 | `<f1>` o（describe-symbol） | 未実装 |
-| ☐ | T083 | `<f1>` a（apropos） | 未実装 |
+| ☐ | T082 | `<f1>` o（describe-symbol） | 実装あり |
+| ☐ | T083 | `<f1>` a（apropos） | 実装あり |
 | ☐ | T084 | `<f1>` m（describe-mode） | 実装あり |
 | ☐ | T085 | `<f1>` b（describe-bindings） | 実装あり |
-| ☐ | T086 | `<f1>` t（nem の基本の操作の一覧） | 未実装 |
+| ☑ 00:41 自動の打鍵 | T086 | `<f1>` t（nem の基本の操作の一覧） | 実装あり |
 
 ## Survival Card にあって上の操作の表に無いコマンド（仕様 083963f の survival-card.js）
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
 | ☐ | C01 | `write-file` 名前を付けて保存する | 実装あり |
-| ☐ | C02 | `cd` カレントディレクトリを変える | 未実装 |
+| ☐ | C02 | `cd` カレントディレクトリを変える | 実装あり |
 | ☐ | C03 | `isearch-forward-regexp` 正規表現で前へ探す | 実装あり |
 | ☐ | C04 | `isearch-backward-regexp` 正規表現で後ろへ探す | 実装あり |
 | ☐ | C05 | `query-replace-regexp` 正規表現で確かめながら置き換える | 実装あり |
@@ -209,7 +209,7 @@
 | ☐ | C19 | `llm` 領域を LLM に渡して応答で置き換える | 未実装 |
 | ☐ | C20 | `llm-select-provider` LLM を選ぶ（Ollama・Anthropic・OpenAI・Gemini・Grok） | 未実装 |
 | ☐ | C21 | `siri` 領域を端末内の Apple Intelligence に渡す | 実装あり |
-| ☐ | C22 | `help-for-help` ヘルプの一覧 | 未実装 |
+| ☐ | C22 | `help-for-help` ヘルプの一覧 | 実装あり |
 
 ## Markdown の見せ方
 
