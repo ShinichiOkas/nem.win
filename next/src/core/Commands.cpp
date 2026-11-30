@@ -210,8 +210,7 @@ void registerBasicCommands(Editor& ed) {
     Buffer& b = *e->buffer(w.buffer);
     const long long amount = c.has(L"lines") ? c.integer(L"lines") : std::max(1, w.bodyRows() - 2);
     const LineNo total = b.text.lineCount();
-    if (dir > 0 && w.top + amount >= total) throw NemError(L"End of buffer");
-    if (dir < 0 && w.top == 0) throw NemError(L"Beginning of buffer");
+    // 端でも誤りにせず、表示の先頭行を 0…行数−1 に丸める（concepts.md §7 の必須。nem.mac と同じ）
     w.top = std::clamp<LineNo>(w.top + dir * amount, 0, total - 1);
     const LineNo l = b.currentLine();
     if (l < w.top) b.setPoint(b.text.lineStart(w.top));
