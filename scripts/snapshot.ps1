@@ -3,7 +3,7 @@
 #   使い方: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\snapshot.ps1 [-Exe <nem.exe>] [-Out <png>]
 #             [-File <開くファイル>] [-Keys 'C-x 2','C-e' | -Command <M-x で呼ぶ名前>]
 #   -Keys は空白区切りのキー（C- M- S- の前置き、SPC RET TAB ESC DEL <f1> <f3> <f4>、1 文字）。
-#   'text:abc' の要素は文字としてそのまま打つ（空白も文字になる）。
+#   'text:abc' の要素は文字としてそのまま打つ（空白も文字になる）。'sleep:2000' はその間（ミリ秒）待つ（子の出力を待つとき）。
 #   実入力（SendKeys・keybd_event）は前面の別の窓へ漏れるので使わない。PostMessage で nem の窓へだけ送り、
 #   修飾キーは入力状態を nem のスレッドにつないで SetKeyboardState で立てる。
 param(
@@ -140,6 +140,7 @@ try {
     } else {
         foreach ($item in $Keys) {
             if ($item.StartsWith('text:')) { Send-Text $item.Substring(5); continue }
+            if ($item.StartsWith('sleep:')) { Start-Sleep -Milliseconds ([int]$item.Substring(6)); continue }
             foreach ($tok in ($item -split ' ' | Where-Object { $_ })) {
                 if ($p.HasExited) { break }
                 Send-Key $tok
