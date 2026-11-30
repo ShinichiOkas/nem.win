@@ -168,6 +168,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     platform.writeClipboard = [&shell](const std::wstring& t) { shell.writeClipboard(t); };
   }
   platform.beep = [&shell] { shell.beep(); };
+  platform.previewWindows = true;
   platform.notify = [&shell](const std::wstring& title, const std::wstring& body) { shell.notify(title, body); };
   platform.shareText = [&shell](nem::FrameId f, const std::wstring& title, const std::wstring& text) { shell.shareText(f, title, text); };
   platform.dragText = [&shell](nem::FrameId f, const std::wstring& text) { shell.dragText(f, text); };

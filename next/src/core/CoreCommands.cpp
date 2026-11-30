@@ -75,8 +75,7 @@ void registerCoreCommands(Editor& ed) {
     b.text.undoBoundary();
     b.replace(0, b.size(), text);
     e->saveBuffer(b);
-    long long lines = std::count(text.begin(), text.end(), L'\n') + (!text.empty() && text.back() != L'\n' ? 1 : 0);
-    return Value::string(L"ok: " + std::to_wstring(lines) + L" 行を " + c.string(L"path") + L" に保存");
+    return Value::string(L"ok: " + std::to_wstring(b.text.lineCount()) + L" 行を " + (b.file.path ? *b.file.path : c.string(L"path")) + L" に保存");
   });
   ed.implement(L"buffer-info", [e](const CallContext&) {
     Buffer& b = e->working();

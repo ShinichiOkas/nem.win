@@ -74,6 +74,7 @@ void registerPreview(Editor& ed) {
     Buffer& b = ed.working();
     const std::optional<std::wstring> html = renderPreview(ed, b);
     if (!html) throw NemError(L"このモードにはプレビューがありません: " + ed.modes().modeInfo(b.id).get(L"major")->s);
+    if (!ed.platform.previewWindows) throw NemError(L"未実装: preview-buffer（表示側が無い）");
     view::PreviewView p;
     p.buffer = b.id;
     p.title = L"Preview: " + b.name;

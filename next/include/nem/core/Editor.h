@@ -220,6 +220,7 @@ struct Platform {
   std::function<void(FrameId, const std::wstring& title, const std::wstring& text)> shareText;  // Windows の共有の画面
   std::function<void(FrameId, const std::wstring& text)> dragText;                             // 外へのドラッグを始める
   std::function<std::wstring()> webView2Version;  // WebView2 ランタイムの版（無ければ空）。状態の画面が使う（役 N が追加）
+  bool previewWindows = false;  // プレビューの窓を出す表示側がある（無ければ preview-buffer は誤り。features §18・役 Y が追加）
 };
 
 struct EditorConfig {
