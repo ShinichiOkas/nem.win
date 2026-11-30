@@ -329,6 +329,31 @@ D2D1_RECT_F Renderer::drawTextLine(IDWriteTextLayout* layout, const std::wstring
   return rect;
 }
 
+// 長い行の横送り（利用者の報告 R02。旧 nem.win と同じ見せ方で、nem.mac には無い）: カーソルのある行だけ、カーソルが右に
+// はみ出すなら、窓の中ほどに来るまで左へ送り、左端に "$" を出す。戻り値は送る量（DIP。0 は送らない）。
+// 描画とクリックの位置は同じ値を使う。
+float Renderer::lineShift(IDWriteTextLayout* layout, const std::wstring& text, size_t cursorU16, float width) const {
+  if (!layout) return 0;
+  const float cw = metrics_.charWidth;
+  float cx = 0, cy = 0;
+  DWRITE_HIT_TEST_METRICS hm{};
+  layout->HitTestTextPosition(static_cast<UINT32>(std::min(cursorU16, text.size())), FALSE, &cx, &cy, &hm);
+  float w = cw;
+  if (cursorU16 < text.size() && text[cursorU16] != L'\t') w = std::max(2.0f, hm.width);
+  if (cx + w <= width) return 0;
+  // 字の途中で切れないように、"$" のすぐ右が字の頭になる量にする
+  BOOL trailing = FALSE, inside = FALSE;
+  DWRITE_HIT_TEST_METRICS at{};
+  layout->HitTestPoint(std::max(0.0f, cx - width / 2), metrics_.lineHeight / 2, &trailing, &inside, &at);
+  const float shift = std::max(0.0f, at.left - cw);
+  return std::max(shift, cx + w - width);  // 狭い窓でもカーソルは必ず見える
+}
+
+void Renderer::drawShiftMark(float x, float y) {
+  auto mark = makeLayout(L"$", false);
+  if (mark) dc_->DrawTextLayout({x, y}, mark.Get(), brush(themeColor(L"secondary")));
+}
+
 // 窓の配置: 行の高さと 'M' の幅の単位（Rect）を、本文の領域の画素に比で割り当てる
 std::vector<D2D1_RECT_F> Renderer::windowRects(const view::FrameView& frame, float width, float height) const {
   const float area = std::max(0.0f, height - metrics_.minibufferHeight());
@@ -386,6 +411,11 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
       }
       if (!layout) continue;
 
+      const float right = r.right - (sideBorder ? 1 : 0);
+      const float shift = hasCursor ? lineShift(layout.Get(), text, dcur.u16, right - x) : 0.0f;
+      const float lineX = x - shift;
+      if (shift > 0) dc_->PushAxisAlignedClip(D2D1::RectF(x + metrics_.charWidth, y, right, y + lh), D2D1_ANTIALIAS_MODE_ALIASED);
+
       auto fillRange = [&](size_t a, size_t b, float extra, Rgba color) {
         if (composing) {
           if (a >= cursorU16) a += comp->text.size();
@@ -395,7 +425,7 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
         DWRITE_HIT_TEST_METRICS hm{};
         layout->HitTestTextPosition(static_cast<UINT32>(std::min(a, text.size())), FALSE, &x0, &hy, &hm);
         layout->HitTestTextPosition(static_cast<UINT32>(std::min(b, text.size())), FALSE, &x1, &hy, &hm);
-        fill({x + x0, y, x + x1 + extra, y + lh}, color);
+        fill({lineX + x0, y, lineX + x1 + extra, y + lh}, color);
       };
       // 背景の重ね順: 色付けの bg → 領域 → isearch（後が上）
       for (const auto& span : line.faces) {
@@ -413,19 +443,23 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
                     themeColor(kind == view::Overlay::Kind::Region ? L"region" : L"match"));
         }
       }
-      const D2D1_RECT_F cr = drawTextLine(layout.Get(), text, x, y, dcur, w.tabWidth);
+      const D2D1_RECT_F cr = drawTextLine(layout.Get(), text, lineX, y, dcur, w.tabWidth);
       if (hasCursor && caret && w.selected) {
         D2D1_RECT_F at = cr;
         if (composing) {
           float cx = 0, cy = 0;
           DWRITE_HIT_TEST_METRICS hm{};
           layout->HitTestTextPosition(static_cast<UINT32>(cursorU16), FALSE, &cx, &cy, &hm);
-          at = {x + cx, y, x + cx + 2, y + lh};
+          at = {lineX + cx, y, lineX + cx + 2, y + lh};
           float ix = 0;
           layout->HitTestTextPosition(static_cast<UINT32>(std::min(dcur.u16, text.size())), FALSE, &ix, &cy, &hm);
-          fill({x + ix, y, x + ix + 2, y + lh}, themeColor(L"cursor"));
+          fill({lineX + ix, y, lineX + ix + 2, y + lh}, themeColor(L"cursor"));
         }
         *caret = at;
+      }
+      if (shift > 0) {
+        dc_->PopAxisAlignedClip();
+        drawShiftMark(x, y);
       }
     }
   }
@@ -560,17 +594,27 @@ void Renderer::drawMinibuffer(const view::FrameView& f, const D2D1_RECT_F& r, bo
     layout->SetUnderline(TRUE, {static_cast<UINT32>(cursorU16), static_cast<UINT32>(comp->text.size())});
     cur.style = view::Cursor::Style::Hidden;
   }
-  const D2D1_RECT_F cr = drawTextLine(layout.Get(), text, x, y, cur);
+  // 長い入力は本文の行と同じく横に送る（変換中は未確定の中のカーソルを追う）
+  const size_t follow =
+      composing ? cursorU16 + static_cast<size_t>(std::clamp<int>(comp->caret, 0, static_cast<int>(comp->text.size()))) : cursorU16;
+  const float shift = lineShift(layout.Get(), text, follow, r.right - x);
+  const float lineX = x - shift;
+  if (shift > 0)
+    dc_->PushAxisAlignedClip(D2D1::RectF(x + metrics_.charWidth, y, r.right, y + metrics_.lineHeight), D2D1_ANTIALIAS_MODE_ALIASED);
+  const D2D1_RECT_F cr = drawTextLine(layout.Get(), text, lineX, y, cur);
   if (selected && caret) {
     float cx = 0, cy = 0;
     DWRITE_HIT_TEST_METRICS hm{};
     layout->HitTestTextPosition(static_cast<UINT32>(cursorU16), FALSE, &cx, &cy, &hm);
-    *caret = composing ? D2D1_RECT_F{x + cx, y, x + cx + 2, y + metrics_.lineHeight} : cr;
+    *caret = composing ? D2D1_RECT_F{lineX + cx, y, lineX + cx + 2, y + metrics_.lineHeight} : cr;
     if (composing) {
-      const size_t at = cursorU16 + static_cast<size_t>(std::clamp<int>(comp->caret, 0, static_cast<int>(comp->text.size())));
-      layout->HitTestTextPosition(static_cast<UINT32>(at), FALSE, &cx, &cy, &hm);
-      fill({x + cx, y, x + cx + 2, y + metrics_.lineHeight}, themeColor(L"cursor"));
+      layout->HitTestTextPosition(static_cast<UINT32>(follow), FALSE, &cx, &cy, &hm);
+      fill({lineX + cx, y, lineX + cx + 2, y + metrics_.lineHeight}, themeColor(L"cursor"));
     }
+  }
+  if (shift > 0) {
+    dc_->PopAxisAlignedClip();
+    drawShiftMark(x, y);
   }
 }
 
@@ -731,9 +775,14 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
     auto layout = makeLayout(line.text, false);
     if (!layout) return hit;
     setTabWidth(layout.Get(), w.tabWidth);
+    float shift = 0;
+    if (index == w.cursor.lineIndex) {  // 横に送って描いた行は、送った分を足して字の位置にする
+      const float right = r.right - (r.right < width - 1 ? 1 : 0);
+      shift = lineShift(layout.Get(), line.text, graphemeStart(line, w.cursor.grapheme), right - r.left - kLeftMargin);
+    }
     BOOL trailing = FALSE, inside = FALSE;
     DWRITE_HIT_TEST_METRICS hm{};
-    layout->HitTestPoint(std::max(0.0f, lx), metrics_.lineHeight / 2, &trailing, &inside, &hm);
+    layout->HitTestPoint(std::max(0.0f, lx) + shift, metrics_.lineHeight / 2, &trailing, &inside, &hm);
     const size_t u16 = hm.textPosition + (trailing ? hm.length : 0);
     hit.grapheme = graphemeAt(line, u16);
     return hit;
