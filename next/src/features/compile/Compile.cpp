@@ -508,10 +508,12 @@ void registerCompile(Editor& ed) {
   });
 
   ed.implement(L"kill-compilation", [e](const CallContext&) {
+    // いまのバッファで走っていればそれ、無ければ *compilation*（nem.mac と同じ）
+    auto running = [](State* s) { return s && s->process && s->process->running(); };
     State* st = stateIn(e->working());
-    if (!st)
+    if (!running(st))
       if (Buffer* b = e->findBuffer(L"*compilation*")) st = stateIn(*b);
-    if (!st || !st->process || !st->process->running()) throw NemError(L"No compilation is running");
+    if (!running(st)) throw NemError(L"No compilation is running");
     st->process->kill();
     return Value::null();
   });
