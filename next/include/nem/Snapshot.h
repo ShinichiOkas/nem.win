@@ -77,6 +77,7 @@ struct WindowView {
   WindowId id;
   BufferId buffer;
   Rect rect;
+  // 打鍵が向いている窓。ミニバッファを開いている間はどの窓も偽（カーソルの塗りと IME の位置はミニバッファ側・役 M の 8b0190e）
   bool selected = false;
   Layout layout = Layout::Proportional;
   std::vector<LinePtr> lines;   // 見える行（上から）
