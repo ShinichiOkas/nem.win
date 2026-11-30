@@ -350,6 +350,11 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
     b_.appendOutput(terminalExitText(code));
     b_.setModified(false);
     session_->setInputMode(TerminalSession::InputMode::Copy);
+    // 終わりの行が見える所へ（画面の空行の後ろに足すので、そのままでは窓の外になる）
+    for (Window* w : windows()) {
+      ed_.setWindowPoint(*w, b_.size());
+      w->top = std::max<LineNo>(0, b_.text.lineCount() - w->bodyRows());
+    }
     ed_.message(b_.name + L": プロセスが終了しました");
     ed_.dirty = true;
   }
