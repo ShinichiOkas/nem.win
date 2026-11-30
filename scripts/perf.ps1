@@ -47,7 +47,11 @@ if ($Select.Count -gt 0) {
 if ($List) { $scenarios | ForEach-Object { "{0,-28} {1}" -f $_.Id, $_.Title }; exit 0 }
 if ($scenarios.Count -eq 0) { throw "合う場面が無い: $($Select -join ',')" }
 
-if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
+if (-not $Exe) {
+    # 出力の場所はビルドの道具で変わる（Ninja: build\、Visual Studio: build\Release\。build.ps1 の Find-Exe と同じ）
+    $Exe = Join-Path $root "build\Release\nem.exe"
+    if (-not (Test-Path -LiteralPath $Exe)) { $Exe = Join-Path $root "build\nem.exe" }
+}
 if (-not (Test-Path -LiteralPath $Exe)) { throw "nem.exe が無い: $Exe（先にビルドする）" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 
