@@ -67,7 +67,8 @@ void expand(Editor& ed, std::optional<State>& state) {
   }
   state.reset();
 
-  const std::wstring extra = L"_";
+  std::wstring extra = L"_";
+  if (const auto info = edit::syntaxInfoOf(ed, b)) extra += info->extraWordChars;
   const std::vector<std::wstring> here = edit::graphemes(b.allText());
   const Pos point = b.point();
   Pos start = point;

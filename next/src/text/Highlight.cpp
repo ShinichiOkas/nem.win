@@ -616,4 +616,15 @@ std::shared_ptr<const Syntax> SyntaxTable::find(const std::wstring& mode) const 
   return it == table_.end() ? nullptr : it->second;
 }
 
+SyntaxInfo syntaxInfo(const Syntax& syntax) {
+  SyntaxInfo r;
+  r.lineComment = syntax.lineComment;
+  if (syntax.blockComment) {
+    r.blockOpen = syntax.blockComment->first;
+    r.blockClose = syntax.blockComment->second;
+  }
+  r.extraWordChars.assign(syntax.extraWordChars.begin(), syntax.extraWordChars.end());
+  return r;
+}
+
 }  // namespace nem::text

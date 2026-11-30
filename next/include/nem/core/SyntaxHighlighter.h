@@ -6,7 +6,9 @@
 //   nem.highlight(code, lang): syntax->html(editor, code, lang)
 #pragma once
 #include <memory>
+#include <optional>
 
+#include "nem/Highlight.h"
 #include "nem/core/Editor.h"
 
 namespace nem::core {
@@ -18,6 +20,8 @@ class SyntaxHighlighter : public Highlighter {
   // 規則だけを確かめる（モードを登録する前の検査）
   virtual Status check(const Value& spec) const = 0;
   virtual std::wstring html(Editor& ed, const std::wstring& code, const std::wstring& lang) = 0;
+  // モードの規則（親をたどる）のコメントの書き方・語の記号。規則が無ければ nullopt。
+  virtual std::optional<text::SyntaxInfo> info(Editor& ed, const std::wstring& mode) = 0;
 };
 
 std::unique_ptr<SyntaxHighlighter> makeSyntaxHighlighter();

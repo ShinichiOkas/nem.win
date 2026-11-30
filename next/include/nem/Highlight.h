@@ -6,6 +6,8 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "nem/Base.h"
 #include "nem/Text.h"
@@ -17,6 +19,14 @@ struct Syntax;
 
 // syntax の宣言を組み立てる。誤りは §3.1 の文言（「正規表現が読めません: …」ほか。モード名の接頭辞は呼び手が付ける）。
 Status compileSyntax(const Value& spec, std::shared_ptr<const Syntax>& out);
+
+// 規則のうち編集コマンドが読む分（コメントの書き方・語の記号。features §7・§14）
+struct SyntaxInfo {
+  std::vector<std::wstring> lineComment;
+  std::wstring blockOpen, blockClose;  // ブロックコメントが無ければ空
+  std::wstring extraWordChars;
+};
+SyntaxInfo syntaxInfo(const Syntax& syntax);
 
 // 色の区間 1 つ。face は空でありうる（コードブロックの背景だけ）。
 // block が空でなければコードブロックの中: face の見た目に、block の顔の背景を重ね（背景があれば置き換え）、

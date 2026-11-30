@@ -8,6 +8,8 @@ void registerEditFeatures(Editor& ed) {
   registerFillCommands(ed);
   registerDabbrevCommands(ed);
   registerMacroCommands(ed);
+  registerCommentCommands(ed);
+  registerGotoCommands(ed);  // goto-line・goto-char は基本のコマンドの本体を置き換える（対話で尋ねる）
 }
 
 }  // namespace nem::core

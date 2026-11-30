@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "nem/core/Editor.h"
+#include "nem/core/SyntaxHighlighter.h"
 
 namespace nem::core {
 
@@ -13,8 +14,18 @@ void registerRegisterCommands(Editor& ed);
 void registerFillCommands(Editor& ed);
 void registerDabbrevCommands(Editor& ed);
 void registerMacroCommands(Editor& ed);
+void registerCommentCommands(Editor& ed);
+void registerGotoCommands(Editor& ed);
 
 namespace edit {
+
+// バッファのメジャーモードの色付けの規則（コメントの書き方・語の記号）
+inline std::optional<text::SyntaxInfo> syntaxInfoOf(Editor& ed, const Buffer& b) {
+  auto* h = dynamic_cast<SyntaxHighlighter*>(ed.highlighter());
+  const BufferModeState* state = ed.modes().findState(b.id);
+  if (!h || !state) return std::nullopt;
+  return h->info(ed, state->major);
+}
 
 // 書記素の並び
 inline std::vector<std::wstring> graphemes(const std::wstring& s) {

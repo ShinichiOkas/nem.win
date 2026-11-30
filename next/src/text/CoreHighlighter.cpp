@@ -54,6 +54,12 @@ class SyntaxHighlighterImpl final : public SyntaxHighlighter {
   void invalidate(BufferId id) override { caches_.erase(id); }
   void forget(BufferId id) override { caches_.erase(id); }
 
+  std::optional<text::SyntaxInfo> info(Editor& ed, const std::wstring& mode) override {
+    const auto syntax = syntaxOf(ed, mode);
+    if (!syntax) return std::nullopt;
+    return text::syntaxInfo(*syntax);
+  }
+
   std::wstring html(Editor& ed, const std::wstring& code, const std::wstring& lang) override {
     engine_.setLookup(lookup(ed));
     return engine_.toHtml(code, lang, [&ed](const std::wstring& face) -> std::wstring {
