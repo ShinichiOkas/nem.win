@@ -213,6 +213,33 @@
 | IME で変換中の文字列（未確定）がある間のミニバッファの横送りは、実機の IME で未確認 | 幅の計算だけ nem-selftest で確認。撮影の打鍵は IME を通らない |
 | `spec-diff.py` の必須の食い違い 61 件: 顔 29・コマンドの戻り値の型 12・引数の既定値 6・コマンドの欠け 6（comment-dwim・comment-line・create-file・keyboard-escape-quit・open-line・sleep-for）・メジャーモード 4・外から呼べる集合 2・コマンドの remote の区分 1・設定項目の既定値 1（grep-command は W-5 で固有） | `nem-spec --registry` の出力を `external/nem.mac/scripts/spec-diff.py` で突き合わせた（--allow なし） |
 
+## 外部ツールの状態表示と失敗の表示（役H。サバイバルの 86 件の外）
+
+利用者の依頼（2026-11-30）: 「M-x grepなど外部ツールに依存するコマンドがいくつかあるよね、それらについては、custmomizeなどでステータス確認ができたほうがいい。これはmac版にはまだ入れていない内容。」
+
+内訳（始める前に確定。全 18 件）: 依存の行 9 件・失敗の表示 7 件・画面 1 件・提案の文書 1 件。済 0 件。
+
+| ID | 内訳 | 状態 | 備考 |
+|---|---|---|---|
+| H-S | 画面: *Customize* の 3 行目の入口・`M-x customize-external-tools`・g で調べ直す・調べる間も止めない | 着手中 | 骨格（行は [未確認]） |
+| H-D1 | 依存の行: grep（git grep／findstr） | 未実装 | |
+| H-D2 | 依存の行: シェルのコマンド（cmd.exe） | 未実装 | |
+| H-D3 | 依存の行: 端末（ConPTY・pwsh → powershell → ComSpec） | 未実装 | |
+| H-D4 | 依存の行: ビルド（compile の既定コマンドと道具） | 未実装 | |
+| H-D5 | 依存の行: WebView2 ランタイム（JavaScript・同梱の JS） | 未実装 | |
+| H-D6 | 依存の行: AI の提供元（選択中） | 未実装 | |
+| H-D7 | 依存の行: ollama（ローカルの疎通だけ） | 未実装 | |
+| H-D8 | 依存の行: クラウドの AI の API キー（有無だけ） | 未実装 | |
+| H-D9 | 依存の行: 外からの口（nem-mcp・nem-agent） | 未実装 | |
+| H-F1 | 失敗の表示: git の管理外の M-x grep は findstr に切り替える（W-5） | 未実装 | |
+| H-F2 | 失敗の表示: grep の異常終了を「見つかりません」と言わない | 未実装 | |
+| H-F3 | 失敗の表示: grep のプログラムが無い（cmd は終了コード 1）を 0 件と言わない | 未実装 | |
+| H-F4 | 失敗の表示: compile のコマンドが無い | 未実装 | |
+| H-F5 | 失敗の表示: M-!・M-\| のコマンドが無い | 未実装 | |
+| H-F6 | 失敗の表示: AI の提供元が使えない（apple・ollama に届かない） | 未実装 | |
+| H-F7 | 失敗の表示: WebView2 を起こせないときの eval-expression・load-file | 未実装 | |
+| H-P | 共通仕様（nem.mac）への提案の文書と decisions.md の W-28 | 未実装 | |
+
 ## 対象外（保留・除外）
 
 - ⏸ 保留: Tags（M-. / M-,・後で LSP）、Rectangles（C-x r r k y t o c）、`~`（Dired のバックアップ印）、Info（C-h i）、C-z、query-replace の C-r、入力方式（C-\）、Emacs 流の正規表現、ispell 系、ほかの文字コード・find-file-literally・set-language-environment

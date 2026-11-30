@@ -55,6 +55,9 @@ add_library(NemCore STATIC
   src/NemCore/Grep.cpp
   src/NemCore/Dired.cpp
   src/NemCore/Customize.cpp
+  # 外部ツールの状態（W-28）: 行の登録簿と、中核が知る依存の調べ方
+  src/NemCore/ExternalTools.cpp
+  src/NemCore/ExternalToolProbes.cpp
   src/NemCore/Help.cpp
   # <f1> t の操作一覧（features.md §16）
   src/NemCore/SurvivalCard.cpp
@@ -212,6 +215,8 @@ add_executable(nem-selftest
   src/nem-selftest/EditorIntegrationTests.cpp
   # キーボードマクロ・customize・ヘルプ（docs/survival-todo.md の T069〜T086。キー列と偽のミニバッファ）
   src/nem-selftest/MacroHelpCustomizeTests.cpp
+  # 外部ツールの状態の画面と、依存が足りないときの失敗の表示（W-28）
+  src/nem-selftest/ExternalToolsTests.cpp
   # 対話の引数収集と履歴（全コマンドの洗い出し・nem.mac の interactive との突き合わせ・M-p の履歴。役E）
   src/nem-selftest/InteractiveTests.cpp
   src/nem-mcp/McpBridge.cpp

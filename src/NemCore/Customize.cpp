@@ -1,6 +1,7 @@
 // NemCore: customize（*Customize* バッファ）。features.md §17・options-modes.md §1.6/§1.7。
 #include "NemCore/Customize.h"
 #include "NemCore/Buffer.h"
+#include "NemCore/ExternalTools.h"
 #include "NemCore/Persist.h"
 
 #include <windows.h>
@@ -49,6 +50,18 @@ bool isColorNumber(const std::wstring& w) {
     for (wchar_t c : w) if (!iswdigit(c)) return false;
     int n = std::stoi(w);
     return n >= 0 && n <= 255;
+}
+
+// *Customize*（群・項目の指定が無い画面）の「外部ツールの状態」の行（1 始まり。見出し・保存先の次）。
+constexpr long long kToolsLinkLine = 3;
+const wchar_t* const kToolsBufferName = L"*Customize External Tools*";
+
+// ホーム（%USERPROFILE%）を ~ に縮める。
+std::wstring shortenHome(std::wstring path) {
+    wchar_t buf[MAX_PATH * 2];
+    const DWORD n = GetEnvironmentVariableW(L"USERPROFILE", buf, static_cast<DWORD>(std::size(buf)));
+    if (n > 0 && n < std::size(buf) && path.size() > n && path.compare(0, n, buf, n) == 0 && path[n] == L'\\') path = L"~" + path.substr(n);
+    return path;
 }
 
 std::wstring lower(const std::wstring& s) {
@@ -309,11 +322,11 @@ std::wstring CustomizeEngine::render(const std::wstring& group, const std::wstri
     put(L"  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・前・g 読み直し・q 閉じる", face(L"comment"));
     nl();
     {
-        std::wstring shown = persist_ ? customJsonPath() : std::wstring(L"（なし）");
-        wchar_t buf[MAX_PATH * 2];
-        const DWORD n = GetEnvironmentVariableW(L"USERPROFILE", buf, static_cast<DWORD>(std::size(buf)));
-        if (n > 0 && n < std::size(buf) && shown.size() > n && shown.compare(0, n, buf, n) == 0 && shown[n] == L'\\') shown = L"~" + shown.substr(n);
-        put(L"保存先: " + shown, face(L"comment"));
+        put(L"保存先: " + shortenHome(persist_ ? customJsonPath() : std::wstring(L"（なし）")), face(L"comment"));
+        nl();
+    }
+    if (tools_ && group.empty() && option.empty()) { // 3 行目（kToolsLinkLine）。項目ではないので n/p では止まらない
+        put(L"外部ツールの状態（grep・compile・端末・AI など）: この行で RET か M-x customize-external-tools", face(L"link"));
         nl();
     }
     nl();
@@ -386,7 +399,7 @@ const CustomizeItem* CustomizeEngine::itemAtPoint(View& v) const {
     if (!host_.currentLine) return nullptr;
     const long long line = host_.currentLine();
     for (const auto& it : v.items) {
-        if (line == it.line || (!it.isFace && line == it.line + 1)) return &it; // 説明の行も項目の行として扱う
+        if (line == it.line || (!it.isFace && !it.isTool && line == it.line + 1)) return &it; // 説明の行も項目の行として扱う
     }
     return nullptr;
 }
@@ -394,7 +407,7 @@ const CustomizeItem* CustomizeEngine::itemAtPoint(View& v) const {
 void CustomizeEngine::show(View& v, std::optional<long long> keepLine) {
     v.items.clear();
     std::vector<TextFaceSpan> spans;
-    std::wstring text = render(v.group, v.option, &v.items, &spans);
+    std::wstring text = v.tools ? renderExternalTools(&v.items, &spans) : render(v.group, v.option, &v.items, &spans);
     if (host_.setBufferText) host_.setBufferText(v.bufferName, text, L"customize-mode");
     if (host_.setBufferFaces) host_.setBufferFaces(v.bufferName, spans);
     const long long line = keepLine ? *keepLine : (v.items.empty() ? 1 : v.items.front().line);
@@ -403,6 +416,8 @@ void CustomizeEngine::show(View& v, std::optional<long long> keepLine) {
 
 // 開いている *Customize* 系を全部作り直す。各バッファの行は保ち、いまのバッファは変えない。閉じたバッファは忘れる（作り直さない）。
 void CustomizeEngine::refreshAll() {
+    // 状態の画面があれば、すぐ分かることは調べ直す（設定項目を変えた直後に古い値を出さない）
+    if (tools_) for (const auto& kv : views_) if (kv.second.tools) { tools_->reevaluate(); break; }
     for (auto it = views_.begin(); it != views_.end();) {
         std::optional<long long> line = host_.bufferLine ? host_.bufferLine(it->first) : std::nullopt;
         if (host_.bufferLine && !line) { it = views_.erase(it); continue; }
@@ -412,6 +427,7 @@ void CustomizeEngine::refreshAll() {
 }
 
 Value CustomizeEngine::customize() {
+    rememberOrigin();
     View& v = views_[L"*Customize*"];
     v.bufferName = L"*Customize*"; v.group.clear(); v.option.clear();
     show(v, std::nullopt);
@@ -438,9 +454,122 @@ Value CustomizeEngine::customizeOption(const std::wstring& option) {
     return Value::null();
 }
 
+void CustomizeEngine::rememberOrigin() {
+    const std::wstring name = host_.currentBufferName ? host_.currentBufferName() : L"";
+    if (views_.count(name)) return;
+    if (host_.currentDirectory) origin_ = host_.currentDirectory();
+}
+
+bool CustomizeEngine::onToolsLink(const View& v) const {
+    return tools_ && !v.tools && v.group.empty() && v.option.empty() && host_.currentLine && host_.currentLine() == kToolsLinkLine;
+}
+
+std::wstring CustomizeEngine::renderExternalTools(std::vector<CustomizeItem>* items, std::vector<TextFaceSpan>* spans) const {
+    std::wstring out;
+    long long line = 0;
+    long long column = 0;
+    auto put = [&](const std::wstring& s, const FaceStyle& style) {
+        std::wstring flat = s;
+        for (auto& ch : flat) if (ch == L'\n' || ch == L'\r' || ch == L'\t') ch = L' '; // 1 行に収める（項目の行の番号がずれない）
+        const long long length = static_cast<long long>(graphemeCount(flat));
+        if (spans && length > 0 && style != FaceStyle{}) spans->push_back(TextFaceSpan{line, column, length, style});
+        out += flat;
+        column += length;
+    };
+    auto face = [&](const wchar_t* name) { return faceTable_.style(name); };
+    auto plain = [&](const std::wstring& s) { put(s, FaceStyle{}); };
+    auto nl = [&]() { out += L"\n"; ++line; column = 0; };
+    auto stateFace = [&](ToolState s) {
+        return face(s == ToolState::Ok ? L"string" : s == ToolState::Missing || s == ToolState::Partial ? L"warning" : L"comment");
+    };
+
+    put(L"Customize", face(L"keyword"));
+    put(L"  外部ツールの状態  g 調べ直す・n/p 次・前・RET 設定の行の項目を開く・q 閉じる", face(L"comment"));
+    nl();
+    if (!tools_) return out;
+    put(L"調べた場所: " + shortenHome(tools_->directory()) + L"（grep と compile の既定は場所で変わる）", face(L"comment"));
+    nl();
+    nl();
+    for (const ToolEntry& e : tools_->entries()) {
+        if (items) items->push_back(CustomizeItem{false, L"", line + 1, true});
+        put(L"■ " + e.title, face(L"keyword"));
+        plain(L"  ");
+        put(toolStateText(e.report.state), stateFace(e.report.state));
+        nl();
+        if (!e.commands.empty()) {
+            put(L"    使うコマンド: " + e.commands, face(L"comment"));
+            nl();
+        }
+        for (const ToolLine& l : e.report.lines) {
+            if (!l.option.empty()) {
+                if (items) items->push_back(CustomizeItem{false, l.option, line + 1, true});
+                plain(L"    設定 ");
+                put(l.option, face(L"function-name"));
+                plain(L": " + l.value);
+            } else {
+                plain(L"    " + l.label + L": " + l.value);
+            }
+            nl();
+        }
+        for (const std::wstring& f : e.report.fixes) {
+            put(L"    直し方: " + f, face(L"warning"));
+            nl();
+        }
+        nl();
+    }
+    return out;
+}
+
+Value CustomizeEngine::customizeExternalTools() {
+    if (!tools_) throw NemError(L"外部ツールの状態は調べられません");
+    rememberOrigin();
+    if (origin_.empty() && host_.currentDirectory) origin_ = host_.currentDirectory();
+    View& v = views_[kToolsBufferName];
+    v.bufferName = kToolsBufferName;
+    v.group.clear();
+    v.option.clear();
+    v.tools = true;
+    tools_->refresh(origin_);
+    show(v, std::nullopt);
+    if (host_.switchToBuffer) host_.switchToBuffer(v.bufferName);
+    return Value::null();
+}
+
+void CustomizeEngine::refreshToolsView() {
+    auto found = views_.find(kToolsBufferName);
+    if (found == views_.end()) return;
+    View& v = found->second;
+    const std::optional<long long> line = host_.bufferLine ? host_.bufferLine(v.bufferName) : std::nullopt;
+    if (host_.bufferLine && !line) { views_.erase(found); return; }
+    // ポイントは「何番目の項目の何行下か」で覚える（直し方が足されて下の行がずれても、同じ項目に残る）
+    size_t index = 0;
+    long long offset = 0;
+    bool anchored = false;
+    for (size_t i = 0; line && i < v.items.size(); ++i) {
+        if (v.items[i].line > *line) break;
+        index = i;
+        offset = *line - v.items[i].line;
+        anchored = true;
+    }
+    v.items.clear();
+    std::vector<TextFaceSpan> spans;
+    const std::wstring text = renderExternalTools(&v.items, &spans);
+    if (host_.setBufferText) host_.setBufferText(v.bufferName, text, L"customize-mode");
+    if (host_.setBufferFaces) host_.setBufferFaces(v.bufferName, spans);
+    const long long target = anchored && index < v.items.size() ? v.items[index].line + offset : (line ? *line : 1);
+    if (host_.moveBufferPoint) host_.moveBufferPoint(v.bufferName, target, 2);
+}
+
 Value CustomizeEngine::customizeSet(const std::optional<std::wstring>& input) {
     View* v = currentView();
     if (!v) throw NemError(L"*Customize* のバッファではありません");
+    if (onToolsLink(*v)) return customizeExternalTools();
+    if (v->tools) {
+        const CustomizeItem* row = itemAtPoint(*v);
+        if (!row || row->name.empty()) throw NemError(L"設定の行で使います");
+        const std::wstring option = row->name;
+        return customizeOption(option);
+    }
     const CustomizeItem* found = itemAtPoint(*v);
     if (!found) throw NemError(L"項目の行で使います");
     const CustomizeItem it = *found; // refreshAll が items を作り直す
@@ -486,6 +615,7 @@ Value CustomizeEngine::customizeSave() {
 Value CustomizeEngine::customizeReset() {
     View* v = currentView();
     if (!v) throw NemError(L"*Customize* のバッファではありません");
+    if (v->tools) throw NemError(L"設定の行で RET を押すと項目の画面が開きます（既定に戻すのはそこで r）");
     const CustomizeItem* found = itemAtPoint(*v);
     if (!found) throw NemError(L"項目の行で使います");
     const CustomizeItem it = *found;
@@ -517,6 +647,9 @@ Value CustomizeEngine::customizeNext(long long count) {
 }
 
 Value CustomizeEngine::customizeRefresh() {
+    // 状態の画面の g は、版や接続まで全部を調べ直す
+    View* v = currentView();
+    if (tools_ && v && v->tools) tools_->refresh(origin_);
     refreshAll();
     return Value::null();
 }

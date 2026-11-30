@@ -9,6 +9,7 @@
 #include "NemCore/Compile.h"
 #include "NemCore/Customize.h"
 #include "NemCore/Dired.h"
+#include "NemCore/ExternalTools.h"
 #include "NemCore/Faces.h"
 #include "NemCore/FileIO.h"
 #include "NemCore/Frames.h"
@@ -229,6 +230,8 @@ public:
     std::unique_ptr<GrepEngine> grep;
     std::unique_ptr<DiredEngine> dired;
     std::unique_ptr<CustomizeEngine> customize;
+    // 外部ツールの状態（W-28）。行は ExternalToolProbes.cpp が宣言し、調べ方は依存を知る層が差す。裏の結果は runOnMain で受ける。
+    std::unique_ptr<ExternalTools> externalTools;
     std::unique_ptr<HelpEngine> help;
     // 検索・置換・マクロ・レジスタ・ミニバッファ履歴（SearchMacroCommands.cpp）。起動時に loadState を呼ぶ。
     std::unique_ptr<SearchMacroExtras> extras;
@@ -309,6 +312,9 @@ private:
     std::unique_ptr<RemoteServer> remote_;
     std::vector<Buffer*> previewBuffers_;         // プレビューが追従しているバッファ（バッファごとに 1 窓。空なら無し。features.md §18）
 };
+
+// 外部ツールの状態の行を宣言し、中核が知る依存の調べ方を差す（ExternalToolProbes.cpp）。
+void registerExternalToolProbes(Editor& ed);
 
 // 台本 01〜06 のコマンドの本実装を登録簿に載せる（Builtins.cpp）。
 void registerBuiltins(Editor& ed);

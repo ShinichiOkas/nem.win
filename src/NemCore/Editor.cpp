@@ -48,6 +48,7 @@ Editor::Editor() : modes(options, hooks, keymaps), highlighter(faces) {
 }
 
 Editor::~Editor() {
+    externalTools.reset(); // 裏の調べを待ってから、ほかのメンバを消す
     stopRemote();
     terminalHost_.reset(); // 端末の子を Buffer より先に終わらせる（メンバの破棄順に頼らない）
 }
@@ -289,6 +290,14 @@ void Editor::installEditorHost() {
     // customize は Editor の options（OptionRegistry）を正として読む・書く。custom.json の置き場は %USERPROFILE%\.nem\custom.json。
     if (!options.customFilePath && !isSnapshotLaunch()) options.customFilePath = host.stateDirectory() + L"\\custom.json";
     customize = std::make_unique<CustomizeEngine>(host, options, faces);
+    externalTools = std::make_unique<ExternalTools>();
+    externalTools->poster = [this]() { return runOnMain; }; // NemWin が差すまで（台本・検査）は、その場で調べる
+    externalTools->onChanged = [this]() {
+        customize->refreshToolsView();
+        if (redisplay) redisplay();
+    };
+    customize->setExternalTools(externalTools.get());
+    registerExternalToolProbes(*this);
     if (isSnapshotLaunch()) customize->disablePersistence();
     // 読み込みの順（options-modes.md §1.6）: 既定値（登録時）→ custom.json → 同梱のモード → init.js。文言は起動のまとめへ。
     for (const auto& m : customize->loadCustomJson()) startupWarnings.push_back(m);

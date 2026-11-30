@@ -277,6 +277,10 @@ void registerFeatureCommands(Editor& ed) {
     def(reg, L"customize-option", L"1 つの設定項目を出す", {Param::requiredString(L"name", L"設定項目の名前")}, L"null", false, L"write", true,
         [E](const CallContext& cc) -> Value { E->customize->customizeOption(cc.string(L"name")); return Value::null(); },
         askOneString(E, L"name", L"Customize option: ", L"option", [E] { return optionNameOptions(E); }));
+    // 外部ツールの状態（W-28。nem.mac にはまだ無い。提案は docs/proposal-external-tools.md）
+    def(reg, L"customize-external-tools", L"外部ツール（grep・シェル・端末・compile・WebView2・AI・外からの口）の状態を調べて並べる（g で調べ直す）",
+        {}, L"null", false, L"write", false,
+        [E](const CallContext&) -> Value { E->customize->customizeExternalTools(); return Value::null(); });
     def(reg, L"save-options", L"変えた設定項目と顔を custom.json へ保存する。戻り値は保存先", {}, L"string", true, L"write", false,
         [E](const CallContext&) -> Value {
             const std::wstring path = E->customize->saveOptions();

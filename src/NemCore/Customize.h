@@ -17,6 +17,8 @@
 
 namespace nem {
 
+class ExternalTools; // ExternalTools.h（外部ツールの状態の画面が読む）
+
 // 顔の見た目（文字表記 `fg=<色> bg=<色> bold italic underline strike`。何も無ければ `default`）。
 struct FaceSpec {
     std::optional<std::wstring> fg;  // `0`〜`255`・`#rrggbb`・`@名前`
@@ -51,6 +53,7 @@ struct CustomizeItem {
     bool isFace = false;
     std::wstring name;
     long long line = 0; // 項目の行（1 始まり）。説明の行は line+1
+    bool isTool = false; // 外部ツールの状態の画面の行。name は設定の行なら項目の名前、見出しの行なら空
 };
 
 class CustomizeEngine {
@@ -104,6 +107,13 @@ public:
     Value customizeNext(long long count);
     Value customizePrevious(long long count) { return customizeNext(-count); }
     Value customizeRefresh();
+    // ---- 外部ツールの状態（W-28） ----
+    void setExternalTools(ExternalTools* tools) { tools_ = tools; }
+    Value customizeExternalTools(); // *Customize External Tools*。開くたびに調べる
+    // 画面の本文（tools が調べた結果をそのまま写す。ここでは調べない）。
+    std::wstring renderExternalTools(std::vector<CustomizeItem>* items = nullptr, std::vector<TextFaceSpan>* spans = nullptr) const;
+    // 裏の調べの結果が届いた: 開いている状態の画面だけを作り直す（ポイントは同じ項目に残す）。
+    void refreshToolsView();
 
     void registerCommands(CommandRegistry& reg);
 
@@ -111,7 +121,9 @@ public:
     void refreshAll();
 
 private:
-    struct View { std::wstring bufferName; std::wstring group; std::wstring option; std::vector<CustomizeItem> items; };
+    struct View { std::wstring bufferName; std::wstring group; std::wstring option; std::vector<CustomizeItem> items; bool tools = false; };
+    bool onToolsLink(const View& v) const; // *Customize* の「外部ツールの状態」の行か
+    void rememberOrigin();                 // customize 系でないバッファから開いたら、そのディレクトリを調べる場所にする
     View* currentView();
     const CustomizeItem* itemAtPoint(View& v) const;
     void show(View& v, std::optional<long long> keepLine); // 本文を作り直し、keepLine（無ければ最初の項目）の行の頭 + 2 にポイントを置く
@@ -119,6 +131,8 @@ private:
     std::wstring stateDir() const;
 
     EditorHost& host_;
+    ExternalTools* tools_ = nullptr;
+    std::wstring origin_;                     // 外部ツールを調べるディレクトリ
     OptionRegistry& opts_;                    // 宣言と全体の値の正（Editor の options）
     Faces& faceTable_;                        // 顔の正（Editor の faces）
     bool persist_ = true;
