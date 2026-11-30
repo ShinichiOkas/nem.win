@@ -11,8 +11,9 @@
 - 未実装（登録簿にコマンドが無い・implemented:false）: 0 件
 - 着手中（裏の役）: 0 件
 - 未確認（nem.win での実装状況をまだ確かめていない）: 0 件
+- 確かめ方の内訳（全 88 行の備考を数えた。2026-11-30 役F）: 「窓で確認」を含む行 76 件（T 74・R 2。うち中核の検査・キー列台本の併記がある 44 件は、行の中の一部の振る舞いが中核の検査だけ）／中核の検査だけの行 12 件（T006・T020〜T030。どれもキー列台本）／区別が備考から分からない行 0 件
 
-確かめの土台（2026-11-30）: `nem-selftest` は d5ecbfe で 1369/1369 通過。同じビルドの `nem-spec --registry` の出力は、コマンド 213 件・未実装（implemented:false）1 件（siri。この表の対象の操作ではない）・全体キーマップ 136 件。備考の「キー列台本」「selftest」「中核の検査」は窓を使わない検査で確認したことを指し、「窓で確認」は nem.exe を起こしてキー列を窓へ送り、撮影（`scripts/snapshot.ps1`）やファイルの中身で確かめたことを指す。打鍵は窓へ直接送るので、実機の IME を通る経路は「窓で確認」に含まない。`spec-diff.py` の nem.mac との食い違いは初回の測定で 85 件（その後は測り直していない。個別は各項目の備考）。
+確かめの土台（2026-11-30 役F。151834f で測定）: `nem-selftest` は 1401/1401 通過、共通台本（`nem-spec --conformance`）は 21/21。同じビルドの `nem-spec --registry` の出力は、コマンド 219 件・未実装（implemented:false）1 件（siri。この表の対象の操作ではない）・全体キーマップ 136 件・ミニバッファのキーマップ 10 件。備考の「キー列台本」「selftest」「中核の検査」は窓を使わない検査で確認したことを指し、「窓で確認」は nem.exe を起こしてキー列を窓へ送り、撮影（`scripts/snapshot.ps1`）やファイルの中身で確かめたことを指す。打鍵は窓へ直接送るので、実機の IME を通る経路は「窓で確認」に含まない。`external/nem.mac/scripts/spec-diff.py` の nem.mac との食い違いは必須 61 件・報告だけ 4 件（初回の測定は 85 件。内訳は下の「残り」）。
 
 ## 状態の意味
 
@@ -39,7 +40,7 @@
 |---|---|---|---|
 | T001 | C-x C-c（終了） | 済 | 役A: 窓で確認（47fd1f8）。未保存なし → 終了（exit 0）。未保存あり → 「Modified buffers exist (quit.txt); exit anyway? (yes or no) 」が出て、yes RET で終了（exit 0・ファイルは書き換わらない）、no RET で残る |
 | T002 | C-x C-f（find-file） | 済 | 役A: 窓で確認（47fd1f8）。C-x C-f → パスを打って RET でファイルが開く |
-| T003 | C-x C-s（save-buffer） | 済 | 役A: 窓で確認（47fd1f8）。C-x C-s の後のファイルの中身をバイト列で確認（編集が書かれ、改行は LF のまま）。echo は Wrote …。役E: ファイルの無いバッファの C-x C-s は誤り（path を与える）になっていた。「File to save in: 」と尋ねるように直し、窓で確認（撮影で問い、初期値の後ろに名前を足して RET、書いたファイルのバイト列）。起動直後の *scratch* にディレクトリが無く初期値が空だった点も直した。M-p・M-n は窓でも効くように直した（ミニバッファのキーマップを引いていなかった）。残り（NemWin）: 初期値のパスが長いと打っている所が窓の右へ切れて見えない |
+| T003 | C-x C-s（save-buffer） | 済 | 役A: 窓で確認（47fd1f8）。C-x C-s の後のファイルの中身をバイト列で確認（編集が書かれ、改行は LF のまま）。echo は Wrote …。役E: ファイルの無いバッファの C-x C-s は誤り（path を与える）になっていた。「File to save in: 」と尋ねるように直し、窓で確認（撮影で問い、初期値の後ろに名前を足して RET、書いたファイルのバイト列）。起動直後の *scratch* にディレクトリが無く初期値が空だった点も直した。M-p・M-n は窓でも効くように直した（ミニバッファのキーマップを引いていなかった）。初期値のパスが長いと打っている所が右へ切れていたのは役F が直し、窓で確認（問いを残して入力を横へ送り左端に $。カーソルと [No match] が見える。ca84146） |
 | T004 | C-x k（kill-buffer） | 済 | 役A: 窓で確認。C-x k → RET で既定（いまのバッファ）が閉じ、*scratch* に替わる（b9b4f6f で NemWin が requireMatch の空の入力を受けるように修正） |
 | T005 | C-g（keyboard-quit） | 済 | 役A: 窓で確認（47fd1f8）。前置き C-x の途中の C-g と、ミニバッファ（Find file:）の C-g で Quit |
 | T006 | C-x u（undo） | 済 | キー列台本: C-k → C-x u で元に戻る |
@@ -182,13 +183,13 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T076 | M-x customize | 済 | 役D: 窓で確認（撮影: M-x customize → n で項目を移動 → RET で真偽値の切り替え・数値は現在値入りのミニバッファで 72 → C-c C-c で [保存済み]・Wrote <パス>。保存先は撮影用の一時フォルダで、利用者の ~/.nem は書き換えていない）。r・顔の変更と保存・g・次の起動で読むことは中核の検査。直した: n・p・TAB で動かない／RET 後に位置がずれる／顔が出ず保存されない／保存先が NEM_HOME を無視。残り: 顔の見本に色を塗らない（バッファに顔を直接付ける口が無い） |
+| T076 | M-x customize | 済 | 役D: 窓で確認（撮影: M-x customize → n で項目を移動 → RET で真偽値の切り替え・数値は現在値入りのミニバッファで 72 → C-c C-c で [保存済み]・Wrote <パス>。保存先は撮影用の一時フォルダで、利用者の ~/.nem は書き換えていない）。r・顔の変更と保存・g・次の起動で読むことは中核の検査。直した: n・p・TAB で動かない／RET 後に位置がずれる／顔が出ず保存されない／保存先が NEM_HOME を無視。役F: 顔の見本をその顔で、見出し・項目名・説明・状態を nem.mac と同じ顔で塗るようにした。窓で確認（撮影: M-x customize-group faces）・中核の検査でも確認（60a4452） |
 
 ## Getting Help
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T077 | M-x の TAB・SPC 補完 | 済 | 役D: 窓で確認（撮影: M-x name-la TAB で一意に補完／split-w TAB TAB で共通の頭と候補／desc SPC で describe-／help-with-t RET で一意に確定して実行）。候補が実装済みの全コマンドであることは中核の検査。役A: ? の一覧を撮影（ミニバッファ内に {候補…} が出るが、窓の幅で切れて 3〜4 件しか見えない）。nem.mac との違い: 候補は *Completions* でなくミニバッファ内に 30 件まで出る（NemWin の持ち場）。残り: 補完はキー操作として動くが、コマンド minibuffer-complete・minibuffer-complete-word・minibuffer-completion-help・completing-read-candidates は登録簿に無い（<f1> w や外部の口から引けない。台本 14 の #5 が落ちる）。役E: minibuffer-complete・minibuffer-complete-word・minibuffer-completion-help・completing-read-candidates・exit-minibuffer を登録簿に載せた（中核の検査と台本 14）。exit-minibuffer の確定の口 confirmMinibuffer は NemWin が未接続 |
+| T077 | M-x の TAB・SPC 補完 | 済 | 役F: 補完は中核の 1 本（MinibufferCompletion.cpp）で、窓の TAB・SPC・?・RET・C-j はそのコマンドを通る（5d61d80）。窓で確認（撮影: M-x name-la TAB で一意に補完して [Sole completion]／split-w TAB で split-window- まで／desc SPC で describe-／help-with-t RET で一意に確定して実行／kill-r TAB と describe- ? で候補が *Completions* に出る／describe- ? の後 mo RET で *Completions* が消えて *Help* が出る／C-g で窓が元に戻る／C-j で確定／打ち足した C:\… と ~ の TAB 補完）。候補が実装済みの全コマンドであること・窓が 2 つのときに借りて戻すこと・RET の [Incomplete]・[No match] は中核の検査。exit-minibuffer の確定の口 confirmMinibuffer は接続した |
 | T078 | `<f1>` k（describe-key） | 済 | 役D: 窓で確認（撮影: <f1> k C-x C-f → エコーと、別の窓の *Help* にキー・引数・戻り値・ツール定義）。C-h は DEL のまま。直した: *Help* が登録簿の古い写しを引き、引数・記録の欄が出ず、後から登録するコマンドが無いか「未実装」になった。<f1> <f1> は中核の検査 |
 | T079 | `<f1>` c（describe-key-briefly） | 済 | 役D: 窓で確認（撮影: <f1> c C-x C-s → エコー C-x C-s runs the command save-buffer）。未定義の列と、前置きでなくなった所で読むのを止めることは中核の検査 |
 | T080 | `<f1>` w（where-is） | 済 | 役D: 窓で確認（撮影: <f1> w call-last-kbd-macro RET → call-last-kbd-macro is on C-x e）。いま効くキーをキーマップの引き順で選ぶように直した（commands.md §11.5）。無いコマンド・キーの無いコマンドは中核の検査 |
@@ -197,7 +198,17 @@
 | T083 | `<f1>` a（apropos） | 済 | 役D: 窓で確認（撮影: <f1> a kbd-macro RET → *Apropos* に 8 件とキー・説明）。直した: 正規表現を std::wregex から OS の ICU に替え、書式を nem.mac に揃えた。後から登録するコマンドも出る |
 | T084 | `<f1>` m（describe-mode） | 済 | 役D: 窓で確認（撮影: <f1> m → *Help* に text-mode と親のモードの説明）。直した: 文字列を返すだけで *Help* に出なかった |
 | T085 | `<f1>` b（describe-bindings） | 済 | 役D: 窓で確認（撮影: <f1> b → *Help* にキーとコマンドの一覧）。直した: *Help* に出なかった。並びはマイナー → メジャー（子→親）→ 全体 |
-| T086 | `<f1>` t（nem の基本の操作の一覧） | 済 | 役D: 窓で確認（撮影: <f1> t でいまの窓に *nem Survival Card*）。help-with-tutorial を実装（読み取り専用・キーは実際の割り当てから・Option は Alt、macOS だけの siri と ⌘, は載せない。（なし）の行の桁ずれも直した。割り当ての変更に追従するのは中核の検査）。残り: cd コマンドが登録簿に無いので「カレントディレクトリを変える」は（なし）。役E: cd・pwd を登録簿に載せた（M-x cd は「Change default directory: 」と尋ねる。中核の検査） |
+| T086 | `<f1>` t（nem の基本の操作の一覧） | 済 | 役D: 窓で確認（撮影: <f1> t でいまの窓に *nem Survival Card*）。help-with-tutorial を実装（読み取り専用・キーは実際の割り当てから・Option は Alt、macOS だけの siri と ⌘, は載せない。（なし）の行の桁ずれも直した。割り当ての変更に追従するのは中核の検査）。役E: cd・pwd を登録簿に載せた（M-x cd は「Change default directory: 」と尋ねる）。役F: 窓で確認（撮影: 「カレントディレクトリを変える」の行が M-x cd。M-x cd の問いで TAB はディレクトリだけを *Completions* に出す） |
+
+## 残り・見つけた不具合（未着手の票。2026-11-30 役F）
+
+上の 86 件と報告 2 件の外で見つけたもの。見たことだけを書く。
+
+| 内容 | どう見たか |
+|---|---|
+| ミニバッファの中で C-a・C-e・C-b・C-f・C-k・C-y と左右の矢印が効かない。窓の入力欄はカーソルが末尾に固定で、末尾に打つ・BS で消すだけ（concepts.md §9.1 は普通の編集キーが効くことを必須にしている） | コードを読んで確認（`src/NemWin/main.cpp` の OnKeyDown・OnChar）。撮影はしていない |
+| M-x grep の既定 `git grep -n` は git の外で「fatal: not a git repository」（終了コード 128）になり、エコーは「Grep: 見つかりません」と出る（W-5） | 撮影（隔離した一時フォルダで M-x grep） |
+| `spec-diff.py` の必須の食い違い 61 件: 顔 29・コマンドの戻り値の型 12・引数の既定値 6・コマンドの欠け 6（comment-dwim・comment-line・create-file・keyboard-escape-quit・open-line・sleep-for）・メジャーモード 4・外から呼べる集合 2・コマンドの remote の区分 1・設定項目の既定値 1（grep-command は W-5 で固有） | `nem-spec --registry` の出力を `external/nem.mac/scripts/spec-diff.py` で突き合わせた（--allow なし） |
 
 ## 対象外（保留・除外）
 
