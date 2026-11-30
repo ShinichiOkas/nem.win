@@ -6,6 +6,7 @@
 //
 // 環境変数（試験・撮影。名前は Mac の版と同じ）:
 //   NEM_PREVIEW_SNAPSHOT=<path.png>  読み込みのたびに頁の絵を書く。<path.png>.json に頁の中の表の様子を書く
+//   NEM_PREVIEW_CLOAK=1  試験の形でない普通の道（置き場・窓の形・前へ出す手順）を通すが、窓は覆って見せず、リンクも開かない
 #include "PreviewWindow.h"
 
 #include <windows.h>
@@ -167,6 +168,7 @@ struct PreviewHost::Impl {
   bool envRequested = false;
   bool dark = false;
   std::wstring shotPath;
+  bool cloaked = false;  // NEM_PREVIEW_CLOAK
 
   // ---------------------------------------------------------------- 置き場: nem の窓の右隣（8 px あけて）・同じ大きさ
   struct Find {
@@ -183,14 +185,25 @@ struct PreviewHost::Impl {
     }
     return TRUE;
   }
+  // GetWindowRect には見えない縁（大きさを変える余白）が入るので、見えている矩形で置き場を決めて縁の分を戻す
   RECT initialRect() const {
     Find f;
     EnumWindows(findMain, reinterpret_cast<LPARAM>(&f));
-    RECT m{};
-    if (!f.found || !GetWindowRect(f.found, &m)) m = RECT{80, 80, 80 + 800, 80 + 700};
+    RECT outer{};
+    if (!f.found || !GetWindowRect(f.found, &outer)) outer = RECT{80, 80, 80 + 800, 80 + 700};
+    if (options.testMode) return RECT{-32000, -32000, -32000 + (outer.right - outer.left), -32000 + (outer.bottom - outer.top)};
+    RECT m = outer;
+    RECT edge{};  // 見えない縁の幅（左・上・右・下）
+    RECT visible{};
+    if (f.found && !IsZoomed(f.found) && !IsIconic(f.found) &&
+        SUCCEEDED(DwmGetWindowAttribute(f.found, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible))) &&
+        visible.right > visible.left && visible.left >= outer.left && visible.right <= outer.right) {
+      edge = RECT{visible.left - outer.left, visible.top - outer.top, outer.right - visible.right, outer.bottom - visible.bottom};
+      m = visible;
+    }
     LONG w = m.right - m.left, h = m.bottom - m.top;
-    if (options.testMode) return RECT{-32000, -32000, -32000 + w, -32000 + h};
-    LONG x = m.right + 8, y = m.top;
+    const LONG gap = f.found ? MulDiv(8, static_cast<int>(GetDpiForWindow(f.found)), 96) : 8;
+    LONG x = m.right + gap, y = m.top;
     MONITORINFO mi{};
     mi.cbSize = sizeof(mi);
     if (GetMonitorInfoW(MonitorFromRect(&m, MONITOR_DEFAULTTONEAREST), &mi)) {
@@ -199,7 +212,7 @@ struct PreviewHost::Impl {
       if (w > space) {
         // 右に入り切らない: 空きが読める幅ならその幅、狭ければ作業領域の右半分（編集の窓の左半分は隠さない）
         const LONG half = (wa.right - wa.left) / 2;
-        if (space >= 480) w = space;
+        if (space >= MulDiv(480, static_cast<int>(f.found ? GetDpiForWindow(f.found) : 96), 96)) w = space;
         else {
           w = std::min(w, half);
           x = wa.right - w;
@@ -209,13 +222,17 @@ struct PreviewHost::Impl {
       y = std::max(wa.top, std::min(y, wa.bottom - h));
       x = std::max(wa.left, x);
     }
-    return RECT{x, y, x + w, y + h};
+    return RECT{x - edge.left, y - edge.top, x + w + edge.right, y + h + edge.bottom};
   }
 
   // 焦点を移さずに前へ出す（打ち続けられる）
   void raise(Win& w) {
     if (IsIconic(w.hwnd)) ShowWindow(w.hwnd, SW_SHOWNOACTIVATE);
     if (options.testMode) return;
+    // nem が前面の時だけほかの窓の上へ出す（外の操作の口や AI から呼ばれた時に、利用者が使っているアプリの上に出さない）
+    DWORD front = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &front);
+    if (front != GetCurrentProcessId()) return;
     constexpr UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
     SetWindowPos(w.hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags);
     SetWindowPos(w.hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
@@ -228,7 +245,7 @@ struct PreviewHost::Impl {
 
   // 既定のアプリ・ブラウザで開く。http・https・mailto と、実行されない種類のローカルのファイルだけ。試験の形では何も起こさない
   void openExternally(const std::wstring& uri) {
-    if (options.testMode) return;
+    if (options.testMode || cloaked) return;
     std::wstring target;
     const std::wstring local = urlToPath(uri);
     if (!local.empty()) {
@@ -512,6 +529,19 @@ struct PreviewHost::Impl {
     if (!w) return DefWindowProcW(hwnd, msg, wp, lp);
     Impl& p = *w->owner;
     switch (msg) {
+      case WM_ERASEBKGND: {  // 頁が出るまでの地の色は明暗に合わせる
+        RECT rc{};
+        GetClientRect(hwnd, &rc);
+        HBRUSH b = CreateSolidBrush(p.dark ? RGB(13, 17, 23) : RGB(255, 255, 255));
+        FillRect(reinterpret_cast<HDC>(wp), &rc, b);
+        DeleteObject(b);
+        return 1;
+      }
+      case WM_DPICHANGED: {
+        const RECT* r = reinterpret_cast<const RECT*>(lp);
+        SetWindowPos(hwnd, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE);
+        return 0;
+      }
       case WM_SIZE:
         if (w->controller && wp != SIZE_MINIMIZED) {
           RECT rc{};
@@ -599,11 +629,16 @@ struct PreviewHost::Impl {
         w->title = v.title;
         w->showSerial = v.showSerial;
         const RECT r = initialRect();
-        const DWORD ex = options.testMode ? (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) : 0;
+        const DWORD ex = options.testMode ? (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW)
+                                          : (cloaked ? WS_EX_TOOLWINDOW : 0);  // 覆う試験ではタスクバーにも出さない
         w->hwnd = CreateWindowExW(ex, kWindowClass, v.title.c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, r.left, r.top,
                                   r.right - r.left, r.bottom - r.top, nullptr, nullptr, GetModuleHandleW(nullptr), w.get());
         if (!w->hwnd) continue;
         applyTheme(*w);
+        if (cloaked) {
+          BOOL on = TRUE;
+          DwmSetWindowAttribute(w->hwnd, DWMWA_CLOAK, &on, sizeof(on));
+        }
         windows[v.buffer.v] = w;
         ShowWindow(w->hwnd, SW_SHOWNOACTIVATE);
         raise(*w);
@@ -653,7 +688,6 @@ struct PreviewHost::Impl {
     wc.hInstance = instance;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));
-    wc.hbrBackground = reinterpret_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     wc.lpszClassName = kWindowClass;
     RegisterClassExW(&wc);
     WNDCLASSEXW ww{sizeof(ww)};
@@ -688,6 +722,8 @@ struct PreviewHost::Impl {
 PreviewHost::PreviewHost(PreviewOptions options) : impl_(std::make_unique<Impl>()) {
   impl_->options = std::move(options);
   impl_->shotPath = envValue(L"NEM_PREVIEW_SNAPSHOT");
+  impl_->cloaked = envValue(L"NEM_PREVIEW_CLOAK") == L"1";
+  if (impl_->cloaked) impl_->options.testMode = false;  // 普通の道を通す（窓は覆う）
 }
 
 PreviewHost::~PreviewHost() { stop(); }
