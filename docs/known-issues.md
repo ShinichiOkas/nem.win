@@ -49,3 +49,6 @@
 | K-SPEC-2 | nem-next --conformance は自分では隔離しない（NEM_HOME・USERPROFILE・LOCALAPPDATA は next/conformance.ps1 が一時フォルダに向ける。conformance.md は実行器が守ることとしている）。素で起こさない | next/src/app/Conformance.cpp |
 | K-SPEC-3 | next/conformance.ps1 は実行のたびに %TEMP%\nem-next-spec-<pid> が残ることがある（終わった直後は消せず、黙って残す。後からは消せる） | next/conformance.ps1 finally |
 | K-SPEC-4 | js-api §3.4 の nem.highlight の例は f-type だが、見た目が同じ顔は名前の順で先の物になる（Mac の Highlight.swift highlightHTML を読むと f-builtin になりうる。nem.win も同じ。Mac では実行して確かめていない）。nem.mac への文書の直しの提案 | external/nem.mac/docs/spec/js-api.md §3.4 |
+| K-M-1 | 【役 H】M-x set-option の値の問いに今の値が初期入力で入り、打った字が後ろに足される（fill-column で 20 を打つと 7020）。mac の問いは `Set <名> to (<型>, now <今の値>): ` で入力は空 | next/src/features/customize/Customize.cpp set-option の collect・external/nem.mac/Sources/NemCore/Options.swift |
+| K-M-2 | 【役 H】旧版にあった M-x customize-external-tools（外部の道具の状態と失敗の表示。survival の H-S・H-D1〜D9）が無い（「定義されていません」） | 役 M の打鍵の確かめ（rewrite 9bfd6c9） |
+| K-M-3 | 【役 K】ミニバッファの中をクリックしても点が移らない（旧 nem.win は移った。W-30。mac は扱わない） | next/src/shell/ShellRender.cpp hitTest |
