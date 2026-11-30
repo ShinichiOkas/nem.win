@@ -198,7 +198,7 @@ Renderer::Rgba Renderer::themeColor(const std::wstring& name) const {
     return rgb(d ? 0x4CC2FF : 0x0067C0);
   }
   if (name == L"region") return rgb(d ? 0x3F638B : 0xB3D7FF);
-  if (name == L"match") return rgb(d ? 0xFFD60A : 0xFFCC00, 0.55f);
+  if (name == L"match") return rgb(d ? 0xFFD600 : 0xFFCC00, 0.55f);  // systemYellow 55%
   if (name == L"modeline") return rgb(d ? 0xFFFFFF : 0x000000, 0.20f);
   if (name == L"modeline-inactive") return rgb(d ? 0xFFFFFF : 0x000000, 0.07f);
   if (name == L"separator") return rgb(d ? 0xFFFFFF : 0x000000, 0.15f);
@@ -211,16 +211,17 @@ Renderer::Rgba Renderer::themeColor(const std::wstring& name) const {
     c.a = 0.08f;
     return c;
   }
-  if (name == L"blue") return rgb(d ? 0x4CC2FF : 0x0067C0);
-  if (name == L"purple") return rgb(d ? 0xB4A0FF : 0x8764B8);
-  if (name == L"teal") return rgb(d ? 0x41D8C0 : 0x008575);
-  if (name == L"green") return rgb(d ? 0x6CCB5F : 0x107C10);
-  if (name == L"orange") return rgb(d ? 0xF7A86B : 0xCA5010);
-  if (name == L"red") return rgb(d ? 0xFF99A4 : 0xC42B1C);
-  if (name == L"pink") return rgb(d ? 0xFF8FD0 : 0xE3008C);
-  if (name == L"indigo") return rgb(d ? 0x8FA2FF : 0x4F6BED);
-  if (name == L"brown") return rgb(d ? 0xC48A66 : 0x8E562E);
-  if (name == L"gray") return rgb(d ? 0xA6A6A6 : 0x6E6E6E);
+  // nem.mac の systemBlue などと同じ色（Apple の Human Interface Guidelines「Color」の表の値。gray は表に無いので従来の systemGray）
+  if (name == L"blue") return rgb(d ? 0x0091FF : 0x0088FF);
+  if (name == L"purple") return rgb(d ? 0xDB34F2 : 0xCB30E0);
+  if (name == L"teal") return rgb(d ? 0x00D2E0 : 0x00C3D0);
+  if (name == L"green") return rgb(d ? 0x30D158 : 0x34C759);
+  if (name == L"orange") return rgb(d ? 0xFF9230 : 0xFF8D28);
+  if (name == L"red") return rgb(d ? 0xFF4245 : 0xFF383C);
+  if (name == L"pink") return rgb(d ? 0xFF375F : 0xFF2D55);
+  if (name == L"indigo") return rgb(d ? 0x6D7CFF : 0x6155F5);
+  if (name == L"brown") return rgb(d ? 0xB78A66 : 0xAC7F5E);
+  if (name == L"gray") return rgb(0x8E8E93);
   return rgb(d ? 0xE6E6E6 : 0x000000);
 }
 
@@ -299,7 +300,7 @@ ComPtr<IDWriteTextLayout> Renderer::cachedLayout(const view::LinePtr& line, int 
 }
 
 D2D1_RECT_F Renderer::drawTextLine(IDWriteTextLayout* layout, const std::wstring& text, float x, float y,
-                                   const DrawnCursor& cursor, int tabWidth) {
+                                   const DrawnCursor& cursor) {
   if (!layout) return {x, y, x + metrics_.charWidth, y + metrics_.lineHeight};
   D2D1_RECT_F rect{x, y, x + metrics_.charWidth, y + metrics_.lineHeight};
   if (cursor.style != view::Cursor::Style::Hidden) {
@@ -314,14 +315,19 @@ D2D1_RECT_F Renderer::drawTextLine(IDWriteTextLayout* layout, const std::wstring
   const D2D1_DRAW_TEXT_OPTIONS options = D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT;
   dc_->DrawTextLayout({x, y}, layout, brush(foreground()), options);
   if (cursor.style == view::Cursor::Style::Box && cursor.u16 < text.size()) {
-    // 箱の下の字は白（同じ並びを白で、箱の中だけ描き直す）
-    auto plain = makeLayout(text, false);
-    if (plain) {
-      setTabWidth(plain.Get(), tabWidth);
-      dc_->PushAxisAlignedClip(rect, D2D1_ANTIALIAS_MODE_ALIASED);
-      dc_->DrawTextLayout({x, y}, plain.Get(), brush({1, 1, 1, 1}), options);
-      dc_->PopAxisAlignedClip();
-    }
+    // 箱の下の字は白（nem.mac は字の色だけを白にし、太字・斜体は変えない）: 箱を塗り直し、その字の色だけを白にして描く
+    float cx = 0, cy = 0;
+    DWRITE_HIT_TEST_METRICS hm{};
+    layout->HitTestTextPosition(static_cast<UINT32>(cursor.u16), FALSE, &cx, &cy, &hm);
+    const DWRITE_TEXT_RANGE at{static_cast<UINT32>(cursor.u16), std::max<UINT32>(1, hm.length)};
+    ComPtr<IUnknown> before;
+    layout->GetDrawingEffect(at.startPosition, &before);
+    layout->SetDrawingEffect(brush({1, 1, 1, 1}), at);
+    dc_->PushAxisAlignedClip(rect, D2D1_ANTIALIAS_MODE_ALIASED);
+    fill(rect, themeColor(L"cursor"));
+    dc_->DrawTextLayout({x, y}, layout, brush(foreground()), options);
+    dc_->PopAxisAlignedClip();
+    layout->SetDrawingEffect(before.Get(), at);
   }
   if (cursor.style == view::Cursor::Style::Hollow)
     dc_->DrawRectangle(D2D1::RectF(rect.left + 0.5f, rect.top + 0.5f, rect.right - 0.5f, rect.bottom - 0.5f),
@@ -416,7 +422,7 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
       const float lineX = x - shift;
       if (shift > 0) dc_->PushAxisAlignedClip(D2D1::RectF(x + metrics_.charWidth, y, right, y + lh), D2D1_ANTIALIAS_MODE_ALIASED);
 
-      auto fillRange = [&](size_t a, size_t b, float extra, Rgba color) {
+      auto fillRange = [&](size_t a, size_t b, Rgba color) {
         if (composing) {
           if (a >= cursorU16) a += comp->text.size();
           if (b > cursorU16) b += comp->text.size();
@@ -425,7 +431,7 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
         DWRITE_HIT_TEST_METRICS hm{};
         layout->HitTestTextPosition(static_cast<UINT32>(std::min(a, text.size())), FALSE, &x0, &hy, &hm);
         layout->HitTestTextPosition(static_cast<UINT32>(std::min(b, text.size())), FALSE, &x1, &hy, &hm);
-        fill({lineX + x0, y, lineX + x1 + extra, y + lh}, color);
+        fill({lineX + x0, y, lineX + x1, y + lh}, color);
       };
       // 背景の重ね順: 色付けの bg → 領域 → isearch（後が上）
       for (const auto& span : line.faces) {
@@ -433,17 +439,17 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
         const view::FaceStyle& f = faces_[span.face];
         if (f.bg.kind == view::Color::Kind::Default && !f.inverse) continue;
         const Rgba bg = f.inverse ? resolve(f.fg, f.bold, foreground()) : resolve(f.bg, false, background());
-        fillRange(graphemeStart(line, span.start), graphemeStart(line, span.end), 0, bg);
+        fillRange(graphemeStart(line, span.start), graphemeStart(line, span.end), bg);
       }
       for (const auto kind : {view::Overlay::Kind::Region, view::Overlay::Kind::IsearchMatch}) {
         for (const auto& o : line.overlays) {
           if (o.kind != kind) continue;
-          const float extra = o.end > graphemeCount(line) ? metrics_.charWidth : 0.0f;
-          fillRange(graphemeStart(line, o.start), graphemeStart(line, o.end), extra,
+          // 行末を越える領域でも塗るのは行末まで（nem.mac の FrameView.drawWindow は改行の分を塗らない）
+          fillRange(graphemeStart(line, o.start), graphemeStart(line, o.end),
                     themeColor(kind == view::Overlay::Kind::Region ? L"region" : L"match"));
         }
       }
-      const D2D1_RECT_F cr = drawTextLine(layout.Get(), text, lineX, y, dcur, w.tabWidth);
+      const D2D1_RECT_F cr = drawTextLine(layout.Get(), text, lineX, y, dcur);
       if (hasCursor && caret && w.selected) {
         D2D1_RECT_F at = cr;
         if (composing) {
@@ -506,7 +512,7 @@ void Renderer::drawCells(const view::WindowView& w, const D2D1_RECT_F& r, const 
       fill({colX(span.start), y, colX(std::min(span.end, n)), y + lh}, bg);
     }
     for (const auto& o : line.overlays)
-      fill({colX(o.start), y, colX(o.end), y + lh},
+      fill({colX(o.start), y, colX(std::min(o.end, n)), y + lh},
            themeColor(o.kind == view::Overlay::Kind::Region ? L"region" : L"match"));
     const bool hasCursor = static_cast<int>(i) == w.cursor.lineIndex && w.cursor.style != view::Cursor::Style::Hidden;
     D2D1_RECT_F cr{};

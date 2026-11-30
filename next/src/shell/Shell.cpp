@@ -49,6 +49,10 @@ std::wstring envValue(const wchar_t* name) {
 }
 
 bool systemUsesDarkTheme() {
+  // 撮影で明暗を選ぶ口（利用者の Windows の設定に触れずに両方の見た目を確かめる）
+  const std::wstring forced = envValue(L"NEM_SHELL_THEME");
+  if (forced == L"dark") return true;
+  if (forced == L"light") return false;
   DWORD value = 1, size = sizeof(value);
   if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                    L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS)

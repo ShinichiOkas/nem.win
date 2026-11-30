@@ -123,8 +123,7 @@ class Renderer {
     size_t u16 = 0;
   };
   // 1 行（普通のバッファ・ミニバッファ）。カーソルの矩形を返す
-  D2D1_RECT_F drawTextLine(IDWriteTextLayout* layout, const std::wstring& text, float x, float y, const DrawnCursor& cursor,
-                           int tabWidth = 8);
+  D2D1_RECT_F drawTextLine(IDWriteTextLayout* layout, const std::wstring& text, float x, float y, const DrawnCursor& cursor);
   // 長い行の横送り（カーソルのある行だけ・左端に "$"）。描画とクリックの位置で使う
   float lineShift(IDWriteTextLayout* layout, const std::wstring& text, size_t cursorU16, float width) const;
   void drawShiftMark(float x, float y);
