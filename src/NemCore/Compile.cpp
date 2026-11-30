@@ -421,14 +421,21 @@ void CompileEngine::finished(CompilationState& st, int status, bool killed) {
     }
 }
 
-void CompileEngine::pump() {
+bool CompileEngine::pump() {
+    bool changed = false;
     for (auto& kv : states_) {
         CompilationState& st = *kv.second;
         if (!st.process || !st.process->running()) continue;
         st.process->pump(
-            [&](const std::wstring& line) { appendLine(st, stripAnsiColors(line)); },
-            [&](int status, bool killed) { finished(st, status, killed); });
+            [&](const std::wstring& line) { appendLine(st, stripAnsiColors(line)); changed = true; },
+            [&](int status, bool killed) { finished(st, status, killed); changed = true; });
     }
+    return changed;
+}
+
+bool CompileEngine::running() const {
+    for (const auto& kv : states_) if (kv.second->process && kv.second->process->running()) return true;
+    return false;
 }
 
 void CompileEngine::waitAll(int timeoutMs) {

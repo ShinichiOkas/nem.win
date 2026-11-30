@@ -1,9 +1,12 @@
 // nem-selftest: NemWin の描画周り（Renderer・Theme・Clipboard）の窓無しで通る検査。
 //   Direct2D の窓・DirectWrite のフォントは触らない（selftest はコンソール exe）。純粋な計算だけを見る。
 //   ビルド未確認（この PC に Build Tools が無い）。
+#include "NemCore/Editor.h"
 #include "NemWin/Clipboard.h"
+#include "NemWin/KeyTranslate.h"
 #include "NemWin/Renderer.h"
 #include "NemWin/Theme.h"
+#include "NemWin/ViewModel.h"
 
 #include <algorithm>
 #include <string>
@@ -66,6 +69,7 @@ void runRenderTests(void (*check)(bool, const wchar_t*)) {
     check(Grid::textWidth(L"ab\tx") == 9, L"Grid::textWidth(ab TAB x) == 9");
     check(Grid::textWidth(L"ab\tx", 4) == 5, L"Grid::textWidth(ab TAB x, tab=4) == 5");
     check(Grid::textWidth(L"\xD83D\xDE00") == 2, L"Grid::textWidth(surrogate pair emoji) == 2");
+    check(Grid::textWidth(L"\x270C\xFE0Fx") == 3 && Grid::textWidth(L"\x270Cx") == 2, L"Grid::textWidth(symbol + VS16) takes 2 cells");
     check(Grid::columnOf(L"aあb", 0) == 0, L"Grid::columnOf(pos 0) == 0");
     check(Grid::columnOf(L"aあb", 1) == 1, L"Grid::columnOf(pos 1) == 1");
     check(Grid::columnOf(L"aあb", 2) == 3, L"Grid::columnOf(pos 2, after wide) == 3");
@@ -238,6 +242,102 @@ void runRenderTests(void (*check)(bool, const wchar_t*)) {
         // beforeYank の同期の規則（OS のクリップボードは触らない: writeText が失敗しても lastSynced が動かないことだけ見る）
         nem::win::ClipboardBridge bridge;
         check(bridge.lastSynced().empty(), L"ClipboardBridge starts with no synced text");
+    }
+
+    // ---- 8. 中核の窓 → 描画の形（ViewModel） ----
+    {
+        nem::Editor ed;
+        nem::Buffer& b = ed.currentBuffer();
+        b.setText(L"\xD83D\xDE00\xD83D\xDE00x\nsecond\nthird\n"); // 絵文字 2 つ（書記素 2・UTF-16 で 4）
+        nem::Window& w = ed.frames().selectedWindow();
+        w.gotoPoint(3); // 1 行目の末尾（書記素で 3）
+        auto v = nem::win::makeWindowView(w, true);
+        check(v.point == 5, L"makeWindowView: point is a UTF-16 offset (surrogate pairs)");
+        check(v.topLine == 0, L"makeWindowView: topLine is 0-based (first line is not skipped)");
+        check(!v.regionActive, L"makeWindowView: no region without an active mark");
+        b.setMark(1);
+        b.markActive = true;
+        v = nem::win::makeWindowView(w, true);
+        check(v.regionActive && v.regionStart == 2 && v.regionEnd == 5, L"makeWindowView: region is in UTF-16 offsets");
+        check(!nem::win::makeWindowView(w, false).regionActive, L"makeWindowView: region only on the selected window");
+        w.gotoPoint(0);
+        v = nem::win::makeWindowView(w, true);
+        check(v.regionActive && v.regionStart == 0 && v.regionEnd == 2, L"makeWindowView: region with point before mark");
+    }
+    {
+        nem::Editor ed;
+        std::wstring text;
+        for (int i = 1; i <= 100; ++i) text += L"line " + std::to_wstring(i) + L"\n";
+        nem::Buffer& b = ed.currentBuffer();
+        b.setText(text);
+        nem::Window& w = ed.frames().selectedWindow();
+        w.recenterRequested = false;
+        w.gotoPoint(0);
+        const nem::win::GridSize grid{ 80, 22 }; // 下 1 行はミニバッファ、窓の最後の 1 行はモードライン → 本文 20 行
+        nem::win::syncWindowGeometry(ed.frames().current(), grid);
+        check(w.visibleLines == 20 && w.visibleColumns == 80, L"syncWindowGeometry: lines/columns from the grid");
+        check(nem::win::makeWindowView(w, true).topLine == 0, L"syncWindowGeometry: no scroll while point is visible");
+        check(!nem::win::syncWindowGeometry(ed.frames().current(), grid), L"syncWindowGeometry: unchanged size -> false");
+        w.gotoPoint(b.lineStartOfLine(50));
+        nem::win::syncWindowGeometry(ed.frames().current(), grid);
+        check(w.startLine() == 40, L"syncWindowGeometry: scrolls so that point is centered");
+        w.gotoPoint(b.lineStartOfLine(55));
+        w.recenterRequested = true; // C-l
+        nem::win::syncWindowGeometry(ed.frames().current(), grid);
+        check(w.startLine() == 45 && !w.recenterRequested, L"syncWindowGeometry: recenter request is honored");
+        ed.frames().current().split(true); // 左右
+        check(nem::win::syncWindowGeometry(ed.frames().current(), grid), L"syncWindowGeometry: split changes size");
+        const auto ws = ed.frames().current().windows();
+        check(ws.size() == 2 && ws[0]->visibleColumns + ws[1]->visibleColumns == 79 && ws[1]->visibleLines == 20,
+              L"syncWindowGeometry: side by side shares the columns");
+    }
+    check(nem::win::lineScrollColumns(0, 80) == 0 && nem::win::lineScrollColumns(78, 80) == 0,
+          L"lineScrollColumns: no scroll while the cursor fits");
+    check(nem::win::lineScrollColumns(79, 80) == 39 && nem::win::lineScrollColumns(150, 80) == 110,
+          L"lineScrollColumns: scrolls the cursor to the middle when it would leave the window");
+
+    // ---- 10. OS のキー → キー名（前置きの次の 1 打は英語配列なので、配列に依らず同じ結果） ----
+    {
+        auto name = [](WPARAM vk, bool ctrl, bool alt, bool shift) {
+            nem::win::Modifiers m;
+            m.ctrl = ctrl;
+            m.alt = alt;
+            m.shift = shift;
+            return nem::win::translateKeyDown(vk, 0, true, m).keyName;
+        };
+        check(name('5', true, true, true) == L"C-M-%", L"key: Ctrl+Alt+Shift+5 -> C-M-%");
+        check(name(VK_OEM_MINUS, true, false, true) == L"C-_", L"key: Ctrl+Shift+- -> C-_");
+        check(name('2', true, false, true) == L"C-@", L"key: Ctrl+Shift+2 -> C-@");
+        check(name('A', true, false, true) == L"C-a", L"key: Ctrl+Shift+A -> C-a (W-22)");
+        check(name('A', false, true, true) == L"M-A", L"key: Alt+Shift+A -> M-A");
+        check(name('E', true, false, false) == L"C-e", L"key: Ctrl+E -> C-e");
+    }
+
+    // ---- 9. 窓の普通の文字（insertText）とキーの扱い ----
+    {
+        nem::Editor ed;
+        std::wstring lastEcho;
+        ed.echoCallback = [&lastEcho](const std::wstring& s) { lastEcho = s; };
+        nem::Buffer& b = ed.currentBuffer();
+        b.setText(L"a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\nm\n");
+        b.setPoint(0);
+        ed.syncPointFromWindow();
+        ed.frames().selectedWindow().gotoPoint(0);
+        const std::wstring before = b.text();
+        ed.feedKey(L"C-u");
+        ed.insertText(L"1");
+        ed.insertText(L"0");
+        ed.feedKey(L"C-n");
+        check(b.text() == before && b.lineOf(b.point()) == 11, L"insertText: digits after C-u extend the prefix argument");
+        ed.feedKey(L"C-x");
+        check(lastEcho == L"C-x-", L"feedKey: pending prefix is echoed");
+        ed.feedKey(L"o");
+        check(lastEcho.empty(), L"feedKey: the prefix echo is cleared when the command resolves");
+        ed.keymaps.localSetKey(L"z", L"end-of-buffer");
+        ed.insertText(L"z");
+        check(b.text() == before && b.point() == b.size(), L"insertText: a character bound by the mode runs its command");
+        ed.insertText(L"y");
+        check(b.text() == before + L"y", L"insertText: an unbound character is inserted");
     }
 }
 

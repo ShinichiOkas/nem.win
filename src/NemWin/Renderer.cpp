@@ -86,9 +86,16 @@ int Grid::textWidth(std::wstring_view s, int tabWidth) {
     for (size_t i = 0; i < s.size();) {
         char32_t cp = nextCodePoint(s, i);
         if (cp == U'\t') { int tw = tabWidth > 0 ? tabWidth : 8; col += tw - (col % tw); continue; }
-        col += charWidth(cp);
+        col += cellsAt(s, i, cp);
     }
     return col;
+}
+
+// 記号（U+2000 以上の幅 1）の直後が VS16（U+FE0F）なら絵文字の姿になり、書体は 2 桁の幅で描く。
+int Grid::cellsAt(std::wstring_view s, size_t next, char32_t cp) {
+    const int w = charWidth(cp);
+    if (w == 1 && cp >= 0x2000 && next < s.size() && s[next] == 0xFE0F) return 2;
+    return w;
 }
 
 int Grid::columnOf(std::wstring_view s, size_t pos, int tabWidth) {
@@ -204,6 +211,11 @@ std::vector<WindowRect> layoutWindows(const LayoutNode& root, int cols, int rows
     return out;
 }
 
+int lineScrollColumns(int pointColumn, int windowColumns) {
+    if (windowColumns <= 2 || pointColumn < windowColumns - 1) return 0;
+    return pointColumn - windowColumns / 2;
+}
+
 // ============ Renderer ============
 
 Renderer::Renderer() = default;
@@ -287,6 +299,16 @@ bool Renderer::createTextFormats() {
         make(family, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_ITALIC, formatItalic_);
         make(family, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_ITALIC, formatBoldItalic_);
         measureGrid();
+        // 行の高さと基線を主の書体に固定する。代替の書体（絵文字・記号・和文）の行で基線が下がって字の下が欠けるのを防ぐ。
+        ComPtr<IDWriteTextLayout> probe;
+        DWRITE_LINE_METRICS line{};
+        UINT32 lineCount = 0;
+        if (SUCCEEDED(dwrite_->CreateTextLayout(L"M", 1, formatNormal_.Get(), 1000.0f, 1000.0f, &probe)) &&
+            SUCCEEDED(probe->GetLineMetrics(&line, 1, &lineCount)) && lineCount == 1) {
+            for (IDWriteTextFormat* f : { formatNormal_.Get(), formatBold_.Get(), formatItalic_.Get(), formatBoldItalic_.Get() }) {
+                if (f) f->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, line.height, line.baseline);
+            }
+        }
         return true;
     }
     return false;
@@ -413,6 +435,11 @@ void Renderer::drawWindow(const WindowView& view, const WindowRect& rect, const 
         std::wstring_view line(text.data() + pos, end - pos);
         const std::vector<StyleRun>* runs = (static_cast<size_t>(r) < view.lineStyles.size()) ? &view.lineStyles[static_cast<size_t>(r)] : nullptr;
 
+        // 長い行: ポイントがこの行にあって窓の右にはみ出すなら、この行だけ左へ送る（左端に "$"）。
+        const bool pointHere = !caretDone && view.point >= pos && view.point <= end;
+        const int hs = pointHere ? lineScrollColumns(Grid::columnOf(line, view.point - pos, tabWidth), rect.cols) : 0;
+        const int firstVisible = hs > 0 ? 1 : 0;   // 送っている行の左端の 1 桁は "$"
+
         // リージョン（ポイントとマークの間）の背景。文字より先に塗る。改行を含む行は行末に 1 セル足す（Emacs と同じ見た目）。
         if (view.regionActive && view.regionEnd > view.regionStart) {
             const size_t lineEndWithNl = (nl == std::wstring::npos) ? end : end + 1;
@@ -422,7 +449,8 @@ void Renderer::drawWindow(const WindowView& view, const WindowRect& rect, const 
                 int c0 = Grid::columnOf(line, s - pos, tabWidth);
                 int c1 = (e > s) ? Grid::columnOf(line, e - pos, tabWidth) : c0;
                 if (view.regionEnd > end && nl != std::wstring::npos) c1 = std::max(c1, Grid::textWidth(line, tabWidth)) + 1;
-                c1 = std::min(c1, rect.cols);
+                c0 = std::max(c0 - hs, firstVisible);
+                c1 = std::min(c1 - hs, rect.cols);
                 if (c1 > c0) {
                     float x0 = grid_.columnX(rect.col + c0), x1 = grid_.columnX(rect.col + c1), y0 = grid_.rowY(rect.row + r);
                     target_->FillRectangle(D2D1::RectF(x0, y0, x1, y0 + grid_.cellH), brush(toD2d(theme_.region())));
@@ -441,7 +469,8 @@ void Renderer::drawWindow(const WindowView& view, const WindowRect& rect, const 
                 pending.clear();
             }
         };
-        for (size_t i = 0; i < line.size() && col < rect.cols;) {
+        // col は行の中の桁。画面の桁は col - hs。
+        for (size_t i = 0; i < line.size() && col - hs < rect.cols;) {
             size_t start = i;
             char32_t cp = nextCodePoint(line, i);
             const Face* face = faceAt(runs, start);
@@ -450,38 +479,42 @@ void Renderer::drawWindow(const WindowView& view, const WindowRect& rect, const 
                 flush();
                 int tw = tabWidth > 0 ? tabWidth : 8;
                 int adv = tw - (col % tw);
-                if (face && face->bg.kind != ColorRef::Kind::None) {
+                if (face && face->bg.kind != ColorRef::Kind::None && col - hs >= firstVisible) {
                     Face blank = *face;
-                    drawText(std::wstring(static_cast<size_t>(adv), L' '), rect.col + col, rect.row + r, blank, defFg);
+                    drawText(std::wstring(static_cast<size_t>(adv), L' '), rect.col + col - hs, rect.row + r, blank, defFg);
                 }
                 col += adv;
                 continue;
             }
-            int w = Grid::charWidth(cp);
+            const int w = Grid::cellsAt(line, i, cp);
+            if (w == 2 && Grid::charWidth(cp) == 1) { ++i; piece = line.substr(start, i - start); } // VS16 は同じ塊で描く
             if (w == 0) {           // 結合文字は直前の文字と同じ塊に入れる（無ければ捨てる）
                 if (!pending.empty()) pending.append(piece);
                 continue;
             }
-            if (w == 2) {           // 全角は 1 字ずつ桁に置く（フォールバックのフォントでも格子が崩れない）
+            // 全角と、代替の書体になりうる記号（U+2000 以上）は 1 字ずつ桁に置く（字送りが違っても格子が崩れない）
+            if (w == 2 || cp >= 0x2000) {
                 flush();
-                drawText(piece, rect.col + col, rect.row + r, face ? *face : defaultFace, defFg);
-                col += 2;
+                if (col - hs >= firstVisible && col - hs < rect.cols) drawText(piece, rect.col + col - hs, rect.row + r, face ? *face : defaultFace, defFg);
+                col += w;
                 continue;
             }
-            if (pending.empty()) { pendingCol = col; pendingFace = face; }
-            else if (!sameFace(pendingFace, face)) { flush(); pendingCol = col; pendingFace = face; }
+            if (col - hs < firstVisible) { col += 1; continue; }   // 左へ送って隠れた桁
+            if (pending.empty()) { pendingCol = col - hs; pendingFace = face; }
+            else if (!sameFace(pendingFace, face)) { flush(); pendingCol = col - hs; pendingFace = face; }
             pending.append(piece);
             col += 1;
         }
         flush();
+        if (hs > 0) drawText(L"$", rect.col, rect.row + r, defaultFace, defFg);
 
         // ポイントがこの行にあれば、カーソルの位置を取る。
-        if (!caretDone && view.point >= pos && view.point <= end) {
-            int pc = Grid::columnOf(line, view.point - pos, tabWidth);
+        if (pointHere) {
+            int pc = Grid::columnOf(line, view.point - pos, tabWidth) - hs;
             // 選んでいる窓だけ箱のカーソル。そうでない窓は枠だけ。
             float x = grid_.columnX(rect.col + pc), y = grid_.rowY(rect.row + r);
             int cw = 1;
-            if (view.point < end) { size_t p = view.point - pos; cw = std::max(1, Grid::charWidth(nextCodePoint(line, p))); }
+            if (view.point < end) { size_t p = view.point - pos; const char32_t at = nextCodePoint(line, p); cw = std::max(1, Grid::cellsAt(line, p, at)); }
             D2D1_RECT_F cr = D2D1::RectF(x, y, x + cw * grid_.cellW, y + grid_.cellH);
             if (pc < rect.cols) {
                 if (view.selected) {

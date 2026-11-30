@@ -24,6 +24,7 @@
 #include "NemWin/Renderer.h"
 #include "NemWin/Theme.h"
 #include "NemWin/Tsf.h"
+#include "NemWin/ViewModel.h"
 
 #include <windows.h>
 #include <d2d1.h>
@@ -94,6 +95,8 @@ struct App {
     nem::KeyDispatcher keyReadDispatcher;
     std::function<void(const std::wstring&)> keyReadDone;
 
+    bool compileTimerActive = false; // compile・grep の pump のタイマー（EnsureCompileTimer）
+
     // 統合点 8: AssistHost::setTimer（SetTimer）。id → 呼ぶ処理。WM_TIMER で 1 回呼んで消す。
     std::map<UINT_PTR, std::function<void()>> timers;
     UINT_PTR nextTimerId = 0x5000;
@@ -139,20 +142,6 @@ struct App {
 App* g_app = nullptr;
 
 void PostToMain(HWND hwnd, std::function<void()> fn); // 定義は WndProc の後
-
-// 統合点 3: 中核の Layout（木）を Renderer の LayoutNode に写す。葉は order（frame.windows() の順）の添字。
-nem::win::LayoutNode ToLayoutNode(const nem::Layout& l, const std::vector<nem::Window*>& order) {
-    if (l.kind == nem::Layout::Kind::Leaf) {
-        int idx = -1;
-        for (size_t i = 0; i < order.size(); ++i) { if (order[i] == l.window) { idx = static_cast<int>(i); break; } }
-        return nem::win::LayoutNode::leaf(idx);
-    }
-    nem::win::LayoutNode n;
-    n.kind = (l.kind == nem::Layout::Kind::Stacked) ? nem::win::LayoutNode::Kind::Stacked
-                                                   : nem::win::LayoutNode::Kind::SideBySide;
-    for (const auto& c : l.children) n.children.push_back(ToLayoutNode(c, order));
-    return n;
-}
 
 // 統合点 3（lineStyles）: 中核の Color → 描画の ColorRef、FaceStyle → Face の写し。
 nem::win::ColorRef ToColorRef(const nem::Color& c) {
@@ -292,25 +281,9 @@ nem::win::FrameModel BuildFrameModel(App& app) {
     std::vector<nem::Window*> order = frame.windows();
     const nem::Window* selected = &frame.selectedWindow();
     for (nem::Window* w : order) {
-        nem::win::WindowView v;
-        v.buffer = &w->buffer();
-        // 描画（Renderer）が受けるのは UTF-16 のオフセットと「読み飛ばす行の数」（0 始まり）。中核は書記素の位置と 1 始まりの行番号。
-        v.point = w->buffer().utf16Offset(w->point());
-        const long long topLine = std::max<long long>(0, w->startLine() - 1);
-        v.topLine = static_cast<size_t>(topLine);
-        v.selected = (w == selected);
-        // リージョン（ポイントとマークの間）。マークが有効（markActive）なバッファだけ。位置は書記素 → UTF-16 のオフセットに直す。
-        if (w->buffer().markActive) {
-            if (auto mk = w->buffer().mark()) {
-                const long long a = std::min<long long>(*mk, w->point());
-                const long long b = std::max<long long>(*mk, w->point());
-                if (b > a) {
-                    v.regionActive = true;
-                    v.regionStart = w->buffer().utf16Offset(a);
-                    v.regionEnd = w->buffer().utf16Offset(b);
-                }
-            }
-        }
+        // 位置（point・先頭行・リージョン）は描画の単位（UTF-16・0 始まり）に直して組む（ViewModel）
+        nem::win::WindowView v = nem::win::makeWindowView(*w, w == selected);
+        const long long topLine = static_cast<long long>(v.topLine);
         // 統合点 7: 端末のバッファはモードラインに Term:char／Term:copy／Term:exited を出す（端末でなければ空のまま）。
         std::wstring term = app.editor.terminalHost().modeLineName(w->buffer());
         if (!term.empty()) v.modeline = L"-UUU:----F1  " + w->buffer().name() + L"   (" + term + L")";
@@ -324,7 +297,7 @@ nem::win::FrameModel BuildFrameModel(App& app) {
         }
         m.windows.push_back(std::move(v));
     }
-    m.root = ToLayoutNode(frame.layout(), order);
+    m.root = nem::win::toLayoutNode(frame.layout(), order);
     // 統合点 8: readSecret（API キー等）は入力を * に伏せる。長さは保つ（カーソル位置を変えない）。
     const std::wstring shownInput = app.minibufferSecret ? std::wstring(app.minibufferInput.size(), L'*') : app.minibufferInput;
     if (app.keyReadActive || app.charReadActive) {
@@ -346,27 +319,30 @@ nem::win::FrameModel BuildFrameModel(App& app) {
     return m;
 }
 
-// 描画の前: 各窓に見える行数・桁数（格子から。モードラインの 1 行を除く）を入れ、ポイントが見えるように先頭行を合わせる
-//   （nem.mac の FrameView.drawWindow と同じ順。C-l の recenterRequested もここで効く）。
+// compile・grep は子の出力を別スレッドで読み、バッファへ移すのは UI スレッドの pump（CompileEngine）。
+//   走っている間だけ主窓のタイマーで回し、全部終わったら止める。Renderer の kRedrawTimerId・kPreviewTimerId・0x5000〜 と重ねない。
+constexpr UINT_PTR kCompileTimerId = 0x4F43; // 'OC'
+constexpr UINT kCompilePumpIntervalMs = 50;
+
+void EnsureCompileTimer(App& app) {
+    if (!app.hwnd || app.compileTimerActive || !app.editor.compile || !app.editor.compile->running()) return;
+    app.compileTimerActive = SetTimer(app.hwnd, kCompileTimerId, kCompilePumpIntervalMs, nullptr) != 0;
+}
+
+void OnCompileTimer(App& app, HWND hwnd) {
+    bool changed = false;
+    try { changed = app.editor.compile->pump(); }
+    catch (const nem::NemError& e) { app.editor.echo(e.message); }
+    if (!app.editor.compile->running()) { KillTimer(hwnd, kCompileTimerId); app.compileTimerActive = false; }
+    if (changed) InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+// 描画の前: 各窓の行数・桁数を格子から決めてポイントが見えるようにする（ViewModel の syncWindowGeometry）。
 //   窓の大きさが替わったら、端末の大きさを追従させる pumpAll を描画の外（次のメッセージ）で回す。
 void SyncWindowGeometry(App& app, HWND hwnd) {
     RECT client{};
     if (IsIconic(hwnd) || !GetClientRect(hwnd, &client) || client.right <= client.left || client.bottom <= client.top) return; // 最小化中は触らない
-    const auto size = app.renderer.gridSize(hwnd);
-    nem::Frame& frame = app.editor.frames().current();
-    const std::vector<nem::Window*> order = frame.windows();
-    bool sizeChanged = false;
-    for (const auto& r : nem::win::layoutWindows(ToLayoutNode(frame.layout(), order), size.cols, size.rows - 1)) {
-        if (r.windowIndex < 0 || static_cast<size_t>(r.windowIndex) >= order.size()) continue;
-        nem::Window& w = *order[static_cast<size_t>(r.windowIndex)];
-        const long long lines = std::max(1, r.rows - 1);
-        const long long columns = std::max(1, r.cols);
-        if (w.visibleLines != lines || w.visibleColumns != columns) sizeChanged = true;
-        w.visibleLines = lines;
-        w.visibleColumns = columns;
-        w.ensurePointVisible();
-    }
-    if (sizeChanged) {
+    if (nem::win::syncWindowGeometry(app.editor.frames().current(), app.renderer.gridSize(hwnd))) {
         PostToMain(hwnd, []() {
             if (g_app && g_app->editor.terminalHost().pumpAll()) InvalidateRect(g_app->hwnd, nullptr, FALSE);
         });
@@ -374,6 +350,7 @@ void SyncWindowGeometry(App& app, HWND hwnd) {
 }
 
 void Paint(App& app, HWND hwnd) {
+    EnsureCompileTimer(app); // compile・grep を起こした打鍵は必ず再描画を呼ぶ（外の口からの起動は afterBody も見る）
     SyncWindowGeometry(app, hwnd);
     nem::win::FrameModel model = BuildFrameModel(app);
     app.renderer.paint(hwnd, model);
@@ -503,7 +480,8 @@ void RestoreImeAfterMinibuffer(App& app) {
 void RunMinibufferCommand(App& app, HWND hwnd) {
     std::wstring input = app.minibufferInput;
     // 統合点 5: requireMatch — 候補に無い入力は受けない（前方一致で 1 件に絞れるならそれに確定）。
-    if (app.minibufferOpts.requireMatch && !app.minibufferOpts.candidates.empty()) {
+    //   空の入力は受ける（nem.mac の minibufferCompleteAndExit と同じ。"Kill buffer (default x): " の RET は既定値）。
+    if (app.minibufferOpts.requireMatch && !app.minibufferOpts.candidates.empty() && !input.empty()) {
         const auto& cs = app.minibufferOpts.candidates;
         bool exact = std::find(cs.begin(), cs.end(), input) != cs.end();
         if (!exact) {
@@ -974,6 +952,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_TIMER:
         // 統合点 3: 再描画の束ね（Renderer::requestRedraw が 16 ms に 1 回の InvalidateRect にする）。
         if (app && wParam == nem::win::kRedrawTimerId) { app->renderer.onRedrawTimer(hwnd); return 0; }
+        if (app && wParam == kCompileTimerId) { OnCompileTimer(*app, hwnd); return 0; }
         // 統合点 10: プレビューの 250 ms の追従。
         if (app && wParam == kPreviewTimerId) { OnPreviewTimer(*app); return 0; }
         // 統合点 8: AssistHost::setTimer の 1 回きりのタイマー。呼ぶ前に表から外す（中で setTimer を呼び直しても壊れない）。
@@ -1254,6 +1233,14 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
                 const std::wstring& p = app.editor.currentBuffer().filePath();
                 if (!p.empty()) nem::jumplist::noteRecentFile(p);
             }
+        };
+    }
+
+    {
+        auto prevAfterBody = app.registry.hooks.afterBody;
+        app.registry.hooks.afterBody = [&app, prevAfterBody](const std::wstring& name) {
+            if (prevAfterBody) prevAfterBody(name);
+            EnsureCompileTimer(app);
         };
     }
 

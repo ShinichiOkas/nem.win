@@ -77,6 +77,8 @@ public:
     static int charWidth(char32_t cp);
     // UTF-16 文字列の幅（桁）。サロゲートペアは 1 コードポイントにまとめる。TAB は次の tabWidth の倍数まで。
     static int textWidth(std::wstring_view s, int tabWidth = 8);
+    // s の中の 1 コードポイント cp（next はその直後の UTF-16 の位置）が占める桁。VS16 の付く記号は 2。
+    static int cellsAt(std::wstring_view s, size_t next, char32_t cp);
     // UTF-16 の位置 pos までの桁。
     static int columnOf(std::wstring_view s, size_t pos, int tabWidth = 8);
 
@@ -137,6 +139,10 @@ struct FrameModel {
 
 // 木を桁・行の矩形に写す（純粋な計算。窓無しで検査できる）。
 std::vector<WindowRect> layoutWindows(const LayoutNode& root, int cols, int rows);
+
+// 長い行の横の送り（桁）。ポイントの行だけに使う（Emacs の auto-hscroll-mode 'current-line と同じ考え。折り返しは持たない）。
+//   pointColumn が窓の幅に収まれば 0。はみ出すならポイントが窓の中央に来るまで送る。
+int lineScrollColumns(int pointColumn, int windowColumns);
 
 // ---- 描画の本体 ----
 

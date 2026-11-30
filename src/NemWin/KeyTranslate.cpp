@@ -180,9 +180,10 @@ KeyTranslation translateKeyDown(WPARAM vk, LPARAM lParam, bool afterPrefix, cons
 
     // Ctrl か Alt の組: 基の文字を決める。
     //   前置きの次の 1 打は英語配列。それ以外はいまの配列（出なければ英語配列）。
-    //   W-22: Ctrl+Shift+文字 は Shift を落とす（基は小文字・無修飾の記号）。Alt+Shift+文字 は Shift を文字に畳む（M-A）。
+    //   Shift は文字に畳む（keys.md §1。記号は Shift 後の字: C-M-% ・C-@・C-_。Alt+Shift+文字 は M-A）。
+    //   W-22: Ctrl+Shift+英字 は Shift を落とす（下で小文字にする）。
     std::wstring base;
-    const bool keepShiftInChar = !m.ctrl && m.alt && m.shift; // M-A のような組だけ Shift を文字に
+    const bool keepShiftInChar = m.shift;
     if (afterPrefix) {
         base = usLayoutChar(vk, keepShiftInChar);
     } else {

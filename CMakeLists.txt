@@ -128,6 +128,7 @@ if(NEM_HAVE_WEBVIEW2)
 add_executable(nem WIN32
   src/NemWin/main.cpp
   src/NemWin/Renderer.cpp
+  src/NemWin/ViewModel.cpp
   src/NemWin/Theme.cpp
   src/NemWin/Tsf.cpp
   src/NemWin/Clipboard.cpp
@@ -206,8 +207,10 @@ add_executable(nem-selftest
   src/nem-mcp/McpBridge.cpp
   # RenderTests が引く NemWin の純粋な計算（格子・配置・顔・Theme の色表・クリップボードの行末）。窓は作らない。
   src/NemWin/Renderer.cpp
+  src/NemWin/ViewModel.cpp
   src/NemWin/Theme.cpp
   src/NemWin/Clipboard.cpp
+  src/NemWin/KeyTranslate.cpp
   # LaunchTests が引く起動の口（引数・URL・WM_COPYDATA のペイロード）・FileAssoc（dryRun だけ。書かない）・DropTarget（pathsFromHDrop）
   src/NemWin/Launch.cpp
   src/NemWin/FileAssoc.cpp

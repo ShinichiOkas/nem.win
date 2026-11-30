@@ -113,8 +113,10 @@ public:
     // エラーの行の数。
     long long countErrors(const CompilationState& st) const;
 
-    // メインスレッドで周期的に呼ぶ。出力の行をバッファに足し、終わりの行とエコーを出す。
-    void pump();
+    // メインスレッドで周期的に呼ぶ。出力の行をバッファに足し、終わりの行とエコーを出す。バッファが変わったら true。
+    bool pump();
+    // 走っているもの（終わりをまだ配っていないもの）があるか。表示側はこの間だけ pump を周期的に呼ぶ。
+    bool running() const;
     // 全部終わるまで pump（selftest 用。timeoutMs で止める）。
     void waitAll(int timeoutMs);
 

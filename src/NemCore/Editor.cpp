@@ -575,6 +575,9 @@ void Editor::feedKey(const std::wstring& rawKey) {
     }
 
     KeyDispatcher::Outcome out = dispatcher.feed(k, keymaps.stack());
+    // コマンドに確定したら、前のエコー（前置きの途中の "C-x-" を含む）を消してから走らせる（nem.mac Editor.handleKey）。
+    if (out.kind == KeyDispatcher::Kind::Command || out.kind == KeyDispatcher::Kind::SelfInsert ||
+        out.kind == KeyDispatcher::Kind::KeyboardQuit) echo(L"");
     switch (out.kind) {
     case KeyDispatcher::Kind::Prefix:
         echo(out.echo);
@@ -624,8 +627,17 @@ void Editor::insertText(const std::wstring& text) {
     if (terminalHost_ && !dispatcher.pending() && terminalHost_->handleText(text)) return;
     // 対話中（isearch・query-replace）の文字は対話へ先に渡す。
     if (extras && extras->interacting() && extras->handleText(text)) return;
-    // 前置きの途中の 1 文字はキーとして扱う（conformance.md の 4）。
-    if (dispatcher.pending() && graphemeCount(text) == 1) { feedKey(text); return; }
+    if (graphemeCount(text) == 1) {
+        const std::wstring keyName = text == L" " ? std::wstring(L"SPC") : text;
+        // 前置き・前置引数の途中の 1 文字はキーとして扱う（C-x b・C-u 5 0 C-n。conformance.md の 4・nem.mac Editor.insertText）。
+        if (dispatcher.pending() || prefix.present()) { feedKey(keyName); return; }
+        // モードが割り当てを持つ 1 文字（Dired の d・special-mode の q）はキーマップを引く。窓の普通の文字は
+        //   ここ（insertText）へ来るため。全体の割り当ては引かない（nem.mac の modeLookup と同じ）。
+        KeymapStack modeOnly = keymaps.stack();
+        modeOnly.global = nullptr;
+        if (resolveKey(modeOnly, {keyName}).kind != Keymap::Kind::None) { feedKey(keyName); return; }
+    }
+    echo(L"");
     try {
         registry.run(L"self-insert-command", std::nullopt, text);
     } catch (const NemError& e) {
