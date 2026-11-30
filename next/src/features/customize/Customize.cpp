@@ -195,8 +195,8 @@ class Customize {
     }
     return f;
   }
-  // 色付けが内部で重ねて作る顔（「中の顔+code-block」）。一覧にも @faces にも出さない
-  static bool layered(const std::wstring& name) { return name.find(L'+') != std::wstring::npos; }
+  // 内部で作る顔（色付けの重ね合わせ「中の顔+code-block」と、端末の出力の色「term:…」）。一覧にも @faces にも出さない
+  static bool layered(const std::wstring& name) { return name.find(L'+') != std::wstring::npos || name.starts_with(L"term:"); }
   FaceSpec builtin(const std::wstring& name) const {
     const auto it = builtin_.find(name);
     return it == builtin_.end() ? FaceSpec{} : it->second;

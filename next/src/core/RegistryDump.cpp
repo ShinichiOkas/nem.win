@@ -133,7 +133,7 @@ Value fullRegistry(Editor& ed) {
 
   Value faces = Value::array();
   for (const auto& s : ed.faces()) {
-    if (s.name.find(L'+') != std::wstring::npos) continue;  // 重ね合わせの内部の顔（K-TEXT-3）
+    if (s.name.find(L'+') != std::wstring::npos || s.name.starts_with(L"term:")) continue;  // 内部の顔（重ね合わせ・端末の色）
     Value f = Value::obj();
     f.set(L"name", Value::string(s.name));
     f.set(L"style", styleValue(s));

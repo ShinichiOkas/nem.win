@@ -80,7 +80,7 @@ class SyntaxHighlighterImpl final : public SyntaxHighlighter {
       if (sameLook(look, view::FaceStyle{})) return {};  // 見た目の無い顔は塗っていないのと同じ（Highlight.swift の id 0）
       std::wstring best = face;
       for (const auto& f : ed.faces())
-        if (!f.name.empty() && f.name.find(L'+') == std::wstring::npos && f.name < best && sameLook(f, look)) best = f.name;
+        if (!f.name.empty() && f.name.find(L'+') == std::wstring::npos && !f.name.starts_with(L"term:") && f.name < best && sameLook(f, look)) best = f.name;
       return best;
     });
   }

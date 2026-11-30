@@ -373,7 +373,10 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
       wchar_t buf[64];
       swprintf_s(buf, L"term:%d.%06x:%d.%06x:%x", s.fg.kind, s.fg.value, s.bg.kind, s.bg.value, s.attrs);
       name = buf;
-      if (!ed.findFace(name)) {
+      // 顔の番号は 16 ビット。真色を使い続ける出力で表を使い切らないよう、上限の後の新しい色は既定の色で出す
+      if (!ed.findFace(name) && ed.faces().size() >= 16000) {
+        name.clear();
+      } else if (!ed.findFace(name)) {
         auto color = [](const TermColor& c) {
           view::Color v;
           if (c.kind == TermColor::Palette) {
