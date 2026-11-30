@@ -1,6 +1,6 @@
 ﻿# この PC の順番待ち: ビルドもアプリを起こす試験も、これを取ってから走らせる。コミットの残り（CommitLimit − CommittedBytes）に応じる。
 #   空き 9 GB 以上 … 同時に 3〜4 本（並列 12）。7〜9 GB … 2 本（並列 8）。7 GB 未満 … 1 本（並列 4）
-#   1.5〜3 GB … 1 本（並列 2）。1.5 GB 未満なら放して待つ（Windows はページファイルを自動で広げる）
+#   1.5〜3 GB … 1 本（並列 1）。1.5 GB 未満なら放して待つ（Windows はページファイルを自動で広げる）
 # 残りは変わるので、取るたびに測る。枠は名前付きミューテックス 4 つ（セマフォと違い、持ち主が落ちても返る）。
 # 枠を取るのは入口の Global\nem-win-build を持つ 1 人だけ（4 つ要る人どうしで取り合って止まらない）。
 #   . (Join-Path $PSScriptRoot "lock.ps1")
@@ -38,7 +38,7 @@ function Enter-NemLock([double]$MinFreeGB = 1.5, [int]$TimeoutSec = 1800) {
                 if ($taken.Count -ge $need -and (Get-NemFreeCommitGB) -ge $MinFreeGB) {
                     $jobs = 12
                     if ($need -eq 2) { $jobs = 8 } elseif ($need -eq 4) { $jobs = 4 }
-                    if ($free -lt 3) { $jobs = 2 }   # 残りがわずかでも、軽い並列で進める
+                    if ($free -lt 3) { $jobs = 1 }   # 残りがわずかでも、軽い並列で進める
                     return [pscustomobject]@{ Slots = @($taken | ForEach-Object { $slots[$_] }); Jobs = $jobs; FreeGB = $free }
                 }
                 foreach ($i in $taken) { $slots[$i].ReleaseMutex() }
