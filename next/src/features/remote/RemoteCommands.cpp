@@ -91,6 +91,7 @@ void registerRemoteServer(Editor& ed) {
     if (st->server) st->server->stop();
     st->server.reset();
   });
+  ed.remoteStatus = [st] { return st->server && st->server->running() ? st->server->path() : std::wstring(); };
   ed.post([e, st] { openSocket(*e, st); });
 
   // sleep-for の本体（キー・M-x・JS・call-command から呼ぶとき）は、タイマーを回しながら待つ（remote-mcp.md §2.5）。

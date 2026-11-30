@@ -158,6 +158,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     platform.writeClipboard = [&shell](const std::wstring& t) { shell.writeClipboard(t); };
   }
   platform.beep = [&shell] { shell.beep(); };
+  platform.webView2Version = nem::js::webView2RuntimeVersion;  // 状態の画面（役 N）
 
   core.start();
   // 引数のファイルは起動の最後（JS の読み込みの後）に開く。中核の列は起動の後に順に処理される。

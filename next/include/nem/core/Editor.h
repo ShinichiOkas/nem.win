@@ -201,6 +201,7 @@ struct Platform {
   std::function<std::optional<std::wstring>()> readClipboard;
   std::function<void(const std::wstring&)> writeClipboard;
   std::function<void()> beep;
+  std::function<std::wstring()> webView2Version;  // WebView2 ランタイムの版（無ければ空）。状態の画面が使う（役 N が追加）
 };
 
 struct EditorConfig {
@@ -361,6 +362,7 @@ class Editor {
   std::uint64_t setTimer(std::chrono::milliseconds delay, std::function<void()> fn);  // 中核のタイマー（1 回）
   void cancelTimer(std::uint64_t id);
   std::function<void(const input::RemoteRequest&)> remoteHandler;  // 外の口の役が入れる
+  std::function<std::wstring()> remoteStatus;  // この nem が開いている口のパス（開いていなければ空）。外の口の部品が入れる（役 N が追加）
   input::Inbox* inbox = nullptr;               // Core が入れる。働き手は post を使う
 
   // ---- JS

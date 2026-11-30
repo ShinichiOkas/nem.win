@@ -333,6 +333,8 @@ class Customize {
       }
     }
     put(L"保存先: " + where, L"comment");
+    // 3 行目は外部ツールの状態の画面への入口（項目ではない。RET は features/externaltools が受ける・役 N）
+    if (v.group.empty() && v.option.empty()) put(L"外部ツールの状態（grep・compile・端末・AI など）: この行で RET か M-x customize-external-tools", L"link");
     if (v.group != L"faces") {
       std::map<std::wstring, std::vector<std::wstring>> groups;  // 群は名前の順、中は項目名の順
       for (const auto& n : ed_.options().names()) {

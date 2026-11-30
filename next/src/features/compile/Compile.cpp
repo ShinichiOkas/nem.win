@@ -75,7 +75,10 @@ void finished(Editor& ed, Buffer& b, State& st, int status, bool killed) {
     if (errors > 0)
       ed.message(L"Grep: " + std::to_wstring(errors) + L" 件（C-x ` で次へ）" + (failed ? L"。終了コード " + std::to_wstring(status) : std::wstring()));
     else if (failed)
-      ed.message(L"Grep: 失敗しました（終了コード " + std::to_wstring(status) + L"）: " + (firstOutput.empty() ? L"出力はありません" : firstOutput));
+      ed.message(L"Grep: 失敗しました（終了コード " + std::to_wstring(status) + L"）: " + (firstOutput.empty() ? L"出力はありません" : firstOutput) +
+                 L"。M-x customize-external-tools");
+    else if (const std::wstring note = !killed && status != 0 ? missingToolNote(st.command, st.directory) : std::wstring(); !note.empty())
+      ed.message(L"Grep: 失敗しました: " + note);  // cmd は道具が無いと終了コード 1。0 件と言わない
     else ed.message(L"Grep: 見つかりません");
   } else {
     std::wstring head;
@@ -85,6 +88,8 @@ void finished(Editor& ed, Buffer& b, State& st, int status, bool killed) {
     append(ed, b, head + at + L", duration " + fmtDuration(ms) + L" s\n");
     std::wstring e = killed ? L"Compilation interrupt"
                             : (status == 0 ? std::wstring(L"Compilation finished") : L"Compilation exited abnormally with code " + std::to_wstring(status));
+    if (!killed && status != 0)
+      if (const std::wstring note = missingToolNote(st.command, st.directory); !note.empty()) e += L": " + note;
     if (errors > 0) e += L"（エラー・警告 " + std::to_wstring(errors) + L" 件。C-x ` で次へ）";
     ed.message(e);
   }
@@ -421,6 +426,19 @@ void nextError(Editor& ed, const std::shared_ptr<Shared>& sh, long long count) {
 }
 
 }  // namespace
+
+DefaultCompile describeDefaultCompile(Editor& ed, const std::wstring& directory) {
+  DefaultCompile out;
+  const auto project = findProject(ed, directory);
+  out.directory = project ? project->root : directory;
+  out.command = project ? project->command : std::wstring(L"make");
+  if (project) out.projectType = project->type;
+  if (const auto r = rememberedCommand(out.directory)) {
+    out.command = *r;
+    out.remembered = true;
+  }
+  return out;
+}
 
 void registerCompile(Editor& ed) {
   Editor* e = &ed;

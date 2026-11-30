@@ -72,6 +72,7 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
   Capture sink;
   core::Core core(sink, host, clock);
   core.configure(config);
+  core.editor().platform.webView2Version = js::webView2RuntimeVersion;  // 状態の画面（役 N）
   core.start();
   input::Seq seq = 0;
   std::wstring result;

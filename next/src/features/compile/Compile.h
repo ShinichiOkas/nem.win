@@ -46,6 +46,17 @@ std::wstring timestamp();
 }  // namespace nem::core::compilation
 
 namespace nem::core {
+// この場所の M-x compile の既定（状態の画面も同じ値を出す。役 N）
+struct DefaultCompile {
+  std::wstring command, directory, projectType;  // projectType は空なら目印が無い
+  bool remembered = false;                        // compile-commands.json に覚えたコマンド
+};
+DefaultCompile describeDefaultCompile(Editor& ed, const std::wstring& directory);
+// この場所で grep が使うコマンド（features/grep。状態の画面も同じ値を出す）
+std::wstring grepCommandFor(Editor& ed, const std::wstring& coreDefault, const std::wstring& directory);
+// 失敗の表示に足す文（features/externaltools）。道具が無ければ「<語> が見つかりません（PATH）。…」、分からなければ空
+std::wstring missingToolNote(const std::wstring& commandLine, const std::wstring& directory);
+
 // grep（features/grep）。compile と同じ仕組みで *grep* に流すので Shared を分け合う。registerCompile が呼ぶ。
 void registerGrep(Editor& ed, const std::shared_ptr<compilation::Shared>& sh);
 }  // namespace nem::core

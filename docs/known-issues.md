@@ -41,7 +41,6 @@
 | K-TERM-1 | 端末の全角の判定が中身（termCharWidth・terminal.md §3.7）と窓の格子（ShellRender の isWide）で別の表。絵文字・一部の記号で桁がずれうる | next/src/shell/ShellRender.cpp isWide |
 | K-TERM-2 | 端末の顔は「term:…」という名前で顔の表に足す。顔の一覧・customize に出うる。真色を大量に使う出力では顔が増え続ける（引くのは順に比べるので遅くなる・番号は 16 ビット）。打ち消し線は描かない | next/src/features/terminal/Terminal.cpp faceName |
 | K-TERM-3 | 端末の日本語の変換中の表示・マウス・色の見え方は実の窓で確かめていない（確かめたのは窓なしの --drive） | next/src/features/terminal/Terminal.cpp |
-| K-TERM-4 | M-!・M-\| の失敗の文言に、原因（先頭のコマンドが見つからない）を足していない（main の ExternalPrograms を載せ替えていない） | next/src/features/terminal/ShellCommands.cpp |
 | K-SPEC-1 | external/nem.mac の scripts/spec-diff.py は `--allow <ファイル>` を渡すと使い方を出すだけ（引数の数を数えるのが allow のパスを除く前）。nem.mac への直しの提案。next/conformance.ps1 は固有の分を自分で除く | external/nem.mac/scripts/spec-diff.py main |
 | K-OS-6 | 最初の窓の位置と大きさは %LOCALAPPDATA%\nem-next\window.txt に覚える。画面の外の試験の形で大きさの保存と復元だけを確かめた（実際の画面の位置・最大化・複数の画面・拡大率の違う画面は未確認） | next/src/shell/ShellPlacement.cpp |
 | K-CUST-4 | 起動の知らせの「読めなかったもの:」はファイルごとに別の項目で出る（仕様は 1 つにコンマ区切り。files-state §1.3）。読めない custom.json も知らせに入れる（options-modes §1.6 の読みは黙る） | next/src/core/Startup.cpp |
@@ -50,8 +49,8 @@
 | K-SPEC-3 | next/conformance.ps1 は実行のたびに %TEMP%\nem-next-spec-<pid> が残ることがある（終わった直後は消せず、黙って残す。後からは消せる） | next/conformance.ps1 finally |
 | K-SPEC-4 | js-api §3.4 の nem.highlight の例は f-type だが、見た目が同じ顔は名前の順で先の物になる（Mac の Highlight.swift highlightHTML を読むと f-builtin になりうる。nem.win も同じ。Mac では実行して確かめていない）。nem.mac への文書の直しの提案 | external/nem.mac/docs/spec/js-api.md §3.4 |
 | K-M-1 | 【役 H】M-x set-option の値の問いに今の値が初期入力で入り、打った字が後ろに足される（fill-column で 20 を打つと 7020）。mac の問いは `Set <名> to (<型>, now <今の値>): ` で入力は空 | next/src/features/customize/Customize.cpp set-option の collect・external/nem.mac/Sources/NemCore/Options.swift |
-| K-M-2 | 【役 H】旧版にあった M-x customize-external-tools（外部の道具の状態と失敗の表示。survival の H-S・H-D1〜D9）が無い（「定義されていません」） | 役 M の打鍵の確かめ（rewrite 9bfd6c9） |
 | K-OS-8 | 横に送っている長い行は、押した字へカーソルが移ると送り量が変わり、字がポインターの下から動く。そのため押してから引くと範囲が飛び、2 回押しの 2 打目が別の字になりうる（押した 1 回の位置は合う）。R02 の送り方（カーソルのある行だけ送る）との組み合わせ | next/src/shell/ShellRender.cpp hitTest・lineShift |
 | K-MCP-1 | （解消・役 A）外の口・M-x ai のツールの説明文が mac と違うコマンドが 11 個（auto-fill-mode・describe-key・describe-key-briefly・describe-mode・get-option・list-options・mode-info・read-only-mode・save-options・set-option・where-is）。中核が登録簿の doc を上書きしている。引数の形は一致 | next/src/core/Keymap.cpp・Modes.cpp・Options.cpp |
 | K-MCP-2 | sleep-for の本体（キー・M-x・JS・call-command）は中核のスレッドで待つ。タイマーは回るが、待つ間は画面を描き直さず打鍵も処理しない。外の口と M-x ai は止めずに待つ | next/src/features/remote/RemoteCommands.cpp |
 | K-MCP-3 | NEM_SOCKET に名前付きパイプ（\\.\pipe\…）を与える形は未対応（口は AF_UNIX だけ・remote-mcp.md §6） | next/src/features/remote/RemoteServer.cpp |
+| K-N-2 | （持ち主 A）`*Completions*` などほかの窓に居る間の C-g がミニバッファを閉じる。nem.mac は選んでいる窓がミニバッファの窓の時だけ閉じ、ほかは「Quit」だけ（B02 の残り。`*Completions*` への移動と C-v・M-v は効く） | next/src/core/Run.cpp keyboardQuit・external/nem.mac/Sources/NemCore/Builtins.swift keyboard-quit（役 N） |

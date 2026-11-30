@@ -5,6 +5,7 @@
 
 namespace nem::core {
 
+std::wstring missingToolNote(const std::wstring& commandLine, const std::wstring& directory);  // features/externaltools
 std::wstring openTerminal(Editor& ed, const std::wstring& baseName, const std::wstring& command, const std::wstring& commandLine);
 
 namespace {
@@ -82,6 +83,9 @@ Value run(Editor& ed, const CallContext& c, bool onRegion) {
   } else if (!r.timedOut) {
     showOutput(ed, r.output, r.status);
   }
+  // 道具が無いときは原因を言う（役 N・H-F5）
+  if (r.status != 0 && !r.timedOut)
+    if (const std::wstring note = missingToolNote(command, b.directory); !note.empty()) ed.message(note);
   return Value::obj({{L"status", Value::integer(r.status)}, {L"output", Value::string(r.output)}, {L"timedOut", Value::boolean(r.timedOut)}});
 }
 

@@ -278,7 +278,7 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
 
     const BufferId id = b.id;
     auto self = weak_from_this();
-    llm_.complete(p, model, ed_.optionString(L"llm-instructions"), text, [self, id, label, startMark, endMark](ai::TextResult r) {
+    llm_.complete(p, model, ed_.optionString(L"llm-instructions"), text, [self, id, label, startMark, endMark, p](ai::TextResult r) {
       auto a = self.lock();
       if (!a) return;
       Editor& ed = a->ed_;
@@ -293,7 +293,11 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
       tb->text.removeMarker(endMark);
       ed.dirty = true;
       if (!r.ok) {
-        ed.message(label + L": " + r.error);
+        // ollama に届かないときは直し方も言う（役 N・H-F6。apple の直し方は誤りの文に入っている）
+        if (p == ai::Provider::Ollama && r.error.rfind(L"通信できません", 0) == 0)
+          ed.message(label + L": " + r.error + L"。ollama が動いているか確かめてください（M-x customize-external-tools）");
+        else
+          ed.message(label + L": " + r.error);
         ed.beep();
         return;
       }

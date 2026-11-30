@@ -52,6 +52,7 @@ if(nem_feature_sources)
 endif()
 # AI と外部操作の口（役 G）: LLM・M-x ai・外の口（AF_UNIX）と、MCP の中継 nem-mcp
 target_link_libraries(NemCore PRIVATE ws2_32 winhttp)
+target_link_libraries(NemCore PRIVATE version)  # 状態の画面の実行ファイルの版（役 N）
 add_executable(nem-mcp src/nem-mcp/main.cpp src/nem-mcp/McpBridge.cpp)
 target_link_libraries(nem-mcp PRIVATE NemCore)
 add_executable(nem-agent src/nem-agent/main.cpp)

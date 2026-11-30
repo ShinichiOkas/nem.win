@@ -117,6 +117,7 @@ class JsHost {
   virtual void stop() = 0;
 };
 std::unique_ptr<JsHost> createWebView2Host();
+std::wstring webView2RuntimeVersion();  // 入っている WebView2 ランタイムの版。無ければ空（役 N が追加）
 
 // ---- JsPort（中核の側）。中核のスレッドだけが使う。
 // nem.* の受け皿（37 個の関数の意味）は中核の Commands・Editor が NemApi として渡す。JsPort は線と待ちと折り返しだけを持つ。

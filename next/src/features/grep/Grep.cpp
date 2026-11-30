@@ -27,6 +27,8 @@ bool insideGitWorkTree(std::wstring dir) {
   return false;
 }
 
+}  // namespace
+
 // coreDefault はコアが宣言した既定。宣言の値のままなら走らせる場所で道具を選ぶ（W-5）。
 // 利用者の値と、同梱の grep.js が置き換えた既定（rg）はそのまま使う。
 std::wstring grepCommandFor(Editor& ed, const std::wstring& coreDefault, const std::wstring& directory) {
@@ -36,6 +38,8 @@ std::wstring grepCommandFor(Editor& ed, const std::wstring& coreDefault, const s
   if (!gitAvailable()) return L"findstr /s /n";
   return insideGitWorkTree(directory) ? L"git grep -n" : L"git grep --no-index -n";
 }
+
+namespace {
 
 std::wstring trim(const std::wstring& s) {
   const size_t b = s.find_first_not_of(L" \t\r\n");
@@ -116,7 +120,12 @@ void registerGrep(Editor& ed, const std::shared_ptr<Shared>& sh) {
       if (re.isString() && compilation::parseLine(l, re.s, directory)) results.push_back(l);
 
     if (!r.timedOut && (r.status >= 2 || r.status < 0))
-      throw NemError(L"grep が失敗しました（終了コード " + std::to_wstring(r.status) + L"）: " + r.output.substr(0, 300));
+      throw NemError(L"grep が失敗しました（終了コード " + std::to_wstring(r.status) + L"）: " + r.output.substr(0, 300) +
+                     L"。M-x customize-external-tools");
+    // cmd は道具が無いと終了コード 1 で終わる。0 件と言わない
+    if (!r.timedOut && r.status != 0 && results.empty())
+      if (const std::wstring note = missingToolNote(command, directory); !note.empty())
+        throw NemError(L"grep が失敗しました: " + note);
 
     // 同じ結果を *grep* にも出す（見出しの 2 行目は無く、終わりの行は時刻なし）
     const long long n = static_cast<long long>(results.size());

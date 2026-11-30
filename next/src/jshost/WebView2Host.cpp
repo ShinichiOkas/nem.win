@@ -312,6 +312,14 @@ class WebView2Host final : public JsHost {
 
 std::unique_ptr<JsHost> createWebView2Host() { return std::make_unique<WebView2Host>(); }
 
+std::wstring webView2RuntimeVersion() {
+  LPWSTR version = nullptr;
+  if (FAILED(GetAvailableCoreWebView2BrowserVersionString(nullptr, &version)) || !version) return L"";
+  std::wstring out = version;
+  CoTaskMemFree(version);
+  return out;
+}
+
 }  // namespace nem::js
 
 #else  // WebView2 SDK の無いビルド（install.bat の [3/5] が取る）。ほかの役のビルドを止めないための代わり
@@ -334,6 +342,7 @@ class MissingHost final : public JsHost {
 }  // namespace
 
 std::unique_ptr<JsHost> createWebView2Host() { return std::make_unique<MissingHost>(); }
+std::wstring webView2RuntimeVersion() { return L""; }
 
 }  // namespace nem::js
 
