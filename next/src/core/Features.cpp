@@ -19,6 +19,7 @@ void registerAiCommands(Editor& ed);
 void registerPreview(Editor& ed);
 
 void registerExternalTools(Editor& ed);
+void registerDisplayCommands(Editor& ed);
 
 void registerAllFeatures(Editor& ed) {
   registerBasicCommands(ed);
@@ -35,6 +36,7 @@ void registerAllFeatures(Editor& ed) {
   registerRemoteServer(ed);
   registerAiCommands(ed);
   registerPreview(ed);
+  registerDisplayCommands(ed);  // W-32
   registerExternalTools(ed);  // customize のコマンドを差し替えるので customize より後
 }
 

@@ -102,6 +102,7 @@ struct WindowView {
   std::wstring modeLine;        // 文字列そのもの（形は mac-behavior.md §4。組み立ては中核）
   bool modeLineSelected = false;  // 選んでいる窓は semibold・文字色、他は副の文字色
   int tabWidth = 8;               // そのバッファの tab-width（'M' の幅の何個分か。役 B が追加）
+  int lineNumberDigits = 0;       // 0 でなければ左に行番号の欄（'M' の幅の digits + 1 個分）を取る（W-32・役 W が追加）
 };
 
 struct MinibufferView {

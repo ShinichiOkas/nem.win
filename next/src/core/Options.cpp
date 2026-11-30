@@ -374,6 +374,9 @@ void registerCoreOptions(OptionRegistry& o) {
               L"M-x ai の組（指示とツール。nem.defineAIPreset で定義。同梱は Resources/modes/ai-presets.js）", S::Global, L"ai"});
     o.define({L"delete-by-moving-to-trash", L"boolean", Value::boolean(true),
               L"Dired の x で消すとき、ゴミ箱へ移す（nil ならすぐ消す）", S::Global, L"dired"});
+    // W-32: Windows 版が先に足した表示の項目（nem.mac に仕様ができたら合わせる。docs/proposal-wrap-linenumbers.md）
+    o.define({L"display-line-numbers", L"boolean", Value::boolean(false),
+              L"左端に行番号を表示する（端末とミニバッファには出さない）", S::Buffer, L"display"});
     o.define({L"fill-column", L"integer", Value::integer(70), L"M-q で詰め直す幅（桁数）", S::Buffer, L"editing"});
     o.define({L"font-family", L"string", Value::string(L""),
               L"フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）", S::Global, L"display"});

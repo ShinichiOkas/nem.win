@@ -384,6 +384,18 @@ void Renderer::drawShiftMark(float x, float y) {
   if (mark) dc_->DrawTextLayout({x, y}, mark.Get(), brush(themeColor(L"secondary")));
 }
 
+// 行番号の欄（W-32）: 'M' の幅の digits + 1 個分。番号は右寄せで、後ろに 1 個分あける
+float Renderer::gutterWidth(const view::WindowView& w) const {
+  return w.lineNumberDigits > 0 ? metrics_.charWidth * static_cast<float>(w.lineNumberDigits + 1) : 0.0f;
+}
+
+void Renderer::drawLineNumber(long long number, int digits, float x, float y, bool current) {
+  std::wstring text = std::to_wstring(number);
+  if (text.size() < static_cast<size_t>(digits)) text.insert(0, static_cast<size_t>(digits) - text.size(), L' ');
+  auto layout = makeLayout(text, false);
+  if (layout) dc_->DrawTextLayout({x, y}, layout.Get(), brush(current ? foreground() : themeColor(L"tertiary")));
+}
+
 // 窓の配置: 行の高さと 'M' の幅の単位（Rect）を、本文の領域の画素に比で割り当てる
 std::vector<D2D1_RECT_F> Renderer::windowRects(const view::FrameView& frame, float width, float height) const {
   const float area = std::max(0.0f, height - metrics_.minibufferHeight());
@@ -410,13 +422,14 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
   if (w.layout == view::Layout::Cells) {
     drawCells(w, r, comp, caret);
   } else {
-    const float x = r.left + kLeftMargin;
+    const float x = r.left + kLeftMargin + gutterWidth(w);
     for (size_t i = 0; i < w.lines.size(); ++i) {
       const float y = r.top + lh * static_cast<float>(i);
       if (y >= textBottom) break;
       if (!w.lines[i]) continue;
       const view::Line& line = *w.lines[i];
       const bool hasCursor = static_cast<int>(i) == w.cursor.lineIndex;
+      if (w.lineNumberDigits > 0) drawLineNumber(line.number + 1, w.lineNumberDigits, r.left + kLeftMargin, y, hasCursor);
       if (line.table && !hasCursor) {
         drawTableLine(line, x, y, r.right - (sideBorder ? 1 : 0));
         continue;
@@ -947,7 +960,8 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
     hit.lineIndex = index;
     if (!w.lines[static_cast<size_t>(index)]) return hit;
     const view::Line& line = *w.lines[static_cast<size_t>(index)];
-    const float lx = x - r.left - kLeftMargin;
+    const float gutter = w.layout == view::Layout::Cells ? 0.0f : gutterWidth(w);
+    const float lx = x - r.left - kLeftMargin - gutter;
     if (w.layout == view::Layout::Cells) {
       const std::vector<int> cols = cellColumns(line);
       const int col = static_cast<int>(std::max(0.0f, lx) / metrics_.charWidth);
@@ -957,7 +971,7 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
       return hit;
     }
     if (line.table && index != w.cursor.lineIndex) {
-      hit.grapheme = tableHit(line, lx, r.right - (r.right < width - 1 ? 1 : 0) - r.left - kLeftMargin);
+      hit.grapheme = tableHit(line, lx, r.right - (r.right < width - 1 ? 1 : 0) - r.left - kLeftMargin - gutter);
       return hit;
     }
     auto layout = makeLayout(line.text, false);
@@ -966,7 +980,8 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
     float shift = 0;
     if (index == w.cursor.lineIndex) {  // 横に送って描いた行は、送った分を足して字の位置にする
       const float right = r.right - (r.right < width - 1 ? 1 : 0);
-      shift = windowShift(w, line.number, layout.Get(), line.text, graphemeStart(line, w.cursor.grapheme), right - r.left - kLeftMargin);
+      shift = windowShift(w, line.number, layout.Get(), line.text, graphemeStart(line, w.cursor.grapheme),
+                          right - r.left - kLeftMargin - gutter);
     }
     BOOL trailing = FALSE, inside = FALSE;
     DWRITE_HIT_TEST_METRICS hm{};

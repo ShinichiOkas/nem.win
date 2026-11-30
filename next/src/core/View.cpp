@@ -141,6 +141,10 @@ view::SnapshotPtr Editor::buildSnapshot() {
       // 窓の題は選んでいる窓のバッファ名（nem.mac の updateTitle）。保存していないファイルは mac の閉じるボタンの点の代わりに ●
       if (selected) fv.title = (b->modified() && b->file.path ? L"● " : L"") + b->name;
 
+      if (!cells) {  // 行番号の欄の桁（W-32）: いちばん大きい行の番号の桁
+        const Value ln = options_.value(L"display-line-numbers", b->id);
+        if (ln.isBool() && ln.b) wv.lineNumberDigits = static_cast<int>(std::to_wstring(std::max<LineNo>(1, total)).size());
+      }
       const LineNo count = std::max<LineNo>(0, std::min<LineNo>(rows, total - w.top));
       std::vector<std::vector<HighlightSpan>> spans(static_cast<std::size_t>(count));
       if (cells) {

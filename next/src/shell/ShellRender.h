@@ -152,6 +152,8 @@ class Renderer {
   };
   std::map<unsigned long long, KeptShift> keptShifts_;  // 窓の番号ごと
   void drawShiftMark(float x, float y);
+  float gutterWidth(const view::WindowView& w) const;  // 行番号の欄の幅（W-32）
+  void drawLineNumber(long long number, int digits, float x, float y, bool current);
   void drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float frameWidth, const Composition* comp, D2D1_RECT_F* caret);
   bool drawBox(wchar_t ch, float x, float y, float w, Rgba color);  // 端末の罫線を線で引く
   void drawCells(const view::WindowView& w, const D2D1_RECT_F& r, const Composition* comp, D2D1_RECT_F* caret);
