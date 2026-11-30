@@ -19,7 +19,7 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-next-spec-" + $PID)
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-$envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1" }
+$envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"; "NEM_SHELL_OFFSCREEN" = "1" }
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 . (Join-Path $root "lock.ps1")
@@ -49,7 +49,9 @@ try {
     if (-not $SkipScripts) {
         if (-not $ScriptDir) { $ScriptDir = Join-Path $repo "external\nem.mac\docs\spec\conformance" }
         $scripts = @(Get-ChildItem -LiteralPath $ScriptDir -Filter *.json | Sort-Object Name)
+        $Only = @($Only | ForEach-Object { $_ -split "," } | Where-Object { $_ })   # powershell -File は "a,b" を 1 つで渡す
         if ($Only.Count -gt 0) { $scripts = @($scripts | Where-Object { $n = $_.Name; @($Only | Where-Object { $n -like $_ }).Count -gt 0 }) }
+        if ($scripts.Count -eq 0) { Write-Host "[spec] FAIL: no scripts"; exit 1 }   # 台本が 0 本なら nem-next を起こさない
         $log = Join-Path $Out "conformance.txt"
         if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log }
         $argList = @("--conformance", ('"' + $log + '"')) + @($scripts | ForEach-Object { '"' + $_.FullName + '"' })

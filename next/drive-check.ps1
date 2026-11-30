@@ -10,7 +10,7 @@ if (-not $Exe) { $Exe = Join-Path $PSScriptRoot "build\nem-next.exe" }
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-next-drive-" + $PID)
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 if (-not $WorkDir) { $WorkDir = $tmp }
-$envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1" }
+$envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"; "NEM_SHELL_OFFSCREEN" = "1" }
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 $out = Join-Path $tmp "out.txt"

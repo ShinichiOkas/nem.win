@@ -19,7 +19,9 @@ $modes = (Join-Path (Split-Path $root -Parent) "external\nem.mac\Resources\modes
 $examples = (Join-Path (Split-Path $root -Parent) "external\nem.mac\docs\examples").Replace("\", "/")
 try {
     $tests = @(Get-ChildItem -LiteralPath $dir -Filter *.js | Where-Object { $_.Name -ne "_harness.js" } | Sort-Object Name)
+    $Only = @($Only | ForEach-Object { $_ -split "," } | Where-Object { $_ })
     if ($Only.Count -gt 0) { $tests = @($tests | Where-Object { $n = $_.BaseName; @($Only | Where-Object { $n -like $_ }).Count -gt 0 }) }
+    if ($tests.Count -eq 0) { Write-Host "[spec-test] FAIL: no tests"; exit 1 }
     foreach ($t in $tests) {
         $text = (Get-Content -Raw -Encoding UTF8 -LiteralPath $t.FullName).Replace("{modes}", $modes).Replace("{examples}", $examples)
         $parts = [regex]::Split($text, '(?m)^//@(sleep|step)[ 	]+(.*?)[ 	]*?$')

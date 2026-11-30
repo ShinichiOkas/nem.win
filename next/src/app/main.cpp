@@ -103,6 +103,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   if (!args.empty() && args[0] == L"--unregister-shell") return nem::os::unregisterShell();
   if (args.size() >= 3 && args[0] == L"--conformance")
     return nem::app::conformance(args[1], std::vector<std::wstring>(args.begin() + 2, args.end()), resourceDirectory());
+  // 引数の足りない確かめの口は、ここで誤りで終わる（普通の起動に落ちて、画面に窓を出さない）
+  if (!args.empty() && (args[0] == L"--conformance" || args[0] == L"--dump-registry" || (args[0] == L"--drive" && args.size() < 3))) return 2;
   if (args.size() >= 3 && args[0] == L"--drive") {
     auto driven = nem::js::createWebView2Host();
     nem::core::EditorConfig c;

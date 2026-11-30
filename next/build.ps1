@@ -32,9 +32,26 @@ try {
     $self = [System.Diagnostics.Process]::GetCurrentProcess()
     $oldPriority = $self.PriorityClass
     $self.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal
+    # ninja はヘッダーの依存を cl の「インクルード ファイル」の行で追う。前置きは configure の時のコンソールの文字コードで決まり、
+    # 違う文字コードの端末（PowerShell の窓は 65001・Git Bash からは 932 など）で組むと一致せず、依存が 0 件になって
+    # ヘッダーを直しても作り直さない（古い型の大きさのまま link した壊れた exe になる）。違う時は configure からやり直す。
+    # 文字コードは変えない（configure の前に変えると try_compile が rules.ninja を読めず失敗した）
+    $codePage = [string][Console]::OutputEncoding.CodePage
+    $stamp = Join-Path $BuildDir "nem-configure-codepage.txt"
+    if (Test-Path -LiteralPath (Join-Path $BuildDir "build.ninja")) {
+        $was = if (Test-Path -LiteralPath $stamp) { (Get-Content -Raw -LiteralPath $stamp).Trim() } else { "" }
+        if ($was -ne $codePage) {
+            Write-Host "[next] console code page changed ($was -> $codePage); configuring and building from scratch"
+            foreach ($n in "CMakeCache.txt", "build.ninja", "CMakeFiles", ".ninja_deps", ".ninja_log") {
+                $gone = Join-Path $BuildDir $n
+                if (Test-Path -LiteralPath $gone) { Remove-Item -LiteralPath $gone -Recurse -Force }
+            }
+        }
+    }
     if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "build.ninja"))) {
         & cmake -S $root -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release
         if ($LASTEXITCODE -ne 0) { exit 1 }
+        Set-Content -LiteralPath $stamp -Value $codePage -Encoding ascii
     }
     $extra = @()
     if ($Target) { $extra = @("--target", $Target) }
