@@ -11,9 +11,6 @@ namespace {
 
 using compilation::Shared;
 
-// コアの宣言の既定（registry.json。Windows に grep は無いので、この値のままなら走らせる場所で道具を選ぶ・W-5）
-const wchar_t* const kDeclaredDefault = L"grep -rnHI --exclude-dir=.git -e";
-
 bool gitAvailable() {
   wchar_t path[MAX_PATH * 2];
   return SearchPathW(nullptr, L"git.exe", nullptr, MAX_PATH * 2, path, nullptr) != 0;
@@ -30,9 +27,12 @@ bool insideGitWorkTree(std::wstring dir) {
   return false;
 }
 
-std::wstring grepCommandFor(Editor& ed, const std::wstring& directory) {
+// coreDefault はコアが宣言した既定。宣言の値のままなら走らせる場所で道具を選ぶ（W-5）。
+// 利用者の値と、同梱の grep.js が置き換えた既定（rg）はそのまま使う。
+std::wstring grepCommandFor(Editor& ed, const std::wstring& coreDefault, const std::wstring& directory) {
   const std::wstring value = ed.optionString(L"grep-command");
-  if (!value.empty() && value != kDeclaredDefault) return value;
+  const bool untouched = !ed.options().globalValue(L"grep-command") && value == coreDefault;
+  if (!value.empty() && !untouched) return value;
   if (!gitAvailable()) return L"findstr /s /n";
   return insideGitWorkTree(directory) ? L"git grep -n" : L"git grep --no-index -n";
 }
@@ -82,7 +82,10 @@ std::wstring formatResult(const std::vector<std::wstring>& lines, long long limi
 
 void registerGrep(Editor& ed, const std::shared_ptr<Shared>& sh) {
   Editor* e = &ed;
-  Command& g = ed.implement(L"grep", [e, sh](const CallContext& c) {
+  // 同梱の JS が読み込まれる前（登録の時）の宣言の既定を覚える
+  const OptionDecl* decl = ed.options().find(L"grep-command");
+  const std::wstring coreDefault = decl && decl->def.isString() ? decl->def.s : std::wstring();
+  Command& g = ed.implement(L"grep", [e, sh, coreDefault](const CallContext& c) {
     const std::wstring pattern = c.string(L"pattern");
     const std::wstring given = trim(c.string(L"command"));
     if (pattern.empty() && given.empty()) throw NemError(L"pattern か command が要ります");
@@ -100,7 +103,7 @@ void registerGrep(Editor& ed, const std::shared_ptr<Shared>& sh) {
     }
 
     // pattern を渡す（AI・MCP 向け）: 終わるまで待つ
-    const std::wstring tool = grepCommandFor(*e, directory);
+    const std::wstring tool = grepCommandFor(*e, coreDefault, directory);
     const std::wstring command = tool + L" " + proc::cmdQuote(pattern) + allFiles(tool);
     const long long timeout = std::max<long long>(1, e->optionInt(L"shell-command-timeout", 30));
     const proc::ProcessResult r = proc::runProcess(command, directory, std::string(), static_cast<int>(timeout), proc::toolEnv());
@@ -132,15 +135,15 @@ void registerGrep(Editor& ed, const std::shared_ptr<Shared>& sh) {
     return Value::string(formatResult(results, c.integer(L"limit", 200), r.timedOut, timeout));
   });
 
-  g.collect = [e](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
+  g.collect = [e, coreDefault](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
     if (args.get(L"pattern") || args.get(L"command")) {
       proceed(std::move(args));
       return;
     }
-    e->askString(L"command", [e] {
+    e->askString(L"command", [e, coreDefault] {
       MinibufferRequest r;
       r.prompt = L"Run grep (like this): ";
-      r.initial = grepCommandFor(*e, e->working().directory) + L" ";
+      r.initial = grepCommandFor(*e, coreDefault, e->working().directory) + L" ";
       r.history = L"grep";
       return r;
     })(prefix, std::move(args), [e, proceed](Value a) {
