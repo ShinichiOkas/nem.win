@@ -231,7 +231,11 @@ std::shared_ptr<const Cp932Originals> cp932Originals(const std::vector<unsigned 
             begin = next;
         }
     };
-    // ファイル全体が同じバイトに戻るなら何も覚えない（普通の CP932 のファイル）
+    // ファイル全体が同じバイトに戻るなら何も覚えない（普通の CP932 のファイル。行ごとには調べない）
+    if (auto whole = strictDecodeCp932(bytes.data(), bytes.size())) {
+        auto again = encodeCp932(*whole, nullptr);
+        if (again && *again == bytes) return nullptr;
+    }
     auto all = std::make_shared<Cp932Originals>();
     forEachLine([&](const std::wstring& text, const std::vector<unsigned char>& raw) {
         auto again = encodeCp932(text, nullptr);
