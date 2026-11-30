@@ -10,6 +10,7 @@
 //   NEM_SHELL_OFFSCREEN=1・NEM_NO_ACTIVATE=1・NEM_SNAPSHOT のどれかで「試験の形」: 窓は画面の外で前面もキー入力も取らない
 //   （非アクティブ・タスクバーに出ない・クリックでも前に出ない・メニューを開かない・警告音なし・IME の開閉とクリップボードに触れない）
 //   NEM_SNAPSHOT=<path>    描くたびに絵を BMP で書く
+//   NEM_TEST_COMPOSITION   IME の未確定の文字の代わりに見せる文字（testComposition）
 //   NEM_SHELL_LOG=<path>   打鍵の振り分けと IME の出来事を書く（打った字が残るので、調べる時だけ）
 #include "Shell.h"
 
@@ -46,6 +47,7 @@ constexpr UINT WM_NEM_SNAPSHOT = WM_APP + 1;
 constexpr UINT WM_NEM_TASK = WM_APP + 3;
 constexpr UINT_PTR kUncloakTimer = 1;
 constexpr UINT_PTR kTestDropTimer = 2;
+constexpr UINT_PTR kTestCompositionTimer = 3;
 constexpr wchar_t kToastAppId[] = L"nem.win.next";  // ShellIntegration の AppUserModelID と同じ
 
 std::wstring envValue(const wchar_t* name) {
@@ -745,6 +747,15 @@ struct Shell::Impl {
     inMenu = false;
   }
 
+  // 試験の形だけ: NEM_TEST_COMPOSITION=<文字> を、IME の未確定の文字として表示の口に渡す（IME には触れない。撮影で見え方を確かめる）。
+  // NEM_TEST_COMPOSITION_CARET は未確定の中のカーソル（UTF-16・省けば末尾）、NEM_TEST_COMPOSITION_MS は渡すまでの時間（省けば 5000）
+  void testComposition(FrameWindow& f) {
+    const std::wstring text = envValue(L"NEM_TEST_COMPOSITION");
+    const std::wstring caret = envValue(L"NEM_TEST_COMPOSITION_CARET");
+    composition = {text, caret.empty() ? static_cast<int>(text.size()) : _wtoi(caret.c_str())};
+    render(f);
+  }
+
   // 試験の形だけ: NEM_TEST_DROP=<UTF-8 の文字のファイル> を、受け口へ直接落とす（本物のドラッグは起こさない）
   void testDrop(FrameWindow& f) {
     const std::wstring path = envValue(L"NEM_TEST_DROP");
@@ -796,6 +807,11 @@ struct Shell::Impl {
         return 0;
       }
       case WM_TIMER:
+        if (wp == kTestCompositionTimer) {
+          KillTimer(hwnd, kTestCompositionTimer);
+          testComposition(f);
+          return 0;
+        }
         if (wp == kTestDropTimer) {
           KillTimer(hwnd, kTestDropTimer);
           testDrop(f);
@@ -1109,6 +1125,10 @@ Status Shell::start() {
 
   p.wake.store(wake);
   if (p.offscreen && !envValue(L"NEM_TEST_DROP").empty()) SetTimer(first->hwnd, kTestDropTimer, 4000, nullptr);
+  if (p.offscreen && !envValue(L"NEM_TEST_COMPOSITION").empty()) {
+    const int ms = _wtoi(envValue(L"NEM_TEST_COMPOSITION_MS").c_str());
+    SetTimer(first->hwnd, kTestCompositionTimer, ms > 0 ? ms : 5000, nullptr);
+  }
   bool post = false;
   {
     std::lock_guard<std::mutex> lock(p.mutex);

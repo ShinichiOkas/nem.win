@@ -390,6 +390,31 @@ void Renderer::drawTextWindow(const view::WindowView& w, const D2D1_RECT_F& r, f
     const size_t visible = static_cast<size_t>(std::max(1.0f, std::floor((bottom - r.top) / lh)));
     if (caretRow >= visible) skip = caretRow - visible + 1;
   }
+  // 横にずらす表示・表の行の未確定: 差し込んだ中のカーソルが見えなければ H を寄せ直し、一緒にずれる行（横にずらす表示は
+  // 窓の全部の行、折り返しの表示ではポイントのある表の行・§6.4）も同じ H にする（ずらすのが 1 行だけだと表の列がずれる）
+  view::Line pointRow;
+  Pos composedCount = 0;
+  int composedColumn = 0;
+  size_t groupFrom = 0, groupTo = 0;
+  int groupScroll = 0;
+  if (composing && !rewrap && w.lines[static_cast<size_t>(w.cursor.lineIndex)]) {
+    const size_t cursorRow = static_cast<size_t>(w.cursor.lineIndex);
+    const view::Line& line = *w.lines[cursorRow];
+    pointRow = composeRow(line, w.cursor.grapheme, comp->text, &composedCount);
+    const size_t at = u16At(pointRow, w.cursor.grapheme) +
+                      static_cast<size_t>(std::clamp<int>(comp->caret, 0, static_cast<int>(comp->text.size())));
+    const Pos inner = at >= pointRow.text.size() ? static_cast<Pos>(pointRow.cellW.size()) : graphemeOfU16(pointRow, at);
+    composedColumn = pointRow.cellX[static_cast<size_t>(inner)];
+    if (composedColumn > pointRow.hscroll + w.textColumns - 2) {
+      pointRow.hscroll = std::max(0, composedColumn - w.textColumns / 2);
+      groupScroll = pointRow.hscroll;
+      groupFrom = cursorRow;
+      groupTo = cursorRow + 1;
+      auto together = [&](size_t i) { return w.lines[i] && (!w.wrapLines || (line.table && w.lines[i]->table)); };
+      while (groupFrom > 0 && together(groupFrom - 1)) --groupFrom;
+      while (groupTo < w.lines.size() && together(groupTo)) ++groupTo;
+    }
+  }
   for (size_t i = skip; i < lines->size(); ++i) {
     const float y = r.top + lh * static_cast<float>(i - skip);
     if (y >= bottom) break;
@@ -430,23 +455,20 @@ void Renderer::drawTextWindow(const view::WindowView& w, const D2D1_RECT_F& r, f
         *caret = {start, y, start + 2, y + lh};
       }
     } else if (hasCursor && composing) {  // 横にずらす表示・表の行
-      Pos count = 0;
-      view::Line row = composeRow(line, w.cursor.grapheme, comp->text, &count);
-      const size_t base = u16At(row, w.cursor.grapheme);
-      const size_t at = base + static_cast<size_t>(std::clamp<int>(comp->caret, 0, static_cast<int>(comp->text.size())));
-      const Pos inner = at >= row.text.size() ? static_cast<Pos>(row.cellW.size()) : graphemeOfU16(row, at);
-      const int column = row.cellX[static_cast<size_t>(inner)];
-      if (column > row.hscroll + w.textColumns - 2) row.hscroll = std::max(0, column - w.textColumns / 2);
       st.cursorStyle = view::Cursor::Style::Hidden;
       st.underlineFrom = w.cursor.grapheme;
-      st.underlineTo = w.cursor.grapheme + count;
-      drawRow(row, x0, y, st);
-      const float bar = x0 + cw * static_cast<float>(column - row.hscroll);
+      st.underlineTo = w.cursor.grapheme + composedCount;
+      drawRow(pointRow, x0, y, st);
+      const float bar = x0 + cw * static_cast<float>(composedColumn - pointRow.hscroll);
       fill({bar, y, bar + 2, y + lh}, themeColor(L"cursor"));
       if (caret && w.selected) {
-        const float start = x0 + cw * static_cast<float>(row.cellX[static_cast<size_t>(w.cursor.grapheme)] - row.hscroll);
+        const float start = x0 + cw * static_cast<float>(pointRow.cellX[static_cast<size_t>(w.cursor.grapheme)] - pointRow.hscroll);
         *caret = {start, y, start + 2, y + lh};
       }
+    } else if (i >= groupFrom && i < groupTo) {  // 未確定の行と一緒にずれる行
+      view::Line moved = line;
+      moved.hscroll = groupScroll;
+      drawRow(moved, x0, y, st);
     } else {
       const D2D1_RECT_F cr = drawRow(line, x0, y, st);
       if (hasCursor && caret && w.selected) *caret = cr;
