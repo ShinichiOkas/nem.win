@@ -80,21 +80,15 @@ class ISearch final : public KeyReader {
     if (forwardKey || backwardKey) {
       again(ed, backwardKey);
     } else if (k == L"DEL") {
-      if (!query_.empty()) {
-        query_.pop_back();
-        if (!query_.empty() && query_.back() >= 0xD800 && query_.back() < 0xDC00) query_.pop_back();
-      }
-      b->setPoint(origin_);
-      b->isearchMatch.reset();
-      failing_ = incomplete_ = false;
-      if (!query_.empty()) find(ed, origin_);
+      shorten(ed);
     } else if (k == L"RET") {
       finish(ed);
       ed.popReader(this);
     } else if (k == L"C-g") {
-      if (failing_ && !good_.empty() && good_ != query_) {
-        query_ = good_;
-        failing_ = false;
+      if (failing_ && !query_.empty()) {
+        // 失敗している部分を削る（成功するところまで。始めた位置から探し直す。nem.mac の isearchHandle と同じ）
+        do shorten(ed);
+        while (failing_ && !query_.empty());
       } else {
         b->setPoint(origin_);
         b->isearchMatch.reset();
@@ -120,13 +114,32 @@ class ISearch final : public KeyReader {
   }
 
  private:
+  // 検索語の最後の 1 文字（書記素）を消し、始めた位置から探し直す
+  void shorten(Editor& ed) {
+    Buffer* b = ed.buffer(buffer_);
+    if (!b) {
+      query_.clear();
+      failing_ = false;
+      return;
+    }
+    if (!query_.empty()) {
+      text::Text q(query_);
+      query_ = q.substring(0, q.size() - 1);
+    }
+    b->setPoint(origin_);
+    b->isearchMatch.reset();
+    failing_ = incomplete_ = false;
+    repeats_ = 0;
+    if (!query_.empty()) find(ed, origin_);
+  }
+
   void extend(Editor& ed, const std::wstring& t) {
     query_ += t;
     Buffer* b = ed.buffer(buffer_);
     if (!b) return;
     // いまの一致の頭から探し直す
     Pos from = origin_;
-    if (b->isearchMatch) from = backward_ ? b->isearchMatch->second + 1 : b->isearchMatch->first;
+    if (b->isearchMatch) from = backward_ ? b->isearchMatch->second + text::graphemeCount(t) : b->isearchMatch->first;
     find(ed, std::min(from, b->size()));
     ed.dirty = true;
   }
@@ -149,12 +162,11 @@ class ISearch final : public KeyReader {
     }
     Pos from = b->point();
     if (b->isearchMatch) {
+      // 重なる一致も 1 つずつ（前へは一致の頭の 1 つ先から、後ろへは末尾の 1 つ前から）。後ろ向きの正規表現は
+      // 「頭がいまの一致の頭より前」（末尾の 1 つ前からだと同じ一致にまた当たる）
       if (turned) from = backward_ ? b->isearchMatch->second : b->isearchMatch->first;
-      else if (backward_) from = std::max<Pos>(0, b->isearchMatch->second - 1);
-      else {
-        from = b->isearchMatch->second;
-        if (b->isearchMatch->first == b->isearchMatch->second) from = std::min(b->size(), from + 1);
-      }
+      else if (backward_) from = regex_ ? b->isearchMatch->first : std::max<Pos>(0, b->isearchMatch->second - 1);
+      else from = std::min(b->size(), b->isearchMatch->first + 1);
     }
     find(ed, from);
   }
@@ -478,6 +490,8 @@ void registerSearchCommands(Editor& ed) {
         proceed(std::move(args));
         return;
       }
+      // 読み取り専用なら尋ねる前に拒む（features §8）
+      if (e->working().readOnly()) throw NemError(L"Buffer is read-only: " + e->working().name);
       const std::wstring head = regex ? L"Query replace regexp" : L"Query replace";
       const std::wstring history = regex ? L"replace-regexp" : L"replace";
       MinibufferRequest r;

@@ -267,7 +267,9 @@ Result<std::optional<Match>> search(const Text& t, const SearchSpec& spec, Pos f
   const U16 regionEnd = spec.regex ? t.sizeU16() : fromU;
   const LineNo fromLine = t.lineOf(from);
   U16 upper = fromU;  // 頭がこれより前の一致を探す
-  for (LineNo back = 0;; back = back * 2 + 1) {
+  // 正規表現は下の端から重ならない一致を並べるのが仕様（features §9）。手に負える大きさなら初めから端まで戻る。
+  const bool fromHead = spec.regex && fromU - lowU <= (1 << 22);
+  for (LineNo back = fromHead ? fromLine : 0;; back = back * 2 + 1) {
     const LineNo line = std::max<LineNo>(0, fromLine - back);
     const U16 start = std::max(lowU, t.toU16(t.lineStart(line)));
     if (start < upper || start == lowU) {
