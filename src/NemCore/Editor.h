@@ -35,6 +35,18 @@
 
 namespace nem {
 
+// 開いているミニバッファの読み込み 1 件（concepts.md §9.1。本文とポイントは Editor::minibufferBuffer）。
+struct MinibufferRead {
+    std::wstring prompt;
+    std::wstring history;   // 履歴の名前（M-p・M-n。空は履歴なし）
+    bool secret = false;    // 伏せ字（表示で隠し、履歴を使わない）
+    std::wstring note;      // 入力の後ろに一時的に出す文言（" [No match]" など。次のキーで消す。入力には入れない）
+    std::function<void(const std::wstring&)> done; // 確定で呼ぶ
+    std::function<void()> cancel;                  // 中止で呼ぶ
+    Frame* frame = nullptr;           // 開いたフレーム
+    unsigned long long session = 0;   // 読み込みの通し番号
+};
+
 class SearchMacroExtras; // SearchMacroCommands.h（Editor.h を含むので前方宣言。Editor.cpp で束ねる）
 class TerminalHost;      // TerminalSession.h（同じく前方宣言。端末のバッファの集合。Editor.cpp で束ねる）
 
@@ -217,6 +229,34 @@ public:
     std::function<void(const std::wstring&)> setMinibufferText;
     std::function<void(const std::wstring&)> flash;
 
+    // ---- ミニバッファの本体（concepts.md §9.1。nem.mac の readString／exitMinibuffer と同じ作り） ----
+    //   ミニバッファは専用のバッファ（" *Minibuf*"。buffers には入れない）と専用の窓。開いている間はその窓を選ぶので、
+    //   打鍵はいつもの経路（feedKey・insertText）でこのバッファを編集する。引くキーマップはミニバッファ → 全体。
+    //   窓の側が useCoreMinibuffer を呼ぶと、上の口（askString・askNumber・confirmMinibuffer・currentHistoryName・
+    //   minibufferText・setMinibufferText・flash）がここにつながる。呼ばなければ差し込んだ口（台本・検査の偽の口）のまま。
+    void useCoreMinibuffer();
+    // 読み始める。開いていれば誤り「Command attempted to use minibuffer while in minibuffer」（入れ子は無い）。
+    void readString(const std::wstring& prompt, const std::wstring& history, std::function<void(const std::wstring&)> done,
+                    const AskOptions& opts = {}, bool secret = false, std::function<void()> cancel = nullptr);
+    void confirmCoreMinibuffer(); // いまの入力で確定する（開く前の窓へ戻ってから done）
+    void abortMinibuffer();       // 中止する（C-g）。エコー「Quit」。開いていなければ何もしない
+    bool minibufferOpen() const { return minibufferRead_.has_value(); }
+    // ミニバッファの窓を選んでいるか（C-x o で他の窓に居れば偽。中核を使わない偽の口では「読んでいる最中」）。
+    bool minibufferSelected() const;
+    const MinibufferRead* minibufferState() const { return minibufferRead_ ? &*minibufferRead_ : nullptr; }
+    const Buffer& minibufferBuffer() const { return *minibufferBuffer_; }
+    const Window& minibufferWindow() const { return *minibufferWindow_; }
+    // 英字だけを打つ入力の最中か（表示側は IME を閉じる。keys.md §7.2）。
+    bool wantsAsciiInput() const { return minibufferOpen() && minibufferSelected() && askingOptions.asciiOnly; }
+    // 作業の窓とバッファ: ミニバッファの窓を選んでいれば開く前の窓のもの（ディレクトリ・補完の基準。concepts.md §3）。
+    Window& workingWindow() { return frames_->current().workingWindow(); }
+    Buffer& workingBuffer() { return workingWindow().buffer(); }
+    // 打鍵でない仕事（外の口・AI・タイマー・ドロップ・2 つ目の起動からの要求）を作業の窓で走らせ、終わったらミニバッファを選び直す。
+    //   打ちかけのミニバッファに書き込まない。
+    void withWorkingWindow(const std::function<void()>& fn);
+    // ミニバッファの開閉・文言の変化を表示側へ知らせる（IME の切り替えと再描画）。
+    std::function<void()> minibufferStateChanged;
+
     // ---- 他の役の登録簿（統合点）。宣言の順＝初期化の順（Modes は Options・Hooks・Keymaps を、Highlighter は Faces を参照する） ----
     OptionRegistry options;
     HookRegistry hooks;
@@ -304,7 +344,18 @@ private:
     void installTerminalHost();  // TerminalHost を作り、登録簿が揃った後に registerTerminalCommands を 1 回呼ぶ
     void attachBuffer(Buffer& b);   // 変更の通知（色付け）・モードの状態を結び付ける
 
+    std::optional<MinibufferRead> closeMinibuffer(); // 確定・中止の共通部分（開く前の窓へ戻し、入力を消す）
+    void clearMinibufferNote();
+    // ミニバッファの窓で打った文字（SPC・? の補完か挿入）。
+    void typeInMinibuffer(const std::wstring& text);
+
     std::vector<std::unique_ptr<Buffer>> buffers_; // 最近使った順（先頭がいま）
+    // ミニバッファのバッファと窓（窓はバッファの目印を持つので、バッファを先に宣言する＝後に消える）
+    std::unique_ptr<Buffer> minibufferBuffer_;
+    std::unique_ptr<Window> minibufferWindow_;
+    std::optional<MinibufferRead> minibufferRead_;
+    unsigned long long minibufferSession_ = 0;
+    const Buffer* bufferBeforeCommand_ = nullptr; // textBeforeCommand を取ったバッファ
     std::unique_ptr<Frames> frames_;               // 窓とフレーム（最初のフレームは *scratch*）
     std::deque<std::wstring> killRing_;           // 末尾が最新
     std::wstring lastClipboard_;                   // 最後に書いた／読んだクリップボードの文字列

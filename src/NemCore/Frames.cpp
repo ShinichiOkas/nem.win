@@ -30,7 +30,12 @@ Frame::Frame(Buffer& b, int id) : id_(id) {
 }
 
 Window& Frame::split(bool sideBySide) {
-    Window& w = *selected_;
+    if (minibufferSelected()) return *selected_;
+    return splitWindow(*selected_, sideBySide);
+}
+
+Window& Frame::splitWindow(Window& w, bool sideBySide) {
+    if (!layout_.contains(&w)) return w;
     owned_.push_back(std::make_unique<Window>(w.buffer()));
     Window& n = *owned_.back();
     n.gotoPoint(w.point());
@@ -45,7 +50,7 @@ Window& Frame::split(bool sideBySide) {
 
 void Frame::deleteWindow(Window& w) {
     Layout rest;
-    if (!layout_.removing(&w, rest)) throw NemError(L"Attempt to delete minibuffer or sole ordinary window");
+    if (!layout_.contains(&w) || !layout_.removing(&w, rest)) throw NemError(L"Attempt to delete minibuffer or sole ordinary window");
     const std::vector<Window*> before = layout_.windows();
     size_t idx = 0;
     for (size_t i = 0; i < before.size(); ++i) {
@@ -56,21 +61,50 @@ void Frame::deleteWindow(Window& w) {
         const std::vector<Window*> after = layout_.windows();
         selected_ = after[std::min(idx, after.size() - 1)];
     }
+    if (returnWindow_ == &w) returnWindow_ = nullptr;
     owned_.erase(std::remove_if(owned_.begin(), owned_.end(),
                                 [&](const std::unique_ptr<Window>& p) { return p.get() == &w; }),
                  owned_.end());
 }
 
 void Frame::deleteOtherWindows() {
-    Window* keep = selected_;
+    Window* keep = &workingWindow();
     layout_ = Layout::leaf(keep);
+    if (minibuffer_) returnWindow_ = keep;
+    if (!minibufferSelected()) selected_ = keep;
     owned_.erase(std::remove_if(owned_.begin(), owned_.end(),
                                 [&](const std::unique_ptr<Window>& p) { return p.get() != keep; }),
                  owned_.end());
 }
 
+Window& Frame::workingWindow() const {
+    if (!minibufferSelected()) return *selected_;
+    if (returnWindow_ && layout_.contains(returnWindow_)) return *returnWindow_;
+    return *layout_.windows().front();
+}
+
+void Frame::enterMinibuffer(Window& mini) {
+    returnWindow_ = selected_;
+    minibuffer_ = &mini;
+    selected_ = &mini;
+}
+
+void Frame::leaveMinibuffer() {
+    if (!minibuffer_) return;
+    selected_ = returnWindow_ && layout_.contains(returnWindow_) ? returnWindow_ : layout_.windows().front();
+    minibuffer_ = nullptr;
+    returnWindow_ = nullptr;
+}
+
+void Frame::reselectMinibuffer() {
+    if (!minibuffer_ || selected_ == minibuffer_) return;
+    returnWindow_ = selected_;
+    selected_ = minibuffer_;
+}
+
 void Frame::otherWindow(long long count) {
-    const std::vector<Window*> ws = layout_.windows();
+    std::vector<Window*> ws = layout_.windows();
+    if (minibuffer_) ws.push_back(minibuffer_);
     const long long n = static_cast<long long>(ws.size());
     if (n == 0) return;
     long long i = 0;
@@ -81,7 +115,10 @@ void Frame::otherWindow(long long count) {
 }
 
 void Frame::selectWindow(Window& w) {
-    if (layout_.contains(&w)) selected_ = &w;
+    if (&w == minibuffer_) { selected_ = minibuffer_; return; }
+    if (!layout_.contains(&w)) return;
+    if (minibufferSelected()) returnWindow_ = &w;
+    selected_ = &w;
 }
 
 // ---- Frames ----
@@ -195,7 +232,7 @@ Value frameListValue(const Frames& fs) {
     for (const auto& f : fs.all()) {
         Value o = Value::obj();
         o.set(L"id", Value::integer(f->id()));
-        o.set(L"buffer", Value::string(f->selectedWindow().buffer().name()));
+        o.set(L"buffer", Value::string(f->workingWindow().buffer().name())); // ミニバッファに居れば戻り先の窓のもの
         o.set(L"windows", Value::integer(static_cast<long long>(f->windows().size())));
         o.set(L"selected", Value::boolean(f.get() == &fs.current()));
         out.push_back(std::move(o));

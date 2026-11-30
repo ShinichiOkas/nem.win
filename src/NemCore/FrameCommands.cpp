@@ -31,8 +31,17 @@ void def(CommandRegistry& reg, const wchar_t* name, const wchar_t* doc, std::vec
     reg.define(std::move(c));
 }
 
+// フレームを作る・閉じる・移る前に、ミニバッファが開いていれば中止する（concepts.md §8）。
+//   onlyIfOtherFrame が真なら、いまのフレーム以外で開いたもの（これから閉じるフレームのもの）だけを中止する。
+void quitMinibufferForFrame(Editor& ed, bool onlyIfOtherFrame = false) {
+    if (!ed.minibufferOpen()) return;
+    if (onlyIfOtherFrame && ed.minibufferState()->frame == &ed.frames().current()) return;
+    ed.abortMinibuffer();
+}
+
 // 新しいフレームを作って選ぶ（いまのバッファを出す）。
 void newFrame(Editor& ed) {
+    quitMinibufferForFrame(ed);
     ed.syncPointToWindow();
     ed.frames().makeFrame(ed.currentBuffer());
     ed.syncPointFromWindow();
@@ -50,7 +59,7 @@ void registerFrameCommands(Editor& ed) {
     def(reg, L"list-buffers", L"バッファの一覧 *Buffer List* を他の窓に出す（C-x C-b）", {}, L"null", true, L"write", false,
         [E](const CallContext&) -> Value {
             std::vector<std::pair<long long, std::wstring>> items;
-            std::wstring text = bufferListText(E->buffersMostRecentFirst(), &E->currentBuffer(), &items);
+            std::wstring text = bufferListText(E->buffersMostRecentFirst(), &E->workingBuffer(), &items);
             Buffer& lb = E->getOrCreateBuffer(L"*Buffer List*");
             lb.setText(text);
             lb.setModified(false);
@@ -120,19 +129,26 @@ void registerFrameCommands(Editor& ed) {
 
     def(reg, L"make-frame", L"新しいフレームを作って選ぶ（C-x 5 2）。戻り値はフレームの id", {}, L"integer", true, L"write", false,
         [E](const CallContext&) -> Value {
+            quitMinibufferForFrame(*E);
             return withSync(*E, [&] { Frame& f = E->frames().makeFrame(E->currentBuffer()); return Value::integer(f.id()); });
         });
 
     def(reg, L"delete-frame", L"いまのフレームを閉じる（C-x 5 0）。最後の 1 つは閉じられない", {}, L"null", true, L"write", false,
         [E](const CallContext&) -> Value {
+            if (E->frames().count() > 1) quitMinibufferForFrame(*E);
             return withSync(*E, [&] { E->frames().deleteFrame(E->frames().current()); return Value::null(); });
         });
 
     def(reg, L"delete-other-frames", L"いまのフレームだけにする（C-x 5 1）", {}, L"null", true, L"write", false,
-        [E](const CallContext&) -> Value { return withSync(*E, [&] { E->frames().deleteOtherFrames(); return Value::null(); }); });
+        [E](const CallContext&) -> Value {
+            quitMinibufferForFrame(*E, true);
+            return withSync(*E, [&] { E->frames().deleteOtherFrames(); return Value::null(); });
+        });
 
     def(reg, L"other-frame", L"count 個先のフレームを選ぶ（C-x 5 o。輪。負は逆）", {Param::count()}, L"null", true, L"write", false,
         [E](const CallContext& cc) -> Value {
+            const long long n = static_cast<long long>(E->frames().count());
+            if (n > 1 && cc.integer(L"count", 1) % n != 0) quitMinibufferForFrame(*E);
             return withSync(*E, [&] { E->frames().otherFrame(cc.integer(L"count", 1)); return Value::null(); });
         });
 

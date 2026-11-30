@@ -133,7 +133,7 @@ Table fileTable(const std::wstring& input, const std::wstring& base, bool direct
 // いま尋ねている読み込みの補完の表。補完の無い読み込み・読んでいないときは nullopt。
 std::optional<Table> currentTable(Editor& ed, const std::wstring& input) {
     if (!ed.minibufferReading()) return std::nullopt;
-    if (ed.askingHistory == L"file") return fileTable(input, ed.currentBuffer().defaultDirectory(), ed.askingOptions.directoriesOnly);
+    if (ed.askingHistory == L"file") return fileTable(input, ed.workingBuffer().defaultDirectory(), ed.askingOptions.directoriesOnly);
     if (ed.askingOptions.candidates.empty()) return std::nullopt;
     Table t;
     t.candidates = ed.askingOptions.candidates;
@@ -181,7 +181,7 @@ std::wstring completionsText(const Table& t, const std::vector<std::wstring>& ms
 // 候補の一覧を *Completions* に出す。窓が 1 つならいまの窓を上下に分けて下に、2 つ以上ならいまの窓以外の最初の窓に。
 static void showCompletions(Editor& ed, const Table& t, const std::vector<std::wstring>& ms) {
     Frame& frame = ed.frames().current();
-    Window& from = frame.selectedWindow();
+    Window& from = frame.workingWindow(); // ミニバッファを開いた窓
     const std::wstring text = completionsText(t, ms, from.visibleColumns);
     Buffer& b = ed.getOrCreateBuffer(kCompletionsBuffer);
     if (b.majorMode != L"completion-list-mode") {
@@ -211,7 +211,7 @@ static void showCompletions(Editor& ed, const Table& t, const std::vector<std::w
         remember(from);
         view.splitWindow = from.id();
         const long long lines = from.visibleLines;
-        target = &frame.split(false);
+        target = &frame.splitWindow(from, false);
         target->visibleLines = std::max<long long>(1, lines / 2);
         view.createdWindow = target->id();
     } else {
@@ -228,6 +228,7 @@ static void showCompletions(Editor& ed, const Table& t, const std::vector<std::w
 }
 
 void Editor::beginAsking(const std::wstring& history, const AskOptions& opts) {
+    if (minibufferOpen()) return; // 入れ子は断る（readString が誤りにする）。開いている問いの補完と履歴はそのまま
     if (extras) extras->history.resetCursor(); // 履歴は読み始めごとに末尾からたどる
     askingHistory = history;
     askingOptions = opts;
@@ -358,8 +359,8 @@ void registerMinibufferCompletionCommands(Editor& ed) {
     add(L"minibuffer-complete-word", L"ミニバッファの入力を次の語の区切りまで補完する（SPC。補完の無いところでは空白を入れる）", [E] {
         const std::wstring input = E->minibufferText ? E->minibufferText() : std::wstring();
         if (currentTable(*E, input) && E->askingOptions.spaceCompletes) { complete(*E, true); return; }
-        // 補完の無いところ・ファイル名などでは SPC は空白
-        if (E->minibufferReading()) { if (E->setMinibufferText) E->setMinibufferText(input + L" "); return; }
+        // 補完の無いところ・ファイル名などでは SPC は空白（中核のミニバッファではポイントに入れる）
+        if (!E->minibufferOpen() && E->minibufferReading()) { if (E->setMinibufferText) E->setMinibufferText(input + L" "); return; }
         E->registry.run(L"self-insert-command", std::nullopt, std::wstring(L" "));
     });
     add(L"minibuffer-completion-help", L"ミニバッファの入力に合う候補の一覧を *Completions* に出す（?）", [E] {
@@ -394,7 +395,7 @@ void registerMinibufferCompletionCommands(Editor& ed) {
             } else if (kind == L"buffer") {
                 for (Buffer* b : E->buffers()) t.candidates.push_back(b->name());
             } else if (kind == L"file") {
-                t = fileTable(input, E->currentBuffer().defaultDirectory(), false);
+                t = fileTable(input, E->workingBuffer().defaultDirectory(), false);
             } else {
                 throw NemError(L"kind は command・buffer・file のどれか: " + kind);
             }

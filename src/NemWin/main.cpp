@@ -1,6 +1,6 @@
 // NemWin: Win32 の窓 1 つ。DirectWrite+Direct2D で等幅の格子にテキストを出す最小の骨格。
-//   下 1 行がミニバッファ。Alt+x（M-x）でコマンド名を打ち、RET で登録簿を名前で呼び、戻り値をミニバッファに出す。
-//   Ctrl+g でミニバッファを抜ける。Alt+F4 は OS に残す（W-15）。それ以外のキーは何もしない。
+//   下 1 行がミニバッファ（中身と編集は中核が持ち、窓は描くだけ）／エコー領域。打鍵はキー名と確定文字にして中核へ渡す。
+//   Alt+F4・Alt+Space・F10 は OS に残す（W-15）。
 #include "NemAssist/Agent.h"
 #include "NemAssist/Http.h"
 #include "NemAssist/LLM.h"
@@ -75,15 +75,7 @@ struct App {
     std::unique_ptr<nem::assist::LLMClient> llm;
     std::unique_ptr<nem::assist::Assistant> assistant;
 
-    // ミニバッファの状態（統合点 5: 中核の askString が差し込む。文言・候補・補完は中核が持つ。窓は入力欄と確定・中止だけ）
-    bool minibufferActive = false;   // 何かを打っている間 true
-    std::wstring minibufferPrompt;   // "M-x " や "Eval (JS): "
-    std::wstring minibufferInput;    // 打っている文字列
-    std::function<void(const std::wstring&)> minibufferDone; // 確定で呼ぶ（問いの続き）
-    std::wstring minibufferHistory;  // 履歴の名前（M-p・M-n と file の補完が引く。足すのは中核の尋ねる口）
-    std::wstring minibufferFlash;    // 「 [No match]」などの一時表示（次の打鍵で消す）
-    std::function<void()> minibufferCancel; // C-g で呼ぶ（統合点 8: AssistHost の readString は done(nullopt) を受ける）
-    bool minibufferSecret = false;   // 統合点 8: readSecret（画面に * を出す）
+    // ミニバッファは中核が持つ（専用のバッファと窓。Editor::useCoreMinibuffer）。窓は下の 1 行を描くだけで、入力欄は持たない。
     std::wstring echo;               // 結果の表示（未実装: … など）
 
     // 統合点 11: readKeySequence（describe-key）／readChar（レジスタ）。ミニバッファの問いを出し、WM_KEYDOWN／WM_CHAR を 1 打ずつ受ける。
@@ -128,7 +120,7 @@ struct App {
     nem::win::TsfInput tsf;
     std::wstring composition;        // 未確定文字列（描画に写す）
     size_t compositionCaret = 0;
-    bool imeClosedForMinibuffer = false; // asciiOnly のミニバッファで IME を閉じた（抜けるときに restoreImeOpen）
+    bool imeClosedForMinibuffer = false; // 英字だけの読み込みのために IME を閉じた（SyncMinibufferIme が戻す）
 
     // JS（W-2: 非表示の WebView2）。起こせなければ nullptr のまま（eval-expression が理由を出す）
     std::unique_ptr<nem::ScriptHost> script;
@@ -317,8 +309,8 @@ nem::win::FrameModel BuildFrameModel(App& app, int columns) {
         m.windows.push_back(std::move(v));
     }
     m.root = nem::win::toLayoutNode(frame.layout(), order);
-    // 統合点 8: readSecret（API キー等）は入力を * に伏せる。長さは保つ（カーソル位置を変えない）。
-    const std::wstring shownInput = app.minibufferSecret ? std::wstring(app.minibufferInput.size(), L'*') : app.minibufferInput;
+    const nem::MinibufferRead* read = app.editor.minibufferState();
+    const bool inMinibuffer = read && app.editor.minibufferSelected();
     if (app.keyReadActive || app.charReadActive) {
         // 統合点 11: readKeySequence／readChar の問い。前置きの途中は "C-x-" のような途中表示を続ける（keys.md §5）。
         std::wstring pend = app.keyReadDispatcher.echoText();
@@ -327,19 +319,23 @@ nem::win::FrameModel BuildFrameModel(App& app, int columns) {
         m.minibuffer = line.text;
         m.minibufferActive = true;
         m.minibufferCursor = line.cursor;
-    } else if (app.minibufferActive) {
-        // 打っている所（カーソルと、後ろに一時的に出す注記）が見えるように横へ送る
-        const nem::win::MinibufferLine line = nem::win::fitMinibuffer(app.minibufferPrompt, shownInput, shownInput.size(),
-                                                                     app.minibufferFlash, app.composition, columns);
+    } else if (read) {
+        // 打っている所（カーソルと、後ろに一時的に出す注記）が見えるように横へ送る。
+        //   C-x o で他の窓に居る間も 1 行は出したままで、カーソルはそちらの窓に出る。
+        const nem::Buffer& input = app.editor.minibufferBuffer();
+        const long long point = inMinibuffer ? input.point() : app.editor.minibufferWindow().point();
+        const nem::win::MinibufferLine line = nem::win::fitMinibuffer(
+            read->prompt, nem::win::minibufferDisplay(input.text(), read->secret), input.utf16Offset(point),
+            read->note, inMinibuffer ? app.composition : std::wstring(), columns);
         m.minibuffer = line.text;
-        m.minibufferActive = true;
+        m.minibufferActive = inMinibuffer;
         m.minibufferCursor = line.cursor; // 注記の前にカーソル
     } else {
         m.minibuffer = app.echo; // エコー領域は nem.mac と同じく 1 行で、はみ出す右は切る
     }
     // 統合点 2: IME の未確定文字列（TSF の onCompositionChanged で写したもの。カーソル位置に下線で出す）
-    //   ミニバッファが開いていればそこへ、そうでなければ選んでいる窓のポイントへ。
-    if (app.minibufferActive) {
+    //   ミニバッファの窓を選んでいればそこへ、そうでなければ選んでいる窓のポイントへ。
+    if (inMinibuffer) {
         m.composition = app.composition;
         m.compositionCaret = app.compositionCaret;
     } else {
@@ -366,7 +362,7 @@ void EnsureCompileTimer(App& app) {
 
 void OnCompileTimer(App& app, HWND hwnd) {
     bool changed = false;
-    try { changed = app.editor.compile->pump(); }
+    try { app.editor.withWorkingWindow([&] { changed = app.editor.compile->pump(); }); }
     catch (const nem::NemError& e) { app.editor.echo(e.message); }
     if (!app.editor.compile->running()) { KillTimer(hwnd, kCompileTimerId); app.compileTimerActive = false; }
     if (changed) InvalidateRect(hwnd, nullptr, FALSE);
@@ -391,99 +387,17 @@ void Paint(App& app, HWND hwnd) {
     app.renderer.paint(hwnd, model);
 }
 
-// ミニバッファで文字列を聞き始める。確定で done(入力) を呼ぶ。opts は中核の AskOptions（統合点 5）。
-void BeginMinibuffer(App& app, HWND hwnd, const std::wstring& prompt,
-                     std::function<void(const std::wstring&)> done,
-                     const nem::AskOptions& opts = {}, const std::wstring& history = L"") {
-    app.minibufferActive = true;
-    app.minibufferPrompt = prompt;
-    app.minibufferInput = opts.initial;
-    app.minibufferDone = std::move(done);
-    app.minibufferHistory = history;
-    // 中核の尋ねる口を通らない問い（数・伏せ字・AI の問い）も、ここで補完の指定を中核に伝える（前の問いの候補を残さない）
-    app.editor.minibufferClosed();
-    app.editor.beginAsking(history, opts);
-    app.minibufferFlash.clear();
-    app.minibufferCancel = nullptr;
-    app.minibufferSecret = false;
-    app.echo.clear();
-    // 統合点 2（keys.md §7.2 ②）: 英字だけの読み込みの間は TSF で IME を閉じる（配列は替えない）。抜けるときに restoreImeOpen。
-    if (opts.asciiOnly && app.tsf.isActive() && !app.imeClosedForMinibuffer) {
+// 統合点 2（keys.md §7.2 ②）: 英字だけの読み込みのミニバッファに居る間と、キー・1 文字を読む間は TSF で IME を閉じる
+//   （配列は替えない）。離れたら戻す。ミニバッファの開閉と打鍵の後に呼ぶ（C-x o で出入りするため）。
+void SyncMinibufferIme(App& app) {
+    const bool close = app.editor.wantsAsciiInput() || app.keyReadActive || app.charReadActive;
+    if (close && !app.imeClosedForMinibuffer && app.tsf.isActive()) {
         app.tsf.setImeOpen(false);
         app.imeClosedForMinibuffer = true;
-    }
-    InvalidateRect(hwnd, nullptr, FALSE);
-}
-
-// ミニバッファを抜けるとき、閉じていた IME を元に戻す（RET・C-g の両方から）。
-void RestoreImeAfterMinibuffer(App& app) {
-    if (app.imeClosedForMinibuffer) {
+    } else if (!close && app.imeClosedForMinibuffer) {
         app.imeClosedForMinibuffer = false;
         if (app.tsf.isActive()) app.tsf.restoreImeOpen();
     }
-}
-
-// いまの入力のままで確定する（中核の confirmMinibuffer の中身。一致の確かめは中核の minibufferCompleteAndExit が済ませる）。
-void ConfirmMinibuffer(App& app, HWND hwnd) {
-    const std::wstring input = app.minibufferInput;
-    auto done = std::move(app.minibufferDone);
-    app.minibufferActive = false;
-    app.minibufferInput.clear();
-    app.minibufferPrompt.clear();
-    app.minibufferDone = nullptr;
-    app.minibufferHistory.clear(); // 窓は履歴に足さない（尋ねる口は done を包んで中核が足す。AI の問いは NemAssist が askString.answered を呼ぶ）
-    app.minibufferFlash.clear();
-    app.minibufferCancel = nullptr;
-    app.minibufferSecret = false;
-    RestoreImeAfterMinibuffer(app);
-    app.editor.minibufferClosed(); // 続きの処理より先に *Completions* を片付ける（続きが他の窓に出す物を消さないため）
-    if (done) {
-        try { done(input); }
-        catch (const nem::NemError& e) { app.editor.echo(e.message); }
-    }
-    InvalidateRect(hwnd, nullptr, FALSE);
-}
-
-// RET・C-j: 中核の exit-minibuffer の中身を直接呼ぶ（コマンドを経ると、続きが exit-minibuffer の内側で走るため）。
-void MinibufferReturn(App& app, HWND hwnd) {
-    try { app.editor.minibufferCompleteAndExit(); }
-    catch (const nem::NemError& e) { app.editor.echo(e.message); }
-    InvalidateRect(hwnd, nullptr, FALSE);
-}
-
-// ミニバッファの打鍵を中核のコマンドへ（minibuffer-complete・minibuffer-complete-word・minibuffer-completion-help）。
-void RunMinibufferCommand(App& app, HWND hwnd, const wchar_t* command) {
-    try { app.registry.run(command); }
-    catch (const nem::NemError& e) { app.editor.echo(e.message); }
-    InvalidateRect(hwnd, nullptr, FALSE);
-}
-
-// ミニバッファに打った文字（WM_CHAR と IME の確定）。空白で補完する問いでは SPC と ? を補完に使う（keys.md §2.4 の 4）。
-void TypeInMinibuffer(App& app, HWND hwnd, const std::wstring& text) {
-    app.minibufferFlash.clear();
-    const nem::AskOptions& opts = app.editor.askingOptions;
-    if (opts.spaceCompletes && !opts.candidates.empty()) {
-        if (text == L" ") { RunMinibufferCommand(app, hwnd, L"minibuffer-complete-word"); return; }
-        if (text == L"?") { RunMinibufferCommand(app, hwnd, L"minibuffer-completion-help"); return; }
-    }
-    app.minibufferInput += text;
-    InvalidateRect(hwnd, nullptr, FALSE);
-}
-
-// ミニバッファを抜ける（C-g）。
-void QuitMinibuffer(App& app, HWND hwnd) {
-    auto cancel = std::move(app.minibufferCancel);
-    app.minibufferActive = false;
-    app.minibufferInput.clear();
-    app.minibufferPrompt.clear();
-    app.minibufferDone = nullptr;
-    app.minibufferCancel = nullptr;
-    app.minibufferSecret = false;
-    RestoreImeAfterMinibuffer(app);
-    app.editor.minibufferClosed();
-    app.editor.echo(L"Quit");
-    if (cancel) cancel(); // AssistHost の readString／readSecret に done(nullopt)（C-g）を返す
-    InvalidateRect(hwnd, nullptr, FALSE);
 }
 
 // 統合点 11: readKeySequence／readChar の開始。問いをミニバッファに出し、打鍵の間は TSF で IME を閉じる（asciiOnly 相当）。
@@ -495,10 +409,7 @@ void BeginKeyRead(App& app, HWND hwnd, const std::wstring& prompt, std::function
     app.keyReadDispatcher.reset();
     app.keyReadDone = std::move(done);
     app.echo.clear();
-    if (app.tsf.isActive() && !app.imeClosedForMinibuffer) {
-        app.tsf.setImeOpen(false);
-        app.imeClosedForMinibuffer = true;
-    }
+    SyncMinibufferIme(app);
     InvalidateRect(hwnd, nullptr, FALSE);
 }
 
@@ -511,7 +422,7 @@ std::function<void(const std::wstring&)> EndKeyRead(App& app) {
     app.keyReadKeys.clear();
     app.keyReadDispatcher.reset();
     app.keyReadDone = nullptr;
-    RestoreImeAfterMinibuffer(app);
+    SyncMinibufferIme(app);
     return done;
 }
 
@@ -539,7 +450,7 @@ void QuitKeyRead(App& app, HWND hwnd) {
     InvalidateRect(hwnd, nullptr, FALSE);
 }
 
-// 統合点 2: WM_CHAR。ミニバッファが開いていればそこへ。それ以外は KeyTranslate を通して editor.insertText／feedKey。
+// 統合点 2: WM_CHAR。KeyTranslate を通して editor.insertText／feedKey（ミニバッファに居れば中核がそこへ入れる）。
 void OnChar(App& app, HWND hwnd, WPARAM wParam, LPARAM lParam) {
     wchar_t ch = static_cast<wchar_t>(wParam);
     // 統合点 11: readChar は 1 文字で即確定（制御文字は捨てる。C-g は WM_KEYDOWN 側）。
@@ -561,27 +472,7 @@ void OnChar(App& app, HWND hwnd, WPARAM wParam, LPARAM lParam) {
         else if (r.kind == K::Text && !r.text.empty()) FeedKeyRead(app, hwnd, r.text);
         return;
     }
-    if (app.minibufferActive) {
-        if (ch == L'\r') { app.minibufferFlash.clear(); MinibufferReturn(app, hwnd); return; }
-        if (ch == L'\t') { app.minibufferFlash.clear(); RunMinibufferCommand(app, hwnd, L"minibuffer-complete"); return; }
-        if (ch == L'\b') {
-            app.minibufferFlash.clear();
-            if (!app.minibufferInput.empty()) {
-                const wchar_t last = app.minibufferInput.back();
-                app.minibufferInput.pop_back();
-                // サロゲートペア（絵文字など）は 2 つで 1 字
-                if (last >= 0xDC00 && last <= 0xDFFF && !app.minibufferInput.empty() &&
-                    app.minibufferInput.back() >= 0xD800 && app.minibufferInput.back() <= 0xDBFF)
-                    app.minibufferInput.pop_back();
-            }
-            InvalidateRect(hwnd, nullptr, FALSE);
-            return;
-        }
-        if (ch < 0x20) return; // 制御文字は捨てる（C-g・C-j は WM_KEYDOWN 側）
-        if (app.editor.askingOptions.asciiOnly && ch > 0x7E) return; // 英字だけの読み込み（IME は BeginMinibuffer で TSF が閉じている。保険の弾き）
-        TypeInMinibuffer(app, hwnd, std::wstring(1, ch));
-        return;
-    }
+    if (app.editor.wantsAsciiInput() && ch > 0x7E) return; // 英字だけの読み込み（IME は TSF で閉じている。保険の弾き）
     auto r = nem::win::translateChar(wParam, lParam, app.editor.dispatcher.pending());
     using K = nem::win::KeyTranslation::Kind;
     if (r.kind == K::Text && !r.text.empty()) app.editor.insertText(r.text);
@@ -592,7 +483,7 @@ void OnChar(App& app, HWND hwnd, WPARAM wParam, LPARAM lParam) {
 
 // 統合点 2: WM_KEYDOWN / WM_SYSKEYDOWN。Alt=Meta。処理したら true、OS に残すなら false（Alt+F4・Alt+Space・F10・W-15）。
 bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
-    bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+    const bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     // 統合点 11: readKeySequence／readChar の間。C-g は取り消し。Alt+F4・Alt+Space は OS に残す（W-15）。
     if (app.keyReadActive || app.charReadActive) {
         if (ctrl && vk == 'G') { QuitKeyRead(app, hwnd); return true; }
@@ -616,26 +507,7 @@ bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
         if (r.kind == K::PassToOS) return false;
         return r.kind != K::Text; // Text は WM_CHAR に任せる。Ignore は食べる
     }
-    if (app.minibufferActive) {
-        // ミニバッファの間の処理。文字・TAB・RET・BS は WM_CHAR へ。履歴（M-p・M-n・↑・↓）は中核のコマンドに渡し、
-        // 中核が minibufferText／setMinibufferText／flash（統合点 5 の 4 口）で UI に戻す。
-        if (ctrl && vk == 'G') { QuitMinibuffer(app, hwnd); return true; }
-        if (ctrl && !alt && (vk == 'J' || vk == 'M')) { app.minibufferFlash.clear(); MinibufferReturn(app, hwnd); return true; }
-        auto history = [&app, hwnd](const wchar_t* key) {
-            app.minibufferFlash.clear();
-            app.editor.feedKey(key);
-            InvalidateRect(hwnd, nullptr, FALSE);
-        };
-        if (!ctrl && !alt && vk == VK_UP) { history(L"<up>"); return true; }
-        if (!ctrl && !alt && vk == VK_DOWN) { history(L"<down>"); return true; }
-        if (alt) {
-            if (vk == VK_F4 || vk == VK_SPACE) return false;   // W-15: OS に残す
-            if (vk == 'P') { history(L"M-p"); return true; }
-            if (vk == 'N') { history(L"M-n"); return true; }
-            return true; // ほかの Alt の組は食べる（OS のメニューを鳴らさない）
-        }
-        return false;
-    }
+    // ミニバッファの打鍵もここを通る（中核が選んでいる窓のバッファとキーマップに通す）
     auto r = nem::win::translateKeyDown(vk, lParam, app.editor.dispatcher.pending());
     using K = nem::win::KeyTranslation::Kind;
     switch (r.kind) {
@@ -937,7 +809,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 app->timers.erase(it);
                 KillTimer(hwnd, wParam);
                 if (fn) {
-                    try { fn(); }
+                    try { app->editor.withWorkingWindow(fn); }
                     catch (const nem::NemError& e) { app->editor.echo(e.message); }
                 }
                 InvalidateRect(hwnd, nullptr, FALSE);
@@ -977,6 +849,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 app->tsf.handleKeyDown(wParam, lParam)) return 0;
         }
         if (OnKeyDown(*app, hwnd, wParam, lParam, false)) {
+            SyncMinibufferIme(*app); // C-x o でミニバッファを出入りする
             // Key として処理した打鍵（ESC x → M-x など）は、TranslateMessage が続けて積む WM_CHAR を捨てる。
             // 捨てないと、開いたばかりのミニバッファに 'x' が入る。
             // 捨てるのは同じキー（同じスキャンコード）の WM_CHAR だけ。次の打鍵の文字まで巻き込まない。
@@ -996,14 +869,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         // Alt の組の WM_SYSCHAR をメニューのニーモニックとして鳴らさせない（Alt+Space は WM_SYSKEYDOWN で OS に残している）。
         return 0;
     case WM_CHAR:
-        if (app) OnChar(*app, hwnd, wParam, lParam);
+        if (app) { OnChar(*app, hwnd, wParam, lParam); SyncMinibufferIme(*app); }
         return 0;
     case WM_COPYDATA:
         // 統合点 1: 2 つ目の nem（Launch::sendToRunningInstance）からの find-file。要求が空なら前に出すだけ。
         if (!app) return 0;
         return static_cast<LRESULT>(nem::launch::onCopyData(static_cast<std::intptr_t>(lParam),
             [app](const nem::launch::OpenRequest& r) {
-                try { app->registry.call(L"find-file", r.toArgs()); }
+                try { app->editor.withWorkingWindow([&] { app->registry.call(L"find-file", r.toArgs()); }); }
                 catch (const nem::NemError& e) { app->editor.echo(e.message); }
                 InvalidateRect(app->hwnd, nullptr, FALSE);
             },
@@ -1012,7 +885,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         // 統合点 4: runOnMain／redisplay／Dispatcher／端末の wake が別スレッドから PostMessage した処理を UI スレッドで走らせる。
         auto* fn = reinterpret_cast<std::function<void()>*>(wParam);
         if (fn) {
-            try { (*fn)(); }
+            try {
+                if (app) app->editor.withWorkingWindow(*fn); // 外の口・AI・端末の仕事は打ちかけのミニバッファに書かない
+                else (*fn)();
+            }
             catch (const nem::NemError& e) { if (app) app->editor.echo(e.message); }
             catch (...) {}
             delete fn;
@@ -1161,11 +1037,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         nem::win::TsfCallbacks cb;
         cb.onCommit = [&app](const std::wstring& text) {
             if (text.empty()) return;
-            if (app.minibufferActive) { TypeInMinibuffer(app, app.hwnd, text); }
-            else {
-                try { app.editor.insertText(text); }
-                catch (const nem::NemError& e) { app.editor.echo(e.message); }
-            }
+            try { app.editor.insertText(text); } // ミニバッファに居れば中核がそこへ入れる
+            catch (const nem::NemError& e) { app.editor.echo(e.message); }
             if (app.hwnd) InvalidateRect(app.hwnd, nullptr, FALSE);
         };
         cb.onCompositionChanged = [&app](const std::wstring& composition, size_t caret) {
@@ -1184,7 +1057,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
     // 統合点 9: エクスプローラーからの D&D。落とされた物は find-file で開く（ディレクトリも同じ口）。失敗なら nullptr（D&D 無しで続ける）。
     app.dropTarget = nem::drop::attach(hwnd, [&app](const nem::launch::OpenRequest& r) {
-        try { app.registry.call(L"find-file", r.toArgs()); }
+        try { app.editor.withWorkingWindow([&] { app.registry.call(L"find-file", r.toArgs()); }); }
         catch (const nem::NemError& e) { app.editor.echo(e.message); }
         if (app.hwnd) InvalidateRect(app.hwnd, nullptr, FALSE);
     });
@@ -1233,27 +1106,13 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     // save-buffers-kill-terminal（C-x C-c）の終了の口。未保存の確かめは中核が済ませている。WM_CLOSE → DestroyWindow → WM_DESTROY の既存の終了処理へ流す。
     app.editor.quitHandler = [hwnd]() { PostMessageW(hwnd, WM_CLOSE, 0, 0); };
 
-    // 統合点 5: ミニバッファで尋ねる口。askString は 4 引数（AskOptions つき）で差し込む（3 引数だと補完が落ちる）。
-    app.editor.askString = [&app, hwnd](const std::wstring& prompt, const std::wstring& history,
-                                        nem::AskStringHook::Done done, const nem::AskOptions& opts) {
-        BeginMinibuffer(app, hwnd, prompt, std::move(done), opts, history);
+    // 統合点 5: ミニバッファは中核のもの（尋ねる口・履歴・補完の口を中核のバッファにつなぐ）。窓は開閉と中身の変化を受けて
+    //   IME を切り替え、描き直すだけ。
+    app.editor.useCoreMinibuffer();
+    app.editor.minibufferStateChanged = [&app, hwnd]() {
+        SyncMinibufferIme(app);
+        InvalidateRect(hwnd, nullptr, FALSE);
     };
-    app.editor.askNumber = [&app, hwnd](const std::wstring& prompt, std::function<void(long long)> done) {
-        BeginMinibuffer(app, hwnd, prompt, [&app, done](const std::wstring& s) {
-            try { done(std::stoll(s)); }
-            catch (const std::exception&) { app.editor.echo(L"数ではありません: " + s); }
-        });
-    };
-    // 確定の口（exit-minibuffer。中核が一致を確かめてから呼ぶ）。
-    app.editor.confirmMinibuffer = [&app, hwnd]() { if (app.minibufferActive) ConfirmMinibuffer(app, hwnd); };
-    // 履歴（M-p/M-n）の 4 口。文言・履歴の中身は中核（SearchMacroExtras）が持つ。NemWin は入力欄の読み書きだけ。
-    app.editor.currentHistoryName = [&app]() -> std::optional<std::wstring> {
-        if (!app.minibufferActive) return std::nullopt;
-        return app.minibufferHistory;
-    };
-    app.editor.minibufferText = [&app]() { return app.minibufferInput; };
-    app.editor.setMinibufferText = [&app, hwnd](const std::wstring& s) { app.minibufferInput = s; InvalidateRect(hwnd, nullptr, FALSE); };
-    app.editor.flash = [&app, hwnd](const std::wstring& s) { app.minibufferFlash = s; InvalidateRect(hwnd, nullptr, FALSE); };
 
     // 統合点 7: 端末のバッファ（TerminalHost）。wake は読み取りスレッドから来る → PostMessage → UI で pumpAll → 再描画。
     {
@@ -1332,25 +1191,21 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         // 統合点 8: AssistHost。文言・候補は NemAssist が持ち、NemWin はミニバッファ・タイマー・窓だけを貸す。
         nem::assist::AssistHost host;
         App* appPtr = &app;
-        host.readString = [appPtr, hwnd](const std::wstring& prompt, std::vector<std::wstring> completions, bool requireMatch,
+        host.readString = [appPtr](const std::wstring& prompt, std::vector<std::wstring> completions, bool requireMatch,
                                          const std::wstring& history, std::function<void(std::optional<std::wstring>)> done) {
             auto shared = std::make_shared<std::function<void(std::optional<std::wstring>)>>(std::move(done));
             nem::AskOptions opts;
             opts.candidates = std::move(completions);
             opts.requireMatch = requireMatch;
-            BeginMinibuffer(*appPtr, hwnd, prompt,
-                            [shared](const std::wstring& s) { if (*shared) (*shared)(s); },
-                            opts, history);
-            appPtr->minibufferCancel = [shared]() { if (*shared) (*shared)(std::nullopt); };
+            appPtr->editor.readString(prompt, history, [shared](const std::wstring& s) { if (*shared) (*shared)(s); },
+                                      opts, false, [shared]() { if (*shared) (*shared)(std::nullopt); });
         };
-        host.readSecret = [appPtr, hwnd](const std::wstring& prompt, std::function<void(std::optional<std::wstring>)> done) {
+        host.readSecret = [appPtr](const std::wstring& prompt, std::function<void(std::optional<std::wstring>)> done) {
             auto shared = std::make_shared<std::function<void(std::optional<std::wstring>)>>(std::move(done));
-            BeginMinibuffer(*appPtr, hwnd, prompt,
-                            [shared](const std::wstring& s) { if (*shared) (*shared)(s); });
-            appPtr->minibufferSecret = true; // BuildFrameModel で * に伏せる（BeginMinibuffer が false に戻すので後で立てる）
-            appPtr->minibufferCancel = [shared]() { if (*shared) (*shared)(std::nullopt); };
+            appPtr->editor.readString(prompt, L"", [shared](const std::wstring& s) { if (*shared) (*shared)(s); },
+                                      {}, true, [shared]() { if (*shared) (*shared)(std::nullopt); });
         };
-        host.minibufferBusy = [appPtr]() { return appPtr->minibufferActive; };
+        host.minibufferBusy = [appPtr]() { return appPtr->editor.minibufferOpen(); };
         host.setTimer = [appPtr, hwnd](unsigned ms, std::function<void()> f) {
             UINT_PTR id = appPtr->nextTimerId++;
             appPtr->timers[id] = std::move(f);

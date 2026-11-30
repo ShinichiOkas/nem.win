@@ -80,6 +80,8 @@ add_library(NemCore STATIC
   src/NemCore/InteractiveCommands.cpp
   # ミニバッファの補完のコマンド・completing-read-candidates・exit-minibuffer（役E）
   src/NemCore/MinibufferCompletion.cpp
+  # ミニバッファの本体（専用のバッファと窓。concepts.md §9.1）
+  src/NemCore/Minibuffer.cpp
 )
 target_include_directories(NemCore PUBLIC src)
 # FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName、Persist の ACL（SDDL の変換）
@@ -223,6 +225,8 @@ add_executable(nem-selftest
   src/nem-selftest/MacroHelpCustomizeTests.cpp
   # 外部ツールの状態の画面と、依存が足りないときの失敗の表示（W-28）
   src/nem-selftest/ExternalToolsTests.cpp
+  # 中核のミニバッファ（専用のバッファと窓。編集キー・補完の窓・入れ子・伏せ字）
+  src/nem-selftest/MinibufferTests.cpp
   # 対話の引数収集と履歴（全コマンドの洗い出し・nem.mac の interactive との突き合わせ・M-p の履歴。役E）
   src/nem-selftest/InteractiveTests.cpp
   src/nem-mcp/McpBridge.cpp

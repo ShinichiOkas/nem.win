@@ -49,6 +49,13 @@ size_t suffixStartWithin(const std::wstring& s, int columns) {
 
 } // namespace
 
+std::wstring minibufferDisplay(const std::wstring& input, bool secret) {
+    if (secret) return std::wstring(input.size(), L'*');
+    std::wstring out = input;
+    std::replace(out.begin(), out.end(), L'\n', L'↵');
+    return out;
+}
+
 MinibufferLine fitMinibuffer(const std::wstring& prompt, const std::wstring& input, size_t inputCursor,
                              const std::wstring& note, const std::wstring& composition, int columns) {
     const size_t c = std::min(inputCursor, input.size());

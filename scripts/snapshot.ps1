@@ -2,7 +2,8 @@
 # 人の目視に回さない: 撮った画像をエージェントが Read して確かめる。
 #   使い方: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\snapshot.ps1 [-Exe <nem.exe>] [-Out <png>]
 #             [-File <開くファイル>] [-Keys 'C-x 2','C-e' | -Command <M-x で呼ぶ名前>]
-#   -Keys は空白区切りのキー（C- M- S- の前置き、SPC RET TAB ESC DEL <f1> <f3> <f4> <up> <down> <left> <right>、1 文字）。
+#   -Keys は空白区切りのキー（C- M- S- の前置き、SPC RET TAB ESC DEL <f1> <f3> <f4> <up> <down> <left> <right> <home> <end>
+#   <prior> <next> <deletechar>、1 文字）。
 #   'text:abc' の要素は文字としてそのまま打つ（空白も文字になる）。'sleep:2000' はその間（ミリ秒）待つ（子の出力を待つとき）。
 #   実入力（SendKeys・keybd_event）は前面の別の窓へ漏れるので使わない。PostMessage で nem の窓へだけ送り、
 #   修飾キーは入力状態を nem のスレッドにつないで SetKeyboardState で立てる。
@@ -84,7 +85,8 @@ function Send-Key([string]$token) {
         $name = $name.Substring(2)
     }
     $named = @{ 'SPC' = 0x20; 'RET' = 0x0D; 'TAB' = 0x09; 'ESC' = 0x1B; 'DEL' = 0x08; '<f1>' = 0x70; '<f3>' = 0x72; '<f4>' = 0x73
-                '<left>' = 0x25; '<up>' = 0x26; '<right>' = 0x27; '<down>' = 0x28 }
+                '<left>' = 0x25; '<up>' = 0x26; '<right>' = 0x27; '<down>' = 0x28
+                '<home>' = 0x24; '<end>' = 0x23; '<prior>' = 0x21; '<next>' = 0x22; '<deletechar>' = 0x2E }
     if ($named.ContainsKey($name)) {
         $vk = $named[$name]
     } elseif ($name.Length -eq 1) {

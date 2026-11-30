@@ -18,7 +18,7 @@ bool deactivatesMark(const std::wstring& name) {
     static const wchar_t* names[] = {
         L"self-insert-command", L"newline", L"delete-char", L"delete-backward-char", L"yank", L"insert",
         L"kill-line", L"kill-word", L"backward-kill-word", L"undo", L"open-line", L"delete-region",
-        L"kill-region", L"kill-ring-save", L"copy-to-register", L"keyboard-quit",
+        L"kill-region", L"kill-ring-save", L"copy-to-register", // keyboard-quit は本体で下ろす（ミニバッファを抜けた先の領域は残す）
     };
     for (const wchar_t* n : names) if (name == n) return true;
     return false;
@@ -37,6 +37,9 @@ Editor::Editor() : modes(options, hooks, keymaps), highlighter(faces) {
     raw->setDefaultDirectory(startupDirectory()); // §2.8。後で作るバッファはこれを受け継ぐ
     buffers_.push_back(std::move(scratch));
     frames_ = std::make_unique<Frames>(*raw); // 最初のフレーム・最初の窓は *scratch*（§7）
+    minibufferBuffer_ = std::make_unique<Buffer>(L" *Minibuf*"); // バッファの一覧には入れない（§3）
+    minibufferWindow_ = std::make_unique<Window>(*minibufferBuffer_);
+    minibufferWindow_->visibleLines = 1;
     installHooks();
     installRegistries();
     installEditorHost();
@@ -64,6 +67,7 @@ void Editor::installHooks() {
     registry.hooks.undoBoundary = [this](const std::wstring& name) {
         if (registry.depth() == 0) {
             textBeforeCommand = currentBuffer().text();
+            bufferBeforeCommand_ = &currentBuffer();
             thisCommand = name;
         }
         if (mergesUndo(name) && lastCommand == name && registry.depth() == 0) return;
@@ -76,6 +80,8 @@ void Editor::installHooks() {
         if (registry.depth() != 0) return;
         Buffer& b = currentBuffer();
         bool changed = (b.text() != textBeforeCommand);
+        // ミニバッファで打ったコマンドがミニバッファを閉じたときは、戻った先の本文は変わっていない
+        if (bufferBeforeCommand_ == minibufferBuffer_.get() && &b != minibufferBuffer_.get()) changed = false;
         if (changed && name != L"set-mark-command" && name != L"exchange-point-and-mark" &&
             b.majorMode != L"terminal-mode") {
             b.markActive = false;
@@ -109,8 +115,8 @@ void Editor::installRegistries() {
     hooks.message = [this](const std::wstring& m) { echo(m); };
     registerCoreModes(modes);
     registerBundledModes(modes);
-    // ミニバッファで読んでいる間はミニバッファのキーマップを引く（M-p・M-n）。
-    keymaps.currentStack = [this]() { return modes.keymapStack(currentBufferId(), minibufferReading()); };
+    // ミニバッファの窓を選んでいる間は、ミニバッファのキーマップ → 全体の順で引く（モードは飛ばす）。
+    keymaps.currentStack = [this]() { return modes.keymapStack(currentBufferId(), minibufferSelected()); };
     keymaps.currentLocalKeymap = [this]() -> Keymap* { return modes.majorKeymap(modes.state(currentBufferId()).major); };
 
     // 色付け（色付けの役）: モードの API を呼び戻しで束ねる。規則（SyntaxRules）の表はコアに無い（JS が宣言する・AD-5）ので、
@@ -131,7 +137,7 @@ void Editor::installRegistries() {
 }
 
 void Editor::installEditorHost() {
-    host.currentDirectory = [this]() { return currentBuffer().defaultDirectory(); };
+    host.currentDirectory = [this]() { return workingBuffer().defaultDirectory(); };
     host.echo = [this](const std::wstring& m) { echo(m); };
     host.getOption = [this](const std::wstring& n) -> std::optional<Value> {
         Value v = options.value(n, currentBufferId());
@@ -323,6 +329,7 @@ void Editor::installExtras() {
     // 検索・置換・マクロ・レジスタ・履歴。登録簿の観測者は SearchMacroExtras が連鎖して差し替える（上書きしない）。
     extras = std::make_unique<SearchMacroExtras>(*this);
     extras->currentHistoryName_ = [this]() -> std::optional<std::wstring> {
+        if (minibufferRead_ && minibufferRead_->secret) return std::nullopt; // 伏せ字は履歴を使わない（M-p は [No history]）
         return currentHistoryName ? currentHistoryName() : std::nullopt;
     };
     extras->minibufferText_ = [this]() -> std::wstring { return minibufferText ? minibufferText() : std::wstring(); };
@@ -373,7 +380,7 @@ Buffer& Editor::resolveBuffer(const std::wstring& name) {
 Buffer& Editor::getOrCreateBuffer(const std::wstring& name) {
     if (Buffer* b = findBuffer(name)) return *b;
     auto nb = std::make_unique<Buffer>(name);
-    nb->setDefaultDirectory(currentBuffer().defaultDirectory()); // §2.8: 使っているバッファのディレクトリを受け継ぐ
+    nb->setDefaultDirectory(workingBuffer().defaultDirectory()); // §2.8: 使っているバッファのディレクトリを受け継ぐ
     Buffer* raw = nb.get();
     buffers_.push_back(std::move(nb));
     attachBuffer(*raw);
@@ -401,6 +408,8 @@ Buffer& Editor::switchToBuffer(const std::wstring& name) {
     auto it = std::find_if(buffers_.begin(), buffers_.end(),
                            [&](const std::unique_ptr<Buffer>& b) { return b->name() == name; });
     if (it == buffers_.end()) throw NemError(L"No such buffer: " + name);
+    // ミニバッファの窓にはバッファを出さない。作業の窓へ移ってから出す（ミニバッファは開いたまま。C-x o で戻る）
+    if (frames_->current().minibufferSelected()) selectWindow(workingWindow());
     syncPointToWindow();
     std::unique_ptr<Buffer> b = std::move(*it);
     buffers_.erase(it);
@@ -414,10 +423,11 @@ Buffer& Editor::switchToBuffer(const std::wstring& name) {
 void Editor::showInOtherWindow(Buffer& b) {
     syncPointToWindow();
     Frame& f = frames_->current();
-    if (f.windows().size() == 1) f.split(false);
+    Window& base = f.workingWindow();
+    if (f.windows().size() == 1) f.splitWindow(base, false);
     Window* target = nullptr;
-    for (Window* w : f.windows()) if (w != &f.selectedWindow()) { target = w; break; }
-    if (!target) target = &f.selectedWindow();
+    for (Window* w : f.windows()) if (w != &base) { target = w; break; }
+    if (!target) target = &base;
     target->show(b);
     syncPointFromWindow();
 }
@@ -540,6 +550,11 @@ void Editor::syncClipboardBeforeYank() {
 
 void Editor::echo(const std::wstring& message) {
     currentMessage_ = message;
+    // ミニバッファに居る間の文言（誤り・Mark set・C-x-）は、下の 1 行がふさがっているので入力の後ろに一時的に出す
+    if (minibufferRead_ && !message.empty() && minibufferSelected()) {
+        minibufferRead_->note = L" [" + message + L"]";
+        if (minibufferStateChanged) minibufferStateChanged();
+    }
     if (echoCallback) echoCallback(message);
 }
 
@@ -604,9 +619,10 @@ std::optional<long long> metaDigit(const std::wstring& keyName) {
 void Editor::feedKey(const std::wstring& rawKey) {
     const std::wstring k = key::normalize(rawKey);
 
+    clearMinibufferNote(); // 一時の文言は次のキーで消す
     // 順は「端末 → 検索の対話 → 通常」。char モードの端末のバッファなら打鍵は端末へ（キー列の途中では渡さない）。
-    //   ミニバッファで読んでいる間の打鍵（M-p・M-n）は端末へ渡さない。
-    if (terminalHost_ && !dispatcher.pending() && !minibufferReading() && terminalHost_->handleKey(k)) return;
+    //   ミニバッファの窓を選んでいる間の打鍵は端末へ渡さない。
+    if (terminalHost_ && !dispatcher.pending() && !minibufferSelected() && terminalHost_->handleKey(k)) return;
     // isearch・query-replace の対話中のキーは、キーの処理より先に渡す（消費されたらここで終わり）。
     if (extras && extras->interacting() && extras->handleKey(k)) return;
 
@@ -647,8 +663,19 @@ void Editor::feedKey(const std::wstring& rawKey) {
         }
     }
 
+    const bool inCoreMinibuffer = minibufferOpen() && minibufferSelected();
+    if (inCoreMinibuffer && out.kind == KeyDispatcher::Kind::SelfInsert) {
+        typeInMinibuffer(out.text);
+        return;
+    }
+
     try {
-        if (out.kind == KeyDispatcher::Kind::SelfInsert) {
+        // RET・C-j・C-m は中身を直接呼ぶ（コマンドを経ると、確定の続きが exit-minibuffer の内側で走り、
+        //   続きのコマンドが「いちばん外側」でなくなるため）
+        if (inCoreMinibuffer && out.kind == KeyDispatcher::Kind::Command && out.command == L"exit-minibuffer") {
+            prefix.clear();
+            minibufferCompleteAndExit();
+        } else if (out.kind == KeyDispatcher::Kind::SelfInsert) {
             registry.run(L"self-insert-command", std::nullopt, out.text);
         } else {
             registry.run(out.command);
@@ -665,10 +692,21 @@ void Editor::feedKeys(const std::wstring& sequence) {
 
 void Editor::insertText(const std::wstring& text) {
     if (text.empty()) return;
+    clearMinibufferNote();
     // 順は「端末 → 検索の対話 → 通常」。char モードの端末のバッファなら確定文字列は端末へ（terminal-send-string）。
-    if (terminalHost_ && !dispatcher.pending() && terminalHost_->handleText(text)) return;
+    if (terminalHost_ && !dispatcher.pending() && !minibufferSelected() && terminalHost_->handleText(text)) return;
     // 対話中（isearch・query-replace）の文字は対話へ先に渡す。
     if (extras && extras->interacting() && extras->handleText(text)) return;
+    // ミニバッファの窓: モードの 1 文字の割り当ては引かない
+    if (minibufferOpen() && minibufferSelected()) {
+        if (graphemeCount(text) == 1 && (dispatcher.pending() || prefix.present())) {
+            feedKey(text == L" " ? std::wstring(L"SPC") : text);
+            return;
+        }
+        echo(L"");
+        typeInMinibuffer(text);
+        return;
+    }
     if (graphemeCount(text) == 1) {
         const std::wstring keyName = text == L" " ? std::wstring(L"SPC") : text;
         // 前置き・前置引数の途中の 1 文字はキーとして扱う（C-x b・C-u 5 0 C-n。conformance.md の 4・nem.mac Editor.insertText）。

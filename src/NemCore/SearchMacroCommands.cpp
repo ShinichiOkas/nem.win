@@ -93,7 +93,10 @@ SearchMacroExtras::SearchMacroExtras(Editor& ed)
     macros.observer = [prev = previousObserver_](const macro::Invocation& m) {
         if (prev) prev(toCoreInvocation(m));
     };
-    ed_.registry.invocationObserver = [this](const Invocation& inv) { macros.record(toMacroInvocation(inv)); };
+    // ミニバッファが開いている間の編集はマクロに入れない（nem.mac の !minibufferActive。確定した続きのコマンドが引数つきで入る）
+    ed_.registry.invocationObserver = [this](const Invocation& inv) {
+        if (!ed_.minibufferOpen()) macros.record(toMacroInvocation(inv));
+    };
     // 記録中はモードラインに Def を足す
     ed_.modes.modeLineSuffix = [this] { return macros.defining() ? std::wstring(L"Def") : std::wstring(); };
     // 他の機能（shell-command・grep など）が入力を履歴に足す口
@@ -174,7 +177,7 @@ void SearchMacroExtras::message(const std::wstring& s) { ed_.echo(s); }
 void SearchMacroExtras::beep() {
     if (beepCallback) beepCallback();
 }
-void SearchMacroExtras::emit(const macro::Invocation& inv) { macros.record(inv); }
+void SearchMacroExtras::emit(const macro::Invocation& inv) { if (!ed_.minibufferOpen()) macros.record(inv); }
 
 std::optional<search::Range> SearchMacroExtras::activeRegion() {
     Buffer& b = ed_.currentBuffer();

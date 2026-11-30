@@ -41,6 +41,9 @@ struct MinibufferLine {
     std::wstring text;   // 画面に出す文字列（columns 桁に収まる）
     size_t cursor = 0;   // text の中のカーソルの位置（UTF-16）
 };
+// ミニバッファの入力を 1 行に出す形にする（UTF-16 の長さは変えないので、カーソルの位置はそのまま使える）。
+//   改行は ↵。伏せ字（API キーなど）は全部 *。
+std::wstring minibufferDisplay(const std::wstring& input, bool secret);
 // 「問い + 入力 + 一時の注記（ [No match] など）」の 1 行を、打っている所が必ず見えるように横へ送る。
 //   inputCursor は input の中のカーソル（UTF-16）。composition は IME の未確定文字列（カーソルの位置に重ねて出すので、その幅も空ける）。
 //   収まればそのまま。はみ出すなら入力の頭の側を削って左端に "$" を出し、カーソルと後ろの注記が見える量だけ送る。

@@ -551,8 +551,10 @@ void registerBuiltins(Editor& ed) {
              [](Editor& e, const CallContext&) {
                  e.prefix.clear();
                  e.currentBuffer().markActive = false;
+                 // ミニバッファの窓を選んでいれば抜ける（入力は捨て、履歴に足さない。keys.md §8.1）
+                 if (e.minibufferOpen() && e.minibufferSelected()) e.abortMinibuffer();
                  // マクロの記録中なら記録をやめる（nem.mac Builtins.swift keyboard-quit）。最後のマクロは前のまま
-                 if (e.extras && e.extras->macros.defining()) e.extras->macros.abortDefining();
+                 else if (e.extras && e.extras->macros.defining()) e.extras->macros.abortDefining();
                  else e.echo(L"Quit");
                  return Value::null();
              });

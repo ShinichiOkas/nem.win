@@ -28,21 +28,38 @@ public:
     bool contains(const Window* w) const { return layout_.contains(w); }
 
     // 窓を分ける（選んでいる窓が元のまま、新しい窓を下／右に置く。新しい窓は同じバッファ・同じポイント）。
+    //   ミニバッファの窓を選んでいるときは何もしない（nem.mac と同じ）。
     Window& split(bool sideBySide);
-    // 窓を閉じる。最後の 1 つなら NemError「Attempt to delete minibuffer or sole ordinary window」。
+    // 並びの中の窓 w を分ける（選んでいる窓は変えない）。
+    Window& splitWindow(Window& w, bool sideBySide);
+    // 窓を閉じる。最後の 1 つ・ミニバッファの窓なら NemError「Attempt to delete minibuffer or sole ordinary window」。
     // 選んでいた窓を閉じたら、同じ index（末尾なら最後）の窓を選ぶ。
     void deleteWindow(Window& w);
-    // 選んでいる窓だけにする。
+    // 選んでいる窓だけにする（ミニバッファの窓を選んでいるときは、戻り先の窓だけにする）。
     void deleteOtherWindows();
-    // count 個先の窓を選ぶ（輪。負は逆）。
+    // count 個先の窓を選ぶ（輪。負は逆）。ミニバッファが開いていれば、その窓も輪の最後に入る（concepts.md §7）。
     void otherWindow(long long count = 1);
+    // 窓を選ぶ。ミニバッファの窓から並びの窓へ移ったら、閉じたときの戻り先もその窓になる（concepts.md §7）。
     void selectWindow(Window& w);
+
+    // ---- ミニバッファの窓（Editor が持つ。並び layout には入らない。開いている間だけ付ける） ----
+    // 付けて選ぶ。それまで選んでいた窓を戻り先に覚える。
+    void enterMinibuffer(Window& mini);
+    // 外して戻り先の窓（無くなっていれば最初の窓）を選ぶ。
+    void leaveMinibuffer();
+    // いま選んでいる窓を戻り先にして、ミニバッファの窓を選び直す。
+    void reselectMinibuffer();
+    bool minibufferSelected() const { return minibuffer_ && selected_ == minibuffer_; }
+    // 作業の窓: ミニバッファの窓を選んでいれば戻り先の窓、それ以外は選んでいる窓。
+    Window& workingWindow() const;
 
 private:
     int id_;
     std::vector<std::unique_ptr<Window>> owned_;
     Layout layout_;
     Window* selected_ = nullptr;
+    Window* minibuffer_ = nullptr;   // 開いているミニバッファの窓（無ければ nullptr）
+    Window* returnWindow_ = nullptr; // ミニバッファを閉じたときに戻る窓（閉じられたら nullptr）
 };
 
 // フレームの集合といまのフレーム（C-x 5）。
