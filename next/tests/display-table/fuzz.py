@@ -1,6 +1,6 @@
 # 表のランダムな編集: 持ち越した測り（差分で追う）と、測り直し（モードを出て入り直す）の桁の置き方が一致するか（窓なし）
 #   python next/tests/display-table/fuzz.py next/build/nem-next.exe 1 16   （種の範囲。最後の行が bad 0 なら一致。next/lock.ps1 の下で）
-import os, random, subprocess, sys, tempfile, shutil, re
+import os, random, subprocess, sys, tempfile, shutil, re, time
 
 EXE = os.path.abspath(sys.argv[1])
 SEEDS = range(int(sys.argv[2]), int(sys.argv[3]))
@@ -40,6 +40,7 @@ def lines_of(block):
     return [re.sub(r"    \{.*\}$", "", l) for l in block if l.startswith("| ")]
 
 bad = 0
+used = []
 for seed in SEEDS:
     text, checks = script(seed)
     d = tempfile.mkdtemp(prefix="nem-fuzz-table-")
@@ -75,6 +76,13 @@ for seed in SEEDS:
                     if "fill " in l: padded += 1
         print("seed", seed, "checks", n, "separator-fill lines", padded)
     finally:
+        used.append(d)
+for _ in range(60):  # WebView2 の子が終わるまで（数秒）、利用者データのファイルは消せない
+    for d in used:
         shutil.rmtree(d, ignore_errors=True)
+    used = [d for d in used if os.path.exists(d)]
+    if not used:
+        break
+    time.sleep(0.25)
 print("bad", bad)
 sys.exit(1 if bad else 0)
