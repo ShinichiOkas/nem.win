@@ -1,6 +1,6 @@
 # nem.win 作り直しの TODO（大きい機能の単位）
 
-**起動版:** 01:08 の版。編集・M-x・分割とフレーム・同梱の JS・色付け・検索と置換・Dired・ヘルプに加え、端末・AI・外部操作の口・customize・キーボードマクロとレジスタ・Markdown のプレビューが入った。場所: `S:\work\develop\nem.win\out\next\nem-next.exe`
+**起動版:** 01:10 の版（端末の直し・M-! と M-|）。注意: Windows のシャットダウン・サインアウトで未保存が黙って消える不具合がまだある（直し中）。01:08 の版:編集・M-x・分割とフレーム・同梱の JS・色付け・検索と置換・Dired・ヘルプに加え、端末・AI・外部操作の口・customize・キーボードマクロとレジスタ・Markdown のプレビューが入った。場所: `S:\work\develop\nem.win\out\next\nem-next.exe`
 
 **起動版で使える（確かめ済み）: 16 / 28**　入った（未確認）: 10
 

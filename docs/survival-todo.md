@@ -1,6 +1,6 @@
 # Survival Card の TODO（抜けの確かめ。作り直しの版）
 
-**起動版で確かめた: 72 / 211**（12-01 01:09 作成）
+**起動版で確かめた: 72 / 211**（12-01 01:11 作成）
 
 - **旧いコードで付けたチェックは全部外した。** 項目は旧い一覧の全部（確かめた記録の備考は外した。`docs/archive/survival-todo-oldcode.md`）と、Survival Card にあって旧い一覧に無いコマンド。
 - 「起動版で確かめた」に ☑ が付くのは、起動版で確かめた記録（`docs/survival-todo-checked.json`）があるものだけ。
@@ -139,8 +139,8 @@
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
 | ☐ | T062 | M-x shell（= M-x terminal。ConPTY） | 実装あり |
-| ☐ | T063 | M-!（shell-command） | 未実装 |
-| ☐ | T064 | M-\|（shell-command-on-region） | 未実装 |
+| ☐ | T063 | M-!（shell-command） | 実装あり |
+| ☐ | T064 | M-\|（shell-command-on-region） | 実装あり |
 | ☐ | T065 | C-u M-\|（結果で領域を置換） |  |
 | ☐ | T066 | C-u M-!（結果を挿入） |  |
 
