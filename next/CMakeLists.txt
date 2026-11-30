@@ -52,6 +52,8 @@ endif()
 target_link_libraries(NemCore PRIVATE ws2_32 winhttp)
 add_executable(nem-mcp src/nem-mcp/main.cpp src/nem-mcp/McpBridge.cpp)
 target_link_libraries(nem-mcp PRIVATE NemCore)
+add_executable(nem-agent src/nem-agent/main.cpp)
+target_link_libraries(nem-agent PRIVATE NemCore NemJsHost)
 
 # registry.json（共通仕様の生成物）を中核に埋め込む（コマンド・キー・顔・設定項目の正）
 set(nem_registry "${CMAKE_CURRENT_SOURCE_DIR}/../external/nem.mac/docs/spec/generated/registry.json")

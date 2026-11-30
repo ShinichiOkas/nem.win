@@ -57,7 +57,7 @@ bool isHeadlessLaunch() {
 void openSocket(Editor& ed, const std::shared_ptr<RemoteState>& st) {
   std::wstring path;
   if (!nem::RemoteServer::socketPathFromEnvironment(path)) {
-    if (isSnapshotLaunch() || isHeadlessLaunch()) return;
+    if (isSnapshotLaunch() || isHeadlessLaunch() || !ed.config.loadUserFiles) return;
     if (!ed.optionBool(L"remote-enabled", true)) return;
     path = nem::RemoteServer::defaultSocketPath();
   }

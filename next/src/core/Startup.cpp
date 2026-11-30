@@ -16,7 +16,7 @@ void Editor::startup() {
       problems.push_back(e.message);
     }
   }
-  try {
+  if (config.loadUserFiles) try {
     options_.customFilePath = stateFilePath(StateFile::CustomJson);
     for (const auto& m : options_.loadCustomJsonFile()) problems.push_back(m);
   } catch (const NemError& e) {
@@ -26,7 +26,7 @@ void Editor::startup() {
   if (js && config.loadStartup) {
     std::wstring init;
     try {
-      init = stateFilePath(StateFile::InitJs);
+      if (config.loadUserFiles) init = stateFilePath(StateFile::InitJs);
     } catch (const NemError&) {
     }
     const std::vector<std::wstring> errors = js->loadStartup(config.resourceDirectory + L"\\modes", init);
