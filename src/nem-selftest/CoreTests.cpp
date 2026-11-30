@@ -169,6 +169,17 @@ void runCoreTests(void (*check)(bool, const wchar_t*)) {
               L"grep-command default follows W-5 (git grep -n / findstr /s /n), not Unix grep");
     }
 
+    // ---- 書記素の境界（W-13: OS の ICU）。濁点つきのかな・長音・記号を前の文字につながない ----
+    {
+        check(nem::graphemeCount(L"のです") == 3, L"grapheme: precomposed voiced kana stays separate");
+        check(nem::graphemeCount(L"コーヒー") == 4, L"grapheme: prolonged sound mark is its own grapheme");
+        check(nem::graphemeCount(L"a^b`c") == 5, L"grapheme: ^ and ` are their own graphemes");
+        check(nem::graphemeCount(L"\x304B\x3099") == 1, L"grapheme: combining dakuten joins its base");
+        check(nem::graphemeCount(L"\xD83D\xDC68\x200D\xD83D\xDC69\x200D\xD83D\xDC67") == 1, L"grapheme: emoji ZWJ sequence is one");
+        check(nem::graphemeCount(L"a\r\nb") == 3, L"grapheme: CR LF is one");
+        check(nem::graphemeCount(L"") == 0, L"grapheme: empty text");
+    }
+
     // ---- 読み取り専用（commands.md §7） ----
     {
         nem::Editor ed;

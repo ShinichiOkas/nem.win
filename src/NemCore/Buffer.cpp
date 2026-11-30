@@ -1,152 +1,42 @@
-// NemCore: バッファの実装（concepts.md §2〜§6）。書記素の境界は自前の UAX #29 の近似（W-13 の仮）。
+// NemCore: バッファの実装（concepts.md §2〜§6）。書記素の境界は OS の ICU（icu.dll の ubrk。W-13）。
 #include "NemCore/Buffer.h"
 
 #include <windows.h>
+#include <icu.h>
 
 #include <algorithm>
+#include <memory>
+#include <stdexcept>
 
 namespace nem {
 
-// ---- 書記素の境界（UAX #29 の近似） ----
+// ---- 書記素の境界（UAX #29 の拡張書記素クラスタ） ----
 
 namespace {
 
 bool isHighSurrogate(wchar_t c) { return c >= 0xD800 && c <= 0xDBFF; }
 bool isLowSurrogate(wchar_t c) { return c >= 0xDC00 && c <= 0xDFFF; }
 
-// text[i] から 1 コードポイントを読む。読んだ UTF-16 の単位数を len に返す。
-unsigned codePointAt(const std::wstring& t, size_t i, size_t& len) {
-    wchar_t c = t[i];
-    if (isHighSurrogate(c) && i + 1 < t.size() && isLowSurrogate(t[i + 1])) {
-        len = 2;
-        return 0x10000u + ((static_cast<unsigned>(c) - 0xD800u) << 10) + (static_cast<unsigned>(t[i + 1]) - 0xDC00u);
-    }
-    len = 1;
-    return static_cast<unsigned>(c);
-}
-
-bool isRegionalIndicator(unsigned cp) { return cp >= 0x1F1E6 && cp <= 0x1F1FF; }
-bool isZwj(unsigned cp) { return cp == 0x200D; }
-
-// 拡張（結合文字・異体字選択子・肌の色・タグ・ZWJ・ZWNJ など）。
-bool isExtend(const std::wstring& t, size_t i, size_t len, unsigned cp) {
-    if (cp == 0x200C || cp == 0x200D) return true;                 // ZWNJ・ZWJ
-    if (cp >= 0xFE00 && cp <= 0xFE0F) return true;                 // 異体字選択子
-    if (cp >= 0xE0100 && cp <= 0xE01EF) return true;               // 異体字選択子（補助）
-    if (cp >= 0x1F3FB && cp <= 0x1F3FF) return true;               // 肌の色
-    if (cp >= 0xE0020 && cp <= 0xE007F) return true;               // タグ（地域の旗）
-    if (cp >= 0x0300 && cp <= 0x036F) return true;                 // 結合ダイアクリティカルマーク
-    if (cp >= 0x1AB0 && cp <= 0x1AFF) return true;
-    if (cp >= 0x1DC0 && cp <= 0x1DFF) return true;
-    if (cp >= 0x20D0 && cp <= 0x20FF) return true;
-    if (cp >= 0xFE20 && cp <= 0xFE2F) return true;
-    if (cp == 0x3099 || cp == 0x309A) return true;                 // 結合の濁点・半濁点
-    // それ以外は OS の分類（非スペーシング・ダイアクリティカル・母音記号）で見る。
-    WORD type = 0;
-    if (GetStringTypeW(CT_CTYPE3, t.data() + i, static_cast<int>(len), &type)) {
-        if (type & (C3_NONSPACING | C3_DIACRITIC | C3_VOWELMARK)) return true;
-    }
-    return false;
-}
-
-// 絵文字らしいもの（Extended_Pictographic の近似）。ZWJ の連結に使う。
-bool isPictographic(unsigned cp) {
-    if (cp >= 0x1F000 && cp <= 0x1FAFF) return true;
-    if (cp >= 0x2600 && cp <= 0x27BF) return true;
-    if (cp >= 0x2300 && cp <= 0x23FF) return true;
-    if (cp >= 0x2B00 && cp <= 0x2BFF) return true;
-    if (cp >= 0x2194 && cp <= 0x21AA) return true;
-    if (cp >= 0x25AA && cp <= 0x25FE) return true;
-    switch (cp) {
-    case 0x00A9: case 0x00AE: case 0x203C: case 0x2049: case 0x2122: case 0x2139: case 0x24C2:
-    case 0x3030: case 0x303D: case 0x3297: case 0x3299:
-        return true;
-    default: return false;
-    }
-}
-
-// ハングルの字母（L・V・T）と音節（LV・LVT）。
-enum class Hangul { None, L, V, T, LV, LVT };
-Hangul hangulOf(unsigned cp) {
-    if ((cp >= 0x1100 && cp <= 0x115F) || (cp >= 0xA960 && cp <= 0xA97C)) return Hangul::L;
-    if ((cp >= 0x1160 && cp <= 0x11A7) || (cp >= 0xD7B0 && cp <= 0xD7C6)) return Hangul::V;
-    if ((cp >= 0x11A8 && cp <= 0x11FF) || (cp >= 0xD7CB && cp <= 0xD7FB)) return Hangul::T;
-    if (cp >= 0xAC00 && cp <= 0xD7A3) return ((cp - 0xAC00) % 28 == 0) ? Hangul::LV : Hangul::LVT;
-    return Hangul::None;
-}
-
-bool isControl(unsigned cp) {
-    if (cp == 0x200C || cp == 0x200D) return false;
-    return cp < 0x20 || (cp >= 0x7F && cp <= 0x9F) || cp == 0x2028 || cp == 0x2029;
-}
-
 } // namespace
 
 std::vector<size_t> graphemeBoundaries(const std::wstring& text) {
     std::vector<size_t> out;
     out.push_back(0);
-    size_t i = 0;
-    const size_t n = text.size();
-    while (i < n) {
-        size_t len = 0;
-        unsigned cp = codePointAt(text, i, len);
-        size_t j = i + len;
-
-        // GB3: CR LF
-        if (cp == 0x0D) {
-            if (j < n && text[j] == 0x0A) ++j;
-            i = j; out.push_back(i); continue;
-        }
-        // GB4/GB5: 制御文字は単独
-        if (isControl(cp)) { i = j; out.push_back(i); continue; }
-
-        unsigned prev = cp;
-        int riCount = isRegionalIndicator(cp) ? 1 : 0;
-        bool prevZwj = false;
-        bool prevPict = isPictographic(cp);
-        Hangul prevH = hangulOf(cp);
-
-        while (j < n) {
-            size_t len2 = 0;
-            unsigned next = codePointAt(text, j, len2);
-            if (next == 0x0D || next == 0x0A || isControl(next)) break;
-
-            bool join = false;
-            // GB9/GB9a: 拡張文字はつなぐ
-            if (isExtend(text, j, len2, next)) {
-                join = true;
-            }
-            // GB11: 絵文字 ZWJ 絵文字
-            else if (prevZwj && prevPict && isPictographic(next)) {
-                join = true;
-            }
-            // GB12/GB13: 地域表示記号は 2 つずつ
-            else if (isRegionalIndicator(prev) && isRegionalIndicator(next) && (riCount % 2) == 1) {
-                join = true;
-            }
-            // GB6〜GB8: ハングル
-            else {
-                Hangul h = hangulOf(next);
-                if (h != Hangul::None && prevH != Hangul::None) {
-                    if (prevH == Hangul::L && (h == Hangul::L || h == Hangul::V || h == Hangul::LV || h == Hangul::LVT)) join = true;
-                    else if ((prevH == Hangul::LV || prevH == Hangul::V) && (h == Hangul::V || h == Hangul::T)) join = true;
-                    else if ((prevH == Hangul::LVT || prevH == Hangul::T) && h == Hangul::T) join = true;
-                }
-            }
-            if (!join) break;
-
-            if (isZwj(next)) { prevZwj = true; }
-            else {
-                prevZwj = false;
-                if (!isExtend(text, j, len2, next)) { prevPict = isPictographic(next); prevH = hangulOf(next); }
-            }
-            if (isRegionalIndicator(next)) ++riCount;
-            prev = next;
-            j += len2;
-        }
-        i = j;
-        out.push_back(i);
-    }
+    if (text.empty()) return out;
+    // 区切り器はスレッドごとに 1 つ作って使い回す（作るのは重く、本文の差し替えは軽い）。
+    struct Closer { void operator()(UBreakIterator* p) const { ubrk_close(p); } };
+    thread_local std::unique_ptr<UBreakIterator, Closer> breaker = [] {
+        UErrorCode status = U_ZERO_ERROR;
+        UBreakIterator* p = ubrk_open(UBRK_CHARACTER, "", nullptr, 0, &status);
+        if (U_FAILURE(status)) throw std::runtime_error("ubrk_open failed");
+        return std::unique_ptr<UBreakIterator, Closer>(p);
+    }();
+    UErrorCode status = U_ZERO_ERROR;
+    ubrk_setText(breaker.get(), reinterpret_cast<const UChar*>(text.data()), static_cast<int32_t>(text.size()), &status);
+    if (U_FAILURE(status)) throw std::runtime_error("ubrk_setText failed");
+    out.reserve(text.size() + 1);
+    ubrk_first(breaker.get());
+    for (int32_t p = ubrk_next(breaker.get()); p != UBRK_DONE; p = ubrk_next(breaker.get())) out.push_back(static_cast<size_t>(p));
     return out;
 }
 
