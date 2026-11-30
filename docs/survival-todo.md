@@ -193,7 +193,7 @@
 | T079 | `<f1>` c（describe-key-briefly） | 済 | 役D: 窓で確認（撮影: <f1> c C-x C-s → エコー C-x C-s runs the command save-buffer）。未定義の列と、前置きでなくなった所で読むのを止めることは中核の検査 |
 | T080 | `<f1>` w（where-is） | 済 | 役D: 窓で確認（撮影: <f1> w call-last-kbd-macro RET → call-last-kbd-macro is on C-x e）。いま効くキーをキーマップの引き順で選ぶように直した（commands.md §11.5）。無いコマンド・キーの無いコマンドは中核の検査 |
 | T081 | `<f1>` x（describe-command） | 済 | 役D: 窓で確認（撮影: <f1> x forward-char RET → *Help* にキー <right>・引数・記録・ツール定義）。直した: 引数・戻り値・記録の欄が出なかった。外からの call は窓を変えないことは中核の検査 |
-| T082 | `<f1>` o（describe-symbol） | 済 | 役D: 中核の検査で確認。nem.mac に describe-symbol は無く、<f1> o・<f1> v は describe-option（Help.swift・features.md §15）なのでキーの割り当てはそのまま。この行の操作名は Emacs の C-h o の名前。窓は確認中 |
+| T082 | `<f1>` o（describe-symbol） | 済 | 役D: 窓で確認（撮影: <f1> o fill-column RET → *Help* に型・値・既定値・説明）。nem.mac に describe-symbol は無く、<f1> o・<f1> v は describe-option（Help.swift・features.md §15）なので割り当てはそのまま。この行の操作名は Emacs の C-h o の名前 |
 | T083 | `<f1>` a（apropos） | 済 | 役D: 中核の検査で確認。正規表現を std::wregex から OS の ICU に替え、書式を nem.mac に揃えた。窓は確認中 |
 | T084 | `<f1>` m（describe-mode） | 済 | 役D: 中核の検査で確認。直した: 文字列を返すだけで *Help* に出なかった。窓は確認中 |
 | T085 | `<f1>` b（describe-bindings） | 済 | 役D: 中核の検査で確認。直した: *Help* に出なかった。並びはマイナー → メジャー（子→親）→ 全体。窓は確認中 |
