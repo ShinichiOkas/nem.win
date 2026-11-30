@@ -37,3 +37,6 @@
 違いが残るもの: `eval-expression` のトップレベルの `let`・`const` が次の評価から見えない（K-JS-1）。
 
 台本もこの確かめも見ていない所: 画面の見え方・色付けの割り当て・端末・Dired の操作・compile と grep の実行・AI の通信・OS との連携。
+
+起動版 `out\next\`（01:15 の版・`dired-mode` の直しより前）の `registry.json` を `spec-diff.py` にそのまま掛けると必須 2 件: `grep-command` の既定値（固有。conformance.md の allow の例・W-5）と `dired-mode.syntax`。上の「0」は rewrite の 37a5ccc を役 L の作業ツリーでビルドした版で、固有を除いた数。
+`toggled` の直しと、JS のコマンドの非同期の失敗がコマンドの誤りになること（一番外で呼んだとき。`nem.call` の入れ子は null を返す）は、01:22 の手元の確かめで通った。
