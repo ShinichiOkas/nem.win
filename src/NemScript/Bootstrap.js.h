@@ -111,6 +111,9 @@ inline const wchar_t* kBootstrapBindings = LR"JS(
   };
   nem.getOption = function (name) { return inv("getOption", [str(name)]); };
 
+)JS"
+// MSVC の文字列リテラルの長さの上限（C2026）を避けるため、ここで 2 つの raw 文字列に分ける（隣り合う文字列は連結される。JS の中身は同じ）。
+LR"JS(
   // ---- 3.4 モード ----
   nem.defineMajorMode = function (spec) {
     var s = specOf(spec);
