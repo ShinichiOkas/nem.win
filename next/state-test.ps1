@@ -241,6 +241,16 @@ nem.defineAIPreset({name: "aa-throw", tools: ["pwd"], system: function () { thro
     Remove-Item -LiteralPath (Join-Path $home_ "init.js")
 
 
+    # 色付けの顔は画面の写しに出る: customize の見本と状態の色・ブロックコメントは開きを消すと戻る（§1.7・§3.4）
+    $o = Run-Nem ("sleep 2500`nkey M-x`ntype customize-option`nkey RET`ntype tab-width`nkey RET`ndump one`n" +
+        "key M-x`ntype customize-group`nkey RET`ntype faces`nkey RET`n" + (Eval-Step "nem.gotoChar(nem.bufferString().indexOf('  keyword: ')); 'x'" "faces") +
+        "key C-x`nkey C-f`ntype hl.md`nkey RET`ndump before`n" +
+        (Eval-Step "nem.gotoChar(nem.lineStart(4)); nem.call('delete-region', {start: nem.lineStart(4), end: nem.lineStart(4) + 4}); 'x'" "after"))
+    $one = Section $o "one"
+    Check "customize colors name and state" (($one -match '\|\s+tab-width: 8 .*\[既定\].*\{[^}]*:function-name[^}]*:comment') -and ($one -match '■ editing\s+\{[^}]*:keyword')) $one
+    Check "customize sample is drawn with its face" ((Section $o "faces") -match 'keyword: サンプル Sample 123  fg=5 .*\{ 0-11:function-name 11-26:keyword ') (((Section $o "faces") -split "`n" | Where-Object { $_ -like "*keyword: *" }) -join " ")
+    Check "removing the comment opener restores the following lines" (((Section $o "before") -match '\|\sy\s+\{[^}]*0-1:comment') -and ((Section $o "after") -match '\|\sy\s*\r?\n')) ((Section $o "after"))
+
     # ---- 10) NEM_HOME が無ければ %USERPROFILE%\.nem（§1.1）。履歴の名前は nem.mac の綴り（§1.7）
     [Environment]::SetEnvironmentVariable("NEM_HOME", $null)
     try {
