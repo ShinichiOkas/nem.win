@@ -25,7 +25,7 @@
 
 - **通知**: nem.mac は OS の通知を出さない（`Sources/` に UserNotifications・Dock の跳ねの呼び出しは無く、あるのは `NSSound.beep` だけ。nem.mac の `docs/os-integration.md` の通知は未着手）。nem.win の通知は nem.mac に手本の無い Windows 側の追加。
 - **共有・ドラッグ＆ドロップ**: nem.mac のコードに窓へのドロップ（NSDraggingDestination）・共有（NSSharingServicePicker）の実装は無い（同じ表で未着手）。
-- **メニュー**: nem.mac の `AppDelegate.buildMenu` の項目は、「nem を隠す」（Windows に当たる操作が無い）を除いて nem-next にある。「nem について」「設定…」「終了」は mac の nem メニューの代わりにヘルプとファイルに置いている。nem.mac に無い項目が 4 つある:「コマンドを実行…」「新しいフレーム」「ヘルプの一覧」「キーの説明」。「ファイル > 選択範囲を共有…」は Windows の共有のための項目（mac には無い）。
+- **メニュー**: nem.mac の `AppDelegate.buildMenu` の項目は、「nem を隠す」（Windows に当たる操作が無い）を除いて nem-next にある。「nem について」「設定…」「終了」は mac の nem メニューの代わりにヘルプとファイルに置いている。nem.mac に無かった「コマンドを実行…」「新しいフレーム」「ヘルプの一覧」「キーの説明」は外した（利用者に見える物は nem.mac と同じ、の決まり。コマンドは M-x とキーで使える）。「ファイル > 選択範囲を共有…」は Windows の共有のための項目（mac には無い）。
 
 ## 表
 

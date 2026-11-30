@@ -100,8 +100,7 @@ const std::vector<MenuGroup>& menuGroups() {
         {L"ペースト\tC-y", L"yank"},
         {L"すべてを選択\tC-x h", L"mark-whole-buffer"},
         {nullptr, nullptr},
-        {L"検索\tC-s", L"isearch-forward"},
-        {L"コマンドを実行…\tM-x", L"execute-extended-command"}}},
+        {L"検索\tC-s", L"isearch-forward"}}},
       {L"ウインドウ(&W)",
        {{L"上下に分割\tC-x 2", L"split-window-below"},
         {L"左右に分割\tC-x 3", L"split-window-right"},
@@ -109,13 +108,9 @@ const std::vector<MenuGroup>& menuGroups() {
         {L"この窓を閉じる\tC-x 0", L"delete-window"},
         {L"他の窓を閉じる\tC-x 1", L"delete-other-windows"},
         {nullptr, nullptr},
-        {L"新しいフレーム\tC-x 5 2", L"make-frame"},
         {L"最小化", kMenuMinimize}}},
       {L"ヘルプ(&H)",
-       {{L"ヘルプの一覧\t<f1> ?", L"help-for-help"},
-        {L"キーの説明\t<f1> k", L"describe-key"},
-        {nullptr, nullptr},
-        {L"nem について", kMenuAbout}}},
+       {{L"nem について", kMenuAbout}}},
   };
   return groups;
 }
