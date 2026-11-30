@@ -601,7 +601,6 @@ void registerBasicCommands(Editor& ed) {
                  // 尋ね方は nem.mac と同じ 1 問（features §19）。y で始まる答えで終了する
                  MinibufferRequest r;
                  r.prompt = L"Modified buffers exist (" + names + L"); exit anyway? (yes or no) ";
-                 r.asciiOnly = true;
                  r.done = [e](const std::wstring& answer) {
                    if (!answer.empty() && (answer[0] == L'y' || answer[0] == L'Y')) e->requestExit();
                    else e->clearMessage();

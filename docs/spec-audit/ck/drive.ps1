@@ -1,0 +1,344 @@
+﻿# 仕様の監査（概念・コマンド・キー）のうち、画面（モードライン・問い・エコー）と打鍵の道を窓なしの打鍵で確かめる。
+#   powershell -File docs\spec-audit\ck\drive.ps1 [-Only 名前*] [-Exe next\build\nem-next.exe]
+# 外のコマンドと端末は偽の実行（台本の fake の行。子は 1 つも起こさない）。API の鍵の問いは必ず C-g でやめる。
+param([string[]]$Only = @(), [string]$Exe = "")
+$ErrorActionPreference = "Stop"
+$here = $PSScriptRoot
+$repo = Split-Path (Split-Path (Split-Path $here -Parent) -Parent) -Parent
+if (-not $Exe) { $Exe = Join-Path $repo "next\build\nem-next.exe" }
+$work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ck-drive-" + $PID)
+New-Item -ItemType Directory -Force -Path $work | Out-Null
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+$script:failed = 0
+$script:total = 0
+
+# $expect: @{ "dump の名前" = @("在るべき文字", "!無いべき文字") }。名前 "*" は出力の全体
+function Run-Case([string]$name, [string]$steps, [System.Collections.Specialized.OrderedDictionary]$expect, [string]$dir = "") {
+    if ($Only.Count -gt 0 -and @($Only | Where-Object { $name -like $_ }).Count -eq 0) { return }
+    $script:total++
+    $file = Join-Path $work "$name.txt"
+    [System.IO.File]::WriteAllText($file, $steps.Replace("`r`n", "`n"), $utf8)
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    $extra = @{}
+    if ($dir) { $extra["WorkDir"] = $dir }
+    $out = (& (Join-Path $repo "next\drive-check.ps1") -Script $file -Exe $Exe @extra 6>&1 | Out-String).Replace("`r`n", "`n")
+    $blocks = @{ "*" = $out }
+    foreach ($b in ($out -split "(?m)^##### dump ")) {
+        $nl = $b.IndexOf("`n")
+        if ($nl -gt 0) { $blocks[$b.Substring(0, $nl).Trim()] = ($b.Substring($nl) -split "(?m)^##### ")[0] }
+    }
+    $bad = @()
+    foreach ($k in $expect.Keys) {
+        if (-not $blocks.ContainsKey($k)) { $bad += "dump が無い: $k"; continue }
+        foreach ($e in $expect[$k]) {
+            if ($e.StartsWith("!")) { if ($blocks[$k].Contains($e.Substring(1))) { $bad += "[$k] 在ってはいけない: $($e.Substring(1))" } }
+            elseif (-not $blocks[$k].Contains($e)) { $bad += "[$k] 無い: $e" }
+        }
+    }
+    if ($bad.Count) { $script:failed++; Write-Host "FAIL $name"; $bad | ForEach-Object { Write-Host "  $_" }; Write-Host $out }
+    else { Write-Host "PASS $name" }
+}
+
+try {
+    # concepts §9・§10・§12、commands §9.4、keys §5・§7.2
+    Run-Case "minibuffer" @"
+sleep 1800
+key C-u
+key 5
+key M-x
+dump prefix-mx
+key C-g
+key M-x
+type zzzz
+key RET
+dump nomatch
+type a
+dump cleared
+key C-g
+key M-x
+type kill-
+key TAB
+dump completions
+key C-g
+dump closed
+key C-x
+key (
+dump def
+key C-x
+key )
+key M-x
+key M-p
+key M-p
+key M-p
+key M-p
+dump hist-begin
+key M-n
+key M-n
+key M-n
+key M-n
+key M-n
+dump hist-end
+key C-g
+key C-x
+key C-f
+dump file-prompt
+key C-g
+key <f1>
+key o
+dump option-prompt
+key C-g
+key <f1>
+key k
+dump describe
+key C-x
+dump describe2
+key C-g
+key M-g
+key g
+type abc
+key RET
+dump notnumber
+"@ ([ordered]@{
+        "prefix-mx" = @("mb: 5 M-x ", "ascii-input")
+        "nomatch" = @("mb: M-x zzzz [No match]")
+        "cleared" = @("mb: M-x zzzza", "![No match]")
+        "completions" = @("6 possible completions:", "*Completions*", "(Completion List)")
+        "closed" = @("!*Completions*", "echo: Quit")
+        "def" = @("(Fundamental Def)", "echo: Defining kbd macro...")
+        "hist-begin" = @("[Beginning of history; no preceding item]")
+        "hist-end" = @("[End of history; no default available]")
+        "file-prompt" = @("mb: Find file: ~\", "!ascii-input")
+        "option-prompt" = @("mb: Describe option: ", "ascii-input")
+        "describe" = @("echo: Describe the following key: ", "!ascii-input")
+        "describe2" = @("echo: Describe the following key: C-x-")
+        "notnumber" = @("echo: 数ではありません: abc")
+    })
+
+    # concepts §9.1 伏せ字（確定しない: 資格情報に触れない）・§9.2 *Completions* を出す窓
+    Run-Case "secret-completions" @"
+sleep 1800
+key M-x
+type llm-set-api-key
+key RET
+type anthropic
+key RET
+type secret123
+dump secret
+key C-g
+key M-x
+key M-p
+dump history
+key C-g
+key C-x
+key 3
+key C-x
+key 2
+key M-x
+type kill-
+key TAB
+dump borrow
+key C-g
+dump restored
+"@ ([ordered]@{
+        "secret" = @("•••••••••", "!secret123")
+        "history" = @("mb: M-x llm-set-api-key", "!secret123")
+        "borrow" = @("kill-buffer       kill-compilation`n| kill-line         kill-region")
+        "restored" = @("!*Completions*")
+    })
+
+    # concepts §8 フレーム: 焦点が移る・閉じるボタン
+    [System.IO.File]::WriteAllText((Join-Path $work "close.txt.data"), "", $utf8)
+    Run-Case "frames" @"
+sleep 1800
+key C-x
+key 5
+key 2
+dump two
+key C-x
+key C-f
+focus 1
+sleep 200
+dump focus-quit
+key C-x
+focus 2
+sleep 200
+type 2
+dump focus-prefix
+key C-s
+type 2
+focus 1
+sleep 200
+type zz
+dump focus-isearch
+close 2
+sleep 200
+dump closed-one
+type e
+key C-x
+key C-w
+key C-a
+key C-k
+type $work\close-me.txt
+key RET
+type more
+close 1
+sleep 300
+dump close-last
+key C-g
+"@ ([ordered]@{
+        "two" = @("--- frame 2 *")
+        "focus-quit" = @("--- frame 1 *", "echo: Quit", "!mb: ")
+        "focus-prefix" = @("| 2    <cursor 1>", "!C-x-", "=  U:**  *scratch*")
+        "focus-isearch" = @("| zz2", "!I-search")
+        "closed-one" = @("--- frame 1 *", "!--- frame 2")
+        "close-last" = @("close-me.txt", "(yes or no)", "!ascii-input")
+    })
+
+    # commands §12.2 shell-command の前置引数・§7 読み取り専用は走らせる前に拒む（偽の実行）
+    Run-Case "shell-prefix" @"
+fake 0 ok HELLO\n
+fake 0 ok REPLACED\n
+fake 0 ok NOPE\n
+sleep 1800
+key C-u
+key M-!
+type cmd1
+key RET
+sleep 500
+dump insert
+key C-x
+key h
+key C-u
+key M-|
+type cmd2
+key RET
+sleep 500
+dump replace
+key C-x
+key h
+key C-x
+key C-q
+key C-u
+key M-|
+type cmd3
+key RET
+sleep 500
+dump readonly
+"@ ([ordered]@{
+        "insert" = @("| HELLO", "(Fundamental)")
+        "replace" = @("| REPLACED", "!HELLO")
+        "readonly" = @("Buffer is read-only: *scratch*")
+        "*" = @("command=[cmd2]", "!command=[cmd3]")
+    })
+
+    # concepts §3.1 出力をエコーに出すか分ける 200 字は書記素で数える（国旗は 1 字が UTF-16 で 4）
+    $flag = [char]::ConvertFromUtf32(0x1F1EF) + [char]::ConvertFromUtf32(0x1F1F5)
+    Run-Case "grapheme-limit" @"
+fake 0 ok $($flag * 150)
+fake 0 ok $($flag * 210)
+sleep 1800
+key M-!
+type a
+key RET
+sleep 500
+dump short
+key M-!
+type b
+key RET
+sleep 500
+dump long
+"@ ([ordered]@{
+        "short" = @("echo: $flag", "!*Shell Command Output*")
+        "long" = @("*Shell Command Output*")
+    })
+
+    # keys §6（偽の端末: 子は起こさない。端末へ書くはずのバイト列を見る）
+    Run-Case "terminal-keys" @"
+fake 0 ok unused
+sleep 1800
+type ab
+key RET
+type cd
+key M-<
+key C-k
+key C-k
+key C-k
+key M-x
+type terminal
+key RET
+sleep 500
+dump open
+key a
+key SPC
+key C-a
+key ESC
+type x
+key <up>
+key C-g
+key <f1>
+key C-h
+key TAB
+key RET
+key M-b
+key M-<
+key <
+type 日本
+sleep 100
+key C-x
+key 2
+dump cx
+key C-x
+key 1
+key C-c
+key C-j
+dump copy
+type q
+dump copy-ro
+key C-/
+dump copy-undo
+key C-c
+key C-c
+key C-c
+key C-k
+key C-y
+key M-x
+type yank
+key RET
+key C-1
+dump bad
+key C-x
+key C-q
+dump cxcq
+key C-x
+key k
+key RET
+sleep 300
+dump killed
+"@ ([ordered]@{
+        "open" = @("(Term:char)")
+        "cx" = @("(Term:char)")
+        "copy" = @("(Term:copy)")
+        "copy-ro" = @("Buffer is read-only: *terminal*")
+        "copy-undo" = @("Buffer is read-only: *terminal*")
+        "bad" = @("端末へ送れないキー: C-1", "(Term:char)")
+        "cxcq" = @("端末のバッファは C-c C-j / C-c C-k で切り替える")
+        "killed" = @("!*terminal*")
+        "*" = @("##### pty-write 61`n##### pty-write 20`n##### pty-write 01`n##### pty-write 1B`n##### pty-write 78`n##### pty-write 1B 5B 41`n##### pty-write 07`n##### pty-write 1B 4F 50`n##### pty-write 08`n##### pty-write 09`n##### pty-write 0D`n##### pty-write 1B 62`n##### pty-write 1B 3C`n##### pty-write 3C`n##### pty-write E6 97 A5`n##### pty-write E6 9C AC`n##### pty-write 03`n##### pty-write 61 62 0D 63 64`n##### pty-write 61 62 0D 63 64")
+    })
+
+    # concepts §2.8 起動のディレクトリがシステムの場所・ドライブのルートならホーム
+    foreach ($d in @($env:SystemRoot, "$env:SystemDrive\")) {
+        Run-Case ("startdir-" + ($d -replace '[:\\]', '_')) @"
+sleep 1800
+key M-:
+type nem.call("pwd")===nem.call("cd",{directory:"~"})?"HOME":nem.call("pwd")
+key RET
+sleep 300
+dump pwd
+"@ ([ordered]@{ "pwd" = @("echo: HOME") }) $d
+    }
+} finally {
+    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+}
+Write-Host "--- drive: $($script:total) 本 / 失敗 $($script:failed)"
+exit ([int]($script:failed -gt 0))
