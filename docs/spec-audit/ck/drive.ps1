@@ -342,6 +342,57 @@ dump killed
         "*" = @("##### pty-write 61`n##### pty-write 20`n##### pty-write 01`n##### pty-write 1B`n##### pty-write 78`n##### pty-write 1B 5B 41`n##### pty-write 07`n##### pty-write 1B 4F 50`n##### pty-write 08`n##### pty-write 09`n##### pty-write 0D`n##### pty-write 1B 62`n##### pty-write 1B 3C`n##### pty-write 3C`n##### pty-write E6 97 A5`n##### pty-write E6 9C AC`n##### pty-write 03`n##### pty-write 61 62 0D 63 64`n##### pty-write 61 62 0D 63 64")
     })
 
+    # concepts §9.2・§9.3 ミニバッファの後ろの文言（API の鍵の問いは必ず C-g でやめる）
+    Run-Case "notices" @"
+sleep 1800
+key M-x
+type kill-b
+key TAB
+dump sole
+key C-g
+key M-x
+type yank
+key TAB
+dump notunique
+key C-g
+key M-x
+type kill-
+key RET
+dump incomplete
+key C-g
+key M-x
+type llm-set-api-key
+key RET
+type anthropic
+key RET
+key M-p
+dump nohistory
+key C-g
+"@ ([ordered]@{
+        "sole" = @("mb: M-x kill-buffer [Sole completion]"); "notunique" = @("mb: M-x yank [Complete, but not unique]")
+        "incomplete" = @("mb: M-x kill- [Incomplete]", "possible completions:"); "nohistory" = @("[No history]")
+    })
+
+    # concepts §4.4・§4.3 対話の query-replace は有効な領域の中だけ。始めると領域は無効になる
+    Run-Case "query-replace-region" @"
+sleep 1800
+type z z z z
+key M-<
+key C-SPC
+key C-f
+key C-f
+key C-f
+key M-%
+type z
+key RET
+type y
+key RET
+dump asking
+key !
+sleep 200
+dump done
+"@ ([ordered]@{ "asking" = @("!<region"); "done" = @("| y y z z", "Replaced 2 occurrences") })
+
     # concepts §10 ビープ: 対話の誤りと C-g は鳴る。ESC ESC ESC・普通の打鍵は鳴らない
     Run-Case "beep" @"
 sleep 1800
