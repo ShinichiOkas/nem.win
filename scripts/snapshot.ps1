@@ -1,9 +1,16 @@
-﻿# nem.exe を起こし、Alt+x -> find-file -> RET を送って窓を PNG に撮る（out/snapshot.png）。
-# 人の目視に回さない: 撮った画像をエージェントが Read して「未実装: find-file」を確かめる。
-#   使い方: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\snapshot.ps1 [-Exe <nem.exe のパス>] [-Out <png>]
+﻿# nem.exe を起こし、キー列を窓へ送って PNG に撮る（out/snapshot.png）。
+# 人の目視に回さない: 撮った画像をエージェントが Read して確かめる。
+#   使い方: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\snapshot.ps1 [-Exe <nem.exe>] [-Out <png>]
+#             [-File <開くファイル>] [-Keys 'C-x 2','C-e' | -Command <M-x で呼ぶ名前>]
+#   -Keys は空白区切りのキー（C- M- S- の前置き、SPC RET TAB ESC DEL <f1> <f3> <f4>、1 文字）。
+#   'text:abc' の要素は文字としてそのまま打つ（空白も文字になる）。
+#   実入力（SendKeys・keybd_event）は前面の別の窓へ漏れるので使わない。PostMessage で nem の窓へだけ送り、
+#   修飾キーは入力状態を nem のスレッドにつないで SetKeyboardState で立てる。
 param(
     [string]$Exe = "",
     [string]$Out = "",
+    [string]$File = "",
+    [string[]]$Keys = @(),
     [string]$Command = "find-file",
     [int]$SettleMs = 1500
 )
@@ -12,14 +19,14 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 if ([string]::IsNullOrEmpty($Out)) { $Out = Join-Path $root "out\snapshot.png" }
 
-# exe の探し方: 引数 > build/Release > build > 置き先（AGENT_INSTALL_DIR > ~/.local/bin）
+# exe の探し方: 引数 > 置き先（AGENT_INSTALL_DIR > ~/.local/bin）> build
+#   置き先を先にする: build の exe を起こすと、ファイルの関連付け（HKCU）が build を指す。
 if ([string]::IsNullOrEmpty($Exe)) {
-    $cands = @(
-        (Join-Path $root "build\Release\nem.exe"),
-        (Join-Path $root "build\nem.exe")
-    )
+    $cands = @()
     if ($env:AGENT_INSTALL_DIR) { $cands += (Join-Path $env:AGENT_INSTALL_DIR "nem.exe") }
     $cands += (Join-Path $env:USERPROFILE ".local\bin\nem.exe")
+    $cands += (Join-Path $root "build\Release\nem.exe")
+    $cands += (Join-Path $root "build\nem.exe")
     foreach ($c in $cands) { if (Test-Path -LiteralPath $c) { $Exe = $c; break } }
 }
 if ([string]::IsNullOrEmpty($Exe) -or -not (Test-Path -LiteralPath $Exe)) {
@@ -27,88 +34,146 @@ if ([string]::IsNullOrEmpty($Exe) -or -not (Test-Path -LiteralPath $Exe)) {
     exit 1
 }
 
-Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -Namespace NemSnap -Name Native -MemberDefinition @"
-[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdcBlt, uint nFlags);
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
-[DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
-[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
 [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+[DllImport("user32.dll")] public static extern bool GetKeyboardState(byte[] state);
+[DllImport("user32.dll")] public static extern bool SetKeyboardState(byte[] state);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern short VkKeyScanW(char ch);
+[DllImport("user32.dll")] public static extern uint MapVirtualKeyW(uint code, uint mapType);
+[DllImport("user32.dll")] public static extern bool PeekMessage(out MSG msg, IntPtr hWnd, uint min, uint max, uint remove);
 [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
 public struct RECT { public int Left, Top, Right, Bottom; }
+public struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam; public IntPtr lParam; public uint time; public int x; public int y; }
 "@
 
+function Send-Text([string]$text) {
+    foreach ($ch in $text.ToCharArray()) {
+        [NemSnap.Native]::PostMessage($script:hwnd, [uint32]0x102, [IntPtr][int]$ch, [IntPtr]1) | Out-Null
+        Start-Sleep -Milliseconds 20
+    }
+}
+
+function Send-Key([string]$token) {
+    $ctrl = $false; $meta = $false; $shift = $false
+    $name = $token
+    while ($name.Length -gt 2 -and $name.Substring(1, 1) -eq '-') {
+        switch -CaseSensitive ($name.Substring(0, 1)) {
+            'C' { $ctrl = $true }
+            'M' { $meta = $true }
+            'S' { $shift = $true }
+            default { throw "unknown modifier in '$token'" }
+        }
+        $name = $name.Substring(2)
+    }
+    $named = @{ 'SPC' = 0x20; 'RET' = 0x0D; 'TAB' = 0x09; 'ESC' = 0x1B; 'DEL' = 0x08; '<f1>' = 0x70; '<f3>' = 0x72; '<f4>' = 0x73 }
+    if ($named.ContainsKey($name)) {
+        $vk = $named[$name]
+    } elseif ($name.Length -eq 1) {
+        $r = [NemSnap.Native]::VkKeyScanW([char]$name)
+        if ($r -eq -1) { throw "no key for '$name'" }
+        $vk = $r -band 0xFF
+        if (($r -shr 8) -band 1) { $shift = $true }
+    } else { throw "unknown key '$token'" }
+
+    $scan = [NemSnap.Native]::MapVirtualKeyW([uint32]$vk, 0)
+    $down = [long]1 -bor ([long]$scan -shl 16)
+    $downMsg = 0x100; $upMsg = 0x101
+    if ($meta) { $down = $down -bor 0x20000000; $downMsg = 0x104; $upMsg = 0x105 }
+    $up = $down -bor 0xC0000000L
+
+    $state = New-Object byte[] 256
+    [NemSnap.Native]::GetKeyboardState($state) | Out-Null
+    foreach ($m in 0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5) { $state[$m] = 0 }
+    if ($shift) { $state[0x10] = 0x80; $state[0xA0] = 0x80 }
+    if ($ctrl) { $state[0x11] = 0x80; $state[0xA2] = 0x80 }
+    if ($meta) { $state[0x12] = 0x80; $state[0xA4] = 0x80 }
+    [NemSnap.Native]::SetKeyboardState($state) | Out-Null
+    [NemSnap.Native]::PostMessage($script:hwnd, [uint32]$downMsg, [IntPtr]$vk, [IntPtr]$down) | Out-Null
+    Start-Sleep -Milliseconds 120   # nem が読み終えるまで修飾キーを立てたままにする
+    [NemSnap.Native]::PostMessage($script:hwnd, [uint32]$upMsg, [IntPtr]$vk, [IntPtr]$up) | Out-Null
+    foreach ($m in 0x10, 0x11, 0x12, 0xA0, 0xA2, 0xA4) { $state[$m] = 0 }
+    Start-Sleep -Milliseconds 30
+    [NemSnap.Native]::SetKeyboardState($state) | Out-Null
+    Start-Sleep -Milliseconds 60
+}
+
 Write-Host "[snapshot] start $Exe"
-$p = Start-Process -FilePath $Exe -PassThru
+$startArgs = @{ FilePath = $Exe; PassThru = $true }
+if (-not [string]::IsNullOrEmpty($File)) { $startArgs.ArgumentList = "`"$File`"" }
+$p = Start-Process @startArgs
+$attached = $false
 try {
     # 窓が出るまで待つ（最大 10 秒）
-    $hwnd = [IntPtr]::Zero
+    $script:hwnd = [IntPtr]::Zero
     for ($i = 0; $i -lt 100; $i++) {
         Start-Sleep -Milliseconds 100
         $p.Refresh()
-        if ($p.MainWindowHandle -ne [IntPtr]::Zero) { $hwnd = $p.MainWindowHandle; break }
+        if ($p.MainWindowHandle -ne [IntPtr]::Zero) { $script:hwnd = $p.MainWindowHandle; break }
     }
-    if ($hwnd -eq [IntPtr]::Zero) { Write-Host "[snapshot] FAIL: window did not appear"; exit 1 }
+    if ($script:hwnd -eq [IntPtr]::Zero) { Write-Host "[snapshot] FAIL: window did not appear"; exit 1 }
 
-    [NemSnap.Native]::ShowWindow($hwnd, 9) | Out-Null   # SW_RESTORE
-    [NemSnap.Native]::SetForegroundWindow($hwnd) | Out-Null
-    Start-Sleep -Milliseconds 500
+    [NemSnap.Native]::ShowWindow($script:hwnd, 9) | Out-Null   # SW_RESTORE
+    Start-Sleep -Milliseconds 800
 
-    # Alt+x -> コマンド名 -> RET。SendKeys はフォーカスが取れないと届かないので、窓へ直接メッセージを送る
-    #   Alt+x: WM_SYSKEYDOWN(0x104) vk=X(0x58)、lParam = 繰り返し 1 | スキャンコード 0x2D<<16 | 文脈コード(Alt) 0x20000000
-    #   文字: WM_CHAR(0x102)、RET は 13
-    # PostMessage の Alt は GetKeyState に反映されず Meta として届かないので、Alt+x だけ実入力（keybd_event）で送る。
-    # 実入力は前面の窓へ届くため、入力スレッドをつないで確実に前面へ出す。
-    $fg = [NemSnap.Native]::GetForegroundWindow()
-    $fgPid = [uint32]0
-    $fgTid = [NemSnap.Native]::GetWindowThreadProcessId($fg, [ref]$fgPid)
+    # このスレッドにメッセージキューを作ってから、入力状態を nem のスレッドにつなぐ
+    $msg = New-Object NemSnap.Native+MSG
+    [NemSnap.Native]::PeekMessage([ref]$msg, [IntPtr]::Zero, 0, 0, 0) | Out-Null
+    $targetPid = [uint32]0
+    $targetTid = [NemSnap.Native]::GetWindowThreadProcessId($script:hwnd, [ref]$targetPid)
     $me = [NemSnap.Native]::GetCurrentThreadId()
-    [NemSnap.Native]::AttachThreadInput($me, $fgTid, $true) | Out-Null
-    [NemSnap.Native]::SetForegroundWindow($hwnd) | Out-Null
-    [NemSnap.Native]::AttachThreadInput($me, $fgTid, $false) | Out-Null
-    Start-Sleep -Milliseconds 300
-    $nowFg = [NemSnap.Native]::GetForegroundWindow()
-    Write-Host ("[snapshot] foreground is nem: {0} (fg=0x{1:X} nem=0x{2:X})" -f ($nowFg -eq $hwnd), [int64]$nowFg, [int64]$hwnd)
-    # 実入力（keybd_event）は前面の別の窓へ漏れるので使わない。ESC x は M-x と同じ（ESC は Meta の前置き）。窓へ直接送るのでフォーカスは要らない。
-    [NemSnap.Native]::PostMessage($hwnd, [uint32]0x100, [IntPtr]0x1B, [IntPtr]0x00010001) | Out-Null   # WM_KEYDOWN ESC
-    [NemSnap.Native]::PostMessage($hwnd, [uint32]0x101, [IntPtr]0x1B, [IntPtr]0xC0010001) | Out-Null   # WM_KEYUP ESC
-    Start-Sleep -Milliseconds 100
-    [NemSnap.Native]::PostMessage($hwnd, [uint32]0x100, [IntPtr]0x58, [IntPtr]0x002D0001) | Out-Null   # WM_KEYDOWN x
-    [NemSnap.Native]::PostMessage($hwnd, [uint32]0x101, [IntPtr]0x58, [IntPtr]0xC02D0001) | Out-Null   # WM_KEYUP x
-    Start-Sleep -Milliseconds 300
-    foreach ($ch in $Command.ToCharArray()) {
-        [NemSnap.Native]::PostMessage($hwnd, [uint32]0x102, [IntPtr][int]$ch, [IntPtr]1) | Out-Null
-        Start-Sleep -Milliseconds 20
+    $attached = [NemSnap.Native]::AttachThreadInput($me, $targetTid, $true)
+    if (-not $attached) { Write-Host "[snapshot] FAIL: AttachThreadInput"; exit 1 }
+
+    if ($Keys.Count -eq 0) {
+        # M-x は ESC x で打つ（ESC は Meta の前置き）
+        Send-Key 'ESC'; Send-Key 'x'
+        Start-Sleep -Milliseconds 200
+        Send-Text $Command
+        Start-Sleep -Milliseconds 100
+        Send-Key 'RET'
+    } else {
+        foreach ($item in $Keys) {
+            if ($item.StartsWith('text:')) { Send-Text $item.Substring(5); continue }
+            foreach ($tok in ($item -split ' ' | Where-Object { $_ })) {
+                if ($p.HasExited) { break }
+                Send-Key $tok
+            }
+        }
     }
-    Start-Sleep -Milliseconds 200
-    [NemSnap.Native]::PostMessage($hwnd, [uint32]0x102, [IntPtr]13, [IntPtr]1) | Out-Null
+    [NemSnap.Native]::AttachThreadInput($me, $targetTid, $false) | Out-Null
+    $attached = $false
     Start-Sleep -Milliseconds $SettleMs
+
+    $p.Refresh()
+    if ($p.HasExited) {
+        Write-Host "[snapshot] EXITED: nem はキー列の後に終了した（exit=$($p.ExitCode)）。撮影なし"
+        exit 0
+    }
 
     # 窓を撮る（PrintWindow。PW_RENDERFULLCONTENT=2 で Direct2D の面も写す）
     $rc = New-Object NemSnap.Native+RECT
-    [NemSnap.Native]::GetWindowRect($hwnd, [ref]$rc) | Out-Null
+    [NemSnap.Native]::GetWindowRect($script:hwnd, [ref]$rc) | Out-Null
     $w = $rc.Right - $rc.Left; $h = $rc.Bottom - $rc.Top
     if ($w -le 0 -or $h -le 0) { Write-Host "[snapshot] FAIL: window rect empty"; exit 1 }
     $bmp = New-Object System.Drawing.Bitmap $w, $h
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $hdc = $g.GetHdc()
-    $ok = [NemSnap.Native]::PrintWindow($hwnd, $hdc, 2)
+    $ok = [NemSnap.Native]::PrintWindow($script:hwnd, $hdc, 2)
     $g.ReleaseHdc($hdc)
-    if (-not $ok) {
-        # PrintWindow が効かなければ画面から写す
-        $g.CopyFromScreen($rc.Left, $rc.Top, 0, 0, (New-Object System.Drawing.Size $w, $h))
-    }
     $g.Dispose()
+    if (-not $ok) { $bmp.Dispose(); Write-Host "[snapshot] FAIL: PrintWindow"; exit 1 }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Out) | Out-Null
     $bmp.Save($Out, [System.Drawing.Imaging.ImageFormat]::Png)
     $bmp.Dispose()
-    Write-Host "[snapshot] OK: $Out ($w x $h). -Command $Command を送って撮影した。画像を Read してミニバッファの表示を確かめる"
+    Write-Host "[snapshot] OK: $Out ($w x $h)。画像を Read して確かめる"
 } finally {
+    if ($attached) { [NemSnap.Native]::AttachThreadInput($me, $targetTid, $false) | Out-Null }
     # 起こした nem.exe は必ず終わらせる
     if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
 }
