@@ -39,7 +39,13 @@ function Get-CommandOf([string]$text) {
     return $null
 }
 $script:total = 0; $script:done = 0
+# 旧い一覧の文が今の仕様と合わなくなった項目は、ここで置き換える
+$textOverride = @{
+    'N08'  = '表（`\|` と区切りの行を table の色。列の位置をそろえる。display.md §6）'
+    'T068' = '改行の指定は `C-x RET f` の `-dos`・`-unix`。`C-x RET r` は文字コードを指定して読み直す'
+}
 function Add-Row($rows, [string]$id, [string]$text, [string]$cmd) {
+    if ($textOverride.ContainsKey($id)) { $text = $textOverride[$id] }
     $script:total++
     $impl = ''
     if ($cmd) { if ($null -ne $have -and $have[$cmd]) { $impl = '実装あり' } else { $impl = '未実装' } }
