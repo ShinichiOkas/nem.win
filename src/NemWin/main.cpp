@@ -726,6 +726,7 @@ PreviewWindow* CreatePreviewWindow(App& app, nem::Buffer& b, HINSTANCE hInstance
         wc.hInstance = hInstance;
         wc.lpszClassName = kPreviewClassName;
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+        wc.hIcon = LoadIconW(hInstance, MAKEINTRESOURCEW(1)); // nem.rc のアプリのアイコン
         wc.hbrBackground = reinterpret_cast<HBRUSH>(GetStockObject(WHITE_BRUSH));
         if (!RegisterClassW(&wc)) return nullptr;
         registered = true;
@@ -1109,6 +1110,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     wc.hInstance = hInstance;
     wc.lpszClassName = nem::launch::mainWindowClassName(); // NEM_HOME を分けた起動は別の名前（利用者の nem へ渡さない）
     wc.hCursor = LoadCursor(nullptr, IDC_IBEAM);
+    wc.hIcon = LoadIconW(hInstance, MAKEINTRESOURCEW(1)); // nem.rc のアプリのアイコン（タイトルバー・タスクバー・Alt+Tab）
     wc.hbrBackground = nullptr;
     if (!RegisterClassW(&wc)) return 1;
 

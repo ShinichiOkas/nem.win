@@ -1,6 +1,6 @@
 # nem.win — Windows 専用・ネイティブの Emacs 系エディタ（W-1: C++20 / Win32 / DirectWrite+Direct2D / MSVC）
 cmake_minimum_required(VERSION 3.21)
-project(nem LANGUAGES CXX)
+project(nem LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,7 +12,8 @@ endif()
 
 # 共通のコンパイル設定（UNICODE・UTF-8 のソース・警告レベル）
 add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-add_compile_options(/utf-8 /W4 /EHsc /permissive- /Zi)
+# C++ だけに渡す（nem.rc の rc.exe はこれらの指定を受け付けない）
+add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/utf-8;/W4;/EHsc;/permissive-;/Zi>")
 # 落ちた位置を関数名に引けるように PDB と MAP を出す（Release でも最適化は保つ: /OPT:REF /OPT:ICF）
 add_link_options(/DEBUG /MAP /OPT:REF /OPT:ICF)
 
@@ -262,4 +263,19 @@ target_link_libraries(nem-selftest PRIVATE NemCore NemAssist d2d1 dwrite dwmapi 
 if(NEM_HAVE_WEBVIEW2)
   target_link_libraries(nem-selftest PRIVATE NemScript)
   target_compile_definitions(nem-selftest PRIVATE NEM_HAVE_WEBVIEW2=1)
+endif()
+
+# ---- nem.exe のアイコン: nem.mac と同じ絵（external/nem.mac/Resources/AppIcon.png）から .ico をビルドの場所に作る（W-9: 複製をリポジトリに置かない） ----
+#   nem-mcp.exe・nem-agent.exe は nem.mac と同じく素のコマンドで、アイコンを付けない。
+if(NEM_HAVE_WEBVIEW2)
+  set(NEM_ICON_SOURCE "${CMAKE_SOURCE_DIR}/external/nem.mac/Resources/AppIcon.png")
+  set(NEM_ICON_SCRIPT "${CMAKE_SOURCE_DIR}/scripts/make-ico.ps1")
+  set(NEM_ICON "${CMAKE_BINARY_DIR}/icon/nem.ico")
+  add_custom_command(OUTPUT "${NEM_ICON}"
+    COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File "${NEM_ICON_SCRIPT}" -Source "${NEM_ICON_SOURCE}" -Output "${NEM_ICON}"
+    DEPENDS "${NEM_ICON_SOURCE}" "${NEM_ICON_SCRIPT}"
+    VERBATIM)
+  target_sources(nem PRIVATE src/NemWin/nem.rc "${NEM_ICON}")
+  set_source_files_properties(src/NemWin/nem.rc PROPERTIES OBJECT_DEPENDS "${NEM_ICON}")
+  target_include_directories(nem PRIVATE "${CMAKE_BINARY_DIR}/icon")
 endif()

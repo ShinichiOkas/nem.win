@@ -1,0 +1,3 @@
+// nem.exe icon (same picture as nem.mac). nem.ico is generated into the build dir by scripts/make-ico.ps1.
+// ID 1 must stay the first icon group: FileAssoc and JumpList point at "nem.exe,0".
+1 ICON "nem.ico"
