@@ -492,8 +492,6 @@ void Renderer::drawCells(const view::WindowView& w, const D2D1_RECT_F& r, const 
         if (f->dim) fg.a *= 0.6f;
         if (f->bold) layout->SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, all);
         if (f->italic) layout->SetFontStyle(DWRITE_FONT_STYLE_ITALIC, all);
-        if (f->underline) layout->SetUnderline(TRUE, all);
-        if (f->strike) layout->SetStrikethrough(TRUE, all);
       }
       if (cursorCell(first) && w.cursor.style == view::Cursor::Style::Box) fg = {1, 1, 1, 1};
       // 字形の幅がマスと違う字（全角・代わりのフォント）はマスの中央に置く（nem.mac の drawGrid）
@@ -504,6 +502,17 @@ void Renderer::drawCells(const view::WindowView& w, const D2D1_RECT_F& r, const 
           dx = std::max(0.0f, (colX(first + 1) - colX(first) - tm.widthIncludingTrailingWhitespace) / 2);
       }
       dc_->DrawTextLayout({colX(first) + dx, y}, layout.Get(), brush(fg), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+    }
+    // 下線と打ち消し線は桁の範囲に引く（字の無い空白にも。字の並びに付けると、空白だけの下線が消える）
+    for (const auto& span : line.faces) {
+      if (span.face >= faces_.size()) continue;
+      const view::FaceStyle& f = faces_[span.face];
+      if (!f.underline && !f.strike) continue;
+      Rgba color = f.inverse ? resolve(f.bg, false, background()) : resolve(f.fg, f.bold, foreground());
+      if (f.dim) color.a *= 0.6f;
+      const float from = colX(span.start), to = colX(std::min(span.end, n));
+      if (f.underline) fill({from, y + lh - 2, to, y + lh - 1}, color);
+      if (f.strike) fill({from, std::floor(y + lh / 2), to, std::floor(y + lh / 2) + 1}, color);
     }
     if (hasCursor && w.cursor.style == view::Cursor::Style::Hollow)
       dc_->DrawRectangle(D2D1::RectF(cr.left + 0.5f, cr.top + 0.5f, cr.right - 0.5f, cr.bottom - 0.5f),

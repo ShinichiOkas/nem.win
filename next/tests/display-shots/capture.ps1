@@ -77,7 +77,7 @@ $pty = "PS C:\work> demo`r`n" +
     "$e[44;97m 青地に白 $e[0m $e[33m日本語の全角 ABC ｱｲｳ ①②③$e[0m`r`n" +
     "┌────┬────┐`r`n│漢字│abcd│`r`n└────┴────┘`r`n" +
     "1234567890123456789012345678901234567890`r`n" +
-    "$e[10;20H$e[35m<row10 col20>$e[0m$e[12;1HPS C:\work> "
+    "$e[10;20H$e[35m<row10 col20>$e[0m$e[11;1H$e[4m      $e[0m|spaces-underline  $e[9m      $e[0m|spaces-strike$e[12;1HPS C:\work> "
 
 foreach ($c in @($cases | Where-Object { $n = $_.name; @($Only -split "," | Where-Object { $n -like $_ }).Count -gt 0 })) {
     if ($c.terminal -and -not $hasFakePty) { Write-Host "[shot] $($c.name): この exe は偽の端末の指定を持たないので撮らない"; continue }

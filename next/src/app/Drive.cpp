@@ -230,6 +230,12 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
       flush();
       std::lock_guard<std::mutex> g(fakes.m);
       fakes.queue.push_back(std::move(r));
+    } else if (line.rfind(L"commit ", 0) == 0) {  // "commit <文字列>"（IME の確定と同じ: 1 回の TextEvent）
+      input::TextEvent e;
+      e.seq = ++seq;
+      e.frame = current;
+      e.text = line.substr(7);
+      core.inbox().push(e);
     } else if (line.rfind(L"type ", 0) == 0) {
       for (std::size_t i = 5; i < line.size(); ++i) {
         input::TextEvent e;
@@ -251,7 +257,9 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
               if (windowIndex >= 0 ? static_cast<int>(i) == windowIndex : (f.windows[i].selected || f.windows[i].modeLineSelected))
                 e.window = f.windows[i].id;
         const std::wstring k = kind;
-        e.kind = k == L"drag" ? input::MouseEvent::Kind::Drag
+        if (k == L"wheelup" || k == L"wheeldown") e.wheelDelta = k == L"wheelup" ? 120 : -120;
+        e.kind = e.wheelDelta != 0 ? input::MouseEvent::Kind::Wheel
+                 : k == L"drag" ? input::MouseEvent::Kind::Drag
                  : k == L"double" ? input::MouseEvent::Kind::DoubleClick
                  : k == L"up" ? input::MouseEvent::Kind::Up
                               : input::MouseEvent::Kind::Down;

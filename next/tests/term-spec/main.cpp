@@ -399,6 +399,7 @@ void keys() {
   bytes("send-string", nem::terminalStringBytes(L"ls\r"), "ls\r");
   check("login-shell-nologo", nem::loginShellCommandLine(L"C:\\Program Files\\PowerShell\\7\\pwsh.exe") ==
                                   L"\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoLogo");
+  check("command-line-passed-as-is", nem::shellCommandLine(L"C:\\ps\\pwsh.exe", L"claude --resume") == L"C:\\ps\\pwsh.exe -NoLogo -Command \"claude --resume\"");
   check("login-shell-cmd", nem::loginShellCommandLine(L"C:\\Windows\\system32\\cmd.exe") == L"C:\\Windows\\system32\\cmd.exe");
 }
 
