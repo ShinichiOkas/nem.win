@@ -309,8 +309,20 @@ std::wstring DiredEngine::bufferNameFor(const std::wstring& directory) const {
     return name;
 }
 
+void DiredEngine::syncFromBuffer(DiredState& st) {
+    // 正はバッファのポイント。いまのバッファが st のときだけ、ポイントの行を取り込む（C-n・goto-line などで動いた分）。
+    if (!host_.currentLine || currentBufferName() != st.bufferName) return;
+    long long line = host_.currentLine();
+    if (line >= 1) st.pointLine = line;
+}
+
+void DiredEngine::gotoPointLine(DiredState& st) {
+    if (host_.moveBufferWindowToLine) host_.moveBufferWindowToLine(st.bufferName, st.pointLine);
+}
+
 void DiredEngine::render(DiredState& st) {
     if (host_.setBufferText) host_.setBufferText(st.bufferName, st.text(), L"dired-mode");
+    gotoPointLine(st);
 }
 
 void DiredEngine::refresh(DiredState& st, bool keepFlags) {
@@ -372,6 +384,7 @@ Value DiredEngine::diredList() {
 Value DiredEngine::flagFileDeletion(long long count) {
     DiredState* st = current();
     if (!st) throw NemError(L"Dired のバッファで使います");
+    syncFromBuffer(*st);
     for (long long i = 0; i < count; ++i) {
         if (DiredEntry* e = st->entryAtPoint()) { if (e->name != L"..") e->flagged = true; }
         if (st->pointLine < st->entryCount() + 1) ++st->pointLine;
@@ -383,6 +396,7 @@ Value DiredEngine::flagFileDeletion(long long count) {
 Value DiredEngine::unmark(long long count) {
     DiredState* st = current();
     if (!st) throw NemError(L"Dired のバッファで使います");
+    syncFromBuffer(*st);
     for (long long i = 0; i < count; ++i) {
         if (DiredEntry* e = st->entryAtPoint()) e->flagged = false;
         if (st->pointLine < st->entryCount() + 1) ++st->pointLine;
@@ -394,6 +408,7 @@ Value DiredEngine::unmark(long long count) {
 Value DiredEngine::doFlaggedDelete(bool confirm) {
     DiredState* st = current();
     if (!st) throw NemError(L"Dired のバッファで使います");
+    syncFromBuffer(*st);
     std::vector<std::wstring> names;
     for (const auto& e : st->entries) if (e.flagged) names.push_back(e.name);
     if (names.empty()) { if (host_.echo) host_.echo(L"(No deletions requested)"); return Value::integer(0); }
@@ -423,6 +438,7 @@ Value DiredEngine::doFlaggedDelete(bool confirm) {
 Value DiredEngine::doCopy(const std::wstring& to) {
     DiredState* st = current();
     if (!st) throw NemError(L"Dired のバッファで使います");
+    syncFromBuffer(*st);
     const DiredEntry* e = st->entryAtPoint();
     if (!e || e->name == L"..") throw NemError(L"写すファイルの行で使います");
     std::wstring from = joinPath(st->directory, e->name);
@@ -438,6 +454,7 @@ Value DiredEngine::doCopy(const std::wstring& to) {
 Value DiredEngine::findFile() {
     DiredState* st = current();
     if (!st) throw NemError(L"Dired のバッファで使います");
+    syncFromBuffer(*st);
     const DiredEntry* e = st->entryAtPoint();
     if (!e) throw NemError(L"項目の行で使います");
     if (e->name == L"..") return upDirectory();
@@ -455,12 +472,14 @@ Value DiredEngine::upDirectory() {
     std::wstring was = lastName(st->directory);
     DiredState& up = open(*parent);
     for (size_t i = 0; i < up.entries.size(); ++i) if (_wcsicmp(up.entries[i].name.c_str(), was.c_str()) == 0) { up.pointLine = static_cast<long long>(i + 2); break; }
+    gotoPointLine(up);
     return Value::string(up.bufferName);
 }
 
 Value DiredEngine::sortToggle() {
     DiredState* st = current();
     if (!st) throw NemError(L"Dired のバッファで使います");
+    syncFromBuffer(*st);
     st->byDate = !st->byDate;
     refresh(*st, true);
     if (host_.echo) host_.echo(st->byDate ? L"Dired by date" : L"Dired by name");
@@ -470,16 +489,19 @@ Value DiredEngine::sortToggle() {
 Value DiredEngine::nextLine(long long count) {
     DiredState* st = current();
     if (!st) throw NemError(L"Dired のバッファで使います");
+    syncFromBuffer(*st);
     long long target = st->pointLine + count;
     if (target < 2) target = 2;
     if (target > st->entryCount() + 1) target = st->entryCount() + 1;
     st->pointLine = target;
+    gotoPointLine(*st);
     return Value::integer(st->pointLine);
 }
 
 Value DiredEngine::revert() {
     DiredState* st = current();
     if (!st) throw NemError(L"Dired のバッファで使います");
+    syncFromBuffer(*st);
     refresh(*st, true);
     return Value::null();
 }
