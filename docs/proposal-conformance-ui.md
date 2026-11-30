@@ -23,7 +23,7 @@
  "minibuffer": null}
 ```
 - `lines` は窓の見える行だけ（上から）。`text` はタブを空白に開き、折り返しの後の 1 画面行。`faces` の `start`・`end` は**桁**（全角は 2 桁・幅の表は中核の 1 つ）。行の右の空きは `text` に含めない。
-- 顔には色付けのほかに、画面だけの顔も名前で入れる: `region`（transient-mark の領域）・`isearch`（検索の一致）・`mode-line`・`mode-line-inactive`・`minibuffer-prompt`・`completions`。名前の一覧は registry の faces に載せる。
+- 顔には色付けのほかに、画面だけの顔も名前で入れる: `region`（transient-mark の領域）・`isearch`（検索の一致）・`mode-line`・`mode-line-inactive`・`minibuffer-prompt`・`completions`。名前の一覧は registry の faces に載せる（これらは今の組み込みの顔の一覧〈js-api §3.6〉に無い新しい名前。nem.mac の描画の作りは読んでいないので、名前は nem.mac の側で実際の描き方に合わせて決めてよい。上の `modeLine` の文字は形の例で、実際の文字ではない）。
 - `minibuffer` は使っていなければ `null`、使っていれば `{"prompt": "Switch to buffer: ", "text": "fo", "cursor": 2, "completions": ["foo", "foo2"]}`（補完の窓が出ていなければ `completions` は `[]`）。
 - 端末のバッファの窓は `terminal-screen`（terminal §9）と同じ文字を `lines` に入れる。
 

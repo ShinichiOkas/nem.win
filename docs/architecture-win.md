@@ -2,7 +2,7 @@
 
 **合格の中心の条件（利用者 2026-11-30）: nem.mac の JS（同梱の `Resources/modes/*.js` と利用者の init.js などの拡張）を 1 バイトも変えずに読み、API の名前・引数・戻り値・例外・呼ばれる時機と順序と、その結果の見た目まで同じに動くこと。** 構造はこの条件から逆に決める（下の「JS の同一性」）。
 
-**構造の成立（2026-11-30 の通読の後）:** 構造そのものが成り立たないと確定した点は無い。**成り立たない恐れが 1 つある（B8）**: WebView2 の JS の大域は頁の `window` で、消せない名前（`window`・`document`・`location`・`top`）と、代入で値の型を変える名前（`name`・`status` など）を持つ。利用者の JS がトップレベルの `var`・`function` でこれらの名前を使うと、JavaScriptCore と違う動きになる（`var location = …` は頁を移って realm ごと失う。`var name = 1` は文字列 `"1"` になる。`function top() {}` は誤り）。同梱の 5 本は即時関数の中だけで名前を作るので当たらない（c-family.js:5・138-141、markdown.js:9・383-384）が、js-api §6・§8.4 は「トップレベルで `var`・`function` だけを使う」書き方を読み直しに強い形として挙げている。B8 で当たる名前を機械で数え、消せない名前が残れば止めて報告する（W-2 を変えるか、使えない名前を仕様に足すかは利用者にしか決められない）。
+**構造の成立（2026-11-30 の通読の後）:** 構造そのものが成り立たないと確定した点は無い。**成り立たない恐れが 1 つある（B8）**: WebView2 の JS の大域は頁の `window` で、消せない名前（`window`・`document`・`location`・`top`）と、代入で値の型を変える名前（`name`・`status` など）を持つ。利用者の JS がトップレベルの `var`・`function` でこれらの名前を使うと、JavaScriptCore と違う動きになる（`var location = …` は頁を移って realm ごと失う。`var name = 1` は文字列 `"1"` になる。`function top() {}` は誤り）。同梱の 5 本は即時関数の中だけで名前を作るので当たらない（c-family.js:5・138-141、markdown.js:9・383-384）が、js-api §6（:634）は「トップレベルで `var`・`function` だけを使う」書き方を読み直しに強い形として挙げ、§3.8 の例（:515-521）もトップレベルの `var`・`function` で書いている。ここに書いた振る舞いは Web の仕様からの見立てで、まだ測っていない。B8 で当たる名前を機械で数え、違う動きになる名前が残れば、止めて名前の一覧と関わる節（js-api §1.1・§1.2・§6）を挙げて利用者に報告する。
 
 **結論**
 0. **JS が触れる口（35 個の関数・`platform`・§1.3 の入口・console）はすべて中核が一か所（JsPort）で受け、意味は中核のスレッドで決める。** V8 と JavaScriptCore の違いで差が出うる所は下に事実として挙げた。確かめは「同じ JS・同じ入力 → 戻り値・バッファ・色付けの区間・画面の格子・プレビューの HTML」を機械で比べる。期待値は nem.mac で作るので、nem.mac 側に読み出しの口と台本の段が要る（`docs/proposal-conformance-ui.md`）。
@@ -85,7 +85,7 @@ UI スレッド（薄い。中核のロジックを持たない）
 | # | 確かめること | 合格 |
 |---|---|---|
 | B1 | hostObjects.sync の呼び出しが UI の普段の輪で届き、UI がその中で中核を OS の待ち（COM の modal の輪でない WaitForSingleObject）で待てる。**UI がホスト呼び出しの中で待っている間に** ① 打鍵（試作が自分の窓へ PostMessage）② 中核のタイマーの期限 ③ 非同期の源（MessageChannel・Promise の続き）から来る別の nem.* が届く | 1 万回の往復で固まらない。① は失われず順も崩れず、走っている JS の入口が終わった後に中核の列で処理される ② は入口の途中で JS を走らせず、入口が終わった後に走る ③ は中核の列で順に処理され、固まらない。1 万回の nem.* を呼ぶ JS のコマンドの間も、窓のメッセージの間隔の最大が 1 コマ（16 ms）以下で、窓が「応答なし」にならない |
-| B2 | 往復の時間: 中核 → UI → V8 → UI → 中核（入口 1 回）と、V8 → 中核の同期の呼び出し 1 回。無改変の cIndent 1 回（getOption・lineText を含む）。markdown.js:355-361 の見出し探し（1 行ごとに lineText）の 1 万行 | 入口 p95 ≤ 1 ms、同期の呼び出し p95 ≤ 0.2 ms（今の測定 0.32／0.18 ms）、TAB・RET・`}` の 1 打が 1 コマに入る。見出し探しの 1 万行の時間を記録し、1 秒を超えるなら報告（結果は同じでも待ちが mac と違う） |
+| B2 | 往復の時間: 中核 → UI → V8 → UI → 中核（入口 1 回）と、V8 → 中核の同期の呼び出し 1 回。無改変の cIndent 1 回（getOption・lineText を含む）。markdown.js:355-361 の見出し探し（1 行ごとに lineCount と lineText）の 1 万行 | 入口 p95 ≤ 1 ms、同期の呼び出し p95 ≤ 0.2 ms（今の測定 0.32／0.18 ms）、TAB・RET・`}` の 1 打が 1 コマに入る。見出し探しの 1 万行の時間を記録し、1 秒を超えるなら報告（結果は同じでも待ちが mac と違う） |
 | B3 | 折り返しで入れ子が通る。**無改変の c-family.js の c-insert-block**（c-family.js:46-54。insert "{" → newline〈cIndent〉×2 → insert "}"〈electric で cIndent〉→ indent-for-tab-command〈cIndent〉→ previous-line → indent-for-tab-command〈cIndent〉。JS → 中核 → JS が 5 回）、JS から nem.findFile して JS のフックが走る形、c-mode のバッファを開いたまま c-family.js を load-file し直す形（defineMajorMode が当て直してフックを走らせる・options-modes §2.1）、markdown の preview の中の nem.highlight（markdown.js:119・379）。**入れ子の途中で B1 の ①〜③ が届く場合も** | 固まらない。本文・ポイントが nem.mac と同じ（`int main()` の行末で C-c C-b した後の buffer-string と point を台本で比べる）。nem.* の呼ばれた順の記録が nem.mac と同じ。入れ子の間も B1 の窓の応答の条件を満たす |
 | B4 | マイクロタスクを流し切った後に知らせられる（MessageChannel）。非表示のまま・折り返しの入れ子の中でも。入れ子の中の async の JS のコマンド（JS → nem.call → async function）の「戻る時点で失敗」の判定 | hanoi（js-api §8.1）の await の連鎖がタイマー 1 回の中で進んでから描き直される。戻る時点で失敗した Promise が `JS error（async）: …` のコマンドの誤り。入れ子の中の判定が nem.mac と同じ（nem.mac の振る舞いも未確認。例の JS の束の `async.js` で記録する） |
 | B5 | ExecuteScript の評価が classic script（トップレベルの let/const が後から見える・2 度目の const が SyntaxError）・誤りの行番号が取れる・nem.* の誤りが JS に `Error: <nem の文言>` で届く（包みが `{ok: false, error}` を受けて JS の中で `new Error(文言)` を投げる）・値の変換の誤り（小数・NaN・Infinity）を JSON にする前に包みが見つける | 台本 18 の全段（#9 の `JS error: Error: forward-char: 引数 count の 1.5（数は整数だけ）` を含む）、js-api §2.2 の文言、load-file の `JS error（N 行目）` |
@@ -97,7 +97,7 @@ UI スレッド（薄い。中核のロジックを持たない）
 
 PostMessage・SendMessage は TSF を通らない。SendInput などの実入力の注入は利用者の窓に漏れるので使わない。2 つに分ける。
 
-- **(a) 自動（試作の中だけで閉じる）:** 試作は自分のスレッドで ITfInputProcessorProfileMgr::ActivateProfile により Microsoft IME（日本語）を入れ、保留の列に仮想キーを直接積む（打鍵の到着を模す）。中核をわざと 200 ms 遅らせ、写しが追いついた時点で、本物と同じ関数で保留を ITfKeystrokeMgr::TestKeyDown／KeyDown に渡す。合格: `C-x` の後の `b` が IME の未確定に入らず中核へキーとして届く、`C-u 4` の `4` が前置引数になる、続く `nihon` ＋ Space ＋ RET が「日本」で確定して本文に入る（本文と、合成の開始・確定の記録で比べる）。ここで確かめられるのは「保留を後で IME へ渡す経路」。
+- **(a) 自動（試作の中だけで閉じる）:** 試作は自分のスレッドで ITfInputProcessorProfileMgr::ActivateProfile により Microsoft IME（日本語）を入れ、保留の列に仮想キーを直接積む（打鍵の到着を模す）。中核をわざと 200 ms 遅らせ、写しが追いついた時点で、本物と同じ関数で保留を ITfKeystrokeMgr::TestKeyDown／KeyDown に渡す。合格: `C-x` の後の `b` が IME の未確定に入らず中核へキーとして届く、`C-u 4` の `4` が前置引数になる、続く `nihon` ＋ Space ＋ RET が「日本」で確定して本文に入る（本文と、合成の開始・確定の記録で比べる）。ここで確かめられるのは「保留を後で IME へ渡す経路」。IME を入れるのは試作の自分のスレッド（またはプロセス）だけに限り、利用者のセッションの IME の状態を変えない。前面でない窓へ TSF がキーを受けるかは未確認（試作は自分の窓を前面に出して走らせる）。(a) が組めなければ、B7 は (b) だけで判定する。
 - **(b) 利用者の 1 分（実際の打鍵でしか確かめられない部分: 打鍵が届いた瞬間に TSF より先に保留できるか）:** 試作の exe（proto-ime.exe）を利用者に渡す。① 起動すると、窓に打つ列が出る（中核は 200 ms 遅らせてある）② 日本語入力のまま、表示どおり `C-x b` → `C-u 4 a` → `nihon` Space RET を速く打つ ③ 窓に PASS／FAIL と、ずれた打鍵が出る。記録は `%TEMP%\nem-proto-ime.log` に残り、エージェントがそれを読む。利用者がするのは打つことと、画面の 1 行を伝えることだけ。
 
 ## JS の同一性（合格の中心の条件）
@@ -127,7 +127,16 @@ PostMessage・SendMessage は TSF を通らない。SendInput などの実入力
 | defineProjectType | project-types.js:7-26 | Files（Compile） | 同じ name は同じ位置で置き換え。markers の `*` は 1 つ |
 | defineAIPreset | ai-presets.js:8-63 | Assist | tools の名前は定義の時点で検めない |
 | platform | ai-presets.js:18、grep.js:8、markdown.js:238、project-types.js:8・23 | JsHost の起動の包み | 読み込みの時点で在り、代入しても変わらない |
-| 同梱が使わない口: setBufferText・findFile・bufferString・bufferName・commands・runCommand・keys・bindKey・defineMinorMode・addHook・removeHook・setFace・setOption・setTimeout・clearTimeout・clearAllTimers・console・ne | 台本 18・19、js-api §8.1〜§8.4 | 各部品 | 同梱の 5 本では確かめられない。例の JS の束（proposal-conformance-ui.md §4）で nem.mac と比べる |
+| defineCommand | c-family.js:46、markdown.js:282・308・337-341・363-364 | Commands＋JsPort | 同じ名前は置き換え（組み込みも）。doc を省けば `"JavaScript で定義"`。引数は `args`（object・省略可）1 つ。Promise は待たずに null、戻る時点で失敗なら `JS error（async）`（§3.2）。マクロに `{name, args}` で記録 |
+| 以下は同梱が使わない口（台本 18・19、js-api §8.1〜§8.4。例の JS の束〈proposal-conformance-ui.md §4〉で nem.mac と比べる） | | | |
+| setBufferText | hanoi（§8.1） | Editor | いまのバッファ・窓・ポイントの選択を変えない。読み取り専用にも書く。書いた後は modified=false。無ければ作る（ディレクトリは作業のバッファから） |
+| findFile・bufferString・bufferName | §8・台本 | Editor・Files | findFile は窓に出した後でモードとフック（§3.1）、誤りはエコーだけ |
+| commands・runCommand・keys・bindKey | 台本 19 | Commands・Keys | commands() はツール定義の形（`input_schema`・`default` は null でない時だけ）。runCommand は対話で、ミニバッファを待たずに戻る。keys は 1 キーずつ。bindKey は全体の表・存在を検めない |
+| setOption | §8.3・§8.4 | Options | 値は §3.0.1 で変換、local は scope: buffer だけ、表示を更新し custom.json には書かない |
+| defineMinorMode・addHook・removeHook | §8.3・§8.4 | Modes・Hooks | 同じ hook と id は置き換え。誤ったフックは外す。toggled の誤りはモードを元に戻す（options-modes §2.7） |
+| setFace | 台本なし | Faces → 描画の写し | 顔を**丸ごと**置き換え（省いた鍵は「なし」）。fg・bg の検査と例外の文言（§3.6）。色付け済みのバッファを塗り直す |
+| setTimeout・clearTimeout・clearAllTimers | hanoi（§8.1）・§3.8 の例 | 中核のタイマー | 番号は 1 から増え読み直しでも戻らない。走った後で描き直す。load-file で全部止める。sleep-for の間も走る |
+| console・ne | 台本 18 | JsHost の起動の包み | `nem === ne`。console は `{log, error}` だけで、引数を `' '` でつないでエコーへ |
 
 呼ばれる順（同じにする順。ここがずれると本文・エコー・色が変わる）:
 - 起動: コアの設定項目とモード → custom.json → 同梱の 5 本 → init.js → 外の口とコマンドラインのファイル（js-api §5）。grep.js:6 はコアの `grep-command` の宣言が先にあることに頼る。
@@ -141,10 +150,10 @@ PostMessage・SendMessage は TSF を通らない。SendInput などの実入力
 | 所 | 事実 | 同梱の JS への影響 |
 |---|---|---|
 | `nem.platform` | 仕様どおり "win" を返す。同梱の 4 ファイルはこれで分岐し、AI の指示の文（ai-presets.js:18）・rg の場所（grep.js:8）・プレビューの CSS のフォント（markdown.js:238）・gradle と xcode（project-types.js:8・23）が mac と**意図して違う**（js-api §7・固有） | あり（仕様の上での違い） |
-| ブラウザのグローバル | WebView2 の頁の大域は `window`。`window`・`document`・`location`・`top` は消せない（Web IDL の Unforgeable）。`name`・`status` などは代入を文字列にする setter。JavaScriptCore の素の文脈には無い。§1.2 の 5 つは消せる | 同梱の 5 本は即時関数の中だけで名前を作り、大域へは `globalThis.<名前> =` の代入だけ（c-family.js:138-140・markdown.js:383。通読で確認）なので当たらない。利用者の JS がトップレベルで `var name`・`var location`・`function top` などを書くと違う（location は頁を移る）。B8 |
+| ブラウザのグローバル | WebView2 の頁の大域は `window`。`window`・`document`・`location`・`top` は消せない（Web IDL の Unforgeable）。`name`・`status` などは代入を文字列にする setter。JavaScriptCore の素の文脈には無い。§1.2 の 5 つは消せる | 同梱の 5 本は即時関数の中だけで名前を作り、大域へは `globalThis.<名前> =` の代入だけ（c-family.js:138-140・markdown.js:383。通読で確認）なので当たらない。利用者の JS がトップレベルで `var name`・`var location`・`function top` などを書くと違う（location は頁を移る）。左の振る舞いは Web の仕様からの見立てで、B8 で測る |
 | nem.* の誤りの形 | hostObjects の例外は WebView2 の文言と型で JS に届く。js-api §2.2 は `String(e)` が `Error: <nem の文言>` であることを求める（台本 18 #9） | 包みが `{ok: false, error}` を受けて JS の中で `new Error(文言)` を投げれば同じ。B5 |
 | 値の変換 | JSON.stringify は NaN・Infinity を null にし、関数のプロパティを落とす。3.0 と 3 は区別しない | 包みが JSON にする前に小数・NaN・Infinity を探して §3.0.1 の文言の例外にする（数の文字は JS の `String(v)` で作るので mac と同じ）。関数 → `{}`・Date は「現状」で頼らない |
-| 1 回の nem.* の費用 | JavaScriptCore は同じプロセスの中の呼び出し。WebView2 は別プロセスへの同期の往復で 1 回 0.12 ms（performance.md:1005） | 結果は同じで、待ち時間が違う。markdown.js:356-360 の見出し探しは 1 行ごとに lineText を呼ぶので、1 万行で約 1.2 秒（見積り）。B2 |
+| 1 回の nem.* の費用 | JavaScriptCore は同じプロセスの中の呼び出し。WebView2 は別プロセスへの同期の往復で 1 回 0.12 ms（performance.md:1005） | 結果は同じで、待ち時間が違う。markdown.js:356-360 の見出し探しは 1 行ごとに lineCount（:357）と lineText（:358）の 2 回を呼ぶので、1 万行で約 2.4 秒（見積り）。B2 |
 | 入れ子の中のマイクロタスク | 入れ子（JS → nem.call → JS のコマンド）の中ではスタックが空でないのでマイクロタスクは流れない | 入れ子の中の async コマンドの「戻る時点で失敗」の判定が mac と同じかは未確認（mac も未確認）。B4 |
 | プレビューの明暗 | markdown.js:263 は `prefers-color-scheme: dark` で色を変える | WebView2 の PreferredColorScheme を nem の明暗に合わせる（mac の WebKit が外観に従うのと同じ） |
 | highlight のクラス名 | 同じ見た目の顔は名前の順で最初の名前になる（options-modes §3.5） | 顔の既定の見た目が 1 つでも違えばクラス名が変わり、markdown.js:260-270 の色が変わる。顔の表は spec-diff の faces で一致させる |
@@ -199,7 +208,7 @@ PostMessage・SendMessage は TSF を通らない。SendInput などの実入力
 |---|---|---|
 | 0 | 道具を持ち越す: install.bat・build.ps1・scripts/perf.ps1・snapshot.ps1・環境の隔離・nem-spec | 動く |
 | 1 | 試作: 賭け B1〜B8（B7 の利用者の 1 分を含む）。中核の本体を書く前に | 上の表の合格。外れたら内側の輪に戻さず、止めて章と節を挙げて報告 |
-| 2 | **境目の固定**（並列で書き始める前に、ヘッダーと型だけを書く。中身は書かない）: ① 本文の API（Text: 書記素の位置・行・UTF-16 の区間との変換・版の番号・差分の記録・ICU の境界）② 描画の写し（不変・版つき: 窓ごとの見える行の文字と顔の区間〈桁で〉・カーソル・モードライン・エコー・ミニバッファ・端末のカーソル。proposal の `frame-screen` と同じ形）③ 入力の列（事象の型: キー名・確定文字列・マウスの格子・窓の大きさ・JS の答え・働き手の完了・外部の口の要求）④ JsPort のヘッダー（入口の種類・呼び戻しの id・折り返し `{"call": [種類, id, 引数]}`・誤りの形 `{ok, error}`・値の変換・包みの JS） | 4 つのヘッダーが段 1 の試作の結果と合い、段 3 以降の役がヘッダーだけを見て並列に書ける |
+| 2 | **境目の固定**（並列で書き始める前に、ヘッダーと型だけを書く。中身は書かない）: ① 本文の API（Text: 書記素の位置・行・UTF-16 の区間との変換・版の番号・差分の記録・ICU の境界）② 描画の写し（不変・版つき: 窓ごとの見える行の文字と顔の区間〈桁で〉・カーソル・モードライン・エコー・ミニバッファ・端末のカーソル。proposal の `frame-screen` と同じ形）③ 入力の列（事象の型: キー名・確定文字列・マウスの格子・窓の大きさ・JS の答え・働き手の完了・外部の口の要求）④ JsPort のヘッダー（入口の種類・呼び戻しの id・折り返し `{"call": [種類, id, 引数]}`・誤りの形 `{ok, error}`・値の変換・包みの JS。JsHost は窓なしで立ち上がり、台本ごとに新しい realm を作れ、タイマーの時計を差し替えられること〈conformance.md §2 の 1・proposal の `timers`〉） | 4 つのヘッダーが段 1 の試作の結果と合い、段 3 以降の役がヘッダーだけを見て並列に書ける |
 | 3 | 骨格: 中核のアクター＋描画の写し＋新しい描画の経路＋キー → コマンド＋M-x＋ミニバッファ（中核の中）。中身の無いコマンドは「未実装: 名前」 | spec-diff の必須 0（未実装は info）・台本 06・13・19 |
 | 4 | 行の木・書記素の索引・取り消し・検索と置換 | 台本 01〜05・07・08・15・20・21、perf.ps1 で 10 万行の 1 打 p95 ≤ 50 ms・全置換 ≤ 1 秒 |
 | 5 | JS の橋（本番）・同梱の JS・モード・色付け・字下げ | 台本 11・18、c-mode の TAB と C-c C-b、nem.mac で記録した JS の台本（proposal の 22 以降） |
