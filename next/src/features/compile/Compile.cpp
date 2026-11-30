@@ -72,7 +72,7 @@ void finished(Editor& ed, Buffer& b, State& st, int status, bool killed) {
     else tail = L"Grep exited abnormally with code " + std::to_wstring(status);
     append(ed, b, tail + L" at " + at + L"\n");
     if (errors > 0)
-      ed.message(L"Grep: " + std::to_wstring(errors) + L" 件（C-x ` で次へ）" + (failed ? L"。終了コード " + std::to_wstring(status) : std::wstring()));
+      ed.message(L"Grep: " + std::to_wstring(errors) + L" 件（C-x ` で次へ）");
     else if (failed)
       ed.message(L"Grep: 失敗しました（終了コード " + std::to_wstring(status) + L"）: " + (firstOutput.empty() ? L"出力はありません" : firstOutput) +
                  L"。M-x customize-external-tools");

@@ -167,12 +167,6 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
       e.seq = ++seq;
       e.frame = current;
       core.inbox().push(e);
-    } else if (line.rfind(L"focus ", 0) == 0) {  // OS の窓の焦点がそのフレームへ移った
-      input::FocusEvent e;
-      e.seq = ++seq;
-      e.frame = FrameId{static_cast<decltype(FrameId{}.v)>(std::wcstoul(line.c_str() + 6, nullptr, 10))};
-      e.active = true;
-      core.inbox().push(e);
     } else if (line.rfind(L"fake ", 0) == 0) {
       fakeproc::Run r;
       const std::size_t a = line.find(L' ', 5);

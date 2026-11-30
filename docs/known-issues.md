@@ -5,13 +5,13 @@
 | 番号 | 内容 | 根拠 |
 |---|---|---|
 | K-1 | B7（IME の保留）は未解決。利用者の指示で、保留を作らずに進む（2026-12-01）。中核が前置きのキーに返事をする前に次の字を打つと、IME に入りうる。本物の中核は速いので起きにくい見込みだが、確かめていない | `docs/proto-logs/b7-real-ime-1.log`〜`3.log` |
-| K-FEAT-1 | compile・grep（役 E）は子プロセスを走らせる道（出力の取り込み・終わりの行・next-error の移動・grep の結果・g の再実行・kill-compilation）を一度も実行していない（実行する --drive の試験が作業環境の自動の権限判定で拒否された）。通したのはビルド・--dump-registry・M-x grep と M-x compile の問いが出るところまで。試す手: M-x compile で echo a.txt:1:3: error: boom（a.txt のある所で）→ C-x の次に ` 、M-x grep で語を打つ → M-g n | next/src/features/compile・grep |
+| K-FEAT-1 | compile・grep・M-!・M-\| の本物の子を走らせる道（起動・引用・読みのスレッド・時間切れと中止で子を止める）は一度も実行していない（作業環境の自動の権限判定で拒否され、利用者の判断が出ていない）。子の出力と終了コードを受けた後の扱い（出力のバッファ・終わりの行・next-error・g・kill-compilation・戻り値）は偽の子（next/include/nem/FakeProcess.h・--drive の fake の行）で確かめた（役 Y・next/audit-features.ps1）。本物で試す手: M-x compile で echo a.txt:1:3: error: boom（a.txt のある所で）→ C-x の次に `、M-x grep で語を打つ → M-g n | next/src/features/compile・grep・terminal/ShellCommands.cpp・docs/spec-audit/features.md |
 | K-FEAT-2 | pattern を渡した grep（AI・MCP 向け）は中核のスレッドで終わるまで待つ（最大 shell-command-timeout 秒、その間は打鍵に応じない） | next/src/features/grep/Grep.cpp |
 | K-FEAT-3 | コマンドが見つからないときの原因の文言（main の ExternalPrograms の missingProgram・W-28）は載せ替えていない。*compilation*・*grep* に cmd の出力は出る | next/src/features/compile/Compile.cpp finished |
 | K-FEAT-4 | （解消・役 A）エラーの行の判定は行ごとに本文と正規表現を作り直し、終わりの件数・next-error は全行を中核のスレッドで走る。出力が大きいと打鍵が止まる見込み（未測定） | next/src/features/compile/Compile.cpp parseLine・countErrors・seekError |
 | K-JS-1 | （解消・役 Z）eval-expression のトップレベルの const・let・class は次の eval からも見える（宣言を含む本文は最後の式の手前までを classic script として読む。1 つの行の中で宣言の直後に改行も ; も無い式が続く形などは未確認） | next/js/worker.js evalValue |
 | K-JS-2 | JS が 30 秒答えない（暴走）と realm を使えない扱いにし、以後の JS は全部誤りになる（作り直し JsPort::resetRealm は中核が呼ぶ。呼ぶ所はまだ無い）。WebView2 のプロセスが落ちた時も同じ | next/src/core/JsPort.cpp |
-| K-TEXT-1 | 後ろ向きの正規表現の検索は行の頭から区切って走査する。前の行から始まり改行をまたぐ一致は、先頭からの走査と違うことがある。見つからないときは大きいバッファで走査を何度か繰り返す | next/src/text/Search.cpp search |
+| K-TEXT-1 | 後ろ向きの正規表現の検索は、約 400 万 UTF-16 単位までは下の端から走査する（仕様どおり・役 Y）。超える本文は行の頭から区切るので、前の行から始まり改行をまたぐ一致は違うことがある。大きいバッファの速さは未測定 | next/src/text/Search.cpp search |
 | K-TEXT-3 | コードブロックの背景は「中の顔+code-block」という名前の顔を setFace で足して表す。顔の一覧・customize・custom.json の @faces は名前に + を含む顔を除く必要がある | next/src/text/CoreHighlighter.cpp layered |
 | K-SH-1 | 日本語入力（TSF）は本物の IME で未確認。組は実機で通った形（フック＋打鍵の供給を止める＋ITfKeystrokeMgr、テキストストアは proto/ime.cpp）。調べる時は NEM_SHELL_LOG に打鍵の振り分けと IME の出来事が出る（打った字が残る） | next/src/shell/Shell.cpp・ShellIme.cpp |
 | K-SH-2 | （解消）プレビューの窓は Shell とは別のスレッドの窓（NemPreview）が出す | next/src/features/preview/window |
@@ -29,7 +29,7 @@
 | K-PV-1 | （解消・役 V）編集画面の表は Mac の仕様 display.md §6（nem.mac 0bd73ac）で両版とも桁をそろえて見せる。プレビュー（C-c C-c p）は別の物で変えていない | next/src/core/Tables.cpp・external/nem.mac/docs/spec/display.md |
 | K-PV-2 | プレビューのリンクで開くのは http・https・mailto と、実行されない種類のローカルのファイルだけ（Mac は何でも OS の既定で開く）。相対の参照で返すのは画像と CSS だけ。リンクを押して実際に開くところは未確認（試験の形では何も起こさない） | next/src/features/preview/window/PreviewWindow.cpp openExternally |
 | K-PV-3 | 追従は 250 ms ごとに本文の版を見る形。大きい Markdown は作り直しのたびに全文を JS に渡し、写しにも HTML が載る（性能は未測定）。作り直しは頁の読み直しなので、ちらつきが出うる（画面に出した状態では未確認） | next/src/features/preview/Preview.cpp |
-| K-PV-4 | 窓なしの実行（--drive・外の口だけ）では preview-buffer は true を返すだけで何も出ない（仕様は「未実装: preview-buffer（表示側が無い）」） | next/src/features/preview/Preview.cpp |
+| K-PV-4 | （解消・役 Y）表示側の無い実行（--drive・外の口だけ）の preview-buffer は「未実装: preview-buffer（表示側が無い）」。--drive は preview-windows の行で表示側があることにできる | next/src/features/preview/Preview.cpp |
 | K-CUST-2 | Ctrl+, で customize を開く口（メニュー「設定」・features §17 の固有の案）が無い。M-x customize で開く | next/src/shell/Shell.cpp |
 | K-CUST-3 | custom.json が起動のときに読めなかった起動では、直しても保存しない（nem の起動し直しが要る。nem.mac は上書きする）。型の合わない値・読めない顔を保存で落とすのは nem.mac に合わせた（役 Z） | next/src/core/Options.cpp saveOptions |
 | K-OS-1 | エクスプローラーの連携（プログラムから開く・右クリックの「nem-next で開く」・nemac:・最近使ったファイル）は実機のレジストリでは未確認。試作の間は利用者が選んだ時だけ働く（next\install.ps1 -Register が置く印 nem-next.register か NEM_SHELL_REGISTER=1）。書く中身は NEM_SHELL_REGISTER_DUMP=<file> で見られる。登録を消す口は next\install.ps1 -Unregister（nem-next --unregister-shell）。確かめは消すはずの中身の書き出しと NEM_NO_SHELL_REGISTER で何もしないことまでで、実際のレジストリでは消していない | next/src/features/os/ShellIntegration.cpp |

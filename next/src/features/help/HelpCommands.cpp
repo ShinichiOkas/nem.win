@@ -98,9 +98,12 @@ std::wstring survivalCardText(Editor& ed) {
     return v && v->isString() ? v->s : std::wstring();
   };
   const Value* sections = card.get(L"sections");
-  if (!sections || !sections->isList())
-    return L"nem Survival Card\n\n（一覧が宣言されていません: 同梱の survival-card.js を読んでいない）\n";
-  std::wstring t = str(L"title") + L"\n" + str(L"intro") + L"\n";
+  // 題が無ければ既定の題。intro は空なら行を足さない。区分が無ければ宣言が無いと言う（nem.mac の SurvivalCard.swift と同じ）
+  const std::wstring head = str(L"title").empty() ? std::wstring(L"nem Survival Card") : str(L"title");
+  std::wstring t = head + L"\n";
+  if (!str(L"intro").empty()) t += str(L"intro") + L"\n";
+  if (!sections || !sections->isList() || sections->list.empty())
+    return t + L"\n（一覧が宣言されていません: 同梱の survival-card.js を読んでいない）\n";
   const Value* preferred = card.get(L"preferredKeys");
   for (const Value& section : sections->list) {
     const Value* title = section.get(L"title");
