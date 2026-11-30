@@ -394,6 +394,7 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
         f.italic = (s.attrs & TermItalic) != 0;
         f.underline = (s.attrs & TermUnderline) != 0;
         f.inverse = (s.attrs & TermInverse) != 0;
+        f.strike = (s.attrs & TermStrike) != 0;
         ed.setFace(f);
       }
     }
@@ -509,6 +510,7 @@ std::wstring openTerminal(Editor& ed, const std::wstring& baseName, const std::w
   }
   const std::wstring name = b.name;
   ed.switchToBuffer(b);
+  if (nem::fakeproc::active() && !nem::fakeproc::ptyOutput().empty()) term->session().injectOutput(nem::fakeproc::ptyOutput());
   return name;
 }
 

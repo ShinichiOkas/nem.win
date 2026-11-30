@@ -20,6 +20,7 @@
 #include "Drive.h"
 #include "nem/core/FileIO.h"
 #include "nem/core/RegistryDump.h"
+#include "nem/FakeProcess.h"
 #include "nem/StartupTrace.h"
 
 namespace {
@@ -60,6 +61,21 @@ struct Relay final : nem::view::SnapshotSink {
     if (auto* t = target.load()) t->publish(std::move(s));
   }
 };
+
+// 偽の子を入れる（nem/FakeProcess.h）。ファイルが読めなくても偽のままにする（本物は起こさない）
+void installFakeTerminal(const wchar_t* variable, const std::wstring& cwd) {
+  nem::fakeproc::handler() = [](const std::wstring&, const std::wstring&, const std::string&) {
+    nem::fakeproc::Run r;
+    r.error = L"偽の実行の間は子を起こしません";
+    return r;
+  };
+  nem::fakeproc::ptyWrite() = [](const std::string&) {};
+  wchar_t path[32768];
+  const DWORD n = GetEnvironmentVariableW(variable, path, 32768);
+  if (n == 0 || n >= 32768) return;
+  if (auto bytes = nem::core::readFileBytes(nem::core::absolutePath(std::wstring(path, n), cwd)))
+    nem::fakeproc::ptyOutput().assign(bytes->begin(), bytes->end());
+}
 
 int dumpRegistry(const std::wstring& path) {
   nem::js::SystemClock clock;
@@ -122,6 +138,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   // 試験の形では受け渡しをしない（ほかの試験の窓に渡さない）。確かめる時は NEM_HOME を分けて NEM_TEST_HANDOFF=1。
   const bool testShape = hasEnv(L"NEM_SHELL_OFFSCREEN") || hasEnv(L"NEM_NO_ACTIVATE") || hasEnv(L"NEM_SNAPSHOT");
   const bool handoff = !testShape || (hasEnv(L"NEM_TEST_HANDOFF") && hasEnv(L"NEM_HOME"));
+  // 試験の形だけ: NEM_TEST_FAKE_PTY=<ファイル> で、子プロセスを 1 つも起こさない偽の端末にする（端末の描画の撮影）
+  if (testShape && hasEnv(L"NEM_TEST_FAKE_PTY")) installFakeTerminal(L"NEM_TEST_FAKE_PTY", cwd);
   const std::wstring launchName = nem::shell::instanceName();
   std::optional<nem::shell::InstanceClaim> claim;
   if (handoff) {

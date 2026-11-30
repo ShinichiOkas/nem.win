@@ -51,6 +51,8 @@ $end = 'nem.keys("M->"); nem.keys("RET");'
 $long = "へんかんちゅうのながいもじれつです" * 6
 $cases = @(
     @{ name = "text"; init = $open }
+    @{ name = "terminal"; init = 'nem.call("terminal");'; terminal = $true }
+    @{ name = "ime-terminal"; init = 'nem.call("terminal");'; terminal = $true; composition = "にほんごへんかん"; target = "4,8"; caret = 8 }
     @{ name = "numbers-split"; init = $open + 'nem.keys("M-x"); nem.insert("display-line-numbers-mode"); nem.keys("RET C-x 2 C-x 3 C-n C-n C-n C-SPC C-n C-n C-e");' }
     @{ name = "minibuffer"; init = $open + 'nem.keys("C-s"); nem.insert("長い行");' }
     @{ name = "completions"; init = $open + 'nem.keys("M-x"); nem.insert("toggle-"); nem.keys("TAB TAB");' }
@@ -62,7 +64,23 @@ $cases = @(
 
 . (Join-Path $next "lock.ps1")
 Add-Type -AssemblyName System.Drawing
+# 端末の場面は偽の端末（NEM_TEST_FAKE_PTY）だけで撮る。指定を知らない古い exe では本物のシェルが起きるので、撮らない
+$exeText = [System.Text.Encoding]::Unicode.GetString([System.IO.File]::ReadAllBytes($Exe))
+$exeText2 = [System.Text.Encoding]::Unicode.GetString([System.IO.File]::ReadAllBytes($Exe), 1, (Get-Item -LiteralPath $Exe).Length - 1)
+$hasFakePty = $exeText.Contains("NEM_TEST_FAKE_PTY") -or $exeText2.Contains("NEM_TEST_FAKE_PTY")
+$e = [char]27
+$pty = "PS C:\work> demo`r`n" +
+    "$e[31mred$e[0m $e[32;1mbold-green$e[0m $e[4munderline$e[0m $e[7minverse$e[0m $e[3mitalic$e[0m $e[9mstrike$e[0m $e[2mdim$e[0m`r`n" +
+    ((0..15 | ForEach-Object { "$e[48;5;${_}m  " }) -join "") + "$e[0m`r`n" +
+    ((0..35 | ForEach-Object { "$e[48;5;$(16 + $_)m  " }) -join "") + "$e[0m`r`n" +
+    ((0..63 | ForEach-Object { "$e[48;2;$($_ * 4);80;$(255 - $_ * 4)m " }) -join "") + "$e[0m`r`n" +
+    "$e[44;97m 青地に白 $e[0m $e[33m日本語の全角 ABC ｱｲｳ ①②③$e[0m`r`n" +
+    "┌────┬────┐`r`n│漢字│abcd│`r`n└────┴────┘`r`n" +
+    "1234567890123456789012345678901234567890`r`n" +
+    "$e[10;20H$e[35m<row10 col20>$e[0m$e[12;1HPS C:\work> "
+
 foreach ($c in @($cases | Where-Object { $n = $_.name; @($Only -split "," | Where-Object { $n -like $_ }).Count -gt 0 })) {
+    if ($c.terminal -and -not $hasFakePty) { Write-Host "[shot] $($c.name): この exe は偽の端末の指定を持たないので撮らない"; continue }
     foreach ($theme in $Themes) {
         foreach ($scale in $Scales) {
             $name = "{0}-{1}-{2}" -f $c.name, $theme, $scale
@@ -71,11 +89,16 @@ foreach ($c in @($cases | Where-Object { $n = $_.name; @($Only -split "," | Wher
             [System.IO.File]::WriteAllText((Join-Path $tmp "glyphs.md"), $glyphs.Replace("`r`n", "`n"), $utf8)
             [System.IO.File]::WriteAllText((Join-Path $tmp "nemhome\init.js"), $c.init.Replace("{TMP}", $tmp.Replace('\', '/')), $utf8)
             $bmp = Join-Path $tmp "shot.bmp"
+            $ptyFile = $null
+            if ($c.terminal) {
+                $ptyFile = Join-Path $tmp "pty.bin"
+                [System.IO.File]::WriteAllText($ptyFile, $pty, $utf8)
+            }
             $envs = @{ NEM_HOME = (Join-Path $tmp "nemhome"); USERPROFILE = $tmp; LOCALAPPDATA = (Join-Path $tmp "local"); NEM_NO_SHELL_REGISTER = "1"
                 NEM_NO_CLIPBOARD = "1"; NEM_NO_CREDENTIALS = "1"; NEM_SHELL_OFFSCREEN = "1"; NEM_SNAPSHOT = $bmp; NEM_SHELL_THEME = $theme
                 NEM_TEST_SCALE = $(if ($scale -eq "100") { "100" } else { $scale })
                 NEM_TEST_COMPOSITION = $c.composition; NEM_TEST_COMPOSITION_MS = [string](($Seconds - 3) * 1000)
-                NEM_TEST_COMPOSITION_TARGET = $c.target
+                NEM_TEST_COMPOSITION_TARGET = $c.target; NEM_TEST_FAKE_PTY = $ptyFile
                 NEM_TEST_COMPOSITION_CARET = $(if ($null -ne $c.caret) { [string]$c.caret } else { $null }) }
             $lock = Enter-NemLock
             $saved = @{}

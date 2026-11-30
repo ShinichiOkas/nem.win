@@ -36,4 +36,10 @@ inline std::function<void(const std::string&)>& ptyWrite() {
   return h;
 }
 
+// 偽の端末を開いた直後に流す出力（画面の外の窓で端末の描画を撮る確かめ。nem-next の試験の形の NEM_TEST_FAKE_PTY）
+inline std::string& ptyOutput() {
+  static std::string s;
+  return s;
+}
+
 }  // namespace nem::fakeproc
