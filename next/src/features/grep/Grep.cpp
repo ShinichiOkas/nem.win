@@ -125,7 +125,7 @@ void registerGrep(Editor& ed, const std::shared_ptr<Shared>& sh) {
     const bool failed = !r.timedOut && (r.status >= 2 || r.status < 0);
     // cmd は道具が無いと終了コード 1 で終わる。0 件と言わない（*grep* の終わりの行も誤りも）
     const std::wstring missing = !r.timedOut && !failed && r.status != 0 && n == 0 ? missingToolNote(command, directory) : std::wstring();
-    std::wstring text =L"-*- grep; directory: " + displayPath(directory) + L" -*-\n\n" + command + L"\n";
+    std::wstring text = L"-*- grep; directory: " + displayPath(directory) + L" -*-\n\n" + command + L"\n";
     // 道具の出力はそのまま全部（場所の行でない行も。nem.mac と同じ）
     const std::wstring shownOutput = proc::stripAnsiColors(r.output);
     text += shownOutput;
@@ -133,7 +133,7 @@ void registerGrep(Editor& ed, const std::shared_ptr<Shared>& sh) {
     text += L"\n";
     if (r.timedOut) text += L"Grep interrupted (timed out after " + std::to_wstring(timeout) + L" s)\n";
     else if (n > 0) text += L"Grep finished with " + std::to_wstring(n) + (n == 1 ? L" match found\n" : L" matches found\n");
-    else if (failed || !missing.empty()) text +=L"Grep exited abnormally with code " + std::to_wstring(r.status) + L"\n";
+    else if (failed || !missing.empty()) text += L"Grep exited abnormally with code " + std::to_wstring(r.status) + L"\n";
     else text += L"Grep finished with no matches found\n";
     Buffer& b = compilation::prepare(*e, *sh, L"*grep*", command, directory, true);
     compilation::append(*e, b, text);
