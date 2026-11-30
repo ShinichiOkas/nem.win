@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -612,6 +613,18 @@ void testDabbrev(Check check) {
 } // namespace
 
 void runDiredMiscTests(Check check) {
+    // 状態の置き場を一時フォルダへ（利用者の ~/.nem を読まない・書かない）。抜けるときに元へ戻す
+    struct IsolatedNemHome {
+        TempDir dir;
+        std::optional<std::wstring> previous;
+        IsolatedNemHome() {
+            wchar_t buf[32768];
+            const DWORD n = GetEnvironmentVariableW(L"NEM_HOME", buf, static_cast<DWORD>(std::size(buf)));
+            if (n > 0 && n < std::size(buf)) previous = std::wstring(buf, n);
+            SetEnvironmentVariableW(L"NEM_HOME", dir.root.c_str());
+        }
+        ~IsolatedNemHome() { SetEnvironmentVariableW(L"NEM_HOME", previous ? previous->c_str() : nullptr); }
+    } home;
     testDiredKeys(check);
     testDiredTypedCharacters(check);
     testFill(check);
