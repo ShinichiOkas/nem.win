@@ -1,0 +1,102 @@
+// 色付けの本体（options-modes §3・AD-5）。規則は JS が渡すデータ（nem.defineMajorMode の syntax の形）で、
+// 行に当てる処理はここ。描画のたびに JS を呼ばない。Win32 の窓・中核（Editor）に依存しない（NemText の部品）。
+// 結果は顔の「名前」の区間。見た目（色）への解決と、コードブロックの背景の重ねは呼び手が行う。
+// 位置は行の中の書記素の位置（行頭 0）。スレッド: 中核のスレッドだけが使う。
+#pragma once
+#include <functional>
+#include <map>
+#include <memory>
+
+#include "nem/Base.h"
+#include "nem/Text.h"
+
+namespace nem::text {
+
+// 組み立てた規則（中身は Highlight.cpp）
+struct Syntax;
+
+// syntax の宣言を組み立てる。誤りは §3.1 の文言（「正規表現が読めません: …」ほか。モード名の接頭辞は呼び手が付ける）。
+Status compileSyntax(const Value& spec, std::shared_ptr<const Syntax>& out);
+
+// 色の区間 1 つ。face は空でありうる（コードブロックの背景だけ）。
+// block が空でなければコードブロックの中: face の見た目に、block の顔の背景を重ね（背景があれば置き換え）、
+// face の前景が既定なら block の前景を使う（§3.5）。
+struct ColorSpan {
+  Pos start = 0, end = 0;  // [start, end)
+  std::wstring face;
+  std::wstring block;
+};
+
+// 行の頭の状態: 0 普通・1 ブロックコメントの中・2 以上 コードブロックの中（2 + 言語の番号 × 2 + 中のブロックコメントか）
+using LineState = std::uint16_t;
+
+// 埋め込みの言語（コードブロック・nem.highlight）の規則を引く口。呼び手（中核のモードの登録簿）が入れる。
+struct ModeLookup {
+  // モードの規則（親をたどった結果）。無ければ nullptr。
+  std::function<std::shared_ptr<const Syntax>(const std::wstring& mode)> syntaxOf;
+  // ファイル名 → モード名（options-modes §2.4。無ければ空か "fundamental-mode"）
+  std::function<std::wstring(const std::wstring& fileName)> modeForFileName;
+  std::function<bool(const std::wstring& mode)> hasMode;
+};
+
+class HighlightEngine {
+ public:
+  HighlightEngine() = default;
+  explicit HighlightEngine(ModeLookup lookup) : lookup_(std::move(lookup)) {}
+  void setLookup(ModeLookup lookup) { lookup_ = std::move(lookup); }
+
+  // 1 行（改行を含まない）を色付けする（コードブロックを含む）。out は重ならない・昇順。戻りは次の行の頭の状態。
+  LineState line(std::wstring_view text, LineState entry, const Syntax& syntax, std::vector<ColorSpan>& out);
+
+  // nem.highlight(code, lang)。各区間を <span class="f-<名前>"> で囲み、& < > をエスケープする。
+  // classNameOf: 顔の名前 → クラスに使う名前（同じ見た目の顔は名前の順で最初の名前・§3.5）。空を返せば span を付けない。
+  std::wstring toHtml(std::wstring_view code, std::wstring_view lang,
+                      const std::function<std::wstring(const std::wstring& face)>& classNameOf);
+
+ private:
+  std::shared_ptr<const Syntax> embedded(const std::wstring& lang, const std::map<std::wstring, std::wstring>* aliases) const;
+  int languageIndex(const std::wstring& lang);
+
+  ModeLookup lookup_;
+  std::vector<std::wstring> languages_{std::wstring()};
+};
+
+// バッファ 1 つの行ごとの状態と結果の覚え（jit-lock）。Text の差分（changesSince）を見て、直した行から付け直し、
+// 行の頭の状態が前と同じになった直していない行は覚えを使う。
+class HighlightCache {
+ public:
+  // 行 [first, first+count) の区間を返す（out の大きさは count。無い行は空）。syntax が nullptr なら全部空。
+  void lines(HighlightEngine& engine, const Text& text, const std::shared_ptr<const Syntax>& syntax, LineNo first, LineNo count,
+             std::vector<std::vector<ColorSpan>>& out);
+  // 最初からやり直す（モードの定義し直し・埋め込みの言語の規則が変わった・本文を持ち替えた）
+  void reset();
+
+ private:
+  struct Entry {
+    LineState entry = 0, exit = 0;
+    bool dirty = true;
+    std::vector<ColorSpan> spans;
+  };
+  void sync(const Text& text);
+
+  std::vector<Entry> entries_;
+  std::size_t valid_ = 0;  // 行 [0, valid_) は今の版で正しい
+  Version seen_ = 0;
+  std::shared_ptr<const Syntax> syntax_;
+};
+
+// モード名 → 規則の表（defineMajorMode の syntax を置く）。
+class SyntaxTable {
+ public:
+  // spec が null なら外す。誤りなら表は変えない。
+  Status define(const std::wstring& mode, const Value& spec);
+  std::shared_ptr<const Syntax> find(const std::wstring& mode) const;
+  // 定義のたびに増える（覚えを捨てる判定に使う）
+  std::uint64_t generation() const { return generation_; }
+
+ private:
+  std::map<std::wstring, std::shared_ptr<const Syntax>> table_;
+  std::uint64_t generation_ = 0;
+};
+
+}  // namespace nem::text
