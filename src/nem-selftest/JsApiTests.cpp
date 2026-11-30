@@ -11,6 +11,7 @@
 #include <windows.h>
 
 #include <cwchar>
+#include <fstream>
 #include <string>
 
 namespace nemtest {
@@ -50,7 +51,7 @@ void runJsApiTests(void (*check)(bool, const wchar_t*)) {
 
     // 2. 同梱の JS（Resources/modes/*.js）が 0 件の誤りで読める。init.js は読まない（検査の隔離）
     std::wstring dir = nem::Loader::bundledModesDirectory(exeDirectory());
-    check(!dir.empty(), L"js-api: bundled modes directory found (Resources\\modes / NEM_RESOURCES / external\\nem.mac)");
+    check(!dir.empty(), L"js-api: bundled modes directory found (nem-resources\\modes / NEM_RESOURCES / external\\nem.mac)");
     if (!dir.empty()) {
         nem::Loader loader(host);
         nem::Loader::Result r = loader.loadAll(dir, L"");
@@ -62,6 +63,25 @@ void runJsApiTests(void (*check)(bool, const wchar_t*)) {
         check(!bindings.presets().names().empty(), L"js-api: ai-presets.js reaches AIPresets (defineAIPreset)");
         check(ed.modes.findMajor(L"c-mode") != nullptr, L"js-api: c-family.js reaches ModeRegistry (defineMajorMode c-mode)");
         check(ed.options.find(L"c-basic-offset") != nullptr, L"js-api: c-family.js reaches OptionRegistry (defineOption c-basic-offset)");
+
+        // 開いたファイルに色が付く（find-file の後、窓の描画と同じ fontify → 行の見た目を引く）
+        wchar_t temp[MAX_PATH] = {};
+        GetTempPathW(MAX_PATH, temp);
+        const std::wstring cFile = std::wstring(temp) + L"nem-selftest-highlight-" + std::to_wstring(GetCurrentProcessId()) + L".c";
+        { std::ofstream out(cFile.c_str(), std::ios::binary); out << "/* comment */\nint x;\n"; }
+        ed.registry.call(L"find-file", Value::obj({{L"path", Value::string(cFile)}}));
+        nem::Buffer& opened = ed.currentBuffer();
+        ed.highlighter.fontify(opened, opened.lineCount() - 1);
+        check(opened.majorMode == L"c-mode" && ed.highlighter.styleAt(opened, 3) != 0 &&
+                  ed.highlighter.styleAt(opened, opened.lineStartOfLine(2) + 1) != 0,
+              L"js-api: a .c file opened with find-file is highlighted (comment and type)");
+        // モードを手で変えると色付けもそのモードに従う
+        ed.registry.call(L"text-mode", Value::obj({}));
+        ed.highlighter.fontify(opened, opened.lineCount() - 1);
+        check(opened.majorMode == L"text-mode" && ed.highlighter.styleAt(opened, 3) == 0,
+              L"js-api: changing the major mode changes the highlighting");
+        ed.registry.call(L"kill-buffer", Value::obj({}));
+        DeleteFileW(cFile.c_str());
     }
 
     // 3. nem.call の引数が届く（goto-char の param は position）

@@ -82,8 +82,9 @@ std::vector<std::wstring> Loader::listJsFiles(const std::wstring& dir) {
 }
 
 std::wstring Loader::bundledModesDirectory(const std::wstring& exeDir) {
-    // ① exe の隣
-    std::wstring d = joinPath(exeDir, L"Resources\\modes");
+    // ① exe の隣（導入した nem。build.ps1 が置く）。置き先は他の道具と共有する bin フォルダなので、名前は nem のものと分かる
+    //    nem-resources にする（汎用の Resources は見ない: 他の道具の *.js を読んで走らせない）
+    std::wstring d = joinPath(exeDir, L"nem-resources\\modes");
     if (directoryExists(d)) return d;
     // ② NEM_RESOURCES
     std::wstring env = envVar(L"NEM_RESOURCES");

@@ -51,7 +51,7 @@
 | 秘密 | 資格情報マネージャー（CredWrite／CredRead、CRED_TYPE_GENERIC）。対象名 `app.nem.win.llm/<提供元>` |
 | HTTP | WinHTTP（SDK は使わない） |
 | 端末（PTY） | ConPTY（CreatePseudoConsole） |
-| インストール | `install.bat`・`build.ps1`。exe の置き先は ① `-InstallDir` ② `AGENT_INSTALL_DIR` ③ `%USERPROFILE%\.local\bin` |
+| インストール | `install.bat`・`build.ps1`。置き先は ① `-InstallDir` ② `AGENT_INSTALL_DIR` ③ `%USERPROFILE%\.local\bin`。置くのは `nem.exe`・`nem-mcp.exe`・`nem-agent.exe` と同梱の JS（submodule の `external\nem.mac\Resources\modes` → 置き先の `nem-resources\modes`。W-9）。置き先は他の道具と共有する bin フォルダなので、フォルダ名は nem のものと分かる `nem-resources`（nem.exe も汎用の `Resources` は探さない: 他の道具の `*.js` を読んで走らせない）。置いた物は `nem-resources\nem-install-manifest.txt` に記録し、掃除（nem は `*.js` を全部読むので、上流で消えた物を残さない）はそこに載った物だけ。印の無いフォルダ・リンク・稼働中の exe は何も書かずに失敗し、稼働中の nem は殺さない。置いた後に置き先の `nem.exe` を `NEM_INSTALL_CHECK` で起こし（窓なし・`~/.nem` は読まない）、読んだ場所が置き先で、全部が誤りなく読めて、中身が submodule と同じことを確かめる |
 | プラグイン | コアは Build Tools だけでビルド。パッケージ拡張（MSIX）が要るものはプラグイン。プラグインが無くてもコアは完全に動く |
 
 ## 変更の記録
@@ -63,3 +63,4 @@
 | 2026-11-30 | W-1 の文から QuickJS-ng の残存を削除（W-2 に揃える）。os-integration.md の関連付けの登録時期を W-24 に揃える |
 | 2026-11-30 | W-28（外部ツールの状態の画面）を仮で追加。W-5 を実測で書き直し、git の管理外の既定を `git grep --no-index -n` に |
 | 2026-11-30 | W-29（Windows の終了・サインアウトと未保存のファイル）を仮で追加 |
+| 2026-11-30 | インストールの行に同梱の JS の置き場（`nem-resources\modes`）・掃除・自己検査を追記（W-9 の導入側） |

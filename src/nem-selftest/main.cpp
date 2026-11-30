@@ -116,6 +116,10 @@ int wmain() {
 
     const Sandbox sandbox;
 
+    // DPI の認識を nem.exe と同じにする。WebView2 は同じユーザーデータのフォルダを DPI の認識が違うプロセスと共有できず、
+    //   nem が起動中だと JavaScript の検査が準備できずに落ちる（2026-11-30 実測。install.bat はこの検査を走らせる）。
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
     // 未捕捉の例外で落ちるとき、中身を出してから終わる（落ちた原因が 0xC0000409 だけでは分からないため）
     std::set_terminate([] {
         try {

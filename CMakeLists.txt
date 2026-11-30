@@ -160,6 +160,8 @@ add_executable(nem WIN32
   src/NemWin/FileAssoc.cpp
   src/NemWin/JumpList.cpp
   src/NemWin/DropTarget.cpp
+  # 導入した nem の自己検査（build.ps1 が置き先の nem.exe を NEM_INSTALL_CHECK で起こす。窓は作らない）
+  src/NemWin/InstallCheck.cpp
 )
 # Theme は C++/WinRT の UISettings（windowsapp）と DwmSetWindowAttribute（dwmapi）。Tsf は TSF（msctf.lib は不要・COM のみ）。
 # JumpList の InitPropVariantFromString は propsys。shell32（CommandLineToArgvW・SHAddToRecentDocs・DragQueryFileW）・

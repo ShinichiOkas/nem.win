@@ -17,7 +17,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。[nem.mac](https://gi
 winget install Microsoft.VisualStudio.2022.BuildTools --override "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 ```
 
-clone と `git pull` の後は `install.bat` だけで整う（submodule → WebView2 SDK の取得 → ツールの確認 → `build.ps1` → selftest → `nem.exe` の配置）。
+clone と `git pull` の後は `install.bat` だけで整う（submodule → WebView2 SDK の取得 → ツールの確認 → `build.ps1` → selftest → exe と同梱の JS の配置 → 置き先の nem の自己検査）。
 
 JS エンジンは Windows 標準の WebView2 ランタイム（Edge の V8・W-2）。ヘッダと静的 loader は `install.bat` が NuGet `Microsoft.Web.WebView2` の `.nupkg` を `external/webview2-sdk/` に展開して使う（Windows SDK には同梱されていない。DLL は配布しない）。
 
@@ -28,7 +28,7 @@ SDK は `install.bat` の [3/5] で取得する。
 install.bat
 ```
 
-`nem.exe` の置き先は ① `build.ps1 -InstallDir <パス>` ② 環境変数 `AGENT_INSTALL_DIR` ③ 既定 `%USERPROFILE%\.local\bin`。
+`nem.exe` の置き先は ① `build.ps1 -InstallDir <パス>` ② 環境変数 `AGENT_INSTALL_DIR` ③ 既定 `%USERPROFILE%\.local\bin`。同梱の JS は置き先の `nem-resources\modes` に置く（`install.bat` の引数は `build.ps1` へ渡る）。
 
 画面の確かめ: `powershell -File scripts\snapshot.ps1` が nem.exe を起こして `M-x find-file` を送り、`out\snapshot.png` に撮る。
 

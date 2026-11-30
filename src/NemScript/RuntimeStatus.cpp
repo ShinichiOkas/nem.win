@@ -26,7 +26,7 @@ ToolReport probeRuntime(const ScriptRuntimeStatus& status) {
     r.add(L"JavaScript", status.running ? L"動いている" : L"起こせていない（色付け・字下げ・init.js・eval-expression・preview-buffer が使えない）");
     const size_t files = status.modesDirectory.empty() ? 0 : Loader::listJsFiles(status.modesDirectory).size();
     r.add(L"同梱の JS", files ? status.modesDirectory + L"（" + std::to_wstring(files) + L" 本）"
-                             : std::wstring(L"見つかりません（exe の隣の Resources\\modes・環境変数 NEM_RESOURCES）"));
+                             : std::wstring(L"見つかりません（exe の隣の nem-resources\\modes・環境変数 NEM_RESOURCES）"));
     const std::wstring init = Loader::initJsPath();
     if (!init.empty()) r.add(L"init.js", init + (fileExistsAt(init) ? L"" : L"（無し。無くてよい）"));
     if (!status.loadSummary.empty()) r.add(L"読み込み", status.loadSummary);
@@ -38,9 +38,9 @@ ToolReport probeRuntime(const ScriptRuntimeStatus& status) {
         r.fixes.push_back(std::wstring(L"WebView2 Runtime（Evergreen）を入れるか修復して、nem を起こし直す: ") + kRuntimeSource);
     } else if (!files) {
         r.state = ToolState::Partial;
-        // いまの build.ps1・install.bat は exe だけを置き先へ写す（同梱の JS は写さない）
-        r.fixes.push_back(L"nem.win の external\\nem.mac\\Resources\\modes を nem.exe の隣の Resources\\modes に写すか、環境変数 NEM_RESOURCES を "
-                          L"nem.win の external\\nem.mac\\Resources にして nem を起こし直す");
+        // 同梱の JS は build.ps1（install.bat）が exe と一緒に置き先へ置く
+        r.fixes.push_back(L"nem.win のフォルダで install.bat を走らせて（同梱の JS が nem.exe の隣の nem-resources\\modes に置かれる）、"
+                          L"nem を起こし直す");
     } else if (!status.loadSummary.empty()) {
         r.state = ToolState::Partial;
         r.fixes.push_back(L"上の誤りが出ている JS（init.js など）を直して、M-x load-file か nem の起こし直しで読み直す");

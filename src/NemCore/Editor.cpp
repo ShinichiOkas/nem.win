@@ -124,8 +124,14 @@ void Editor::installRegistries() {
     highlighter.setModeForFileName([this](const std::wstring& f) { return modes.modeForFileName(f); });
     highlighter.setHasMode([this](const std::wstring& m) { return modes.findMajor(m) != nullptr; });
     highlighter.setSyntaxResolver([](const std::wstring&) -> const SyntaxRules* { return nullptr; });
+    // メジャーモードが変わるたびに呼ばれる。色付けと revert-buffer が読む Buffer::majorMode もここでそろえる
+    //   （そろえないと find-file・set のモードが fundamental-mode のままに見えて、開いたファイルに色が付かない）。
     modes.invalidateHighlight = [this](BufferId b) {
-        for (auto& buf : buffers_) if (buf.get() == b) highlighter.noteChange(*buf, 0);
+        for (auto& buf : buffers_)
+            if (buf.get() == b) {
+                buf->majorMode = modes.state(b).major;
+                highlighter.noteChange(*buf, 0);
+            }
     };
 
     // 登録簿: まず Survival Card の全部を未実装で載せ、他の役のコマンド、最後に台本 01〜06 の本実装（同じ名前は後が勝つ）。

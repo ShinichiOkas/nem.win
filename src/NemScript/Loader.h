@@ -1,6 +1,7 @@
 // NemScript: 起動時の JS の読み込み（js-api.md §5・W-9・W-21）。
-//   順: 同梱の Resources/modes/*.js をファイル名の順（バイト順）→ %USERPROFILE%\.nem\init.js。
-//   同梱の JS は submodule のファイルをそのまま読む（W-9。手で写さない・書き換えない）。
+//   順: 同梱の JS（modes の *.js）をファイル名の順（バイト順）→ %USERPROFILE%\.nem\init.js。
+//   同梱の JS は submodule（external\nem.mac\Resources\modes）のファイルをそのまま読む（W-9。手で写さない・書き換えない）。
+//   導入した nem は、build.ps1 が submodule から exe の隣の nem-resources\modes へ置いた物を読む。
 //   読めないファイル（無い・UTF-8 でない）は黙って飛ばす。JS の誤りはファイルごとに貯めて、init.js の後に 1 つの文言にまとめる:
 //     「JS の読み込みで誤り: <ファイル名>: <文言> / <ファイル名>: <文言> / …」
 //   init.js の誤りも同じ文言に入る。起動とこの読み込みでは JS のタイマーを消さない（load-file だけが消す）。
@@ -38,7 +39,7 @@ public:
     FileResult loadFile(const std::wstring& path, const std::wstring& displayName);
 
     // 同梱の JS の置き場（最初に見つかった物。無ければ空）:
-    //   ① <exeDir>\Resources\modes  ② 環境変数 NEM_RESOURCES（<値>\modes）  ③ 開発時: <exeDir> の上を辿って external\nem.mac\Resources\modes
+    //   ① <exeDir>\nem-resources\modes  ② 環境変数 NEM_RESOURCES（<値>\modes）  ③ 開発時: <exeDir> の上を辿って external\nem.mac\Resources\modes
     static std::wstring bundledModesDirectory(const std::wstring& exeDir);
     // %USERPROFILE%\.nem\init.js（NEM_HOME があればその下。NEM_SNAPSHOT か置き場が無ければ空）。ファイルの有無は見ない。
     static std::wstring initJsPath();

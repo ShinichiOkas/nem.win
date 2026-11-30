@@ -1,6 +1,7 @@
 @echo off
 REM nem.win install: submodule -> toolchain check -> build.ps1
 REM Run after clone and after every git pull. ASCII / CRLF.
+REM Arguments are passed to build.ps1 (e.g. install.bat -InstallDir D:\tools).
 setlocal
 cd /d "%~dp0"
 set N=5
@@ -16,6 +17,7 @@ echo [2/%N%] git submodule update --init --recursive
 git submodule update --init --recursive
 if errorlevel 1 goto :fail_submodule
 if not exist "external\nem.mac\docs\spec\README.md" goto :fail_submodule_empty
+if not exist "external\nem.mac\Resources\modes\*.js" goto :fail_submodule_empty
 
 echo [3/%N%] WebView2 SDK %WV2_VER% (NuGet Microsoft.Web.WebView2 into %WV2_DIR%, WARN on failure: nem.exe is skipped)
 REM Windows SDK does not ship WebView2.h; fetch the .nupkg (zip) from nuget.org and expand it.
@@ -55,10 +57,10 @@ if errorlevel 1 goto :fail_no_cmake
 :have_cmake
 cmake --version | findstr /i version
 
-echo [5/%N%] build.ps1 (CMake configure + build + install nem.exe)
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1"
+echo [5/%N%] build.ps1 (build + selftest + install exe and bundled JavaScript + check the installed nem)
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" %*
 if errorlevel 1 goto :fail_build
-echo OK: nem.win is built and nem.exe is installed.
+echo OK: nem.win is built, installed and checked.
 exit /b 0
 
 :fail_submodule
@@ -72,7 +74,7 @@ echo FAIL: MSVC (cl.exe) not found. Install Visual Studio 2022 Build Tools with 
 echo   winget install Microsoft.VisualStudio.2022.BuildTools --override "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 exit /b 1
 :warn_wv2
-echo [WARN] WebView2 SDK could not be fetched. NemScript and nem.exe will NOT be built (NemCore, nem-spec, nem-selftest, nem-mcp are built). Retry install.bat with network, or set NEM_WEBVIEW2_SDK.
+echo [WARN] WebView2 SDK could not be fetched. NemScript and nem.exe will NOT be built (NemCore, nem-spec, nem-selftest, nem-mcp are built) and the install step will FAIL. Retry install.bat with network, or set NEM_WEBVIEW2_SDK.
 goto :have_wv2
 :fail_no_cmake
 echo FAIL: cmake not found. Install: winget install Kitware.CMake  (or add the CMake component to Build Tools)

@@ -20,6 +20,7 @@
 #include "NemWin/Dpi.h"
 #include "NemWin/DropTarget.h"
 #include "NemWin/FileAssoc.h"
+#include "NemWin/InstallCheck.h"
 #include "NemWin/JumpList.h"
 #include "NemWin/KeyTranslate.h"
 #include "NemWin/Launch.h"
@@ -1035,6 +1036,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         WriteCrashLog(msg);
         std::abort();
     });
+    // 導入の自己検査（NEM_INSTALL_CHECK。InstallCheck.h）。単一インスタンスの口を開ける前に終える（起動中の nem へ渡さない）。
+    if (const auto code = nem::win::runInstallCheckIfRequested()) return *code;
     // 統合点 1: 起動の口（Launch）。+行・nemac: URL・単一インスタンス。2 つ目なら起動中の nem へ渡して終わる。
     nem::launch::SingleInstance inst;
     auto reqs = nem::launch::parseCommandLine(GetCommandLineW());
@@ -1220,7 +1223,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         app.editor.echo(L"JS error: WebView2 を起こせません（ランタイムの有無を確かめる）");
     }
 
-    // 統合点 1: nem.* の受け皿 → 同梱の JS（Resources/modes/*.js）→ ~/.nem/init.js。
+    // 統合点 1: nem.* の受け皿 → 同梱の JS（nem-resources\modes\*.js）→ ~/.nem/init.js。
     std::wstring exeDir;
     {
         wchar_t buf[MAX_PATH * 4] = {};

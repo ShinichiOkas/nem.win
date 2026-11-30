@@ -1,5 +1,5 @@
 ﻿# nem.win のビルドと配置（PowerShell のみ。bash は使わない）
-#   CMake configure + build（Release, x64, build/）→ nem.exe を PATH 上の置き先へコピー
+#   CMake configure + build（Release, x64, build/）→ selftest → exe 3 つと同梱の JS を PATH 上の置き先へ配置 → 置き先の nem で自己検査
 # 置き先の決め方（CLAUDE.md の規則）:
 #   1. -InstallDir <パス>
 #   2. 環境変数 AGENT_INSTALL_DIR
@@ -25,6 +25,30 @@ if ([string]::IsNullOrEmpty($InstallDir)) {
         $InstallDir = Join-Path $env:USERPROFILE ".local\bin"
     }
 }
+
+if (-not $NoInstall) {
+    $InstallDir = [System.IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir))
+}
+$exeNames = @("nem.exe", "nem-mcp.exe", "nem-agent.exe")
+
+function Fail([string]$msg) { Write-Host "[build] FAIL: $msg"; exit 1 }
+
+# 置き先の exe が掴まれていたら失敗する（稼働中の本体は殺さない。師匠が作業中かもしれない）。
+#   ビルドの前（長いビルドと検査を待たせない）と、配置の直前の 2 回調べる。
+function Assert-InstalledExeWritable {
+    foreach ($name in $exeNames) {
+        $dest = Join-Path $InstallDir $name
+        if (Test-Path -LiteralPath $dest) {
+            try {
+                $stream = [System.IO.File]::Open($dest, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+                $stream.Close()
+            } catch {
+                Fail "cannot overwrite $dest (is it running? close nem; nem-mcp.exe may be held by Claude Code or another MCP client). Nothing installed : $($_.Exception.Message)"
+            }
+        }
+    }
+}
+if (-not $NoInstall) { Assert-InstalledExeWritable }
 
 $buildDir = Join-Path $PSScriptRoot "build"
 
@@ -82,22 +106,165 @@ if ($LASTEXITCODE -ne 0) { Write-Host "[build] FAIL: nem-selftest exit=$LASTEXIT
 
 if ($NoInstall) { Step "skip install (-NoInstall)"; exit 0 }
 
-Step "install nem.exe -> $InstallDir"
-New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-$dest = Join-Path $InstallDir "nem.exe"
-if ($nem) {
+# ---- 配置 ----
+# 置くもの: nem.exe・nem-mcp.exe・nem-agent.exe と、同梱の JS（submodule の external\nem.mac\Resources\modes → 置き先の nem-resources\modes。
+#   W-9: 手で写さず、リポジトリに複製を持たず、ビルドのたびにここで置く）。
+# 置き先は他の道具と共有する bin フォルダ（既定 ~/.local/bin）なので:
+#   - 資産のフォルダの名前は nem-resources（汎用の Resources は他の道具とぶつかる。nem.exe もこの名前だけを exe の隣に探す）
+#   - 置いたファイルは nem-resources\nem-install-manifest.txt に記録する。掃除（上流で消えた・名前の変わった JS。nem は *.js を全部読む）は
+#     そこに載ったファイルだけを消す。載っていないファイルは消さずに知らせる
+#   - nem-resources が印なしで中身を持つ・リンク（junction など）・ファイルのときは、何も書かずに失敗する
+#   - 稼働中の nem（nem.exe・nem-mcp.exe・nem-agent.exe）は殺さない。何も書く前に調べて失敗する
+#   - 置いた後に、置き先の nem.exe 自身に「どこの JS を読み、全部読めるか」を報告させて確かめる（下の自己検査）
+function Test-Link([string]$path) {
+    return [bool]((Get-Item -LiteralPath $path -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint)
+}
+
+$resourceDir = Join-Path $InstallDir "nem-resources"
+$modesDir = Join-Path $resourceDir "modes"
+$manifestPath = Join-Path $resourceDir "nem-install-manifest.txt"
+$manifestHeader = "# nem.win install manifest v1: files placed by build.ps1 (only these are removed on reinstall)"
+
+Step "install -> $InstallDir"
+
+# 1. 置くものがそろっているか
+$exeSources = @{}
+foreach ($name in $exeNames) {
+    $found = Find-Exe $name
+    # nem.exe は WebView2 SDK が無いと作られない（CMake の NEM_HAVE_WEBVIEW2）。そろわない配置はしない
+    if (-not $found) { Fail "$name was not built under $buildDir (nem.exe needs the WebView2 SDK: run install.bat); nothing installed" }
+    $exeSources[$name] = $found
+}
+$modesSource = Join-Path $PSScriptRoot "external\nem.mac\Resources\modes"
+$modeFiles = @()
+if (Test-Path -LiteralPath $modesSource -PathType Container) {
+    $modeFiles = @(Get-ChildItem -LiteralPath $modesSource -File | Where-Object { $_.Extension -eq ".js" })
+}
+if ($modeFiles.Count -eq 0) { Fail "no bundled JavaScript under $modesSource (run: git submodule update --init --recursive); nothing installed" }
+
+# 2. 資産のフォルダが自分の物か
+$oldEntries = @()
+if (Test-Path -LiteralPath $resourceDir) {
+    if (-not (Test-Path -LiteralPath $resourceDir -PathType Container)) { Fail "$resourceDir exists and is not a folder (not placed by nem); nothing installed" }
+    if (Test-Link $resourceDir) { Fail "$resourceDir is a link (not placed by nem); nothing installed" }
+    if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+        $lines = @([System.IO.File]::ReadAllLines($manifestPath))
+        if ($lines.Count -eq 0 -or $lines[0] -ne $manifestHeader) { Fail "$manifestPath is not a nem manifest; nothing installed" }
+        # 消してよいのは modes の直下の .js の名前だけ（記録が壊れていても外は消さない）
+        $oldEntries = @($lines | Select-Object -Skip 1 | Where-Object { $_ -match '^modes\\[^\\/:*?"<>|]+\.js$' })
+    } elseif (@(Get-ChildItem -LiteralPath $resourceDir -Force).Count -gt 0) {
+        Fail "$resourceDir has files but no nem manifest (not placed by nem). Move it away and retry; nothing installed"
+    }
+    if (Test-Path -LiteralPath $modesDir) {
+        if (-not (Test-Path -LiteralPath $modesDir -PathType Container)) { Fail "$modesDir is not a folder; nothing installed" }
+        if (Test-Link $modesDir) { Fail "$modesDir is a link; nothing installed" }
+    }
+}
+
+# 3. 置き先の exe が掴まれていないか（ビルドの間に起こされたかもしれないので、書く直前にもう一度）
+Assert-InstalledExeWritable
+
+# 4. exe
 try {
-    Copy-Item -LiteralPath $nem -Destination $dest -Force
+    New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+    foreach ($name in $exeNames) {
+        $dest = Join-Path $InstallDir $name
+        Copy-Item -LiteralPath $exeSources[$name] -Destination $dest -Force
+        Step "OK: $dest"
+    }
 } catch {
-    # 稼働中の nem.exe が掴んでいるときは殺さない（師匠が作業中かもしれない）。失敗として報告する
-    Write-Host "[build] FAIL: could not copy to $dest (is nem.exe running?) : $($_.Exception.Message)"
-    exit 1
+    Fail "could not copy to $InstallDir : $($_.Exception.Message)"
 }
-Step "OK: $dest"
-} else {
-    # WebView2 SDK が無いビルドでは nem.exe は作られない（CMake の NEM_HAVE_WEBVIEW2）。コピーしない
-    Write-Host "[build] WARN: nem.exe not built (WebView2 SDK missing); skipped install of $dest"
+
+# 5. 同梱の JS。記録は先に「古い＋新しい」で書く（途中で止まっても次の回に自分の物と分かる）
+try {
+    New-Item -ItemType Directory -Force -Path $modesDir | Out-Null
+    $newEntries = @($modeFiles | ForEach-Object { "modes\" + $_.Name })
+    $both = @(@($oldEntries) + @($newEntries) | Sort-Object -Unique)
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllLines($manifestPath, [string[]](@($manifestHeader) + $both), $utf8)
+    foreach ($entry in $oldEntries) {
+        if ($newEntries -contains $entry) { continue }
+        $stale = Join-Path $resourceDir $entry
+        if (Test-Path -LiteralPath $stale -PathType Leaf) {
+            Remove-Item -LiteralPath $stale -Force
+            Step "removed stale: $stale"
+        }
+    }
+    foreach ($file in $modeFiles) { Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $modesDir $file.Name) -Force }
+    [System.IO.File]::WriteAllLines($manifestPath, [string[]](@($manifestHeader) + $newEntries), $utf8)
+    Step "OK: $modesDir ($($modeFiles.Count) files)"
+} catch {
+    Fail "could not install the bundled JavaScript into $modesDir : $($_.Exception.Message)"
 }
-$mcp = Find-Exe "nem-mcp.exe"; if ($mcp) { Copy-Item -LiteralPath $mcp -Destination (Join-Path $InstallDir "nem-mcp.exe") -Force; Step "OK: $(Join-Path $InstallDir 'nem-mcp.exe')" } else { Write-Host "[build] WARN: nem-mcp.exe not found under $buildDir (not installed)" }
-$agent = Find-Exe "nem-agent.exe"; if ($agent) { Copy-Item -LiteralPath $agent -Destination (Join-Path $InstallDir "nem-agent.exe") -Force; Step "OK: $(Join-Path $InstallDir 'nem-agent.exe')" } else { Write-Host "[build] WARN: nem-agent.exe not found under $buildDir (not installed)" }
+$names = @($modeFiles | ForEach-Object { $_.Name })
+foreach ($other in @(Get-ChildItem -LiteralPath $modesDir -File | Where-Object { $_.Extension -eq ".js" -and $names -notcontains $_.Name })) {
+    Write-Host "[build] WARN: $($other.FullName) was not placed by nem (kept). nem loads every *.js in this folder; put your own JavaScript in %USERPROFILE%\.nem\init.js"
+}
+
+# 6. 自己検査: 置き先の nem.exe を NEM_INSTALL_CHECK で起こす（窓は出ない。起動中の nem には渡らない。~/.nem は読まない）。
+#   報告された読み込み元が置き先の nem-resources\modes でなければ不合格（ソースの checkout や NEM_RESOURCES を読んで通ってしまわない）。
+$checkRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-check-" + $PID + "-" + [System.Guid]::NewGuid().ToString("N").Substring(0, 8))
+$report = Join-Path $checkRoot "report.txt"
+$checkEnv = @{ "NEM_INSTALL_CHECK" = $report; "NEM_HOME" = $checkRoot; "NEM_RESOURCES" = $null; "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1" }
+$savedEnv = @{}
+$checkExit = $null
+$reportLines = @()
+try {
+    New-Item -ItemType Directory -Force -Path $checkRoot | Out-Null
+    foreach ($key in $checkEnv.Keys) {
+        $savedEnv[$key] = [System.Environment]::GetEnvironmentVariable($key)
+        [System.Environment]::SetEnvironmentVariable($key, $checkEnv[$key])
+    }
+    $process = Start-Process -FilePath (Join-Path $InstallDir "nem.exe") -WorkingDirectory $checkRoot -PassThru
+    $null = $process.Handle   # これを読まないと PowerShell 5.1 は終了コードを返さない
+    if ($process.WaitForExit(90000)) {
+        $checkExit = $process.ExitCode
+    } else {
+        $process.Kill()   # 自分が起こした検査のプロセスだけを終わらせる
+        $process.WaitForExit(5000) | Out-Null
+    }
+    if (Test-Path -LiteralPath $report) { $reportLines = @([System.IO.File]::ReadAllLines($report, [System.Text.Encoding]::UTF8)) }
+} catch {
+    Write-Host "[build] WARN: could not run the installed nem.exe : $($_.Exception.Message)"
+} finally {
+    foreach ($key in $savedEnv.Keys) { [System.Environment]::SetEnvironmentVariable($key, $savedEnv[$key]) }
+    Remove-Item -LiteralPath $checkRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+$problems = @()
+if ($null -eq $checkExit) { $problems += "the installed nem.exe did not finish the check" }
+elseif ($checkExit -ne 0) { $problems += "the installed nem.exe returned exit=$checkExit" }
+$reportedDir = ""
+$loaded = @()
+$scriptOk = $false
+$resultOk = $false
+foreach ($line in $reportLines) {
+    $cell = $line.Split("`t")
+    if ($cell[0] -eq "modes-dir") { $reportedDir = $cell[1] }
+    elseif ($cell[0] -eq "script") { $scriptOk = ($cell[1] -eq "ok") }
+    elseif ($cell[0] -eq "result") { $resultOk = ($cell[1] -eq "ok") }
+    elseif ($cell[0] -eq "file") {
+        if ($cell[2] -eq "ok") { $loaded += $cell[1] } else { $problems += "$($cell[1]): $($cell[2]) $($cell[3])" }
+    }
+}
+if ([string]::IsNullOrEmpty($reportedDir)) {
+    $problems += "the installed nem.exe found no bundled JavaScript"
+} elseif ([System.IO.Path]::GetFullPath($reportedDir) -ne [System.IO.Path]::GetFullPath($modesDir)) {
+    $problems += "the installed nem.exe reads $reportedDir instead of $modesDir"
+}
+if (-not $scriptOk) { $problems += "JavaScript did not start (WebView2 Runtime)" }
+if (-not $resultOk) { $problems += "the check did not report success" }
+foreach ($file in $modeFiles) {
+    if ($loaded -notcontains $file.Name) { $problems += "$($file.Name) was not loaded" }
+    $placed = Join-Path $modesDir $file.Name
+    if (-not (Test-Path -LiteralPath $placed -PathType Leaf)) { $problems += "$placed is missing" }
+    elseif ([System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($placed)) -ne
+        [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($file.FullName))) { $problems += "$placed differs from the submodule" }
+}
+if ($problems.Count -gt 0) {
+    foreach ($problem in $problems) { Write-Host "[build] check: $problem" }
+    Fail "install check failed for $InstallDir"
+}
+Step "OK: install check ($($modeFiles.Count) bundled JavaScript files loaded from $reportedDir)"
 exit 0
