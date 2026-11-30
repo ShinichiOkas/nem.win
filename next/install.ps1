@@ -1,5 +1,5 @@
 ﻿# nem-next（作り直し）のインストール。ビルドして、nem-next.exe と同梱の JS を置き先へ置く。
-#   powershell -File next\install.ps1 [-InstallDir <dir>] [-BuildDir <dir>] [-NoBuild] [-Register] [-StartMenuDir <dir>] [-NoShortcut]
+#   powershell -File next\install.ps1 [-InstallDir <dir>] [-BuildDir <dir>] [-NoBuild] [-Register] [-StartMenuDir <dir>] [-NoShortcut] [-Unregister]
 # 置き先: 1. -InstallDir  2. 環境変数 AGENT_INSTALL_DIR  3. %USERPROFILE%\.local\bin
 # 入れてある nem は置き換えない: 置くのは nem-next.exe・nem-next-mcp.exe・nem-next-agent.exe と nem-next-resources\ だけ。
 # レジストリはこの台本では書かない。-Register は印のファイル nem-next.register を置く: 次の起動から nem-next が自分で
@@ -11,7 +11,8 @@ param(
     [switch]$NoBuild,
     [switch]$Register,
     [string]$StartMenuDir = "",
-    [switch]$NoShortcut
+    [switch]$NoShortcut,
+    [switch]$Unregister
 )
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
@@ -26,6 +27,31 @@ if (-not $InstallDir) {
 $InstallDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir)
 if (-not $BuildDir) { $BuildDir = Join-Path $root "build" }
 $BuildDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BuildDir)
+
+# -Unregister: ビルドも配置もしないで、登録を消す（exe と資源は残す）。印・スタートメニュー（この置き先を指す時だけ）・
+#   レジストリとジャンプリスト（置いた nem-next.exe --unregister-shell）。NEM_NO_SHELL_REGISTER の時はレジストリと本物のスタートメニューに触れない
+if ($Unregister) {
+    $marker = Join-Path $InstallDir "nem-next.register"
+    if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker -Force; Step "OK: removed $marker" }
+    if (-not $StartMenuDir -and -not $env:NEM_NO_SHELL_REGISTER) { $StartMenuDir = [Environment]::GetFolderPath("Programs") }
+    if ($StartMenuDir) {
+        $lnk = Join-Path $StartMenuDir "nem-next.lnk"
+        if (Test-Path -LiteralPath $lnk) {
+            $target = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath
+            if ($target -ieq (Join-Path $InstallDir "nem-next.exe")) { Remove-Item -LiteralPath $lnk -Force; Step "OK: removed $lnk" }
+            else { Step "kept $lnk (it points to $target)" }
+        }
+    } else { Step "NEM_NO_SHELL_REGISTER: the start menu is not touched" }
+    $exe = Join-Path $InstallDir "nem-next.exe"
+    if (-not (Test-Path -LiteralPath $exe)) { Fail "$exe not found; the registry was not touched" }
+    $p = Start-Process -FilePath $exe -ArgumentList "--unregister-shell" -PassThru
+    $null = $p.Handle
+    if (-not $p.WaitForExit(60000)) { $p.Kill(); Fail "--unregister-shell did not finish" }
+    if ($p.ExitCode -eq 2) { Step "NEM_NO_SHELL_REGISTER: the registry was not touched" }
+    elseif ($p.ExitCode -ne 0) { Fail "--unregister-shell failed (exit $($p.ExitCode))" }
+    else { Step "OK: Explorer integration is unregistered" }
+    exit 0
+}
 
 Step "[1/4] build"
 if (-not $NoBuild) {

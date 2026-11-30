@@ -292,6 +292,7 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
       tb->text.removeMarker(startMark);
       tb->text.removeMarker(endMark);
       ed.dirty = true;
+      if (ed.platform.notify) ed.platform.notify(label, r.ok ? L"応答が届きました" : L"応答を取れませんでした");  // 役 R
       if (!r.ok) {
         // ollama に届かないときは直し方も言う（役 N・H-F6。apple の直し方は誤りの文に入っている）
         if (p == ai::Provider::Ollama && r.error.rfind(L"通信できません", 0) == 0)
@@ -578,6 +579,8 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
     appendLog(completed ? L"---\n**完了**（ツールの呼び出し " + std::to_wstring(run->toolCalls) + L" 回）\n"
                         : L"---\n**止まりました**: " + reason + L"\n");
     ed_.message(completed ? std::wstring(L"AI: 完了しました（*AI* に経過）") : L"AI: " + reason);
+    if (ed_.platform.notify && (completed || reason != L"止めました"))  // 役 R。自分で止めた時は出さない
+      ed_.platform.notify(L"AI", completed ? std::wstring(L"完了しました") : std::wstring(L"止まりました"));
   }
 
   Editor& ed_;

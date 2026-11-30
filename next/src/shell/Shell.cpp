@@ -27,12 +27,14 @@
 #include <thread>
 #include <vector>
 
+#include "ShellDrop.h"
 #include "ShellIme.h"
 #include "ShellKeys.h"
 #include "ShellLaunch.h"
 #include "ShellPerf.h"
 #include "ShellPlacement.h"
 #include "ShellRender.h"
+#include "ShellWinRt.h"
 
 namespace nem::shell {
 
@@ -41,7 +43,10 @@ namespace {
 constexpr wchar_t kFrameClass[] = L"NemFrame";
 constexpr wchar_t kWakeClass[] = L"NemShellWake";
 constexpr UINT WM_NEM_SNAPSHOT = WM_APP + 1;
+constexpr UINT WM_NEM_TASK = WM_APP + 3;
 constexpr UINT_PTR kUncloakTimer = 1;
+constexpr UINT_PTR kTestDropTimer = 2;
+constexpr wchar_t kToastAppId[] = L"nem.win.next";  // ShellIntegration の AppUserModelID と同じ
 
 std::wstring envValue(const wchar_t* name) {
   wchar_t buf[2048];
@@ -73,12 +78,14 @@ struct MenuGroup {
 // コマンドでない項目（OS の物。mac の「しまう」「nem について」に当たる）
 constexpr wchar_t kMenuMinimize[] = L":minimize";
 constexpr wchar_t kMenuAbout[] = L":about";
+constexpr wchar_t kMenuShare[] = L":share";  // Windows の共有（nem.mac のメニューには無い OS 連携の項目）
 const std::vector<MenuGroup>& menuGroups() {
   static const std::vector<MenuGroup> groups = {
       {L"ファイル(&F)",
        {{L"開く…\tC-x C-f", L"find-file"},
         {L"保存\tC-x C-s", L"save-buffer"},
         {L"別名で保存…\tC-x C-w", L"write-file"},
+        {L"選択範囲を共有…", kMenuShare},
         {nullptr, nullptr},
         {L"バッファを閉じる\tC-x k", L"kill-buffer"},
         {nullptr, nullptr},
@@ -151,6 +158,9 @@ struct Shell::Impl {
     POINT pressPoint{};   // 押した所（これより動くまでドラッグにしない）
     bool dragging = false;
     WindowId pressWindow{};  // 押した窓（ドラッグはこの中に寄せる）
+    bool regionPress = false;  // 領域の中を押した（引けば外へのドラッグ、そのまま離せば普通のクリック）
+    LPARAM regionPressAt = 0;
+    WPARAM regionPressKeys = 0;
     int wheelRemainder = 0;  // 1 刻みに満たないホイールの残り（タッチパッド）
     bool primary = false;    // 最初の窓（位置と大きさを覚える）
     bool cloaked = false;
@@ -183,6 +193,8 @@ struct Shell::Impl {
   input::Seq seq = 0;
   input::Seq lastPushed = 0;
   bool offscreen = false;
+  std::vector<std::function<void()>> tasks;  // mutex の下（ほかのスレッドから UI で行う事）
+  std::wstring osDumpPath;                   // NEM_OS_DUMP
   bool rememberPlacement = false;  // 試験の形では読み書きしない（確かめる時は NEM_TEST_WINDOW_STATE=1 と LOCALAPPDATA を分ける）
   bool dark = false;
   bool exiting = false;
@@ -321,7 +333,7 @@ struct Shell::Impl {
     BOOL on = TRUE;
     p->cloaked = SUCCEEDED(DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &on, sizeof(on)));
     if (p->cloaked) SetTimer(hwnd, kUncloakTimer, 1500, nullptr);  // 写しが来なくても隠れたままにしない
-    DragAcceptFiles(hwnd, TRUE);
+    registerDrop(*p);
     ime.attach(hwnd);
     if (restore && !offscreen) SetWindowPlacement(hwnd, &saved);  // 最大化もここで戻る
     else ShowWindow(hwnd, offscreen ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL);
@@ -338,6 +350,7 @@ struct Shell::Impl {
     if (focused == f.get()) focused = nullptr;
     rememberFrame(*f);
     f->surface = Surface{};
+    RevokeDragDrop(f->hwnd);
     SetWindowLongPtrW(f->hwnd, GWLP_USERDATA, 0);
     DestroyWindow(f->hwnd);
   }
@@ -548,6 +561,11 @@ struct Shell::Impl {
       showAbout(f.hwnd);
       return;
     }
+    if (wcscmp(name, kMenuShare) == 0) {
+      ime.commitComposition();
+      inbox.push(input::OsRequestEvent{nextSeq(), f.id, input::OsRequestEvent::Kind::ShareRegion});
+      return;
+    }
     std::wstring command = name;
     // 端末の char モードのペーストは端末へ（keys §3・terminal §6）
     if (command == L"yank" && current && current->input.terminalCharMode) command = L"terminal-paste";
@@ -605,22 +623,149 @@ struct Shell::Impl {
     return 1;
   }
 
-  void onDrop(FrameWindow& f, HDROP drop) {
-    const UINT n = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
-    for (UINT i = 0; i < n; ++i) {
-      const UINT len = DragQueryFileW(drop, i, nullptr, 0);
-      std::wstring path(len + 1, L'\0');
-      DragQueryFileW(drop, i, path.data(), len + 1);
-      path.resize(len);
-      Value value;
-      value.kind = Value::Kind::String;
-      value.s = path;
-      Value args;
-      args.kind = Value::Kind::Object;
-      args.object.emplace_back(L"path", value);
-      inbox.push(input::CommandEvent{nextSeq(), f.id, L"find-file", args, true});
+  // ---- ドラッグ＆ドロップ（受ける。ShellDrop.h）
+  void registerDrop(FrameWindow& f) {
+    FrameWindow* fp = &f;  // RevokeDragDrop は窓を壊す前に呼ぶので、受け口より窓の記録が長く生きる
+    DropCallbacks cb;
+    cb.files = [this, fp](const std::vector<std::wstring>& paths) {
+      for (const auto& path : paths) pushCommand(*fp, L"find-file", L"path", path);
+    };
+    cb.text = [this, fp](POINT screen, const std::wstring& text) { onDropText(*fp, screen, text); };
+    if (IDropTarget* target = createDropTarget(std::move(cb))) {
+      RegisterDragDrop(f.hwnd, target);
+      target->Release();
     }
-    DragFinish(drop);
+  }
+
+  void pushCommand(FrameWindow& f, const wchar_t* name, const wchar_t* key, const std::wstring& text) {
+    Value value;
+    value.kind = Value::Kind::String;
+    value.s = text;
+    Value args;
+    args.kind = Value::Kind::Object;
+    args.object.emplace_back(key, value);
+    inbox.push(input::CommandEvent{nextSeq(), f.id, name, args, true});
+  }
+
+  // 落とした所へポイントを置いて（押して離すのと同じ）、insert で入れる。1 字でもキーとして扱わせない
+  void onDropText(FrameWindow& f, POINT screen, const std::wstring& text) {
+    if (current && current->input.terminalCharMode) {
+      inbox.push(input::NoticeEvent{nextSeq(), L"端末へのテキストのドロップは未実装"});
+      return;
+    }
+    ime.commitComposition();
+    POINT pt = screen;
+    ScreenToClient(f.hwnd, &pt);
+    const LPARAM at = MAKELPARAM(pt.x, pt.y);
+    sendMouse(f, input::MouseEvent::Kind::Down, 0, at, 0, 0);
+    sendMouse(f, input::MouseEvent::Kind::Up, 0, at, 0, 0);
+    pushCommand(f, L"insert", L"text", text);
+  }
+
+  // 押した所が領域（選んでいる範囲）の字の上か
+  bool onRegion(const FrameWindow& f, LPARAM lp) {
+    const view::FrameView* v = viewOf(f);
+    if (!v) return false;
+    RECT rc{};
+    GetClientRect(f.hwnd, &rc);
+    const float scale = 96.0f / static_cast<float>(GetDpiForWindow(f.hwnd));
+    const Hit hit = renderer.hitTest(*v, GET_X_LPARAM(lp) * scale, GET_Y_LPARAM(lp) * scale, rc.right * scale, rc.bottom * scale);
+    if (!hit.inWindow || hit.lineIndex < 0) return false;
+    for (const auto& w : v->windows) {
+      if (w.id != hit.window || w.layout == view::Layout::Cells) continue;
+      if (hit.lineIndex >= static_cast<int>(w.lines.size())) return false;
+      const view::Line& line = *w.lines[static_cast<size_t>(hit.lineIndex)];
+      const Pos length = static_cast<Pos>(line.graphemeU16.empty() ? 0 : line.graphemeU16.size() - 1);
+      for (const auto& o : line.overlays)
+        if (o.kind == view::Overlay::Kind::Region && hit.grapheme >= o.start && hit.grapheme < std::min<Pos>(o.end, length))
+          return true;
+    }
+    return false;
+  }
+
+  // ---- ほかのスレッドから UI で行う事
+  void post(std::function<void()> task) {
+    const HWND w = wake.load();
+    if (!w) return;
+    {
+      std::lock_guard<std::mutex> lock(mutex);
+      tasks.push_back(std::move(task));
+    }
+    PostMessageW(w, WM_NEM_TASK, 0, 0);
+  }
+  void runTasks() {
+    std::vector<std::function<void()>> now;
+    {
+      std::lock_guard<std::mutex> lock(mutex);
+      now.swap(tasks);
+    }
+    for (auto& t : now)
+      if (!exiting) t();
+  }
+
+  // 出すはずの中身を書き出すだけにする口（試験。真なら OS には何も出さない）
+  bool dumpOs(const std::wstring& line) {
+    if (osDumpPath.empty()) return false;
+    FILE* out = nullptr;
+    if (_wfopen_s(&out, osDumpPath.c_str(), L"a, ccs=UTF-8") == 0 && out) {
+      fwprintf(out, L"%s\n", line.c_str());
+      fclose(out);
+    }
+    return true;
+  }
+
+  FrameWindow* frameFor(FrameId id) {
+    for (auto& f : frames)
+      if (f->id == id) return f.get();
+    return frames.empty() ? nullptr : frames.front().get();
+  }
+
+  // 通知: nem が前面なら出さない（エコーで分かる）。タスクバーを点滅させ、登録があればトースト
+  void doNotify(const std::wstring& title, const std::wstring& body) {
+    if (dumpOs(L"notify\t" + title + L"\t" + body) || offscreen || frames.empty()) return;
+    const HWND front = GetForegroundWindow();
+    if (front && find(front)) return;
+    FLASHWINFO flash{sizeof(flash), frames.front()->hwnd, FLASHW_TRAY | FLASHW_TIMERNOFG, 3, 0};
+    FlashWindowEx(&flash);
+    showToast(kToastAppId, title, body);
+  }
+  void doShare(FrameId id, const std::wstring& title, const std::wstring& text) {
+    if (dumpOs(L"share\t" + title + L"\t" + text) || offscreen) return;
+    FrameWindow* f = frameFor(id);
+    if (f && !showShareText(f->hwnd, title, text)) inbox.push(input::NoticeEvent{nextSeq(), L"Windows の共有の画面を出せません"});
+  }
+  void doDrag(const std::wstring& text) {
+    if (dumpOs(L"drag\t" + text) || offscreen) return;
+    if (GetKeyState(VK_LBUTTON) >= 0) return;  // もう離していた
+    inMenu = true;  // OS のドラッグの輪の間の打鍵（ESC の取りやめ）は OS の物
+    ReleaseCapture();
+    dragTextOut(text);
+    inMenu = false;
+  }
+
+  // 試験の形だけ: NEM_TEST_DROP=<UTF-8 の文字のファイル> を、受け口へ直接落とす（本物のドラッグは起こさない）
+  void testDrop(FrameWindow& f) {
+    const std::wstring path = envValue(L"NEM_TEST_DROP");
+    FILE* in = nullptr;
+    if (!offscreen || path.empty() || _wfopen_s(&in, path.c_str(), L"r, ccs=UTF-8") != 0 || !in) return;
+    std::wstring text;
+    wchar_t buf[512];
+    while (fgetws(buf, ARRAYSIZE(buf), in)) text += buf;
+    fclose(in);
+    DropCallbacks cb;
+    cb.text = [this, &f](POINT screen, const std::wstring& t) { onDropText(f, screen, t); };
+    IDropTarget* target = createDropTarget(std::move(cb));
+    IDataObject* data = createTextData(text);
+    if (target && data) {
+      POINT pt{40, 12};
+      ClientToScreen(f.hwnd, &pt);
+      DWORD effect = DROPEFFECT_COPY;
+      target->DragEnter(data, 0, POINTL{pt.x, pt.y}, &effect);
+      effect = DROPEFFECT_COPY;
+      target->Drop(data, 0, POINTL{pt.x, pt.y}, &effect);
+    }
+    if (data) data->Release();
+    if (target) target->Release();
   }
 
   LRESULT frameProc(FrameWindow& f, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -649,6 +794,11 @@ struct Shell::Impl {
         return 0;
       }
       case WM_TIMER:
+        if (wp == kTestDropTimer) {
+          KillTimer(hwnd, kTestDropTimer);
+          testDrop(f);
+          return 0;
+        }
         if (wp == kUncloakTimer) {
           KillTimer(hwnd, kUncloakTimer);
           uncloak(f);
@@ -743,6 +893,13 @@ struct Shell::Impl {
         f.pressPoint = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
         f.dragging = false;
         if (!offscreen) SetCapture(hwnd);
+        // 領域の中を左ボタンで押した時は、引くか離すかが分かるまで中核へ送らない（送ると領域が消える）
+        f.regionPress = button == 0 && !(wp & (MK_SHIFT | MK_CONTROL)) && GetKeyState(VK_MENU) >= 0 && onRegion(f, lp);
+        if (f.regionPress) {
+          f.regionPressAt = lp;
+          f.regionPressKeys = wp;
+          return 0;
+        }
         sendMouse(f, input::MouseEvent::Kind::Down, button, lp, wp, 0);
         return 0;
       }
@@ -759,6 +916,10 @@ struct Shell::Impl {
         const int button = msg == WM_LBUTTONUP ? 0 : (msg == WM_RBUTTONUP ? 1 : 2);
         f.buttonDown = -1;
         ReleaseCapture();
+        if (f.regionPress && button == 0) {  // 引かずに離した: 普通のクリック
+          f.regionPress = false;
+          sendMouse(f, input::MouseEvent::Kind::Down, 0, f.regionPressAt, f.regionPressKeys, 0);
+        }
         sendMouse(f, input::MouseEvent::Kind::Up, button, lp, wp, 0);
         return 0;
       }
@@ -768,6 +929,13 @@ struct Shell::Impl {
           if (!f.dragging && (std::abs(GET_X_LPARAM(lp) - f.pressPoint.x) >= GetSystemMetrics(SM_CXDRAG) ||
                               std::abs(GET_Y_LPARAM(lp) - f.pressPoint.y) >= GetSystemMetrics(SM_CYDRAG)))
             f.dragging = true;
+          if (f.dragging && f.regionPress) {  // 領域を引いた: 文字を中核にもらって外へ出す
+            f.regionPress = false;
+            f.dragging = false;
+            f.buttonDown = -1;
+            inbox.push(input::OsRequestEvent{nextSeq(), f.id, input::OsRequestEvent::Kind::DragRegion});
+            return 0;
+          }
           if (f.dragging) sendMouse(f, input::MouseEvent::Kind::Drag, 0, lp, wp, 0);
         }
         return 0;
@@ -780,9 +948,6 @@ struct Shell::Impl {
           sendMouse(f, input::MouseEvent::Kind::Wheel, 0, lp, wp, steps > 0 ? WHEEL_DELTA : -WHEEL_DELTA);
         return 0;
       }
-      case WM_DROPFILES:
-        onDrop(f, reinterpret_cast<HDROP>(wp));
-        return 0;
       case WM_SETTINGCHANGE:
         if (lp && wcscmp(reinterpret_cast<const wchar_t*>(lp), L"ImmersiveColorSet") == 0) {
           const bool now = systemUsesDarkTheme();
@@ -814,6 +979,10 @@ struct Shell::Impl {
 
   static LRESULT CALLBACK wakeWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_COPYDATA && instance) return instance->onLaunch(reinterpret_cast<const COPYDATASTRUCT*>(lp));
+    if (msg == WM_NEM_TASK && instance) {
+      instance->runTasks();
+      return 0;
+    }
     if (msg == WM_NEM_SNAPSHOT && instance) {
       instance->applySnapshot();
       return 0;
@@ -858,10 +1027,11 @@ Status Shell::start() {
   Impl& p = *impl_;
   Impl::instance = &p;
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-  if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
+  if (FAILED(OleInitialize(nullptr))) {  // ドラッグ＆ドロップは OleInitialize が要る（STA）
     // すでに初期化済みならそのまま使う
   }
   p.capturePath = envValue(L"NEM_SNAPSHOT");
+  p.osDumpPath = envValue(L"NEM_OS_DUMP");
   p.offscreen = envValue(L"NEM_SHELL_OFFSCREEN") == L"1" || envValue(L"NEM_NO_ACTIVATE") == L"1" || !p.capturePath.empty();
   p.rememberPlacement = !p.offscreen || envValue(L"NEM_TEST_WINDOW_STATE") == L"1";
   p.dark = systemUsesDarkTheme();
@@ -928,6 +1098,7 @@ Status Shell::start() {
   p.hook = SetWindowsHookExW(WH_KEYBOARD, Impl::keyboardHook, nullptr, GetCurrentThreadId());
 
   p.wake.store(wake);
+  if (p.offscreen && !envValue(L"NEM_TEST_DROP").empty()) SetTimer(first->hwnd, kTestDropTimer, 4000, nullptr);
   bool post = false;
   {
     std::lock_guard<std::mutex> lock(p.mutex);
@@ -956,6 +1127,19 @@ void Shell::publish(view::SnapshotPtr snapshot) {
     std::lock_guard<std::mutex> lock(p.mutex);
     p.wakePosted = false;
   }
+}
+
+void Shell::notify(const std::wstring& title, const std::wstring& body) {
+  Impl* p = impl_.get();
+  p->post([p, title, body] { p->doNotify(title, body); });
+}
+void Shell::shareText(FrameId frame, const std::wstring& title, const std::wstring& text) {
+  Impl* p = impl_.get();
+  p->post([p, frame, title, text] { p->doShare(frame, title, text); });
+}
+void Shell::dragText(FrameId, const std::wstring& text) {
+  Impl* p = impl_.get();
+  p->post([p, text] { p->doDrag(text); });
 }
 
 int Shell::runMessageLoop() {

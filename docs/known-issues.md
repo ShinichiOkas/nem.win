@@ -32,9 +32,11 @@
 | K-PV-4 | 窓なしの実行（--drive・外の口だけ）では preview-buffer は true を返すだけで何も出ない（仕様は「未実装: preview-buffer（表示側が無い）」） | next/src/features/preview/Preview.cpp |
 | K-CUST-2 | Ctrl+, で customize を開く口（メニュー「設定」・features §17 の固有の案）が無い。M-x customize で開く | next/src/shell/Shell.cpp |
 | K-CUST-3 | custom.json が起動のときに読めなかった起動では、直しても保存しない（nem の起動し直しが要る）。型の合わない値は、利用者が変えるまでファイルに残す（mac は落とす） | next/src/core/Options.cpp saveOptions |
-| K-OS-1 | エクスプローラーの連携（プログラムから開く・右クリックの「nem-next で開く」・nemac:・最近使ったファイル）は実機のレジストリでは未確認。試作の間は利用者が選んだ時だけ働く（next\install.ps1 -Register が置く印 nem-next.register か NEM_SHELL_REGISTER=1）。書く中身は NEM_SHELL_REGISTER_DUMP=<file> で見られる。登録を消す口はまだ無い | next/src/features/os/ShellIntegration.cpp |
+| K-OS-1 | エクスプローラーの連携（プログラムから開く・右クリックの「nem-next で開く」・nemac:・最近使ったファイル）は実機のレジストリでは未確認。試作の間は利用者が選んだ時だけ働く（next\install.ps1 -Register が置く印 nem-next.register か NEM_SHELL_REGISTER=1）。書く中身は NEM_SHELL_REGISTER_DUMP=<file> で見られる。登録を消す口は next\install.ps1 -Unregister（nem-next --unregister-shell）。確かめは消すはずの中身の書き出しと NEM_NO_SHELL_REGISTER で何もしないことまでで、実際のレジストリでは消していない | next/src/features/os/ShellIntegration.cpp |
 | K-OS-2 | ジャンプリストは OS の自動の「最近」だけ。W-25 の固定タスク「新しい窓」は付けていない（引数なしの 2 つ目の起動は spec files-state §4.2 では「前に出すだけ」で、新しい窓にならないため） | next/src/features/os/ShellIntegration.cpp |
-| K-OS-3 | テキストのドラッグ＆ドロップ・共有・トースト通知・Windows の検索は未着手（docs/os-integration.md） | next/src/shell/Shell.cpp onDrop |
+| K-OS-3 | Windows の検索と、共有を受ける側（ShareTarget。パッケージ ID が要る）は未着手。ドラッグ＆ドロップ（ファイル・テキストの受け口、外へのドラッグ）と共有の画面は実機では未確認。端末の char モードへのテキストのドロップは未実装（エコーで知らせる）。ミニバッファや分けた窓へ落とした時の位置も未確認 | next/src/shell/ShellDrop.cpp・Shell.cpp onDropText |
+| K-OS-9 | 通知は実際に出していない（NEM_OS_DUMP の書き出しの口だけで、compile・grep・AI を走らせていないので呼び出しの道は未確認）。トーストはパッケージ ID の無い exe では HKCU の AppUserModelId の登録で出る見込み（未確認。登録を選んでいなければタスクバーの点滅だけ）。押しても nem は前に出ない見込み。短い compile・grep でも前面でなければ知らせる。nem.mac は通知を出さない（Windows 側の追加） | next/src/shell/ShellWinRt.cpp・Shell.cpp doNotify |
+| K-OS-10 | 外へのドラッグのため、選んだ範囲の字の上を左ボタンで押した時は、離すまで（または引くまで）中核へ送らない。nem.mac は範囲の中から引くと選び直しになるが、nem-next は文字を外へ出す（Shift・Ctrl・Alt を押していれば今まで通り）。端末のバッファは対象外 | next/src/shell/Shell.cpp onRegion |
 | K-OS-4 | 起動の後に引数のファイルが開くまで、まっさらな LOCALAPPDATA の試験では数秒かかった（JS の場の立ち上げの後に開く。仕様の順どおり。性能は未測定） | next/src/core/Core.cpp run |
 | K-OS-5 | マウス: 2 回押しの語の判定は IsCharAlphaNumericW（サロゲートの字は全部語とみなす）。最後の行より下を押すとバッファの末尾（nem.mac は最後の行のその桁）。確かめは --drive の mouse の手と、自分の画面の外の窓へのマウスのメッセージ（2 回押し・ドラッグ・窓の外へのドラッグ・横送りの行・ミニバッファ）。実物のマウス・拡大率の違う画面・IME の変換中のクリックは未確認 | next/src/core/View.cpp handleMouse |
 | K-PV-5 | 窓の試験で 1 回だけ（00:54・メモリが逼迫した時間）、プレビューの窓が出なかった。打った字を足す回だったのにバッファは未変更のまま終了しており、積んだ打鍵が届いていない見込み（プレビューの窓の側とは限らない）。原因は未調査。同じ版のその後の起動では出た。再発したら NEM_SNAPSHOT で主窓を撮ると切り分けられる | next/src/shell/Shell.cpp |

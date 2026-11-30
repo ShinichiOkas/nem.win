@@ -18,6 +18,22 @@ struct RegistryValue {
 
 std::vector<RegistryValue> registrationPlan(const std::wstring& exePath);
 
+// 登録を消す手（HKCU\Software\Classes の下）。nem-next の名前の物だけ。
+struct RemovalStep {
+  enum class Kind {
+    Tree,                 // キーを下ごと消す（nem-next の名前のキーだけ）
+    Value,                // 値 1 つだけを消す（.txt などのキーは残す）
+    TreeIfCommandIsOurs,  // shell\open\command が nem-next.exe を指す時だけ下ごと消す（nemac:）
+  };
+  Kind kind = Kind::Tree;
+  std::wstring key;
+  std::wstring name;
+};
+std::vector<RemovalStep> removalPlan();
+// `nem-next --unregister-shell`。NEM_SHELL_REGISTER_DUMP=<file> は消すはずの中身を書き出すだけ（何も消さない）。
+// NEM_NO_SHELL_REGISTER=1 なら何もしない。戻り値: 0 済（書き出しを含む）・2 何もしなかった・1 失敗がある
+int unregisterShell();
+
 // 窓を作る前に呼ぶ（AppUserModelID は窓より先に決める）。上の条件に合わなければ何もしない。
 void startShellIntegration(const std::wstring& exeDirectory, const std::wstring& exePath, bool testShape);
 

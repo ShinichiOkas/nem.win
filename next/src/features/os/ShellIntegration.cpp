@@ -74,6 +74,66 @@ void dumpPlan(const std::wstring& path, const std::wstring& exePath) {
 
 }  // namespace
 
+std::vector<RemovalStep> removalPlan() {
+  using Kind = RemovalStep::Kind;
+  std::vector<RemovalStep> v;
+  for (const wchar_t* ext : kExtensions) v.push_back({Kind::Value, std::wstring(ext) + L"\\OpenWithProgids", kProgId});
+  v.push_back({Kind::Tree, kProgId, L""});
+  v.push_back({Kind::Tree, std::wstring(L"Applications\\") + kExeName, L""});
+  v.push_back({Kind::Tree, L"*\\shell\\nem-next", L""});
+  v.push_back({Kind::Tree, L"Directory\\shell\\nem-next", L""});
+  v.push_back({Kind::Tree, std::wstring(L"AppUserModelId\\") + kAppUserModelId, L""});
+  v.push_back({Kind::TreeIfCommandIsOurs, L"nemac", L""});
+  return v;
+}
+
+int unregisterShell() {
+  if (const std::wstring dump = env(L"NEM_SHELL_REGISTER_DUMP"); !dump.empty()) {
+    std::wstring out;
+    for (const auto& s : removalPlan()) {
+      if (s.kind == RemovalStep::Kind::Value) out += L"delete value HKCU\\" + classes(s.key) + L" [" + s.name + L"]\n";
+      else if (s.kind == RemovalStep::Kind::Tree) out += L"delete key HKCU\\" + classes(s.key) + L"\n";
+      else out += L"delete key HKCU\\" + classes(s.key) + L" (only if its command is nem-next.exe)\n";
+    }
+    out += L"jump list: remove the recent items of AppUserModelID " + std::wstring(kAppUserModelId) + L"\n";
+    const std::string u8 = wideToUtf8(out);
+    try {
+      core::writeFileAtomic(core::absolutePath(dump, L""), std::vector<unsigned char>(u8.begin(), u8.end()));
+    } catch (const NemError&) {
+      return 1;
+    }
+    return 0;
+  }
+  if (!env(L"NEM_NO_SHELL_REGISTER").empty()) return 2;
+  bool failed = false;
+  auto check = [&failed](LSTATUS st) {
+    if (st != ERROR_SUCCESS && st != ERROR_FILE_NOT_FOUND && st != ERROR_PATH_NOT_FOUND) failed = true;
+  };
+  for (const auto& s : removalPlan()) {
+    const std::wstring key = classes(s.key);
+    if (s.kind == RemovalStep::Kind::Value) {
+      check(RegDeleteKeyValueW(HKEY_CURRENT_USER, key.c_str(), s.name.c_str()));
+      continue;
+    }
+    if (s.kind == RemovalStep::Kind::TreeIfCommandIsOurs) {
+      std::wstring command;
+      if (!readValue(s.key + L"\\shell\\open\\command", L"", command) || command.find(kExeName) == std::wstring::npos) continue;
+    }
+    check(RegDeleteTreeW(HKEY_CURRENT_USER, key.c_str()));
+  }
+  // nem-next のジャンプリストの「最近」だけを消す（SHAddToRecentDocs に空を渡すと全部消えるので使わない）
+  if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
+    IApplicationDestinations* destinations = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_ApplicationDestinations, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&destinations)))) {
+      if (SUCCEEDED(destinations->SetAppID(kAppUserModelId))) destinations->RemoveAllDestinations();
+      destinations->Release();
+    }
+    CoUninitialize();
+  }
+  SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+  return failed ? 1 : 0;
+}
+
 std::vector<RegistryValue> registrationPlan(const std::wstring& exePath) {
   const std::wstring open = L"\"" + exePath + L"\" \"%1\"";
   const std::wstring icon = L"\"" + exePath + L"\",0";
@@ -86,6 +146,8 @@ std::vector<RegistryValue> registrationPlan(const std::wstring& exePath) {
       // 「プログラムから開く」の一覧
       {app, L"FriendlyAppName", L"nem-next"},
       {app + L"\\shell\\open\\command", L"", open},
+      // パッケージ ID の無い exe の通知（トースト）は、この登録の名前で出る
+      {std::wstring(L"AppUserModelId\\") + kAppUserModelId, L"DisplayName", L"nem-next"},
   };
   for (const wchar_t* ext : kExtensions) {  // 既定のアプリは奪わない（候補に足すだけ）
     v.push_back({std::wstring(ext) + L"\\OpenWithProgids", kProgId, L""});

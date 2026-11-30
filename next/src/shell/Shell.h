@@ -24,6 +24,11 @@ class Shell final : public view::SnapshotSink {
   std::optional<std::wstring> readClipboard();
   void writeClipboard(const std::wstring& text);
   void beep();
+  // 通知・共有・外へのドラッグ（役 R。どのスレッドからでも。UI のスレッドで行う）。試験の形では何も出さない。
+  // NEM_OS_DUMP=<file> があれば、出すはずの中身をそのファイルに足すだけで OS には何も出さない。
+  void notify(const std::wstring& title, const std::wstring& body);
+  void shareText(FrameId frame, const std::wstring& title, const std::wstring& text);
+  void dragText(FrameId frame, const std::wstring& text);
   bool testMode() const;  // 試験の形（Shell.cpp の頭の環境変数）。前面・キー入力・音・クリップボードに触れない
 
   // 起動の口（役 K が追加・ShellLaunch.h）: setLaunchName は start の前、setLaunchHandler は中核を起こした後に呼ぶ。

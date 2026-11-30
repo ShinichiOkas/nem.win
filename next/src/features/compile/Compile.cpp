@@ -93,6 +93,11 @@ void finished(Editor& ed, Buffer& b, State& st, int status, bool killed) {
     if (errors > 0) e += L"（エラー・警告 " + std::to_wstring(errors) + L" 件。C-x ` で次へ）";
     ed.message(e);
   }
+  // 長い処理の終わりの通知（役 R）。出力の中身は載せない。自分で止めた時は出さない
+  if (!killed && ed.platform.notify)
+    ed.platform.notify(b.name, status == 0 || (st.isGrep && status == 1)
+                                   ? std::wstring(L"終わりました")
+                                   : L"終了コード " + std::to_wstring(status) + L" で終わりました");
 }
 
 // 走っている物がある間だけ、中核のタイマーで出力を取り込む

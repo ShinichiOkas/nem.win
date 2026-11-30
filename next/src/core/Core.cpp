@@ -79,6 +79,22 @@ struct Core::Impl {
           } else if constexpr (std::is_same_v<T, input::NoticeEvent>) {
             editor.processedSeq = x.seq;
             editor.message(x.text);
+          } else if constexpr (std::is_same_v<T, input::OsRequestEvent>) {
+            editor.processedSeq = x.seq;
+            editor.selectFrame(x.frame);
+            Buffer* b = editor.buffer(editor.selectedWindow().buffer);
+            std::optional<std::pair<Pos, Pos>> region;
+            if (b && b->markActive) region = b->region();
+            if (!region || region->first >= region->second) {
+              if (x.kind == input::OsRequestEvent::Kind::ShareRegion) editor.message(L"共有する範囲がありません（C-SPC で選ぶ）");
+            } else {
+              const std::wstring text = b->substring(region->first, region->second);
+              if (x.kind == input::OsRequestEvent::Kind::DragRegion) {
+                if (editor.platform.dragText) editor.platform.dragText(x.frame, text);
+              } else if (editor.platform.shareText) {
+                editor.platform.shareText(x.frame, b->name, text);
+              }
+            }
           } else if constexpr (std::is_same_v<T, input::CommandEvent>) {
             editor.processedSeq = x.seq;
             editor.selectFrame(x.frame);

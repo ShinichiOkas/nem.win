@@ -95,9 +95,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   std::vector<std::wstring> args(argv + 1, argv + argc);
   LocalFree(argv);
   // 試験の起動（窓なし・画面の外）は誤りのダイアログを出さない（利用者の作業の邪魔をしない）
-  const bool testRun = hasEnv(L"NEM_SHELL_OFFSCREEN") || (!args.empty() && (args[0] == L"--drive" || args[0] == L"--dump-registry" || args[0] == L"--conformance"));
+  const bool testRun = hasEnv(L"NEM_SHELL_OFFSCREEN") || (!args.empty() && (args[0] == L"--drive" || args[0] == L"--dump-registry" || args[0] == L"--conformance" || args[0] == L"--unregister-shell"));
   if (testRun) SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
   if (args.size() >= 2 && args[0] == L"--dump-registry") return dumpRegistry(args[1]);
+  if (!args.empty() && args[0] == L"--unregister-shell") return nem::os::unregisterShell();
   if (args.size() >= 3 && args[0] == L"--conformance")
     return nem::app::conformance(args[1], std::vector<std::wstring>(args.begin() + 2, args.end()), resourceDirectory());
   if (args.size() >= 3 && args[0] == L"--drive") {
@@ -158,6 +159,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     platform.writeClipboard = [&shell](const std::wstring& t) { shell.writeClipboard(t); };
   }
   platform.beep = [&shell] { shell.beep(); };
+  platform.notify = [&shell](const std::wstring& title, const std::wstring& body) { shell.notify(title, body); };
+  platform.shareText = [&shell](nem::FrameId f, const std::wstring& title, const std::wstring& text) { shell.shareText(f, title, text); };
+  platform.dragText = [&shell](nem::FrameId f, const std::wstring& text) { shell.dragText(f, text); };
   platform.webView2Version = nem::js::webView2RuntimeVersion;  // 状態の画面（役 N）
 
   core.start();

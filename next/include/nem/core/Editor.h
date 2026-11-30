@@ -204,6 +204,10 @@ struct Platform {
   std::function<std::optional<std::wstring>()> readClipboard;
   std::function<void(const std::wstring&)> writeClipboard;
   std::function<void()> beep;
+  // OS 連携（役 R が追加）。無ければ何もしない
+  std::function<void(const std::wstring& title, const std::wstring& body)> notify;  // 長い処理の終わり。前面かは UI が決める
+  std::function<void(FrameId, const std::wstring& title, const std::wstring& text)> shareText;  // Windows の共有の画面
+  std::function<void(FrameId, const std::wstring& text)> dragText;                             // 外へのドラッグを始める
   std::function<std::wstring()> webView2Version;  // WebView2 ランタイムの版（無ければ空）。状態の画面が使う（役 N が追加）
 };
 
