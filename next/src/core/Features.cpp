@@ -5,10 +5,12 @@ namespace nem::core {
 
 void registerBasicCommands(Editor& ed);
 void registerHelpBasics(Editor& ed);
+void registerSearchCommands(Editor& ed);
 
 void registerAllFeatures(Editor& ed) {
   registerBasicCommands(ed);
   registerHelpBasics(ed);
+  registerSearchCommands(ed);
 }
 
 }  // namespace nem::core
