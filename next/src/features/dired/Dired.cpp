@@ -8,6 +8,7 @@
 #include <ctime>
 
 #include "nem/core/Editor.h"
+#include "nem/core/SyntaxHighlighter.h"
 
 namespace nem::core {
 namespace {
@@ -328,6 +329,31 @@ std::wstring copySourceName(Editor& ed) {
   return st.entries[static_cast<size_t>(i)].name;
 }
 
+// dired-mode の色付け（nem.mac の Dired.swift と同じ 3 つ。見出しは Windows のドライブ文字のパスにも当てる）
+void defineDiredSyntax(Editor& ed) {
+  auto* highlighter = dynamic_cast<SyntaxHighlighter*>(ed.highlighter());
+  if (!highlighter) return;
+  auto rule = [](const wchar_t* match, long long group, const wchar_t* face) {
+    return Value::obj({{L"match", Value::string(match)}, {L"group", Value::integer(group)}, {L"face", Value::string(face)}});
+  };
+  const Value spec = Value::obj(
+      {{L"numbers", Value::boolean(false)},
+       {L"patterns", Value::array({rule(L"^  (?:[/~\\\\]|[A-Za-z]:).*:$", 0, L"keyword"),
+                                   rule(L"^[ D] d.{38}(.+)$", 1, L"function-name"), rule(L"^D.*$", 0, L"error")})}});
+  const Status status = highlighter->define(L"dired-mode", spec);
+  if (!status.isOk()) {
+    ed.message(L"dired-mode: " + status.message);
+    return;
+  }
+  // 登録簿（--dump-registry）の syntax に数える
+  const auto previous = ed.modeDeclInfo;
+  ed.modeDeclInfo = [previous](const std::wstring& mode) {
+    Value info = previous ? previous(mode) : Value::null();
+    if (mode == L"dired-mode") info.set(L"syntax", Value::boolean(true));
+    return info;
+  };
+}
+
 std::wstring askDirectoryInitial(Editor& ed) {
   std::wstring d = displayPath(ed.working().directory);
   if (!d.empty() && !isSep(d.back())) d += L'\\';
@@ -339,6 +365,7 @@ std::wstring askDirectoryInitial(Editor& ed) {
 void registerDired(Editor& ed) {
   Editor* e = &ed;
 
+  defineDiredSyntax(ed);
   ed.openDirectory = [e](const std::wstring& dir) -> Buffer& { return openBuffer(*e, dir); };
 
   auto askDirectory = [e](const std::wstring& prompt) {
