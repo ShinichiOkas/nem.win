@@ -43,6 +43,11 @@ add_library(NemCore STATIC src/core/Core.cpp src/core/JsPort.cpp
   src/core/Help.cpp src/core/NemApi.cpp src/core/SearchCommands.cpp
   src/text/CoreHighlighter.cpp)  # 色付けの本体を中核の口につなぐ（役 C）
 target_link_libraries(NemCore PUBLIC NemText NemBoundary PRIVATE shell32 ole32 uuid advapi32 user32)
+# 機能を載せ替える役のソース（置けば入る。登録は src/core/Features.cpp）
+file(GLOB nem_feature_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/features/*.cpp")
+if(nem_feature_sources)
+  target_sources(NemCore PRIVATE ${nem_feature_sources})
+endif()
 # registry.json（共通仕様の生成物）を中核に埋め込む（コマンド・キー・顔・設定項目の正）
 set(nem_registry "${CMAKE_CURRENT_SOURCE_DIR}/../external/nem.mac/docs/spec/generated/registry.json")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${nem_registry}")
