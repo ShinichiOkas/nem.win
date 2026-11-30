@@ -60,7 +60,8 @@ void resetToolNames() { g_toolNames.clear(); }
 std::string handleMessage(const std::wstring& socketPath, const std::string& lineUtf8) {
     nem::Value msg;
     try {
-        msg = nem::Value::parseJson(nem::utf8ToWide(lineUtf8));
+        // 整数でない数を含む行も読む（捨てると相手が答えを待ち続ける）。拒むのは口の側（args が読めません）
+        msg = nem::Value::parseJson(nem::RemoteServer::neutralizeNonIntegerNumbers(nem::utf8ToWide(lineUtf8)));
     } catch (const nem::NemError&) {
         return ""; // JSON として読めない行は飛ばす
     }
