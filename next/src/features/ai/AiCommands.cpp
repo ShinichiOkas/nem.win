@@ -92,16 +92,22 @@ struct Preset {
   Value system;  // 文字列か JS の関数。null なら fallback
 };
 
+ai::Dispatcher dispatcher(const std::shared_ptr<Gate>& gate) {
+  return [gate](std::function<void()> f) {
+    std::lock_guard<std::mutex> g(gate->m);
+    if (gate->editor) gate->editor->post(std::move(f));
+  };
+}
+
 class Assistant : public std::enable_shared_from_this<Assistant> {
  public:
   explicit Assistant(Editor& ed)
       : ed_(ed),
         gate_(std::make_shared<Gate>()),
-        http_([gate = gate_](std::function<void()> f) {
-          std::lock_guard<std::mutex> g(gate->m);
-          if (gate->editor) gate->editor->post(std::move(f));
-        }),
-        llm_(settings_, secrets_, http_) {
+        http_(dispatcher(gate_)),
+        llm_(settings_, secrets_, http_),
+        agentHttp_(dispatcher(gate_)),
+        agentLlm_(settings_, secrets_, agentHttp_) {
     gate_->editor = &ed;
     Editor* e = &ed;
     settings_.defaultModelFor = [e](ai::Provider p) {
@@ -116,6 +122,7 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
       gate_->editor = nullptr;
     }
     http_.cancelAll();
+    agentHttp_.cancelAll();
   }
 
   // ---------------------------------------------------------------- *AI*
@@ -246,7 +253,7 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
 
   void stop() {
     if (!running()) throw NemError(L"走っている AI はありません");
-    http_.cancelAll();
+    agentHttp_.cancelAll();  // 待っている M-x llm・モデルの一覧は止めない
     finish(run_, false, L"止めました");
   }
 
@@ -469,7 +476,7 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
     ++run->steps;
     const ai::Json body = ai::buildAgentBody(run->provider, run->model, run->system, run->messages, run->tools);
     auto self = weak_from_this();
-    llm_.agentRequest(run->provider, run->model, body, [self, run](ai::JsonResult r) {
+    agentLlm_.agentRequest(run->provider, run->model, body, [self, run](ai::JsonResult r) {
       auto a = self.lock();
       if (!a || !run->running || run != a->run_) return;  // 止めた後の応答は捨てる
       a->ed_.dirty = true;
@@ -589,6 +596,8 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
   ai::Secrets secrets_;
   ai::Http http_;
   ai::LLMClient llm_;
+  ai::Http agentHttp_;  // M-x ai の要求だけ（ai-stop で止めるのはこちら）
+  ai::LLMClient agentLlm_;
   std::shared_ptr<Run> run_;
 };
 
