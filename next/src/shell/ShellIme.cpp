@@ -338,6 +338,8 @@ void Ime::focus() {
   if (impl_->tm && impl_->dm) impl_->tm->SetFocus(impl_->dm.Get());
 }
 
+bool Ime::feedDisabled() const { return impl_->feedDisabled; }
+
 bool Ime::composing() const { return impl_->store && impl_->store->composing; }
 
 bool Ime::keyDown(WPARAM vk, LPARAM lp) {

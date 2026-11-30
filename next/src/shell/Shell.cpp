@@ -752,7 +752,7 @@ Status Shell::start() {
   const std::wstring logPath = envValue(L"NEM_SHELL_LOG");
   if (!logPath.empty() && _wfopen_s(&p.log, logPath.c_str(), L"w, ccs=UTF-8") != 0) p.log = nullptr;
   const bool imeOk = p.ime.start(std::move(cb));  // 失敗しても素の字は通る
-  p.trace(L"TSF の立ち上げ %s", imeOk ? L"成功" : L"失敗");
+  p.trace(L"TSF の立ち上げ %s・打鍵の供給を止めた=%d", imeOk ? L"成功" : L"失敗", p.ime.feedDisabled() ? 1 : 0);
 
   p.renderer.setStyle(L"", 0, {}, p.dark);  // 寸法だけ先に決める
   p.inbox.push(input::ThemeEvent{p.nextSeq(), p.dark});

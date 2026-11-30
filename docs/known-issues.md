@@ -10,3 +10,8 @@
 | K-TEXT-1 | 後ろ向きの正規表現の検索は行の頭から区切って走査する。前の行から始まり改行をまたぐ一致は、先頭からの走査と違うことがある。見つからないときは大きいバッファで走査を何度か繰り返す | next/src/text/Search.cpp search |
 | K-TEXT-2 | 描画の写しの顔（view::FaceStyle）に打ち消し（strike・options-modes §3.6）の欄が無い | next/include/nem/Snapshot.h |
 | K-TEXT-3 | コードブロックの背景は「中の顔+code-block」という名前の顔を setFace で足して表す。顔の一覧・customize・custom.json の @faces は名前に + を含む顔を除く必要がある | next/src/text/CoreHighlighter.cpp layered |
+| K-SH-1 | 日本語入力（TSF）は本物の IME で未確認。組は実機で通った形（フック＋打鍵の供給を止める＋ITfKeystrokeMgr、テキストストアは proto/ime.cpp）。調べる時は NEM_SHELL_LOG に打鍵の振り分けと IME の出来事が出る（打った字が残る） | next/src/shell/Shell.cpp・ShellIme.cpp |
+| K-SH-2 | プレビューの窓（Snapshot::previews）はまだ出ない | next/src/shell/Shell.cpp |
+| K-SH-3 | 行は行ごとの IDWriteTextLayout（DrawGlyphRun のキャッシュではない）。端末の格子は 1 字ずつ組むので遅い。性能は未測定 | next/src/shell/ShellRender.cpp |
+| K-SH-4 | メニューの帯は暗い表示でも明るいまま | next/src/shell/Shell.cpp buildMenu |
+| K-SH-5 | scripts/snapshot.ps1・perf.ps1 は古い src の exe 向けのまま。nem-next は NEM_SHELL_OFFSCREEN=1・NEM_SNAPSHOT=<bmp> で絵を撮れる | next/src/shell/Shell.cpp 冒頭 |

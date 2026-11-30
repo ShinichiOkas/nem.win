@@ -24,6 +24,7 @@ class Ime {
   void attach(HWND hwnd);    // この窓の打鍵を同じ文書へ
   void focus();              // 窓がフォーカスを得た
   bool composing() const;
+  bool feedDisabled() const;  // システムの打鍵の供給を止められたか（止められないと IME が前置きの後の字を先に取る）
   // 打鍵 1 つを IME へ。食べたら true（TestKeyDown → KeyDown）
   bool keyDown(WPARAM vk, LPARAM lp);
   bool keyUp(WPARAM vk, LPARAM lp);
