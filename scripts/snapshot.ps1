@@ -54,6 +54,8 @@ public struct MSG { public IntPtr hwnd; public uint message; public IntPtr wPara
 
 function Send-Text([string]$text) {
     foreach ($ch in $text.ToCharArray()) {
+        # 空白は実機と同じくキーで送る。NemWin は SPC を WM_KEYDOWN で受けるため、WM_CHAR だけの空白は端末や本文に入らない。
+        if ($ch -eq ' ') { Send-Key 'SPC'; continue }
         [NemSnap.Native]::PostMessage($script:hwnd, [uint32]0x102, [IntPtr][int]$ch, [IntPtr]1) | Out-Null
         Start-Sleep -Milliseconds 20
     }

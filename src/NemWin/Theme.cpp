@@ -132,6 +132,10 @@ Rgba Theme::modelineBackground() const {
 Rgba Theme::modelineInactiveBackground() const {
     return dark_ ? blendOver(fg_, 0.08f, bg_) : blendOver(fg_, 0.06f, bg_);
 }
+Rgba Theme::match() const {
+    return blendOver(Rgba::fromRgb(dark_ ? 0xFFD60A : 0xFFCC00), dark_ ? 0.45f : 0.55f, bg_);
+}
+
 Rgba Theme::region() const {
     return dark_ ? blendOver(accent_, 0.38f, bg_) : blendOver(accent_, 0.28f, bg_);
 }

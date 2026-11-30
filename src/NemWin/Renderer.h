@@ -119,6 +119,10 @@ struct WindowView {
     bool regionActive = false;
     size_t regionStart = 0;
     size_t regionEnd = 0;
+    // isearch・query-replace のいまの一致。Theme::match() の色で塗る（リージョンより上）。位置は UTF-16 のオフセット。
+    bool matchActive = false;
+    size_t matchStart = 0;
+    size_t matchEnd = 0;
 };
 
 // 窓の画素の矩形（桁・行の単位）。layout() の結果。

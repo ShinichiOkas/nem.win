@@ -9,6 +9,7 @@
 #include "NemCore/Command.h"
 #include "NemCore/Editor.h"
 #include "NemCore/Highlight.h"
+#include "NemCore/SearchMacroCommands.h"
 #include "NemCore/StyleTable.h"
 #include "NemCore/TerminalSession.h"
 #include "NemScript/Bindings.h"
@@ -280,13 +281,28 @@ nem::win::FrameModel BuildFrameModel(App& app) {
     nem::Frame& frame = app.editor.frames().current();
     std::vector<nem::Window*> order = frame.windows();
     const nem::Window* selected = &frame.selectedWindow();
+    // isearch・query-replace のいまの一致（nem.mac の searchHighlight）
+    std::optional<nem::win::GraphemeRange> match;
+    if (app.editor.extras) {
+        const auto* found = app.editor.extras->isearch.state();
+        const auto* replacing = app.editor.extras->queryReplace.state();
+        if (found && found->match) match = nem::win::GraphemeRange{ found->match->begin, found->match->end };
+        else if (replacing && replacing->match) match = nem::win::GraphemeRange{ replacing->match->begin, replacing->match->end };
+    }
     for (nem::Window* w : order) {
         // 位置（point・先頭行・リージョン）は描画の単位（UTF-16・0 始まり）に直して組む（ViewModel）
-        nem::win::WindowView v = nem::win::makeWindowView(*w, w == selected);
+        nem::win::WindowView v = nem::win::makeWindowView(*w, w == selected, match);
         const long long topLine = static_cast<long long>(v.topLine);
-        // 統合点 7: 端末のバッファはモードラインに Term:char／Term:copy／Term:exited を出す（端末でなければ空のまま）。
+        // 統合点 7: 端末のバッファのモード名は Term:char／Term:copy／Term:exited（端末でなければ空）。
         std::wstring term = app.editor.terminalHost().modeLineName(w->buffer());
-        if (!term.empty()) v.modeline = L"-UUU:----F1  " + w->buffer().name() + L"   (" + term + L")";
+        {
+            nem::FileCoding coding; // ファイルの無いバッファは既定（UTF-8・LF）
+            if (auto it = app.editor.fileStates.find(&w->buffer()); it != app.editor.fileStates.end()) coding = it->second.coding;
+            const bool terminal = !term.empty();
+            const bool readOnly = w->buffer().readOnly() || app.editor.modes.isReadOnly(&w->buffer());
+            v.modeline = nem::win::modeLineText(*w, coding, readOnly, terminal,
+                                                terminal ? term : app.editor.modes.modeLineName(&w->buffer()));
+        }
         // 統合点 3: lineStyles（Highlighter の jit-lock → StyleRun）。端末のバッファは色付けの対象外。
         //   空のままなら Renderer が既定の見た目で描く。
         // 統合点 7: 端末のバッファは TerminalBuffer::styleAt（スタイル番号）→ TerminalSession::styleOf（TermStyle）→ Face で StyleRun を作る。
@@ -657,7 +673,19 @@ bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
     if (app.keyReadActive || app.charReadActive) {
         if (ctrl && vk == 'G') { QuitKeyRead(app, hwnd); return true; }
         if (alt && (vk == VK_F4 || vk == VK_SPACE)) return false;
-        if (app.charReadActive) return false; // 文字は WM_CHAR で受ける（修飾つきは捨てる）
+        if (app.charReadActive) {
+            // 文字は WM_CHAR で受ける。修飾つき・名前のキー（SPC を除く）はキー名のまま渡し、受け側が「1 文字を使います」と言う
+            //   （nem.mac の feedCharReader）。
+            auto key = nem::win::translateKeyDown(vk, lParam, false);
+            if (key.kind != nem::win::KeyTranslation::Kind::Key || key.keyName == L"SPC") return false;
+            auto done = EndKeyRead(app);
+            if (done) {
+                try { done(key.keyName); }
+                catch (const nem::NemError& e) { app.editor.echo(e.message); }
+            }
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return true;
+        }
         auto r = nem::win::translateKeyDown(vk, lParam, app.keyReadDispatcher.pending());
         using K = nem::win::KeyTranslation::Kind;
         if (r.kind == K::Key && !r.keyName.empty()) { FeedKeyRead(app, hwnd, r.keyName); return true; }

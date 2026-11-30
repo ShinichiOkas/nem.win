@@ -3,9 +3,13 @@
 //   中核の位置は書記素の単位・行番号は 1 始まり。描画が受けるのは UTF-16 のオフセット・読み飛ばす行の数（0 始まり）。
 #pragma once
 
+#include "NemCore/Coding.h"
 #include "NemCore/Frames.h"
 #include "NemWin/Renderer.h"
 
+#include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace nem::win {
@@ -20,6 +24,16 @@ bool syncWindowGeometry(nem::Frame& frame, const GridSize& grid);
 
 // 1 窓の buffer・point・topLine・selected・リージョンを組む（modeline・lineStyles は組まない）。
 //   リージョンは選んでいる窓にだけ出す（nem.mac と同じ。Emacs の highlight-nonselected-windows の既定）。
-WindowView makeWindowView(const nem::Window& window, bool selected);
+//   match は isearch・query-replace のいまの一致（書記素の位置の [begin, end)）。選んでいる窓にだけ出す。
+using GraphemeRange = std::pair<long long, long long>;
+WindowView makeWindowView(const nem::Window& window, bool selected, const std::optional<GraphemeRange>& match = std::nullopt);
+
+// モードラインの文字列（nem.mac FrameView.drawWindow と同じ形）:
+//   " <文字コード><改行><状態>  <名前>    <位置>  L<行>  C<桁>    (<モード>)"
+//   文字コードは UTF-8 が U・CP932 が S、改行は LF が ":"・CRLF が "\"。状態は -- ／ **（変更あり）、読み取り専用は %% ／ %*。
+//   端末のバッファは仕組みとして読み取り専用にしているだけなので %% にしない。位置は All／Top／Bot／割合。
+//   window.visibleLines を使うので syncWindowGeometry の後に呼ぶ。
+std::wstring modeLineText(const nem::Window& window, const nem::FileCoding& coding, bool readOnly, bool terminal,
+                          const std::wstring& modeName);
 
 } // namespace nem::win

@@ -538,7 +538,15 @@ void SearchMacroExtras::registerCommands() {
                 args.set(L"register", Value::string(input));
                 proceed(args);
             };
-            if (E->readChar) { E->readChar(prompt, std::move(done)); return; }
+            if (E->readChar) {
+                // 1 打を読む口。1 文字でないキー（C-a・RET など）は言って止める（nem.mac の feedCharReader）。
+                E->readChar(prompt, [E, done](const std::wstring& key) mutable {
+                    if (!registers::Registers::isSingleChar(key)) { E->echo(L"レジスタには 1 文字を使います: " + key); return; }
+                    E->echo(L"");
+                    done(key);
+                });
+                return;
+            }
             if (!E->askString) throw NemError(L"引数 register が要ります（対話では集められません）");
             E->askString(prompt, L"", std::move(done), AskOptions{});
         };

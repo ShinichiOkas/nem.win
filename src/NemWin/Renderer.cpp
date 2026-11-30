@@ -440,23 +440,25 @@ void Renderer::drawWindow(const WindowView& view, const WindowRect& rect, const 
         const int hs = pointHere ? lineScrollColumns(Grid::columnOf(line, view.point - pos, tabWidth), rect.cols) : 0;
         const int firstVisible = hs > 0 ? 1 : 0;   // 送っている行の左端の 1 桁は "$"
 
-        // リージョン（ポイントとマークの間）の背景。文字より先に塗る。改行を含む行は行末に 1 セル足す（Emacs と同じ見た目）。
-        if (view.regionActive && view.regionEnd > view.regionStart) {
+        // リージョン（ポイントとマークの間）と、検索・置換のいまの一致の背景。文字より先に塗る。改行を含む行は行末に 1 セル足す（Emacs と同じ見た目）。
+        auto paintRange = [&](size_t from, size_t to, const Rgba& color) {
+            if (to <= from) return;
             const size_t lineEndWithNl = (nl == std::wstring::npos) ? end : end + 1;
-            if (view.regionStart < lineEndWithNl && view.regionEnd > pos) {
-                const size_t s = std::max(view.regionStart, pos);
-                const size_t e = std::min(view.regionEnd, end);
-                int c0 = Grid::columnOf(line, s - pos, tabWidth);
-                int c1 = (e > s) ? Grid::columnOf(line, e - pos, tabWidth) : c0;
-                if (view.regionEnd > end && nl != std::wstring::npos) c1 = std::max(c1, Grid::textWidth(line, tabWidth)) + 1;
-                c0 = std::max(c0 - hs, firstVisible);
-                c1 = std::min(c1 - hs, rect.cols);
-                if (c1 > c0) {
-                    float x0 = grid_.columnX(rect.col + c0), x1 = grid_.columnX(rect.col + c1), y0 = grid_.rowY(rect.row + r);
-                    target_->FillRectangle(D2D1::RectF(x0, y0, x1, y0 + grid_.cellH), brush(toD2d(theme_.region())));
-                }
+            if (from >= lineEndWithNl || to <= pos) return;
+            const size_t s = std::max(from, pos);
+            const size_t e = std::min(to, end);
+            int c0 = Grid::columnOf(line, s - pos, tabWidth);
+            int c1 = (e > s) ? Grid::columnOf(line, e - pos, tabWidth) : c0;
+            if (to > end && nl != std::wstring::npos) c1 = std::max(c1, Grid::textWidth(line, tabWidth)) + 1;
+            c0 = std::max(c0 - hs, firstVisible);
+            c1 = std::min(c1 - hs, rect.cols);
+            if (c1 > c0) {
+                float x0 = grid_.columnX(rect.col + c0), x1 = grid_.columnX(rect.col + c1), y0 = grid_.rowY(rect.row + r);
+                target_->FillRectangle(D2D1::RectF(x0, y0, x1, y0 + grid_.cellH), brush(toD2d(color)));
             }
-        }
+        };
+        if (view.regionActive) paintRange(view.regionStart, view.regionEnd, theme_.region());
+        if (view.matchActive) paintRange(view.matchStart, view.matchEnd, theme_.match());
 
         // 1 行を「同じ顔の半角の連続」「全角 1 字」「TAB」に分けて桁へ置く。
         int col = 0;

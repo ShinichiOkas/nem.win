@@ -296,6 +296,54 @@ void runRenderTests(void (*check)(bool, const wchar_t*)) {
     check(nem::win::lineScrollColumns(79, 80) == 39 && nem::win::lineScrollColumns(150, 80) == 110,
           L"lineScrollColumns: scrolls the cursor to the middle when it would leave the window");
 
+    // ---- 12. モードラインと一致の強調 ----
+    {
+        nem::Editor ed;
+        nem::Buffer& b = ed.currentBuffer();
+        b.setText(L"\xD83D\xDE00 abc\n");
+        nem::Window& w = ed.frames().selectedWindow();
+        w.visibleLines = 20;
+        w.gotoPoint(2);
+        nem::FileCoding coding;
+        check(nem::win::modeLineText(w, coding, false, false, L"Fundamental") ==
+                  L" U:--  " + b.name() + L"    All  L1  C2    (Fundamental)",
+              L"modeLineText: UTF-8/LF unmodified");
+        coding.encoding = nem::Encoding::Cp932;
+        coding.lineEnding = nem::LineEnding::Crlf;
+        b.setModified(true);
+        check(nem::win::modeLineText(w, coding, false, false, L"Text").rfind(L" S\\**  ", 0) == 0, L"modeLineText: CP932/CRLF modified");
+        check(nem::win::modeLineText(w, coding, true, false, L"Text").rfind(L" S\\%*  ", 0) == 0, L"modeLineText: read-only modified");
+        b.setModified(false);
+        check(nem::win::modeLineText(w, coding, true, false, L"Text").rfind(L" S\\%%  ", 0) == 0, L"modeLineText: read-only");
+        check(nem::win::modeLineText(w, coding, true, true, L"Term:char").rfind(L" S\\--  ", 0) == 0, L"modeLineText: a terminal is not shown as read-only");
+        std::wstring many;
+        for (int i = 0; i < 100; ++i) many += L"x\n";
+        b.setText(many);
+        w.visibleLines = 21;
+        w.setStartLine(1);
+        check(nem::win::modeLineText(w, coding, false, false, L"m").find(L"    Top  ") != std::wstring::npos, L"modeLineText: Top");
+        w.setStartLine(41);
+        check(nem::win::modeLineText(w, coding, false, false, L"m").find(L"    50%  ") != std::wstring::npos, L"modeLineText: percent");
+        w.setStartLine(101);
+        check(nem::win::modeLineText(w, coding, false, false, L"m").find(L"    Bot  ") != std::wstring::npos, L"modeLineText: Bot");
+
+        b.setText(L"\xD83D\xDE00 abc\n");
+        auto v = nem::win::makeWindowView(w, true, nem::win::GraphemeRange{ 2, 5 });
+        check(v.matchActive && v.matchStart == 3 && v.matchEnd == 6, L"makeWindowView: the search match is in UTF-16 offsets");
+        check(!nem::win::makeWindowView(w, false, nem::win::GraphemeRange{ 2, 5 }).matchActive,
+              L"makeWindowView: the search match only on the selected window");
+    }
+    {
+        // レジスタの 1 文字読みに修飾つきのキーが来たら、言って止める
+        nem::Editor ed;
+        std::wstring lastEcho;
+        ed.echoCallback = [&lastEcho](const std::wstring& s) { lastEcho = s; };
+        ed.currentBuffer().setText(L"abc");
+        ed.readChar = [](const std::wstring&, std::function<void(const std::wstring&)> done) { done(L"C-a"); };
+        ed.feedKeys(L"C-x r SPC");
+        check(lastEcho == L"レジスタには 1 文字を使います: C-a", L"register: a modified key is refused with a message");
+    }
+
     // ---- 11. M-x compile の問い ----
     {
         nem::Editor ed;

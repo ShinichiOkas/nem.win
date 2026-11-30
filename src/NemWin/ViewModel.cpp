@@ -35,7 +35,7 @@ bool syncWindowGeometry(nem::Frame& frame, const GridSize& grid) {
     return sizeChanged;
 }
 
-WindowView makeWindowView(const nem::Window& window, bool selected) {
+WindowView makeWindowView(const nem::Window& window, bool selected, const std::optional<GraphemeRange>& match) {
     const nem::Buffer& b = window.buffer();
     WindowView v;
     v.buffer = &b;
@@ -53,7 +53,34 @@ WindowView makeWindowView(const nem::Window& window, bool selected) {
             }
         }
     }
+    if (selected && match && match->second > match->first) {
+        v.matchActive = true;
+        v.matchStart = b.utf16Offset(match->first);
+        v.matchEnd = b.utf16Offset(match->second);
+    }
     return v;
+}
+
+std::wstring modeLineText(const nem::Window& window, const nem::FileCoding& coding, bool readOnly, bool terminal,
+                          const std::wstring& modeName) {
+    const nem::Buffer& b = window.buffer();
+    std::wstring s = L" ";
+    s += coding.encoding == nem::Encoding::Utf8 ? L'U' : L'S';
+    s += coding.lineEnding == nem::LineEnding::Lf ? L':' : L'\\';
+    if (readOnly && !terminal) s += b.modified() ? L"%*" : L"%%";
+    else s += b.modified() ? L"**" : L"--";
+    const long long lines = b.lineCount();
+    const long long visible = std::max<long long>(1, window.visibleLines);
+    const long long first = std::max<long long>(0, window.startLine() - 1);
+    std::wstring where;
+    if (lines <= visible) where = L"All";
+    else if (first == 0) where = L"Top";
+    else if (first + visible >= lines) where = L"Bot";
+    else where = std::to_wstring(first * 100 / std::max<long long>(1, lines - visible)) + L"%";
+    s += L"  " + b.name() + L"    " + where;
+    s += L"  L" + std::to_wstring(b.lineOf(window.point())) + L"  C" + std::to_wstring(b.columnOf(window.point()));
+    s += L"    (" + modeName + L")";
+    return s;
 }
 
 } // namespace nem::win
