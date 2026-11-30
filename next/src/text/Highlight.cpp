@@ -40,6 +40,9 @@ class LineRegex {
   bool bind(std::wstring_view text) {
     UErrorCode st = U_ZERO_ERROR;
     uregex_setText(re_, reinterpret_cast<const UChar*>(text.empty() ? L"" : text.data()), static_cast<int32_t>(text.size()), &st);
+    // 戻り読みが爆発する式（利用者のモードの (a+)+b など）で中核が固まると、未保存を保存できなくなるので打ち切る
+    // （打ち切った式はその先の色が付かないだけ。単位は ICU の step の束。長い行ほど広げる）
+    uregex_setTimeLimit(re_, static_cast<int32_t>(std::min<std::size_t>(200 + text.size() / 100, 100000)), &st);
     return U_SUCCESS(st);
   }
   bool findNext() {
