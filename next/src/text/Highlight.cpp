@@ -435,6 +435,15 @@ std::shared_ptr<const Syntax> HighlightEngine::embedded(const std::wstring& lang
   return lookup_.syntaxOf(mode);
 }
 
+std::shared_ptr<const Syntax> HighlightEngine::embeddedSeen(const std::wstring& lang,
+                                                           const std::map<std::wstring, std::wstring>* aliases) {
+  for (const Embedded& e : embeddedSeen_)
+    if (e.aliases == aliases && e.lang == lang) return e.syntax;
+  auto found = embedded(lang, aliases);
+  embeddedSeen_.push_back({aliases, lang, found});
+  return found;
+}
+
 int HighlightEngine::languageIndex(const std::wstring& lang) {
   for (std::size_t i = 0; i < languages_.size(); ++i)
     if (languages_[i] == lang) return static_cast<int>(i);
@@ -460,7 +469,7 @@ LineState HighlightEngine::line(std::wstring_view text, LineState entry, const S
         return 0;
       }
       const std::wstring lang = li < static_cast<int>(languages_.size()) ? languages_[static_cast<std::size_t>(li)] : std::wstring();
-      const auto inner = embedded(lang, &cb.aliases);
+      const auto inner = embeddedSeen(lang, &cb.aliases);
       if (!inner) {
         whole(std::wstring());
         return entry;
@@ -502,7 +511,7 @@ LineState HighlightEngine::state(std::wstring_view text, LineState entry, const 
       const int v = entry - 2, li = v >> 1;
       if (cb.end->bind(text) && cb.end->findNext()) return 0;
       const std::wstring lang = li < static_cast<int>(languages_.size()) ? languages_[static_cast<std::size_t>(li)] : std::wstring();
-      const auto inner = embedded(lang, &cb.aliases);
+      const auto inner = embeddedSeen(lang, &cb.aliases);
       if (!inner) return entry;
       return static_cast<LineState>(2 + li * 2 + (commentExit((v & 1) != 0, *inner) ? 1 : 0));
     }

@@ -55,7 +55,10 @@ class HighlightEngine {
  public:
   HighlightEngine() = default;
   explicit HighlightEngine(ModeLookup lookup) : lookup_(std::move(lookup)) {}
-  void setLookup(ModeLookup lookup) { lookup_ = std::move(lookup); }
+  void setLookup(ModeLookup lookup) {
+    lookup_ = std::move(lookup);
+    embeddedSeen_.clear();  // モードの表は呼びの間にだけ変わらないと見なす
+  }
 
   // 1 行（改行を含まない）を色付けする（コードブロックを含む）。out は重ならない・昇順。戻りは次の行の頭の状態。
   LineState line(std::wstring_view text, LineState entry, const Syntax& syntax, std::vector<ColorSpan>& out);
@@ -70,10 +73,18 @@ class HighlightEngine {
 
  private:
   std::shared_ptr<const Syntax> embedded(const std::wstring& lang, const std::map<std::wstring, std::wstring>* aliases) const;
+  // 行ごとに引くので覚える（引き直すと、コードブロックの 1 行ごとに言語の名前からモードを探し、ファイル名の正規表現を組み立てる）。
+  std::shared_ptr<const Syntax> embeddedSeen(const std::wstring& lang, const std::map<std::wstring, std::wstring>* aliases);
   int languageIndex(const std::wstring& lang);
 
   ModeLookup lookup_;
   std::vector<std::wstring> languages_{std::wstring()};
+  struct Embedded {
+    const std::map<std::wstring, std::wstring>* aliases;
+    std::wstring lang;
+    std::shared_ptr<const Syntax> syntax;
+  };
+  std::vector<Embedded> embeddedSeen_;  // setLookup で捨てる
 };
 
 // バッファ 1 つの行ごとの状態と結果の覚え（jit-lock）。Text の差分（changesSince）を見て、直した行から付け直し、
