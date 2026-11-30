@@ -75,6 +75,16 @@ void registerFileCommands(Editor& ed) {
         Command c;
         c.name = L"find-file";
         c.doc = L"ファイルを開く（ディレクトリなら Dired）。戻り値はバッファ名";
+        // path が無ければミニバッファで尋ねる（M-x find-file・C-x C-f）。RET で続きの検査→本体へ進む
+        c.collect = [E](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+            const Value* v = args.get(L"path");
+            if (v && v->isString() && !v->s.empty()) { proceed(args); return; }
+            if (!E->askString) throw NemError(L"find-file: 引数 path が要ります（対話では集められません）");
+            E->askString(L"Find file: ", L"file", [args, proceed](const std::wstring& input) mutable {
+                args.set(L"path", Value::string(input));
+                proceed(args);
+            });
+        };
         c.params = {Param::requiredString(L"path", L"ファイルのパス（~ 可）")};
         c.returnType = L"string";
         c.returns = L"バッファ名";
