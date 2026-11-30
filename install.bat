@@ -48,6 +48,8 @@ if not exist "%VSWHERE%" goto :fail_no_vs
 for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSINSTALL=%%i"
 if not defined VSINSTALL goto :fail_no_vs
 if not exist "%VSINSTALL%\Common7\Tools\VsDevCmd.bat" goto :fail_no_vs
+REM VsDevCmd.bat looks for vswhere.exe on PATH and prints "not recognized" without this.
+set "PATH=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer;%PATH%"
 call "%VSINSTALL%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 -no_logo >nul
 where cl.exe >nul 2>&1
 if errorlevel 1 goto :fail_no_vs
