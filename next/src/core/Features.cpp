@@ -15,6 +15,7 @@ void registerCustomizeFeature(Editor& ed);
 void registerHistoryPersistence(Editor& ed);
 void registerRemoteServer(Editor& ed);
 void registerAiCommands(Editor& ed);
+void registerPreview(Editor& ed);
 
 void registerAllFeatures(Editor& ed) {
   registerBasicCommands(ed);
@@ -29,6 +30,7 @@ void registerAllFeatures(Editor& ed) {
   registerHistoryPersistence(ed);
   registerRemoteServer(ed);
   registerAiCommands(ed);
+  registerPreview(ed);
 }
 
 }  // namespace nem::core

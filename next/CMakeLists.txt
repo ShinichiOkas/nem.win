@@ -45,6 +45,7 @@ add_library(NemCore STATIC src/core/Core.cpp src/core/JsPort.cpp
 target_link_libraries(NemCore PUBLIC NemText NemBoundary PRIVATE shell32 ole32 uuid advapi32 user32 shlwapi)
 # 機能を載せ替える役のソース（置けば入る。登録は src/core/Features.cpp）
 file(GLOB_RECURSE nem_feature_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/features/*.cpp")
+list(FILTER nem_feature_sources EXCLUDE REGEX "/features/preview/window/")  # 窓は下の NemPreview（役 J）
 if(nem_feature_sources)
   target_sources(NemCore PRIVATE ${nem_feature_sources})
 endif()
@@ -99,8 +100,17 @@ add_library(NemShell STATIC src/shell/Shell.cpp src/shell/ShellKeys.cpp src/shel
 target_link_libraries(NemShell PUBLIC NemBoundary
   PRIVATE user32 gdi32 ole32 oleaut32 uuid shell32 advapi32 dwmapi d3d11 dxgi dcomp d2d1 dwrite)
 
+# プレビューの別の窓（役 J。自分の STA のスレッドと WebView2。描画の写しだけを見る）
+add_library(NemPreview STATIC src/features/preview/window/PreviewWindow.cpp)
+target_link_libraries(NemPreview PUBLIC NemBoundary PRIVATE user32 gdi32 ole32 shell32 shlwapi dwmapi)
+if(EXISTS "${NEM_WEBVIEW2_SDK}/build/native/include/WebView2.h")
+  target_include_directories(NemPreview SYSTEM PRIVATE "${NEM_WEBVIEW2_SDK}/build/native/include")
+  target_compile_definitions(NemPreview PRIVATE NEM_HAVE_WEBVIEW2=1)
+  target_link_libraries(NemPreview PRIVATE "${NEM_WEBVIEW2_SDK}/build/native/x64/WebView2LoaderStatic.lib" version advapi32)
+endif()
+
 add_executable(nem-next WIN32 src/app/main.cpp src/app/Drive.cpp)
-target_link_libraries(nem-next PRIVATE NemCore NemJsHost NemShell)
+target_link_libraries(nem-next PRIVATE NemCore NemJsHost NemShell NemPreview)
 
 # アプリのアイコン（役 B）。静的ライブラリの .rc は exe に入らないので exe に直接足す。.ico は scripts/make-ico.ps1 で作る。
 set(NEM_ICON_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../external/nem.mac/Resources/AppIcon.png")

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "../core/Core.h"
+#include "../features/preview/window/PreviewWindow.h"
 #include "../shell/Shell.h"
 #include "Drive.h"
 #include "nem/core/FileIO.h"
@@ -31,7 +32,9 @@ bool hasEnv(const wchar_t* name) {
 // Core は写しの行き先を先に、Shell は入力の列を先に要るので、間に取り次ぎを挟む。
 struct Relay final : nem::view::SnapshotSink {
   std::atomic<nem::view::SnapshotSink*> target{nullptr};
+  std::atomic<nem::view::SnapshotSink*> preview{nullptr};  // プレビューの別の窓（役 J）
   void publish(nem::view::SnapshotPtr s) override {
+    if (auto* p = preview.load()) p->publish(s);
     if (auto* t = target.load()) t->publish(std::move(s));
   }
 };
@@ -107,6 +110,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     return 1;
   }
   relay.target = &shell;
+  nem::preview::PreviewOptions previewOptions;
+  previewOptions.testMode = shell.testMode();
+  previewOptions.closedByUser = [&core](nem::BufferId id) {
+    core.editor().post([&core, id] { core.editor().closePreview(id); });
+  };
+  nem::preview::PreviewHost previewHost(std::move(previewOptions));
+  relay.preview = &previewHost;
 
   core.configure(config);
   auto& platform = core.editor().platform;
@@ -121,6 +131,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   relay.target = nullptr;
   core.inbox().push(nem::input::Quit{});
   core.join();
+  relay.preview = nullptr;
+  previewHost.stop();
   host->stop();  // 中核の Inbox を壊す前に JsHost を止める
   return code;
 }

@@ -100,6 +100,7 @@ struct PreviewView {            // mac-behavior.md §5（別の窓・HTML はそ
   std::wstring html;
   std::wstring baseDirectory;
   std::uint64_t changeTick = 0;
+  std::uint64_t showSerial = 0;  // preview-buffer を呼ぶたびに変わる（既にある窓を前に出す。役 J が追加）
 };
 
 struct FrameView {
