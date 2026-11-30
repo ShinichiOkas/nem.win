@@ -1,6 +1,6 @@
 # nem.win 作り直しの TODO（大きい機能の単位）
 
-**起動版:** 02:31 の版。長い行の折り返し（M-x toggle-truncate-lines）と横送り、行番号。画面の作りは Mac の新しい仕様（0bd73ac）に合わせ直し中で、まだ違う。**新しい版を試す前に、開いている nem-next をすべて閉じる。** 場所: `S:\work\develop\nem.win\out\next\nem-next.exe`
+**起動版:** 02:33 の版。表も横に送れる。Mac の新しい仕様への合わせ直しは作業中（台本 22 本中 21 本が合格、台本 22-display の 9 件が不合格・必須の食い違い 3 件）。**新しい版を試す前に、開いている nem-next をすべて閉じる。** 場所: `S:\work\develop\nem.win\out\next\nem-next.exe`
 
 **起動版で使える（確かめ済み）: 17 / 29**　入った（未確認）: 8
 
