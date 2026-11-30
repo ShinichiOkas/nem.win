@@ -189,6 +189,8 @@ function New-PerfFile([string]$name, [string]$kind, [int]$lines, [int]$needles =
     }
     [void]$text.Append("ZZEND`n")
     [System.IO.File]::WriteAllText($path, $text.ToString(), (New-Object System.Text.UTF8Encoding($false)))
+    # 一度読んでから返す: 書いた直後の 1 回目の読みは OS の側で止まることがある（JS の中身の 10 万行は nem と無関係に約 5.9 秒）
+    [void][System.IO.File]::ReadAllBytes($path)
     return $path
 }
 
