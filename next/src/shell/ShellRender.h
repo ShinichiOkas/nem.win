@@ -96,6 +96,9 @@ class Renderer {
   };
   std::unordered_map<std::wstring, Glyph> glyphs_;  // 鍵の頭の 1 字は太字・斜体の組
   const Glyph* glyph(const std::wstring& text, int style);
+  // 全角の字の続きの 1 つの並び。1 字ずつ描くのと同じ位置になるように、字ごとに送りを cell にそろえる
+  // （狭い字は桁の中央・広い字は桁の頭から）。作れなければ nullptr
+  const Glyph* wideRun(const std::wstring& text, int style, float cell);
   void forgetGlyphs();
 
   ComPtr<ID3D11Device> d3d_;

@@ -229,6 +229,34 @@ const Renderer::Glyph* Renderer::glyph(const std::wstring& text, int style) {
   return &(glyphs_[key] = std::move(t));
 }
 
+const Renderer::Glyph* Renderer::wideRun(const std::wstring& text, int style, float cell) {
+  const std::wstring key = static_cast<wchar_t>(L'a' + style) + text;
+  const auto it = glyphs_.find(key);
+  if (it != glyphs_.end()) return &it->second;
+  std::vector<float> widths;  // glyph() は覚えを捨てうるので、値で先に集める
+  widths.reserve(text.size());
+  for (const wchar_t c : text) {
+    const Glyph* one = glyph(std::wstring(1, c), style);
+    if (!one) return nullptr;
+    widths.push_back(one->width);
+  }
+  Glyph t;
+  t.layout = makeLayout(text, false);
+  ComPtr<IDWriteTextLayout1> spaced;
+  if (!t.layout || FAILED(t.layout.As(&spaced))) return nullptr;
+  const DWRITE_TEXT_RANGE all{0, static_cast<UINT32>(text.size())};
+  if (style & 1) t.layout->SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, all);
+  if (style & 2) t.layout->SetFontStyle(DWRITE_FONT_STYLE_ITALIC, all);
+  spaced->SetPairKerning(FALSE, all);
+  for (size_t i = 0; i < widths.size(); ++i) {
+    const float extra = cell - widths[i];
+    const float lead = std::max(0.0f, extra) / 2;
+    if (FAILED(spaced->SetCharacterSpacing(lead, extra - lead, 0.0f, {static_cast<UINT32>(i), 1}))) return nullptr;
+  }
+  if (glyphs_.size() > 12000) glyphs_.clear();
+  return &(glyphs_[key] = std::move(t));
+}
+
 void Renderer::drawMark(wchar_t mark, float x, float y) {
   const Glyph* g = glyph(std::wstring(1, mark), 0);
   if (g) dc_->DrawTextLayout({x, y}, g->layout.Get(), brush(themeColor(L"tertiary")));
@@ -289,6 +317,15 @@ D2D1_RECT_F Renderer::drawRow(const view::Line& line, float x0, float y, const R
     const size_t a = u16At(line, g);
     return u16At(line, g + 1) == a + 1 && line.text[a] >= 0x20 && line.text[a] <= 0x7E && line.cellW[static_cast<size_t>(g)] == 1;
   };
+  // まとめて描ける全角の字（前後の字で形が変わらない、かな・漢字・全角の英数と主な約物）
+  auto wideAt = [&](Pos g) {
+    if (line.cellW[static_cast<size_t>(g)] != 2) return false;
+    const size_t a = u16At(line, g);
+    if (u16At(line, g + 1) != a + 1) return false;
+    const wchar_t c = line.text[a];
+    return (c >= 0x3041 && c <= 0x3096) || (c >= 0x30A1 && c <= 0x30FE) || (c >= 0x4E00 && c <= 0x9FFF) ||
+           (c >= 0x3001 && c <= 0x3002) || (c >= 0x300C && c <= 0x300F) || (c >= 0xFF01 && c <= 0xFF5E);
+  };
   // 左の端の外は飛ばす
   Pos g = static_cast<Pos>(std::lower_bound(line.cellX.begin(), line.cellX.begin() + static_cast<std::ptrdiff_t>(n), lo) -
                            line.cellX.begin());
@@ -316,6 +353,17 @@ D2D1_RECT_F Renderer::drawRow(const view::Line& line, float x0, float y, const R
       }
       b = u16At(line, g);
     }
+    // 同じ顔の全角の続きも 1 つの並びで描く（日本語の多い画面は 1 字ずつだと 1 画面で 2000 回を超える）
+    const bool wide = !run && !underCursor && wideAt(first);
+    if (wide) {
+      while (g < n && wideAt(g) && !(box && g == cg) && line.cellX[static_cast<size_t>(g)] == column + columns &&
+             column + columns + 2 <= hi && (g < st.tintEnd) == tinted) {
+        if (faceAt(g) != f) break;
+        columns += 2;
+        ++g;
+      }
+      b = u16At(line, g);
+    }
     const std::wstring text = line.text.substr(a, b - a);
     if (text == L" " || columns <= 0) continue;
     const float px = colX(column), room = cw * static_cast<float>(columns);
@@ -323,10 +371,19 @@ D2D1_RECT_F Renderer::drawRow(const view::Line& line, float x0, float y, const R
     if (underCursor) color = {1, 1, 1, 1};
     // 罫線は字形でなく線で引く（nem.mac の drawGrid は文章のバッファも同じ）
     if (text[0] >= 0x2500 && text[0] <= 0x257F && drawBox(text[0], px, y, room, color)) continue;
-    const Glyph* t = glyph(text, f ? (f->bold ? 1 : 0) | (f->italic ? 2 : 0) : 0);
+    const int style = f ? (f->bold ? 1 : 0) | (f->italic ? 2 : 0) : 0;
+    const bool joined = wide && text.size() > 1;
+    const Glyph* t = joined ? wideRun(text, style, cw * 2) : glyph(text, style);
+    if (joined && !t) {  // 並びにできないフォントは 1 字ずつ
+      for (size_t i = 0; i < text.size(); ++i)
+        if (const Glyph* one = glyph(text.substr(i, 1), style))
+          dc_->DrawTextLayout({px + cw * 2 * static_cast<float>(i) + std::max(0.0f, cw * 2 - one->width) / 2, y}, one->layout.Get(),
+                              brush(color), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+      continue;
+    }
     if (!t) continue;
     // 桁より狭い字は中央に置き、広い字は桁の頭からそのまま描く（縮めない・nem.mac の drawGrid）
-    const float dx = run ? 0.0f : std::max(0.0f, room - t->width) / 2;
+    const float dx = run || joined ? 0.0f : std::max(0.0f, room - t->width) / 2;
     dc_->DrawTextLayout({px + dx, y}, t->layout.Get(), brush(color), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
   }
   // 下線と打ち消し線は桁の範囲に引く
