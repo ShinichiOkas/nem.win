@@ -455,11 +455,11 @@ void registerDired(Editor& ed) {
     DiredState& st = require(*e);
     Buffer& b = e->working();
     const std::vector<std::wstring> names = flaggedNames(st);
+    if (!c.boolean(L"confirm", false)) throw NemError(L"confirm: true で消す");
     if (names.empty()) {
       e->message(L"(No deletions requested)");
       return Value::integer(0);
     }
-    if (!c.boolean(L"confirm", false)) throw NemError(L"confirm: true で消す");
     const bool trash = e->optionBool(L"delete-by-moving-to-trash", true);
     long long done = 0;
     std::wstring failed;
@@ -491,8 +491,12 @@ void registerDired(Editor& ed) {
   del.collect = [e](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
     const Value* c = args.get(L"confirm");
     std::vector<std::wstring> names = flaggedNames(require(*e));
-    if ((c && c->isBool() && c->b) || names.empty()) {
+    if (c && c->isBool() && c->b) {
       proceed(std::move(args));
+      return;
+    }
+    if (names.empty()) {  // 対話で印が無ければ尋ねずに終える
+      e->message(L"(No deletions requested)");
       return;
     }
     const std::wstring verb = e->optionBool(L"delete-by-moving-to-trash", true) ? L"Move to Trash " : L"Delete ";
