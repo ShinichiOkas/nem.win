@@ -434,6 +434,8 @@ namespace {
 LoadResult reread(FileState& st, std::optional<Encoding> forced) {
     if (!st.path.has_value()) throw NemError(L"このバッファは読み直せません");
     LoadResult r = loadFile(*st.path, forced);
+    // 無いファイルは「空の新規」として読めてしまう。読み直しでは誤りにする（本文を空で置き換えない。nem.mac も読めずに誤り）
+    if (!r.existed) throw NemError(L"ファイルが無いので読み直せません: " + *st.path);
     st.lastWrite = r.lastWrite;
     st.coding = st.saveExplicit.has_value() ? *st.saveExplicit : r.coding;
     return r;
@@ -442,14 +444,21 @@ LoadResult reread(FileState& st, std::optional<Encoding> forced) {
 } // namespace
 
 LoadResult revertWithCoding(FileState& st, const std::optional<std::wstring>& coding) {
-    if (coding.has_value() && !coding->empty()) {
-        ParsedCodingName p = parseCodingName(*coding); // -with-signature・-dos は読むときには使わない
-        st.readExplicit = p.encoding;
-        st.saveExplicit.reset();
-        return reread(st, p.encoding);
+    // 読めなかったら、覚えている文字コードは呼ぶ前のまま（nem.mac と同じ）
+    const FileState before = st;
+    try {
+        if (coding.has_value() && !coding->empty()) {
+            ParsedCodingName p = parseCodingName(*coding); // -with-signature・-dos は読むときには使わない
+            st.readExplicit = p.encoding;
+            st.saveExplicit.reset();
+            return reread(st, p.encoding);
+        }
+        st.readExplicit.reset();
+        return reread(st, std::nullopt);
+    } catch (const NemError&) {
+        st = before;
+        throw;
     }
-    st.readExplicit.reset();
-    return reread(st, std::nullopt);
 }
 
 LoadResult revertBuffer(FileState& st) {
