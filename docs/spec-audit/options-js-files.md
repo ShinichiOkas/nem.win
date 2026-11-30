@@ -29,19 +29,19 @@
 | §1.6 custom.json | 直した | state・共通 11 | 型の合わない値・読めない顔は保存で消える（Mac と同じ）。**残り**: 起動の時に読めなかった custom.json は知らせて上書きしない（Mac は黙って読み飛ばし、保存で上書きする。K-CUST-3/4。中身を失わないための違い） |
 | §1.7 customize | 合格 | customize・state（見本と状態の顔） | **残り**: Ctrl+, の口が無い（K-CUST-2） |
 | §2.1 階層 | 合格 | registry・modes | |
-| §2.2 親をたどる | 合格 | modes・customize・highlight | preview の親からの受け継ぎは未確認 |
+| §2.2 親をたどる | 合格 | modes・customize・highlight・state（preview の受け継ぎ） | |
 | §2.3 モードを変える | 直した | modes・共通 11 | フックの中の「いまのバッファ」を勝手に変えない |
 | §2.3.1 options の検査 | 直した | modes | 後で宣言する項目も定義で覚え、入る時に検める（前は定義で落としていた） |
 | §2.4 ファイル名 | 直した | modes・jsapi2 | `std::regex` から ICU へ。読めない正規表現は定義の誤り |
-| §2.5 フック | 直した | hooks・modes・files | 同じ id は消して末尾・走り始めの並びを呼ぶ・`(New file)` はフックの後・create-file は窓に出さずに書いてから出す。**残り**: compile のエラーへ飛ぶ道は先に窓に出す（Mac は後。compile は役 Y の持ち場。未確認） |
+| §2.5 フック | 直した | hooks・modes・files・`audit-features.ps1`（エラーの場所へ飛ぶ。役 Y の台本・偽の子） | 同じ id は消して末尾・走り始めの並びを呼ぶ・`(New file)` はフックの後・create-file とエラーの場所へ飛ぶ道は、窓に出さずに開いてから出す |
 | §2.6 special-mode・revert | 合格 | customize・files・modes | Dired・compilation・Buffer List の読み直しは役 Y の章 |
-| §2.7 マイナーモード | 直した | modes・共通 11 | toggled の誤りは入り切りを戻してコマンドの誤り・toggled の出した文言を残す・戻り値 null・説明と引数は Mac と同じ。**未確認**: 端末のバッファの `C-x C-q` の誤り（端末を起こしていない。コードの文言は一致） |
+| §2.7 マイナーモード | 直した | modes・共通 11・state（端末のバッファの `C-x C-q`。偽の端末で、子は起こしていない） | toggled の誤りは入り切りを戻してコマンドの誤り・toggled の出した文言を残す・戻り値 null・説明と引数は Mac と同じ |
 | §2.8 モードのコマンド | 直した | modes・customize | describe-mode の形を Mac に |
 | §2.9 字下げ | 合格 | modes・bundled・jsapi | |
 | §3.1〜§3.3 文法・第 1・第 2 段 | 合格 | highlight | |
 | §3.4 行の状態 | 合格 | highlight・state（開きを消すと戻る） | |
 | §3.5 コードブロック | 合格 | state（別名・背景の重ね）・highlight | 重ねた顔（`中+code-block`）は一覧と保存に出ないことを state で見た |
-| §3.6 顔と色 | 直した | highlight・jsapi・state（custom.json の顔の書き方） | 見た目の無い顔は nem.highlight で包まない・setFace の 1 は真。**未確認**: 実際の色（システムの色の名前・16 色の明暗）の画面での見え方（画面の章の役の撮影の範囲） |
+| §3.6 顔と色 | 直した | highlight・jsapi・state（custom.json の顔の書き方）・画面の外の窓の撮影（明・暗。init.js の setFace の RGB・番号・`@pink`・`@accent`・`@code-bg`・`@quote-bg`・`@secondary`・`@tertiary`・`@link`・太字・斜体・打ち消し・下線を目で確認） | 見た目の無い顔は nem.highlight で包まない・setFace の 1 は真。**未確認**: 撮った名前の外のシステムの色（`@blue` など）・16 色の全部・Mac の絵との突き合わせ |
 | §3.7 jit-lock（参考） | 未確認 | | 参考の節 |
 | §3.8 例 | 合格 | highlight・bundled | |
 | §3.9 正規表現の方言 | 直した | highlight・modes | ファイル名の規則も ICU |
@@ -65,7 +65,7 @@
 | §3.3 設定項目 | 直した | options・state | |
 | §3.4 モード・highlight | 直した | modes・highlight | |
 | §3.5 フック | 直した | hooks・modes | |
-| §3.6 見た目・setModeSyntax・setSurvivalCard | 直した | jsapi・jsapi2・bundled | items の無い区分は空。**未確認**: title・preferredKeys に null を渡した形 |
+| §3.6 見た目・setModeSyntax・setSurvivalCard | 直した | jsapi・jsapi2・bundled | items の無い区分は空・title と preferredKeys の null は誤り |
 | §3.7 プロジェクト・ファイル | 直した | jsapi・jsapi2・bundled | markers は全部文字列・compile の既定は問いの文字で見た（走らせていない）。`readFile` の BOM を落とすのは **Mac の実物で未確認**（Foundation の UTF-8 の読みの振る舞いの見込みで合わせた） |
 | §3.8 タイマー | 合格 | jsapi・jsapi2（sleep-for の間）・hanoi | |
 | §3.9 AI の組 | 直した | jsapi・state（ctx と誤り。LLM には送っていない） | 無い組の一覧は名前の順 |
@@ -73,10 +73,10 @@
 | §4 一覧 | 合格 | jsapi（37 個と platform の他に名前が無い） | |
 | §5 読み込みの順 | 直した | state・open | 撮影の起動は利用者の init.js を読まない。**違い**: `NEM_HOME` で置き場を分けた撮影は init.js を読む（撮影の道具が場面を作るため。固有の節） |
 | §6 load-file・eval-expression | 直した | jsapi・jsapi2 | eval-expression は呼び方に依らず結果をエコーに出す・無いファイルの文言は解いたパス |
-| §7.1 ai-presets.js | 合格 | jsapi2（ツール 24 個がある）・bundled（設定 2 つ・siri） | **未確認**: 組の system の本文（M-x ai を LLM まで走らせていない）・siri の実行 |
+| §7.1 ai-presets.js | 合格 | jsapi2・bundled・state（default の組の指示が win の枝で作業のディレクトリが入る・ツール 24 個が要求に載る。相手は 127.0.0.1 の確かめの口だけ） | **未確認**: siri の実行（Windows に apple の提供元が無い） |
 | §7.2 c-family.js | 合格 | bundled・modes | |
 | §7.3 grep.js | 合格 | bundled・state（既定値が保存されない） | grep は走らせていない |
-| §7.4 markdown.js | 合格 | bundled・state（プレビューの本文の色付け） | **未確認**: プレビューの頁の win の字の指定（`<head>` は確かめの出力に出ない）・実の窓の見え方 |
+| §7.4 markdown.js | 合格 | bundled・state（プレビューの本文の色付けと `<head>` の win の字の指定） | **未確認**: プレビューの実の窓の見え方 |
 | §7.5 project-types.js | 合格 | bundled（問いの既定の文字。RET は押していない） | |
 | §7.6 survival-card.js | 合格 | bundled | |
 | §7.7 条件 | 合格 | 上の全部・registry | |
@@ -88,14 +88,14 @@
 
 | 節 | 状態 | 確かめ | 直したこと・残り・未確認 |
 |---|---|---|---|
-| §1.1 場所 | 直した | state（NEM_HOME・`%USERPROFILE%\.nem`・置き場の作成・撮影の起動） | §5 の行の「違い」を参照。0700 相当の ACL は未確認 |
+| §1.1 場所 | 直した | state（NEM_HOME・`%USERPROFILE%\.nem`・置き場の作成・利用者だけの権限・撮影の起動） | js-api §5 の行の「違い」を参照 |
 | §1.2 中身と書き方 | 合格 | state（BOM なし・`/` を逃がさない・書けない時の文言は macros.json で） | 一時ファイルとの置き換えはコードだけ（K-DATA-4） |
 | §1.3 起動の順と知らせ | 直した | state・open（引数のファイルは init.js の後） | 4 つの順で 1 回ずつ。読めない macros.json・compile-commands.json も出る。違い: 読めない custom.json も出す（上の §1.6） |
 | §1.4 custom.json | 直した | state | options-modes §1.6 と同じ |
 | §1.5 macros.json | 合格 | state・共通 12 | |
-| §1.6 compile-commands.json | 未確認 | state（読めない時の知らせだけ） | compile を走らせて覚える・書くところは役 Z では走らせていない（偽の子の確かめは役 Y の features の監査を参照） |
+| §1.6 compile-commands.json | 合格 | state（読めない時の知らせ・覚えて書く・ほかの鍵を残す・次の既定。**子は偽**で、本物のコマンドは走らせていない） | **未確認**: 本物の compile の後 |
 | §1.7 history.json | 直した | state（100 件・順・savehist-mode nil・clear・名前の綴り） | 名前に無い `kbd-macro` などを `minibuffer` に（役 X と同じ直し）。伏せ字の入力が残らないことは未確認（鍵の入力は資格情報に触れるので走らせない） |
-| §1.8 nem.sock | 合格 | open（開く・既定は読むだけ・remote-enabled nil） | `NEM_SOCKET` は未確認 |
+| §1.8 nem.sock | 合格 | open（開く・既定は読むだけ・remote-enabled nil・NEM_SOCKET） | 名前付きパイプの形は未対応（K-MCP-3） |
 | §1.9 外の状態 | 未確認 | | LLM の選択・鍵は AI の章。**気づき**: 提供元の既定が Mac と同じ `apple` で、Windows の最初の `M-x ai` は「未実装: apple のツールコール」になる（K-AI-5） |
 | §2 旧い名前 | 対象外 | | nem.win は不要 |
 | §3.1・§3.2 表現と判定 | 合格 | files・state（どちらでも読めない）・共通 09 | |
@@ -103,7 +103,7 @@
 | §3.4 開く | 直した | files・hooks・共通 10 | |
 | §3.5 フック | 合格 | files・hooks・modes | |
 | §3.6 文字コードのコマンド | 直した | files・共通 16 | describe／set のエコー・対話は `-dos`／`-unix` を割る・問いの文 |
-| §4.1 開く要求 | 直した | open | 窓の中央に寄せることは未確認 |
+| §4.1 開く要求 | 直した | open・画面の外の窓の撮影（`+100` が窓の中央） | 起動の `+行` が中央に来ていなかった（画面の大きさが届く前に寄せていた）のを直した |
 | §4.2 起動のコマンド | 合格 | open（受け渡し・+行・旗・無いファイル・引数なし） | 画面の外の窓で。実の画面で前に出ることは未確認 |
 | §4.3 nemac:// | 直した | open | 負の行は 1 行目。レジストリの登録は触れていない（K-OS-1） |
 | §4.4 外部操作の口 | 合格 | open・共通 17 | |
@@ -114,3 +114,9 @@
 - `next/build.ps1`: ヘッダーの依存が 0 件で古い .obj が残る不具合を見つけて直した（1 回目の直しはまっさらな configure を壊し、役 T が戻した。いまは別の役の 24def04 の形）
 - `next/conformance.ps1`・`next/drive-check.ps1`・`next/src/app/main.cpp`: 台本 0 本・引数不足の確かめが普通の起動に落ちないようにした
 - 機能の部品の小さな直し: `features/os/OpenRequest.cpp`・`features/compile/Compile.cpp`（読めない compile-commands.json の知らせ）・`features/customize/Customize.cpp`・`features/ai/AiCommands.cpp`・`features/edit/Macros.cpp`・`features/edit/Goto.cpp`
+
+## 利用者の内容に関わる振る舞いの変化（どれも nem.mac に合わせた）
+
+- **`save-options`・customize の保存で、custom.json の型の合わない値と読めない顔が消える**（前の版はファイルに残していた）。登録の無い名前の値は残る。起動の時に読めなかった custom.json は上書きしない。
+- **フックの中の「いまのバッファ」を nem.win が勝手に変えなくなった。** `create-file`・エラーの場所へ飛ぶ道の `find-file-hook`・モードのフックと、`after-save-hook`・窓に出していないバッファのモードのフックでは、いまのバッファは選んでいる窓のまま。そこで `nem.insert`・`nem.setOption(…, true)` を呼ぶ init.js は、そのバッファに効く。
+- `save-buffer {path}`・`write-file` は保存の前にモードを決め直す（モードのフックが本文を変えると、変えた本文が保存される）。
