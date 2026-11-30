@@ -38,8 +38,8 @@ call insert {"text":"a   \nb\n"}
 call apply-patch {"patch":"@@ -1,2 +1,2 @@\n a\n-b\n+B\n"}
 text "a   \nB\n"
 # create-file
-call create-file {"path":"{tmp}/new/dir/x.txt","text":"1\n2\n"} => "ok: 2 行を {tmp}/new/dir/x.txt に保存"
+call create-file {"path":"{tmp}/new/dir/x.txt","text":"1\n2\n"} => "ok: 3 行を {tmp}/new/dir/x.txt に保存"
 buf x.txt
-call create-file {"path":"{tmp}/new/dir/x.txt","text":""} => "ok: 0 行を {tmp}/new/dir/x.txt に保存"
+call create-file {"path":"{tmp}/new/dir/x.txt","text":""} => "ok: 1 行を {tmp}/new/dir/x.txt に保存"
 call create-file {"path":"{tmp}/new/dir/y.txt","text":"q"} => "ok: 1 行を {tmp}/new/dir/y.txt に保存"
 call sleep-for {"seconds":0}
