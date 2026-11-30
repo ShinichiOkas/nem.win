@@ -6,13 +6,13 @@
 ## 進捗（更新するたびに数え直す）
 
 - 全 86 件 + 利用者報告 2 件（R01・R02）
-- 済（撮影または selftest で確認済み）: 50 件
-- 不具合: 2 件（T031・T051）
-- 未実装（登録簿にコマンドが無い・implemented:false）: 3 件（T007・T019・T086）
-- 着手中（裏の役）: 14 件（T001〜T005・T008・T012〜T016・T062・T067〜T068）+ 報告 2 件
-- 未確認（nem.win での実装状況をまだ確かめていない）: 17 件（T069〜T085）
+- 済（撮影または selftest で確認済み）: 53 件 + 報告 1 件
+- 不具合: 1 件（T051）
+- 未実装（登録簿にコマンドが無い・implemented:false）: 1 件
+- 着手中（裏の役）: 14 件 + 報告 1 件（T004・T007・T009〜T011・T017〜T019・T031〜T033・T062・T067〜T068）
+- 未確認（nem.win での実装状況をまだ確かめていない）: 17 件
 
-確かめの土台（2026-11-30）: `nem-selftest` 1024/1024 通過。`nem-spec --registry` の出力（コマンド 196 件・未実装 3 件: save-buffers-kill-terminal・scroll-down-command・scroll-up-command）と全体キーマップ（136 件）を表と突き合わせた。`spec-diff.py` は nem.mac との食い違いを 85 件出す（顔の style の形・戻り値の型・未登録コマンドなど。個別は各項目の備考）。
+確かめの土台（2026-11-30）: `nem-selftest` は 47fd1f8 で 1044/1044 通過。`nem-spec --registry` の出力は、コマンド 198 件・未実装 2 件（scroll-down-command・scroll-up-command）・全体キーマップ 136 件。備考の「キー列台本」「selftest」は中核の検査で確認したことを指し、「窓で確認」は nem.exe を起こしてキー列を窓へ送り、撮影（`scripts/snapshot.ps1`）やファイルの中身で確かめたことを指す。`spec-diff.py` の nem.mac との食い違いは初回の測定で 85 件（その後は測り直していない。個別は各項目の備考）。
 
 ## 状態の意味
 
@@ -30,47 +30,47 @@
 
 | ID | 内容 | 状態 | 備考 |
 |---|---|---|---|
-| R01 | リージョン選択がハイライトされない | 着手中 | 描画側（DirectWrite）で mark〜point を塗る |
-| R02 | C-e で行末に飛ばないことがある | 着手中 | 中核は正常（キー列台本で C-e → 行末 point 7）。WM_CHAR 読み捨て（main.cpp）の窓側の経路は未確認 |
+| R01 | リージョン選択がハイライトされない | 済 | 役A: 窓で確認（47fd1f8）。C-SPC → C-n C-e で mark〜point が行末の文字まで塗られる。原因は塗りの位置を書記素の位置と UTF-16 のオフセットで取り違えていたことと、先頭行の 1 始まり／0 始まりの取り違え |
+| R02 | C-e で行末に飛ばないことがある | 着手中 | 役A: 中核は正常。窓の原因は、カーソルの位置を書記素の位置のまま描いていたことと、窓がスクロールしなかったこと（47fd1f8 で修正。絵文字を含む行と 100 行の末尾を窓で確認）。残り: 窓の幅より長い行でカーソルが消える・VS16 の絵文字の後ろで 1 桁ずれる（修正中） |
 
 ## Running
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T001 | C-x C-c（終了） | 着手中 | 未保存バッファがあれば確認 |
-| T002 | C-x C-f（find-file） | 着手中 | 「Find file: 」の表示は撮影済み。RET 後は未確認 |
-| T003 | C-x C-s（save-buffer） | 着手中 | |
-| T004 | C-x k（kill-buffer） | 着手中 | |
-| T005 | C-g（keyboard-quit） | 着手中 | |
+| T001 | C-x C-c（終了） | 済 | 役A: 窓で確認（47fd1f8）。未保存なし → 終了（exit 0）。未保存あり → 「Modified buffers exist (quit.txt); exit anyway? (yes or no) 」が出て、yes RET で終了（exit 0・ファイルは書き換わらない）、no RET で残る |
+| T002 | C-x C-f（find-file） | 済 | 役A: 窓で確認（47fd1f8）。C-x C-f → パスを打って RET でファイルが開く |
+| T003 | C-x C-s（save-buffer） | 済 | 役A: 窓で確認（47fd1f8）。C-x C-s の後のファイルの中身をバイト列で確認（編集が書かれ、改行は LF のまま）。echo は Wrote … |
+| T004 | C-x k（kill-buffer） | 着手中 | 役A: 窓で確認すると、C-x k → RET（既定のバッファ）が [Incomplete] で閉じられない。NemWin が requireMatch の空の入力を弾くため（nem.mac は受ける）。修正中 |
+| T005 | C-g（keyboard-quit） | 済 | 役A: 窓で確認（47fd1f8）。前置き C-x の途中の C-g と、ミニバッファ（Find file:）の C-g で Quit |
 | T006 | C-x u（undo） | 済 | キー列台本: C-k → C-x u で元に戻る |
 
 ## Moving About
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T007 | C-l（recenter） | 未実装 | キー C-l は recenter-top-bottom に割り当て済みだが、コマンドが登録簿に無い |
-| T008 | C-x b（switch-to-buffer） | 着手中 | |
-| T009 | M-<（バッファ先頭） | 済 | キー列台本: M-< で point 0 |
-| T010 | M->（バッファ末尾） | 済 | キー列台本: M-> で point 26（末尾） |
-| T011 | M-g M-g（goto-line） | 済 | キー列台本: M-g M-g → 2 RET で point 2 |
+| T007 | C-l（recenter） | 着手中 | 役A: コマンドは df6225f で実装済み。窓で確認中 |
+| T008 | C-x b（switch-to-buffer） | 済 | 役A: 窓で確認（47fd1f8）。C-x b → 名前 RET で新しいバッファに切り替わり、打った文字が入る |
+| T009 | M-<（バッファ先頭） | 着手中 | 役A: 窓で確認中。中核はキー列台本で確認済み（M-< で point 0） |
+| T010 | M->（バッファ末尾） | 着手中 | 役A: 窓で確認中（47fd1f8 で 100 行のファイルの末尾へスクロールするのは撮影済み）。中核はキー列台本で確認済み |
+| T011 | M-g M-g（goto-line） | 着手中 | 役A: 窓で確認中。中核はキー列台本で確認済み（M-g M-g → 2 RET で point 2） |
 
 ## Multiple Windows
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T012 | C-x 0（delete-window） | 着手中 | |
-| T013 | C-x 1（delete-other-windows） | 着手中 | |
-| T014 | C-x 2（split-window-below） | 着手中 | |
-| T015 | C-x 3（split-window-right） | 着手中 | |
-| T016 | C-x o（other-window） | 着手中 | |
+| T012 | C-x 0（delete-window） | 済 | 役A: 窓で確認（47fd1f8）。上下と左右に分けた窓の 1 つが閉じ、残りの窓が広がる。操作の後もエコーに C-x- が残る不具合は役A が修正中 |
+| T013 | C-x 1（delete-other-windows） | 済 | 役A: 窓で確認（47fd1f8）。窓が 1 つになる |
+| T014 | C-x 2（split-window-below） | 済 | 役A: 窓で確認（47fd1f8）。上下に分かれ、窓ごとに別の位置へスクロールする |
+| T015 | C-x 3（split-window-right） | 済 | 役A: 窓で確認（47fd1f8）。左右に分かれ、区切り線とモードラインが各窓に出る |
+| T016 | C-x o（other-window） | 済 | 役A: 窓で確認（47fd1f8）。選んでいる窓が替わり（塗りのカーソルと太字のモードライン）、打った文字はその窓に入る |
 
 ## Regions
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T017 | C-SPC（set-mark） | 済 | キー列台本: C-SPC → M-f → C-w で領域が切れる。ハイライトは R01 |
-| T018 | C-x h（バッファ全体を選ぶ） | 済 | キー列台本: C-x h → M-w → M-> → C-y で全体が複製される |
-| T019 | M-h（段落を選ぶ） | 未実装 | キー M-h は mark-paragraph に割り当て済みだが、コマンドが登録簿に無い |
+| T017 | C-SPC（set-mark） | 着手中 | 役A: 窓で確認中。中核はキー列台本で確認済み（C-SPC → M-f → C-w で領域が切れる） |
+| T018 | C-x h（バッファ全体を選ぶ） | 着手中 | 役A: 窓で確認中。中核はキー列台本で確認済み（C-x h → M-w → M-> → C-y） |
+| T019 | M-h（段落を選ぶ） | 着手中 | 役A: コマンドは df6225f で実装済み。窓で確認中 |
 
 ## Killing and Copying
 
@@ -97,9 +97,9 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T031 | M-x compile | 不具合 | 窓で出力が届かない疑い: `CompileEngine::pump()` の呼び出し元が Compile.cpp 以外に無い（grep 確認）。台本でもヘッダ 5 行のまま完了行が来ない。直し方案: NemWin の WM_TIMER で `editor.compile->pump()` を呼び再描画（main.cpp は別の役が編集中のため未着手）。selftest の waitAll 経由の出力・完了行は通る |
-| T032 | C-c C-c（compile 出力から行へ） | 済 | キー列台本: *grep* の結果行（4 行目）で C-c C-c → a.txt が別の窓に開き point 4（行 2 の位置）。echo は結果行 |
-| T033 | `` C-x ` ``（next-error） | 済 | キー列台本（grep-command を `findstr /s /n` にして）: C-x ` → a.txt、続けて C-x ` → b.txt が別の窓に開く。M-g n も同じ。注意: 設定項目 grep-command の既定値が `grep -rnHI --exclude-dir=.git -e`（Options.cpp:306）のままで、Windows には無いため既定のままだと「見つかりません」になる。Grep.cpp の defaultGrepCommand（W-5: git grep -n か findstr）と食い違う。Options.cpp は別の担当との衝突を避けるため未着手 |
+| T031 | M-x compile | 着手中 | 役A: 窓が CompileEngine::pump() を呼ばないため完了行が出ない。主窓のタイマーで pump する修正をビルド・確認中 |
+| T032 | C-c C-c（compile 出力から行へ） | 着手中 | 役A: 窓で確認中。中核はキー列台本で確認済み（*grep* の結果行で C-c C-c → 該当の行が別の窓に開く） |
+| T033 | `` C-x ` ``（next-error） | 着手中 | 役A: 窓で確認中。中核はキー列台本で確認済み（C-x ` と M-g n で次の一致が別の窓に開く） |
 
 ## Dired
 
