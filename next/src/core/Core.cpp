@@ -5,6 +5,9 @@
 
 #include <thread>
 
+#include "NemApi.h"
+#include "nem/core/Persist.h"
+
 namespace nem::core {
 
 void setupRegistry(Editor& ed);
@@ -15,6 +18,8 @@ struct Core::Impl {
   const js::Clock& clock;
   input::Inbox inbox;
   Editor editor;
+  std::unique_ptr<NemApi> api;
+  std::unique_ptr<js::JsPort> port;
   std::thread thread;
   bool quit = false;
   bool built = false;
@@ -27,7 +32,12 @@ struct Core::Impl {
     editor.config = config;
     editor.inbox = &inbox;
     setupRegistry(editor);
+    auto highlighter = makeSyntaxHighlighter();
+    SyntaxHighlighter* syntax = highlighter.get();
+    editor.setHighlighter(std::move(highlighter));
+    api = makeNemApi(editor, syntax);
     registerAllFeatures(editor);
+    api->registerJsCommands();
     editor.makeFrame();
   }
 
@@ -98,9 +108,22 @@ struct Core::Impl {
     }
   }
 
+  // JS の場（WebView2 の worker）を立ち上げる。立ち上がらなくても中核は動く。
+  void startJs() {
+    js::JsHostConfig c;  // ユーザーデータは既定（%LOCALAPPDATA%\nem-next\WebView2。~/.nem ではない）
+    const Status s = host.start(c, inbox);
+    if (!s.isOk()) {
+      editor.message(s.message);
+      return;
+    }
+    port = std::make_unique<js::JsPort>(host, inbox, *api, clock);
+    editor.js = port.get();
+  }
+
   void run() {
     SetThreadDescription(GetCurrentThread(), L"nem-core");
     publish();
+    if (editor.config.loadStartup) guard([&] { startJs(); });
     guard([&] { editor.startup(); });
     editor.dirty = true;
     publish();
@@ -123,6 +146,8 @@ struct Core::Impl {
       publish();
     }
     for (auto& f : editor.onShutdown) guard(f);
+    editor.js = nullptr;
+    port.reset();
     editor.requestExit();
     editor.dirty = true;
     publish();

@@ -13,7 +13,21 @@ void Editor::startup() {
   } catch (const NemError& e) {
     problems.push_back(e.message);
   }
-  if (!problems.empty()) message(problems.front());
+  // 同梱の JS → init.js（利用者の ~/.nem/init.js は読むだけ）
+  if (js && config.loadStartup) {
+    std::wstring init;
+    try {
+      init = stateFilePath(StateFile::InitJs);
+    } catch (const NemError&) {
+    }
+    const std::vector<std::wstring> errors = js->loadStartup(config.resourceDirectory + L"\\modes", init);
+    if (!errors.empty()) {
+      std::wstring m = L"JS の読み込みで誤り: ";
+      for (std::size_t i = 0; i < errors.size(); ++i) m += (i ? L" / " : L"") + errors[i];
+      problems.push_back(m);
+    }
+  }
+  if (!problems.empty()) message(problems.back());
   for (const auto& f : config.openFiles) {
     try {
       findFile(f);

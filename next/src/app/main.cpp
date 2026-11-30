@@ -43,11 +43,21 @@ int dumpRegistry(const std::wstring& path) {
   nem::core::Core core(relay, *host, clock);
   nem::core::EditorConfig config;
   config.startDirectory = nem::core::startupDirectory();
+  config.resourceDirectory = exeDirectory() + L"\\nem-resources";
   core.configure(config);
+  // 同梱の JS が定義するコマンドも実装に数えるので、中核を起こして読み込みの後に書き出す
+  nem::Value commands;
+  core.start();
+  core.editor().post([&] {
+    commands = core.editor().commands().registryCommands();
+    core.editor().requestExit();
+  });
+  core.join();
+  host->stop();
   nem::Value root = nem::Value::obj();
   root.set(L"format", nem::Value::string(L"nem-registry/1"));
   root.set(L"implementation", nem::Value::string(L"nem.win-next"));
-  root.set(L"commands", core.editor().commands().registryCommands());
+  root.set(L"commands", commands);
   try {
     const std::string u8 = nem::wideToUtf8(root.jsonString());
     nem::core::writeFileAtomic(nem::core::absolutePath(path, nem::core::startupDirectory()), std::vector<unsigned char>(u8.begin(), u8.end()));

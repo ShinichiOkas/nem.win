@@ -34,6 +34,10 @@ try {
     if ($Target) { $extra = @("--target", $Target) }
     & cmake --build $BuildDir --parallel $Jobs @extra
     if ($LASTEXITCODE -ne 0) { exit 1 }
+    # 同梱の JS（submodule のファイルをそのまま）を exe の隣へ
+    $modes = Join-Path $BuildDir "nem-resources\modes"
+    New-Item -ItemType Directory -Force -Path $modes | Out-Null
+    Copy-Item -Path (Join-Path (Split-Path $root -Parent) "external\nem.mac\Resources\modes\*.js") -Destination $modes -Force
 } finally {
     if ($held) { $mutex.ReleaseMutex() }
     $mutex.Dispose()

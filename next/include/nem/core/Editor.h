@@ -336,6 +336,10 @@ class Editor {
 
   // ---- JS
   js::JsPort* js = nullptr;                    // JS が立ち上がっていなければ nullptr
+  // JS の宣言のうち機能の役が読む物（関数は Value::Kind::Function の札。呼ぶのは js->enter の ProjectCommand・AiSystem）
+  std::vector<Value> projectTypes;             // nem.defineProjectType の spec（定義の順・同じ name は置き換え）
+  std::vector<Value> aiPresets;                // nem.defineAIPreset の spec
+  Value survivalCard;                          // nem.setSurvivalCard の spec
 
   // ---- 終わり
   void requestExit() { exitRequested_ = true; }
