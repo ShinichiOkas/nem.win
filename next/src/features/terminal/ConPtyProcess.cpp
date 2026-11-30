@@ -30,6 +30,8 @@ std::wstring buildEnvironment(const std::vector<std::pair<std::wstring, std::wst
         }
         FreeEnvironmentStringsW(block);
     }
+    vars.erase(L"NEM_SNAPSHOT"); // nem 自身の検査用の変数を子に漏らさない（terminal.md §2.5）
+    vars.erase(L"NEM_SCRIPT");
     auto set = [&](const std::wstring& name, const std::wstring& value) {
         vars[upper(name)] = name + L"=" + value;
     };

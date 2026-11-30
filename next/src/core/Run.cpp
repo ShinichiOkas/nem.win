@@ -9,7 +9,10 @@ namespace nem::core {
 
 // ================================================================ コマンドの実行
 
-void Editor::runCommand(const std::wstring& name, std::optional<long long> prefix, const std::optional<std::wstring>& typed) {
+void Editor::runCommand(const std::wstring& requested, std::optional<long long> prefix, const std::optional<std::wstring>& typed) {
+  // 端末の char モードでは貼り付け（メニュー・yank）は端末へ貼る（terminal.md §6.2 の 5）
+  const bool paste = requested == L"yank" && !minibufferActive() && current().cells && current().cells->charMode();
+  const std::wstring name = paste ? std::wstring(L"terminal-paste") : requested;
   const std::optional<long long> saved = prefix_;
   prefix_ = prefix;
   thisCommand_.clear();
