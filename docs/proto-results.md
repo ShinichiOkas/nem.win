@@ -4,7 +4,28 @@
 
 比べる基準（JavaScriptCore の側）: nem.mac は素の `JSContext()`（`external/nem.mac/Sources/NemScript/Scripting.swift:52`）で、ファイルは `evaluateScript`（:65・:92）＝ classic script、`console` は :448 で置き換える。素の大域には `window`・`document`・`location`・`top`・`chrome` が無い。B8 の期待値は「素の大域での ECMAScript の意味」（JavaScriptCore はこの PC で測れない）。
 
-## 賭けごとの結果
+## 第 2 回: worker の場（本命・`proto.exe <test> --worker`）
+
+作り: 頁は `https://nem.invalid/`（WebResourceRequested が COOP/COEP つきで返す・cross-origin isolated）で、利用者の JS を走らせず取り次ぐだけ（`proto/relay.js`）。利用者の JS は専用の worker（`proto/worker.js`・`https://nem.invalid/worker.js`）の大域で、ファイルは `importScripts(blob)`＝ classic script。JS → 中核は、worker が要求を頁へ postMessage して SharedArrayBuffer の札を Atomics.wait で待つ（**待つのは worker だけ**）。頁は `chrome.webview.postMessage` で UI へ渡し、**UI は中核を待たずに列へ積む**。中核の答えは UI が `PostWebMessageAsString` で頁へ返し、頁が SharedArrayBuffer に書いて Atomics.notify で worker を起こす。入口（中核 → JS）は頁経由で worker へ postMessage、終わりは worker の MessageChannel の 1 手。入れ子は前と同じ折り返し。試験は `proto/t-w.js`・`t-w2.js`・`t-w3.js`。
+
+| # | 判定 | 数値・事実（worker の場） |
+|---|---|---|
+| B8 | **合格** | 起動の包みが消した後の worker の大域で、自分の名前 351 個は全部消せ、候補 320 個（自分＋鎖）すべてで 3 つの形が素の大域と同じ（違う名前 0） |
+| B1 | **合格** | 1 万回の nem.* の入口: 打鍵 50 個は入口の後に key0〜key49 の順、タイマーは入口の後、マイクロタスクは入口の中（seq は頁と同じ）。窓の遅れの最大 0.97 ms、UI が待った時間 0。**中核の処理が 1 秒かかる nem.* の間も窓の遅れの最大 0.18 ms**（頁の作りでは 100 ms の処理で UI が 101 ms 止まった。直った） |
+| B2 | **一部合格** | 同期の呼び出し n=3000 p50 0.165・p95 0.215 ms（条件 ≤ 0.2 ms をわずかに超える）。入口 n=1000 p50 0.212・p95 0.310 ms（≤ 1 ms 合格）。無改変の cIndent を indent-for-tab-command で 1 回（JS → nem.call → JS の cIndent。中で getOption 2・lineText 3〜5）p50 1.215・p95 1.505 ms（1 打が 1 コマに入る）。markdown.js:355-361 と同じ呼び方（1 行ごとに lineCount と lineText）の見出し探し 1 万行は **3,373 ms**（1 秒を超える。結果は同じで待ちが mac と違う。mac は同じプロセスの中の呼び出し） |
+| B3 | **一部合格** | 無改変の c-family.js の c-insert-block: 固まらない・nem.* の順は頁と同じ・窓の遅れの最大 0.09 ms、本文 `"int main(){\n    \n}"`・point 16（仮の Editor。mac と未照合）。findFile → prog-mode-hook → c-mode-hook（中で indent-for-tab-command → JS の cIndent。中核 → JS → 中核 → JS の 2 段）→ after-change-major-mode-hook → find-file-hook の順で通り、窓の遅れ 0.017 ms。c-mode のまま c-family.js を読み直すと、読み込みの中の defineMajorMode から当て直しとフックが入れ子で走る（遅れ 0.044 ms）。無改変の markdown.js の preview（中核 → JS）の中の nem.highlight（markdown.js:119）が通り、HTML 2,669 字・1.29 ms |
+| B4 | **合格** | タイマーの await 5 回 → 描き直し、戻る時点で失敗は `JS error（async）: Error: boom`。入れ子の中の async のコマンドは null を返し、失敗は後でエコー `JS error（async）: Error: inner-boom`（docs/mac-behavior.md:33 の nem.mac の見立てと同じ形にした。mac は未測定） |
+| B5 | **合格（確かめた範囲）** | トップレベルの let が後のファイルから見える、2 度目の const は SyntaxError、nem.* の誤り `Error: forward-char: 引数 count の 1.5（数は整数だけ）`、入れ子の JS コマンドの誤りは外で `Error: JS error: Error: boom`（mac-behavior.md:45 と同じ）。実行時の誤りの行は stack の `blob:…:3:7` から取れる。**構文の誤りの行は importScripts の例外に無い**ので、同じ文字列を頁の script 要素で構文だけ見て（構文の誤りなので走らない）window の error の lineno で取れた（3 行目）。文言の後ろに `Failed to execute 'importScripts' on 'WorkerGlobalScope': ` が付く（§2.2 で後ろは固有。取り除くのは nem.win の側） |
+| B6 | **合格（設計の形で）** | 中核のスレッドを最初に起こし、装置を裏のスレッドで作った: 窓 21.5 ms、クラスの背景の色（GDI）を塗る処理 21.7 ms（表示しない窓なので画面に出た時刻ではない）、**起動直後の打鍵を中核が受けた 32.4 ms**、flip model の最初の 1 コマは 283 ms（装置の作成 248 ms は変わらない。それまでは背景の色）。頁＋worker の準備 572 ms（それまでの打鍵は中核の列に残る） |
+| B7 | 未確認 | 下の「B7」 |
+
+調べ: WebView2 の `CreateSharedBuffer`（ICoreWebView2Environment12）＋`PostSharedBufferToScript` は、頁では普通の `ArrayBuffer`（SharedArrayBuffer ではない）として届き、worker へは写しになる。Atomics.wait に使えないので、中核と worker が直接共有する口にはならない（今の作りは頁が取り次ぐ）。
+
+### B7（IME の保留）
+- **(a) は安全の規則の中で組めない**: Windows 11 は既定で入力方式を全部の窓で共有する（「アプリ ウィンドウごとに異なる入力方式を設定する」が既定で切）。試作が自分のスレッドで日本語 IME を入れると、利用者の入力の状態を変えうる。前面を取らずに TSF がキーを受けるかも未確認。
+- **(b) の proto-ime.exe は作っていない**: 未確定の文字を受けるには TSF の text store（ITextStoreACP）の実装が要り、今回の締め切りに入らなかった。利用者に試してもらう物は無い。
+
+## 賭けごとの結果（第 1 回: 頁の realm）
 
 | # | 判定 | 数値・事実 | 未確認 |
 |---|---|---|---|
@@ -53,4 +74,4 @@ worker の案は JsHost の作り（JS は worker、頁は取り次ぎだけ）�
 
 ## 走らせ方
 
-`proto/build/proto.exe proto/t-b8.js`（B8・worker・ShadowRealm は `--args "--js-flags=--harmony-shadow-realm"`）、`proto/t-b1.js`（B1〜B6・worker の XHR）、`proto/t-sab.js --https`（worker の SharedArrayBuffer）。ビルドは VsDevCmd（x64）の下で `cmake -S proto -B proto/build -G Ninja -DCMAKE_BUILD_TYPE=Release` と `cmake --build proto/build --parallel 8`。
+`proto/build/proto.exe proto/t-b8.js`（B8・worker・ShadowRealm は `--args "--js-flags=--harmony-shadow-realm"`）、`proto/t-b1.js`（B1〜B6・worker の XHR）、`proto/t-sab.js --https`（worker の SharedArrayBuffer）、第 2 回は `proto/t-w.js --worker`（B1〜B5・B8）・`proto/t-w2.js --worker`（findFile とフック・読み直し・preview）・`proto/t-w3.js --worker`（構文の誤りの行）。ビルドは VsDevCmd（x64）の下で `cmake -S proto -B proto/build -G Ninja -DCMAKE_BUILD_TYPE=Release` と `cmake --build proto/build --parallel 8`。
