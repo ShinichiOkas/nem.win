@@ -188,6 +188,7 @@ struct Shell::Impl {
   HHOOK hook = nullptr;
   bool inMenu = false;  // メニューか窓の移動の OS の輪の中（打鍵を取らない）
   bool f10Pressed = false;
+  bool draggingOut = false;  // 自分から外へドラッグしている間（自分の窓に落ちた物は入れない）
   bool downSwallowed[256] = {};
   bool downToIme[256] = {};
   input::Seq seq = 0;
@@ -649,6 +650,8 @@ struct Shell::Impl {
 
   // 落とした所へポイントを置いて（押して離すのと同じ）、insert で入れる。1 字でもキーとして扱わせない
   void onDropText(FrameWindow& f, POINT screen, const std::wstring& text) {
+    // 範囲の上の押しが少し動いただけで本文が増えないように、自分から出した文字は自分に入れない
+    if (draggingOut) return;
     if (current && current->input.terminalCharMode) {
       inbox.push(input::NoticeEvent{nextSeq(), L"端末へのテキストのドロップは未実装"});
       return;
@@ -739,7 +742,9 @@ struct Shell::Impl {
     if (GetKeyState(VK_LBUTTON) >= 0) return;  // もう離していた
     inMenu = true;  // OS のドラッグの輪の間の打鍵（ESC の取りやめ）は OS の物
     ReleaseCapture();
+    draggingOut = true;
     dragTextOut(text);
+    draggingOut = false;
     inMenu = false;
   }
 
