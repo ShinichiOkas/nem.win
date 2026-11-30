@@ -1,14 +1,738 @@
-// UI。段 3（窓・写しを描く・キー名）の役の持ち場。いまは骨組みだけ。
+// UI の薄い窓の層。描くのは中核が出す描画の写し（nem/Snapshot.h）だけ、出すのは入力の列（nem/Input.h）だけ。中核を待たない。
+// 内側のメッセージの輪は回さない（GetMessage の輪は 1 つ。メニューと窓の移動の OS の輪を除く）。
+//
+// 打鍵と IME（実機で通った組・docs/proto-logs/b7-real-ime-1.log）:
+//   スレッドの WH_KEYBOARD フック ＋ DisableSystemKeystrokeFeed ＋ ITfKeystrokeMgr。届いた順にすぐ渡す（保留・再生はしない）。
+//   英字で中核へ回すか IME へ渡すかは routeRawKey（src/boundary/ShellRules.cpp）の 1 つの関数だけで決める。
+//   down を TSF に渡していないキーは up も渡さない。
+//
+// 環境変数（試験・撮影）:
+//   NEM_SHELL_OFFSCREEN=1  画面の外に、前面もキー入力も取らずに出す
+//   NEM_SNAPSHOT=<path>    描くたびに絵を BMP で書く（IME の開閉には触れない）
 #include "Shell.h"
+
+#include <dwmapi.h>
+#include <shellapi.h>
+#include <shellscalingapi.h>
+#include <windowsx.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <mutex>
+#include <thread>
+#include <vector>
+
+#include "ShellIme.h"
+#include "ShellKeys.h"
+#include "ShellRender.h"
 
 namespace nem::shell {
 
-struct Shell::Impl {};
+namespace {
 
-Shell::Shell(input::Inbox&) : impl_(std::make_unique<Impl>()) {}
-Shell::~Shell() = default;
-Status Shell::start() { return Status::unimplemented(L"Shell::start"); }
-void Shell::publish(view::SnapshotPtr) {}
-int Shell::runMessageLoop() { return 0; }
+constexpr wchar_t kFrameClass[] = L"NemFrame";
+constexpr wchar_t kWakeClass[] = L"NemShellWake";
+constexpr UINT WM_NEM_SNAPSHOT = WM_APP + 1;
+constexpr UINT_PTR kUncloakTimer = 1;
+
+std::wstring envValue(const wchar_t* name) {
+  wchar_t buf[2048];
+  const DWORD n = GetEnvironmentVariableW(name, buf, ARRAYSIZE(buf));
+  return (n > 0 && n < ARRAYSIZE(buf)) ? std::wstring(buf, n) : std::wstring();
+}
+
+bool systemUsesDarkTheme() {
+  DWORD value = 1, size = sizeof(value);
+  if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                   L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS)
+    return false;
+  return value == 0;
+}
+
+// メニューは同じコマンドを名前で呼ぶ項目（アクセラレータは付けない・keys §3。右の列は Emacs のキーの表示）
+struct MenuEntry {
+  const wchar_t* title;  // nullptr は区切り
+  const wchar_t* command;
+};
+struct MenuGroup {
+  const wchar_t* title;
+  std::vector<MenuEntry> items;
+};
+const std::vector<MenuGroup>& menuGroups() {
+  static const std::vector<MenuGroup> groups = {
+      {L"ファイル(&F)",
+       {{L"開く…\tC-x C-f", L"find-file"},
+        {L"保存\tC-x C-s", L"save-buffer"},
+        {L"別名で保存…\tC-x C-w", L"write-file"},
+        {nullptr, nullptr},
+        {L"バッファを閉じる\tC-x k", L"kill-buffer"},
+        {nullptr, nullptr},
+        {L"設定…", L"customize"},
+        {nullptr, nullptr},
+        {L"nem を終了\tC-x C-c", L"save-buffers-kill-terminal"}}},
+      {L"編集(&E)",
+       {{L"取り消す\tC-/", L"undo"},
+        {nullptr, nullptr},
+        {L"カット\tC-w", L"kill-region"},
+        {L"コピー\tM-w", L"kill-ring-save"},
+        {L"ペースト\tC-y", L"yank"},
+        {L"すべてを選択\tC-x h", L"mark-whole-buffer"},
+        {nullptr, nullptr},
+        {L"検索\tC-s", L"isearch-forward"},
+        {L"コマンドを実行…\tM-x", L"execute-extended-command"}}},
+      {L"ウインドウ(&W)",
+       {{L"上下に分割\tC-x 2", L"split-window-below"},
+        {L"左右に分割\tC-x 3", L"split-window-right"},
+        {L"次の窓\tC-x o", L"other-window"},
+        {L"この窓を閉じる\tC-x 0", L"delete-window"},
+        {L"他の窓を閉じる\tC-x 1", L"delete-other-windows"},
+        {nullptr, nullptr},
+        {L"新しいフレーム\tC-x 5 2", L"make-frame-command"}}},
+      {L"ヘルプ(&H)",
+       {{L"ヘルプの一覧\t<f1> ?", L"help-for-help"},
+        {L"キーの説明\t<f1> k", L"describe-key"}}},
+  };
+  return groups;
+}
+constexpr UINT kMenuBase = 100;
+
+HMENU buildMenu() {
+  HMENU bar = CreateMenu();
+  UINT id = kMenuBase;
+  for (const auto& g : menuGroups()) {
+    HMENU m = CreatePopupMenu();
+    for (const auto& e : g.items) {
+      if (!e.title) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+      else AppendMenuW(m, MF_STRING, id++, e.title);
+    }
+    AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(m), g.title);
+  }
+  return bar;
+}
+
+const wchar_t* menuCommand(UINT id) {
+  UINT i = kMenuBase;
+  for (const auto& g : menuGroups())
+    for (const auto& e : g.items)
+      if (e.title && i++ == id) return e.command;
+  return nullptr;
+}
+
+}  // namespace
+
+struct Shell::Impl {
+  struct FrameWindow {
+    Impl* owner = nullptr;
+    HWND hwnd = nullptr;
+    FrameId id{};  // 0 は最初の写しが来る前の窓
+    Surface surface;
+    std::wstring title;
+    D2D1_RECT_F caret{4, 4, 6, 20};
+    int rows = 0, cols = 0;
+    int buttonDown = -1;
+    bool cloaked = false;
+    wchar_t highSurrogate = 0;
+  };
+
+  explicit Impl(input::Inbox& in) : inbox(in) {}
+
+  input::Inbox& inbox;
+  Renderer renderer;
+  Ime ime;
+  Composition composition;
+  std::vector<std::unique_ptr<FrameWindow>> frames;
+  FrameWindow* focused = nullptr;
+
+  std::mutex mutex;
+  view::SnapshotPtr pending;  // mutex の下
+  bool wakePosted = false;    // mutex の下
+  std::atomic<HWND> wake{nullptr};
+  view::SnapshotPtr current;  // UI のスレッドだけ
+
+  std::thread deviceThread;
+  HHOOK hook = nullptr;
+  bool inMenu = false;
+  bool f10Pressed = false;
+  bool downSwallowed[256] = {};
+  bool downToIme[256] = {};
+  input::Seq seq = 0;
+  input::Seq lastPushed = 0;
+  bool offscreen = false;
+  bool dark = false;
+  bool exiting = false;
+  std::wstring capturePath;
+
+  static Impl* instance;
+
+  input::Seq nextSeq() { return lastPushed = ++seq; }
+
+  FrameWindow* find(HWND hwnd) {
+    for (auto& f : frames)
+      if (f->hwnd == hwnd) return f.get();
+    return nullptr;
+  }
+
+  const view::FrameView* viewOf(const FrameWindow& f) const {
+    if (!current) return nullptr;
+    for (const auto& v : current->frames)
+      if (v.id == f.id) return &v;
+    return nullptr;
+  }
+
+  void waitDevice() {
+    if (deviceThread.joinable()) deviceThread.join();
+    if (!renderer.hasDevice()) renderer.createDevice();
+  }
+
+  // ---- 描画
+  void render(FrameWindow& f) {
+    if (exiting || IsIconic(f.hwnd)) return;
+    waitDevice();
+    const view::FrameView* v = viewOf(f);
+    D2D1_RECT_F caret = f.caret;
+    const Composition empty;
+    const Composition& comp = (&f == focused || frames.size() == 1) ? composition : empty;
+    const wchar_t* capture = (!capturePath.empty() && v) ? capturePath.c_str() : nullptr;
+    if (!renderer.draw(f.surface, f.hwnd, v, comp, &caret, capture)) {
+      // 装置を失った: 作り直して 1 回だけ描き直す
+      for (auto& w : frames) w->surface = Surface{};
+      renderer.releaseDevice();
+      if (!renderer.createDevice()) return;
+      renderer.draw(f.surface, f.hwnd, v, comp, &caret, capture);
+    }
+    const bool moved = caret.left != f.caret.left || caret.top != f.caret.top;
+    f.caret = caret;
+    if (moved && ime.composing()) ime.layoutChanged();
+    if (v) uncloak(f);
+  }
+  void renderAll() {
+    for (auto& f : frames) render(*f);
+  }
+  void uncloak(FrameWindow& f) {
+    if (!f.cloaked) return;
+    BOOL off = FALSE;
+    DwmSetWindowAttribute(f.hwnd, DWMWA_CLOAK, &off, sizeof(off));
+    f.cloaked = false;
+  }
+
+  // ---- 大きさ（行と 'M' の幅の桁。最後の 1 行はミニバッファ／エコー）
+  void sendResize(FrameWindow& f, bool always) {
+    if (IsIconic(f.hwnd)) return;
+    RECT rc{};
+    GetClientRect(f.hwnd, &rc);
+    const float scale = 96.0f / static_cast<float>(GetDpiForWindow(f.hwnd));
+    const Metrics& m = renderer.metrics();
+    const float width = rc.right * scale, height = rc.bottom * scale;
+    const float area = height - m.minibufferHeight();
+    const int rows = std::max(2, static_cast<int>(std::floor((area - (m.modeHeight() - m.lineHeight)) / m.lineHeight)) + 1);
+    const int cols = std::max(10, static_cast<int>(std::floor((width - 8) / m.charWidth)));
+    if (!always && rows == f.rows && cols == f.cols) return;
+    f.rows = rows;
+    f.cols = cols;
+    inbox.push(input::ResizeEvent{nextSeq(), f.id, rows, cols});
+  }
+
+  // ---- 窓
+  FrameWindow* createFrame(FrameId id) {
+    auto f = std::make_unique<FrameWindow>();
+    f->owner = this;
+    f->id = id;
+    FrameWindow* p = f.get();
+    frames.push_back(std::move(f));
+    const UINT dpi = GetDpiForSystem();
+    const Metrics& m = renderer.metrics();
+    RECT rc{0, 0, MulDiv(static_cast<int>(m.charWidth * 100 + 8), dpi, 96),
+            MulDiv(static_cast<int>(m.lineHeight * 36 + m.minibufferHeight() + 4), dpi, 96)};
+    const DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    const DWORD ex = offscreen ? (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) : 0;
+    AdjustWindowRectExForDpi(&rc, style, TRUE, ex, dpi);
+    int width = rc.right - rc.left, height = rc.bottom - rc.top;
+    RECT work{};
+    if (SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0)) {
+      width = std::min<int>(width, work.right - work.left);
+      height = std::min<int>(height, work.bottom - work.top);
+    }
+    HWND hwnd = CreateWindowExW(ex, kFrameClass, L"nem", style, offscreen ? -32000 : CW_USEDEFAULT,
+                                offscreen ? -32000 : CW_USEDEFAULT, width, height, nullptr, buildMenu(),
+                                GetModuleHandleW(nullptr), p);
+    if (!hwnd) {
+      frames.pop_back();
+      return nullptr;
+    }
+    applyTitleBarTheme(hwnd);
+    BOOL on = TRUE;
+    p->cloaked = SUCCEEDED(DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &on, sizeof(on)));
+    if (p->cloaked) SetTimer(hwnd, kUncloakTimer, 1500, nullptr);  // 写しが来なくても隠れたままにしない
+    DragAcceptFiles(hwnd, TRUE);
+    ime.attach(hwnd);
+    ShowWindow(hwnd, offscreen ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL);
+    return p;
+  }
+
+  void destroyFrame(size_t index) {
+    std::unique_ptr<FrameWindow> f = std::move(frames[index]);
+    frames.erase(frames.begin() + static_cast<std::ptrdiff_t>(index));
+    if (focused == f.get()) focused = nullptr;
+    f->surface = Surface{};
+    SetWindowLongPtrW(f->hwnd, GWLP_USERDATA, 0);
+    DestroyWindow(f->hwnd);
+  }
+
+  void applyTitleBarTheme(HWND hwnd) {
+    BOOL use = (current ? current->dark : dark) ? TRUE : FALSE;
+    DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &use, sizeof(use));
+  }
+
+  void quit() {
+    if (exiting) return;
+    exiting = true;
+    while (!frames.empty()) destroyFrame(frames.size() - 1);
+    PostQuitMessage(0);
+  }
+
+  // ---- 写し
+  void applySnapshot() {
+    view::SnapshotPtr next;
+    {
+      std::lock_guard<std::mutex> lock(mutex);
+      wakePosted = false;
+      next = std::move(pending);
+      pending.reset();
+    }
+    if (!next || exiting) return;
+    const bool darkChanged = !current || current->dark != next->dark;
+    current = std::move(next);
+    if (current->exit) {
+      quit();
+      return;
+    }
+    const bool fontChanged = renderer.setStyle(current->fontFamily, current->fontSizePt, current->faces, current->dark);
+
+    // 最初の窓は、最初の写しの最初のフレームを受け持つ
+    bool adopted = false;
+    if (!current->frames.empty() && frames.size() == 1 && frames[0]->id.v == 0) {
+      frames[0]->id = current->frames[0].id;
+      adopted = true;
+    }
+    for (const auto& v : current->frames) {
+      const bool have = std::any_of(frames.begin(), frames.end(), [&](const auto& f) { return f->id == v.id; });
+      if (!have) {
+        if (FrameWindow* f = createFrame(v.id)) sendResize(*f, true);
+      }
+    }
+    if (!current->frames.empty()) {
+      for (size_t i = frames.size(); i-- > 0;) {
+        const FrameId id = frames[i]->id;
+        const bool wanted = std::any_of(current->frames.begin(), current->frames.end(),
+                                        [&](const auto& v) { return v.id == id; });
+        if (!wanted) destroyFrame(i);
+      }
+    }
+    for (auto& f : frames) {
+      if (adopted || fontChanged) sendResize(*f, true);
+      if (darkChanged) applyTitleBarTheme(f->hwnd);
+      if (const view::FrameView* v = viewOf(*f)) {
+        const std::wstring title = v->title.empty() ? L"nem" : v->title;
+        if (title != f->title) {
+          f->title = title;
+          SetWindowTextW(f->hwnd, title.c_str());
+        }
+      }
+    }
+    // keys §7.2: 英字だけの問いの間は IME を閉じる（前面の窓だけ。試験・撮影では利用者の入力の状態に触れない）
+    if (!offscreen && capturePath.empty()) {
+      const bool foreground = focused && GetForegroundWindow() == focused->hwnd;
+      if (foreground) ime.setAsciiOnly(current->input.wantsASCIIInput);
+    }
+    renderAll();
+  }
+
+  input::ImeView imeView() const {
+    input::ImeView v;
+    if (current) {
+      v.processedSeq = current->input.processedSeq;
+      v.keySequencePending = current->input.keySequencePending;
+      v.prefixArgPending = current->input.prefixArgPending;
+      v.wantsASCIIInput = current->input.wantsASCIIInput;
+      v.terminalCharMode = current->input.terminalCharMode;
+    }
+    return v;
+  }
+
+  // ---- 打鍵
+  void onKeyDown(FrameWindow& f, const input::RawKey& k, LPARAM lp) {
+    const input::ImeView view = imeView();
+    const bool composing = ime.composing();
+    const UINT vk = k.vk & 0xFF;
+    downToIme[vk] = false;
+    if (input::routeRawKey(k, view, lastPushed, composing) == input::Route::KeyToCore) {
+      const std::wstring name = keyNameFor(k, view);
+      if (!name.empty()) {
+        inbox.push(input::KeyEvent{nextSeq(), f.id, name});
+        return;
+      }
+    }
+    downToIme[vk] = true;
+    if (ime.keyDown(k.vk, lp)) return;
+    if (composing) return;  // 変換中の打鍵はエディタに渡さない（keys §2.1 の 1）
+    const std::wstring text = typedText(k.vk, k.scanCode);
+    if (!text.empty()) inbox.push(input::TextEvent{nextSeq(), f.id, text});
+  }
+
+  static LRESULT CALLBACK keyboardHook(int code, WPARAM wp, LPARAM lp) {
+    Impl* p = instance;
+    if (code == HC_ACTION && p && !p->inMenu && !p->exiting) {
+      FrameWindow* f = p->find(GetFocus());
+      if (!f && p->offscreen && !p->frames.empty()) f = p->frames.front().get();
+      const UINT vk = static_cast<UINT>(wp) & 0xFF;
+      const bool down = ((lp >> 31) & 1) == 0;
+      if (f && !isModifierKeyVk(vk) && !isImeModeKeyVk(vk)) {
+        if (down) {
+          const input::RawKey k = makeRawKey(vk, lp);
+          const bool win = GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0;
+          if (!isOsReservedKey(k, win)) {
+            p->downSwallowed[vk] = true;
+            p->onKeyDown(*f, k, lp);
+            return 1;  // 捨てる（輪にも TranslateMessage にも行かない）
+          }
+          if (vk == VK_F10) p->f10Pressed = true;
+          p->downSwallowed[vk] = false;
+        } else if (p->downSwallowed[vk]) {
+          p->downSwallowed[vk] = false;
+          if (p->downToIme[vk]) {
+            p->downToIme[vk] = false;
+            p->ime.keyUp(vk, lp);
+          }
+          return 1;
+        }
+      }
+    }
+    return CallNextHookEx(p ? p->hook : nullptr, code, wp, lp);
+  }
+
+  // ---- マウス
+  void sendMouse(FrameWindow& f, input::MouseEvent::Kind kind, int button, LPARAM lp, WPARAM wp, int wheel) {
+    const view::FrameView* v = viewOf(f);
+    if (!v) return;
+    POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+    if (kind == input::MouseEvent::Kind::Wheel) ScreenToClient(f.hwnd, &pt);
+    RECT rc{};
+    GetClientRect(f.hwnd, &rc);
+    const float scale = 96.0f / static_cast<float>(GetDpiForWindow(f.hwnd));
+    const Hit hit = renderer.hitTest(*v, pt.x * scale, pt.y * scale, rc.right * scale, rc.bottom * scale);
+    if (!hit.inWindow) return;
+    input::MouseEvent e;
+    e.seq = nextSeq();
+    e.frame = f.id;
+    e.window = hit.window;
+    e.kind = kind;
+    e.button = button;
+    if (GetKeyState(VK_CONTROL) < 0) e.modifiers += L"C-";
+    if (GetKeyState(VK_MENU) < 0) e.modifiers += L"M-";
+    if ((wp & MK_SHIFT) || GetKeyState(VK_SHIFT) < 0) e.modifiers += L"S-";
+    e.lineIndex = hit.lineIndex;
+    e.grapheme = hit.grapheme;
+    e.wheelDelta = wheel;
+    e.snapshotVersion = current ? current->version : 0;
+    inbox.push(e);
+  }
+
+  void onDrop(FrameWindow& f, HDROP drop) {
+    const UINT n = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+    for (UINT i = 0; i < n; ++i) {
+      const UINT len = DragQueryFileW(drop, i, nullptr, 0);
+      std::wstring path(len + 1, L'\0');
+      DragQueryFileW(drop, i, path.data(), len + 1);
+      path.resize(len);
+      Value value;
+      value.kind = Value::Kind::String;
+      value.s = path;
+      Value args;
+      args.kind = Value::Kind::Object;
+      args.object.emplace_back(L"path", value);
+      inbox.push(input::CommandEvent{nextSeq(), f.id, L"find-file", args, true});
+    }
+    DragFinish(drop);
+  }
+
+  LRESULT frameProc(FrameWindow& f, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+      case WM_PAINT: {
+        PAINTSTRUCT ps;
+        BeginPaint(hwnd, &ps);
+        EndPaint(hwnd, &ps);
+        render(f);
+        return 0;
+      }
+      case WM_ERASEBKGND:
+        return 1;
+      case WM_SIZE:
+        if (wp != SIZE_MINIMIZED && f.hwnd) {
+          sendResize(f, false);
+          render(f);
+        }
+        return 0;
+      case WM_DPICHANGED: {
+        const RECT* r = reinterpret_cast<const RECT*>(lp);
+        SetWindowPos(hwnd, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE);
+        return 0;
+      }
+      case WM_TIMER:
+        if (wp == kUncloakTimer) {
+          KillTimer(hwnd, kUncloakTimer);
+          uncloak(f);
+          return 0;
+        }
+        break;
+      case WM_ACTIVATE:
+        inbox.push(input::FocusEvent{nextSeq(), f.id, LOWORD(wp) != WA_INACTIVE});
+        break;
+      case WM_SETFOCUS:
+        focused = &f;
+        ime.focus();
+        return 0;
+      case WM_KILLFOCUS:
+        ime.setAsciiOnly(false);  // ほかのアプリには利用者の入力の状態を返す
+        for (bool& b : downSwallowed) b = false;
+        for (bool& b : downToIme) b = false;
+        return 0;
+      case WM_CHAR: {
+        // フックを通らない字（VK_PACKET・ほかのプロセスの合成の入力）
+        const wchar_t c = static_cast<wchar_t>(wp);
+        if (c >= 0xD800 && c <= 0xDBFF) {
+          f.highSurrogate = c;
+          return 0;
+        }
+        std::wstring text;
+        if (c >= 0xDC00 && c <= 0xDFFF && f.highSurrogate) text = {f.highSurrogate, c};
+        else if (c >= 0x20 && c != 0x7F) text = {c};
+        f.highSurrogate = 0;
+        if (!text.empty()) inbox.push(input::TextEvent{nextSeq(), f.id, text});
+        return 0;
+      }
+      case WM_SYSCHAR:
+        if (wp == L' ') break;  // Alt+Space は OS
+        return 0;
+      case WM_SYSCOMMAND:
+        // Alt を単独で押して離してもメニューへ移らない。F10 はメニュー（W-15）
+        if ((wp & 0xFFF0) == SC_KEYMENU && lp == 0 && !f10Pressed) return 0;
+        f10Pressed = false;
+        break;
+      case WM_ENTERMENULOOP:
+        inMenu = true;
+        break;
+      case WM_EXITMENULOOP:
+        inMenu = false;
+        f10Pressed = false;
+        break;
+      case WM_COMMAND:
+        if (HIWORD(wp) == 0) {
+          if (const wchar_t* name = menuCommand(LOWORD(wp))) {
+            Value args;
+            args.kind = Value::Kind::Object;
+            inbox.push(input::CommandEvent{nextSeq(), f.id, name, args, true});
+            return 0;
+          }
+        }
+        break;
+      case WM_LBUTTONDOWN:
+      case WM_RBUTTONDOWN:
+      case WM_MBUTTONDOWN: {
+        const int button = msg == WM_LBUTTONDOWN ? 0 : (msg == WM_RBUTTONDOWN ? 1 : 2);
+        ime.commitComposition();
+        f.buttonDown = button;
+        SetCapture(hwnd);
+        sendMouse(f, input::MouseEvent::Kind::Down, button, lp, wp, 0);
+        return 0;
+      }
+      case WM_LBUTTONDBLCLK:
+        f.buttonDown = 0;
+        SetCapture(hwnd);
+        sendMouse(f, input::MouseEvent::Kind::DoubleClick, 0, lp, wp, 0);
+        return 0;
+      case WM_LBUTTONUP:
+      case WM_RBUTTONUP:
+      case WM_MBUTTONUP: {
+        const int button = msg == WM_LBUTTONUP ? 0 : (msg == WM_RBUTTONUP ? 1 : 2);
+        f.buttonDown = -1;
+        ReleaseCapture();
+        sendMouse(f, input::MouseEvent::Kind::Up, button, lp, wp, 0);
+        return 0;
+      }
+      case WM_MOUSEMOVE:
+        if (f.buttonDown == 0 && (wp & MK_LBUTTON)) sendMouse(f, input::MouseEvent::Kind::Drag, 0, lp, wp, 0);
+        return 0;
+      case WM_MOUSEWHEEL:
+        sendMouse(f, input::MouseEvent::Kind::Wheel, 0, lp, wp, GET_WHEEL_DELTA_WPARAM(wp));
+        return 0;
+      case WM_DROPFILES:
+        onDrop(f, reinterpret_cast<HDROP>(wp));
+        return 0;
+      case WM_SETTINGCHANGE:
+        if (lp && wcscmp(reinterpret_cast<const wchar_t*>(lp), L"ImmersiveColorSet") == 0) {
+          const bool now = systemUsesDarkTheme();
+          if (now != dark) {
+            dark = now;
+            inbox.push(input::ThemeEvent{nextSeq(), dark});
+          }
+        }
+        break;
+      case WM_CLOSE:
+        // 閉じるかは中核が決める（最後のフレームなら終了の確かめ）
+        inbox.push(input::FrameClosed{nextSeq(), f.id});
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+  }
+
+  static LRESULT CALLBACK frameWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_NCCREATE) {
+      auto* f = static_cast<FrameWindow*>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams);
+      f->hwnd = hwnd;
+      SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(f));
+      return DefWindowProcW(hwnd, msg, wp, lp);
+    }
+    auto* f = reinterpret_cast<FrameWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    if (!f) return DefWindowProcW(hwnd, msg, wp, lp);
+    return f->owner->frameProc(*f, hwnd, msg, wp, lp);
+  }
+
+  static LRESULT CALLBACK wakeWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_NEM_SNAPSHOT && instance) {
+      instance->applySnapshot();
+      return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+  }
+
+  // 窓の打鍵のメッセージのうちフックが取らなかった物（修飾・IME の切り替え）は、供給を止めているのでここで TSF へ
+  bool feedIme(const MSG& m) {
+    if (m.message != WM_KEYDOWN && m.message != WM_KEYUP && m.message != WM_SYSKEYDOWN && m.message != WM_SYSKEYUP)
+      return false;
+    if (!find(m.hwnd)) return false;
+    const UINT vk = static_cast<UINT>(m.wParam);
+    if (!isModifierKeyVk(vk) && !isImeModeKeyVk(vk)) return false;
+    if (vk == VK_PACKET || vk == VK_PROCESSKEY || vk == VK_LWIN || vk == VK_RWIN) return false;
+    const bool down = m.message == WM_KEYDOWN || m.message == WM_SYSKEYDOWN;
+    return down ? ime.keyDown(m.wParam, m.lParam) : ime.keyUp(m.wParam, m.lParam);
+  }
+};
+
+Shell::Impl* Shell::Impl::instance = nullptr;
+
+Shell::Shell(input::Inbox& inbox) : impl_(std::make_unique<Impl>(inbox)) {}
+
+Shell::~Shell() {
+  Impl& p = *impl_;
+  if (p.hook) UnhookWindowsHookEx(p.hook);
+  p.hook = nullptr;
+  p.exiting = true;
+  while (!p.frames.empty()) p.destroyFrame(p.frames.size() - 1);
+  p.ime.stop();
+  if (p.deviceThread.joinable()) p.deviceThread.join();
+  if (HWND w = p.wake.exchange(nullptr)) DestroyWindow(w);
+  Impl::instance = nullptr;
+}
+
+Status Shell::start() {
+  Impl& p = *impl_;
+  Impl::instance = &p;
+  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+  if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
+    // すでに初期化済みならそのまま使う
+  }
+  p.offscreen = envValue(L"NEM_SHELL_OFFSCREEN") == L"1";
+  p.capturePath = envValue(L"NEM_SNAPSHOT");
+  p.dark = systemUsesDarkTheme();
+  // 描画の装置は裏のスレッドで並べて作る（architecture-win.md「起動の最初の描画」）
+  p.deviceThread = std::thread([&p] { p.renderer.createDevice(); });
+
+  const HINSTANCE instance = GetModuleHandleW(nullptr);
+  WNDCLASSEXW wc{sizeof(wc)};
+  wc.style = CS_DBLCLKS;
+  wc.lpfnWndProc = Impl::frameWndProc;
+  wc.hInstance = instance;
+  wc.hCursor = LoadCursorW(nullptr, IDC_IBEAM);
+  wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));  // nem.rc のアプリのアイコン
+  wc.lpszClassName = kFrameClass;
+  if (!RegisterClassExW(&wc)) return Status::error(L"窓のクラスを登録できません");
+  WNDCLASSEXW ww{sizeof(ww)};
+  ww.lpfnWndProc = Impl::wakeWndProc;
+  ww.hInstance = instance;
+  ww.lpszClassName = kWakeClass;
+  RegisterClassExW(&ww);
+  const HWND wake = CreateWindowExW(0, kWakeClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, instance, nullptr);
+  if (!wake) return Status::error(L"窓を作れません");
+
+  Ime::Callbacks cb;
+  cb.commit = [&p](const std::wstring& text) {
+    Impl::FrameWindow* f = p.focused ? p.focused : (p.frames.empty() ? nullptr : p.frames.front().get());
+    if (f) p.inbox.push(input::TextEvent{p.nextSeq(), f->id, text});
+  };
+  cb.composition = [&p](const std::wstring& text, int caret) {
+    p.composition = {text, caret};
+    if (p.focused) InvalidateRect(p.focused->hwnd, nullptr, FALSE);
+    else if (!p.frames.empty()) InvalidateRect(p.frames.front()->hwnd, nullptr, FALSE);
+  };
+  cb.caretRect = [&p]() -> RECT {
+    Impl::FrameWindow* f = p.focused ? p.focused : (p.frames.empty() ? nullptr : p.frames.front().get());
+    if (!f) return RECT{};
+    const float s = static_cast<float>(GetDpiForWindow(f->hwnd)) / 96.0f;
+    POINT a{static_cast<LONG>(f->caret.left * s), static_cast<LONG>(f->caret.top * s)};
+    POINT b{static_cast<LONG>(f->caret.right * s), static_cast<LONG>(f->caret.bottom * s)};
+    ClientToScreen(f->hwnd, &a);
+    ClientToScreen(f->hwnd, &b);
+    return RECT{a.x, a.y, b.x, b.y};
+  };
+  cb.window = [&p]() -> HWND {
+    Impl::FrameWindow* f = p.focused ? p.focused : (p.frames.empty() ? nullptr : p.frames.front().get());
+    return f ? f->hwnd : nullptr;
+  };
+  p.ime.start(std::move(cb));  // 失敗しても素の字は通る
+
+  p.renderer.setStyle(L"", 0, {}, p.dark);  // 寸法だけ先に決める
+  p.inbox.push(input::ThemeEvent{p.nextSeq(), p.dark});
+  Impl::FrameWindow* first = p.createFrame(FrameId{0});
+  if (!first) return Status::error(L"窓を作れません");
+  p.sendResize(*first, true);
+  p.hook = SetWindowsHookExW(WH_KEYBOARD, Impl::keyboardHook, nullptr, GetCurrentThreadId());
+
+  p.wake.store(wake);
+  bool post = false;
+  {
+    std::lock_guard<std::mutex> lock(p.mutex);
+    if (p.pending && !p.wakePosted) post = p.wakePosted = true;
+  }
+  if (post) PostMessageW(wake, WM_NEM_SNAPSHOT, 0, 0);
+  return Status::ok();
+}
+
+void Shell::publish(view::SnapshotPtr snapshot) {
+  Impl& p = *impl_;
+  const HWND wake = p.wake.load();
+  bool post = false;
+  {
+    std::lock_guard<std::mutex> lock(p.mutex);
+    // 終わりの知らせは後の写しで消さない
+    if (!(p.pending && p.pending->exit)) p.pending = std::move(snapshot);
+    if (wake && !p.wakePosted) post = p.wakePosted = true;
+  }
+  if (post && !PostMessageW(wake, WM_NEM_SNAPSHOT, 0, 0)) {
+    std::lock_guard<std::mutex> lock(p.mutex);
+    p.wakePosted = false;
+  }
+}
+
+int Shell::runMessageLoop() {
+  Impl& p = *impl_;
+  MSG m{};
+  while (GetMessageW(&m, nullptr, 0, 0) > 0) {
+    if (p.feedIme(m)) continue;
+    TranslateMessage(&m);
+    DispatchMessageW(&m);
+  }
+  return static_cast<int>(m.wParam);
+}
 
 }  // namespace nem::shell

@@ -73,8 +73,9 @@ else()
   message(WARNING "WebView2 SDK が無い（${NEM_WEBVIEW2_SDK}）。JsHost は「JavaScript は動きません」を返す代わりになる。install.bat [3/5] で取る")
 endif()
 
-add_library(NemShell STATIC src/shell/Shell.cpp)
-target_link_libraries(NemShell PUBLIC NemBoundary)
+add_library(NemShell STATIC src/shell/Shell.cpp src/shell/ShellKeys.cpp src/shell/ShellIme.cpp src/shell/ShellRender.cpp)
+target_link_libraries(NemShell PUBLIC NemBoundary
+  PRIVATE user32 gdi32 ole32 oleaut32 uuid shell32 advapi32 dwmapi d3d11 dxgi dcomp d2d1 dwrite)
 
 add_executable(nem-next src/app/main.cpp)
 target_link_libraries(nem-next PRIVATE NemCore NemJsHost NemShell)
