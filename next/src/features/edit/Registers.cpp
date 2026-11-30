@@ -45,7 +45,13 @@ void registerRegisterCommands(Editor& ed) {
           return;
         }
         args.set(L"register", Value::string(name));
-        cont(args);
+        // 字が確定文字列（handleText）で来る道は呼び手が誤りを受けないので、ここでエコーに直す
+        try {
+          cont(args);
+        } catch (const NemError& error) {
+          e->message(error.message);
+          e->beep();
+        }
       });
     };
   };
