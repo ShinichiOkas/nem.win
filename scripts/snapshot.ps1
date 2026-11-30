@@ -2,7 +2,7 @@
 # 人の目視に回さない: 撮った画像をエージェントが Read して確かめる。
 #   使い方: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\snapshot.ps1 [-Exe <nem.exe>] [-Out <png>]
 #             [-File <開くファイル>] [-Keys 'C-x 2','C-e' | -Command <M-x で呼ぶ名前>]
-#   -Keys は空白区切りのキー（C- M- S- の前置き、SPC RET TAB ESC DEL <f1> <f3> <f4>、1 文字）。
+#   -Keys は空白区切りのキー（C- M- S- の前置き、SPC RET TAB ESC DEL <f1> <f3> <f4> <up> <down> <left> <right>、1 文字）。
 #   'text:abc' の要素は文字としてそのまま打つ（空白も文字になる）。'sleep:2000' はその間（ミリ秒）待つ（子の出力を待つとき）。
 #   実入力（SendKeys・keybd_event）は前面の別の窓へ漏れるので使わない。PostMessage で nem の窓へだけ送り、
 #   修飾キーは入力状態を nem のスレッドにつないで SetKeyboardState で立てる。
@@ -40,6 +40,7 @@ Add-Type -Namespace NemSnap -Name Native -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdcBlt, uint nFlags);
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+[DllImport("user32.dll")] public static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
 [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
 [DllImport("user32.dll")] public static extern bool GetKeyboardState(byte[] state);
@@ -61,6 +62,11 @@ function Send-Text([string]$text) {
     }
 }
 
+function Wait-Processed {
+    $result = [IntPtr]::Zero
+    [NemSnap.Native]::SendMessageTimeoutW($script:hwnd, [uint32]0, [IntPtr]::Zero, [IntPtr]::Zero, [uint32]0, [uint32]5000, [ref]$result) | Out-Null
+}
+
 function Send-Key([string]$token) {
     $ctrl = $false; $meta = $false; $shift = $false
     $name = $token
@@ -73,7 +79,8 @@ function Send-Key([string]$token) {
         }
         $name = $name.Substring(2)
     }
-    $named = @{ 'SPC' = 0x20; 'RET' = 0x0D; 'TAB' = 0x09; 'ESC' = 0x1B; 'DEL' = 0x08; '<f1>' = 0x70; '<f3>' = 0x72; '<f4>' = 0x73 }
+    $named = @{ 'SPC' = 0x20; 'RET' = 0x0D; 'TAB' = 0x09; 'ESC' = 0x1B; 'DEL' = 0x08; '<f1>' = 0x70; '<f3>' = 0x72; '<f4>' = 0x73
+                '<left>' = 0x25; '<up>' = 0x26; '<right>' = 0x27; '<down>' = 0x28 }
     if ($named.ContainsKey($name)) {
         $vk = $named[$name]
     } elseif ($name.Length -eq 1) {
@@ -97,7 +104,12 @@ function Send-Key([string]$token) {
     if ($meta) { $state[0x12] = 0x80; $state[0xA4] = 0x80 }
     [NemSnap.Native]::SetKeyboardState($state) | Out-Null
     [NemSnap.Native]::PostMessage($script:hwnd, [uint32]$downMsg, [IntPtr]$vk, [IntPtr]$down) | Out-Null
-    Start-Sleep -Milliseconds 120   # nem が読み終えるまで修飾キーを立てたままにする
+    Start-Sleep -Milliseconds 120
+    # nem が打鍵を読み終えるまで修飾キーを立てたままにする。時間だけで待つと、nem が遅れたとき C-g がただの g になる。
+    # WM_NULL は nem が次のメッセージを取りに来たときに返る。2 回目が返れば、打鍵の処理は終わっている。
+    Wait-Processed
+    Start-Sleep -Milliseconds 30
+    Wait-Processed
     [NemSnap.Native]::PostMessage($script:hwnd, [uint32]$upMsg, [IntPtr]$vk, [IntPtr]$up) | Out-Null
     foreach ($m in 0x10, 0x11, 0x12, 0xA0, 0xA2, 0xA4) { $state[$m] = 0 }
     Start-Sleep -Milliseconds 30
