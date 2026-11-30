@@ -154,13 +154,24 @@ public:
 };
 
 static std::wstring g_bootstrap; static bool g_https = false;   // 起動の包み（proto/bootstrap.js）
+static bool g_worker = false;          // JS の場を専用の worker にする（頁は取り次ぎだけ・UI は中核を待たない）
+static std::string g_workerJs;         // proto/worker.js（https://nem.invalid/worker.js として返す）
+static double g_tKeyProbe = -1;        // B6: 起動直後に送った打鍵を中核が受けた時刻
+enum : UINT { WM_APP_RESP = WM_APP + 10 };
 
 static void startWebView();
 
 static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     switch (msg) {
+    case WM_APP_RESP: {   // worker の場: 中核の答えを頁へ（頁が SharedArrayBuffer に書いて worker を起こす）
+        std::wstring* r = reinterpret_cast<std::wstring*>(l);
+        g_wv->PostWebMessageAsString((L"A" + *r).c_str());
+        delete r;
+        return 0;
+    }
     case WM_APP_SCRIPT: {
         std::wstring* src = reinterpret_cast<std::wstring*>(l);
+        if (g_worker) { g_wv->PostWebMessageAsString((L"S" + *src).c_str()); delete src; return 0; }
         g_wv21->ExecuteScriptWithResult(src->c_str(),
             Callback<ICoreWebView2ExecuteScriptWithResultCompletedHandler>(
                 [](HRESULT hr, ICoreWebView2ExecuteScriptResult* r) -> HRESULT {
@@ -185,8 +196,12 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         return 0;
     }
     case WM_APP_ENTRY: {
-        std::wstring* src = reinterpret_cast<std::wstring*>(l);
-        g_wv->ExecuteScript(src->c_str(), nullptr);
+        std::wstring* src = reinterpret_cast<std::wstring*>(l);   // "<id>\x1f<args>"
+        if (g_worker) g_wv->PostWebMessageAsString((L"E" + *src).c_str());
+        else {
+            size_t k = src->find(L'\x1f');
+            g_wv->ExecuteScript((L"__nemEntry(" + src->substr(0, k) + L"," + src->substr(k + 1) + L")").c_str(), nullptr);
+        }
         delete src;
         return 0;
     }
@@ -257,7 +272,22 @@ static void startWebView() {
                         ComPtr<ICoreWebView2Settings> st; g_wv->get_Settings(&st);
                         st->put_AreDefaultScriptDialogsEnabled(FALSE); st->put_AreDevToolsEnabled(FALSE);
                         st->put_AreDefaultContextMenusEnabled(FALSE); st->put_IsStatusBarEnabled(FALSE);
-                        st->put_IsWebMessageEnabled(FALSE);
+                        st->put_IsWebMessageEnabled(g_worker ? TRUE : FALSE);
+                        if (g_worker) {
+                            // worker の場の要求は非同期に受ける（UI は中核を待たない）。答えは WM_APP_RESP で後から返す
+                            g_wv->add_WebMessageReceived(Callback<ICoreWebView2WebMessageReceivedEventHandler>(
+                                [](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* a) -> HRESULT {
+                                    LPWSTR m = nullptr;
+                                    if (FAILED(a->TryGetWebMessageAsString(&m)) || !m) return S_OK;
+                                    std::wstring w = m; CoTaskMemFree(m);
+                                    if (w.empty() || w[0] != L'Q') return S_OK;
+                                    size_t i1 = w.find(L'\x1f'), i2 = w.find(L'\x1f', i1 + 1);
+                                    Slot* s = new Slot();   // evt なし = 答えは非同期
+                                    s->op = w.substr(1, i1 - 1); s->a = w.substr(i1 + 1, i2 - i1 - 1); s->b = w.substr(i2 + 1);
+                                    Ev e; e.k = EvJs; e.slot = s; push(std::move(e));
+                                    return S_OK;
+                                }).Get(), nullptr);
+                        }
                         auto br = Make<Bridge>();
                         VARIANT v; VariantInit(&v); v.vt = VT_DISPATCH; v.pdispVal = br.Get(); br->AddRef();
                         g_wv->AddHostObjectToScript(L"nem", &v); VariantClear(&v);
@@ -290,6 +320,14 @@ static void startWebView() {
                             [](ICoreWebView2*, ICoreWebView2WebResourceRequestedEventArgs* a) -> HRESULT {
                                 ComPtr<ICoreWebView2WebResourceRequest> rq; a->get_Request(&rq);
                                 LPWSTR uri = nullptr; rq->get_Uri(&uri); std::wstring u = uri ? uri : L""; CoTaskMemFree(uri);
+                                if (u == L"https://nem.invalid/worker.js") {
+                                    ComPtr<IStream> st = SHCreateMemStream((const BYTE*)g_workerJs.data(), (UINT)g_workerJs.size());
+                                    ComPtr<ICoreWebView2WebResourceResponse> resp;
+                                    g_env->CreateWebResourceResponse(st.Get(), 200, L"OK",
+                                        L"Content-Type: text/javascript; charset=utf-8\r\nCross-Origin-Embedder-Policy: require-corp\r\nCross-Origin-Resource-Policy: same-origin", &resp);
+                                    a->put_Response(resp.Get());
+                                    return S_OK;
+                                }
                                 if (u == L"https://nem.invalid/") {   // 頁そのもの（cross-origin isolated にする見出しつき）
                                     std::string html = "<!doctype html><meta charset=utf-8><title>nem</title>";
                                     ComPtr<IStream> st = SHCreateMemStream((const BYTE*)html.data(), (UINT)html.size());
@@ -324,7 +362,17 @@ static void startWebView() {
                         static bool first = true;
                         g_wv->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>(
                             [](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs*) -> HRESULT {
-                                if (first) { first = false; g_tReady = nowMs() - g_t0; Ev e; e.k = EvReady; push(std::move(e)); }
+                                if (first) { first = false; g_tReady = nowMs() - g_t0; if (!g_worker) { Ev e; e.k = EvReady; push(std::move(e)); }
+                                    if (g_worker) {   // 調べ: WebView2 の CreateSharedBuffer（中核と頁が共有する記憶）が JS でどの型で見えるか
+                                        ComPtr<ICoreWebView2Environment12> e12; ComPtr<ICoreWebView2_17> w17;
+                                        if (SUCCEEDED(g_env.As(&e12)) && SUCCEEDED(g_wv.As(&w17))) {
+                                            ComPtr<ICoreWebView2SharedBuffer> sb;
+                                            HRESULT h1 = e12->CreateSharedBuffer(4096, &sb);
+                                            HRESULT h2 = sb ? w17->PostSharedBufferToScript(sb.Get(), COREWEBVIEW2_SHARED_BUFFER_ACCESS_READ_WRITE, nullptr) : E_FAIL;
+                                            out(L"SHAREDBUF create hr=" + std::to_wstring(h1) + L" post hr=" + std::to_wstring(h2));
+                                        }
+                                    }
+                                }
                                 return S_OK;
                             }).Get(), nullptr);
                         g_wv->AddScriptToExecuteOnDocumentCreated(g_bootstrap.c_str(),
@@ -353,7 +401,11 @@ static bool g_quit = false;
 static std::wstring g_testSrc;
 static int g_depth = 0;
 
-static void reply(Slot* s, const std::wstring& r) { s->resp = r; SetEvent(s->evt); }
+static void reply(Slot* s, const std::wstring& r) {
+    if (s->evt) { s->resp = r; SetEvent(s->evt); return; }
+    PostMessageW(g_hwnd, WM_APP_RESP, 0, (LPARAM) new std::wstring(r));   // worker の場: UI は待っていない
+    delete s;
+}
 static std::wstring dispatch(const std::wstring& op, const std::wstring& a, const std::wstring& b);
 static void handleJs(Ev& e) {
     Slot* saved = g_cur; g_cur = e.slot;
@@ -369,6 +421,14 @@ static std::wstring waitJs(bool forExec, bool nested) {
         if (e.k == EvJs) {
             if (e.slot->op == L"ret") {
                 if (forExec) { reply(e.slot, L"R"); continue; }
+                std::wstring ra = e.slot->a;
+                if (nested) g_cur = e.slot; else reply(e.slot, L"R");
+                return ra;
+            }
+            if (e.slot->op == L"sret" && forExec) {   // worker の場の読み込みの終わり
+                std::wstring a = e.slot->a; reply(e.slot, L"R"); return a;
+            }
+            if (false) {
                 if (nested) g_cur = e.slot; else reply(e.slot, L"R");
                 return e.slot->a;
             }
@@ -391,7 +451,7 @@ static std::wstring callFn(int fn, const std::wstring& argsJson) {
         reply(s, L"C" + std::to_wstring(fn) + L"\x1f" + argsJson);
         r = waitJs(false, true);
     } else {
-        PostMessageW(g_hwnd, WM_APP_ENTRY, 0, (LPARAM) new std::wstring(L"__nemEntry(" + std::to_wstring(fn) + L"," + argsJson + L")"));
+        PostMessageW(g_hwnd, WM_APP_ENTRY, 0, (LPARAM) new std::wstring(std::to_wstring(fn) + L"\x1f" + argsJson));
         r = waitJs(false, false);
     }
     --g_depth;
@@ -399,13 +459,16 @@ static std::wstring callFn(int fn, const std::wstring& argsJson) {
 }
 
 // 仮の Editor（本文は 1 本の文字列。B3 の c-insert-block 用）
-struct Mode { int indentFn = -1; std::wstring electric; std::map<std::wstring, std::wstring> opts; };
+struct Mode { int indentFn = -1; int previewFn = -1; std::wstring electric, parent; std::map<std::wstring, std::wstring> opts; };
+static std::map<std::wstring, std::vector<int>> g_hooks;
+static std::map<std::wstring, Mode> g_modes; static std::wstring g_mode;
 static std::wstring g_text; static size_t g_pt = 0;
 static std::map<std::wstring, std::wstring> g_options = {{L"tab-width", L"8"}, {L"indent-tabs-mode", L"true"}};
-static std::map<std::wstring, Mode> g_modes; static std::wstring g_mode;
 static std::vector<std::wstring> g_callLog;
-static std::vector<std::wstring> lines() {
-    std::vector<std::wstring> v; size_t s = 0;
+static unsigned g_ver = 0, g_linesVer = ~0u; static std::vector<std::wstring> g_lines;
+static const std::vector<std::wstring>& lines() {
+    if (g_linesVer == g_ver) return g_lines;
+    g_linesVer = g_ver; std::vector<std::wstring>& v = g_lines; v.clear(); size_t s = 0;
     for (;;) { size_t e = g_text.find(L'\n', s); if (e == std::wstring::npos) { v.push_back(g_text.substr(s)); break; } v.push_back(g_text.substr(s, e - s)); s = e + 1; }
     return v;
 }
@@ -424,18 +487,29 @@ static void indentLine(int line) {
     int col = _wtoi(r.c_str() + 1);
     size_t ls = lineStartPos(line), p = ls; while (p < g_text.size() && (g_text[p] == L' ' || g_text[p] == L'\t')) ++p;
     size_t oldLen = p - ls; size_t ptCol = g_pt >= p ? g_pt - p : 0; bool after = g_pt >= p;
-    g_text.replace(ls, oldLen, std::wstring(col, L' '));
+    ++g_ver; g_text.replace(ls, oldLen, std::wstring(col, L' '));
     if (after && lineOf(g_pt) == line) g_pt = ls + col + ptCol; else if (g_pt >= ls && g_pt < p) g_pt = ls + col;
     else if (g_pt > ls) g_pt = g_pt - oldLen + col;
 }
+// モードのフック: 根 → 子 → after-change-major-mode-hook（options-modes §2.5）。中核から JS を呼ぶので入れ子は折り返しになる
+static void runHook(const std::wstring& h) {
+    auto it = g_hooks.find(h); if (it == g_hooks.end()) return;
+    for (int fn : it->second) { g_callLog.push_back(L"hook " + h); std::wstring r = callFn(fn, L"[]"); if (!r.empty() && r[0] == L'E') g_callLog.push_back(L"hook-error " + r); }
+}
+static void runModeHooks(const std::wstring& mode) {
+    std::vector<std::wstring> chain; std::wstring m = mode;
+    while (!m.empty() && chain.size() < 10) { chain.push_back(m); auto it = g_modes.find(m); m = it == g_modes.end() ? L"" : it->second.parent; }
+    for (auto i = chain.rbegin(); i != chain.rend(); ++i) runHook(*i + L"-hook");
+    runHook(L"after-change-major-mode-hook");
+}
 static void insertText(const std::wstring& s) {
-    g_text.insert(g_pt, s); g_pt += s.size();
+    ++g_ver; g_text.insert(g_pt, s); g_pt += s.size();
     auto m = g_modes.find(g_mode);
     if (s.size() == 1 && m != g_modes.end() && m->second.electric.find(s[0]) != std::wstring::npos) indentLine(lineOf(g_pt));
 }
 static std::wstring runCommand(const std::wstring& name, const std::wstring& args) {
     g_callLog.push_back(L"call " + name);
-    if (name == L"newline") { g_text.insert(g_pt, L"\n"); ++g_pt; indentLine(lineOf(g_pt)); return L"Rnull"; }
+    if (name == L"newline") { ++g_ver; g_text.insert(g_pt, L"\n"); ++g_pt; indentLine(lineOf(g_pt)); return L"Rnull"; }
     if (name == L"indent-for-tab-command") {
         indentLine(lineOf(g_pt));
         size_t ls = lineStartPos(lineOf(g_pt)), p = ls; while (p < g_text.size() && g_text[p] == L' ') ++p;
@@ -462,6 +536,7 @@ static void startKeys(int n) {
 
 static std::wstring dispatch(const std::wstring& op, const std::wstring& a, const std::wstring& b) {
     if (op == L"echo") return L"R" + a;
+    if (op == L"ready") { Ev e; e.k = EvReady; push(std::move(e)); return L"R"; }
     if (op == L"message" || op == L"log") { out(L"JS " + a); return L"R"; }
     if (op == L"seq") { g_seq.push_back(a); return L"R"; }
     if (op == L"sleep") { Sleep(_wtoi(a.c_str())); return L"R"; }
@@ -479,7 +554,7 @@ static std::wstring dispatch(const std::wstring& op, const std::wstring& a, cons
     if (op == L"defineCommand") { g_cmds[a] = _wtoi(b.c_str()); return L"R"; }
     if (op == L"defineOption") { if (!g_options.count(a)) g_options[a] = b; return L"R"; }
     if (op == L"getOption") { g_callLog.push_back(L"getOption " + a); return L"R" + optionOf(a); }
-    if (op == L"lineText") { g_callLog.push_back(L"lineText " + a); auto v = lines(); int i = _wtoi(a.c_str()); return L"R" + (i >= 0 && i < (int)v.size() ? v[i] : L""); }
+    if (op == L"lineText") { g_callLog.push_back(L"lineText " + a); const auto& v = lines(); int i = _wtoi(a.c_str()); return L"R" + (i >= 0 && i < (int)v.size() ? v[i] : L""); }
     if (op == L"lineCount") return L"R" + std::to_wstring(lines().size());
     if (op == L"point") return L"R" + std::to_wstring(g_pt);
     if (op == L"insert") { g_callLog.push_back(L"insert " + a); insertText(a); return L"R"; }
@@ -488,10 +563,27 @@ static std::wstring dispatch(const std::wstring& op, const std::wstring& a, cons
         m.indentFn = v.size() > 0 && !v[0].empty() ? _wtoi(v[0].c_str()) : -1; if (v.size() > 1) m.electric = v[1];
         if (v.size() > 2 && !v[2].empty()) m.opts[L"tab-width"] = v[2];
         if (v.size() > 3 && !v[3].empty()) m.opts[L"indent-tabs-mode"] = v[3];
-        g_modes[a] = m; return L"R";
+        if (v.size() > 4) m.parent = v[4];
+        if (v.size() > 5 && !v[5].empty()) m.previewFn = _wtoi(v[5].c_str());
+        bool again = g_modes.count(a) > 0;
+        g_modes[a] = m;
+        if (again && g_mode == a) { g_callLog.push_back(L"reapply " + a); runModeHooks(a); }   // 定義し直すとそのモードのバッファに当て直す（options-modes §2.1）
+        return L"R";
     }
-    if (op == L"setBuffer") { g_text = a; g_pt = _wtoi(b.c_str()); g_callLog.clear(); return L"R"; }
+    if (op == L"setBuffer") { ++g_ver; g_text = a; g_pt = _wtoi(b.c_str()); g_callLog.clear(); return L"R"; }
     if (op == L"setMode") { g_mode = a; return L"R"; }
+    if (op == L"addHook") { g_hooks[a].push_back(_wtoi(b.c_str())); return L"R"; }
+    if (op == L"findFile") {   // 試作: ディスクは読まず、決まった本文で開く。拡張子でモード → フック → find-file-hook
+        g_callLog.push_back(L"findFile " + a); ++g_ver; g_text = L"int main()\n"; g_pt = 0;
+        g_mode = (a.size() > 2 && a.substr(a.size() - 2) == L".c") ? L"c-mode" : L"fundamental-mode";
+        runModeHooks(g_mode); runHook(L"find-file-hook");
+        return L"R";
+    }
+    if (op == L"highlight") {
+        g_callLog.push_back(L"highlight " + b);
+        std::wstring o; for (wchar_t c : a) { if (c == L'&') o += L"&amp;"; else if (c == L'<') o += L"&lt;"; else if (c == L'>') o += L"&gt;"; else o += c; }
+        return L"R" + o;
+    }
     if (op == L"bufferString") return L"R" + g_text;
     if (op == L"callLog") { std::wstring s; for (auto& x : g_callLog) { s += x; s += L"\n"; } return L"R" + s; }
     if (op == L"call") return runCommand(a, b);
@@ -500,6 +592,7 @@ static std::wstring dispatch(const std::wstring& op, const std::wstring& a, cons
 
 static void handleEvent(Ev& e) {
     if (e.k == EvJs) { g_seq.push_back(L"async-call:" + e.slot->op); handleJs(e); return; }
+    if (e.k == EvKey && e.n == 9999) { g_tKeyProbe = nowMs() - g_t0; out(L"B6 key(probe posted after window) accepted by core at " + std::to_wstring(g_tKeyProbe) + L" ms since process start"); return; }
     if (e.k == EvKey) { g_seq.push_back(L"key" + std::to_wstring(e.n)); return; }
     if (e.k == EvReady) {
         out(L"T ready(page+bootstrap) " + std::to_wstring(g_tReady) + L" ms since process start");
@@ -535,10 +628,19 @@ static void runTask(const Task& t) {
         }
         return;
     }
-    if (t.kind == L"file") {
-        std::wstring path = g_exeDir + L"\\..\\..\\external\\nem.mac\\Resources\\modes\\c-family.js";
+    if (t.kind == L"file") {   // 同梱の JS を無改変で読む（payload はファイル名）
+        std::wstring path = g_exeDir + L"\\..\\..\\external\\nem.mac\\Resources\\modes\\" + t.payload;
         std::wstring r = execScript(readFile(path));
-        out(L"FILE c-family.js " + r.substr(0, 300));
+        out(L"FILE " + t.payload + L" " + r.substr(0, 300));
+        return;
+    }
+    if (t.kind == L"preview") {   // 中核 → JS の preview（markdown-mode）。中で nem.highlight が中核へ来る
+        auto it = g_modes.find(L"markdown-mode");
+        if (it == g_modes.end() || it->second.previewFn < 0) { out(L"PREVIEW no markdown-mode preview"); return; }
+        double t0 = nowMs();
+        std::wstring r = callFn(it->second.previewFn, L"[" + jsonStr(t.payload) + L"]");
+        out(L"PREVIEW " + std::to_wstring(nowMs() - t0) + L" ms len=" + std::to_wstring(r.size()) + L" code=" +
+            (r.find(L"<pre><code") != std::wstring::npos ? r.substr(r.find(L"<pre><code"), 120) : L"(none)"));
         return;
     }
     if (t.kind == L"cmd") {
@@ -615,6 +717,7 @@ int wmain(int argc, wchar_t** argv) {
         std::wstring a = argv[i];
         if (a == L"--args" && i + 1 < argc) g_browserArgs = argv[++i];
         else if (a == L"--https") g_https = true;
+        else if (a == L"--worker") { g_worker = true; g_https = true; }
         else if (a == L"--timeout" && i + 1 < argc) timeoutSec = _wtoi(argv[++i]);
         else testPath = a;
     }
@@ -624,6 +727,10 @@ int wmain(int argc, wchar_t** argv) {
     std::wstring dir = exe; dir = dir.substr(0, dir.find_last_of(L'\\')); g_exeDir = dir;
     g_bootstrap = readFile(dir + L"\\bootstrap.js");
     if (g_bootstrap.empty()) g_bootstrap = readFile(dir + L"\\..\\bootstrap.js");
+    if (g_worker) {
+        g_bootstrap = readFile(dir + L"\\..\\relay.js");
+        g_workerJs = utf8(readFile(dir + L"\\..\\worker.js"));
+    }
     g_testSrc = readFile(testPath);
     if (g_bootstrap.empty() || g_testSrc.empty()) { out(L"FATAL bootstrap.js or test not found"); return 2; }
     wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp);
@@ -631,22 +738,26 @@ int wmain(int argc, wchar_t** argv) {
 
     g_qevt = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    WNDCLASSW wc{}; wc.lpfnWndProc = WndProc; wc.hInstance = GetModuleHandleW(nullptr); wc.lpszClassName = L"NemProto";
+    std::thread core(coreMain);   // 中核は最初に起こす（打鍵は窓ができた時から列に入る）
+    WNDCLASSW wc{}; wc.hbrBackground = CreateSolidBrush(RGB(31, 31, 36)); wc.lpfnWndProc = WndProc; wc.hInstance = GetModuleHandleW(nullptr); wc.lpszClassName = L"NemProto";
     RegisterClassW(&wc);
     double tw0 = nowMs();
     // 表示しない。前面もキー入力も取らない（ShowWindow を呼ばない・WS_EX_NOACTIVATE）
-    g_hwnd = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_NOREDIRECTIONBITMAP, L"NemProto", L"nem-proto",
+    g_hwnd = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, L"NemProto", L"nem-proto",
                              WS_POPUP, 0, 0, 640, 400, nullptr, nullptr, wc.hInstance, nullptr);
     out(L"T window " + std::to_wstring(nowMs() - g_t0) + L" ms since process start (create " + std::to_wstring(nowMs() - tw0) + L" ms)");
+    PostMessageW(g_hwnd, WM_APP_KEY, 9999, 0);   // B6: 起動直後の打鍵
+    {   // 装置ができる前に出せる物: クラスの背景の色（GDI）。表示しない窓なので、塗る処理の時刻だけを測る
+        double t = nowMs(); HDC dc = GetDC(g_hwnd); RECT rc{0, 0, 640, 400}; FillRect(dc, &rc, wc.hbrBackground); ReleaseDC(g_hwnd, dc);
+        out(L"B6 gdi background painted at " + std::to_wstring(nowMs() - g_t0) + L" ms since process start (" + std::to_wstring(nowMs() - t) + L" ms)");
+    }
     startWebView();   // 非同期に始める（装置の作成と並ぶ）
-    double tDev = 0, tFirst = 0; createRenderer(tDev, tFirst);
-    out(L"B6 device(d3d11+flip+dcomp+d2d) " + std::to_wstring(tDev) + L" ms; first frame " + std::to_wstring(tFirst) + L" ms since process start");
-
-    std::thread core(coreMain);
+    std::thread dev([] { CoInitializeEx(nullptr, COINIT_MULTITHREADED); double tDev = 0, tFirst = 0; createRenderer(tDev, tFirst);
+        out(L"B6 device(d3d11+flip+dcomp+d2d, background thread) " + std::to_wstring(tDev) + L" ms; first flip frame " + std::to_wstring(tFirst) + L" ms since process start"); });
     std::thread pinger([] { while (g_pingRun) { PostMessageW(g_hwnd, WM_APP_PING, 0, (LPARAM)(nowMs() * 1000.0)); Sleep(1); } });
     MSG m;
     while (GetMessageW(&m, nullptr, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
-    g_pingRun = false; pinger.join();
+    g_pingRun = false; pinger.join(); dev.join();
     core.join();
     g_sc.Reset(); g_ctx.Reset(); g_vis.Reset(); g_tgt.Reset(); g_dc.Reset(); g_d3d.Reset();
     CoUninitialize();
