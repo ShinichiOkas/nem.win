@@ -7,10 +7,10 @@
 
 - 全 86 件 + 利用者報告 2 件（R01・R02）
 - 済（撮影または selftest で確認済み）: 17 件
-- 不具合: 0 件
+- 不具合: 1 件（T031）
 - 未実装（登録簿にコマンドが無い・implemented:false）: 6 件
 - 着手中（裏の役）: 11 件（T001〜T005・T008・T012〜T016）+ 報告 2 件
-- 未確認（nem.win での実装状況をまだ確かめていない）: 52 件
+- 未確認（nem.win での実装状況をまだ確かめていない）: 51 件
 
 確かめの土台（2026-11-30）: `nem-selftest` 1024/1024 通過。`nem-spec --registry` の出力（コマンド 196 件・未実装 3 件: save-buffers-kill-terminal・scroll-down-command・scroll-up-command）と全体キーマップ（136 件）を表と突き合わせた。`spec-diff.py` は nem.mac との食い違いを 85 件出す（顔の style の形・戻り値の型・未登録コマンドなど。個別は各項目の備考）。
 
@@ -97,7 +97,7 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T031 | M-x compile | 未確認 | 既定のコマンドはプロジェクトの種類から |
+| T031 | M-x compile | 不具合 | 窓で出力が届かない疑い: `CompileEngine::pump()` の呼び出し元が Compile.cpp 以外に無い（grep 確認）。台本でもヘッダ 5 行のまま完了行が来ない。直し方案: NemWin の WM_TIMER で `editor.compile->pump()` を呼び再描画（main.cpp は別の役が編集中のため未着手）。selftest の waitAll 経由の出力・完了行は通る |
 | T032 | C-c C-c（compile 出力から行へ） | 未確認 | |
 | T033 | `` C-x ` ``（next-error） | 未確認 | |
 
