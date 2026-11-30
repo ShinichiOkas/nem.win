@@ -2,6 +2,7 @@
 #include "NemCore/Dired.h"
 
 #include <windows.h>
+#include <shellapi.h>
 #include <shlwapi.h>
 #include <shobjidl.h>
 
@@ -233,8 +234,9 @@ std::vector<DiredEntry> readDirectory(const std::wstring& directory) {
 }
 
 void sortDiredEntries(std::vector<DiredEntry>& entries, bool byDate) {
-    if (entries.size() < 3) return;
-    auto begin = entries.begin() + 1; // `..` は常に先頭
+    if (entries.size() < 2) return;
+    // `..` は常に先頭（入力の並びに依らず前へ寄せる）
+    auto begin = std::stable_partition(entries.begin(), entries.end(), [](const DiredEntry& e) { return e.name == L".."; });
     if (byDate) {
         std::stable_sort(begin, entries.end(), [](const DiredEntry& a, const DiredEntry& b) {
             if (a.modifiedUnix != b.modifiedUnix) return a.modifiedUnix > b.modifiedUnix;

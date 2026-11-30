@@ -238,7 +238,7 @@ void runOptionsModesTests(void (*check)(bool, const wchar_t*)) {
           L"minor: read-only-mode toggle -> Buffer is writable");
     // 端末のバッファでは誤り（並びは戻し・フックは走らない）
     {
-        int bufT = 0;
+        static int bufT = 0; // BufferId はアドレス。ブロックを抜けた後に別の変数が同じ位置を使うと状態が混ざるので static にする
         nem::BufferId t = &bufT;
         modes.setBufferName(t, L"*terminal*");
         modes.setTerminal(t, true);

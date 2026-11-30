@@ -4,6 +4,7 @@
 #include <dwmapi.h>
 
 #include <winrt/base.h>
+#include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.ViewManagement.h>
 

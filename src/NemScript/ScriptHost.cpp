@@ -364,7 +364,9 @@ std::wstring ScriptHost::onInvoke(const std::wstring& kind, const std::wstring& 
         const Command* c = registry_.find(a);
         if (!c) return L"{\"error\":" + jsonQuote(a + L" は定義されていません") + L"}";
         if (!c->implemented) return L"{\"error\":" + jsonQuote(L"未実装: " + a) + L"}";
-        auto r = registry_.call(a);
+        // 互換の最小 API（optional<wstring>）は const 版。非 const の registry_ からだと Value 版が選ばれるので const 参照を通す
+        const CommandRegistry& creg = registry_;
+        auto r = creg.call(a);
         return L"{\"value\":" + (r ? jsonQuote(*r) : std::wstring(L"null")) + L"}";
     }
     return L"{\"error\":" + jsonQuote(L"不明な口: " + kind) + L"}";

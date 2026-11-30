@@ -18,7 +18,8 @@ namespace nem {
 
 class Frame {
 public:
-    explicit Frame(Buffer& b);
+    // id は Frames が振る（Frames ごとに 1 から。閉じても振り直さない）
+    Frame(Buffer& b, int id);
 
     int id() const { return id_; }
     const Layout& layout() const { return layout_; }
@@ -38,7 +39,6 @@ public:
     void selectWindow(Window& w);
 
 private:
-    static int nextId_;
     int id_;
     std::vector<std::unique_ptr<Window>> owned_;
     Layout layout_;
@@ -81,6 +81,7 @@ public:
 private:
     std::vector<std::unique_ptr<Frame>> frames_;
     Frame* current_ = nullptr;
+    int nextFrameId_ = 1; // フレームの id は 1 から振り、閉じても振り直さない（Frames ごと）
 };
 
 // ---- コマンドの戻り値（台本 10 の形。Value で返す） ----

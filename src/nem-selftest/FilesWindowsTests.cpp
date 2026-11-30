@@ -116,7 +116,12 @@ struct Session {
     std::wstring findFile(const std::wstring& path) {
         const std::wstring abs = nem::absolutePath(path, g_tmp);
         for (auto& d : docs) {
-            if (d->st.path && *d->st.path == abs) { switchTo(*d); return d->buf->name(); }
+            if (d->st.path && *d->st.path == abs) {
+                // switchTo は std::rotate で docs の並びを変える。d は「その位置」の参照なので、先に名前を取る
+                const std::wstring hitName = d->buf->name();
+                switchTo(*d);
+                return hitName;
+            }
         }
         nem::LoadResult lr = nem::loadFile(abs);
         auto d = std::make_unique<Doc>();
@@ -410,6 +415,8 @@ void test10(CheckFn check) {
               L"10: delete-window on the sole window -> error");
         nem::Window& second = g.split(true);
         check(g.windows().size() == 2 && g.windows()[1] == &second, L"10: split-window-right puts the new window on the right");
+        g.otherWindow(1); // split は元の窓を選んだまま。新しい窓（右）へ移ってから -1 で戻る
+        check(&g.selectedWindow() == &second, L"10: other-window 1 selects the new window");
         g.otherWindow(-1);
         check(&g.selectedWindow() == g.windows()[0], L"10: other-window -1 wraps backwards");
         g.deleteWindow(g.selectedWindow());

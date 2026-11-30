@@ -46,7 +46,8 @@ void runCoreTests(void (*check)(bool, const wchar_t*)) {
         Value nested = Value::obj(); nested.set(L"name", Value::string(L"call-command"));
         check(errorOf(ed, L"call-command", nested) == L"call-command は入れ子にできません", L"call-command: nested is an error");
         const nem::Command* ff = ed.registry.find(L"find-file");
-        check(ff && !ff->implemented && errorOf(ed, L"find-file") == L"未実装: find-file", L"Editor registry keeps survival commands unimplemented");
+        // find-file は FileCommands.cpp で実装済み。Survival の口だけ登録のものは上書きされて implemented=true になり、引数の検査が働く
+        check(ff && ff->implemented && errorOf(ed, L"find-file") == L"find-file: 引数 path が要ります", L"Editor registry: find-file is implemented (survival stub replaced)");
     }
 
     // ---- Buffer: 書記素の位置・行と桁（concepts.md §3・台本 01） ----

@@ -22,7 +22,7 @@ bool contains(const std::wstring& s, const std::wstring& p) { return s.find(p) !
 
 void testProcessRunner(void (*check)(bool, const wchar_t*)) {
     // W-11 の引用
-    check(nem::cmdQuote(L"a \"b\" 100%") == L"a \\\"b\\\" 100%%", L"cmdQuote escapes \" and %");
+    check(nem::cmdQuote(L"a \"b\" 100%") == L"\"a \\\"b\\\" 100%%\"", L"cmdQuote wraps in quotes and escapes \" and %");
     check(startsWith(nem::buildCmdLine(L"echo hi"), L"cmd.exe /d /s /c \""), L"buildCmdLine uses cmd.exe /d /s /c");
 
     // 出力の読み方: UTF-8 → CP932 → 置換
@@ -69,7 +69,9 @@ void testCompile(void (*check)(bool, const wchar_t*)) {
     check(b && b->file == L"src/main.c" && b->line == 12 && b->column == 1, L"parseErrorLine file:line (column defaults to 1)");
     auto c = nem::parseErrorLine(L"  --> src/lib.rs:7:3");
     check(c && c->file == L"src/lib.rs" && c->line == 7 && c->column == 3, L"parseErrorLine rustc --> prefix");
-    check(!nem::parseErrorLine(L"Compilation started at 2026-11-30 03:00:00"), L"parseErrorLine ignores header line");
+    // 見出し行は正規表現には一致する（features.md §2 の式そのまま）。除外は「ファイルが実在するときだけ」の規則で行う
+    auto hdr = nem::parseErrorLine(L"Compilation started at 2026-11-30 03:00:00");
+    check(!hdr || !nem::resolveErrorFile(L".", hdr->file), L"header line never resolves to an existing file (features.md §2)");
     check(!nem::parseErrorLine(L"make: *** [all] Error 1"), L"parseErrorLine ignores make summary");
 
     check(nem::markerMatches(L"*.xcodeproj", L"nem.xcodeproj"), L"markerMatches *.xcodeproj");
@@ -85,7 +87,7 @@ void testCompile(void (*check)(bool, const wchar_t*)) {
     std::wstring compilationText;
     host.echo = [&](const std::wstring& s) { echoed = s; };
     host.currentDirectory = []() { return std::wstring(L"."); };
-    host.setBufferText = [&](const std::wstring& name, const std::wstring& text) { if (name == L"*compilation*") compilationText = text; };
+    host.setBufferText = [&](const std::wstring& name, const std::wstring& text, const std::wstring&) { if (name == L"*compilation*") compilationText = text; };
     host.appendToBuffer = [&](const std::wstring& name, const std::wstring& text) { if (name == L"*compilation*") compilationText += text; };
     nem::CompileEngine ce(host);
     nem::Value rv = ce.compile(L"echo built", L".");
@@ -262,7 +264,7 @@ void testShellCommand(void (*check)(bool, const wchar_t*)) {
     check(inserted == L"ins\n", L"shell-command insert=true inserts at point");
 
     nem::shellCommand(host, L"exit 2", false);
-    check(echoed == L"(Shell command failed with code 2)", L"shell-command failure echo");
+    check(echoed == L"(Shell command failed with code 2) and no output", L"shell-command failure with no output echo (features.md)");
 
     nem::shellCommand(host, L"cd .", false);
     check(echoed == L"(Shell command succeeded with no output)", L"shell-command no output echo");

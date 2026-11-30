@@ -1,7 +1,12 @@
 // nem-selftest: ScriptHost（非表示の WebView2・W-2）の検査。
 //   WebView2 ランタイムが無いときは skip ではなく失敗にする（最新の Windows には入っている前提）。
+//   nem.* は Bootstrap.js.h（{"ok":…} 形式）が常に載るので、JsApiTests と同じく Editor＋Bindings を載せて通す。
 #include "NemCore/Command.h"
+#include "NemCore/Editor.h"
+#include "NemScript/Bindings.h"
 #include "NemScript/ScriptHost.h"
+
+#include <windows.h>
 
 #include <algorithm>
 #include <cwchar>
@@ -11,12 +16,12 @@
 namespace nemtest {
 
 void runScriptTests(void (*check)(bool, const wchar_t*)) {
-    nem::CommandRegistry reg;
+    nem::Editor ed;
     std::wstring lastMessage;
-    reg.define(L"hello", L"test", []() { return std::wstring(L"hi"); });
-    reg.defineUnimplemented(L"find-file");
+    ed.registry.define(L"hello", L"test", []() { return std::wstring(L"hi"); });
+    ed.registry.defineUnimplemented(L"zzz-unimplemented");
 
-    nem::ScriptHost host(reg, [&](const std::wstring& t) { lastMessage = t; });
+    nem::ScriptHost host(ed.registry, [&](const std::wstring& t) { lastMessage = t; ed.echo(t); });
     bool started = host.start(nullptr);
     check(started, L"ScriptHost::start (WebView2 environment requested)");
     if (!started) return;
@@ -24,6 +29,8 @@ void runScriptTests(void (*check)(bool, const wchar_t*)) {
     bool ready = host.waitReady(15000);
     check(ready, L"ScriptHost becomes ready within 15 s (WebView2 runtime present)");
     if (!ready) return;
+
+    nem::Bindings bindings(ed, host);
 
     // 1. eval("1+2") -> "3"（ExecuteScript の結果 JSON）
     check(host.eval(L"1+2") == L"3", L"eval(1+2) -> 3");
@@ -40,30 +47,33 @@ void runScriptTests(void (*check)(bool, const wchar_t*)) {
     check(host.eval(L"typeof nem === 'object' && nem === ne") == L"true", L"nem exists and ne === nem");
     check(host.eval(L"Object.keys(console).sort().join()") == L"\"error,log\"", L"console is {log, error} only");
 
-    // 4. nem.message がホストのミニバッファに届く
+    // 4. nem.message がホストのミニバッファに届く（Bindings 経由。エコーは current-message で読む）
     host.eval(L"nem.message('hello from js')");
-    check(lastMessage == L"hello from js", L"nem.message reaches host");
+    check(host.evalDisplay(L"nem.call('current-message')") == L"hello from js", L"nem.message reaches host (current-message)");
     host.eval(L"console.log('a', 1)");
-    check(lastMessage == L"a 1", L"console.log joins args with space into nem.message");
+    check(host.evalDisplay(L"nem.call('current-message')") == L"a 1", L"console.log joins args with space into nem.message");
 
     // 5. nem.call が登録簿に届く
     check(host.evalDisplay(L"nem.call('hello')") == L"hi", L"nem.call(hello) -> hi (reaches registry)");
     check(host.evalDisplay(L"try { nem.call('no-such') } catch (e) { String(e) }") == L"Error: no-such は定義されていません",
           L"nem.call(unknown) throws <name> は定義されていません");
-    check(host.evalDisplay(L"try { nem.call('find-file') } catch (e) { String(e) }") == L"Error: 未実装: find-file",
+    check(host.evalDisplay(L"try { nem.call('zzz-unimplemented') } catch (e) { String(e) }") == L"Error: 未実装: zzz-unimplemented",
           L"nem.call(unimplemented) throws 未実装: <name>");
 
     // 6. nem.defineCommand が登録簿に載り、登録簿から呼べる（AD-1）
     host.eval(L"nem.defineCommand('js-hello', function (args) { return 'js:' + JSON.stringify(args); }, 'doc')");
-    const nem::Command* c = reg.find(L"js-hello");
+    const nem::Command* c = ed.registry.find(L"js-hello");
     check(c != nullptr && c->implemented && c->doc == L"doc", L"defineCommand registers implemented command with doc");
-    auto r = reg.call(L"js-hello");
+    // 互換の最小 API（optional<wstring>）は const 版。非 const だと Value 版が選ばれるので const 参照を通す
+    const nem::CommandRegistry& creg = ed.registry;
+    auto r = creg.call(L"js-hello");
     check(r.has_value() && *r == L"js:{}", L"registry.call(js-hello) runs JS with {} args");
     check(host.evalDisplay(L"nem.call('js-hello', {args: {n: 1}})") == L"js:{\"n\":1}", L"nem.call(js cmd, {args}) passes args");
     host.eval(L"nem.defineCommand('js-boom', function () { throw new Error('bad'); })");
-    auto rb = reg.call(L"js-boom");
+    auto rb = creg.call(L"js-boom");
     check(rb.has_value() && *rb == L"JS error: Error: bad", L"JS command error -> JS error: Error: bad");
-    check(reg.find(L"js-boom")->doc == L"JavaScript で定義", L"defineCommand default doc");
+    const nem::Command* boom = ed.registry.find(L"js-boom");
+    check(boom && boom->doc == L"JavaScript で定義", L"defineCommand default doc");
 
     // 7. 測定: ホスト -> V8 -> ホストの往復（nem.call を 1000 回、中央値）と初期化時間。失敗にはしない
     std::vector<double> samples;

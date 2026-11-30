@@ -28,7 +28,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$zip=Join-Path $env:TEMP ('microsoft.web.webview2.'+$v+'.zip');" ^
   "Invoke-WebRequest -Uri ('https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/'+$v+'/microsoft.web.webview2.'+$v+'.nupkg') -OutFile $zip -UseBasicParsing;" ^
   "if (Test-Path $dir) { Remove-Item -Recurse -Force $dir };" ^
-  "Expand-Archive -Path $zip -DestinationPath $dir -Force;" ^
+  "Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory($zip,$dir);" ^
   "Remove-Item $zip -Force"
 if errorlevel 1 goto :warn_wv2
 if not exist "%WV2_DIR%\build\native\include\WebView2.h" goto :warn_wv2

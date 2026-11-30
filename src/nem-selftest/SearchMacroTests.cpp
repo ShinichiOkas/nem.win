@@ -8,6 +8,7 @@
 #include "NemCore/Registers.h"
 
 #include <algorithm>
+#include <cwctype>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -276,7 +277,9 @@ void script21(CheckFn check) {
     check(ed.pt == 15, L"21: x\\Wy -> 15");
     check(!search::regexHasUppercase(L"\\p{Lu}\\x{41}\\S"), L"21: regexHasUppercase ignores escapes");
     check(search::regexHasUppercase(L"\\Qab\\E[A-Z]") && search::regexHasUppercase(L"a\\Q\\E\\QB\\E"), L"21: regexHasUppercase counts \\Q..\\E and classes");
-    check(search::stringHasUppercase(L"a\\S") == false && search::stringHasUppercase(L"aB"), L"21: stringHasUppercase");
+    // 文字列検索では `a\S` はそのままの文字列で S を含む（大文字あり）。escape を無視するのは正規表現の側だけ（features.md §11・§12）
+    check(search::stringHasUppercase(L"a\\S") && !search::regexHasUppercase(L"a\\S") && search::stringHasUppercase(L"aB") && !search::stringHasUppercase(L"ab"),
+          L"21: stringHasUppercase counts a literal S; regexHasUppercase ignores the escape");
 }
 
 // ---- 検索の細部 ----

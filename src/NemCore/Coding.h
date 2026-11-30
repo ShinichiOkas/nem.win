@@ -27,7 +27,7 @@ struct FileCoding {
     std::wstring eolName() const;
     // describe-coding-system の name: <coding>[-with-signature]-<unix|dos>（例 utf-8-with-signature-unix）
     std::wstring name() const;
-    // モードラインの印（推奨）: U:・U\・S:・S\
+    // モードラインの印（推奨）: U:・U と円記号（バックスラッシュ）・S:・S と円記号（バックスラッシュ）
     std::wstring modelineMark() const;
 
     bool operator==(const FileCoding& o) const {

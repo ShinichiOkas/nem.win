@@ -139,6 +139,12 @@ bool ConPtyProcess::start(const ConPtyOptions& opts, OutputHandler onOutput, Exi
     // 起動情報（PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE）
     STARTUPINFOEXW si{};
     si.StartupInfo.cb = sizeof(si);
+    // 親の標準ハンドルがリダイレクトされていると、子がそれを引き継いで疑似コンソールを通らない。
+    // STARTF_USESTDHANDLES で null を指定し、子の標準ハンドルを疑似コンソールに向ける。
+    si.StartupInfo.dwFlags |= STARTF_USESTDHANDLES;
+    si.StartupInfo.hStdInput = nullptr;
+    si.StartupInfo.hStdOutput = nullptr;
+    si.StartupInfo.hStdError = nullptr;
     SIZE_T attrSize = 0;
     InitializeProcThreadAttributeList(nullptr, 1, 0, &attrSize);
     std::vector<unsigned char> attrBuf(attrSize);

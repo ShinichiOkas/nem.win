@@ -23,9 +23,7 @@ std::wstring padLeft(const std::wstring& s, size_t width) {
 
 // ---- Frame ----
 
-int Frame::nextId_ = 1;
-
-Frame::Frame(Buffer& b) : id_(nextId_++) {
+Frame::Frame(Buffer& b, int id) : id_(id) {
     owned_.push_back(std::make_unique<Window>(b));
     selected_ = owned_.back().get();
     layout_ = Layout::leaf(selected_);
@@ -89,7 +87,7 @@ void Frame::selectWindow(Window& w) {
 // ---- Frames ----
 
 Frames::Frames(Buffer& b) {
-    frames_.push_back(std::make_unique<Frame>(b));
+    frames_.push_back(std::make_unique<Frame>(b, nextFrameId_++));
     current_ = frames_.back().get();
 }
 
@@ -110,7 +108,7 @@ Frame* Frames::frameOf(const Window* w) const {
 }
 
 Frame& Frames::makeFrame(Buffer& b) {
-    frames_.push_back(std::make_unique<Frame>(b));
+    frames_.push_back(std::make_unique<Frame>(b, nextFrameId_++));
     current_ = frames_.back().get();
     current_->selectedWindow().gotoPoint(b.point());
     if (frameCreated) frameCreated(*current_);

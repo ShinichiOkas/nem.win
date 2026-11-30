@@ -43,7 +43,7 @@ FileCoding reloadInto(Buffer& b, FileState& st, std::optional<Encoding> forced) 
     LoadResult lr = loadFile(*st.path, forced);
     long long p = b.point();
     b.setText(lr.text);
-    b.setPoint(std::min(p, b.length()));
+    b.setPoint(std::min(p, static_cast<long long>(b.length())));
     b.setModified(false);
     st.lastWrite = lr.lastWrite;
     return lr.coding;

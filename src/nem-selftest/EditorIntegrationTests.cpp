@@ -139,7 +139,8 @@ void test08(void (*check)(bool, const wchar_t*)) {
     ed.currentBuffer().setText(L"alpha\nbeta\ngamma\n");
     Value r = ed.registry.call(L"buffer-lines");
     check(r.isString() && r.s.find(L"*scratch*: 1-") == 0 && r.s.find(L"| alpha") != std::wstring::npos, L"buffer-lines: header and numbered lines");
-    Value s = Value::obj(); s.set(L"regexp", Value::string(L"a$"));
+    // alpha・beta・gamma はどれも a で終わるので a$ では全行に当たる。先頭が a か g の行（alpha・gamma）に絞る
+    Value s = Value::obj(); s.set(L"regexp", Value::string(L"^[ag]"));
     r = ed.registry.call(L"search-lines", s);
     check(r.isString() && r.s.find(L"| alpha") != std::wstring::npos && r.s.find(L"| beta") == std::wstring::npos && r.s.find(L"| gamma") != std::wstring::npos,
           L"search-lines: matching lines only");

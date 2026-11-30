@@ -4,6 +4,7 @@
 #include "Tsf.h"
 
 #include <ctffunc.h>
+#include <olectl.h>
 #include <textstor.h>
 #include <wrl/implements.h>
 
@@ -63,15 +64,15 @@ public:
         if (cb.onCompositionChanged) cb.onCompositionChanged(shown, static_cast<size_t>(std::max<LONG>(0, selEnd)));
     }
 
-    ComPtr<ITextStoreACP2Sink> sink;
+    ComPtr<ITextStoreACPSink> sink;
     std::wstring lastShown;
 
     // ---- ITextStoreACP2 ----
     IFACEMETHODIMP AdviseSink(REFIID riid, IUnknown* punk, DWORD) override {
         if (!punk) return E_INVALIDARG;
-        if (!IsEqualIID(riid, IID_ITextStoreACP2Sink)) return E_INVALIDARG;
+        if (!IsEqualIID(riid, IID_ITextStoreACPSink)) return E_INVALIDARG;
         if (sink) return CONNECT_E_ADVISELIMIT;
-        return punk->QueryInterface(IID_ITextStoreACP2Sink, reinterpret_cast<void**>(sink.ReleaseAndGetAddressOf()));
+        return punk->QueryInterface(IID_ITextStoreACPSink, reinterpret_cast<void**>(sink.ReleaseAndGetAddressOf()));
     }
     IFACEMETHODIMP UnadviseSink(IUnknown*) override { sink.Reset(); return S_OK; }
 
@@ -237,7 +238,6 @@ public:
         *prc = RECT{ tl.x, tl.y, br.x, br.y };
         return S_OK;
     }
-    IFACEMETHODIMP GetWnd(TsViewCookie, HWND* phwnd) override { if (phwnd) *phwnd = hwnd; return S_OK; }
 
     // ---- ITfContextOwnerCompositionSink ----
     IFACEMETHODIMP OnStartComposition(ITfCompositionView*, BOOL* ok) override {

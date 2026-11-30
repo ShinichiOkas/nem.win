@@ -55,6 +55,8 @@ void check(bool ok, const wchar_t* what) {
         ++g_failed;
         std::wprintf(L"FAIL %ls\n", what);
     }
+    // 落ちたときに、直前の検査まで出力が残るようにする（ファイルへ向けるとバッファされ、落ちた位置が分からなくなる）
+    std::fflush(stdout);
 }
 
 } // namespace
@@ -62,6 +64,21 @@ void check(bool ok, const wchar_t* what) {
 int wmain() {
     // 日本語を含む出力を壊さないため UTF-16 でコンソールへ出す。
     _setmode(_fileno(stdout), _O_U16TEXT);
+
+    // 未捕捉の例外で落ちるとき、中身を出してから終わる（落ちた原因が 0xC0000409 だけでは分からないため）
+    std::set_terminate([] {
+        try {
+            if (auto e = std::current_exception()) std::rethrow_exception(e);
+        } catch (const nem::NemError& ex) {
+            std::wprintf(L"TERMINATE NemError: %ls\n", ex.message.c_str());
+        } catch (const std::exception& ex) {
+            std::printf("TERMINATE std::exception: %s\n", ex.what());
+        } catch (...) {
+            std::wprintf(L"TERMINATE unknown exception\n");
+        }
+        std::fflush(stdout);
+        std::abort();
+    });
 
     nem::CommandRegistry reg;
     nem::registerSurvivalCommands(reg);
@@ -73,15 +90,17 @@ int wmain() {
     check(ff && !ff->implemented, L"find-file is implemented=false");
 
     // 2. 未実装のコマンドを呼ぶと「未実装: <name>」
-    auto r = reg.call(L"find-file");
+    // 互換の最小 API（optional<wstring>）は const 版。非 const の reg からだと Value 版が選ばれるので const 参照を通す
+    const nem::CommandRegistry& creg = reg;
+    auto r = creg.call(L"find-file");
     check(r.has_value() && *r == L"未実装: find-file", L"call(find-file) -> 未実装: find-file");
 
     // 3. 無い名前は nullopt
-    check(!reg.call(L"no-such-command").has_value(), L"call(no-such-command) -> nullopt");
+    check(!creg.call(L"no-such-command").has_value(), L"call(no-such-command) -> nullopt");
 
     // 4. 実装つきの登録は呼べる
     reg.define(L"hello", L"test", []() { return std::wstring(L"hi"); });
-    auto h = reg.call(L"hello");
+    auto h = creg.call(L"hello");
     check(h.has_value() && *h == L"hi" && reg.find(L"hello")->implemented, L"define(hello) runs and implemented=true");
 
     // 5. names() は辞書順

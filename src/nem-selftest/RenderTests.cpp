@@ -23,8 +23,8 @@ using nem::win::WindowRect;
 namespace {
 
 bool sameColor(const Rgba& a, const Rgba& b) {
-    auto near = [](float x, float y) { return x > y ? x - y < 0.002f : y - x < 0.002f; };
-    return near(a.r, b.r) && near(a.g, b.g) && near(a.b, b.b);
+    auto nearEq = [](float x, float y) { return x > y ? x - y < 0.002f : y - x < 0.002f; };
+    return nearEq(a.r, b.r) && nearEq(a.g, b.g) && nearEq(a.b, b.b);
 }
 
 // 16 色の表が「全部そろって・白と黒が明暗で反転している」ことを見る。

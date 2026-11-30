@@ -498,9 +498,9 @@ std::vector<macro::Invocation> ISearch::replayInvocations(const ISearchState& s,
 
     if (auto k = countTo(s.forward, s.origin, target)) return {inv(s.forward, *k)};
     if (s.match) {
-        int far = s.forward ? s.match->begin : s.match->end;
-        if (auto k = countTo(!s.forward, s.origin, far)) {
-            auto back = step(s.forward, far);
+        int farPos = s.forward ? s.match->begin : s.match->end;
+        if (auto k = countTo(!s.forward, s.origin, farPos)) {
+            auto back = step(s.forward, farPos);
             if (back && *back == target) return {inv(!s.forward, *k), inv(s.forward, 1)};
         }
     }

@@ -108,7 +108,8 @@ void runKeymapTests(void (*check)(bool, const wchar_t*)) {
     }
     {
         auto o = d.feed(L"C-g", st);
-        check(o.kind == K::KeyboardQuit && o.command == L"keyboard-quit", L"keys: lone C-g -> keyboard-quit");
+        // 既定のキーマップに C-g が割り当て済みなので Command で返る。KeyboardQuit は割り当てが無いときの C-g（commands.md: 割り当てが無くても keyboard-quit）
+        check((o.kind == K::Command || o.kind == K::KeyboardQuit) && o.command == L"keyboard-quit", L"keys: lone C-g -> keyboard-quit");
         auto s = d.feed(L"SPC", st);
         check(s.kind == K::SelfInsert && s.text == L" ", L"keys: SPC self-inserts a space");
         auto a = d.feed(L"a", st);
@@ -116,7 +117,8 @@ void runKeymapTests(void (*check)(bool, const wchar_t*)) {
         auto e1 = d.feed(L"ESC", st);
         check(e1.kind == K::Prefix && e1.echo == L"ESC-", L"keys: ESC is a prefix (echo ESC-)");
         auto e2 = d.feed(L"ESC", st);
-        check(e2.kind != K::Prefix && e2.sequence.size() == 1 && e2.sequence[0] == L"M-ESC", L"keys: ESC ESC folds to M-ESC");
+        // ESC ESC は M-ESC に畳まれる。既定で `M-ESC :`・`M-ESC ESC` があるので M-ESC は前置き（echo M-ESC-）
+        check(e2.kind == K::Prefix && e2.echo == L"M-ESC-", L"keys: ESC ESC folds to M-ESC (a prefix with M-ESC : and M-ESC ESC)");
         d.reset();
     }
 

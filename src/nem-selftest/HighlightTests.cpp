@@ -88,7 +88,7 @@ void runHighlightTests(void (*check)(bool, const wchar_t*)) {
     // 1 行: `int main() { /* c */ "s" }` の文字ごとの顔
     {
         auto [ids, st] = hl.line(L"int main() { /* c */ \"s\" }", 0, c);
-        check(ids.size() == 25, L"highlight: line has one style per character");
+        check(ids.size() == 26, L"highlight: line has one style per character"); // `int main() { /* c */ "s" }` は 26 文字（} は 25 番目）
         check(ids[0] == type && ids[2] == type, L"highlight: `int` is type");
         check(ids[3] == 0, L"highlight: space is plain");
         check(ids[4] == fn && ids[7] == fn, L"highlight: `main(` is function-name (group 1)");
@@ -115,7 +115,7 @@ void runHighlightTests(void (*check)(bool, const wchar_t*)) {
     // 絵文字（サロゲートペア）の後でも位置が書記素ごとに合う
     {
         auto [ids, st] = hl.line(L"😀 return f(1);", 0, c);
-        check(ids.size() == 13, L"highlight: emoji counts as one grapheme");
+        check(ids.size() == 14, L"highlight: emoji counts as one grapheme"); // 😀・空白・return(6)・空白・f(1)・(・1・)・; の 14
         check(ids[2] == kw && ids[7] == kw, L"highlight: keyword after emoji maps UTF-16 to grapheme");
         check(ids[9] == fn, L"highlight: function-name after emoji");
         (void)st;
@@ -227,7 +227,8 @@ void runHighlightTests(void (*check)(bool, const wchar_t*)) {
         d.set(L"patterns", Value::array({p}));
         const nem::SyntaxRules r = nem::SyntaxRules::fromValue(d);
         auto [ids, st] = hl.line(L"ab", 0, r);
-        check(ids[0] == kw && ids[1] == str, L"highlight: faces maps each group to its own face");
+        // 前の検査（setFromValue）で keyword の見た目を変えているので、先頭で取った kw は古い。取り直して比べる
+        check(ids[0] == faces.id(L"keyword") && ids[1] == str, L"highlight: faces maps each group to its own face");
         (void)st;
         Value bad = Value::obj();
         Value p2 = Value::obj();
@@ -264,7 +265,8 @@ void runHighlightTests(void (*check)(bool, const wchar_t*)) {
     {
         const std::wstring html = hl.highlightHTML(L"int x; /* a\nb */ int y;", L"c");
         check(html.find(L"<span class=\"f-comment\">b */</span>") != std::wstring::npos, L"highlightHTML: multi-line comment is f-comment");
-        check(html.find(L"<span class=\"f-type\">int</span>") != std::wstring::npos, L"highlightHTML: type span");
+        // type と builtin は同じ見た目（indexed 6）。見た目が同じ顔は名前の順で最初の物（nem.mac の Highlight.swift と同じ）なので f-builtin
+        check(html.find(L"<span class=\"f-builtin\">int</span>") != std::wstring::npos, L"highlightHTML: type span (same look as builtin -> first by name)");
         check(hl.highlightHTML(L"a < b && c > d", L"nonesuch") == L"a &lt; b &amp;&amp; c &gt; d", L"highlightHTML: unknown language is escaped text only");
         check(hl.highlightHTML(L"x < 1", L"c").find(L"&lt;") != std::wstring::npos, L"highlightHTML: < is escaped inside a colored line");
     }

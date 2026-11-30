@@ -47,8 +47,6 @@ std::wstring tempSocketPath() {
 
 } // namespace
 
-} // namespace nemtest
-
 void runRemoteTests(CheckFn check) {
     using namespace nem;
 
@@ -245,7 +243,15 @@ void runRemoteTests(CheckFn check) {
         check(e && e->get(L"code") && e->get(L"code")->i == -32000 && e->get(L"message") && e->get(L"message")->s == msg,
               L"mcp(not running): tools/list -> -32000 with the not-running text");
         Value c = mcp(path, L"{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"point\"}}");
-        check(c == J(L"{\"id\":3,\"jsonrpc\":\"2.0\",\"result\":{\"content\":[{\"text\":\"" + msg + L"\",\"type\":\"text\"}],\"isError\":true}}"),
+        // msg には Windows のパス（\）が入る。JSON 文字列として連結するので \ と " をエスケープする
+        std::wstring msgJson;
+        for (wchar_t ch : msg) {
+            if (ch == L'\\' || ch == L'"') msgJson += L'\\';
+            msgJson += ch;
+        }
+        check(c == J(L"{\"id\":3,\"jsonrpc\":\"2.0\",\"result\":{\"content\":[{\"text\":\"" + msgJson + L"\",\"type\":\"text\"}],\"isError\":true}}"),
               L"mcp(not running): tools/call -> isError with the not-running text");
     }
 }
+
+} // namespace nemtest

@@ -369,7 +369,10 @@ void runAssistTests(void (*check)(bool, const wchar_t*)) {
             check(contains(t, L"入れます") && contains(t, L"### 1. `insert`") && contains(t, L"```json"), L"assist: *AI* shows the model text and the tool call");
             check(contains(t, L"llm-set-api-key") && contains(t, L"no-such-tool") && contains(t, L"**失敗**"), L"assist: never command / unknown tool are reported as failures");
             check(contains(t, L"できました") && contains(t, L"**完了**（ツールの呼び出し 4 回）"), L"assist: *AI* ending with the tool call count");
-            check(ed.registry.call(L"ai-status") == nem::Value::parseJson(L"{\"running\":false}"), L"assist: ai-status after finish is {running:false}");
+            // ai.md §4: 終了後は {running:false, steps, provider, model}（最後に始めたもの）。running が false であることを見る
+            const nem::Value aiSt = ed.registry.call(L"ai-status");
+            const nem::Value* aiRunning = aiSt.get(L"running");
+            check(aiRunning && aiRunning->isBool() && !aiRunning->b, L"assist: ai-status after finish has running:false");
             check(as.agentSteps() == 2, L"assist: agentSteps counts the round trips");
         }
 
