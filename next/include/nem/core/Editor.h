@@ -234,6 +234,7 @@ struct EditorConfig {
   std::wstring startDirectory;      // *scratch* のディレクトリ
   std::vector<std::wstring> openFiles;  // コマンドラインのファイル
   bool loadStartup = true;          // 同梱の JS と init.js を読む
+  std::wstring scratchText;         // 起動の *scratch* の初期の本文（窓のある起動だけ。concepts §2.3）
   bool loadUserFiles = true;        // custom.json と init.js も読み、外の口を開く（nem-agent は偽・ai.md §7）
 };
 

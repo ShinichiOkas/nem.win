@@ -9,6 +9,11 @@
 namespace nem::core {
 
 void Editor::startup() {
+  // *scratch* の初期の本文（ポイントは末尾。変更の印なし・取り消しの記録なし）
+  if (Buffer* scratch = findBuffer(L"*scratch*"); scratch && scratch->size() == 0 && !config.scratchText.empty()) {
+    scratch->setContent(config.scratchText);
+    scratch->setPoint(scratch->size());
+  }
   std::vector<std::wstring> problems;
   // 覚えている物（history.json ほか）→ 利用者の設定
   for (const auto& load : onStartupLoad) {

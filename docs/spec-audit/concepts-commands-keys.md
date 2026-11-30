@@ -157,7 +157,7 @@
 | 2.2 | *Minibuf* は一覧に出ない | 合格 | c09 |
 | 2.2 | 特別なバッファの名前（*Help* ほか） | 合格 | c13b, c09, drive:shell-prefix・terminal-keys・special-names, next/audit-features（*compilation*・*grep*） |
 | 2.2 | 同上のうち *AI*・*LLM Models* の名前 | 合格 | ai-fake（偽の Ollama） |
-| 2.3 | 起動時は *scratch* 1 つ・窓 1・フレーム 1 | 合格 | c02 |
+| 2.3 | 起動時は *scratch* 1 つ・窓 1・フレーム 1（初期の本文の 3 行〈推奨〉も、窓のある起動で出す） | 合格 | c02（初期の本文は画面の外の窓の撮影 next/launch-check.ps1） |
 | 2.4 | buffers は古い順（末尾が最近。quit-window は窓を残して外したバッファを先頭へ） | 直した | c02, c02c（q が窓を閉じていた） |
 | 2.4 | buffer-list はその順 | 合格 | c02 |
 | 2.4 | C-x b の既定は窓に出ていない最も最近 | 直した | c02（窓に出ている物を既定にした） |

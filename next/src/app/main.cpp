@@ -137,6 +137,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   nem::core::EditorConfig config;
   config.resourceDirectory = resourceDirectory();
   config.startDirectory = nem::core::startupDirectory();
+  config.scratchText = L"// nem — Windows ネイティブの Emacs 系エディタ\n// M-x でコマンド、M-: で JavaScript を評価します。\n\n";
 
   // エクスプローラー・タスクバーの連携（選んだ時だけ。窓を作る前に呼ぶ）
   nem::os::startShellIntegration(exeDirectory(), exePath(), testShape);
