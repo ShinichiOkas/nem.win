@@ -13,7 +13,6 @@
 | K-JS-1 | eval-expression は間接 eval なので、トップレベルの let・const が次の eval や後のファイルから見えない（mac は見える。var・function・globalThis への代入は見える） | next/js/worker.js evalSource |
 | K-JS-2 | JS が 30 秒答えない（暴走）と realm を使えない扱いにし、以後の JS は全部誤りになる（作り直し JsPort::resetRealm は中核が呼ぶ。呼ぶ所はまだ無い）。WebView2 のプロセスが落ちた時も同じ | next/src/core/JsPort.cpp |
 | K-TEXT-1 | 後ろ向きの正規表現の検索は行の頭から区切って走査する。前の行から始まり改行をまたぐ一致は、先頭からの走査と違うことがある。見つからないときは大きいバッファで走査を何度か繰り返す | next/src/text/Search.cpp search |
-| K-TEXT-2 | 描画の写しの顔（view::FaceStyle）に打ち消し（strike・options-modes §3.6）の欄が無い | next/include/nem/Snapshot.h |
 | K-TEXT-3 | コードブロックの背景は「中の顔+code-block」という名前の顔を setFace で足して表す。顔の一覧・customize・custom.json の @faces は名前に + を含む顔を除く必要がある | next/src/text/CoreHighlighter.cpp layered |
 | K-SH-1 | 日本語入力（TSF）は本物の IME で未確認。組は実機で通った形（フック＋打鍵の供給を止める＋ITfKeystrokeMgr、テキストストアは proto/ime.cpp）。調べる時は NEM_SHELL_LOG に打鍵の振り分けと IME の出来事が出る（打った字が残る） | next/src/shell/Shell.cpp・ShellIme.cpp |
 | K-SH-2 | （解消）プレビューの窓は Shell とは別のスレッドの窓（NemPreview）が出す | next/src/features/preview/window |
@@ -33,7 +32,6 @@
 | K-PV-2 | プレビューのリンクで開くのは http・https・mailto と、実行されない種類のローカルのファイルだけ（Mac は何でも OS の既定で開く）。相対の参照で返すのは画像と CSS だけ。リンクを押して実際に開くところは未確認（試験の形では何も起こさない） | next/src/features/preview/window/PreviewWindow.cpp openExternally |
 | K-PV-3 | 追従は 250 ms ごとに本文の版を見る形。大きい Markdown は作り直しのたびに全文を JS に渡し、写しにも HTML が載る（性能は未測定）。作り直しは頁の読み直しなので、ちらつきが出うる（画面に出した状態では未確認） | next/src/features/preview/Preview.cpp |
 | K-PV-4 | 窓なしの実行（--drive・外の口だけ）では preview-buffer は true を返すだけで何も出ない（仕様は「未実装: preview-buffer（表示側が無い）」） | next/src/features/preview/Preview.cpp |
-| K-CUST-1 | 顔の strike は custom.json の @faces に残すが、画面には打ち消し線を引かない（K-TEXT-2 と同じ欄が無いため）。nem.setFace の strike は覚えない | next/src/features/customize/Customize.cpp |
 | K-CUST-2 | Ctrl+, で customize を開く口（メニュー「設定」・features §17 の固有の案）が無い。M-x customize で開く | next/src/shell/Shell.cpp |
 | K-CUST-3 | custom.json が起動のときに読めなかった起動では、直しても保存しない（nem の起動し直しが要る）。型の合わない値は、利用者が変えるまでファイルに残す（mac は落とす） | next/src/core/Options.cpp saveOptions |
 | K-OS-1 | エクスプローラーの連携（プログラムから開く・右クリックの「nem-next で開く」・nemac:・最近使ったファイル）は実機のレジストリでは未確認。試作の間は利用者が選んだ時だけ働く（next\install.ps1 -Register が置く印 nem-next.register か NEM_SHELL_REGISTER=1）。書く中身は NEM_SHELL_REGISTER_DUMP=<file> で見られる。登録を消す口はまだ無い | next/src/features/os/ShellIntegration.cpp |
@@ -56,6 +54,5 @@
 | K-SPEC-A7 | 【役 A】completing-read-candidates が未実装 | 台本 14 #5 |
 | K-SPEC-E1 | 【役 E】kill-compilation が未実装（apropos-command の一覧に出ない） | 台本 14 #4 |
 | K-SPEC-E2 | 【役 E】compilation-mode・grep-mode・dired-mode の色付け（syntax）が登録簿に無い | next/conformance.ps1 の MUST |
-| K-SPEC-H1 | 【役 H】save-options の recordable が仕様（true）と違う | next/conformance.ps1 の MUST |
 | K-OS-6 | 最初の窓の位置と大きさは %LOCALAPPDATA%\nem-next\window.txt に覚える。画面の外の試験の形で大きさの保存と復元だけを確かめた（実際の画面の位置・最大化・複数の画面・拡大率の違う画面は未確認） | next/src/shell/ShellPlacement.cpp |
 | K-CUST-4 | 起動の知らせの「読めなかったもの:」はファイルごとに別の項目で出る（仕様は 1 つにコンマ区切り。files-state §1.3）。読めない custom.json も知らせに入れる（options-modes §1.6 の読みは黙る） | next/src/core/Startup.cpp |

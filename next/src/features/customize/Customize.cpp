@@ -178,8 +178,7 @@ struct View {
 class Customize {
  public:
   explicit Customize(Editor& ed) : ed_(ed) {
-    // 組み込みの顔（registry.json の faces を入れた直後の表）。打ち消しは view::FaceStyle に無いので名前で持つ
-    for (const wchar_t* n : {L"checkbox-done", L"hr", L"strike"}) strike_[n] = true;
+    // 組み込みの顔（registry.json の faces を入れた直後の表）
     for (const auto& f : ed.faces()) builtin_[f.name] = current(f.name);
   }
 
@@ -192,9 +191,8 @@ class Customize {
       f.bold = s->bold;
       f.italic = s->italic;
       f.underline = s->underline;
+      f.strike = s->strike;
     }
-    const auto it = strike_.find(name);
-    f.strike = it != strike_.end() && it->second;
     return f;
   }
   // 色付けが内部で重ねて作る顔（「中の顔+code-block」）。一覧にも @faces にも出さない
@@ -212,7 +210,7 @@ class Customize {
     s.bold = f.bold;
     s.italic = f.italic;
     s.underline = f.underline;
-    strike_[name] = f.strike;
+    s.strike = f.strike;
     ed_.setFace(s);
     for (Buffer* b : ed_.bufferList()) ed_.rehighlight(b->id);
   }
@@ -508,7 +506,6 @@ class Customize {
   Editor& ed_;
   std::map<std::wstring, View> views_;
   std::map<std::wstring, FaceSpec> builtin_, savedFaces_;
-  std::map<std::wstring, bool> strike_;
   std::set<std::wstring> bad_;      // custom.json で読めなかった顔（ディスクのまま残す）
   std::set<std::wstring> touched_;  // この起動で利用者が customize で触った顔
 };
