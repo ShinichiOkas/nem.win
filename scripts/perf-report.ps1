@@ -116,7 +116,7 @@ function Format-SizePivot($entries) {
         }
     }
     $lines = New-Object System.Collections.Generic.List[string]
-    $lines.Add("| 操作（打鍵→描き始めの中央値 ms。括弧は自分の時間が最も大きい区間） | " + ($columns -join " | ") + " |")
+    $lines.Add("| 操作（打鍵→描き始め ／ →描き終わりの中央値 ms。括弧は描き始めまでで自分の時間が最も大きい区間） | " + ($columns -join " | ") + " |")
     $lines.Add("|---|" + ("---:|" * $columns.Count))
     foreach ($step in $steps.Keys) {
         $cells = foreach ($id in $columns) {
@@ -125,8 +125,11 @@ function Format-SizePivot($entries) {
             elseif ($m.Contains("$step/handle")) {
                 $v = Get-MetricValue $m "$step/toDraw"
                 if ($null -eq $v) { $v = Get-MetricValue $m "$step/handle" }
-                $top = Get-TopSpans $m $step 1 0.5
+                # 描き始めより後の区間（draw.*）は、描き始めまでの値の内訳ではないので除く
+                $top = @(Get-TopSpans $m $step 20 0.5 | ForEach-Object { $_ } | Where-Object { -not $_.name.StartsWith("draw.") })
+                $total = Get-MetricValue $m "$step/total"
                 $text = Format-Number $v
+                if ($null -ne $total) { $text += " ／ $(Format-Number $total)" }
                 if ($top.Count -gt 0) { $text += "（$($top[0].name) $(Format-Number $top[0].value)）" }
                 $text
             } else { "-" }

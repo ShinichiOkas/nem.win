@@ -146,15 +146,15 @@ perf::mark("webview2.ready");                // 起動の段などの 1 点
 ### 遅い所（根拠つき）
 
 1. **日本語の画面の描画。** 打鍵のたびの `draw.record`（描画の命令を積む時間）が、日本語の `.txt` では 28〜29 ms、英字の多い `.js` では 3.7 ms。`Renderer::drawWindow` は全角を 1 字ずつ `DrawText` する（1 画面で千字単位）。ファイルの大きさに関係なく毎回かかり、2 コマになる。実験 E1 で確かめた。
-2. **書記素の境界を、編集のたびに本文の全体で作り直す。** `Buffer` は編集で境界の表を捨て、次の参照で ICU が全体を切り直す。10 万行の `.txt` では 1 打の `icu.graphemeBoundaries` が 185〜205 ms（1 万行で 約 20 ms、1 千行で 約 2 ms。大きさに比例）。開くときも 1 回 約 250 ms。境界の表は 1 単位あたり 8 バイトで、938 万字で 75 MB になる。10 万行の `.txt` の nem のメモリの増加 108 MB は、本文 19 MB＋直前のコマンドとの比較用の本文の写し 19 MB（`Editor::textBeforeCommand`）＋境界の表 75 MB でほぼ説明できる。実験 E3 で確かめた。
+2. **書記素の境界を、編集のたびに本文の全体で作り直す。** `Buffer` は編集で境界の表を捨て、次の参照で ICU が全体を切り直す。10 万行の `.txt` では 1 打の `icu.graphemeBoundaries` が約 185〜255 ms（1 万行で約 18〜20 ms、1 千行で約 2 ms。大きさに比例）。開くときも 1 回 約 250 ms。境界の表は 1 単位あたり 8 バイトで、938 万字で 75 MB になる。10 万行の `.txt` の nem のメモリの増加 108 MB は、本文 19 MB＋直前のコマンドとの比較用の本文の写し 19 MB（`Editor::textBeforeCommand`）＋境界の表 75 MB でほぼ説明できる。実験 E3 で確かめた。
 3. **全置換とその取り消しが、一致の数 × 大きさに比例する（二乗）。** 1 件の置換ごとに、削除と挿入で境界を 2 回全体で作り直し（`icu.graphemeBoundaries`）、次の一致を探すために検索の側がもう 1 回別に作る（`search::GraphemeText`、`QueryReplace::find`）。10 万行・100 件の 60 秒のうち、前者が 37 秒、後者が 21 秒。取り消しは 38 秒のうち 37 秒が前者。件数を 10 → 100 → 1000 にすると時間も約 10 倍ずつ（1 万行: 0.6 → 6.3 → 59 秒）。
 4. **逐次検索の 1 字ごとに、本文を写して書記素の列を全体で作る。** `SearchMacroExtras::text()` が本文を値で返し、`ISearch::searchFrom` が `GraphemeText` を作る。10 万行の `.txt` で 1 字あたり 275 ms のうち `search.graphemes` が 210〜240 ms。
 5. **起動は WebView2 の準備と Direct2D の装置の作成が大半。** プロセスの開始から `main` まで 11 ms、中核の構築・テーマ・窓・TSF で `webview2.startCalled` が 65 ms。そこから `webview2.ready`（377 ms）まで約 310 ms。この間の最初の描画（315 ms に終わる）は、Direct2D の装置の作成（`draw.createDevice`）223 ms が大半。同梱の JS 5 本の読み込みは約 17 ms、残り（LLM・外部操作の口）は 3 ms。冷えた初回はプロセスができるまで（26 ms）と `main` まで（20 ms）が長い。
-6. **10 万行の `.js` の最初の M-> は、色付けを先頭から末尾まで進める**（`highlight` 220 ms。2 回目以降は 2 ms）。開くのは先頭の分だけなので速い。
+6. **10 万行の `.js` の最初の M-> は、色付けを先頭から末尾まで進める**（`highlight` 220 ms）。開くときは見えている先頭の分だけを色付けするので速い。末尾へ移ってから先頭へ戻る M-< は 2 ms。
 7. **JS を呼ぶ打鍵は、コマンドの途中の画面を 1 回余分に描く。** `.js` の RET・TAB・`}` は JS の字下げ（`js.eval` 約 1.5 ms）の完了を待つ間、WebView2 を待つメッセージの輪（`ScriptHost` の `pumpUntil`）が `WM_PAINT` も配る。結果は 1 打で描画 2 回の 2 コマ（約 32 ms）。同じ輪は打鍵のメッセージも配る（RET と TAB では自分の `WM_CHAR` が割り込むのを測定器で確かめた。次の打鍵がコマンドの途中で処理されるかは未確認。`docs/survival-todo.md` に記録）。
 8. **行番号を数えるのは今も先頭からの走査。** `Buffer::lineOf` と `lineStartOfLine` は、10 万行の `.txt` の末尾や中ほどで 1 打に 8〜19 ms かかる。
 
-比例しないもの: 長い 1 行は 100 万字でも挿入 21 ms（境界の作り直し）で、移動は 1.5 ms 以下。JS の往復（0.25 ms）と、コマンドの前後で本文を写して比べる処理（`cmd.textSnapshot`・`cmd.textCompare`。938 万字で各 約 1 ms）は、今の大きさでは主因ではない（写しはメモリを 19 MB 使う）。
+そのほか: 長い 1 行は 100 万字で挿入が描き始めまで 21 ms（境界の作り直し）、移動は描き始めまで 1.5 ms 以下（描画の命令を積むのには行の長さに応じて約 22 ms かかる）。JS の往復（0.25 ms）と、コマンドの前後で本文を写して比べる処理（`cmd.textSnapshot`・`cmd.textCompare`。938 万字で各 約 1 ms）は、今の大きさでは主因ではない（写しはメモリを 19 MB 使う）。
 
 ### 直したこと（数行で、挙動を変えないことを検査で示せるもの）
 
@@ -182,9 +182,9 @@ commit 4ad48f1。**描画のたびに、見えている約 180 行の色を付�
 
 | 実験 | 変えたこと | 結果 |
 |---|---|---|
-| E1 全角をまとめて描く | 同じ顔の続く全角（かな・漢字・全角の記号と英数）を 1 つの `IDWriteTextLayout` にし、`SetCharacterSpacing` で字送りを 2 桁に合わせる（約 40 行） | 日本語の `.txt` の打鍵 → 描き終わりが 29.5 → 16.0 ms（C-f 29.8 → 15.2、p95 47 → 16）。`draw.record` は 28 → 9 ms。見た目: 日本語の 4 画面を撮り比べ、違う画素は 10〜1229 個（全体 576,000 個の 0.2% 以下）で、字の縁の濃さの違いだけ（1 色の差は最大 46/255。桁はずれない） |
+| E1 全角をまとめて描く | 同じ顔の続く全角（かな・漢字・全角の記号と英数）を 1 つの `IDWriteTextLayout` にし、`SetCharacterSpacing` で字送りを 2 桁に合わせる（約 40 行） | 日本語の `.txt` の打鍵 → 描き終わりが 29.5 → 16.0 ms（C-f 29.8 → 15.2、p95 47 → 16）。`draw.record` は 28 → 9 ms。見た目: 日本語の 4 画面を撮り比べ、違う画素は 10〜1229 個（全体 576,000 個の 0.2% 以下）で、字の縁の濃さの違いとみられる（差の大きさを調べた 2 画面で、1 色の差は最大 46/255。撮った画面を見て桁のずれは無い） |
 | E2 起動で D3D11 の装置を別スレッドで先に作る | 起動の直後に `D3D11CreateDevice`（約 15 行） | `draw.createDevice` 223 → 190 ms、最初の描画 315 → 286 ms。打鍵の受け付けは 397 → 401 ms で変わらない。効果は小さい |
-| E3 書記素の境界の作り直しを軽くする | 境界が自明な文字（U+0300 未満で CR 以外・かな・漢字・全角の英数と記号）だけの本文は ICU を呼ばずに境界を埋める（上限の見積もり用） | 10 万行の `.txt`: 開く 253 → 100 ms、挿入 229 → 71 ms、取り消し 143 → 70 ms。全置換（1 万行・100 件）6.3 → 3.0 秒、その取り消し 4.1 → 0.7 秒。残りは検索の側の `GraphemeText`（置換の 2.2 秒）と、938 万件の表の作り直しと確保（約 30 ms）。逐次検索は変わらない |
+| E3 書記素の境界の作り直しを軽くする | 境界が自明な文字（U+0300 未満で CR 以外・かな・漢字・全角の英数と記号）だけの本文は ICU を呼ばずに境界を埋める（上限の見積もり用） | 10 万行の `.txt`: 開く 253 → 100 ms、挿入 229 → 71 ms、取り消し 143 → 70 ms。全置換（1 万行・100 件）6.3 → 3.0 秒、その取り消し 4.1 → 0.7 秒。置換の残りは検索の側の `GraphemeText`（2.2 秒）と境界の表の埋め直し（0.6 秒）。10 万行の挿入には 938 万件の表の埋め直しと確保が約 30 ms 残る。逐次検索は変わらない |
 | E4 起動を終えるまで描かない | `WM_PAINT` を起動の完了まで描かない（1 行） | 打鍵の受け付けは 397 → 391 ms（6 ms だけ早い）、最初の描画は 315 → 620 ms に遅れる。WebView2 の準備は最初の描画をほとんど待っていない。今の順（先に描く）でよい |
 
 E3 の方法は、W-13（書記素の境界は OS の ICU）の外で境界を自分で決める形になる。下の推奨 2 は ICU のままで同じ効果を狙う。
@@ -896,23 +896,23 @@ E3 の方法は、W-13（書記素の境界は OS の ICU）の外で境界を�
 
 #### P4.js（.js の操作）
 
-| 操作（打鍵→描き始めの中央値 ms。括弧は自分の時間が最も大きい区間） | P4.js.1k | P4.js.10k | P4.js.100k |
+| 操作（打鍵→描き始め ／ →描き終わりの中央値 ms。括弧は描き始めまでで自分の時間が最も大きい区間） | P4.js.1k | P4.js.10k | P4.js.100k |
 |---|---:|---:|---:|
-| 挿入@先頭 | 0.77（draw.present 10.4） | 5.23（draw.present 5.80） | 49.4（icu.graphemeBoundaries 45.2） |
-| 削除@先頭 | 0.78（draw.present 10.3） | 5.30（draw.present 5.46） | 61.2（icu.graphemeBoundaries 58.1） |
-| C-f@先頭 | 0.26（draw.present 11.3） | 0.35（draw.present 11.1） | 1.02（draw.present 9.08） |
-| C-n@先頭 | 0.27（draw.present 11.1） | 0.35（draw.present 11.1） | 1.03（draw.present 9.51） |
-| C-v | 0.40（draw.present 10.9） | 0.44（draw.present 10.7） | 2.68（draw.record 5.69） |
-| M->（初回） | 1.37（draw.present 12.1） | 21.2（highlight 18.7） | 249（highlight 220） |
-| M-< | 0.38（draw.present 10.4） | 0.54（draw.present 10.2） | 2.13（draw.record 5.41） |
-| 挿入@末尾 | 0.72（draw.present 13.2） | 5.73（draw.present 8.34） | 58.8（icu.graphemeBoundaries 47.1） |
-| 削除@末尾 | 0.72（draw.present 13.1） | 5.75（draw.present 7.99） | 60.7（icu.graphemeBoundaries 49.1） |
-| 挿入@中ほど | 0.73（draw.present 10.7） | 5.48（draw.present 5.95） | 55.1（icu.graphemeBoundaries 47.9） |
-| 削除@中ほど | 0.77（draw.present 10.5） | 5.49（draw.present 5.43） | 53.3（icu.graphemeBoundaries 46.3） |
-| C-n@中ほど | 0.33（draw.present 10.8） | 0.72（draw.present 10.3） | 4.91（draw.present 5.63） |
-| C-x u（挿入の取り消し） | 0.55（draw.present 9.89） | 3.22（draw.present 7.46） | 27.7（icu.graphemeBoundaries 22.1） |
-| C-s（開始） | 0.28（draw.present 11.0） | 0.33（draw.present 11.1） | 0.88（draw.present 9.04） |
-| C-s の 1 字（末尾の ZZEND を探す） | 0.72（draw.present 13.8） | 5.95（draw.present 8.44） | 60.0（search.graphemes 51.0） |
+| 挿入@先頭 | 0.77 ／ 15.4 | 5.23 ／ 15.2（icu.graphemeBoundaries 4.49） | 49.4 ／ 54.3（icu.graphemeBoundaries 45.2） |
+| 削除@先頭 | 0.78 ／ 15.2 | 5.30 ／ 15.1（icu.graphemeBoundaries 4.53） | 61.2 ／ 66.9（icu.graphemeBoundaries 58.1） |
+| C-f@先頭 | 0.26 ／ 15.5 | 0.35 ／ 15.4 | 1.02 ／ 14.9 |
+| C-n@先頭 | 0.27 ／ 15.4 | 0.35 ／ 15.4 | 1.03 ／ 15.2 |
+| C-v | 0.40 ／ 15.4 | 0.44 ／ 15.2 | 2.68 ／ 14.4 |
+| M->（初回） | 1.37 ／ 15.2（highlight 1.01） | 21.2 ／ 23.8（highlight 18.7） | 249 ／ 252（highlight 220） |
+| M-< | 0.38 ／ 14.8 | 0.54 ／ 15.0 | 2.13 ／ 8.17（buffer.lineOf 1.11） |
+| 挿入@末尾 | 0.72 ／ 15.7 | 5.73 ／ 15.8（icu.graphemeBoundaries 4.40） | 58.8 ／ 61.7（icu.graphemeBoundaries 47.1） |
+| 削除@末尾 | 0.72 ／ 15.4 | 5.75 ／ 15.6（icu.graphemeBoundaries 4.35） | 60.7 ／ 64.0（icu.graphemeBoundaries 49.1） |
+| 挿入@中ほど | 0.73 ／ 15.5 | 5.48 ／ 15.7（icu.graphemeBoundaries 4.43） | 55.1 ／ 60.0（icu.graphemeBoundaries 47.9） |
+| 削除@中ほど | 0.77 ／ 15.4 | 5.49 ／ 15.2（icu.graphemeBoundaries 4.45） | 53.3 ／ 58.1（icu.graphemeBoundaries 46.3） |
+| C-n@中ほど | 0.33 ／ 15.3 | 0.72 ／ 15.4 | 4.91 ／ 15.2（buffer.lineOf 3.22） |
+| C-x u（挿入の取り消し） | 0.55 ／ 15.5 | 3.22 ／ 16.0（icu.graphemeBoundaries 2.25） | 27.7 ／ 33.6（icu.graphemeBoundaries 22.1） |
+| C-s（開始） | 0.28 ／ 15.3 | 0.33 ／ 15.5 | 0.88 ／ 14.3 |
+| C-s の 1 字（末尾の ZZEND を探す） | 0.72 ／ 16.1 | 5.95 ／ 16.2（search.graphemes 4.97） | 60.0 ／ 63.2（search.graphemes 51.0） |
 
 - P4.js.1k 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.5% / 中 5% / 後 1.4%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（134 件）
 - P4.js.10k 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.1% / 中 4.4% / 後 2.7%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（134 件）
@@ -920,15 +920,15 @@ E3 の方法は、W-13（書記素の境界は OS の ICU）の外で境界を�
 
 #### P4.longline（長い）
 
-| 操作（打鍵→描き始めの中央値 ms。括弧は自分の時間が最も大きい区間） | P4.longline.10k | P4.longline.100k | P4.longline.1m |
+| 操作（打鍵→描き始め ／ →描き終わりの中央値 ms。括弧は描き始めまでで自分の時間が最も大きい区間） | P4.longline.10k | P4.longline.100k | P4.longline.1m |
 |---|---:|---:|---:|
-| 挿入@行頭 | 0.37（draw.present 13.5） | 2.53（draw.present 11.9） | 21.4（icu.graphemeBoundaries 19.9） |
-| 削除@行頭 | 0.43（draw.present 13.4） | 2.45（draw.present 11.6） | 21.1（icu.graphemeBoundaries 19.6） |
-| C-f@行頭 | 0.21（draw.present 13.6） | 0.24（draw.present 13.8） | 0.46（draw.present 13.5） |
-| C-e | 0.22（draw.present 14.3） | 0.31（draw.present 11.9） | 1.50（draw.record 22.5） |
-| 挿入@行末 | 0.41（draw.present 14.3） | 2.25（draw.present 10.6） | 22.0（draw.record 22.5） |
-| 削除@行末 | 0.39（draw.present 14.3） | 2.45（draw.present 9.85） | 22.1（draw.record 22.4） |
-| C-b@行末 | 0.22（draw.present 14.1） | 0.34（draw.present 11.8） | 1.51（draw.record 23.0） |
+| 挿入@行頭 | 0.37 ／ 15.5 | 2.53 ／ 15.7（icu.graphemeBoundaries 2.06） | 21.4 ／ 23.0（icu.graphemeBoundaries 19.9） |
+| 削除@行頭 | 0.43 ／ 15.0 | 2.45 ／ 15.3（icu.graphemeBoundaries 2.00） | 21.1 ／ 22.6（icu.graphemeBoundaries 19.6） |
+| C-f@行頭 | 0.21 ／ 15.0 | 0.24 ／ 15.3 | 0.46 ／ 15.1 |
+| C-e | 0.22 ／ 15.4 | 0.31 ／ 15.3 | 1.50 ／ 24.6（buffer.lineOf 0.93） |
+| 挿入@行末 | 0.41 ／ 15.6 | 2.25 ／ 15.8（icu.graphemeBoundaries 1.88） | 22.0 ／ 45.3（icu.graphemeBoundaries 19.7） |
+| 削除@行末 | 0.39 ／ 15.6 | 2.45 ／ 15.4（icu.graphemeBoundaries 1.90） | 22.1 ／ 45.2（icu.graphemeBoundaries 19.7） |
+| C-b@行末 | 0.22 ／ 15.3 | 0.34 ／ 15.2 | 1.51 ／ 25.4（buffer.lineOf 0.95） |
 
 - P4.longline.10k 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.7% / 中 5.1% / 後 3.1%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（47 件）
 - P4.longline.100k 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.2% / 中 6% / 後 1.7%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（47 件）
@@ -936,10 +936,10 @@ E3 の方法は、W-13（書記素の境界は OS の ICU）の外で境界を�
 
 #### P4.replace（全置換:）
 
-| 操作（打鍵→描き始めの中央値 ms。括弧は自分の時間が最も大きい区間） | P4.replace.1k-100 | P4.replace.10k-10 | P4.replace.10k-100 | P4.replace.10k-1000 | P4.replace.100k-10 | P4.replace.100k-100 |
+| 操作（打鍵→描き始め ／ →描き終わりの中央値 ms。括弧は描き始めまでで自分の時間が最も大きい区間） | P4.replace.1k-100 | P4.replace.10k-10 | P4.replace.10k-100 | P4.replace.10k-1000 | P4.replace.100k-10 | P4.replace.100k-100 |
 |---|---:|---:|---:|---:|---:|---:|
-| 全置換（!） | 559（icu.graphemeBoundaries 352） | 622（icu.graphemeBoundaries 363） | 6264（icu.graphemeBoundaries 3876） | 58869（icu.graphemeBoundaries 36719） | 6926（icu.graphemeBoundaries 3984） | 60114（icu.graphemeBoundaries 36973） |
-| C-x u（全置換の取り消し） | 350（icu.graphemeBoundaries 345） | 378（icu.graphemeBoundaries 368） | 4070（icu.graphemeBoundaries 3989） | 37473（icu.graphemeBoundaries 36704） | 4169（icu.graphemeBoundaries 4081） | 37983（icu.graphemeBoundaries 37180） |
+| 全置換（!） | 559 ／ 575（icu.graphemeBoundaries 352） | 622 ／ 637（icu.graphemeBoundaries 363） | 6264 ／ 6280（icu.graphemeBoundaries 3876） | 58869 ／ 58887（icu.graphemeBoundaries 36719） | 6926 ／ 6943（icu.graphemeBoundaries 3984） | 60114 ／ 60131（icu.graphemeBoundaries 36973） |
+| C-x u（全置換の取り消し） | 350 ／ 378（icu.graphemeBoundaries 345） | 378 ／ 418（icu.graphemeBoundaries 368） | 4070 ／ 4115（icu.graphemeBoundaries 3989） | 37473 ／ 37503（icu.graphemeBoundaries 36704） | 4169 ／ 4198（icu.graphemeBoundaries 4081） | 37983 ／ 38013（icu.graphemeBoundaries 37180） |
 
 - P4.replace.1k-100 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 4.5% / 中 6.3% / 後 2.6%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（2 件）
 - P4.replace.10k-10 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.2% / 中 5.3% / 後 1.8%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（2 件）
@@ -950,23 +950,23 @@ E3 の方法は、W-13（書記素の境界は OS の ICU）の外で境界を�
 
 #### P4.txt（.txt の操作）
 
-| 操作（打鍵→描き始めの中央値 ms。括弧は自分の時間が最も大きい区間） | P4.txt.1k | P4.txt.10k | P4.txt.100k |
+| 操作（打鍵→描き始め ／ →描き終わりの中央値 ms。括弧は描き始めまでで自分の時間が最も大きい区間） | P4.txt.1k | P4.txt.10k | P4.txt.100k |
 |---|---:|---:|---:|
-| 挿入@先頭 | 2.23（draw.record 29.0） | 19.8（draw.record 29.6） | 196（icu.graphemeBoundaries 185） |
-| 削除@先頭 | 2.11（draw.record 28.8） | 20.4（draw.record 29.5） | 206（icu.graphemeBoundaries 196） |
-| C-f@先頭 | 0.25（draw.record 29.1） | 0.44（draw.record 29.1） | 3.52（draw.record 31.8） |
-| C-n@先頭 | 0.27（draw.record 28.9） | 0.47（draw.record 29.4） | 3.45（draw.record 28.6） |
-| C-v | 0.30（draw.record 29.3） | 0.57（draw.record 33.5） | 3.24（draw.record 28.7） |
-| M->（初回） | 0.64（draw.record 21.4） | 2.66（draw.record 13.1） | 24.7（buffer.lineOf 18.6） |
-| M-< | 0.27（draw.record 29.4） | 1.14（draw.record 42.3） | 8.27（draw.record 28.5） |
-| 挿入@末尾 | 2.40（draw.record 12.5） | 21.4（icu.graphemeBoundaries 17.9） | 240（icu.graphemeBoundaries 203） |
-| 削除@末尾 | 2.48（draw.record 12.6） | 22.3（icu.graphemeBoundaries 18.7） | 242（icu.graphemeBoundaries 205） |
-| 挿入@中ほど | 2.30（draw.record 28.7） | 20.8（draw.record 29.8） | 218（icu.graphemeBoundaries 194） |
-| 削除@中ほど | 2.59（draw.record 32.3） | 21.5（draw.record 29.4） | 278（icu.graphemeBoundaries 254） |
-| C-n@中ほど | 0.39（draw.record 29.5） | 1.87（draw.record 30.0） | 17.9（draw.record 28.9） |
-| C-x u（挿入の取り消し） | 1.37（draw.record 29.9） | 10.8（draw.record 29.3） | 109（icu.graphemeBoundaries 90.8） |
-| C-s（開始） | 0.31（draw.record 36.4） | 0.55（draw.record 36.0） | 3.27（draw.record 29.2） |
-| C-s の 1 字（末尾の ZZEND を探す） | 2.20（draw.record 14.4） | 32.7（search.graphemes 20.7） | 275（search.graphemes 242） |
+| 挿入@先頭 | 2.23 ／ 31.9（icu.graphemeBoundaries 1.81） | 19.8 ／ 50.2（icu.graphemeBoundaries 18.2） | 196 ／ 229（icu.graphemeBoundaries 185） |
+| 削除@先頭 | 2.11 ／ 31.5（icu.graphemeBoundaries 1.70） | 20.4 ／ 50.5（icu.graphemeBoundaries 19.0） | 206 ／ 237（icu.graphemeBoundaries 196） |
+| C-f@先頭 | 0.25 ／ 29.9 | 0.44 ／ 30.1 | 3.52 ／ 35.9（cmd.textCompare 1.79） |
+| C-n@先頭 | 0.27 ／ 29.8 | 0.47 ／ 30.4 | 3.45 ／ 32.6（cmd.textCompare 1.68） |
+| C-v | 0.30 ／ 30.3 | 0.57 ／ 34.8 | 3.24 ／ 32.4（cmd.textCompare 1.57） |
+| M->（初回） | 0.64 ／ 24.1 | 2.66 ／ 17.7（buffer.lineOf 1.92） | 24.7 ／ 45.1（buffer.lineOf 18.6） |
+| M-< | 0.27 ／ 30.2 | 1.14 ／ 44.8 | 8.27 ／ 37.4（buffer.lineOf 4.91） |
+| 挿入@末尾 | 2.40 ／ 16.3（icu.graphemeBoundaries 1.79） | 21.4 ／ 35.7（icu.graphemeBoundaries 17.9） | 240 ／ 259（icu.graphemeBoundaries 203） |
+| 削除@末尾 | 2.48 ／ 16.6（icu.graphemeBoundaries 1.85） | 22.3 ／ 36.5（icu.graphemeBoundaries 18.7） | 242 ／ 261（icu.graphemeBoundaries 205） |
+| 挿入@中ほど | 2.30 ／ 31.7（icu.graphemeBoundaries 1.81） | 20.8 ／ 53.4（icu.graphemeBoundaries 18.2） | 218 ／ 263（icu.graphemeBoundaries 194） |
+| 削除@中ほど | 2.59 ／ 35.9（icu.graphemeBoundaries 1.95） | 21.5 ／ 51.9（icu.graphemeBoundaries 18.9） | 278 ／ 319（icu.graphemeBoundaries 254） |
+| C-n@中ほど | 0.39 ／ 30.5 | 1.87 ／ 32.6（buffer.lineOf 1.30） | 17.9 ／ 47.7（buffer.lineOf 13.6） |
+| C-x u（挿入の取り消し） | 1.37 ／ 31.7（icu.graphemeBoundaries 0.90） | 10.8 ／ 40.9（icu.graphemeBoundaries 8.85） | 109 ／ 143（icu.graphemeBoundaries 90.8） |
+| C-s（開始） | 0.31 ／ 37.4 | 0.55 ／ 37.2 | 3.27 ／ 33.1（cmd.textCompare 1.62） |
+| C-s の 1 字（末尾の ZZEND を探す） | 2.20 ／ 17.2（search.graphemes 1.79） | 32.7 ／ 49.2（search.graphemes 20.7） | 275 ／ 291（search.graphemes 242） |
 
 - P4.txt.1k 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2% / 中 5.2% / 後 3.7%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（134 件）
 - P4.txt.10k 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.5% / 中 4.5% / 後 1%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（134 件）
