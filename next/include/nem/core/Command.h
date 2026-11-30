@@ -107,6 +107,9 @@ public:
     // Command をそのまま登録する（remote・interactive・modifying・collect などを全部指定したいとき）。
     void define(Command c);
 
+    // 登録を消す（delete-kbd-macro）。無ければ何もしない。
+    void remove(const std::wstring& name) { commands_.erase(name); }
+
     // 最小版の互換: 引数も戻り値も無い簡易版（defineCommand(name, doc, run)）。recordable は true。
     void define(const std::wstring& name, const std::wstring& doc, std::function<std::wstring()> run);
 

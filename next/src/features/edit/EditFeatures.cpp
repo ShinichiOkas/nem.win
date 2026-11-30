@@ -7,6 +7,7 @@ void registerEditFeatures(Editor& ed) {
   registerRegisterCommands(ed);
   registerFillCommands(ed);
   registerDabbrevCommands(ed);
+  registerMacroCommands(ed);
 }
 
 }  // namespace nem::core

@@ -12,6 +12,7 @@ namespace nem::core {
 void registerRegisterCommands(Editor& ed);
 void registerFillCommands(Editor& ed);
 void registerDabbrevCommands(Editor& ed);
+void registerMacroCommands(Editor& ed);
 
 namespace edit {
 

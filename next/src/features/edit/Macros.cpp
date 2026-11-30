@@ -1,0 +1,328 @@
+// キーボードマクロ（features §5・commands §9・AD-2）。キー列ではなく {コマンド名, 既定値でない引数} の列で記録する。
+// 記録の口は CommandRegistry::invocationObserver（対話で実行された recordable のコマンドが本体の前に流れる）。
+// 名前を付けたマクロは ~/.nem/macros.json（files-state §1.5）。書く前に読み直し、知らない項目も残す。
+#include <algorithm>
+#include <map>
+
+#include "EditCommon.h"
+#include "nem/core/Persist.h"
+
+namespace nem::core {
+namespace {
+
+using Calls = std::vector<Invocation>;
+
+struct MacroState {
+  bool recording = false;
+  Calls current, last;
+  std::map<std::wstring, Calls> named;
+  int replaying = 0;
+  int mxDepth = -1;  // M-x の本体の中の深さ（そこで run したコマンドは「いちばん外側」として記録する）
+};
+using StatePtr = std::shared_ptr<MacroState>;
+
+struct Counter {
+  int& n;
+  explicit Counter(int& v) : n(v) { ++n; }
+  ~Counter() { --n; }
+};
+
+void append(Calls& calls, Invocation inv) {
+  // 続けて打った 1 字ずつ（どちらも count が 1）は 1 つにまとめる
+  if (inv.name == L"self-insert-command" && !calls.empty() && calls.back().name == inv.name && !calls.back().args.get(L"count") &&
+      !inv.args.get(L"count")) {
+    const Value* a = calls.back().args.get(L"text");
+    const Value* b = inv.args.get(L"text");
+    if (a && b) {
+      const std::wstring joined = a->s + b->s;
+      calls.back().args.set(L"text", Value::string(joined));
+      return;
+    }
+  }
+  calls.push_back(std::move(inv));
+}
+
+void replay(Editor& ed, MacroState& s, const Calls& source, long long count) {
+  const Calls calls = source;  // 再生の中で定義し直されても壊れないように写す
+  if (s.replaying >= 50) throw NemError(L"マクロの入れ子が深すぎます");
+  Counter guard(s.replaying);
+  const bool forever = count <= 0;
+  const long long limit = forever ? 100000 : count;
+  for (long long i = 0; i < limit; ++i) {
+    for (const Invocation& c : calls) {
+      try {
+        ed.commands().callReplaying(c.name, c.args);
+      } catch (const NemError&) {
+        if (forever) return;
+        throw;
+      }
+    }
+  }
+}
+
+Value toArray(const Calls& calls) {
+  Value r = Value::array();
+  for (const auto& c : calls) r.list.push_back(c.toValue());
+  return r;
+}
+
+std::wstring lines(const Calls& calls) {
+  std::wstring t;
+  for (std::size_t i = 0; i < calls.size(); ++i) {
+    t += std::to_wstring(i + 1) + L". " + calls[i].name;
+    if (calls[i].args.isObject() && !calls[i].args.object.empty()) t += L" " + calls[i].args.jsonString();
+    t += L"\n";
+  }
+  return t;
+}
+
+// 名前のマクロを普通のコマンドとして登録簿に載せる
+void defineNamed(Editor& ed, const StatePtr& s, const std::wstring& name) {
+  const Calls& calls = s->named[name];
+  std::wstring doc = L"キーボードマクロ（" + std::to_wstring(calls.size()) + L" 個のコマンド）: ";
+  for (std::size_t i = 0; i < calls.size(); ++i) doc += (i ? L" → " : L"") + calls[i].name;
+  Command c;
+  c.name = name;
+  c.doc = doc;
+  c.params = {Param::count(1, L"繰り返し回数")};
+  c.returnType = L"null";
+  c.recordable = true;
+  c.implemented = true;
+  c.remote = L"write";
+  Editor* e = &ed;
+  std::weak_ptr<MacroState> weak = s;
+  c.body = [e, weak, name](const CallContext& ctx) {
+    if (auto st = weak.lock()) {
+      auto it = st->named.find(name);
+      if (it != st->named.end()) replay(*e, *st, it->second, ctx.integer(L"count", 1));
+    }
+    return Value::null();
+  };
+  ed.commands().define(std::move(c));
+}
+
+bool takenByCommand(Editor& ed, const MacroState& s, const std::wstring& name) {
+  const Command* c = ed.commands().find(name);
+  return c && c->implemented && !s.named.count(name);
+}
+
+void loadNamed(Editor& ed, const StatePtr& s) {
+  if (isSnapshotLaunch()) return;
+  try {
+    const auto object = readStateObject(StateFile::MacrosJson);
+    if (!object) return;
+    for (const auto& [name, list] : object->object) {
+      if (!list.isList() || takenByCommand(ed, *s, name)) continue;
+      Calls calls;
+      for (const Value& v : list.list) {
+        const Value* n = v.get(L"name");
+        if (!n || !n->isString()) continue;
+        Invocation inv;
+        inv.name = n->s;
+        if (const Value* a = v.get(L"args"); a && a->isObject()) inv.args = *a;
+        calls.push_back(std::move(inv));
+      }
+      s->named[name] = std::move(calls);
+      defineNamed(ed, s, name);
+    }
+  } catch (const NemError& e) {
+    ed.message(e.message);
+  }
+}
+
+// 1 件を書き足す（calls が無ければ消す）。書く直前にファイルを読み直し、読めないファイルは上書きしない。
+bool persist(const std::wstring& name, const Calls* calls) {
+  if (isSnapshotLaunch()) return false;
+  Value root = Value::obj();
+  if (const auto existing = readStateText(StateFile::MacrosJson)) {
+    Value parsed;
+    try {
+      parsed = Value::parseJson(*existing);
+    } catch (const NemError&) {
+      throw NemError(L"macros.json が読めないので書きません");
+    }
+    if (!parsed.isObject()) throw NemError(L"macros.json が読めないので書きません");
+    root = std::move(parsed);
+  }
+  if (calls) root.set(name, toArray(*calls));
+  else std::erase_if(root.object, [&](const auto& p) { return p.first == name; });
+  writeStateObject(StateFile::MacrosJson, root);
+  return true;
+}
+
+}  // namespace
+
+void registerMacroCommands(Editor& ed) {
+  Editor* e = &ed;
+  auto s = std::make_shared<MacroState>();
+  auto nothing = [](std::function<void(const CallContext&)> f) {
+    return [f](const CallContext& c) {
+      f(c);
+      return Value::null();
+    };
+  };
+
+  // ---------------------------------------------------------------- 記録の口
+  auto previous = ed.commands().invocationObserver;
+  ed.commands().invocationObserver = [e, s, previous](const Invocation& inv) {
+    if (previous) previous(inv);
+    if (!s->recording || s->replaying || e->minibufferActive()) return;
+    const int depth = e->commands().depth();
+    if (depth > 0 && depth != s->mxDepth) return;
+    append(s->current, inv);
+  };
+  if (Command* c = ed.commands().findMutable(L"execute-extended-command")) {
+    if (auto body = c->body) {
+      c->body = [e, s, body](const CallContext& ctx) {
+        struct Restore {
+          int& v;
+          int saved;
+          ~Restore() { v = saved; }
+        } restore{s->mxDepth, s->mxDepth};
+        if (e->commands().depth() == 1) s->mxDepth = 1;
+        return body(ctx);
+      };
+    }
+  }
+  auto suffix = ed.modes().modeLineSuffix;
+  ed.modes().modeLineSuffix = [s, suffix] {
+    std::wstring r = suffix ? suffix() : std::wstring();
+    if (s->recording) r += r.empty() ? L"Def" : L" Def";
+    return r;
+  };
+  // ミニバッファの外の C-g は記録をやめる（最後のマクロは前のまま）
+  if (Command* c = ed.commands().findMutable(L"keyboard-quit")) {
+    if (auto body = c->body) {
+      c->body = [e, s, body](const CallContext& ctx) {
+        const bool abort = s->recording && !e->minibufferActive();
+        Value r = body(ctx);
+        if (abort) {
+          s->recording = false;
+          s->current.clear();
+          e->message(L"Keyboard macro aborted");
+        }
+        return r;
+      };
+    }
+  }
+
+  // ---------------------------------------------------------------- 記録
+  auto start = [e, s](bool appending) {
+    if (s->recording) throw NemError(L"Already defining keyboard macro");
+    s->recording = true;
+    s->current = appending ? s->last : Calls{};
+    e->message(appending ? L"Appending to kbd macro..." : L"Defining kbd macro...");
+  };
+  auto finish = [e, s]() -> Value {
+    if (!s->recording) throw NemError(L"Not defining kbd macro");
+    s->recording = false;
+    s->last = std::move(s->current);
+    s->current.clear();
+    e->message(L"Keyboard macro defined");
+    return Value::integer(static_cast<long long>(s->last.size()));
+  };
+  auto callLast = [e, s](long long count) {
+    if (s->recording) throw NemError(L"Can't execute anonymous macro while defining one");
+    if (s->last.empty()) throw NemError(L"No kbd macro has been defined");
+    replay(*e, *s, s->last, count);
+  };
+
+  Command& sk = ed.implement(L"start-kbd-macro", nothing([start](const CallContext& c) { start(c.boolean(L"append", false)); }));
+  sk.collect = [](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
+    if (prefix) args.set(L"append", Value::boolean(true));
+    proceed(std::move(args));
+  };
+  ed.implement(L"end-kbd-macro", [finish](const CallContext&) { return finish(); });
+
+  // 直後の e でもう一度（対話で呼んだときだけ）
+  class AgainReader final : public KeyReader {
+   public:
+    bool onKey(Editor& ed2, const std::wstring& key) override {
+      if (key != L"e") return false;
+      ed2.popReader(this);
+      ed2.runCommand(L"call-last-kbd-macro");
+      return true;
+    }
+  };
+  ed.implement(L"call-last-kbd-macro", nothing([e, callLast](const CallContext& c) {
+                 callLast(c.integer(L"count", 1));
+                 if (c.calledInteractively) {
+                   e->message(L"(Type e to repeat macro)");
+                   e->pushReader(std::make_shared<AgainReader>());
+                 }
+               }));
+  ed.implement(L"kmacro-start-or-end", nothing([s, start, finish](const CallContext&) {
+                 if (s->recording) finish();
+                 else start(false);
+               }));
+  ed.implement(L"kmacro-end-or-call-macro", nothing([s, finish, callLast](const CallContext& c) {
+                 if (s->recording) finish();
+                 else callLast(c.integer(L"count", 1));
+               }));
+
+  // ---------------------------------------------------------------- 見る
+  ed.implement(L"kbd-macro-contents", [s](const CallContext& c) {
+    if (!c.has(L"name")) return toArray(s->last);
+    auto it = s->named.find(c.string(L"name"));
+    if (it == s->named.end()) throw NemError(L"そのマクロはありません: " + c.string(L"name"));
+    return toArray(it->second);
+  });
+  ed.implement(L"describe-kbd-macro", nothing([e, s](const CallContext&) {
+                 if (s->last.empty()) throw NemError(L"No kbd macro has been defined");
+                 e->showText(L"*Help*", L"最後のキーボードマクロ（" + std::to_wstring(s->last.size()) +
+                                            L" 個のコマンド。AI のツールコールと同じ形・AD-2）\n\n" + lines(s->last) +
+                                            L"\nM-x name-last-kbd-macro で名前を付けるとコマンドになる。\n");
+               }));
+  ed.implement(L"list-kbd-macros", [e, s](const CallContext&) {
+    Value r = Value::obj();
+    std::wstring t = L"名前を付けたキーボードマクロ（" + std::to_wstring(s->named.size()) + L" 件）\n";
+    for (const auto& [name, calls] : s->named) {
+      r.set(name, toArray(calls));
+      t += L"\n" + name + L"\n" + lines(calls);
+    }
+    e->showText(L"*Help*", t);
+    return r;
+  });
+
+  // ---------------------------------------------------------------- 名前
+  auto askName = [e, s](const std::wstring& prompt, bool existing) {
+    return e->askString(L"name", [s, prompt, existing] {
+      MinibufferRequest r;
+      r.prompt = prompt;
+      r.history = L"kbd-macro";
+      if (existing) {
+        std::vector<std::wstring> names;
+        for (const auto& [name, calls] : s->named) names.push_back(name);
+        r.complete = Editor::listCompleter(std::move(names));
+        r.requireMatch = true;
+      }
+      return r;
+    });
+  };
+  Command& nm = ed.implement(L"name-last-kbd-macro", nothing([e, s](const CallContext& c) {
+                              std::wstring name = c.string(L"name");
+                              while (!name.empty() && iswspace(name.back())) name.pop_back();
+                              while (!name.empty() && iswspace(name.front())) name.erase(name.begin());
+                              if (name.empty() || std::any_of(name.begin(), name.end(), [](wchar_t ch) { return iswspace(ch) != 0; }))
+                                throw NemError(L"名前に空白は使えません: " + name);
+                              if (s->last.empty()) throw NemError(L"No kbd macro has been defined");
+                              if (takenByCommand(*e, *s, name)) throw NemError(name + L" は既にあるコマンドです");
+                              s->named[name] = s->last;
+                              defineNamed(*e, s, name);
+                              const bool saved = persist(name, &s->last);
+                              e->message(L"Macro named " + name + (saved ? L"（保存しました）" : L""));
+                            }));
+  nm.collect = askName(L"Name for last kbd macro: ", false);
+  Command& del = ed.implement(L"delete-kbd-macro", nothing([e, s](const CallContext& c) {
+                               const std::wstring name = c.string(L"name");
+                               if (!s->named.erase(name)) throw NemError(L"そのマクロはありません: " + name);
+                               e->commands().remove(name);
+                               persist(name, nullptr);
+                               e->message(L"Deleted macro " + name);
+                             }));
+  del.collect = askName(L"Delete kbd macro: ", true);
+
+  loadNamed(ed, s);
+}
+
+}  // namespace nem::core
