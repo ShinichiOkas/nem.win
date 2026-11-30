@@ -115,8 +115,12 @@ function Add-KeyMetrics($set, $info, $log, $labels) {
             $drawn = $s.painted -and -not $s.occluded
             if ($s.occluded) { $info.occludedSamples++ } elseif ($s.painted) { $info.visibleSamples++ }
             if (-not $s.painted) { $info.unpaintedSamples++ }
-            Add-Metric $set "$step/handle" $s.handleMs
-            if ($s.PSObject.Properties["toDrawMs"]) { Add-Metric $set "$step/toDraw" $s.toDrawMs }
+            # 打鍵の処理の途中に割り込んだ描画は、隠れた状態ではその描画の時間（EndDraw の待ちを含む）を処理の時間から引く
+            $nested = 0.0
+            if ($s.occluded -and $s.PSObject.Properties["nestedDrawMs"]) { $nested = [double]$s.nestedDrawMs }
+            Add-Metric $set "$step/handle" ($s.handleMs - $nested)
+            if ($s.PSObject.Properties["toDrawMs"]) { Add-Metric $set "$step/toDraw" ($s.toDrawMs - $nested) }
+            if ($s.paints -gt 1) { $info.nestedPaintSamples++; Add-Metric $set "$step/paintsPerKey" $s.paints "count" }
             if ($drawn) {
                 Add-Metric $set "$step/total" $s.totalMs
                 Add-Metric $set "$step/paint" $s.paintMs
@@ -236,33 +240,41 @@ function Invoke-KeysScenario($scenario, $isolation, $set, $info, $logPath) {
         $info.window = "$($log.env.cols)x$($log.env.rows) cells, $($log.env.clientWidth)x$($log.env.clientHeight)px, dpi $($log.env.dpi), monitor $($log.env.monitorWidth)x$($log.env.monitorHeight) $($log.env.monitorHz)Hz"
         $info.occludedAtStart = [bool]$log.env.occluded
     }
+    foreach ($c in $log.counts) { if ($c.counts.PSObject.Properties["key.nested"]) { $info.nestedKeys += [int]$c.counts.PSObject.Properties["key.nested"].Value } }
     Add-KeyMetrics $set $info $log $labels
 }
 
-# 起動の場面: 起こす → 最初の描画まで → 終える、を繰り返す。
-#   first = 新しい写しの nem.exe と、空の WebView2 の利用者データ（冷えた状態そのものではない）。again = 同じ写しと利用者データの 2 回目以降。
+# nem.exe と同梱の JS を新しい場所へ写す（新しい exe として起こすため）
+function New-ExeCopy([string]$tempRoot) {
+    $copy = Join-Path $tempRoot ("x" + [System.Guid]::NewGuid().ToString("N").Substring(0, 6))
+    New-Item -ItemType Directory -Force -Path (Join-Path $copy "nem-resources\modes") | Out-Null
+    Copy-Item -LiteralPath $Exe -Destination (Join-Path $copy "nem.exe")
+    Copy-Item -Path (Join-Path $root "external\nem.mac\Resources\modes\*.js") -Destination (Join-Path $copy "nem-resources\modes")
+    return (Join-Path $copy "nem.exe")
+}
+
+# 起動の場面: 起こす → 起動を終えた後の最初の描画まで → 終える、を繰り返す。
+#   Firsts 回の first = 新しい写しの nem.exe と、空の WebView2 の利用者データ（OS を起こした直後の冷えた状態そのものではない）。
+#   続く Runs 回の again = 直前の写しと利用者データでの 2 回目以降。Warmup は again の前の捨てる 1 回。
 function Invoke-LaunchScenario($scenario, $isolation, $set, $info, $logPath) {
     $filesDir = Join-Path $isolation.root "f"
     $file = $null
     if ($scenario.File) { $file = New-PerfFile $filesDir $scenario.File }
     $launchExe = $Exe
-    if ($scenario.FreshCopy) {
-        $copy = Join-Path $isolation.root ("x" + [System.Guid]::NewGuid().ToString("N").Substring(0, 6))
-        New-Item -ItemType Directory -Force -Path (Join-Path $copy "nem-resources\modes") | Out-Null
-        Copy-Item -LiteralPath $Exe -Destination (Join-Path $copy "nem.exe")
-        Copy-Item -Path (Join-Path $root "external\nem.mac\Resources\modes\*.js") -Destination (Join-Path $copy "nem-resources\modes")
-        $launchExe = Join-Path $copy "nem.exe"
-    }
+    $firsts = 0
+    if ($scenario.Firsts) { $firsts = [int]$scenario.Firsts }
+    $variants = @()
+    for ($i = 0; $i -lt $firsts; $i++) { $variants += "first" }
+    if ($scenario.Warmup) { $variants += "warmup" }
+    for ($i = 0; $i -lt $scenario.Runs; $i++) { $variants += "again" }
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
-    for ($run = 0; $run -lt $scenario.Runs; $run++) {
-        if ($run -gt 0 -and $clock.Elapsed.TotalSeconds -gt 140) { break }
-        $variant = "again"
-        if ($run -eq 0 -and $scenario.FreshCopy) {
-            $variant = "first"
+    for ($run = 0; $run -lt $variants.Count; $run++) {
+        $variant = $variants[$run]
+        if ($run -gt 0 -and $clock.Elapsed.TotalSeconds -gt 140 -and $set.values.Contains("again/mark:ready")) { break }
+        if ($variant -eq "first") {
+            $launchExe = New-ExeCopy $isolation.root
             Remove-Item -LiteralPath (Join-Path $isolation.root "l") -Recurse -Force -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force -Path (Join-Path $isolation.root "l") | Out-Null
-        } elseif ($run -eq 0 -and $scenario.Warmup) {
-            $variant = "warmup"
         }
         $session = Start-NemSession $launchExe $file $logPath $scenario.Env $filesDir 150
         try {
@@ -274,7 +286,7 @@ function Invoke-LaunchScenario($scenario, $isolation, $set, $info, $logPath) {
                 $log = Read-NemLog $logPath
             } until ((Get-Mark $log "paint.firstAfterStartup") -or [DateTime]::UtcNow -gt $deadline)
             [System.Threading.Thread]::Sleep(300)
-            if ($scenario.Memory -and $run -eq $scenario.Runs - 1) {
+            if ($scenario.Memory -and $run -eq $variants.Count - 1) {
                 [System.Threading.Thread]::Sleep(2000)
                 $views = @(Get-OwnWebViewProcesses $isolation.root | ForEach-Object { [int]$_.ProcessId })
                 $nem = Get-ProcessMemory @([int]$session.process.Id)
@@ -297,6 +309,12 @@ function Invoke-LaunchScenario($scenario, $isolation, $set, $info, $logPath) {
         foreach ($m in $log.marks) { Add-Metric $set "$variant/mark:$($m.name)" $m.atMs }
         $final = Get-Mark $log "paint.firstAfterStartup"
         if (-not $final) { $info.aborted = "起動の後の最初の描画の印が無い"; break }
+        if ($file) {
+            # ファイルを開き始める直前の印は remote。開く時間・開いてから最初に描き終わるまで
+            $begin = (Get-Mark $log "remote").atMs
+            Add-Metric $set "$variant/open.findFile" ((Get-Mark $log "startupFiles").atMs - $begin)
+            Add-Metric $set "$variant/open.toFirstDrawn" ($final.atMs - $begin)
+        }
         foreach ($p in $final.totals.PSObject.Properties) { Add-Metric $set "$variant/span:$($p.Name)" ([double]$p.Value[0]) }
         foreach ($s in $log.samples) { if ($s.occluded) { $info.occludedSamples++ } else { $info.visibleSamples++ } }
     }
@@ -369,7 +387,7 @@ function Invoke-Batch($scenario, $isolation) {
         try {
             $before = Wait-Quiet $BusyThreshold 45
             $set = New-MetricSet
-            $info = @{ occludedSamples = 0; visibleSamples = 0; unpaintedSamples = 0; mergedSamples = 0; skippedSteps = @(); aborted = $null; contaminated = $false; window = $null; occludedAtStart = $null }
+            $info = @{ occludedSamples = 0; visibleSamples = 0; nestedKeys = 0; nestedPaintSamples = 0; unpaintedSamples = 0; mergedSamples = 0; skippedSteps = @(); aborted = $null; contaminated = $false; window = $null; occludedAtStart = $null }
             $held = [System.Diagnostics.Stopwatch]::StartNew()
             $a = [NemPerfNative]::SystemTimes()
             try {

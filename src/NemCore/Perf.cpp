@@ -53,6 +53,7 @@ struct State {
     long long paintStart = 0;
     long long drawStart = 0;
     long long paints = 0; // いまの記録の中で終わった描画の数
+    long long nestedDraw = 0; // 打鍵の処理の途中で割り込んだ描画の、描き始めから終わりまでの合計
 
     std::string pending; // 書き出していない行
 };
@@ -113,6 +114,7 @@ std::string spansJson(const std::vector<Accumulator>& a) {
 void resetSample() {
     for (Accumulator& a : g->sample) a = Accumulator{};
     g->paints = 0;
+    g->nestedDraw = 0;
 }
 
 // いまの記録を 1 行にして閉じる。keys はこの記録で閉じる打鍵の数。
@@ -126,6 +128,7 @@ void emitSample(long long keys, bool painted, bool occluded, long long end) {
                 ",\"handleMs\":" + number(toMs(g->lastHandled - g->firstReceive)) +
                 ",\"totalMs\":" + number(toMs((painted ? end : g->lastHandled) - g->firstReceive));
     }
+    if (g->nestedDraw > 0) line += ",\"nestedDrawMs\":" + number(toMs(g->nestedDraw));
     if (painted) {
         line += ",\"paintMs\":" + number(toMs(end - g->paintStart));
         // 打鍵の受信から描き始めまで（コマンドの処理と描画の準備）。画面が隠れていても意味がある
@@ -213,6 +216,11 @@ void count(const std::string& name) {
 
 KeyScope::KeyScope(bool isKey) {
     if (!detail::g_enabled || !isKey || !onRecordingThread()) return;
+    // 別の打鍵の処理の途中で配られた打鍵（JS の完了を待つ間に回すメッセージ）は数えず、回数だけ残す
+    if (g->received != g->handled) {
+        ++g->counts["key.nested"];
+        return;
+    }
     active_ = true;
     if (g->received == g->closed) { // 前の記録は閉じ終わっている。打鍵の間の区間を混ぜない
         g->firstReceive = ticksNow();
@@ -242,7 +250,10 @@ void paintEnd(bool occluded) {
     const long long end = ticksNow();
     ++g->paints;
     // 打鍵の処理の途中（JS の完了を待つ間など）の描画は、記録を閉じない
-    if (g->received != g->handled) return;
+    if (g->received != g->handled) {
+        if (g->drawStart >= g->paintStart) g->nestedDraw += end - g->drawStart;
+        return;
+    }
     emitSample(g->handled - g->closed, true, occluded, end);
 }
 

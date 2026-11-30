@@ -130,18 +130,19 @@ function Exit-Isolation($isolation) {
 
 # 自分の一時フォルダの利用者データで動いている WebView2 のプロセス（利用者の nem のものは含まない）
 function Get-OwnWebViewProcesses([string]$root) {
+    # 呼ぶ側は @() で受ける
     $leaf = Split-Path -Leaf $root
-    return ,@(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" |
-        Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf("\$leaf\", [System.StringComparison]::OrdinalIgnoreCase) -ge 0 })
+    return Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" |
+        Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf("\$leaf\", [System.StringComparison]::OrdinalIgnoreCase) -ge 0 }
 }
 
 function Wait-WebViewGone([string]$root, [int]$seconds = 15) {
     $deadline = [DateTime]::UtcNow.AddSeconds($seconds)
     while ([DateTime]::UtcNow -lt $deadline) {
-        if ((Get-OwnWebViewProcesses $root).Count -eq 0) { return }
+        if (@(Get-OwnWebViewProcesses $root).Count -eq 0) { return }
         Start-Sleep -Milliseconds 300
     }
-    foreach ($p in (Get-OwnWebViewProcesses $root)) {
+    foreach ($p in @(Get-OwnWebViewProcesses $root)) {
         Write-PerfLog "WARN: 自分の WebView2 が残ったので終わらせる: pid $($p.ProcessId)"
         Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
     }

@@ -46,6 +46,7 @@ function Format-KeysTable($scenario) {
                 $others.Add("| $key | $($v.n) | $(Format-Number $v.median) | $(Format-Number $v.p95) | $(Format-Number $v.max) | $($v.unit) |")
             }
         }
+        if ($m.Contains("$step/paintsPerKey")) { $others.Add("| $step/paintsPerKey（2 回以上描いた打鍵の描画の回数） | $($m["$step/paintsPerKey"].n) | $(Format-Number $m["$step/paintsPerKey"].median) | $(Format-Number $m["$step/paintsPerKey"].p95) | $(Format-Number $m["$step/paintsPerKey"].max) | count |") }
         if ($m.Contains("$step/timeoutAfter")) { $others.Add("| $step/timeoutAfter | 1 | $(Format-Number (Get-MetricValue $m "$step/timeoutAfter")) | - | - | ms（打ち切り） |") }
     }
     if ($rows.Count -gt 0) {
@@ -148,6 +149,8 @@ function Format-ScenarioStamp($scenario) {
     if ($i.aborted) { $text += "、**中断: $($i.aborted)**" }
     if ($i.skippedSteps -and @($i.skippedSteps).Count -gt 0) { $text += "、時間切れで飛ばした手順: $(@($i.skippedSteps) -join ',')" }
     if ($i.contaminated) { $text += "、**打鍵の数が合わない（外からの入力の混入の疑い）**" }
+    if ($i.nestedPaintSamples) { $text += "、1 打で 2 回以上描いた打鍵 $($i.nestedPaintSamples) 件" }
+    if ($i.nestedKeys) { $text += "、打鍵の処理の途中に配られた打鍵のメッセージ $($i.nestedKeys) 件" }
     return $text
 }
 
