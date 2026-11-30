@@ -71,6 +71,9 @@ if ($NoteFile) {
     $note = [System.IO.File]::ReadAllText($NoteFile, [System.Text.Encoding]::UTF8).Trim()
     $built = (Get-Item -LiteralPath (Join-Path $Dest "nem-next.exe")).LastWriteTime.ToString("HH:mm:ss")
     $commit = (& git -C $repo rev-parse --short HEAD).Trim()
+    # 見出しのコミットが後から引けるように、push してから置く
+    $onRemote = @(& git -C $repo branch -r --contains HEAD) -match "origin/rewrite"
+    if (-not $onRemote) { Write-Host "[deploy] WARN: HEAD $commit は origin/rewrite に無い（push してから置くこと）"; $commit = "$commit（未 push）" }
     $head = "{0} 版（nem-next.exe のビルド {1}・{2}・sha256 {3}）" -f (Get-Date -Format "HH:mm"), $built, $commit, $hashes["nem-next.exe"].Substring(0, 12)
     [System.IO.File]::WriteAllText($changes, ($head + "`n" + $note + "`n`n" + $old), (New-Object System.Text.UTF8Encoding($true)))
 }
