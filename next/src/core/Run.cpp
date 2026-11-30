@@ -625,7 +625,10 @@ Completer Editor::listCompleter(std::vector<std::wstring> all) {
 
 Completer Editor::commandCompleter() {
   return [this](const std::wstring& input) {
-    std::vector<std::wstring> all = commands_.names();
+    // 実装済みのコマンドだけ（未実装は M-x の候補に出さない。commands §8）
+    std::vector<std::wstring> all;
+    for (const std::wstring& n : commands_.names())
+      if (const Command* c = commands_.find(n); c && c->implemented) all.push_back(n);
     return matching(all, input);
   };
 }

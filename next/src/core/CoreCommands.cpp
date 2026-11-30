@@ -248,6 +248,7 @@ void registerCoreCommands(Editor& ed) {
   ed.implement(L"call-command", [e](const CallContext& c) {
     const Value* a = c.arg(L"args");
     if (c.string(L"name") == L"call-command") throw NemError(L"call-command は入れ子にできません");
+    if (!e->commands().find(c.string(L"name"))) throw NemError(c.string(L"name") + L" は定義されていません（M-x apropos-command で探す）");
     return e->call(c.string(L"name"), a && a->isObject() ? *a : Value::obj());
   });
   ed.implement(L"completing-read-candidates", [e](const CallContext& c) {

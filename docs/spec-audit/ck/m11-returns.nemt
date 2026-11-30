@@ -1,0 +1,55 @@
+# commands §11 主なコマンドの戻り値・§10
+call insert {"text":"hello world"} => 11
+call point => 11
+call buffer-name => "*scratch*"
+call buffer-info => {"name":"*scratch*","file":null,"modified":true,"size":11,"point":11,"mark":null,"line":1,"column":11,"lines":1}
+call buffer-list => [{"name":"*scratch*","file":null,"modified":true,"size":11}]
+call set-mark {"position":0}
+call region => {"start":0,"end":11,"text":"hello world","active":true}
+call split-window-below
+call window-list => [{"index":0,"buffer":"*scratch*","point":11,"selected":true},{"index":1,"buffer":"*scratch*","point":11,"selected":false}]
+call delete-other-windows
+call frame-list => [{"id":1,"buffer":"*scratch*","windows":1,"selected":true}]
+call buffer-string => "hello world"
+call buffer-substring {"start":0,"end":5} => "hello"
+js (nem.message('m'),nem.call('current-message')) => m
+call goto-char {"position":99} => 11
+call goto-line {"line":1} => 0
+call search-forward {"string":"o"} => 5
+call search-backward {"string":"h"} => 0
+call re-search-forward {"regexp":"w.r"} => 9
+call re-search-backward {"regexp":"^h"} => 0
+fail search-forward {"string":"zzz"} => Search failed: "zzz"
+call delete-region {"start":5,"end":11} => " world"
+call forward-char {"count":2} => null
+call switch-to-buffer {"name":"n2"} => "n2"
+call cd {"directory":"{tmp}"} => "{tmp}"
+call find-file {"path":"f1.txt"} => "f1.txt"
+msg (New file)
+call end-of-buffer
+call kill-buffer {} => null
+# call-command
+call switch-to-buffer {"name":"*scratch*"}
+call call-command {"name":"goto-char","args":{"position":2}} => 2
+call call-command {"name":"point"} => 2
+fail call-command {"name":"call-command","args":{"name":"point"}} => call-command は入れ子にできません
+fail call-command {"name":"nothing-x"} => nothing-x は定義されていません（M-x apropos-command で探す）
+fail call-command {"name":"transpose-chars"} => 未実装: transpose-chars
+# where-is
+call where-is {"name":"forward-char"} => "<right>"
+call where-is {"name":"undo"} => "C-/"
+call where-is {"name":"set-mark-command"} => "C-@"
+call where-is {"name":"buffer-name"} => null
+call where-is {"name":"find-file"} => "C-x C-f"
+call where-is {"name":"exit-minibuffer"} => null
+keys <f1> w
+type forward-char
+keys RET
+msg forward-char is on <right>
+keys <f1> w
+type buffer-name
+keys RET
+msg buffer-name is not on any key
+js (nem.bindKey('C-s','keyboard-quit'),String(nem.call('where-is',{name:'isearch-forward'}))) => null
+js (nem.bindKey('C-s','isearch-forward'),String(nem.call('where-is',{name:'isearch-forward'}))) => C-s
+js (nem.bindKey('C-x','keyboard-quit'),String(nem.call('where-is',{name:'find-file'}))) => null
