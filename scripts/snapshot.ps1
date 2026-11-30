@@ -7,6 +7,7 @@
 #   'text:abc' の要素は文字としてそのまま打つ（空白も文字になる）。'sleep:2000' はその間（ミリ秒）待つ（子の出力を待つとき）。
 #   窓の操作の要素（どれも nem の窓へメッセージを送るだけで、利用者のマウスや前面の窓には触れない）:
 #     'close'（閉じるボタン＝WM_CLOSE）・'sysclose'（Alt+F4・タスクバーの「閉じる」＝WM_SYSCOMMAND SC_CLOSE）
+#     'preview-png'（プレビューの窓の表示を <Out>.preview.png に撮る）・
 #     'close-preview'（プレビューの窓の閉じるボタン）・'windows'（この nem の主窓とプレビューの窓の数と、生きているかを出す）
 #     'minimize'（主窓を最小化する）・'state'（主窓が最小化されているかを出す）
 #     'queryendsession'・'queryendsession:logoff'・'queryendsession:closeapp'（WM_QUERYENDSESSION を送り、返り値と OS に登録した理由を出す）
@@ -169,6 +170,19 @@ function Invoke-WindowToken([string]$token) {
             if ($pv.Count -eq 0) { Write-Host "[snapshot] close-preview: no preview window" }
             else { [NemSnap.Native]::PostMessage($pv[0], [uint32]0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
         }
+        'preview-png' {
+            # プレビューの窓の表示を <Out>.preview.png に撮る（nem が WebView2 の CapturePreview で書く）
+            $target = "$($script:offscreen).preview.png"
+            Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
+            $started = Send-Message ([NemSnap.Native]::RegisterWindowMessageW("nem.preview")) 0 0
+            if ($started -eq 0) { Write-Host "[snapshot] preview-png: no preview window"; return $true }
+            for ($i = 0; $i -lt 100 -and -not (Test-Path -LiteralPath $target); $i++) { Start-Sleep -Milliseconds 100 }
+            if (Test-Path -LiteralPath $target) {
+                Move-Item -LiteralPath $target -Destination "$($script:out).preview.png" -Force
+                Write-Host "[snapshot] preview-png: $($script:out).preview.png"
+            } else { Write-Host "[snapshot] preview-png: FAIL (not written)" }
+            return $true
+        }
         'windows' {
             $script:process.Refresh()
             Write-Host "[snapshot] windows: running=$(-not $script:process.HasExited) previews=$((Get-PreviewWindows).Count)"
@@ -257,6 +271,8 @@ if ([string]::IsNullOrEmpty($env:NEM_HOME)) {
 $env:NEM_NO_SHELL_REGISTER = "1"
 $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
 $offscreen = "$Out.offscreen.png"
+$script:offscreen = $offscreen
+$script:out = $Out
 $previousSnapshotPng = $env:NEM_SNAPSHOT_PNG
 $env:NEM_SNAPSHOT_PNG = $offscreen
 Remove-Item -LiteralPath $offscreen -Force -ErrorAction SilentlyContinue

@@ -39,6 +39,7 @@
 #include <wrl.h>
 #include <wrl/client.h>
 #include <wrl/event.h>
+#include <shlwapi.h>  // SHCreateStreamOnFileEx（撮影のプレビューの PNG）
 
 #include <algorithm>
 #include <cstdint>
@@ -143,6 +144,7 @@ struct App {
     std::wstring snapshotPng;
     UINT snapshotMessage = 0;
     UINT snapshotCellMessage = 0; // "nem.cell"（格子の大きさ。同じく撮影のときだけ）
+    UINT snapshotPreviewMessage = 0; // "nem.preview"（プレビューの窓を <NEM_SNAPSHOT_PNG>.preview.png に撮る。撮影のときだけ）
     UINT perfMessage = 0;         // "nem.perf"（scripts/perf.ps1。NEM_PERF_LOG があるときだけ）
     bool startupDone = false;     // 起動の要求を終えた（計測: この後の最初の描画に印を付ける）
 };
@@ -733,7 +735,9 @@ PreviewWindow* CreatePreviewWindow(App& app, nem::Buffer& b, HINSTANCE hInstance
     }
     const RECT r = PreviewInitialRect(app.hwnd);
     const std::wstring title = L"Preview: " + b.name();
-    HWND hwnd = CreateWindowExW(0, kPreviewClassName, title.c_str(), WS_OVERLAPPEDWINDOW,
+    // 撮影の起動はプレビューの窓も前面・キー入力を取らず、ほかの窓の下に出す（主窓と同じ。利用者の窓の上に出ない）
+    const bool snapshot = !app.snapshotPng.empty();
+    HWND hwnd = CreateWindowExW(snapshot ? WS_EX_NOACTIVATE : 0, kPreviewClassName, title.c_str(), WS_OVERLAPPEDWINDOW,
                                 r.left, r.top, r.right - r.left, r.bottom - r.top, nullptr, nullptr, hInstance, nullptr);
     if (!hwnd) return nullptr;
     auto pw = std::make_unique<PreviewWindow>();
@@ -793,7 +797,8 @@ PreviewWindow* CreatePreviewWindow(App& app, nem::Buffer& b, HINSTANCE hInstance
                 return S_OK;
             }).Get());
     if (FAILED(hr)) { DestroyWindow(hwnd); return nullptr; } // WM_DESTROY が map から消す
-    ShowWindow(hwnd, SW_SHOWNOACTIVATE); // 焦点は主窓に残す（打ち続けられる）
+    if (snapshot) SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    else ShowWindow(hwnd, SW_SHOWNOACTIVATE); // 焦点は主窓に残す（打ち続けられる）
     return raw;
 }
 
@@ -808,7 +813,8 @@ void ShowPreview(App& app, nem::Buffer& b, const std::wstring& html) {
     } else {
         // 既にあれば前に出して作り直すだけ（features.md §18）。題はバッファ名の変更（rename）に追従させる。
         SetWindowTextW(pw->hwnd, (L"Preview: " + b.name()).c_str());
-        SetWindowPos(pw->hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        SetWindowPos(pw->hwnd, app.snapshotPng.empty() ? HWND_TOP : HWND_BOTTOM, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
     pw->bufferName = b.name();
     pw->lastText = b.text();
@@ -836,6 +842,25 @@ void OnPreviewTimer(App& app) {
     for (HWND h : gone) DestroyWindow(h); // 反復の外で（WM_DESTROY が map から消す）
 }
 
+// 撮影の起動だけ: 最初のプレビューの窓の表示を path に PNG で書く（非同期。書き終えてから名前を付け替える）。
+bool CapturePreviewPng(App& app, const std::wstring& path) {
+    for (auto& [b, pw] : app.previews) {
+        if (!pw || !pw->webView) continue;
+        const std::wstring partial = path + L".partial";
+        ComPtr<IStream> stream;
+        if (FAILED(SHCreateStreamOnFileEx(partial.c_str(), STGM_CREATE | STGM_WRITE, FILE_ATTRIBUTE_NORMAL, TRUE, nullptr, &stream))) return false;
+        return SUCCEEDED(pw->webView->CapturePreview(
+            COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG, stream.Get(),
+            Microsoft::WRL::Callback<ICoreWebView2CapturePreviewCompletedHandler>(
+                [stream, partial, path](HRESULT hr) mutable -> HRESULT {
+                    stream.Reset();
+                    if (SUCCEEDED(hr)) MoveFileExW(partial.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+                    return S_OK;
+                }).Get()));
+    }
+    return false;
+}
+
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     App* app = g_app;
     // 速度の計測（NEM_PERF_LOG があるときだけ働く）: 打鍵のメッセージの受信から処理の終わりまで
@@ -848,6 +873,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         const auto [cellWidth, cellHeight] = app->renderer.cellPixels();
         return (static_cast<LRESULT>(cellWidth * 1000.0) << 32) | static_cast<LRESULT>(cellHeight * 1000.0);
     }
+    if (app && app->snapshotPreviewMessage != 0 && msg == app->snapshotPreviewMessage)
+        return CapturePreviewPng(*app, app->snapshotPng + L".preview.png") ? 1 : 0;
     if (app && app->snapshotMessage != 0 && msg == app->snapshotMessage) {
         SyncWindowGeometry(*app, hwnd);
         const nem::win::FrameModel model = BuildFrameModel(*app, app->renderer.gridSize(hwnd).cols);
@@ -1128,6 +1155,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
             app.snapshotPng.assign(buf, n);
             app.snapshotMessage = RegisterWindowMessageW(L"nem.snapshot");
             app.snapshotCellMessage = RegisterWindowMessageW(L"nem.cell");
+            app.snapshotPreviewMessage = RegisterWindowMessageW(L"nem.preview");
         }
     }
     // 統合点 3・9: 窓の DPI を Renderer に伝え、タイトルバーを明暗に合わせ、テーマの変化（WM_NEM_THEME_CHANGED）を見る。
