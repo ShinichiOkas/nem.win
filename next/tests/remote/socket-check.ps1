@@ -1,7 +1,8 @@
 ﻿# 外の口と nem-mcp の、本物の口でしか確かめられない必須（remote-mcp.md §2・§3）を、窓なしの nem-next --drive で確かめる。
 # 口は自分の一時フォルダの下（利用者の ~/.nem\nem.sock にはつながない）。外のコマンドは 1 つも走らせない。
-#   pwsh -File next\tests\remote\socket-check.ps1 [-Exe next\build\nem-next.exe]
-param([string]$Exe = "")
+#   pwsh -File next\tests\remote\socket-check.ps1 [-Exe next\build\nem-next.exe] [-Slow]
+#   -Slow は nem-mcp の受信の待ち（60 秒）を、答えない偽の口で確かめる（1 分余り掛かる）
+param([string]$Exe = "", [switch]$Slow)
 $ErrorActionPreference = "Stop"
 $next = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if (-not $Exe) { $Exe = Join-Path $next "build\nem-next.exe" }
@@ -24,6 +25,7 @@ nem.call("set-option", {name: "remote-allow-write", value: true});
 nem.defineCommand("chk.dup", function () { return "dot"; }, {returns: "name"});
 nem.defineCommand("chk/dup", function () { return "slash"; }, {returns: "name"});
 '@, $utf8)
+[System.IO.File]::WriteAllText((Join-Path $home_ "macros.json"), '{"chk.dup":[{"name":"forward-char","args":{}}]}', $utf8)
 $drive = Join-Path $tmp "drive.txt"
 [System.IO.File]::WriteAllText($drive, "sleep 25000`n", $utf8)
 $envs = @{ "NEM_HOME" = $home_; "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "l"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"
@@ -58,7 +60,7 @@ function Ask([string]$line) {
     $s = New-Conn
     try { Send-Line $s $line; return Receive-Line $s } finally { $s.Dispose() }
 }
-function Run-Mcp([string[]]$lines) {
+function Run-Mcp([string[]]$lines, [int]$waitMs = 20000) {
     $info = New-Object System.Diagnostics.ProcessStartInfo($mcp)
     $info.UseShellExecute = $false
     $info.RedirectStandardInput = $true
@@ -69,7 +71,7 @@ function Run-Mcp([string[]]$lines) {
     $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
     $p.StandardInput.Close()
     $reading = $p.StandardOutput.ReadToEndAsync()
-    if (-not $p.WaitForExit(20000)) { $p.Kill(); throw "nem-mcp が終わりません" }
+    if (-not $p.WaitForExit($waitMs)) { $p.Kill(); throw "nem-mcp が終わりません" }
     return @($reading.Result -split "`n" | Where-Object { $_ })
 }
 try {
@@ -81,6 +83,34 @@ try {
     }
     Check "口が開く（NEM_SOCKET・AF_UNIX）" $up
     if (-not $up) { throw "口が開きません" }
+
+    $r = Ask '{"id":0,"command":"current-message"}'
+    Check "W-21 JS の定義が macros.json のマクロを置き換えたら起動の知らせに出る" ($r -like '*マクロ chk.dup を JS のコマンドが置き換えました*') $r
+
+    $others = @(((Get-Acl -LiteralPath $sockPath).Access | ForEach-Object { $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value }) |
+        Where-Object { $_ -ne "S-1-5-18" -and $_ -ne [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value })
+    Check "§2.1 口のファイルの ACL は本人と SYSTEM だけ" ($others.Count -eq 0) ($others -join " ")
+
+    # 2 つ目の起動は生きている口を奪わない。長すぎる道はその文言を出して起動を続ける
+    function Run-Second([string]$socket, [string]$tag) {
+        $steps = Join-Path $tmp "$tag.txt"
+        $result = Join-Path $tmp "$tag.out"
+        [System.IO.File]::WriteAllText($steps, "sleep 2500`ndump $tag`n", $utf8)
+        [Environment]::SetEnvironmentVariable("NEM_SOCKET", $socket)
+        try {
+            $p = Start-Process -FilePath $Exe -ArgumentList "--drive", ('"' + $steps + '"'), ('"' + $result + '"') -WorkingDirectory $tmp -PassThru
+            $null = $p.Handle
+            if (-not $p.WaitForExit(15000)) { $p.Kill() }
+        } finally { [Environment]::SetEnvironmentVariable("NEM_SOCKET", $sockPath) }
+        if (Test-Path -LiteralPath $result) { return [System.IO.File]::ReadAllText($result) }
+        return ""
+    }
+    $second = Run-Second $sockPath "second"
+    Check "§2.1 生きている口は奪わず理由を出す" ($second.Contains("外からの口を開けません: ほかの nem が")) $second
+    Check "§2.1 先の nem は受け続ける" ((Ask '{"id":9,"command":"point"}') -like '*"ok":true*')
+    $long = Join-Path $tmp ("x" * 120)
+    $third = Run-Second $long "long"
+    Check "§2.1 長すぎる道の文言" ($third.Contains("ソケットのパスが長すぎます")) $third
 
     $r = Ask '{"id":1,"command":"set-option","args":{"name":"remote-enabled","value":false}}'
     $r2 = Ask '{"id":2,"command":"point"}'
@@ -152,6 +182,40 @@ try {
     $text = if (Test-Path -LiteralPath $reg) { [System.IO.File]::ReadAllText($reg) } else { "" }
     Check "conformance §1 登録簿の出力は利用者の init.js・macros.json を読まない" ($text.Contains('"buffer-lines"') -and -not $text.Contains("chk.dup") -and -not $text.Contains("chk-macro"))
     Check "conformance §1 登録簿の出力は口を開かない" (-not (Test-Path -LiteralPath $sockPath))
+
+    # nem-agent は NEM_SOCKET があっても口を開かない（開けば、道の親のディレクトリが出来る）。
+    # 知らない提供元で始める前に止まるので、LLM も資格情報も使わない
+    $agentDir = Join-Path $tmp "ag"
+    [Environment]::SetEnvironmentVariable("NEM_SOCKET", (Join-Path $agentDir "a.sock"))
+    try {
+        $info = New-Object System.Diagnostics.ProcessStartInfo((Join-Path (Split-Path $Exe -Parent) "nem-agent.exe"))
+        $info.UseShellExecute = $false
+        $info.RedirectStandardOutput = $true
+        $info.StandardOutputEncoding = $utf8
+        foreach ($a in $tmp, "x", "nosuch") { $info.ArgumentList.Add($a) }
+        $p = [System.Diagnostics.Process]::Start($info)
+        $reading = $p.StandardOutput.ReadToEndAsync()
+        if (-not $p.WaitForExit(30000)) { $p.Kill() }
+        Check "ai.md §7 nem-agent は口を開かない" (($reading.Result -like '*提供元が読めません: nosuch*') -and -not (Test-Path -LiteralPath $agentDir)) $reading.Result
+    } finally { [Environment]::SetEnvironmentVariable("NEM_SOCKET", $sockPath) }
+
+    if ($Slow) {
+        # 受け付けて何も返さない偽の口。nem-mcp は 60 秒待って「nem から応答がありません」
+        $mute = Join-Path $tmp "mute.sock"
+        $server = New-Object System.Net.Sockets.Socket([System.Net.Sockets.AddressFamily]::Unix, [System.Net.Sockets.SocketType]::Stream, [System.Net.Sockets.ProtocolType]::Unspecified)
+        try {
+            $server.Bind((New-Object System.Net.Sockets.UnixDomainSocketEndPoint($mute)))
+            $server.Listen(4)
+            [Environment]::SetEnvironmentVariable("NEM_SOCKET", $mute)
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            $out = Run-Mcp @('{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"point"}}') 90000
+            $t = $sw.Elapsed.TotalSeconds
+            Check "§3.5 受信の待ちは 60 秒で「nem から応答がありません」" (($out -join "") -like '*nem から応答がありません*' -and $t -ge 58 -and $t -lt 75) ("{0:N1} 秒 {1}" -f $t, ($out -join " | "))
+        } finally {
+            $server.Dispose()
+            [Environment]::SetEnvironmentVariable("NEM_SOCKET", $sockPath)
+        }
+    }
 } finally {
     if ($app -and -not $app.HasExited) { if (-not $app.WaitForExit(40000)) { $app.Kill(); $app.WaitForExit(5000) | Out-Null } }
     Exit-NemLock $lock

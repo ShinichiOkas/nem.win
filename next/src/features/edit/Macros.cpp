@@ -345,6 +345,13 @@ void registerMacroCommands(Editor& ed) {
   del.collect = askName(L"Delete kbd macro: ", true);
 
   ed.onStartupLoad.push_back([e, s](std::vector<std::wstring>& problems) { loadNamed(*e, s, problems); });
+  // JS の定義は後勝ち。macros.json のマクロを置き換えたことは黙らない（W-21）
+  ed.onStartupAfterJs.push_back([e, s](std::vector<std::wstring>& notes) {
+    for (const auto& entry : s->named) {
+      const Command* c = e->commands().find(entry.first);
+      if (c && c->doc.rfind(L"キーボードマクロ（", 0) != 0) notes.push_back(L"マクロ " + entry.first + L" を JS のコマンドが置き換えました");
+    }
+  });
 }
 
 }  // namespace nem::core

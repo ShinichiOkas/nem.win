@@ -55,6 +55,7 @@ void Editor::startup() {
       others.push_back(m);
     }
   }
+  for (const auto& after : onStartupAfterJs) after(others);
   startupTrace("core.js");
   std::vector<std::wstring> parts;
   auto join = [](const std::vector<std::wstring>& list, const wchar_t* sep) {

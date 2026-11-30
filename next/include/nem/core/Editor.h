@@ -352,6 +352,8 @@ class Editor {
   std::function<void()> onHistoryAdded;
   // 起動の順の 2（custom.json より前）で読むもの。読めなかったものは problems に足す
   std::vector<std::function<void(std::vector<std::wstring>& problems)>> onStartupLoad;
+  // 同梱の JS と init.js を読んだ後。起動の知らせに足す文を notes に積む（W-21）
+  std::vector<std::function<void(std::vector<std::wstring>& notes)>> onStartupAfterJs;
   Completer commandCompleter();
   Completer bufferCompleter();
   Completer fileCompleter(bool directoriesOnly = false);
