@@ -89,7 +89,7 @@
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
 | T026 | C-s（isearch-forward） | 済 | キー列台本: C-s t w o で point 7。役F: 窓で確認（撮影: C-s two で一致が黄で強調され「I-search: two」、もう一度 C-s で次の一致。無い語を足すと「Failing I-search: twoq」。C-g で「Quit」が出て、打った文字が始めた位置に入る〈保存したバイト列〉） |
-| T027 | C-r（isearch-backward） | 済 | キー列台本: 末尾から C-r o n e で point 0 |
+| T027 | C-r（isearch-backward） | 済 | キー列台本: 末尾から C-r o n e で point 0。役F: 窓で確認（撮影: M-> C-r two で後ろの一致を強調して「I-search backward: two」、もう一度 C-r で前の一致。C-g で「Quit」が出て、打った文字が末尾に入る〈保存したバイト列〉） |
 | T028 | RET（isearch の確定） | 済 | キー列台本: RET で検索を抜け、point 7 のまま |
 | T029 | M-C-s（正規表現の isearch。ICU の書き方） | 済 | キー列台本: C-M-s [0-9]+ で point 6 |
 | T030 | M-C-r（正規表現の逆向き isearch） | 済 | キー列台本: C-M-r o[0-9] で point 2 |
