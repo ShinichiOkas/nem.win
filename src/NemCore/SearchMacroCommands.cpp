@@ -94,6 +94,8 @@ SearchMacroExtras::SearchMacroExtras(Editor& ed)
         if (prev) prev(toCoreInvocation(m));
     };
     ed_.registry.invocationObserver = [this](const Invocation& inv) { macros.record(toMacroInvocation(inv)); };
+    // 記録中はモードラインに Def を足す
+    ed_.modes.modeLineSuffix = [this] { return macros.defining() ? std::wstring(L"Def") : std::wstring(); };
     // 他の機能（shell-command・grep など）が入力を履歴に足す口
     ed_.host.addHistory = [this](const std::wstring& name, const std::wstring& value) { history.add(name, value); };
     registerCommands();
@@ -239,7 +241,8 @@ void SearchMacroExtras::flash(const std::wstring& t) {
 
 // ---- ホスト: マクロ ----
 void SearchMacroExtras::call(const macro::Invocation& inv) {
-    ed_.registry.call(inv.name, toCoreInvocation(inv).args);
+    // 再生は対話で打ったのと同じに扱う（nem.mac Macros.swift executeMacro → callReplaying）
+    ed_.registry.callReplaying(inv.name, toCoreInvocation(inv).args);
 }
 
 bool SearchMacroExtras::hasImplementedCommand(const std::wstring& name) {
@@ -248,10 +251,11 @@ bool SearchMacroExtras::hasImplementedCommand(const std::wstring& name) {
 }
 
 void SearchMacroExtras::defineMacroCommand(const std::wstring& name, const macro::Macro& m) {
-    (void)m; // 本体は名前で macros の最新を引く（置き換えに追従する）
+    // 本体は名前で macros の最新を引く（置き換えに追従する）。説明は中身の並び（nem.mac Persist.swift defineNamedMacro）
     Command c;
     c.name = name;
-    c.doc = L"名前を付けたキーボードマクロ（M-x name-last-kbd-macro）";
+    c.doc = L"キーボードマクロ（" + std::to_wstring(m.size()) + L" 個のコマンド）: ";
+    for (size_t i = 0; i < m.size(); ++i) { if (i) c.doc += L" → "; c.doc += m[i].name; }
     c.params = {Param::count()};
     c.returnType = L"null";
     c.recordable = true;

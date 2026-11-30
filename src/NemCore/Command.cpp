@@ -124,7 +124,7 @@ Invocation CommandRegistry::recordedInvocation(const Command& c, const Value& ch
     return inv;
 }
 
-Value CommandRegistry::execute(const Command& c, Value checkedArgs, bool interactive) {
+Value CommandRegistry::execute(const Command& c, Value checkedArgs, bool interactive, bool replaying) {
     // 1. 未実装
     if (!c.implemented) throw NemError(L"未実装: " + c.name);
     // 2. 読み取り専用（書き換えるコマンドだけ）
@@ -145,7 +145,7 @@ Value CommandRegistry::execute(const Command& c, Value checkedArgs, bool interac
         if (c.body) {
             CallContext ctx;
             ctx.args = std::move(checkedArgs);
-            ctx.calledInteractively = interactive;
+            ctx.calledInteractively = interactive || replaying;
             result = c.body(ctx);
         } else if (c.run) {
             result = Value::string(c.run());
@@ -175,6 +175,15 @@ Value CommandRegistry::call(const std::wstring& name, const Value& args) {
     Command copy = *c; // 本体の中で同じ名前を定義し直しても壊れないように写す
     Value checked = checkArguments(copy, args);
     return execute(copy, std::move(checked), false);
+}
+
+Value CommandRegistry::callReplaying(const std::wstring& name, const Value& args) {
+    const Command* c = find(name);
+    if (!c) throw NemError(name + L" は定義されていません");
+    if (!c->implemented) throw NemError(L"未実装: " + name);
+    Command copy = *c;
+    Value checked = checkArguments(copy, args);
+    return execute(copy, std::move(checked), false, true);
 }
 
 std::optional<std::wstring> CommandRegistry::call(const std::wstring& name) const {

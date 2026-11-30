@@ -1,10 +1,11 @@
 // NemCore: customize（*Customize* バッファ）。features.md §17・options-modes.md §1.6/§1.7。Win32 の窓・描画に依存しない。
 // 設定項目と顔を並べて変え、custom.json へ保存する。状態は [既定]／[変更（未保存）]／[保存済み]。
 // 設定項目の宣言と全体の値は Editor の OptionRegistry（Options.h）を正として読む・書く。保存・読み込みも OptionRegistry の口を呼ぶ。
-// 顔は中核の Faces とまだ接続していないので、組み込みの顔の表はここに登録して使う（別の役）。
+// 顔は Editor の Faces（Faces.h。組み込みの顔と JS の setFace が入る登録簿）を正として読む・書く。
 #pragma once
 
 #include "NemCore/Command.h"
+#include "NemCore/Faces.h"
 #include "NemCore/Options.h"
 #include "NemCore/ShellCommand.h"
 #include "NemCore/Value.h"
@@ -54,15 +55,13 @@ struct CustomizeItem {
 
 class CustomizeEngine {
 public:
-    // options は Editor の OptionRegistry（宣言と全体の値の正）。CustomizeEngine より長生きであること。
-    CustomizeEngine(EditorHost& host, OptionRegistry& options);
+    // options は Editor の OptionRegistry（宣言と全体の値の正）、faces は Editor の顔の登録簿。どちらも CustomizeEngine より長生きであること。
+    CustomizeEngine(EditorHost& host, OptionRegistry& options, Faces& faces);
 
     // ---- 項目・顔の表 ----
     // 設定項目の宣言は OptionRegistry のもの（define は OptionRegistry へ）。
     const OptionRegistry& options() const { return opts_; }
     const OptionDecl* findOption(const std::wstring& name) const { return opts_.find(name); }
-    // 顔は中核の Faces が揃うまでの口（組み込みの顔をここに登録する）。
-    void declareFace(const std::wstring& name, const FaceSpec& builtin);
 
     // 全体の値（無ければ既定値）。読む・書く・消すは OptionRegistry へ取り次ぐ（バッファごとの値は扱わない）。
     Value optionValue(const std::wstring& name) const;
@@ -75,6 +74,8 @@ public:
     // ---- custom.json ----
     // OptionRegistry::customFilePath。無ければ <状態の置き場>\custom.json。
     std::wstring customJsonPath() const;
+    // 撮影・検証の起動（NEM_SNAPSHOT）: custom.json を読まない・書かない（files-state.md §1.1）。
+    void disablePersistence() { persist_ = false; }
     // OptionRegistry::saveOptions を呼ぶ（既定と違う全体の値＋未登録の値＋組み込みと違う顔）。戻り値は書いたパス。
     std::wstring saveOptions();
     // 読む（無ければ何もしない）。項目は OptionRegistry::loadCustomJsonText（型が合わない値は飛ばす）、@faces はここで読む。
@@ -108,17 +109,18 @@ public:
     void refreshAll();
 
 private:
-    struct View { std::wstring bufferName; std::wstring group; std::wstring option; std::vector<CustomizeItem> items; long long pointLine = 4; };
+    struct View { std::wstring bufferName; std::wstring group; std::wstring option; std::vector<CustomizeItem> items; };
     View* currentView();
     const CustomizeItem* itemAtPoint(View& v) const;
-    void show(View& v);
+    void show(View& v, std::optional<long long> keepLine); // 本文を作り直し、keepLine（無ければ最初の項目）の行の頭 + 2 にポイントを置く
+    Value moveToItem(long long direction);
     std::wstring stateDir() const;
 
     EditorHost& host_;
     OptionRegistry& opts_;                    // 宣言と全体の値の正（Editor の options）
+    Faces& faceTable_;                        // 顔の正（Editor の faces）
+    bool persist_ = true;
     std::map<std::wstring, Value> saved_;     // 保存した値（既定と違うものだけ。[保存済み] の判定）
-    std::map<std::wstring, FaceSpec> builtinFaces_;
-    std::map<std::wstring, FaceSpec> faces_;  // いまの顔（組み込みと違うものだけ）
     std::map<std::wstring, FaceSpec> savedFaces_;
     std::map<std::wstring, View> views_;      // バッファ名 → 画面
 };

@@ -124,17 +124,25 @@ Keymap::Lookup resolveKey(const KeymapStack& stack, const std::vector<std::wstri
 }
 
 std::vector<std::wstring> whereIsAll(const KeymapStack& stack, const std::wstring& command) {
-    std::set<std::wstring> result;
+    // 並びはキーマップの引き順、キーマップの中は列の文字の順（commands.md §11.5。先頭が where-is の答え）
+    std::vector<std::wstring> result;
+    std::set<std::wstring> seen;
     forEachKeymap(stack, [&](const Keymap& m) {
         for (const auto& [seq, cmd] : m.bindings()) {
-            if (cmd != command) continue;
-            // 引き順で引き直し、実際にそのコマンドになるものだけ
-            auto r = resolveKey(stack, key::splitSequence(seq));
-            if (r.kind == Keymap::Kind::Command && r.command == command) result.insert(seq);
+            if (cmd != command || seen.count(seq)) continue;
+            // 引き順で引き直し、実際にそのコマンドになるものだけ。打鍵は 1 打ずつ引くので、途中の各段が前置きのままかも確かめる
+            const std::vector<std::wstring> keys = key::splitSequence(seq);
+            bool reachable = true;
+            for (size_t i = 1; i < keys.size() && reachable; ++i) {
+                reachable = resolveKey(stack, std::vector<std::wstring>(keys.begin(), keys.begin() + i)).kind == Keymap::Kind::Prefix;
+            }
+            if (!reachable) continue;
+            auto r = resolveKey(stack, keys);
+            if (r.kind == Keymap::Kind::Command && r.command == command) { result.push_back(seq); seen.insert(seq); }
         }
         return false;
     });
-    return std::vector<std::wstring>(result.begin(), result.end());
+    return result;
 }
 
 std::optional<std::wstring> whereIs(const KeymapStack& stack, const std::wstring& command) {
@@ -313,8 +321,12 @@ std::wstring KeymapService::describeKeyBriefly(const std::wstring& sequence) con
     KeyDispatcher d;
     KeyDispatcher::Outcome o;
     const auto st = stack();
-    for (const auto& k : key::splitSequence(sequence)) o = d.feed(k, st);
     using K = KeyDispatcher::Kind;
+    // 打鍵を読むのと同じに、前置きでなくなった所で止める（nem.mac feedKeyDescriber）
+    for (const auto& k : key::splitSequence(sequence)) {
+        o = d.feed(k, st);
+        if (o.kind != K::Prefix) break;
+    }
     switch (o.kind) {
     case K::Command:
     case K::KeyboardQuit:

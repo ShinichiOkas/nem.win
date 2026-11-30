@@ -104,6 +104,8 @@ public:
     std::wstring modeLineName(BufferId buffer) const;   // lighter（メジャー＋マイナー、空白区切り）
     Value modeInfo(BufferId buffer) const;              // {major, lighter, minor}
     std::wstring describeMode(BufferId buffer) const;   // *Help* の本文
+    // モードラインの末尾に足す語（マクロの記録中の "Def"。nem.mac Modes.swift modeLineName）。空なら何も足さない。
+    std::function<std::wstring()> modeLineSuffix;
 
     // ---- 引き順（keys.md §4.2）に使うキーマップの重なり ----
     KeymapStack keymapStack(BufferId buffer, bool minibufferSelected) const;

@@ -3,6 +3,9 @@
 //   エンジン自身の registerCommands（引数なしの旧い define）の後に呼び、同じ名前を上書きする。list-commands は registry.json に無いので触らない。
 //   Win32 の窓・描画に依存しない。
 #include "NemCore/Editor.h"
+#include "NemCore/KeyName.h"
+#include "NemCore/SurvivalCard.h"
+#include "NemCore/TerminalSession.h"
 
 #include <algorithm>
 
@@ -129,8 +132,19 @@ void registerFeatureCommands(Editor& ed) {
     CommandRegistry& reg = ed.registry;
     Editor* E = &ed;
 
-    // help の where-is はキーの役（KeymapService）の whereIsCommand を引く。
-    if (E->help) E->help->keysFor = [E](const std::wstring& cmd) { return E->keymaps.whereIsCommand(cmd); };
+    // help の where-is はいまのバッファで実際に効くキー（commands.md §11.5）。端末の char モードでは C-x・M-x・C-c で始まる列だけが効く。
+    if (E->help) E->help->keysFor = [E](const std::wstring& cmd) -> std::optional<std::wstring> {
+        const TerminalBuffer* t = E->terminalHost_ ? E->terminalHost().find(&E->currentBuffer()) : nullptr;
+        const bool charMode = t && t->modeName() == L"Term:char";
+        for (const std::wstring& sequence : whereIsAll(E->keymaps.stack(), cmd)) {
+            if (charMode) {
+                const std::vector<std::wstring> keys = key::splitSequence(sequence);
+                if (keys.empty() || (keys[0] != L"C-x" && keys[0] != L"M-x" && keys[0] != L"C-c")) continue;
+            }
+            return sequence;
+        }
+        return std::nullopt;
+    };
 
     // ---- shell-command（§4） ----
     def(reg, L"shell-command", L"シェルのコマンドを走らせる（M-!）。& で終われば端末で。戻り値 {status, output, timedOut} か端末のバッファ名",
@@ -249,7 +263,11 @@ void registerFeatureCommands(Editor& ed) {
         [E](const CallContext& cc) -> Value { E->customize->customizeOption(cc.string(L"name")); return Value::null(); },
         askOneString(E, L"name", L"Customize option: ", L"option", [E] { return optionNameOptions(E); }));
     def(reg, L"save-options", L"変えた設定項目と顔を custom.json へ保存する。戻り値は保存先", {}, L"string", true, L"write", false,
-        [E](const CallContext&) -> Value { return Value::string(E->customize->saveOptions()); });
+        [E](const CallContext&) -> Value {
+            const std::wstring path = E->customize->saveOptions();
+            E->echo(L"Wrote " + path);
+            return Value::string(path);
+        });
     def(reg, L"customize-set", L"ポイントの項目の値を変える（RET。真偽値は切り替え、ほかはミニバッファで尋ねる）", {}, L"null", false, L"write", false,
         [E](const CallContext&) -> Value {
             Value q = E->customize->customizeSet(std::nullopt);
@@ -336,8 +354,58 @@ void registerFeatureCommands(Editor& ed) {
     def(reg, L"help-for-help", L"ヘルプの一覧を *Help* に出す（<f1> <f1>）", {}, L"null", false, L"write", false,
         [E](const CallContext&) -> Value { E->help->helpForHelp(); return Value::null(); });
 
-    // 登録簿の宣言を help に写す（describe-command・apropos-command が引く表）。
-    E->help->importRegistry(reg);
+    // describe-mode・describe-bindings は *Help* に出して null を返す（registry.json・features.md §15）。
+    //   キーの役・モードの役の登録（文字列を返すだけ）を上書きする。
+    def(reg, L"describe-mode", L"いまのバッファのモードの説明とキーを *Help* に出す", {}, L"null", false, L"write", false,
+        [E](const CallContext&) -> Value {
+            const std::wstring text = E->modes.describeMode(E->currentBufferId());
+            if (E->host.showSpecialBuffer) E->host.showSpecialBuffer(L"*Help*", text, L"help-mode");
+            return Value::null();
+        });
+    // 並びは nem.mac Help.swift: マイナーモード → メジャーモードの子 → 親 → 全体。
+    def(reg, L"describe-bindings", L"いまのバッファで効くキーの一覧を *Help* に出す（<f1> b）", {}, L"null", false, L"write", false,
+        [E](const CallContext&) -> Value {
+            const BufferId id = E->currentBufferId();
+            auto lines = [](const Keymap& map) {
+                std::wstring t;
+                for (const auto& [sequence, command] : map.bindings()) {
+                    std::wstring k = sequence;
+                    if (k.size() < 16) k.append(16 - k.size(), L' ');
+                    t += L"  " + k + L" " + command + L"\n";
+                }
+                return t;
+            };
+            std::wstring t;
+            const std::vector<std::wstring> minors = E->modes.enabledMinorModes(id);
+            for (auto it = minors.rbegin(); it != minors.rend(); ++it) {
+                const Keymap* map = E->modes.minorKeymap(*it);
+                if (map && !map->empty()) t += L"マイナーモード " + *it + L":\n" + lines(*map) + L"\n";
+            }
+            const std::vector<std::wstring> chain = E->modes.chain(E->modes.state(id).major);
+            for (auto it = chain.rbegin(); it != chain.rend(); ++it) {
+                const Keymap* map = E->modes.majorKeymap(*it);
+                if (map && !map->empty()) t += *it + L":\n" + lines(*map) + L"\n";
+            }
+            t += L"全体:\n" + lines(E->keymaps.global);
+            if (E->host.showSpecialBuffer) E->host.showSpecialBuffer(L"*Help*", t, L"help-mode");
+            return Value::null();
+        });
+    // <f1> t（features.md §16）: *nem Survival Card* をいまの窓に出し、ポイントを先頭へ。
+    def(reg, L"help-with-tutorial", L"nem の基本の操作の一覧（Survival Card と同じ粒度・<f1> t。本格的なチュートリアルは後で）",
+        {}, L"null", false, L"write", false,
+        [E](const CallContext&) -> Value {
+            const std::wstring text = survivalCardText(*E); // 切り替える前の（いまの）バッファのキーで引く
+            const wchar_t* name = L"*nem Survival Card*";
+            E->host.setBufferText(name, text, L"help-mode");
+            Buffer& b = E->getOrCreateBuffer(name);
+            b.setReadOnly(true);
+            E->switchToBuffer(name);
+            E->host.moveBufferPoint(name, 1, 0);
+            return Value::null();
+        });
+
+    // describe-command・apropos-command は呼ばれた時点の登録簿を引く（後から登録するコマンドも載る）。
+    E->help->bindRegistry(reg);
 }
 
 } // namespace nem

@@ -323,6 +323,10 @@ std::wstring ModeRegistry::modeLineName(BufferId buffer) const {
         if (!out.empty()) out += L" ";
         out += d->lighter;
     }
+    if (modeLineSuffix) {
+        const std::wstring s = modeLineSuffix();
+        if (!s.empty()) { if (!out.empty()) out += L" "; out += s; }
+    }
     return out;
 }
 

@@ -102,6 +102,10 @@ public:
     //   無い名前は `<name> は定義されていません`。
     Value call(const std::wstring& name, const Value& args = Value::obj());
 
+    // マクロの再生（nem.mac の callReplaying）: call と同じ構造化の呼び出し（記録の口は通らない）だが、
+    //   本体には対話で呼ばれたように見せる（calledInteractively が真。検索のマーク・describe-command の *Help* など）。
+    Value callReplaying(const std::wstring& name, const Value& args = Value::obj());
+
     // 最小版の互換: 引数なしで呼び、結果を文字列（ミニバッファに出すもの）で返す。無い名前は nullopt。
     //   誤り（未実装を含む）は投げずに文言を返す。
     std::optional<std::wstring> call(const std::wstring& name) const;
@@ -139,7 +143,7 @@ public:
     static bool keepsLastCommand(const std::wstring& name);
 
 private:
-    Value execute(const Command& c, Value checkedArgs, bool interactive);
+    Value execute(const Command& c, Value checkedArgs, bool interactive, bool replaying = false);
     Invocation recordedInvocation(const Command& c, const Value& checkedArgs) const;
 
     std::map<std::wstring, Command> commands_;

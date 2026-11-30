@@ -50,6 +50,8 @@ struct EditorHost {
     std::function<void(const std::wstring& bufferName, long long line)> moveBufferWindowToLine;
     // いまのバッファの、ポイントの行（1 始まり）。
     std::function<long long()> currentLine;
+    // 名前のバッファのポイントの行（1 始まり。選んでいない窓に出ていれば、その窓のポイント）。バッファが無ければ nullopt。
+    std::function<std::optional<long long>(const std::wstring& bufferName)> bufferLine;
     // いまのバッファをこの窓に切り替える（名前）。
     std::function<void(const std::wstring& bufferName)> switchToBuffer;
     // ---- Dired が使う口 ----

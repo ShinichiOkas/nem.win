@@ -44,10 +44,12 @@ public:
 
     // ---- コマンドの宣言の表（中核が揃うまでの口）----
     void declareCommand(const CommandDecl& d);
-    const CommandDecl* findCommand(const std::wstring& name) const;
+    // 宣言を引く（登録簿を結んでいれば、いまの登録簿から写す）。無ければ nullptr。戻りの指す先は次の呼び出しまで。
+    const CommandDecl* findCommand(const std::wstring& name);
     const std::vector<CommandDecl>& commands() const { return commands_; }
-    // 登録簿から宣言を写す（引数なし・returns 空・recordable true。implemented は登録簿の値）。
-    void importRegistry(const CommandRegistry& reg);
+    // 登録簿を結ぶ: 以後はいまの登録簿の宣言（引数・戻り値・recordable・implemented）を引く。
+    //   写しを持つと、後から登録したコマンド（検索・マクロ・端末・JS・名前付きマクロ）が抜けるか古いままになる。
+    void bindRegistry(const CommandRegistry& reg) { registry_ = &reg; }
 
     // ---- キーの役への口（where-is の keysFor）。無ければ nullopt ----
     std::function<std::optional<std::wstring>(const std::wstring& command)> keysFor;
@@ -71,6 +73,9 @@ public:
 
 private:
     void showHelp(const std::wstring& bufferName, const std::wstring& text);
+    void refreshAll();   // 結んだ登録簿の全部を commands_ に写し直す
+
+    const CommandRegistry* registry_ = nullptr;
 
     EditorHost& host_;
     CustomizeEngine* customize_;

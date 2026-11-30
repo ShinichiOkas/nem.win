@@ -72,7 +72,7 @@ std::optional<FaceSpec> faceFromValue(const Value& v) {
     return f;
 }
 
-Value faceToValue(const FaceSpec& f) {
+Value faceSpecToValue(const FaceSpec& f) {
     Value v = Value::obj();
     auto color = [](const std::wstring& s) { return isColorNumber(s) ? Value::integer(std::stoll(s)) : Value::string(s); };
     if (f.fg) v.set(L"fg", color(*f.fg));
@@ -168,12 +168,10 @@ std::wstring customizeStatusText(CustomizeStatus s) {
 
 // ---- CustomizeEngine ----
 
-CustomizeEngine::CustomizeEngine(EditorHost& host, OptionRegistry& options) : host_(host), opts_(options) {
+CustomizeEngine::CustomizeEngine(EditorHost& host, OptionRegistry& options, Faces& faces) : host_(host), opts_(options), faceTable_(faces) {
     // 顔は組み込みと違うものを custom.json の @faces に書く（OptionRegistry が保存のときに呼ぶ）。別の役が差していれば残す。
     if (!opts_.facesForSave) opts_.facesForSave = [this]() { return facesCustomValue(); };
 }
-
-void CustomizeEngine::declareFace(const std::wstring& name, const FaceSpec& builtin) { builtinFaces_[name] = builtin; }
 
 // 全体の値（無ければ既定値）。customize はバッファごとの値を扱わない。未登録は null。
 Value CustomizeEngine::optionValue(const std::wstring& name) const { return opts_.value(name, nullptr); }
@@ -182,19 +180,27 @@ void CustomizeEngine::setOptionValue(const std::wstring& name, const Value& v) {
 
 void CustomizeEngine::resetOption(const std::wstring& name) { opts_.resetGlobal(name); }
 
-FaceSpec CustomizeEngine::faceValue(const std::wstring& name) const {
-    auto it = faces_.find(name);
-    if (it != faces_.end()) return it->second;
-    auto b = builtinFaces_.find(name);
-    return b != builtinFaces_.end() ? b->second : FaceSpec{};
+namespace {
+
+FaceSpec specOf(const FaceStyle& st) {
+    const std::optional<FaceSpec> f = faceFromValue(faceToValue(st));
+    return f ? *f : FaceSpec{};
 }
+
+FaceStyle builtinStyle(const std::wstring& name) {
+    auto it = Faces::builtin().find(name);
+    return it == Faces::builtin().end() ? FaceStyle{} : it->second;
+}
+
+} // namespace
+
+FaceSpec CustomizeEngine::faceValue(const std::wstring& name) const { return specOf(faceTable_.style(name)); }
 
 void CustomizeEngine::setFaceValue(const std::wstring& name, const FaceSpec& f) {
-    auto b = builtinFaces_.find(name);
-    if (b != builtinFaces_.end() && b->second == f) faces_.erase(name); else faces_[name] = f;
+    faceTable_.setFromValue(name, faceSpecToValue(f), true);
 }
 
-void CustomizeEngine::resetFace(const std::wstring& name) { faces_.erase(name); }
+void CustomizeEngine::resetFace(const std::wstring& name) { faceTable_.set(name, builtinStyle(name)); }
 
 std::wstring CustomizeEngine::stateDir() const {
     if (host_.stateDirectory) return host_.stateDirectory();
@@ -208,17 +214,10 @@ std::wstring CustomizeEngine::customJsonPath() const {
     return stateDir() + L"\\custom.json";
 }
 
-Value CustomizeEngine::facesCustomValue() const {
-    Value fv = Value::obj();
-    for (const auto& kv : faces_) {
-        auto b = builtinFaces_.find(kv.first);
-        if (b != builtinFaces_.end() && b->second == kv.second) continue;
-        fv.set(kv.first, faceToValue(kv.second));
-    }
-    return fv;
-}
+Value CustomizeEngine::facesCustomValue() const { return faceTable_.toCustomValue(); }
 
 std::wstring CustomizeEngine::saveOptions() {
+    if (!persist_) throw NemError(L"custom ファイルの場所が決まっていません");
     if (!opts_.customFilePath) opts_.customFilePath = customJsonPath(); // 既定の置き場（~/.nem/custom.json）
     std::wstring path = opts_.saveOptions();                           // 書けなければ NemError
     // 書いた中身を [保存済み] の判定に取っておく（全体の値のうち既定と違うもの）。
@@ -229,16 +228,14 @@ std::wstring CustomizeEngine::saveOptions() {
         if (g && d && !(d->def == *g)) saved_[name] = *g;
     }
     savedFaces_.clear();
-    for (const auto& kv : faces_) {
-        auto b = builtinFaces_.find(kv.first);
-        if (b != builtinFaces_.end() && b->second == kv.second) continue;
-        savedFaces_[kv.first] = kv.second;
-    }
+    const Value faces = faceTable_.toCustomValue();
+    for (const auto& kv : faces.object) savedFaces_[kv.first] = faceValue(kv.first);
     return path;
 }
 
 std::vector<std::wstring> CustomizeEngine::loadCustomJson() {
     std::vector<std::wstring> out;
+    if (!persist_) return out;
     std::wstring text = readFileUtf8(customJsonPath());
     if (text.empty()) return out;
     Value root;
@@ -250,11 +247,10 @@ std::vector<std::wstring> CustomizeEngine::loadCustomJson() {
     for (const auto& kv : root.object) {
         if (kv.first == L"@faces") {
             if (!kv.second.isObject()) continue;
+            skippedFaces = faceTable_.loadCustomValue(kv.second);
             for (const auto& f : kv.second.object) {
-                auto spec = faceFromValue(f.second);
-                if (!spec) { skippedFaces.push_back(L"@faces." + f.first); continue; }
-                faces_[f.first] = *spec;
-                savedFaces_[f.first] = *spec;
+                if (std::find(skippedFaces.begin(), skippedFaces.end(), L"@faces." + f.first) == skippedFaces.end())
+                    savedFaces_[f.first] = faceValue(f.first);
             }
             continue;
         }
@@ -285,9 +281,7 @@ CustomizeStatus CustomizeEngine::faceStatusOf(const std::wstring& name) const {
     FaceSpec cur = faceValue(name);
     auto s = savedFaces_.find(name);
     if (s != savedFaces_.end()) return s->second == cur ? CustomizeStatus::Saved : CustomizeStatus::Modified;
-    auto b = builtinFaces_.find(name);
-    if (b != builtinFaces_.end() && b->second == cur) return CustomizeStatus::Default;
-    return CustomizeStatus::Modified;
+    return specOf(builtinStyle(name)) == cur ? CustomizeStatus::Default : CustomizeStatus::Modified;
 }
 
 std::wstring CustomizeEngine::render(const std::wstring& group, const std::wstring& option, std::vector<CustomizeItem>* items) const {
@@ -295,7 +289,13 @@ std::wstring CustomizeEngine::render(const std::wstring& group, const std::wstri
     long long line = 0;
     auto emit = [&](const std::wstring& s) { out += s + L"\n"; ++line; };
     emit(L"Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・前・g 読み直し・q 閉じる");
-    emit(L"保存先: ~/.nem/custom.json");
+    {
+        std::wstring shown = persist_ ? customJsonPath() : std::wstring(L"（なし）");
+        wchar_t buf[MAX_PATH * 2];
+        const DWORD n = GetEnvironmentVariableW(L"USERPROFILE", buf, static_cast<DWORD>(std::size(buf)));
+        if (n > 0 && n < std::size(buf) && shown.size() > n && shown.compare(0, n, buf, n) == 0 && shown[n] == L'\\') shown = L"~" + shown.substr(n);
+        emit(L"保存先: " + shown);
+    }
     emit(L"");
 
     auto padStatus = [](const std::wstring& head, const std::wstring& status) {
@@ -334,10 +334,7 @@ std::wstring CustomizeEngine::render(const std::wstring& group, const std::wstri
         }
     }
     if (option.empty() && (group.empty() || facesOnly)) {
-        std::vector<std::wstring> names;
-        for (const auto& kv : builtinFaces_) names.push_back(kv.first);
-        for (const auto& kv : faces_) if (!builtinFaces_.count(kv.first)) names.push_back(kv.first);
-        std::sort(names.begin(), names.end());
+        std::vector<std::wstring> names = faceTable_.names(); // 名前の順
         if (!names.empty()) {
             if (!facesOnly && opts_.size() > 0) emit(L"");
             emit(L"■ faces（顔: 色付けの色。例: fg=#c03030 bold・4 italic・default）");
@@ -357,26 +354,37 @@ CustomizeEngine::View* CustomizeEngine::currentView() {
 }
 
 const CustomizeItem* CustomizeEngine::itemAtPoint(View& v) const {
-    long long line = host_.currentLine ? host_.currentLine() : v.pointLine;
+    if (!host_.currentLine) return nullptr;
+    const long long line = host_.currentLine();
     for (const auto& it : v.items) {
         if (line == it.line || (!it.isFace && line == it.line + 1)) return &it; // 説明の行も項目の行として扱う
     }
     return nullptr;
 }
 
-void CustomizeEngine::show(View& v) {
+void CustomizeEngine::show(View& v, std::optional<long long> keepLine) {
     v.items.clear();
     std::wstring text = render(v.group, v.option, &v.items);
     if (host_.setBufferText) host_.setBufferText(v.bufferName, text, L"customize-mode");
-    if (host_.switchToBuffer) host_.switchToBuffer(v.bufferName);
+    const long long line = keepLine ? *keepLine : (v.items.empty() ? 1 : v.items.front().line);
+    if (host_.moveBufferPoint) host_.moveBufferPoint(v.bufferName, line, 2);
 }
 
-void CustomizeEngine::refreshAll() { for (auto& kv : views_) show(kv.second); }
+// 開いている *Customize* 系を全部作り直す。各バッファの行は保ち、いまのバッファは変えない。閉じたバッファは忘れる（作り直さない）。
+void CustomizeEngine::refreshAll() {
+    for (auto it = views_.begin(); it != views_.end();) {
+        std::optional<long long> line = host_.bufferLine ? host_.bufferLine(it->first) : std::nullopt;
+        if (host_.bufferLine && !line) { it = views_.erase(it); continue; }
+        show(it->second, line);
+        ++it;
+    }
+}
 
 Value CustomizeEngine::customize() {
     View& v = views_[L"*Customize*"];
     v.bufferName = L"*Customize*"; v.group.clear(); v.option.clear();
-    show(v);
+    show(v, std::nullopt);
+    if (host_.switchToBuffer) host_.switchToBuffer(v.bufferName);
     return Value::null();
 }
 
@@ -384,7 +392,8 @@ Value CustomizeEngine::customizeGroup(const std::wstring& group) {
     std::wstring name = L"*Customize Group: " + group + L"*";
     View& v = views_[name];
     v.bufferName = name; v.group = group; v.option.clear();
-    show(v);
+    show(v, std::nullopt);
+    if (host_.switchToBuffer) host_.switchToBuffer(v.bufferName);
     return Value::null();
 }
 
@@ -393,15 +402,17 @@ Value CustomizeEngine::customizeOption(const std::wstring& option) {
     std::wstring name = L"*Customize Option: " + option + L"*";
     View& v = views_[name];
     v.bufferName = name; v.group.clear(); v.option = option;
-    show(v);
+    show(v, std::nullopt);
+    if (host_.switchToBuffer) host_.switchToBuffer(v.bufferName);
     return Value::null();
 }
 
 Value CustomizeEngine::customizeSet(const std::optional<std::wstring>& input) {
     View* v = currentView();
-    if (!v) throw NemError(L"項目の行で使います");
-    const CustomizeItem* it = itemAtPoint(*v);
-    if (!it) throw NemError(L"項目の行で使います");
+    if (!v) throw NemError(L"*Customize* のバッファではありません");
+    const CustomizeItem* found = itemAtPoint(*v);
+    if (!found) throw NemError(L"項目の行で使います");
+    const CustomizeItem it = *found; // refreshAll が items を作り直す
     // input が無ければ問いを返す: {prompt, initial}（nem.mac Customize.swift の readString と同じ文言。現在値は initial）。
     auto ask = [](const std::wstring& prompt, const std::wstring& initial) {
         Value q = Value::obj();
@@ -409,14 +420,15 @@ Value CustomizeEngine::customizeSet(const std::optional<std::wstring>& input) {
         q.set(L"initial", Value::string(initial));
         return q;
     };
-    if (it->isFace) {
-        if (!input) return ask(L"Face " + it->name + L" (例: fg=#c03030 bold・4 italic・default): ", faceValue(it->name).text());
-        setFaceValue(it->name, FaceSpec::parse(*input));
+    if (it.isFace) {
+        if (!input) return ask(L"Face " + it.name + L" (例: fg=#c03030 bold・4 italic・default): ", faceValue(it.name).text());
+        setFaceValue(it.name, FaceSpec::parse(*input));
         refreshAll();
+        if (host_.echo) host_.echo(it.name + L" を変えました（C-c C-c で保存）");
         return Value::null();
     }
-    const OptionDecl* d = findOption(it->name);
-    if (!d) throw NemError(L"設定項目がありません: " + it->name);
+    const OptionDecl* d = findOption(it.name);
+    if (!d) throw NemError(L"設定項目がありません: " + it.name);
     Value cur = optionValue(d->name);
     if (d->type == L"boolean") {
         setOptionValue(d->name, Value::boolean(!(cur.isBool() && cur.b))); // 真偽値は切り替え
@@ -426,48 +438,55 @@ Value CustomizeEngine::customizeSet(const std::optional<std::wstring>& input) {
     if (!input) return ask(L"Set " + d->name + L" (" + d->type + L"): ", cur.isString() ? cur.s : customizeValueText(cur));
     Value nv = parseOptionInput(d->type, *input);
     if (!nv.matchesType(d->type)) throw NemError(L"型が合いません: " + d->name + L" は " + d->type);
-    setOptionValue(d->name, nv);
+    const std::wstring name = d->name;
+    setOptionValue(name, nv);
     refreshAll();
+    if (host_.echo) host_.echo(name + L" = " + optionValue(name).description() + L"（C-c C-c で保存）");
     return Value::null();
 }
 
 Value CustomizeEngine::customizeSave() {
     std::wstring path = saveOptions();
     refreshAll();
-    if (host_.echo) host_.echo(L"Saved to " + path);
+    if (host_.echo) host_.echo(L"Wrote " + path);
     return Value::string(path);
 }
 
 Value CustomizeEngine::customizeReset() {
     View* v = currentView();
-    if (!v) throw NemError(L"項目の行で使います");
-    const CustomizeItem* it = itemAtPoint(*v);
-    if (!it) throw NemError(L"項目の行で使います");
-    if (it->isFace) resetFace(it->name); else resetOption(it->name);
+    if (!v) throw NemError(L"*Customize* のバッファではありません");
+    const CustomizeItem* found = itemAtPoint(*v);
+    if (!found) throw NemError(L"項目の行で使います");
+    const CustomizeItem it = *found;
+    if (it.isFace) resetFace(it.name); else resetOption(it.name);
     refreshAll();
+    if (host_.echo) host_.echo(L"既定に戻しました（C-c C-c で保存）");
     return Value::null();
 }
 
-Value CustomizeEngine::customizeNext(long long count) {
+// direction が正なら後ろの最初の項目へ、負なら前の最後の項目へ。ポイントは項目の行の頭 + 2。
+Value CustomizeEngine::moveToItem(long long direction) {
     View* v = currentView();
-    if (!v) throw NemError(L"項目の行で使います");
-    if (v->items.empty()) throw NemError(count > 0 ? L"最後の項目です" : L"最初の項目です");
-    long long line = host_.currentLine ? host_.currentLine() : v->pointLine;
-    long long idx = -1;
-    for (size_t i = 0; i < v->items.size(); ++i) {
-        if (v->items[i].line <= line) idx = static_cast<long long>(i);
+    if (!v) throw NemError(L"*Customize* のバッファではありません");
+    const long long line = host_.currentLine ? host_.currentLine() : 1;
+    std::optional<long long> target;
+    for (const auto& it : v->items) {
+        if (direction > 0 && it.line > line) { target = it.line; break; }
+        if (direction < 0 && it.line < line) target = it.line;
     }
-    long long target = idx + count;
-    if (count > 0 && idx >= 0 && v->items[static_cast<size_t>(idx)].line < line) target = idx + count; // 説明の行から次へ
-    if (target >= static_cast<long long>(v->items.size())) throw NemError(L"最後の項目です");
-    if (target < 0) throw NemError(L"最初の項目です");
-    v->pointLine = v->items[static_cast<size_t>(target)].line;
-    return Value::integer(v->pointLine);
+    if (!target) throw NemError(direction > 0 ? L"最後の項目です" : L"最初の項目です");
+    if (host_.moveBufferPoint) host_.moveBufferPoint(v->bufferName, *target, 2);
+    return Value::integer(*target);
+}
+
+Value CustomizeEngine::customizeNext(long long count) {
+    Value r = Value::null();
+    for (long long i = 0; i < (count < 0 ? -count : count); ++i) r = moveToItem(count < 0 ? -1 : 1);
+    return r;
 }
 
 Value CustomizeEngine::customizeRefresh() {
-    View* v = currentView();
-    if (v) show(*v); else refreshAll();
+    refreshAll();
     return Value::null();
 }
 

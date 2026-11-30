@@ -2,6 +2,7 @@
 //   名前・引数・型・既定値・戻り値の型は generated/registry.json に一致させる。Win32 の窓・描画に依存しない。
 //   台本に無いコマンドは SurvivalCommands.cpp の defineUnimplemented のまま。
 #include "NemCore/Editor.h"
+#include "NemCore/SearchMacroCommands.h" // keyboard-quit がマクロの記録をやめる
 
 #include <algorithm>
 
@@ -516,7 +517,9 @@ void registerBuiltins(Editor& ed) {
              [](Editor& e, const CallContext&) {
                  e.prefix.clear();
                  e.currentBuffer().markActive = false;
-                 e.echo(L"Quit");
+                 // マクロの記録中なら記録をやめる（nem.mac Builtins.swift keyboard-quit）。最後のマクロは前のまま
+                 if (e.extras && e.extras->macros.defining()) e.extras->macros.abortDefining();
+                 else e.echo(L"Quit");
                  return Value::null();
              });
 

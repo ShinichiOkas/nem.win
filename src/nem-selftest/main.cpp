@@ -43,6 +43,8 @@ namespace nemtest { void runAssistTests(void (*check)(bool, const wchar_t*)); }
 namespace nemtest { void runEditorIntegrationTests(void (*check)(bool, const wchar_t*)); }
 // TerminalSessionTests.cpp（端末のバッファ: TerminalSession・TerminalBuffer・TerminalHost・端末コマンド。窓なし・ConPTY なし。terminal.md）
 namespace nemtest { void runTerminalSessionTests(void (*check)(bool, const wchar_t*)); }
+// MacroHelpCustomizeTests.cpp（キーボードマクロ・customize・ヘルプ。docs/survival-todo.md の T069〜T086）
+namespace nemtest { void runMacroHelpCustomizeTests(void (*check)(bool, const wchar_t*)); }
 
 namespace {
 
@@ -166,6 +168,9 @@ int wmain() {
 
     // 20. Editor の統合点（EditorIntegrationTests.cpp）: Frames・部分編集・set-option の 2 段の対話・機能群の宣言と registry.json の突き合わせ（台本 08/10/15）
     nemtest::runEditorIntegrationTests(check);
+
+    // 20b. キーボードマクロ・customize・ヘルプ（MacroHelpCustomizeTests.cpp）: キー列と偽のミニバッファ（T069〜T086）
+    nemtest::runMacroHelpCustomizeTests(check);
 
     // 21. nem.*（JsApiTests.cpp）: Bindings・Bootstrap.js.h・Loader。WebView2 ランタイムが無ければ失敗（skip にしない・W-2）
 #ifdef NEM_HAVE_WEBVIEW2

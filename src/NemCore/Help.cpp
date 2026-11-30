@@ -1,8 +1,8 @@
 // NemCore: ヘルプ。features.md §15・commands.md §11.4/§11.5。
 #include "NemCore/Help.h"
+#include "NemCore/RegexSearch.h"
 
 #include <algorithm>
-#include <regex>
 
 namespace nem {
 
@@ -37,7 +37,8 @@ Value toolSchema(const CommandDecl& d) {
     schema.set(L"required", Value::array(required)); // 常に付ける
     schema.set(L"type", Value::string(L"object"));
     Value tool = Value::obj();
-    tool.set(L"description", Value::string(d.doc));
+    // returns があれば説明の後ろに「戻り値: …」（commands.md §3.2）
+    tool.set(L"description", Value::string(d.returns.empty() ? d.doc : d.doc + L"\n戻り値: " + d.returns));
     tool.set(L"input_schema", schema);
     tool.set(L"name", Value::string(d.name));
     return tool; // std::map なので鍵の順（正規形）
@@ -105,20 +106,34 @@ void HelpEngine::declareCommand(const CommandDecl& d) {
     commands_.push_back(d);
 }
 
-const CommandDecl* HelpEngine::findCommand(const std::wstring& name) const {
+namespace {
+
+CommandDecl declOf(const Command& c) {
+    CommandDecl d;
+    d.name = c.name;
+    d.doc = c.doc;
+    d.params = c.params;
+    d.returns = c.returns;
+    d.recordable = c.recordable;
+    d.implemented = c.implemented;
+    return d;
+}
+
+} // namespace
+
+const CommandDecl* HelpEngine::findCommand(const std::wstring& name) {
+    if (registry_) {
+        if (const Command* c = registry_->find(name)) declareCommand(declOf(*c));
+    }
     for (const auto& c : commands_) if (c.name == name) return &c;
     return nullptr;
 }
 
-void HelpEngine::importRegistry(const CommandRegistry& reg) {
-    for (const auto& n : reg.names()) {
-        if (findCommand(n)) continue;
-        const Command* c = reg.find(n);
-        CommandDecl d;
-        d.name = n;
-        d.doc = c ? c->doc : L"";
-        d.implemented = c ? c->implemented : false;
-        commands_.push_back(d);
+void HelpEngine::refreshAll() {
+    if (!registry_) return;
+    commands_.clear();
+    for (const auto& n : registry_->names()) {
+        if (const Command* c = registry_->find(n)) commands_.push_back(declOf(*c));
     }
 }
 
@@ -138,13 +153,18 @@ Value HelpEngine::describeCommand(const std::wstring& name, bool interactive) {
 Value HelpEngine::describeKey(const std::wstring& keySequence, const std::optional<std::wstring>& command, bool briefly) {
     std::wstring e = command ? keySequence + L" runs the command " + *command : keySequence + L" is undefined";
     if (host_.echo) host_.echo(e);
+    // *Help* の「キー:」は打った列ではなく、いま効くキー（§11.5。nem.mac describeCommandText）
     if (!briefly && command) {
-        if (const CommandDecl* d = findCommand(*command)) showHelp(L"*Help*", describeCommandText(*d, keySequence));
+        if (const CommandDecl* d = findCommand(*command)) {
+            const CommandDecl copy = *d;
+            showHelp(L"*Help*", describeCommandText(copy, keysFor ? keysFor(copy.name) : std::nullopt));
+        }
     }
     return Value::null();
 }
 
 Value HelpEngine::listCommands() {
+    refreshAll();
     std::vector<std::wstring> names;
     for (const auto& c : commands_) if (c.implemented) names.push_back(c.name);
     std::sort(names.begin(), names.end());
@@ -156,28 +176,26 @@ Value HelpEngine::listCommands() {
 }
 
 Value HelpEngine::aproposCommand(const std::wstring& pattern) {
-    // 正規表現は std::wregex（ECMAScript）。ICU と書き方が違う点は中核の RegexSearch（icu.dll）が揃ったら差し替える。
-    std::wregex re;
+    // 正規表現は OS の ICU（features.md §11・§15。大文字が無ければ大小を区別しない）。読めなければ誤り。
+    std::vector<CommandDecl> hits;
     try {
-        auto flags = std::regex_constants::ECMAScript;
-        if (!regexHasUppercase(pattern)) flags |= std::regex_constants::icase;
-        re = std::wregex(pattern, flags);
-    } catch (...) {
-        throw NemError(L"正規表現が読めません: " + pattern);
+        const search::Regex re(pattern);
+        auto hit = [&re](const std::wstring& s) { return re.find(search::GraphemeText(s), 0, true).has_value(); };
+        refreshAll();
+        for (const auto& c : commands_) {
+            if (c.implemented && (hit(c.name) || hit(c.doc))) hits.push_back(c);
+        }
+    } catch (const search::Error& e) {
+        throw NemError(e.message);
     }
-    std::vector<const CommandDecl*> hits;
-    for (const auto& c : commands_) {
-        if (!c.implemented) continue;
-        if (std::regex_search(c.name, re) || std::regex_search(c.doc, re)) hits.push_back(&c);
-    }
-    std::sort(hits.begin(), hits.end(), [](const CommandDecl* a, const CommandDecl* b) { return a->name < b->name; });
-    std::wstring t;
+    std::sort(hits.begin(), hits.end(), [](const CommandDecl& a, const CommandDecl& b) { return a.name < b.name; });
+    // 書式は nem.mac Help.swift apropos-command（キーの無いものは括弧を付けない）
+    std::wstring t = L"「" + pattern + L"」に合うコマンド: " + std::to_wstring(hits.size()) + L" 件\n\n";
     std::vector<Value> arr;
-    for (const CommandDecl* c : hits) {
-        std::optional<std::wstring> key = keysFor ? keysFor(c->name) : std::nullopt;
-        std::wstring doc1 = c->doc.substr(0, c->doc.find(L'\n'));
-        t += c->name + L"  (" + (key ? *key : L"") + L")\n    " + doc1 + L"\n";
-        arr.push_back(Value::string(c->name));
+    for (const CommandDecl& c : hits) {
+        std::optional<std::wstring> key = keysFor ? keysFor(c.name) : std::nullopt;
+        t += c.name + (key ? L"  (" + *key + L")" : std::wstring()) + L"\n    " + c.doc.substr(0, c.doc.find(L'\n')) + L"\n";
+        arr.push_back(Value::string(c.name));
     }
     showHelp(L"*Apropos*", t);
     return Value::array(arr);
@@ -201,8 +219,9 @@ Value HelpEngine::helpForHelp() {
         L"  <f1> a    apropos-command       名前・説明でコマンドを探す\n"
         L"  <f1> m    describe-mode         今のモードの説明\n"
         L"  <f1> b    describe-bindings     今効くキーの一覧\n"
-        L"  <f1> t    help-with-tutorial    nem Survival Card\n"
-        L"  <f1> <f1> help-for-help         この一覧（<f1> ? も）\n";
+        L"  <f1> t    help-with-tutorial    基本の操作の一覧\n"
+        L"  <f1> <f1> help-for-help         この一覧（<f1> ? も）\n\n"
+        L"M-x のあと TAB・SPC でコマンド名を補完できる。\n";
     showHelp(L"*Help*", t);
     return Value::null();
 }

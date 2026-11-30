@@ -56,6 +56,8 @@ add_library(NemCore STATIC
   src/NemCore/Dired.cpp
   src/NemCore/Customize.cpp
   src/NemCore/Help.cpp
+  # <f1> t の操作一覧（features.md §16）
+  src/NemCore/SurvivalCard.cpp
   # 検索と置換（文字列・正規表現〈OS の ICU: uregex_*〉・isearch・query-replace）・キーボードマクロ（AD-2）・レジスタ・ミニバッファ履歴。台本 07/12/13/20/21
   src/NemCore/RegexSearch.cpp
   src/NemCore/QueryReplace.cpp
@@ -204,6 +206,8 @@ add_executable(nem-selftest
   src/nem-selftest/AssistTests.cpp
   # Editor の統合点（Frames・部分編集・set-option の 2 段の対話・機能群の宣言と registry.json の突き合わせ。台本 08/10/15）
   src/nem-selftest/EditorIntegrationTests.cpp
+  # キーボードマクロ・customize・ヘルプ（docs/survival-todo.md の T069〜T086。キー列と偽のミニバッファ）
+  src/nem-selftest/MacroHelpCustomizeTests.cpp
   src/nem-mcp/McpBridge.cpp
   # RenderTests が引く NemWin の純粋な計算（格子・配置・顔・Theme の色表・クリップボードの行末）。窓は作らない。
   src/NemWin/Renderer.cpp

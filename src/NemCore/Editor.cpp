@@ -1,6 +1,7 @@
 // NemCore: Editor の実装（concepts.md §2.3〜§2.5・§4.3・§5・§6.1・§7・§8・§12、commands.md §5.2）と、他の役の登録簿の束ね（統合点）。
 #include "NemCore/Editor.h"
 #include "NemCore/KeyName.h"
+#include "NemCore/Persist.h"
 #include "NemCore/SearchMacroCommands.h"
 #include "NemCore/TerminalSession.h"
 
@@ -26,13 +27,6 @@ bool deactivatesMark(const std::wstring& name) {
 // §6.1 の例外: 直前のコマンドが同じ名前なら取り消しの区切りを入れない。
 bool mergesUndo(const std::wstring& name) {
     return name == L"self-insert-command" || name == L"delete-char" || name == L"delete-backward-char";
-}
-
-std::wstring envVar(const wchar_t* name) {
-    wchar_t buf[32768];
-    DWORD n = GetEnvironmentVariableW(name, buf, 32768);
-    if (n == 0 || n >= 32768) return L"";
-    return std::wstring(buf, n);
 }
 
 } // namespace
@@ -251,18 +245,25 @@ void Editor::installEditorHost() {
     host.setModeLineSuffix = [this](const std::wstring& name, const std::wstring& suffix) {
         if (Buffer* b = findBuffer(name)) modes.setLighterSuffix(b, suffix);
     };
-    host.stateDirectory = [this]() {
-        std::wstring home = envVar(L"USERPROFILE");
-        return home + L"\\.nem";
+    host.bufferLine = [this](const std::wstring& name) -> std::optional<long long> {
+        Buffer* b = findBuffer(name);
+        if (!b) return std::nullopt;
+        if (b != &currentBuffer()) {
+            for (Window* w : frames_->allWindows()) if (&w->buffer() == b) return b->lineOf(w->point());
+        }
+        return b->lineOf(b->point());
     };
+    // 状態の置き場は %USERPROFILE%\.nem（NEM_HOME があればそれ。Persist.h）
+    host.stateDirectory = [] { return nemDirectory(); };
     // startTerminal は端末の役（TerminalSession）が差し込む。addHistory は installExtras（SearchMacroExtras）が埋める。
 
     compile = std::make_unique<CompileEngine>(host);
     grep = std::make_unique<GrepEngine>(host, *compile);
     dired = std::make_unique<DiredEngine>(host);
     // customize は Editor の options（OptionRegistry）を正として読む・書く。custom.json の置き場は %USERPROFILE%\.nem\custom.json。
-    if (!options.customFilePath) options.customFilePath = host.stateDirectory() + L"\\custom.json";
-    customize = std::make_unique<CustomizeEngine>(host, options);
+    if (!options.customFilePath && !isSnapshotLaunch()) options.customFilePath = host.stateDirectory() + L"\\custom.json";
+    customize = std::make_unique<CustomizeEngine>(host, options, faces);
+    if (isSnapshotLaunch()) customize->disablePersistence();
     // 読み込みの順（options-modes.md §1.6）: 既定値（登録時）→ custom.json → 同梱のモード → init.js。文言は起動のまとめへ。
     for (const auto& m : customize->loadCustomJson()) startupWarnings.push_back(m);
     help = std::make_unique<HelpEngine>(host, customize.get());
