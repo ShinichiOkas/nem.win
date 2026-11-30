@@ -135,6 +135,10 @@ else()
   message(WARNING "nem.mac の AppIcon.png が無い（git submodule update --init）。アイコン無しで作る")
 endif()
 
+# 端末エミュレータの文字の幅の単体の確かめ（プロセスも ConPTY も起こさない）。build.ps1 -Target nem-term-test の時だけ作る
+add_executable(nem-term-test EXCLUDE_FROM_ALL tests/term-width/main.cpp src/features/terminal/TerminalEmulator.cpp)
+target_link_libraries(nem-term-test PRIVATE NemBoundary icu)
+
 # ヘッダーの依存が取れない状態（configure と build でコンソールのコードページが違う）でコンパイルしない。cmake/check-deps-prefix.cmake
 if(CMAKE_GENERATOR MATCHES "Ninja")
   add_custom_target(nem-deps-check

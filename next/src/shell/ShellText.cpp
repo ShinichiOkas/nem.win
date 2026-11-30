@@ -1,5 +1,5 @@
 // 文章のバッファ・ミニバッファを桁のマス目に描く（external/nem.mac/docs/spec/display.md §1・§3・§5・§7〜§9）。
-// 字は自分の桁の位置に置く。字の素の送り幅は位置の計算に使わない（狭い字は桁の中央・広い字は横に縮める）。
+// 字は自分の桁の位置に置く。字の素の送り幅は位置の計算に使わない（狭い字は桁の中央・広い字は縮めず桁の頭から）。
 // 本文の桁の位置は中核が決めた Line::cellX を使う。ミニバッファ・エコー・IME の未確定は同じ規則（nem/Cells.h の cellWidth）で作る。
 #include <algorithm>
 #include <cmath>
@@ -316,15 +316,9 @@ D2D1_RECT_F Renderer::drawRow(const view::Line& line, float x0, float y, const R
     const float px = colX(column), room = cw * static_cast<float>(columns);
     Rgba color = colorOf(f, tinted ? themeColor(L"blue") : foreground());
     if (underCursor) color = {1, 1, 1, 1};
-    D2D1_MATRIX_3X2_F before;
-    dc_->GetTransform(&before);
-    float dx = 0;
-    if (!run && t->width > room + 0.5f)
-      dc_->SetTransform(D2D1::Matrix3x2F::Scale(room / t->width, 1.0f, D2D1::Point2F(px, y)) * before);
-    else if (!run)
-      dx = std::max(0.0f, room - t->width) / 2;
+    // 桁より狭い字は中央に置き、広い字は桁の頭からそのまま描く（縮めない・nem.mac の drawGrid）
+    const float dx = run ? 0.0f : std::max(0.0f, room - t->width) / 2;
     dc_->DrawTextLayout({px + dx, y}, t->layout.Get(), brush(color), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
-    dc_->SetTransform(before);
   }
   // 下線と打ち消し線は桁の範囲に引く
   auto rule = [&](int a, int b, float at, Rgba color, float thick) {
