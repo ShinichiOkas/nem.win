@@ -21,7 +21,6 @@
 | K-SH-5 | scripts/snapshot.ps1・perf.ps1 は古い src の exe 向けのまま。nem-next は NEM_SHELL_OFFSCREEN=1・NEM_SNAPSHOT=<bmp> で絵を撮れる | next/src/shell/Shell.cpp 冒頭 |
 | K-SH-6 | 本物のキーボードの道（WH_KEYBOARD フック）は実行して確かめていない（積んだメッセージはフックを通らない。確かめたのは輪の側の同じ関数 takeKey）。OS のクリップボードの読み書きと、英字だけの問いで IME を閉じる書き込み（keys §7.2）も未確認 | next/src/shell/Shell.cpp |
 | K-SH-7 | 窓に WS_EX_NOREDIRECTIONBITMAP を付けていない（architecture-win.md の案と違う）。Win32 のメニューの帯は GDI で描かれるので、付けると帯が出ない見込み（未確認） | next/src/shell/Shell.cpp createFrame |
-| K-ED-1 | isearch と対話の query-replace の結果がマクロに記録されない（commands §9.3。抜けるときに `ed.commands().invocationObserver` へ search-forward などの {name,args} を流せば入る） | next/src/core/SearchCommands.cpp ISearch・QueryReplace::finish |
 | K-ED-2 | upcase-word・downcase-word・capitalize-word・redo は nem.mac でも未実装（registry.json implemented:false・台本 13）なので未実装のまま。矩形は nem.mac で保留で、コマンドが無い | external/nem.mac/docs/spec/commands.md §8 |
 | K-ED-3 | dabbrev-expand と auto-fill は本文・行を書記素の並びに写して調べる（大きいバッファで遅い）。dabbrev は 200 万字を超える他のバッファを見ない。性能は未測定 | next/src/features/edit/Dabbrev.cpp・Fill.cpp |
 | K-AI-1 | 鍵の要る提供元（anthropic・openai・gemini・grok）の通信と llm-set-api-key は未確認（利用者の資格情報マネージャーに触れる確かめはしていない）。偽の相手で確かめたのは ollama の道だけ。要求と応答の形は main の部品の載せ替え | next/src/features/ai/LLM.cpp・Secrets.cpp |
@@ -45,13 +44,6 @@
 | K-TERM-3 | 端末の日本語の変換中の表示・マウス・色の見え方は実の窓で確かめていない（確かめたのは窓なしの --drive） | next/src/features/terminal/Terminal.cpp |
 | K-TERM-4 | M-!・M-\| の失敗の文言に、原因（先頭のコマンドが見つからない）を足していない（main の ExternalPrograms を載せ替えていない） | next/src/features/terminal/ShellCommands.cpp |
 | K-SPEC-1 | external/nem.mac の scripts/spec-diff.py は `--allow <ファイル>` を渡すと使い方を出すだけ（引数の数を数えるのが allow のパスを除く前）。nem.mac への直しの提案。next/conformance.ps1 は固有の分を自分で除く | external/nem.mac/scripts/spec-diff.py main |
-| K-SPEC-A1 | 【役 A】`insert` が null を返す。仕様は挿入した後のポイント（integer）。台本 21 本中 12 本がこれで落ちる | 台本 03・06〜09・11・13・15・17・18・20・21 |
-| K-SPEC-A2 | 【役 A】戻り値が宣言（null）と違う: save-buffer がパス・set-mark が 0・kill-buffer が true・auto-fill-mode と read-only-mode が文字列 | 台本 05・09・10・11・16 |
-| K-SPEC-A3 | 【役 A】buffer-list が名前だけの配列。仕様は {name, file, size, modified} の配列（並びも違う） | 台本 09 #13・10 #3 #12 |
-| K-SPEC-A4 | 【役 A】isearch の結果がキーボードマクロに記録されない（K-ED-1 と同じ） | 台本 20 #8 #24 |
-| K-SPEC-A5 | 【役 A】call-command の入れ子が誤りにならない | 台本 06 #10 |
-| K-SPEC-A6 | 【役 A】transpose-chars が本文を書き換える。仕様の台本では誤り（未実装） | 台本 13 #12 |
-| K-SPEC-A7 | 【役 A】completing-read-candidates が未実装 | 台本 14 #5 |
 | K-OS-6 | 最初の窓の位置と大きさは %LOCALAPPDATA%\nem-next\window.txt に覚える。画面の外の試験の形で大きさの保存と復元だけを確かめた（実際の画面の位置・最大化・複数の画面・拡大率の違う画面は未確認） | next/src/shell/ShellPlacement.cpp |
 | K-CUST-4 | 起動の知らせの「読めなかったもの:」はファイルごとに別の項目で出る（仕様は 1 つにコンマ区切り。files-state §1.3）。読めない custom.json も知らせに入れる（options-modes §1.6 の読みは黙る） | next/src/core/Startup.cpp |
 | K-OS-7 | Windows の終了と未保存（W-29）は、自分の画面の外の窓へ WM_QUERYENDSESSION／WM_ENDSESSION を送って確かめた（未保存なしは 1・ありは 0 で理由が OS に登録・取りやめで下りる・エコーに理由）。実際のシャットダウン・サインアウトの画面は未確認。打った直後で中核がまだ処理していない打鍵は、最新の写しに入らない。OS の画面で「このまま続ける」・強制の終了は止められない | next/src/shell/Shell.cpp onQueryEndSession・next/src/core/View.cpp sessionEndBlockReason |
