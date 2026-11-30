@@ -32,8 +32,9 @@ set(NEM_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 add_library(NemBoundary STATIC src/boundary/Inbox.cpp src/boundary/ShellRules.cpp)
 target_include_directories(NemBoundary PUBLIC "${NEM_INCLUDE}")
 
-add_library(NemText STATIC src/text/Text.cpp)
+add_library(NemText STATIC src/text/Text.cpp src/text/Graphemes.cpp)
 target_include_directories(NemText PUBLIC "${NEM_INCLUDE}")
+target_link_libraries(NemText PUBLIC icu)
 
 add_library(NemCore STATIC src/core/Core.cpp src/core/JsPort.cpp)
 target_link_libraries(NemCore PUBLIC NemText NemBoundary)

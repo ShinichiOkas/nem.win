@@ -40,6 +40,8 @@ struct Change {
   Pos removed = 0;       // 消した書記素の数
   Pos inserted = 0;      // 入れた書記素の数
   LineNo firstLine = 0;  // 影響の最初の行
+  // 前の本文の行 [firstLine, firstLine+linesRemoved) が、新しい本文の行 [firstLine, firstLine+linesInserted) に置き換わった
+  // （行の中の 1 字の挿入なら両方 1）。行ごとの覚え（色付け・描画の行）はこの差し替えで追える。
   LineNo linesRemoved = 0;
   LineNo linesInserted = 0;
 };
