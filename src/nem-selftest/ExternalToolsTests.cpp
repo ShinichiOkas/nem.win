@@ -177,6 +177,47 @@ void testToolsView(Check check) {
     check(ed.currentBuffer().name() != L"*Customize External Tools*", L"external-tools: q leaves the view");
 }
 
+// ---- 折り返し: 直し方が右で切れない。字は落ちない ----
+void testWrap(Check check) {
+    const std::wstring text = L"    直し方: make は Windows に入っていない。M-x compile の問いで使うコマンドを打つ（次からこの場所の既定になる）か、make を入れる "
+                              L"S:\\very\\long\\directory\\name\\that\\goes\\on\\and\\on\\until\\the\\line\\is\\far\\too\\wide\\for\\a\\window\\x.exe";
+    const std::vector<std::wstring> rows = nem::wrapColumns(text, 40, L"        ");
+    bool fits = rows.size() > 3;
+    std::wstring joined;
+    for (size_t i = 0; i < rows.size(); ++i) {
+        fits = fits && nem::displayWidth(rows[i]) <= 40;
+        joined += i ? rows[i].substr(8) : rows[i];
+    }
+    auto noSpaces = [](std::wstring s) {
+        std::wstring out;
+        for (wchar_t c : s) if (c != L' ') out += c;
+        return out;
+    };
+    check(fits && noSpaces(joined) == noSpaces(text), L"external-tools: long lines wrap within the width without losing characters");
+
+    nem::Editor ed;
+    ed.externalTools->setProbe(L"webview2", [](const nem::ToolContext&) {
+        nem::ToolReport r;
+        r.addOption(L"grep-command", std::wstring(150, L'x'));
+        r.fixes.push_back(std::wstring(120, L'直'));
+        return r;
+    });
+    ed.registry.call(L"customize-external-tools");
+    bool narrow = true;
+    const std::wstring screen = ed.currentBuffer().text();
+    size_t start = 0;
+    for (size_t i = 0; i <= screen.size(); ++i) {
+        if (i == screen.size() || screen[i] == L'\n') {
+            narrow = narrow && nem::displayWidth(screen.substr(start, i - start)) <= nem::kToolsWrapColumns;
+            start = i + 1;
+        }
+    }
+    check(narrow, L"external-tools: no line of the status view is wider than the wrap width");
+    gotoLineContaining(ed, L"        xxxx");
+    ed.feedKeys(L"RET");
+    check(ed.currentBuffer().name() == L"*Customize Option: grep-command*", L"external-tools: RET on a continuation line opens that setting");
+}
+
 // ---- W-5: コアの既定のままなら、git の管理下は git grep -n、外は findstr。利用者の値は変えない ----
 void testGrepChoice(Check check) {
     const Sandbox box;
@@ -414,7 +455,7 @@ void testAiRows(Check check) {
           L"external-tools: only loopback hosts are probed");
     check(displayUrl(L"http://me:pw@host:1/api?key=abc") == L"http://***@host:1/api" && displayUrl(L"http://localhost:11434") == L"http://localhost:11434",
           L"external-tools: a shown URL drops user info and query");
-    check(has(explainProviderError(Provider::Apple, L"x", L""), L"llm-select-provider") &&
+    check(explainProviderError(Provider::Apple, L"x", L"") == L"Windows では使えません。M-x llm-select-provider で提供元を選んでください" &&
               has(explainProviderError(Provider::Ollama, L"通信できません: 接続できません", L"http://u:p@localhost:1"), L"http://***@localhost:1") &&
               explainProviderError(Provider::OpenAI, L"HTTP 401: bad", L"") == L"HTTP 401: bad",
           L"failure: provider errors say how to fix when nem knows");
@@ -584,6 +625,7 @@ void runExternalToolsTests(Check check) {
     // 状態の画面の版の確認が、この PC の第三者の道具を起こさないように、PATH は System32 だけにする（各検査が必要な分を足す）
     const EnvGuard path(L"PATH", systemDirectory());
     testToolsView(check);
+    testWrap(check);
     testGrepChoice(check);
     testBrokenPrograms(check);
     testFailureMessages(check);

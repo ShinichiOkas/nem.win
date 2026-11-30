@@ -12,7 +12,6 @@ namespace nem::assist {
 namespace {
 
 constexpr unsigned kProbeTimeoutSeconds = 3;
-const wchar_t* const kStatusHint = L"状態は M-x customize-external-tools";
 
 std::wstring lowerCase(std::wstring s) {
     for (auto& c : s) c = static_cast<wchar_t>(towlower(c));
@@ -203,9 +202,10 @@ std::wstring displayUrl(const std::wstring& url) {
 }
 
 std::wstring explainProviderError(Provider p, const std::wstring& error, const std::wstring& ollamaHost) {
-    if (p == Provider::Apple) return error + L"。M-x llm-select-provider で提供元を選ぶ（" + kStatusHint + L"）";
+    // エコーは 1 行で右が切れるので、apple は直し方が見える長さに言い替える
+    if (p == Provider::Apple) return L"Windows では使えません。M-x llm-select-provider で提供元を選んでください";
     if (p == Provider::Ollama && error.rfind(L"通信できません", 0) == 0)
-        return error + L"。ollama が " + displayUrl(ollamaHost) + L" で動いているかを確かめる（" + kStatusHint + L"）";
+        return error + L"。ollama（" + displayUrl(ollamaHost) + L"）が動いているか確かめてください";
     return error;
 }
 

@@ -139,7 +139,7 @@ std::optional<std::wstring> missingProgram(const std::wstring& commandLine, cons
 }
 
 std::wstring missingProgramText(const std::wstring& program) {
-    return program + L" が見つかりません（このディレクトリと PATH）";
+    return program + L" が見つかりません（PATH）";
 }
 
 bool insideGitWorkTree(const std::wstring& directory) {

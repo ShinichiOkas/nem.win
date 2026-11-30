@@ -19,7 +19,7 @@ std::wstring firstCommandWord(const std::wstring& commandLine);
 //   分からないもの（%変数% を含むなど）は nullopt。調べるのは先頭の語だけ（&& の後ろは見ない）。
 std::optional<std::wstring> missingProgram(const std::wstring& commandLine, const std::wstring& directory);
 
-// 上の語を使った「何が足りないか」の文言: `<語> が見つかりません（このディレクトリと PATH）`。
+// 上の語を使った「何が足りないか」の文言: `<語> が見つかりません（PATH）`。エコーは 1 行で右が切れるので短くする。
 std::wstring missingProgramText(const std::wstring& program);
 
 // directory が git の作業ツリーの中か（上へ .git を辿る。worktree では .git はファイル）。git と同じく GIT_CEILING_DIRECTORIES で止まり、

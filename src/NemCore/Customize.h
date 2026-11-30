@@ -54,7 +54,13 @@ struct CustomizeItem {
     std::wstring name;
     long long line = 0; // 項目の行（1 始まり）。説明の行は line+1
     bool isTool = false; // 外部ツールの状態の画面の行。name は設定の行なら項目の名前、見出しの行なら空
+    long long wrapped = 0; // 外部ツールの状態の画面で、折り返した続きの行の数（続きも同じ項目）
 };
+
+// 外部ツールの状態の画面の折り返しの幅（桁。全角は 2）。nem は長い行を折り返さないので、直し方が右で切れないように本文の側で折る。
+constexpr long long kToolsWrapColumns = 92;
+// text を幅 columns で折る。2 行目以降は頭に indent を足す。切れ目は空白・句読点・括弧・区切り（\ ・）の所を選び、無ければ文字の境目。
+std::vector<std::wstring> wrapColumns(const std::wstring& text, long long columns, const std::wstring& indent);
 
 class CustomizeEngine {
 public:

@@ -17,7 +17,7 @@ bool isLoopbackHost(const std::wstring& host);
 // 画面に出してよい形の URL: 利用者名と合言葉（user:pass@）・問い合わせ（?…）を落とす。
 std::wstring displayUrl(const std::wstring& url);
 
-// 提供元の誤りの文言に、分かるときは直し方を足す（元の文言は前にそのまま残す）。
+// 提供元の誤りの文言に、分かるときは直し方を足す（ollama は元の文言を前にそのまま残す。apple は言い替える）。
 std::wstring explainProviderError(Provider p, const std::wstring& error, const std::wstring& ollamaHost);
 
 // llm・ollama・llm-keys の行の調べ方を差す。alive が偽になった後は何も調べない。

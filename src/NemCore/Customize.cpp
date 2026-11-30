@@ -173,6 +173,38 @@ long long displayWidth(const std::wstring& s) {
     return w;
 }
 
+std::vector<std::wstring> wrapColumns(const std::wstring& text, long long columns, const std::wstring& indent) {
+    std::vector<std::wstring> out;
+    std::wstring rest = text;
+    std::wstring head; // 2 行目以降の頭
+    for (;;) {
+        if (displayWidth(head + rest) <= columns) {
+            out.push_back(head + rest);
+            return out;
+        }
+        long long width = displayWidth(head);
+        size_t fit = 0, good = 0; // fit: 入る長さ。good: その中で切ってよい所
+        for (size_t i = 0; i < rest.size();) {
+            const size_t next = i + ((rest[i] >= 0xD800 && rest[i] <= 0xDBFF && i + 1 < rest.size()) ? 2 : 1);
+            width += displayWidth(rest.substr(i, next - i));
+            if (width > columns) break;
+            fit = next;
+            const wchar_t c = rest[i];
+            if (std::wstring(L" 。、）・\\：: ").find(c) != std::wstring::npos) good = next;
+            if (next < rest.size() && rest[next] == L'（') good = next;
+            i = next;
+        }
+        // 切ってよい所が手前すぎる（幅の半分より前）なら、文字の境目で切る
+        size_t cut = good && displayWidth(rest.substr(0, good)) * 2 >= columns - displayWidth(head) ? good : fit;
+        if (cut == 0) cut = 1;
+        out.push_back(head + rest.substr(0, cut));
+        rest.erase(0, cut);
+        while (!rest.empty() && rest.front() == L' ') rest.erase(0, 1);
+        if (rest.empty()) return out;
+        head = indent;
+    }
+}
+
 std::wstring customizeStatusText(CustomizeStatus s) {
     switch (s) {
     case CustomizeStatus::Default: return L"[既定]";
@@ -400,6 +432,7 @@ const CustomizeItem* CustomizeEngine::itemAtPoint(View& v) const {
     const long long line = host_.currentLine();
     for (const auto& it : v.items) {
         if (line == it.line || (!it.isFace && !it.isTool && line == it.line + 1)) return &it; // 説明の行も項目の行として扱う
+        if (it.isTool && line > it.line && line <= it.line + it.wrapped) return &it;           // 折り返した続き
     }
     return nullptr;
 }
@@ -482,13 +515,27 @@ std::wstring CustomizeEngine::renderExternalTools(std::vector<CustomizeItem>* it
     auto stateFace = [&](ToolState s) {
         return face(s == ToolState::Ok ? L"string" : s == ToolState::Missing || s == ToolState::Partial ? L"warning" : L"comment");
     };
+    // 1 つの内容を折り返して書き、改行で終える。戻り値は続きの行の数
+    auto block = [&](const std::wstring& s, const FaceStyle& style) -> long long {
+        std::wstring flat = s;
+        for (auto& ch : flat) if (ch == L'\n' || ch == L'\r' || ch == L'\t') ch = L' ';
+        const std::vector<std::wstring> rows = wrapColumns(flat, kToolsWrapColumns, L"        ");
+        for (const std::wstring& row : rows) {
+            put(row, style);
+            nl();
+        }
+        return static_cast<long long>(rows.size()) - 1;
+    };
 
     put(L"Customize", face(L"keyword"));
     put(L"  外部ツールの状態  g 調べ直す・n/p 次・前・RET 設定の行の項目を開く・q 閉じる", face(L"comment"));
     nl();
     if (!tools_) return out;
-    put(L"調べた場所: " + shortenHome(tools_->directory()) + L"（grep と compile の既定は場所で変わる）", face(L"comment"));
-    nl();
+    for (const std::wstring& row : wrapColumns(L"調べた場所: " + shortenHome(tools_->directory()) + L"（grep と compile の既定は場所で変わる）",
+                                               kToolsWrapColumns, L"        ")) {
+        put(row, face(L"comment"));
+        nl();
+    }
     nl();
     for (const ToolEntry& e : tools_->entries()) {
         if (items) items->push_back(CustomizeItem{false, L"", line + 1, true});
@@ -496,25 +543,28 @@ std::wstring CustomizeEngine::renderExternalTools(std::vector<CustomizeItem>* it
         plain(L"  ");
         put(toolStateText(e.report.state), stateFace(e.report.state));
         nl();
-        if (!e.commands.empty()) {
-            put(L"    使うコマンド: " + e.commands, face(L"comment"));
-            nl();
-        }
+        if (!e.commands.empty()) block(L"    使うコマンド: " + e.commands, face(L"comment"));
         for (const ToolLine& l : e.report.lines) {
             if (!l.option.empty()) {
-                if (items) items->push_back(CustomizeItem{false, l.option, line + 1, true});
+                // 設定の行は名前に顔を付ける。値と説明の長い分は続きの行へ
+                const std::wstring head = L"    設定 " + l.option;
+                std::wstring tail = L": " + l.value;
+                for (auto& ch : tail) if (ch == L'\n' || ch == L'\r' || ch == L'\t') ch = L' ';
+                const std::vector<std::wstring> rows = wrapColumns(head + tail, kToolsWrapColumns, L"        ");
+                if (items) items->push_back(CustomizeItem{false, l.option, line + 1, true, static_cast<long long>(rows.size()) - 1});
                 plain(L"    設定 ");
                 put(l.option, face(L"function-name"));
-                plain(L": " + l.value);
+                plain(rows.front().size() > head.size() ? rows.front().substr(head.size()) : std::wstring());
+                nl();
+                for (size_t i = 1; i < rows.size(); ++i) {
+                    plain(rows[i]);
+                    nl();
+                }
             } else {
-                plain(L"    " + l.label + L": " + l.value);
+                block(L"    " + l.label + L": " + l.value, FaceStyle{});
             }
-            nl();
         }
-        for (const std::wstring& f : e.report.fixes) {
-            put(L"    直し方: " + f, face(L"warning"));
-            nl();
-        }
+        for (const std::wstring& f : e.report.fixes) block(L"    直し方: " + f, face(L"warning"));
         nl();
     }
     return out;
