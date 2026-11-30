@@ -7,12 +7,12 @@
 | K-1 | B7（IME の保留）は未解決。利用者の指示で、保留を作らずに進む（2026-12-01）。中核が前置きのキーに返事をする前に次の字を打つと、IME に入りうる。本物の中核は速いので起きにくい見込みだが、確かめていない | `docs/proto-logs/b7-real-ime-1.log`〜`3.log` |
 | K-FEAT-1 | compile・grep・M-!・M-\| の本物の子を走らせる道（起動・引用・読みのスレッド・時間切れと中止で子を止める）は一度も実行していない（作業環境の自動の権限判定で拒否され、利用者の判断が出ていない）。子の出力と終了コードを受けた後の扱い（出力のバッファ・終わりの行・next-error・g・kill-compilation・戻り値）は偽の子（next/include/nem/FakeProcess.h・--drive の fake の行）で確かめた（役 Y・next/audit-features.ps1）。本物で試す手: M-x compile で echo a.txt:1:3: error: boom（a.txt のある所で）→ C-x の次に `、M-x grep で語を打つ → M-g n | next/src/features/compile・grep・terminal/ShellCommands.cpp・docs/spec-audit/features.md |
 | K-FEAT-2 | pattern を渡した grep（AI・MCP 向け）は中核のスレッドで終わるまで待つ（最大 shell-command-timeout 秒、その間は打鍵に応じない） | next/src/features/grep/Grep.cpp |
-| K-FEAT-3 | コマンドが見つからないときの原因の文言（main の ExternalPrograms の missingProgram・W-28）は載せ替えていない。*compilation*・*grep* に cmd の出力は出る | next/src/features/compile/Compile.cpp finished |
+| K-FEAT-3 | （解消・役 票の掃除が確認）道具が無いときの原因の文言は features/externaltools の missingToolNote で載っている（compile・grep・M-!）。確かめ: 偽の子の終了コード 9009 で M-x compile すると、エコーに「zzz-no-such-tool-nem が見つかりません（PATH）。M-x customize-external-tools」（本物の子は走らせていない・K-FEAT-1） | next/src/features/externaltools/Programs.cpp missingToolNote |
 | K-FEAT-4 | （解消・役 A）エラーの行の判定は行ごとに本文と正規表現を作り直し、終わりの件数・next-error は全行を中核のスレッドで走る。出力が大きいと打鍵が止まる見込み（未測定） | next/src/features/compile/Compile.cpp parseLine・countErrors・seekError |
 | K-JS-1 | （解消・役 Z）eval-expression のトップレベルの const・let・class は次の eval からも見える（宣言を含む本文は最後の式の手前までを classic script として読む。1 つの行の中で宣言の直後に改行も ; も無い式が続く形などは未確認） | next/js/worker.js evalValue |
 | K-JS-2 | JS が 30 秒答えない（暴走）と realm を使えない扱いにし、以後の JS は全部誤りになる（作り直し JsPort::resetRealm は中核が呼ぶ。呼ぶ所はまだ無い）。WebView2 のプロセスが落ちた時も同じ | next/src/core/JsPort.cpp |
 | K-TEXT-1 | 後ろ向きの正規表現の検索は、約 400 万 UTF-16 単位までは下の端から走査する（仕様どおり・役 Y）。超える本文は行の頭から区切るので、前の行から始まり改行をまたぐ一致は違うことがある。大きいバッファの速さは未測定 | next/src/text/Search.cpp search |
-| K-TEXT-3 | コードブロックの背景は「中の顔+code-block」という名前の顔を setFace で足して表す。顔の一覧・customize・custom.json の @faces は名前に + を含む顔を除く必要がある | next/src/text/CoreHighlighter.cpp layered |
+| K-TEXT-3 | （解消・役 票の掃除が確認）「+」を含む内部の顔は customize の一覧・@faces・登録簿の出力に出ない。確かめ: 7a8ef15 の確かめを含む next\state-test.ps1 が 59/59 | next/src/features/customize/Customize.cpp layered・next/src/core/RegistryDump.cpp |
 | K-SH-1 | 日本語入力（TSF）は本物の IME で未確認。組は実機で通った形（フック＋打鍵の供給を止める＋ITfKeystrokeMgr、テキストストアは proto/ime.cpp）。調べる時は NEM_SHELL_LOG に打鍵の振り分けと IME の出来事が出る（打った字が残る） | next/src/shell/Shell.cpp・ShellIme.cpp |
 | K-SH-2 | （解消）プレビューの窓は Shell とは別のスレッドの窓（NemPreview）が出す | next/src/features/preview/window |
 | K-SH-3 | （解消・役 W）文章のバッファは行ごとの整形をやめ、書記素か ASCII の続きごとの整形を覚えて桁に置く。打鍵の描画は画面の外の窓で p95 3ms 前後（`next\perf.ps1 -Select keys`、日本語を含む場面）。端末の格子は 1 字ずつ組むまま（未測定） | next/src/shell/ShellText.cpp |
@@ -21,9 +21,9 @@
 | K-SH-6 | 本物のキーボードの道（WH_KEYBOARD フック）は実行して確かめていない（積んだメッセージはフックを通らない。確かめたのは輪の側の同じ関数 takeKey）。OS のクリップボードの読み書きと、英字だけの問いで IME を閉じる書き込み（keys §7.2）も未確認 | next/src/shell/Shell.cpp |
 | K-SH-7 | 窓に WS_EX_NOREDIRECTIONBITMAP を付けていない（architecture-win.md の案と違う）。Win32 のメニューの帯は GDI で描かれるので、付けると帯が出ない見込み（未確認） | next/src/shell/Shell.cpp createFrame |
 | K-ED-2 | upcase-word・downcase-word・capitalize-word・redo は nem.mac でも未実装（registry.json implemented:false・台本 13）なので未実装のまま。矩形は nem.mac で保留で、コマンドが無い | external/nem.mac/docs/spec/commands.md §8 |
-| K-ED-3 | dabbrev-expand と auto-fill は本文・行を書記素の並びに写して調べる（大きいバッファで遅い）。dabbrev は 200 万字を超える他のバッファを見ない。性能は未測定 | next/src/features/edit/Dabbrev.cpp・Fill.cpp |
+| K-ED-3 | dabbrev-expand と auto-fill は本文・行を書記素の並びに写して調べる。ASCII の行は写すだけにした（役 票の掃除・ef65117。10 万行 4.8 MB の M-/ は 2025 → 240 ms）。残り: 本文の全部を写すので大きさに比例する（非 ASCII の行は前と同じ速さ・未測定）。dabbrev は 200 万字を超える他のバッファを見ない | next/src/features/edit/EditCommon.h graphemes・Dabbrev.cpp・Fill.cpp |
 | K-AI-1 | 鍵の要る提供元（anthropic・openai・gemini・grok）の本物との通信と、資格情報マネージャーの実際の読み書きは未確認。要求と応答の形・llm-set-api-key の流れは、試験の形の口（NEM_TEST_AI_ENDPOINT）と偽の相手で確かめた（docs/spec-audit/ai.md） | next/src/features/ai/LLM.cpp・Secrets.cpp |
-| K-AI-6 | ai-stop・C-g は届いた応答を捨てるが、応答の頭を待っている間の接続は閉じない（要求の handle を覚えるのは応答の頭の後。非ストリーミングの相手は作り終わるまで頭を返さないので、相手の側の生成は続く見込み。ソースの読みで、測っていない） | next/src/features/ai/Http.cpp sendAsync |
+| K-AI-6 | （解消・役 票の掃除・beaeed1）要求の handle を送る前に覚えるので、応答の頭を待つ間の ai-stop・C-g でも接続を閉じる。測り: 頭を返さない 127.0.0.1 の偽の相手で、直し前は要求の 11.1 秒後（nem の終了の時）まで開いたまま、直し後は 2.0 秒（C-g を打った時）で閉じる。ai-fake は失敗 0 | next/src/features/ai/Http.cpp openAndSend |
 | K-AI-2 | （解消・役 A）next/deploy.ps1 は nem-next.exe だけを置く。nem-mcp.exe と nem-agent.exe は next/build にあるだけで out/next に届かない（役 A の持ち場） | next/deploy.ps1 |
 | K-AI-3 | nem-next は普通に起動すると ~/.nem/nem.sock を開く（仕様どおり・入れてある nem と同じ場所）。先に開いた方が持ち、後の方は「外からの口を開けません: ほかの nem が … で受けています」。nem-next が持っている間は、登録済みの nem-mcp は nem-next につながる | next/src/features/remote/RemoteCommands.cpp |
 | K-AI-4 | M-x ai の同期でないツール（grep・shell-command の待ち）の結果の扱いは未確認。sleep-for だけは止めずに待つ。AI のツールは呼んだ時の作業のバッファに働く（ai.md §8 の W-17 の後半は未決） | next/src/features/ai/AiCommands.cpp executeTools |
@@ -42,14 +42,14 @@
 | K-OS-5 | マウス: 2 回押しの語の判定は IsCharAlphaNumericW（サロゲートの字は全部語とみなす）。文章の窓の最後の表示行より下を押すと、最後の表示行のその桁（nem.mac と同じ。役 W）。確かめは --drive の mouse の手と、自分の画面の外の窓へのマウスのメッセージ（2 回押し・ドラッグ・窓の外へのドラッグ・横送りの行・ミニバッファ）。実物のマウス・拡大率の違う画面・IME の変換中のクリックは未確認 | next/src/core/View.cpp handleMouse |
 | K-PV-5 | 窓の試験で 1 回だけ（00:54・メモリが逼迫した時間）、プレビューの窓が出なかった。打った字を足す回だったのにバッファは未変更のまま終了しており、積んだ打鍵が届いていない見込み（プレビューの窓の側とは限らない）。原因は未調査。同じ版のその後の起動では出た。再発したら NEM_SNAPSHOT で主窓を撮ると切り分けられる | next/src/shell/Shell.cpp |
 | K-TERM-1 | （解消・役 W が表を 1 つにし、役 D が実行で確認）端末の中身（termCharWidth）と窓の格子は同じ表（nem/Cells.h wideScalar）。エミュレータの中核にバイト列を直接渡す単体の確かめ next/tests/term-width が 30 件通過（全符号位置を terminal.md §3.7 の範囲と OS の ICU の Emoji_Presentation に突き合わせ。違いは OS の ICU で未割り当ての 7 件だけ）。窓の格子は本文の書記素ごとに数えるので、ZWJ でつないだ絵文字は中身のセル数より狭くなる（nem.mac も 1 文字として数える）。端末の窓の描画は、偽の端末（NEM_TEST_FAKE_PTY。子は起こさない）の撮影で確かめた（next/tests/display-shots/capture.ps1 -Only terminal） | next/tests/term-width/main.cpp |
-| K-TERM-2 | 端末の顔は「term:…」という名前で顔の表に足す。顔の一覧・customize に出うる。真色を大量に使う出力では顔が増え続ける（引くのは順に比べるので遅くなる・番号は 16 ビット）。（打ち消し線は描くようにした。役「大きい機能の未確認」） | next/src/features/terminal/Terminal.cpp faceName |
+| K-TERM-2 | （解消・役 票の掃除・3cdd2b4。打ち消し線は役「大きい機能の未確認」）端末の色の顔「term:…」は customize の一覧・custom.json の @faces・登録簿の出力に出さない。顔の表が 16000 を超えた後の新しい色は既定の色で出し、16 ビットの番号を使い切らない。確かめ: nem.setFace で term: の顔と利用者の顔を足して customize-group faces を開くと利用者の顔だけが出る。**未確認**: 上限に当たる出力。真色が多い時に顔を順に引く遅さは残る | next/src/features/terminal/Terminal.cpp faceName・next/src/features/customize/Customize.cpp layered |
 | K-TERM-3 | 端末の色（16・256・トゥルーカラー）・太字・下線・反転・斜体・薄い・打ち消し・全角・罫線と、変換中の文節の下線は、偽の端末の画面の外の窓を明暗・100 と 150% で撮って確かめた（役「大きい機能の未確認」）。**未確認**: 本物の IME の変換中の表示・マウス・本物の子の出力・全画面の道具 | next/src/features/terminal/Terminal.cpp |
 | K-SPEC-1 | external/nem.mac の scripts/spec-diff.py は `--allow <ファイル>` を渡すと使い方を出すだけ（引数の数を数えるのが allow のパスを除く前）。nem.mac への直しの提案。next/conformance.ps1 は固有の分を自分で除く | external/nem.mac/scripts/spec-diff.py main |
 | K-OS-6 | 最初の窓の位置と大きさは %LOCALAPPDATA%\nem-next\window.txt に覚える。画面の外の試験の形で大きさの保存と復元だけを確かめた（実際の画面の位置・最大化・複数の画面・拡大率の違う画面は未確認） | next/src/shell/ShellPlacement.cpp |
 | K-CUST-4 | 起動の知らせの順と「読めなかったもの:」を 1 つにまとめるのは仕様どおりにした（役 Z）。違いは、読めない custom.json もこの知らせに入れること（options-modes §1.6 と nem.mac は黙る。K-CUST-3 の上書きしない決まりを利用者に知らせるため） | next/src/core/Startup.cpp |
 | K-OS-7 | Windows の終了と未保存（W-29）は、自分の画面の外の窓へ WM_QUERYENDSESSION／WM_ENDSESSION を送って確かめた（未保存なしは 1・ありは 0 で理由が OS に登録・取りやめで下りる・エコーに理由）。実際のシャットダウン・サインアウトの画面は未確認。打った直後で中核がまだ処理していない打鍵は、最新の写しに入らない。OS の画面で「このまま続ける」・強制の終了は止められない | next/src/shell/Shell.cpp onQueryEndSession・next/src/core/View.cpp sessionEndBlockReason |
 | K-SPEC-2 | nem-next --conformance は自分では隔離しない（NEM_HOME・USERPROFILE・LOCALAPPDATA は next/conformance.ps1 が一時フォルダに向ける。conformance.md は実行器が守ることとしている）。素で起こさない | next/src/app/Conformance.cpp |
-| K-SPEC-3 | next/conformance.ps1 は実行のたびに %TEMP%\nem-next-spec-<pid> が残ることがある（終わった直後は消せず、黙って残す。後からは消せる） | next/conformance.ps1 finally |
+| K-SPEC-3 | （解消・役 票の掃除・eaebbc5）conformance.ps1 は一時フォルダが放されるまで待って消す（最大 15 秒）。確かめ: 走らせた後に自分の %TEMP%\nem-next-spec-<pid> が残らない。前の版が残したフォルダは消していない | next/conformance.ps1 finally |
 | K-SPEC-4 | js-api §3.4 の nem.highlight の例は f-type だが、見た目が同じ顔は名前の順で先の物になる（Mac の Highlight.swift highlightHTML を読むと f-builtin になりうる。nem.win も同じ。Mac では実行して確かめていない）。nem.mac への文書の直しの提案 | external/nem.mac/docs/spec/js-api.md §3.4 |
 | K-M-1 | （解消・役 Q）set-option の値の問いは `Set <名> to (<型>, now <今の値>): ` で入力は空。終わるとエコーに `<名> = <値>`（--drive で fill-column に 20・33 を打って確かめた） | next/src/features/customize/Customize.cpp |
 | K-OS-8 | （解消・役 Q）横に送っている長い行は、前の送り量でカーソルが見える間は送りを変えない（押した字が動かない。自分の画面の外の窓へのマウスのメッセージで、同じ所を 2 回押して同じ位置・引くと続いた範囲・2 回押しのメッセージでその語が選ばれることを確かめた。実物のマウスは未確認） | next/src/core/View.cpp（横のずれは display.md §3 の式。役 W が windowShift を置き換えた。置き換え後も、横にずれた行を押すと字は動かずカーソルが押した字へ移ることを画面の外の窓へのマウスのメッセージで確かめた） |
@@ -78,10 +78,10 @@
 | K-PERF-5 | とても長い 1 行で打鍵が 1 コマ（16 ms）を超える所: 詰めた .js の行末の方は 1 MB で約 105〜120 ms・4 MB で約 400〜460 ms（行の頭から塗り直す。1 MB の内訳は正規表現の段 約 60・コメントと文字列と語の段 約 32）。詰めた .js 4 MB の横送りの行頭の近くは約 30 ms（次の行の頭の状態を求めて行の全部を読む） | docs/performance-next.md「速さの役の直し」・next/src/text/Highlight.cpp paintLine・next/src/boundary/Cells.cpp layoutLine |
 | K-PERF-6 | 字下げのキー（200 行の .js・.c の RET・TAB）で 1 回だけ長い値が出た回がある（.js の TAB 623・.c の TAB 344・.js の RET 177 ms。中央値は 5〜9）。すぐ後の測り直しでは最大 30 ms で再現せず。原因は未確認 | next/perf.ps1 -Select keys |
 | K-PERF-7 | 10 万行で、逐次検索の 1 打目が遠くの一致まで探すと 1 コマを超える（C-s の後の 1 字で末尾の語を探す: 日本語の .txt で 46〜54 ms・.md で約 20 ms。2 打目からは 1〜2 ms）。検索は ICU の正規表現を文字どおりの指定で本文に当てている。直すなら、行ごとの素の探し方に分ける（大小の畳み方と書記素の境目の扱いを ICU と同じにする決めが要る。置換も同じ道なので、本文の書き換えに響く） | next/src/text/Search.cpp scan |
-| K-DATA-1 | CP932 で同じ字に符号が 2 つ以上ある字（NEC 13 区・NEC 選定 IBM 拡張）は、編集していない行も保存でバイトが変わる（字は同じ。確かめた: 87 90→81 e0・ed 40→fa 5c。87 54 は変わらない）。開くときの知らせは無い | next/src/core/Coding.cpp（Windows の 932 の表・役 S） |
+| K-DATA-1 | （解消・役 票の掃除・5a52da5）CP932 で符号化し直すと変わる行（NEC 13 区・NEC 選定 IBM 拡張）は読んだ時の元のバイトを覚え、直していない行は保存で元のバイトのまま書く。確かめ: --drive で 87 90・ed 40・87 54・81 e0 の行を持つ CRLF のファイルの末尾に打って 2 回保存し、元の行のバイトがすべて同じ（同じ本文で形の違う 2 行も出た順に保つ）。直した行は Windows の表の形になる。read-only の道具: next\regress.ps1・conformance 22/22 | next/src/core/Coding.cpp cp932Originals・encodeFileBytesKeeping |
 | K-DATA-2 | 保存は確かめずに上書きする: 開いた後に外で書き換わったファイル（FileIO の modifiedOutside はどこからも呼ばれない）・write-file と「File to save in:」の既存のファイル。kill-buffer も未保存を確かめない（W-16）。仕様と nem.mac（Editor.save）も確かめないので変えていない | next/src/core/Commands.cpp・external/nem.mac/Sources/NemCore/Editor.swift save（役 S） |
 | K-DATA-3 | 改行が混ざったファイル（CR LF が 1 つでもあれば）は保存で単独の LF も CR LF になる（files-state §3.2 の仕様どおり）。CP932 として読めてしまうバイナリも同じ形でバイトが変わる | next/src/core/Coding.cpp normalizeLineEndings（役 S） |
-| K-DATA-4 | 保存は一時ファイルとの置き換えなので、ファイルに個別に付けた権限（ACL）・代替データストリームは引き継がない（隠し・システムの属性は引き継ぐ）。シンボリックリンクは指す先へ書くようにしたが、リンクを作る試験はしていない（未確認）。長いパス（240 字以上）は開く・保存を確かめた。Dired・一覧など他の道の長いパスは未確認 | next/src/core/FileIO.cpp writeFileAtomic・osPath（役 S） |
+| K-DATA-4 | （解消・役 票の掃除・5a52da5・ceb0de9）在るファイルの置き換えを ReplaceFileW にし、個別の権限・代替データストリーム・作成日時を引き継ぐ（使えない置き場は前の MoveFileExW）。確かめ: Everyone の読みを足し代替ストリームを付けたファイルを開いて保存し、SDDL・ストリーム・作成日時が前と同じ。他のプロセスが掴んだファイルと読み取り専用のファイルは「書けません」で元の中身が残り、一時ファイルも残らない。Dired の長いパス（369 字）の一覧と写しは働く（削除は走らせていない）。**未確認**: シンボリックリンク（作るのに管理者の権限が要る）・ネットワークの共有・Dired 以外の一覧の長いパス | next/src/core/FileIO.cpp writeFileAtomic・next/src/features/dired/Dired.cpp |
 | K-DATA-5 | nem.setBufferText をファイルのバッファに当てると、仕様どおり（js-api §3.4「書いた後は変更なし」）変更の印が下りる。打った分は C-/ で戻せるが、戻さないままだと終了もシャットダウンも確かめない。変えるなら nem.mac と仕様への提案 | external/nem.mac/docs/spec/js-api.md setBufferText・next/src/core/Editor.cpp setTextKeepingUndo（役 S） |
 | K-DATA-6 | 正規表現の打ち切りの上限は本文の長さに比べて広げる（小さい本文は数秒で止まる。大きい本文で戻り読みが爆発すると分の単位で待ちうる。未測定）。色付けの正規表現（Highlight.cpp）には上限が無い。llm の置き換えの後の取り消し・ディスク一杯・2 つ目の起動の受け渡しは実行して確かめていない（受け渡しはコードを読んだだけ） | next/src/text/Search.cpp attach（役 S） |
 | K-X-1 | 概念・コマンド・キーの必須で、動かして確かめていない物が 5 行（端末の実プロセスの終了・OS の本物のクリップボード・本物の IME（keys §2.1・§7.2）・AltGr で字が出る配列）。この作業の守りの内では確かめられず、合格に数えていない | docs/spec-audit/concepts-commands-keys.md（役 X） |
@@ -89,3 +89,40 @@
 | K-SPEC-5 | js-api §2.2 の表は「マイナーモードの toggled の誤りはエコーに出し、入り切りは済んでいる」、options-modes §2.7 と Mac のソース（Modes.swift setMinorMode）は「入り切りを戻してコマンドの誤り」。nem.win はソースに合わせた。nem.mac への文書の直しの提案（役 Z） | external/nem.mac/docs/spec/js-api.md §2.2 |
 | K-SPEC-6 | js-api §2.2 は preview の誤りを「呼んだコマンドの誤り」とするが、Mac の表示側（Preview.swift render）は誤りをプレビューの頁の <pre> に出し、コマンドは成功する。nem.win は表示側があれば Mac と同じ。nem.mac への文書の直しの提案（役 Z） | external/nem.mac/Sources/nem/Preview.swift |
 | K-AI-5 | LLM の提供元の既定が nem.mac と同じ apple で、Windows には無いので、選ぶ前の M-x ai は「未実装: apple のツールコール（M-x llm-select-provider で …）」になる。Windows の既定を何にするかは利用者の判断が要る見込み（役 Z が気づいた。直していない） | next/src/features/ai/LLM.cpp |
+
+## 残る票の整理（役 票の掃除・2026-12-01 朝）
+
+表の「解消」「確認済み」以外を、利用者への響きの順に並べる。右は今回直していない理由。
+
+### 1. 内容を失う・壊す恐れ
+
+| 番号 | 直していない理由 |
+|---|---|
+| K-DATA-2 | 仕様と nem.mac が確かめずに上書きする（Mac と同じ作り）。外で書き換わったファイルの保存・未保存の kill-buffer に確かめを足すかは利用者の判断が要る |
+| K-DATA-3 | 改行をそろえるのは files-state §3.2 の仕様（Mac と同じ） |
+| K-DATA-5 | 変更の印を下ろすのは js-api §3.4 の仕様。変えるなら nem.mac と仕様の側から |
+| K-DATA-6 | 打ち切りの上限を変えるには大きい本文で暴走する式の測りが要る。色付けの式の上限は未着手（利用者のモードの式が暴走した時だけ） |
+| K-JS-2 | 上限があるのは、固まって保存できなくなるのを避けるため（Mac は上限なし）。realm の自動の作り直しは init.js が 2 回走るので、扱いの決めが要る |
+| K-CUST-3 | 読めなかった custom.json を上書きしない側に倒してある（内容は失わない） |
+| K-FEAT-1 | 本物の子を走らせる試験は権限の判定で拒否され、利用者の判断が出ていない |
+
+### 2. よく使う操作で見える違い
+
+| 番号 | 直していない理由 |
+|---|---|
+| K-1・K-SH-1・K-SH-6・K-M-4・K-DISP-1 | 本物のキーボードと IME・実の画面が要る（打鍵の合成と IME の設定の変更はしない） |
+| K-AI-5 | 仕様の既定は apple で、W-7 は Windows に apple を作らないと決めている。Windows の既定の提供元は利用者の判断が要る（推奨: ollama） |
+| K-PERF-1・K-PERF-6 | 再現しない（出た時の段の記録が要る） |
+| K-PERF-2・K-PERF-5・K-PERF-7 | 速さの作り直しが要る（大きいファイル・起動の速さの持ち場） |
+| K-CUST-2・K-OS-2・K-OS-10 | customize・メニュー・OS との連携の持ち場（別の役が作業中のため触らない） |
+| K-FEAT-2・K-MCP-2 | 中核のスレッドで待つ作り。nem.mac も grep の pattern は終わるまで待つ。直すには非同期の戻りが要る |
+
+### 3. その他
+
+| 番号 | 直していない理由 |
+|---|---|
+| K-AI-1・K-OS-1・K-OS-3・K-OS-6・K-OS-7・K-OS-9・K-PV-2・K-PV-8・K-X-1 | 本物の鍵と通信・レジストリへの登録・実の画面や機器が要る |
+| K-AI-3・K-CUST-4・K-ED-2・K-TEXT-1 | 仕様どおり・Mac と同じ、または内容を守るために違えてある |
+| K-SPEC-1・K-SPEC-4・K-SPEC-5・K-SPEC-6・K-X-2 | nem.mac の側の文書・道具の直しの提案（submodule は変えない） |
+| K-AI-4 | M-x ai に grep・shell-command を呼ばせる確かめは未実施 |
+| K-SH-5・K-SH-7・K-SPEC-2・K-OS-4・K-OS-5・K-PV-3・K-PV-5・K-PV-7・K-N-4・K-TERM-3・K-ED-3 | 古い道具・未測定・未再現・実機の確かめで、利用者の操作に出た違いは見つかっていない |
