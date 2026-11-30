@@ -1,6 +1,6 @@
 # Survival Card の TODO（抜けの確かめ。作り直しの版）
 
-**起動版で確かめた: 56 / 211**（12-01 01:08 作成）
+**起動版で確かめた: 71 / 211**（12-01 01:08 作成）
 
 - **旧いコードで付けたチェックは全部外した。** 項目は旧い一覧の全部（確かめた記録の備考は外した。`docs/archive/survival-todo-oldcode.md`）と、Survival Card にあって旧い一覧に無いコマンド。
 - 「起動版で確かめた」に ☑ が付くのは、起動版で確かめた記録（`docs/survival-todo-checked.json`）があるものだけ。
@@ -82,7 +82,7 @@
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T031 | M-x compile | 未実装 |
+| ☐ | T031 | M-x compile | 実装あり |
 | ☐ | T032 | C-c C-c（compile 出力から行へ） |  |
 | ☐ | T033 | `` C-x ` ``（next-error） |  |
 
@@ -188,28 +188,28 @@
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | C01 | `write-file` 名前を付けて保存する | 実装あり |
-| ☐ | C02 | `cd` カレントディレクトリを変える | 実装あり |
-| ☐ | C03 | `isearch-forward-regexp` 正規表現で前へ探す | 実装あり |
-| ☐ | C04 | `isearch-backward-regexp` 正規表現で後ろへ探す | 実装あり |
-| ☐ | C05 | `query-replace-regexp` 正規表現で確かめながら置き換える | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d） | C01 | `write-file` 名前を付けて保存する | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d） | C02 | `cd` カレントディレクトリを変える | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d） | C03 | `isearch-forward-regexp` 正規表現で前へ探す | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d） | C04 | `isearch-backward-regexp` 正規表現で後ろへ探す | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d） | C05 | `query-replace-regexp` 正規表現で確かめながら置き換える | 実装あり |
 | ☑ 00:28 自動の打鍵 | C06 | `minibuffer-complete` コマンド名・ファイル名・バッファ名を補完（M-x では SPC で語ごと、? で一覧） | 実装あり |
-| ☐ | C07 | `previous-history-element` 前に入力したもの（M-n で戻る） | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d） | C07 | `previous-history-element` 前に入力したもの（M-n で戻る） | 実装あり |
 | ☑ 00:31 自動の打鍵（RET の字下げ） | C08 | `indent-for-tab-command` モードの規則で字下げ（RET・} でも） | 実装あり |
-| ☐ | C09 | `describe-kbd-macro` 中身を見る | 実装あり |
-| ☐ | C10 | `terminal` バッファの中に端末（claude なども動く） | 実装あり |
-| ☐ | C11 | `terminal-copy-mode` 端末でエディタ操作に（移動・検索・コピー） | 実装あり |
-| ☐ | C12 | `terminal-char-mode` 端末へ戻る | 実装あり |
-| ☐ | C13 | `terminal-interrupt` 端末へ C-c を送る | 実装あり |
-| ☐ | C14 | `next-error` 次のエラーの場所へ | 未実装 |
-| ☐ | C15 | `previous-error` 前のエラーの場所へ | 未実装 |
-| ☐ | C16 | `recompile` *compilation* で g: もう一度 | 未実装 |
-| ☐ | C17 | `set-option` 設定項目を一つ変える（C-u でこのバッファだけ） | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d） | C09 | `describe-kbd-macro` 中身を見る | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d） | C10 | `terminal` バッファの中に端末（claude なども動く） | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d） | C11 | `terminal-copy-mode` 端末でエディタ操作に（移動・検索・コピー） | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d） | C12 | `terminal-char-mode` 端末へ戻る | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d） | C13 | `terminal-interrupt` 端末へ C-c を送る | 実装あり |
+| ☐ | C14 | `next-error` 次のエラーの場所へ | 実装あり |
+| ☐ | C15 | `previous-error` 前のエラーの場所へ | 実装あり |
+| ☐ | C16 | `recompile` *compilation* で g: もう一度 | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d） | C17 | `set-option` 設定項目を一つ変える（C-u でこのバッファだけ） | 実装あり |
 | ☑ 00:31 自動の打鍵と撮影 | C18 | `eval-expression` JavaScript を評価する（拡張は ~/.nem/init.js） | 実装あり |
-| ☐ | C19 | `llm` 領域を LLM に渡して応答で置き換える | 実装あり |
-| ☐ | C20 | `llm-select-provider` LLM を選ぶ（Ollama・Anthropic・OpenAI・Gemini・Grok） | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d。偽の相手） | C19 | `llm` 領域を LLM に渡して応答で置き換える | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d） | C20 | `llm-select-provider` LLM を選ぶ（Ollama・Anthropic・OpenAI・Gemini・Grok） | 実装あり |
 | ☐ | C21 | `siri` 領域を端末内の Apple Intelligence に渡す | 実装あり |
-| ☐ | C22 | `help-for-help` ヘルプの一覧 | 実装あり |
+| ☑ 自動の打鍵（役の自前のビルド c571e3d） | C22 | `help-for-help` ヘルプの一覧 | 実装あり |
 
 ## Markdown の見せ方
 
