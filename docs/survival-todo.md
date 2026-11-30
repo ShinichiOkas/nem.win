@@ -1,6 +1,6 @@
 # Survival Card の TODO（抜けの確かめ。作り直しの版）
 
-**起動版で確かめた: 15 / 211**（12-01 00:32 作成）
+**起動版で確かめた: 15 / 211**（12-01 00:34 作成）
 
 - **旧いコードで付けたチェックは全部外した。** 項目は旧い一覧の全部（確かめた記録の備考は外した。`docs/archive/survival-todo-oldcode.md`）と、Survival Card にあって旧い一覧に無いコマンド。
 - 「起動版で確かめた」に ☑ が付くのは、起動版で確かめた記録（`docs/survival-todo-checked.json`）があるものだけ。
@@ -72,8 +72,8 @@
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T026 | C-s（isearch-forward） | 未実装 |
-| ☐ | T027 | C-r（isearch-backward） | 未実装 |
+| ☐ | T026 | C-s（isearch-forward） | 実装あり |
+| ☐ | T027 | C-r（isearch-backward） | 実装あり |
 | ☐ | T028 | RET（isearch の確定） | 実装あり |
 | ☐ | T029 | M-C-s（正規表現の isearch。ICU の書き方） |  |
 | ☐ | T030 | M-C-r（正規表現の逆向き isearch） |  |
@@ -116,7 +116,7 @@
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T050 | M-%（query-replace） | 未実装 |
+| ☐ | T050 | M-%（query-replace） | 実装あり |
 | ☐ | T051 | M-C-%（正規表現の query-replace） |  |
 | ☐ | T052 | 応答 SPC（置換して次へ） |  |
 | ☐ | T053 | 応答 `,`（置換して留まる） |  |
@@ -190,9 +190,9 @@
 |---|---|---|---|
 | ☐ | C01 | `write-file` 名前を付けて保存する | 実装あり |
 | ☐ | C02 | `cd` カレントディレクトリを変える | 未実装 |
-| ☐ | C03 | `isearch-forward-regexp` 正規表現で前へ探す | 未実装 |
-| ☐ | C04 | `isearch-backward-regexp` 正規表現で後ろへ探す | 未実装 |
-| ☐ | C05 | `query-replace-regexp` 正規表現で確かめながら置き換える | 未実装 |
+| ☐ | C03 | `isearch-forward-regexp` 正規表現で前へ探す | 実装あり |
+| ☐ | C04 | `isearch-backward-regexp` 正規表現で後ろへ探す | 実装あり |
+| ☐ | C05 | `query-replace-regexp` 正規表現で確かめながら置き換える | 実装あり |
 | ☑ 00:28 自動の打鍵 | C06 | `minibuffer-complete` コマンド名・ファイル名・バッファ名を補完（M-x では SPC で語ごと、? で一覧） | 実装あり |
 | ☐ | C07 | `previous-history-element` 前に入力したもの（M-n で戻る） | 実装あり |
 | ☑ 00:31 自動の打鍵（RET の字下げ） | C08 | `indent-for-tab-command` モードの規則で字下げ（RET・} でも） | 実装あり |
