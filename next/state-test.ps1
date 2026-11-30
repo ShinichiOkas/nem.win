@@ -163,6 +163,9 @@ nem.nope();'
     # ---- 7) 顔の値の読み方（§1.6）・置き場が無ければ作る（§1.1）・書けない時の文言（§1.2）
     Remove-Item -LiteralPath $home_ -Recurse -Force
     $o = Run-Nem ("sleep 2500`nkey M-x`ntype save-options`nkey RET`ndump saved`n")
+    $sids = @((Get-Acl -LiteralPath $home_).Access | ForEach-Object { $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } | Sort-Object -Unique)
+    $allowed = @([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value, "S-1-5-18", "S-1-5-32-544")
+    Check "created state directory is private to the user (0700)" ($sids.Count -gt 0 -and @($sids | Where-Object { $allowed -notcontains $_ }).Count -eq 0) ($sids -join ",")
     Check "save creates the state directory" ($null -ne (Get-State "custom.json") -and (Get-State "custom.json") -eq "{}") ([string](Get-State "custom.json"))
     Put "custom.json" '{"@faces": {"keyword": {"fg": "4", "bg": "@code-bg"}, "string": {"fg": "#ABCDEF"}, "comment": {"fg": "red"}}}'
     $o = Run-Nem ("sleep 2500`ndump start`nkey M-x`ntype save-options`nkey RET`ndump saved`n")
@@ -213,6 +216,7 @@ nem.defineAIPreset({name: "aa-throw", tools: ["pwd"], system: function () { thro
     Remove-Item -LiteralPath (Join-Path $home_ "init.js")
     [System.IO.File]::WriteAllText((Join-Path $tmp "hl.md"), "x`n``````javascript`nconst a = 1; // c`n```````n<!--`ny`n", $utf8)
     [System.IO.File]::WriteAllBytes((Join-Path $tmp "bad.bin"), [byte[]](0x81, 0x20, 0xFF, 0x0A))
+    [Environment]::SetEnvironmentVariable("NEM_DRIVE_FULL_HTML", "1")
     $o = Run-Nem ("preview-windows`nsleep 2500`n" + (Eval-Step "nem.setOption('font-size', 18); nem.setOption('font-family', 'Consolas'); 'x'" "font") +
         "key C-x`nkey C-f`ntype hl.md`nkey RET`ndump md`n" +
         "key M-x`ntype preview-buffer`nkey RET`ndump preview`n" +
@@ -222,7 +226,9 @@ nem.defineAIPreset({name: "aa-throw", tools: ["pwd"], system: function () { thro
     Check "code fence has markup with the block background" ($md -match '\|\s```javascript.*\{.*0-13:markup\+code-block') $md
     Check "embedded language by alias keeps the background" ($md -match 'const a = 1; // c.*\{.*0-5:keyword\+code-block.*13-17:comment\+code-block') $md
     Check "block comment continues to following lines" ($md -match '\|\sy\s+\{.*0-1:comment') $md
+    [Environment]::SetEnvironmentVariable("NEM_DRIVE_FULL_HTML", $null)
     $pv = Section $o "preview"
+    Check "markdown preview CSS uses the Windows fonts of markdown.js" ($pv.Contains('"Segoe UI", "Yu Gothic UI", Meiryo') -and $pv.Contains('Consolas, "Cascadia Mono"') -and -not $pv.Contains("Hiragino")) ($pv.Substring(0, [Math]::Min(300, $pv.Length)))
     Check "markdown preview page highlights code with nem.highlight" ($pv.Contains('<code class="language-javascript"><span class="f-keyword">const</span>')) ($pv.Substring(0, [Math]::Min(600, $pv.Length)))
     Check "undecodable file is an error" ((Echo-Of (Section $o "bad")) -match '^Cannot read .*bad\.bin: 文字コードが読めません（utf-8・cp932 のどれでもない）$') (Echo-Of (Section $o "bad"))
 
@@ -285,6 +291,53 @@ nem.defineAIPreset({name: "aa-throw", tools: ["pwd"], system: function () { thro
     Check "only the fake child was asked to run" (([regex]::Matches($o, '(?m)^##### fake-run command=\[nem-no-such-program build\]')).Count -eq 1) (($o -split "`n" | Where-Object { $_ -like "##### fake*" }) -join " ")
     $o = Run-Nem ("fake 0 hold prompt`nsleep 2500`nkey M-x`ntype shell`nkey RET`nsleep 500`ndump term`nkey C-x`nkey C-q`ndump ro`n")
     Check "C-x C-q in a terminal buffer is refused" ((Echo-Of (Section $o "ro")) -eq "端末のバッファは C-c C-j / C-c C-k で切り替える") ((Section $o "ro"))
+
+    # ---- 12) 同梱の組 default の指示とツール（js-api §7.1）。相手は 127.0.0.1 の聞くだけの口（どこにも送らない・返事もしない）
+    Remove-Item -LiteralPath (Join-Path $home_ "init.js") -ErrorAction SilentlyContinue
+    $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+    $listener.Start()
+    $savedOllama = [Environment]::GetEnvironmentVariable("OLLAMA_HOST")
+    [Environment]::SetEnvironmentVariable("OLLAMA_HOST", ("http://127.0.0.1:{0}" -f $listener.LocalEndpoint.Port))
+    $body = ""
+    # 受ける側は別のスレッドで 1 件だけ読み、500 を返して終わる
+    $server = Start-ThreadJob -ArgumentList $listener -ScriptBlock {
+        param($l)
+        $wait = $l.AcceptTcpClientAsync()
+        if (-not $wait.Wait(60000)) { return "" }
+        $client = $wait.Result
+        $client.ReceiveTimeout = 10000
+        $stream = $client.GetStream()
+        $mem = New-Object System.IO.MemoryStream
+        $buf = New-Object byte[] 65536
+        try {
+            while (($n = $stream.Read($buf, 0, $buf.Length)) -gt 0) {
+                $mem.Write($buf, 0, $n)
+                $bytes = $mem.ToArray()
+                $head = [System.Text.Encoding]::ASCII.GetString($bytes)
+                $at = $head.IndexOf("`r`n`r`n")
+                if ($at -ge 0 -and $head -match '(?i)content-length:\s*(\d+)' -and $bytes.Length -ge $at + 4 + [int]$Matches[1]) { break }
+            }
+            $reply = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 500 stop`r`nContent-Length: 0`r`nConnection: close`r`n`r`n")
+            $stream.Write($reply, 0, $reply.Length)
+        } catch { }
+        $client.Close()
+        return [System.Text.Encoding]::UTF8.GetString($mem.ToArray())
+    }
+    try {
+        $o = Run-Nem ("sleep 2500`n" + (Eval-Step "nem.call('ai', {task: 'zz-task', provider: 'ollama'}); 'sent'" "sent") + "sleep 3000`n")
+        $body = [string](Receive-Job -Job $server -Wait)
+    } finally {
+        [Environment]::SetEnvironmentVariable("OLLAMA_HOST", $savedOllama)
+        $listener.Stop()
+        Remove-Job -Job $server -Force -ErrorAction SilentlyContinue
+    }
+    $json = $null
+    $at = $body.IndexOf("`r`n`r`n{")
+    if ($at -ge 0) { try { $json = $body.Substring($at + 4) | ConvertFrom-Json -AsHashtable -Depth 30 } catch { } }
+    $system = if ($json) { [string](@($json["messages"] | Where-Object { $_["role"] -eq "system" })[0]["content"]) } else { "" }
+    Check "default preset system text is the Windows branch with the directory" ($system.Contains("text editor for Windows") -and $system.Contains("NOT Node.js") -and -not $system.Contains("macOS") -and $system.Contains("nem-next-state-")) ($system.Substring(0, [Math]::Min(300, $system.Length)) + " | " + $body.Substring(0, [Math]::Min(200, $body.Length)))
+    $toolNames = if ($json -and $json["tools"]) { @($json["tools"] | ForEach-Object { $_["function"]["name"] }) } else { @() }
+    Check "default preset sends its 24 tools" ($toolNames.Count -eq 24 -and ($toolNames -contains "create-file") -and ($toolNames -contains "current-message")) ($toolNames -join ",")
 } finally {
     Exit-NemLock $lock
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }

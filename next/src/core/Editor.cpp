@@ -598,7 +598,12 @@ void Editor::handleResize(const input::ResizeEvent& e) {
     if (e.rows > 0) f->rows = e.rows;
     if (e.cols > 0) f->cols = e.cols;
     relayout(*f);
-    for (auto& w : f->windows) w->followCursor = true;
+    for (auto& w : f->windows) {
+      w->followCursor = true;
+      if (!f->sized && w->recenterOnFirstSize) w->recenter = true;
+      w->recenterOnFirstSize = false;
+    }
+    f->sized = true;
     dirty = true;
   }
 }

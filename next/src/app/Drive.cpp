@@ -75,10 +75,12 @@ std::wstring render(const view::Snapshot& s, bool cells) {
   for (const auto& p : s.previews) {
     std::wstring html = p.html;
     const std::size_t body = html.find(L"<body");
-    if (body != std::wstring::npos) html = html.substr(body);
+    // 頁の頭（<head> の CSS）も見る確かめは NEM_DRIVE_FULL_HTML を立てる
+    if (body != std::wstring::npos && GetEnvironmentVariableW(L"NEM_DRIVE_FULL_HTML", nullptr, 0) == 0) html = html.substr(body);
     for (auto& c : html)
       if (c == L'\n') c = L' ';
-    o += L"preview: " + p.title + L" serial=" + std::to_wstring(p.showSerial) + L" base=" + p.baseDirectory + L" " + html.substr(0, 300) + L"\n";
+    if (GetEnvironmentVariableW(L"NEM_DRIVE_FULL_HTML", nullptr, 0) == 0) html = html.substr(0, 300);
+    o += L"preview: " + p.title + L" serial=" + std::to_wstring(p.showSerial) + L" base=" + p.baseDirectory + L" " + html + L"\n";
   }
   return o;
 }

@@ -134,6 +134,18 @@ try {
     Check "remote-enabled nil opens no socket" ((-not $first.HasExited) -and -not (Test-Path -LiteralPath (Join-Path $home_ "nem.sock")))
     $code = Start-Second @("b.txt")
     Check "hand-off works without the socket" ($code -eq 0) "exit $code"
+    # 6) NEM_SOCKET で口の場所を変える（remote-enabled が nil でも、与えれば開く・remote-mcp.md §6）
+    $null = $first.CloseMainWindow()
+    if (-not $first.WaitForExit(8000)) { $first.Kill(); $first.WaitForExit(5000) | Out-Null }
+    [System.IO.File]::WriteAllText((Join-Path $home_ "custom.json"), '{}', $utf8)
+    $other = Join-Path $tmp "o.sock"
+    [Environment]::SetEnvironmentVariable("NEM_SOCKET", $other)
+    try {
+        $first = Start-Process -FilePath $Exe -ArgumentList '"a.txt"' -WorkingDirectory $work -PassThru
+        $null = $first.Handle
+        for ($i = 0; $i -lt 60 -and -not (Test-Path -LiteralPath $other); $i++) { Start-Sleep -Milliseconds 200 }
+    } finally { [Environment]::SetEnvironmentVariable("NEM_SOCKET", $null) }
+    Check "NEM_SOCKET moves the socket" ((Test-Path -LiteralPath $other) -and -not (Test-Path -LiteralPath (Join-Path $home_ "nem.sock")))
 } finally {
     if ($first -and -not $first.HasExited) {
         $null = $first.CloseMainWindow()

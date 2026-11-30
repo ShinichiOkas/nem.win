@@ -121,6 +121,7 @@ struct Window {
   text::MarkerId start{};   // 先頭の表示行の頭の位置（nem.mac の Window.start と同じ本文の目印。v == 0 はまだ無い＝top の行の頭）
   bool recenter = false;    // 次の描画でポイントの表示行を中央にする（バッファを出した窓。nem.mac の recenterRequested）
   view::Rect rect;          // モードラインの行を含む。Editor が分け方から計算する
+  bool recenterOnFirstSize = false;  // 画面の大きさが届く前に開いた行（起動の +行）は、最初の大きさで中央に寄せ直す
   bool partialWidth = false;  // フレームの幅より狭い（左右に分けた窓。余白の分、本文が 1 桁狭い）
   bool followCursor = true; // 次の描画でポイントが見える位置へ top を直す
   // ---- 画面の表示行（display.md）
@@ -137,6 +138,7 @@ class Frame {
  public:
   FrameId id;
   int rows = 22, cols = 80;        // 画面の無い環境は本文 80 桁 × 20 行（display.md §4.2）。画面があれば Shell の ResizeEvent。最後の 1 行はミニバッファ／エコー、残りを窓が分ける
+  bool sized = false;              // 画面の大きさ（ResizeEvent）が 1 度でも届いた
   WindowId selected;
   std::vector<std::unique_ptr<Window>> windows;   // other-window の順
   std::wstring title = L"nem";

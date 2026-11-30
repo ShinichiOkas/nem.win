@@ -185,6 +185,7 @@ void openRequests(core::Editor& ed, const std::vector<OpenRequest>& requests) {
       b.setPoint(std::min<Pos>(start + column, b.text.lineEnd(line)));
       core::Window& w = ed.selectedWindow();
       w.recenter = true;  // その行を窓の中央に
+      w.recenterOnFirstSize = !ed.currentFrame().sized;  // 起動の時は窓の大きさがまだ届いていないことがある
     } catch (const NemError& e) {
       ed.message(e.message);
     }
