@@ -351,7 +351,7 @@ std::wstring moveToTrash(const std::wstring& absPath) {
 
 LoadResult loadFile(const std::wstring& absPath, std::optional<Encoding> forced) {
     LoadResult r;
-    std::optional<std::vector<unsigned char>> bytes;
+    std::optional<std::vector<unsigned char>> bytes = readFileBytes(absPath);
     if (!bytes.has_value()) {
         r.existed = false;
         r.coding = FileCoding::defaults();

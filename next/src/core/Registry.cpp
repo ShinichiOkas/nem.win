@@ -67,9 +67,7 @@ void setupRegistry(Editor& ed) {
           c.params.push_back(std::move(q));
         }
       }
-      const std::wstring name = c.name;
-      c.body = [name](const CallContext&) -> Value { throw NemError(L"未実装: " + name); };
-      ed.commands().define(std::move(c));
+      ed.commands().define(std::move(c));  // 本体なし → implemented が偽 → 呼ぶと「未実装: 名前」
     }
   }
 
@@ -101,6 +99,9 @@ void setupRegistry(Editor& ed) {
   ed.keymaps().registerCommands(ed.commands());
   ed.options().registerCommands(ed.commands(), [e] { return e->working().id; });
   ed.modes().registerCommands(ed.commands(), [e] { return e->working().id; });
+  // save-options は ~/.nem/custom.json（入れてある nem と同じ場所）を書く。顔（@faces）の書き出しがまだで、利用者の設定を
+  // 欠かして上書きしうるので、揃うまで未実装にする（customize の役が入れる）。
+  if (Command* c = ed.commands().findMutable(L"save-options")) c->implemented = false;
 
   // 4. 既定の割り当て（registry.json が正）
   if (const Value* maps = reg.get(L"keymaps")) {

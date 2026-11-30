@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Png,
     [string]$Type = "",
     [string[]]$Files = @(),
+    [int[]]$Keys = @(),
     [int]$WaitMs = 2500
 )
 $ErrorActionPreference = "Stop"
@@ -22,7 +23,7 @@ public static class NemWinProbe {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="PostMessageW")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   public static IntPtr Find(uint pid) {
@@ -35,7 +36,7 @@ public static class NemWinProbe {
 [NemWinProbe]::SetProcessDPIAware() | Out-Null
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-next-check-" + $PID)
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-$envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"; "NEM_NO_ACTIVATE" = "1" }
+$envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"; "NEM_NO_ACTIVATE" = "1"; "NEM_SHELL_OFFSCREEN" = "1" }
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 $p = $null
@@ -50,6 +51,15 @@ try {
     Start-Sleep -Milliseconds $WaitMs
     if ($Type) {
         foreach ($c in $Type.ToCharArray()) { [NemWinProbe]::PostMessage($h, 0x0102, [IntPtr][int]$c, [IntPtr]1) | Out-Null; Start-Sleep -Milliseconds 15 }
+        Start-Sleep -Milliseconds 700
+    }
+    if ($Keys.Count -gt 0) {
+        foreach ($vk in $Keys) {
+            [NemWinProbe]::PostMessage($h, 0x0100, [IntPtr][int]$vk, [IntPtr]1) | Out-Null
+            Start-Sleep -Milliseconds 60
+            [NemWinProbe]::PostMessage($h, 0x0101, [IntPtr][int]$vk, [IntPtr]0xC0000001) | Out-Null
+            Start-Sleep -Milliseconds 60
+        }
         Start-Sleep -Milliseconds 700
     }
     $sb = New-Object System.Text.StringBuilder 256

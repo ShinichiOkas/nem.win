@@ -1,53 +1,113 @@
-// nem-next の入口: 部品をつなぐだけ。いまは仮の窓と固定の写し（最初の起動版）。
+// nem-next の入口: 部品をつなぐだけ（窓 = Shell・中核 = Core・JS = JsHost）。
+//   nem-next [ファイル…]
+//   nem-next --dump-registry <パス>   登録簿（commands[] の name・implemented など）を JSON で書いて終わる（窓を出さない）
 #include <windows.h>
+#include <shellapi.h>
 
-#include "TempShell.h"
+#include <atomic>
+#include <string>
+#include <vector>
+
+#include "../core/Core.h"
+#include "../shell/Shell.h"
+#include "Drive.h"
+#include "nem/core/FileIO.h"
 
 namespace {
 
-nem::view::SnapshotPtr staticSnapshot() {
-  auto s = std::make_shared<nem::view::Snapshot>();
-  s->version = 1;
-  nem::view::FrameView f;
-  f.id = nem::FrameId{1};
-  f.title = L"nem-next";
-  nem::view::WindowView w;
-  w.id = nem::WindowId{1};
-  w.rect = {0, 0, 20, 90};
-  w.selected = true;
-  w.modeLineSelected = true;
-  w.cursor.style = nem::view::Cursor::Style::Hidden;
-  w.modeLine = L" U:--  *scratch*    All  L1  C0    (Fundamental)";
-  const wchar_t* text[] = {L"nem-next（作り直し）の最初の起動版です。窓が出るところまで。", L"文字の入力はこの次の版で入ります。"};
-  for (int i = 0; i < 2; ++i) {
-    auto l = std::make_shared<nem::view::Line>();
-    l->number = i;
-    l->text = text[i];
-    for (std::uint32_t u = 0; u <= l->text.size(); ++u) l->graphemeU16.push_back(u);
-    w.lines.push_back(std::move(l));
+std::wstring exeDirectory() {
+  std::wstring buf(32768, L'\0');
+  const DWORD n = GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size()));
+  buf.resize(n);
+  const std::size_t i = buf.find_last_of(L'\\');
+  return i == std::wstring::npos ? buf : buf.substr(0, i);
+}
+
+bool hasEnv(const wchar_t* name) {
+  wchar_t b[8];
+  return GetEnvironmentVariableW(name, b, 8) > 0;
+}
+
+// Core は写しの行き先を先に、Shell は入力の列を先に要るので、間に取り次ぎを挟む。
+struct Relay final : nem::view::SnapshotSink {
+  std::atomic<nem::view::SnapshotSink*> target{nullptr};
+  void publish(nem::view::SnapshotPtr s) override {
+    if (auto* t = target.load()) t->publish(std::move(s));
   }
-  f.windows.push_back(std::move(w));
-  f.current = true;
-  s->frames.push_back(std::move(f));
-  return s;
+};
+
+int dumpRegistry(const std::wstring& path) {
+  nem::js::SystemClock clock;
+  Relay relay;
+  auto host = nem::js::createWebView2Host();
+  nem::core::Core core(relay, *host, clock);
+  nem::core::EditorConfig config;
+  config.startDirectory = nem::core::startupDirectory();
+  core.configure(config);
+  nem::Value root = nem::Value::obj();
+  root.set(L"format", nem::Value::string(L"nem-registry/1"));
+  root.set(L"implementation", nem::Value::string(L"nem.win-next"));
+  root.set(L"commands", core.editor().commands().registryCommands());
+  try {
+    const std::string u8 = nem::wideToUtf8(root.jsonString());
+    nem::core::writeFileAtomic(nem::core::absolutePath(path, nem::core::startupDirectory()), std::vector<unsigned char>(u8.begin(), u8.end()));
+  } catch (const nem::NemError&) {
+    return 1;
+  }
+  return 0;
 }
 
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
-  nem::input::Inbox inbox;
-  nem::tempshell::TempShell shell(inbox);
-  if (!shell.start().isOk()) return 1;
-  shell.publish(staticSnapshot());
-  // 中核がまだ無いので、閉じるはここで受ける
-  HANDLE closer = CreateThread(nullptr, 0, [](LPVOID p) -> DWORD {
-    auto* in = static_cast<nem::input::Inbox*>(p);
-    for (;;) {
-      auto e = in->take(std::nullopt);
-      if (e && std::holds_alternative<nem::input::FrameClosed>(*e)) ExitProcess(0);
-    }
-  }, &inbox, 0, nullptr);
-  const int r = shell.runMessageLoop();
-  if (closer) CloseHandle(closer);
-  ExitProcess(static_cast<UINT>(r));
+  int argc = 0;
+  LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+  std::vector<std::wstring> args(argv + 1, argv + argc);
+  LocalFree(argv);
+  if (args.size() >= 2 && args[0] == L"--dump-registry") return dumpRegistry(args[1]);
+  if (args.size() >= 3 && args[0] == L"--drive") {
+    auto driven = nem::js::createWebView2Host();
+    nem::core::EditorConfig c;
+    c.resourceDirectory = exeDirectory() + L"\\nem-resources";
+    c.startDirectory = nem::core::startupDirectory();
+    return nem::app::drive(args[1], args[2], c, *driven);
+  }
+
+  nem::js::SystemClock clock;
+  Relay relay;
+  auto host = nem::js::createWebView2Host();
+  nem::core::Core core(relay, *host, clock);
+
+  wchar_t cwdBuf[32768];
+  const DWORD cwdLen = GetCurrentDirectoryW(32768, cwdBuf);
+  const std::wstring cwd(cwdBuf, cwdLen);
+
+  nem::core::EditorConfig config;
+  config.resourceDirectory = exeDirectory() + L"\\nem-resources";
+  config.startDirectory = nem::core::startupDirectory();
+  for (const auto& a : args)
+    if (a.rfind(L"--", 0) != 0) config.openFiles.push_back(nem::core::absolutePath(a, cwd));
+
+  nem::shell::Shell shell(core.inbox());
+  if (const nem::Status s = shell.start(); !s.isOk()) {
+    MessageBoxW(nullptr, s.message.c_str(), L"nem-next", MB_OK | MB_ICONERROR);
+    return 1;
+  }
+  relay.target = &shell;
+
+  core.configure(config);
+  auto& platform = core.editor().platform;
+  if (!hasEnv(L"NEM_NO_CLIPBOARD")) {
+    platform.readClipboard = [&shell] { return shell.readClipboard(); };
+    platform.writeClipboard = [&shell](const std::wstring& t) { shell.writeClipboard(t); };
+  }
+  platform.beep = [&shell] { shell.beep(); };
+
+  core.start();
+  const int code = shell.runMessageLoop();
+  relay.target = nullptr;
+  core.inbox().push(nem::input::Quit{});
+  core.join();
+  host->stop();  // 中核の Inbox を壊す前に JsHost を止める
+  return code;
 }

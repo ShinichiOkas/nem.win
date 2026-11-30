@@ -1,4 +1,6 @@
 // 打鍵の流れ（keys.md §2・§4・§5）・コマンドの実行（commands.md §5・§6）・ミニバッファと補完（concepts §9）・読み取り。
+#include <windows.h>
+
 #include <algorithm>
 
 #include "EditorImpl.h"

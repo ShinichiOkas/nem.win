@@ -4,9 +4,11 @@
 namespace nem::core {
 
 void registerBasicCommands(Editor& ed);
+void registerHelpBasics(Editor& ed);
 
 void registerAllFeatures(Editor& ed) {
   registerBasicCommands(ed);
+  registerHelpBasics(ed);
 }
 
 }  // namespace nem::core

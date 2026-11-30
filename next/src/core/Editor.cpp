@@ -84,9 +84,8 @@ void Buffer::setContent(std::wstring_view s, bool keepPoint) {
 void Buffer::appendOutput(std::wstring_view s) {
   if (s.empty()) return;
   const bool atEnd = point() == text.size();
-  text.setUndoRecording(false);
+  // 取り消しの記録を止めると記録が全部消えるので止めない（記録しないバッファは持ち主が setUndoRecording(false) にする）
   (void)text.insert(text.size(), s);
-  text.setUndoRecording(true);
   if (atEnd) text.setMarker(point_, text.size());
 }
 bool Buffer::readOnly() const { return modeRegistry_ && modeRegistry_->isReadOnly(id); }
