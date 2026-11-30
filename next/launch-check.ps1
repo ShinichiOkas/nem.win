@@ -86,10 +86,15 @@ try {
     $r = New-Object NemWinProbe+RECT
     [NemWinProbe]::GetWindowRect($h, [ref]$r) | Out-Null
     $bmp = New-Object System.Drawing.Bitmap(($r.R - $r.L), ($r.B - $r.T))
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $dc = $g.GetHdc()
-    [NemWinProbe]::PrintWindow($h, $dc, 2) | Out-Null
-    $g.ReleaseHdc($dc); $g.Dispose()
+    # 画面の外の窓の 1 回目の PrintWindow(PW_RENDERFULLCONTENT) は、メニューの帯が白いまま返ることがある（K-SH-8。同じ窓でも
+    # PrintWindow の 0 と 2 回目からは 4 項目が写る）。1 回目は捨てて、2 回目の絵を残す
+    foreach ($shot in 1, 2) {
+        $g = [System.Drawing.Graphics]::FromImage($bmp)
+        $dc = $g.GetHdc()
+        [NemWinProbe]::PrintWindow($h, $dc, 2) | Out-Null
+        $g.ReleaseHdc($dc); $g.Dispose()
+        if ($shot -eq 1) { Start-Sleep -Milliseconds 200 }
+    }
     $bmp.Save($Png, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
     Write-Host "[check] window title='$($sb.ToString())' saved $Png"
     [NemWinProbe]::PostMessage($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
