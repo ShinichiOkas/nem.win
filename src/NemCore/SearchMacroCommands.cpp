@@ -417,12 +417,11 @@ void SearchMacroExtras::registerCommands() {
                      throw NemError(L"Buffer is read-only: " + b.name());
                  const std::wstring label = re ? L"Query replace regexp" : L"Query replace";
                  const std::wstring history = re ? L"replace-regexp" : L"replace";
+                 // 履歴 replace・replace-regexp へは尋ねる口が足す
                  E->askString(label + L": ", history, [E, args, proceed, label, history](const std::wstring& from) mutable {
-                     if (E->host.addHistory) E->host.addHistory(history, from); // 履歴 replace・replace-regexp（空は足さない）
                      if (from.empty()) return;
                      args.set(L"from", Value::string(from));
                      E->askString(label + L" " + from + L" with: ", history, [E, args, proceed, history](const std::wstring& to) mutable {
-                         if (E->host.addHistory) E->host.addHistory(history, to);
                          args.set(L"to", Value::string(to));
                          proceed(args);
                      }, AskOptions{});

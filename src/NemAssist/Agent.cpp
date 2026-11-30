@@ -456,10 +456,12 @@ void Assistant::askProvider(const std::wstring& prompt, const std::function<void
     const Provider cur = llm_.settings().provider();
     std::weak_ptr<bool> alive = alive_;
     auto d = done;
+    if (ed_.askString.started) ed_.askString.started();
     host_.readString(prompt + L" (default " + providerName(cur) + L"): ", providerNames(), true, L"llm-provider",
                      [this, alive, cur, d](std::optional<std::wstring> ans) {
                          auto a = alive.lock();
                          if (!a || !*a || !ans) return;
+                         if (ed_.askString.answered) ed_.askString.answered(L"llm-provider", *ans);
                          std::wstring t = trimW(*ans);
                          if (t.empty()) { d(cur); return; }
                          auto p = providerFromName(t);
@@ -487,12 +489,14 @@ void Assistant::askModelThenProceed(Provider p, const std::function<void(std::op
         } else if (!models.empty()) {
             note = L"・" + std::to_wstring(models.size()) + L" 件から TAB で";
         }
+        if (ed_.askString.started) ed_.askString.started();
         host_.readString(L"Model for " + pn + note + L" (default " + (cur.empty() ? std::wstring(L"最初のモデル") : cur) + L"): ",
                          models, false, L"llm-model",
                          [this, alive, d](std::optional<std::wstring> ans) {
                              auto a2 = alive.lock();
                              if (!a2 || !*a2) return;
                              if (!ans) { d(std::nullopt); return; }
+                             if (ed_.askString.answered) ed_.askString.answered(L"llm-model", *ans);
                              d(trimW(*ans));
                          });
     });
@@ -646,9 +650,11 @@ void Assistant::install() {
             if (!host_.readString) { proceed(seed); return; } // 欠けていれば検査が「引数 task が要ります」
             auto pr = proceed;
             std::weak_ptr<bool> alive = alive_;
-            host_.readString(L"AI task: ", {}, false, L"ai", [alive, pr](std::optional<std::wstring> ans) {
+            if (ed_.askString.started) ed_.askString.started();
+            host_.readString(L"AI task: ", {}, false, L"ai", [this, alive, pr](std::optional<std::wstring> ans) {
                 auto a = alive.lock();
                 if (!a || !*a || !ans) return;
+                if (ed_.askString.answered) ed_.askString.answered(L"ai", *ans);
                 Value args = Value::obj();
                 args.set(L"task", Value::string(*ans));
                 pr(std::move(args));

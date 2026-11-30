@@ -33,6 +33,10 @@ std::wstring absolutePath(const std::wstring& path, const std::wstring& baseDir)
 // 表示用: ホームの下なら `~/` ＋ 残り（残りの区切りは OS の `\`）。ほかは絶対パスのまま。
 std::wstring displayPath(const std::wstring& absPath);
 
+// ミニバッファで打ったファイル名: 区切りの後ろに「ドライブ文字の指定」「~」「\\ で始まる UNC」が現れたら、そこから後ろを採る。
+//   入力欄の初期値（いまのディレクトリ）を消さずに絶対パスを打ち足せる。Windows のパスの途中に `C:` は現れないので曖昧にならない。
+std::wstring substituteTypedPath(const std::wstring& typed);
+
 // 末尾の名前・親ディレクトリ。
 std::wstring fileNameOf(const std::wstring& path);
 std::wstring directoryOf(const std::wstring& path);

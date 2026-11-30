@@ -24,6 +24,31 @@ AskOptions bufferNameOptions(Editor& ed) {
     return o;
 }
 
+// b を path のファイルにして保存し、バッファ名をファイル名に、モードをそのファイルのものにする（write-file・path つきの save-buffer）。
+//   書けなかったとき（ディレクトリ・権限）はバッファの結び付きを変えない。
+void visitAndSave(Editor& ed, Buffer& b, const std::wstring& path) {
+    const std::wstring p = absolutePath(path, b.defaultDirectory());
+    if (isDirectory(p)) throw NemError(p + L" is a directory");
+    FileState next = ed.fileStateOf(b);
+    const bool renamed = !next.path || *next.path != p;
+    next.path = p;
+    saveToFile(next, b.text());
+    ed.fileStateOf(b) = next;
+    b.setFilePath(p);
+    b.setDefaultDirectory(directoryOf(p));
+    b.setModified(false);
+    if (renamed && b.name() != fileNameOf(p)) {
+        std::vector<std::wstring> others;
+        for (Buffer* o : ed.buffers()) if (o != &b) others.push_back(o->name());
+        const std::wstring newName = uniqueBufferName(fileNameOf(p), others);
+        b.setName(newName);
+        ed.modes.setBufferName(&b, newName);
+    }
+    if (renamed) ed.modes.applyModeForFile(&b, p);
+    ed.echo(L"Wrote " + p);
+    ed.hooks.run(L"after-save-hook", b.name());
+}
+
 } // namespace
 
 // §4.1: ファイルを開いていまのバッファにし、バッファ名を返す（find-file・find-file-other-frame・openFileOtherWindow が使う）。
@@ -75,16 +100,6 @@ void registerFileCommands(Editor& ed) {
         Command c;
         c.name = L"find-file";
         c.doc = L"ファイルを開く（ディレクトリなら Dired）。戻り値はバッファ名";
-        // path が無ければミニバッファで尋ねる（M-x find-file・C-x C-f）。RET で続きの検査→本体へ進む
-        c.collect = [E](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
-            const Value* v = args.get(L"path");
-            if (v && v->isString() && !v->s.empty()) { proceed(args); return; }
-            if (!E->askString) throw NemError(L"find-file: 引数 path が要ります（対話では集められません）");
-            E->askString(L"Find file: ", L"file", [args, proceed](const std::wstring& input) mutable {
-                args.set(L"path", Value::string(input));
-                proceed(args);
-            });
-        };
         c.params = {Param::requiredString(L"path", L"ファイルのパス（~ 可）")};
         c.returnType = L"string";
         c.returns = L"バッファ名";
@@ -112,12 +127,9 @@ void registerFileCommands(Editor& ed) {
         c.interactive = true;
         c.body = [E](const CallContext& cc) -> Value {
             Buffer& b = E->currentBuffer();
+            // path があればそのファイルにしてから保存する（nem.mac Builtins.swift: 変更が無くても書く）
+            if (cc.has(L"path")) { visitAndSave(*E, b, cc.string(L"path")); return Value::null(); }
             FileState& st = E->fileStateOf(b);
-            if (!st.path && cc.has(L"path")) {
-                std::wstring p = absolutePath(cc.string(L"path"), b.defaultDirectory());
-                st.path = p;
-                b.setFilePath(p);
-            }
             if (!st.path) throw NemError(L"Buffer has no file（path を与える）");
             if (!b.modified()) { E->echo(L"(No changes need to be saved)"); return Value::null(); }
             saveToFile(st, b.text());
@@ -139,22 +151,7 @@ void registerFileCommands(Editor& ed) {
         c.recordable = true;
         c.interactive = true;
         c.body = [E](const CallContext& cc) -> Value {
-            Buffer& b = E->currentBuffer();
-            std::wstring p = absolutePath(cc.string(L"path"), b.defaultDirectory());
-            FileState& st = E->fileStateOf(b);
-            st.path = p;
-            b.setFilePath(p);
-            b.setDefaultDirectory(directoryOf(p));
-            saveToFile(st, b.text());
-            b.setModified(false);
-            std::vector<std::wstring> others;
-            for (Buffer* o : E->buffers()) if (o != &b) others.push_back(o->name());
-            std::wstring newName = uniqueBufferName(fileNameOf(p), others);
-            b.setName(newName);
-            E->modes.setBufferName(&b, newName);
-            E->modes.applyModeForFile(&b, p);
-            E->echo(L"Wrote " + p);
-            E->hooks.run(L"after-save-hook", b.name());
+            visitAndSave(*E, E->currentBuffer(), cc.string(L"path"));
             return Value::null();
         };
         reg.define(std::move(c));
@@ -241,7 +238,7 @@ void registerFileCommands(Editor& ed) {
             }
             if (dirty.empty()) { if (E->quitHandler) E->quitHandler(); return Value::null(); }
             if (!E->askString) throw NemError(L"save-buffers-kill-terminal: 未保存のバッファがあり、確かめを尋ねられません（対話でだけ呼べます）");
-            E->askString(L"Modified buffers exist (" + dirty + L"); exit anyway? (yes or no) ", L"",
+            E->askString(L"Modified buffers exist (" + dirty + L"); exit anyway? (yes or no) ", L"minibuffer",
                          [E](const std::wstring& ans) {
                              if (!ans.empty() && (ans[0] == L'y' || ans[0] == L'Y')) { if (E->quitHandler) E->quitHandler(); }
                              else E->echo(L"");

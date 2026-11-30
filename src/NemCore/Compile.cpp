@@ -296,7 +296,6 @@ Value CompileEngine::compile(const std::wstring& commandIn, const std::wstring& 
     auto dflt = defaultCompileCommand(cur);
     std::wstring command = commandIn.empty() ? dflt.first : commandIn;
     std::wstring directory = directoryIn.empty() ? dflt.second : normalizeDir(directoryIn);
-    if (host_.addHistory) host_.addHistory(L"compile", command);
     rememberCommand(directory, command);
     lastCompile_ = std::make_pair(command, directory);
     startInBuffer(L"*compilation*", command, directory, false);

@@ -65,7 +65,6 @@ void showShellOutput(EditorHost& host, const std::wstring& output, int status) {
 Value shellCommand(EditorHost& host, const std::wstring& commandIn, bool insert) {
     std::wstring command = trim(commandIn);
     if (command.empty()) throw NemError(L"コマンドが空です");
-    if (host.addHistory) host.addHistory(L"shell-command", command);
 
     // 末尾が & なら端末のバッファで裏で走らせる
     if (command.back() == L'&') {
@@ -101,7 +100,6 @@ Value shellCommandOnRegion(EditorHost& host, const std::wstring& commandIn, bool
         std::wstring name = host.currentBufferName ? host.currentBufferName() : L"";
         throw NemError(L"Buffer is read-only: " + name);
     }
-    if (host.addHistory) host.addHistory(L"shell-command", command);
 
     const int timeout = shellCommandTimeoutSeconds(host);
     ProcessResult r = runProcess(command, dirOf(host), wideToUtf8(*region), timeout);

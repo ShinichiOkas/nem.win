@@ -81,10 +81,22 @@ public:
                                         && std::is_invocable_v<F&, const std::wstring&, const std::wstring&, Done>, int> = 0>
     AskStringHook& operator=(F f) { fn4_ = nullptr; fn3_ = std::move(f); return *this; }
 
+    // 尋ねる口を通る読み込みの始まりと確定。履歴はここで一括して足す（nem.mac の readString／exitMinibuffer と同じ。
+    //   コマンドの本体は足さない）。Editor が差し込み、差し込み（operator=）を替えても残る。中断（C-g）は done が呼ばれないので足さない。
+    std::function<void()> started;
+    std::function<void(const std::wstring& history, const std::wstring& answer)> answered;
+
     explicit operator bool() const { return static_cast<bool>(fn4_) || static_cast<bool>(fn3_); }
     void operator()(const std::wstring& prompt, const std::wstring& history, Done done, const AskOptions& opts = {}) const {
-        if (fn4_) fn4_(prompt, history, std::move(done), opts);
-        else if (fn3_) fn3_(prompt, history, std::move(done));
+        if (!*this) return;
+        if (started) started();
+        Done wrapped = [record = answered, history, inner = std::move(done)](const std::wstring& answer) {
+            if (record && !history.empty()) record(history, answer); // 打ったままを残す
+            // ファイル名の読み込みは、初期値の後ろに打ち足した絶対パスを採る（substituteTypedPath）
+            inner(history == L"file" ? substituteTypedPath(answer) : answer);
+        };
+        if (fn4_) fn4_(prompt, history, std::move(wrapped), opts);
+        else if (fn3_) fn3_(prompt, history, std::move(wrapped));
     }
 
 private:
@@ -167,6 +179,8 @@ public:
     //   第 4 引数 AskOptions（補完候補・requireMatch・asciiOnly・spaceCompletes。nem.mac の CompletionTable）は省ける。
     //   差し込みは 3 引数（候補と旗を捨てる）でも 4 引数でもよい（AskStringHook が見分ける）。NemWin は 4 引数で差し込むこと。
     AskStringHook askString;
+    //   ミニバッファで読んでいる最中か（NemWin が currentHistoryName を差し込む。読んでいなければ nullopt）。
+    bool minibufferReading() const { return currentHistoryName && currentHistoryName().has_value(); }
     //   キー列を 1 打ずつ読んで束縛に届いたら止まる（nem.mac Help.swift の readKeySequence。describe-key／describe-key-briefly）。
     //   done にはキー名の列（"C-x C-f" など）。NemWin が差し込む。無ければ askString に落として文字列で受ける（台本・selftest の従来の経路）。
     std::function<void(const std::wstring& prompt, std::function<void(const std::wstring&)> done)> readKeySequence;
@@ -294,6 +308,10 @@ void registerPartialEditCommands(Editor& ed);
 // 機能群（FeatureCommands.cpp・features.md）: shell-command・compile・grep・Dired・customize・help の 40 コマンドを
 //   Param/Value 版で登録簿に載せる（registry.json の params・returnType・remote に一致）。
 void registerFeatureCommands(Editor& ed);
+
+// 対話の引数収集（InteractiveCommands.cpp）: ほかの役の登録簿に載ったコマンドへ、nem.mac の interactive に当たる collect を付ける。
+//   cd・pwd の本実装もここ。ほかの登録の後に呼ぶ。
+void registerInteractiveCommands(Editor& ed);
 
 // quit-window（features.md §1）・fill-paragraph（§13）・dabbrev-expand（M-/）（EditingCommands.cpp）。
 void registerEditingCommands(Editor& ed);

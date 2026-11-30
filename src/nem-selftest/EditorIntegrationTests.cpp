@@ -17,21 +17,7 @@
 
 namespace nemtest {
 
-namespace {
-
-using nem::Value;
-
-std::wstring errorOf(nem::Editor& ed, const wchar_t* name, const Value& args = Value::obj()) {
-    try { ed.registry.call(name, args); return L""; } catch (const nem::NemError& e) { return e.message; }
-}
-
-std::vector<std::wstring> namesOf(const Value& list) {
-    std::vector<std::wstring> out;
-    for (const Value& e : list.list) { const Value* n = e.get(L"name"); out.push_back(n && n->isString() ? n->s : L"?"); }
-    return out;
-}
-
-// registry.json を探す（カレントと exe の場所から上へ辿る）。無ければ空。
+// registry.json を探す（カレントと exe の場所から上へ辿る）。無ければ空。InteractiveTests.cpp も使う。
 std::wstring findRegistryJson() {
     const std::filesystem::path rel = std::filesystem::path(L"external") / L"nem.mac" / L"docs" / L"spec" / L"generated" / L"registry.json";
     std::vector<std::filesystem::path> starts;
@@ -51,6 +37,21 @@ std::wstring findRegistryJson() {
     }
     return L"";
 }
+
+namespace {
+
+using nem::Value;
+
+std::wstring errorOf(nem::Editor& ed, const wchar_t* name, const Value& args = Value::obj()) {
+    try { ed.registry.call(name, args); return L""; } catch (const nem::NemError& e) { return e.message; }
+}
+
+std::vector<std::wstring> namesOf(const Value& list) {
+    std::vector<std::wstring> out;
+    for (const Value& e : list.list) { const Value* n = e.get(L"name"); out.push_back(n && n->isString() ? n->s : L"?"); }
+    return out;
+}
+
 
 // ---- 台本 10: バッファの一覧の順・窓・フレーム ----
 void test10(void (*check)(bool, const wchar_t*)) {

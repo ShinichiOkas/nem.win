@@ -49,6 +49,8 @@ namespace nemtest { void runEditorIntegrationTests(void (*check)(bool, const wch
 namespace nemtest { void runTerminalSessionTests(void (*check)(bool, const wchar_t*)); }
 // MacroHelpCustomizeTests.cpp（キーボードマクロ・customize・ヘルプ。docs/survival-todo.md の T069〜T086）
 namespace nemtest { void runMacroHelpCustomizeTests(void (*check)(bool, const wchar_t*)); }
+// InteractiveTests.cpp（対話の引数収集: 全コマンドの collect の洗い出しと履歴 M-p/M-n）
+namespace nemtest { void runInteractiveTests(void (*check)(bool, const wchar_t*)); }
 
 namespace {
 
@@ -209,6 +211,9 @@ int wmain() {
 
     // 20b. キーボードマクロ・customize・ヘルプ（MacroHelpCustomizeTests.cpp）: キー列と偽のミニバッファ（T069〜T086）
     nemtest::runMacroHelpCustomizeTests(check);
+
+    // 20c. 対話の引数収集と履歴（InteractiveTests.cpp）
+    nemtest::runInteractiveTests(check);
 
     // 21. nem.*（JsApiTests.cpp）: Bindings・Bootstrap.js.h・Loader。WebView2 ランタイムが無ければ失敗（skip にしない・W-2）
 #ifdef NEM_HAVE_WEBVIEW2

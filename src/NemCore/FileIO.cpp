@@ -102,6 +102,24 @@ std::wstring absolutePath(const std::wstring& path, const std::wstring& baseDir)
     return full;
 }
 
+std::wstring substituteTypedPath(const std::wstring& typed) {
+    const size_t n = typed.size();
+    size_t start = 0;
+    for (size_t i = 1; i < n; ++i) {
+        if (!isSep(typed[i - 1])) continue;
+        const wchar_t c = typed[i];
+        const bool letter = (c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z');
+        const bool drive = letter && i + 1 < n && typed[i + 1] == L':' && (i + 2 == n || isSep(typed[i + 2]));
+        const bool home = c == L'~' && (i + 1 == n || isSep(typed[i + 1]));
+        const bool unc = c == L'\\' && i + 1 < n && typed[i + 1] == L'\\';
+        if (drive || home || unc) {
+            start = i;
+            if (unc) ++i; // UNC の 2 文字目から数え直さない
+        }
+    }
+    return typed.substr(start);
+}
+
 std::wstring displayPath(const std::wstring& absPath) {
     const std::wstring home = homeDirectory();
     if (home.empty()) return absPath;

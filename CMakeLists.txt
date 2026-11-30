@@ -72,6 +72,8 @@ add_library(NemCore STATIC
   src/NemCore/FeatureCommands.cpp
   # quit-window・fill-paragraph・dabbrev-expand
   src/NemCore/EditingCommands.cpp
+  # 対話の引数収集（nem.mac の interactive に当たる collect）と cd・pwd（役E）
+  src/NemCore/InteractiveCommands.cpp
 )
 target_include_directories(NemCore PUBLIC src)
 # FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName、Persist の ACL（SDDL の変換）
@@ -208,6 +210,8 @@ add_executable(nem-selftest
   src/nem-selftest/EditorIntegrationTests.cpp
   # キーボードマクロ・customize・ヘルプ（docs/survival-todo.md の T069〜T086。キー列と偽のミニバッファ）
   src/nem-selftest/MacroHelpCustomizeTests.cpp
+  # 対話の引数収集と履歴（全コマンドの洗い出し・nem.mac の interactive との突き合わせ・M-p の履歴。役E）
+  src/nem-selftest/InteractiveTests.cpp
   src/nem-mcp/McpBridge.cpp
   # RenderTests が引く NemWin の純粋な計算（格子・配置・顔・Theme の色表・クリップボードの行末）。窓は作らない。
   src/NemWin/Renderer.cpp

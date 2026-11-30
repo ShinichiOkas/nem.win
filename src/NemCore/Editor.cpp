@@ -41,6 +41,7 @@ Editor::Editor() : modes(options, hooks, keymaps), highlighter(faces) {
     installEditorHost();
     installExtras();
     installTerminalHost(); // 登録簿が揃った後に 1 回
+    registerInteractiveCommands(*this); // 全部の登録の後（ほかの役が載せたコマンドに collect を付ける）
     attachBuffer(*raw);
 }
 
@@ -104,7 +105,8 @@ void Editor::installRegistries() {
     hooks.message = [this](const std::wstring& m) { echo(m); };
     registerCoreModes(modes);
     registerBundledModes(modes);
-    keymaps.currentStack = [this]() { return modes.keymapStack(currentBufferId(), false); };
+    // ミニバッファで読んでいる間はミニバッファのキーマップを引く（M-p・M-n）。
+    keymaps.currentStack = [this]() { return modes.keymapStack(currentBufferId(), minibufferReading()); };
     keymaps.currentLocalKeymap = [this]() -> Keymap* { return modes.majorKeymap(modes.state(currentBufferId()).major); };
 
     // 色付け（色付けの役）: モードの API を呼び戻しで束ねる。規則（SyntaxRules）の表はコアに無い（JS が宣言する・AD-5）ので、
@@ -292,6 +294,9 @@ void Editor::installExtras() {
     extras->minibufferText_ = [this]() -> std::wstring { return minibufferText ? minibufferText() : std::wstring(); };
     extras->setMinibufferText_ = [this](const std::wstring& s) { if (setMinibufferText) setMinibufferText(s); };
     extras->flash_ = [this](const std::wstring& s) { if (flash) flash(s); else echo(s); };
+    // 履歴は尋ねる口で一括して足す。読み始めでたどる位置と書きかけの退避を捨てる。
+    askString.started = [this]() { extras->history.resetCursor(); };
+    askString.answered = [this](const std::wstring& name, const std::wstring& answer) { extras->history.add(name, answer); };
     for (const auto& m : extras->loadState()) startupWarnings.push_back(m); // custom.json の文言（installEditorHost）に続けて足す
 }
 
@@ -565,7 +570,8 @@ void Editor::feedKey(const std::wstring& rawKey) {
     const std::wstring k = key::normalize(rawKey);
 
     // 順は「端末 → 検索の対話 → 通常」。char モードの端末のバッファなら打鍵は端末へ（キー列の途中では渡さない）。
-    if (terminalHost_ && !dispatcher.pending() && terminalHost_->handleKey(k)) return;
+    //   ミニバッファで読んでいる間の打鍵（M-p・M-n）は端末へ渡さない。
+    if (terminalHost_ && !dispatcher.pending() && !minibufferReading() && terminalHost_->handleKey(k)) return;
     // isearch・query-replace の対話中のキーは、キーの処理より先に渡す（消費されたらここで終わり）。
     if (extras && extras->interacting() && extras->handleKey(k)) return;
 

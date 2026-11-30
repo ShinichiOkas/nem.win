@@ -55,7 +55,9 @@ std::wstring buildGrepCommandLine(const std::wstring& grepCommand, const std::ws
 std::wstring completeInteractiveGrepInput(const std::wstring& inputIn) {
     std::wstring input = trimWs(inputIn);
     if (input.empty()) return input;
-    if (!endsWith(input, L" .") && input.find(L" -- ") == std::wstring::npos) input += L" .";
+    const bool findstr = input.find(L"findstr") != std::wstring::npos;
+    const wchar_t* all = findstr ? L" *" : L" .";
+    if (!endsWith(input, all) && input.find(L" -- ") == std::wstring::npos) input += all;
     return input;
 }
 
@@ -105,7 +107,6 @@ Value GrepEngine::grep(const std::optional<std::wstring>& pattern,
     if (!hasPattern) {
         // command だけ: compile と同じ仕組みで裏で走らせ、*grep* に流す。
         std::wstring command = trimWs(*commandIn);
-        if (host_.addHistory) host_.addHistory(L"grep", command);
         compile_.startInBuffer(L"*grep*", command, directory, true);
         return Value::null();
     }
