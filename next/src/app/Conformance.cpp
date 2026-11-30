@@ -273,6 +273,10 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
         bad(L"例外 " + utf8ToWide(e.what()));
       }
     };
+    if (const Value* wait = step.get(L"sleep")) {  // 手元の確かめ用の段（共通の台本には無い）: タイマーを待つ
+      Sleep(static_cast<DWORD>(wait->i));
+      continue;
+    }
     if (!onCore(ed, work)) {
       fail(index, L"30 秒で終わりません（この台本はここで打ち切り）");
       hung = true;

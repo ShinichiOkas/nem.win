@@ -128,7 +128,10 @@ void checkSurvivalCard(const Value& card) {
 
 class NemApiImpl final : public NemApi {
  public:
-  NemApiImpl(Editor& ed, SyntaxHighlighter* syntax) : ed_(ed), syntax_(syntax) { installModeResolvers(); }
+  NemApiImpl(Editor& ed, SyntaxHighlighter* syntax) : ed_(ed), syntax_(syntax) {
+    installModeResolvers();
+    ed_.hooks().message = [&ed](const std::wstring& m) { ed.message(m); };  // 誤ったフックを外した知らせ（js-api §2.2）
+  }
 
   Result<Value> call(std::wstring_view op, const std::vector<Value>& a) override {
     Result<Value> r;
@@ -397,9 +400,14 @@ class NemApiImpl final : public NemApi {
     if (isFn(spec.get(L"toggled"))) {
       const js::FnRef f = ref(*spec.get(L"toggled"));
       d.toggled = [this, f, name](BufferId, bool on) -> std::optional<std::wstring> {
-        const Value v = enter(js::Entry::Toggled, f, {Value::boolean(on)}, name + L": ");
-        if (v.isString()) return v.s;
-        return std::nullopt;
+        try {
+          const Value v = enter(js::Entry::Toggled, f, {Value::boolean(on)}, name + L": ");
+          if (v.isString()) return v.s;
+          return std::nullopt;
+        } catch (const NemError& e) {
+          ed_.message(e.message);
+          return e.message;  // 入り切りは済んでいる。誤りはエコーに出すだけ（js-api §2.2）
+        }
       };
     }
     ed_.modes().defineMinorMode(std::move(d));
