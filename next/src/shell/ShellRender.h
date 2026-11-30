@@ -141,6 +141,16 @@ class Renderer {
   D2D1_RECT_F drawTextLine(IDWriteTextLayout* layout, const std::wstring& text, float x, float y, const DrawnCursor& cursor);
   // 長い行の横送り（カーソルのある行だけ・左端に "$"）。描画とクリックの位置で使う
   float lineShift(IDWriteTextLayout* layout, const std::wstring& text, size_t cursorU16, float width) const;
+  // カーソルのある行の送り量。前に描いた量のままでカーソルが見えるなら変えない
+  // （押した字へカーソルが移っても字がポインターの下から動かないように。K-OS-8）
+  float windowShift(const view::WindowView& w, long long line, IDWriteTextLayout* layout, const std::wstring& text,
+                    size_t cursorU16, float width);
+  struct KeptShift {
+    unsigned long long buffer = 0;
+    long long line = -1;
+    float shift = 0;
+  };
+  std::map<unsigned long long, KeptShift> keptShifts_;  // 窓の番号ごと
   void drawShiftMark(float x, float y);
   void drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float frameWidth, const Composition* comp, D2D1_RECT_F* caret);
   bool drawBox(wchar_t ch, float x, float y, float w, Rgba color);  // 端末の罫線を線で引く

@@ -49,7 +49,7 @@
 | K-SPEC-3 | next/conformance.ps1 は実行のたびに %TEMP%\nem-next-spec-<pid> が残ることがある（終わった直後は消せず、黙って残す。後からは消せる） | next/conformance.ps1 finally |
 | K-SPEC-4 | js-api §3.4 の nem.highlight の例は f-type だが、見た目が同じ顔は名前の順で先の物になる（Mac の Highlight.swift highlightHTML を読むと f-builtin になりうる。nem.win も同じ。Mac では実行して確かめていない）。nem.mac への文書の直しの提案 | external/nem.mac/docs/spec/js-api.md §3.4 |
 | K-M-1 | （解消・役 Q）set-option の値の問いは `Set <名> to (<型>, now <今の値>): ` で入力は空。終わるとエコーに `<名> = <値>`（--drive で fill-column に 20・33 を打って確かめた） | next/src/features/customize/Customize.cpp |
-| K-OS-8 | 横に送っている長い行は、押した字へカーソルが移ると送り量が変わり、字がポインターの下から動く。そのため押してから引くと範囲が飛び、2 回押しの 2 打目が別の字になりうる（押した 1 回の位置は合う）。R02 の送り方（カーソルのある行だけ送る）との組み合わせ | next/src/shell/ShellRender.cpp hitTest・lineShift |
+| K-OS-8 | （解消・役 Q）横に送っている長い行は、前の送り量でカーソルが見える間は送りを変えない（押した字が動かない。自分の画面の外の窓へのマウスのメッセージで、同じ所を 2 回押して同じ位置になることを確かめた。実物のマウスは未確認） | next/src/shell/ShellRender.cpp windowShift |
 | K-MCP-1 | （解消・役 A）外の口・M-x ai のツールの説明文が mac と違うコマンドが 11 個（auto-fill-mode・describe-key・describe-key-briefly・describe-mode・get-option・list-options・mode-info・read-only-mode・save-options・set-option・where-is）。中核が登録簿の doc を上書きしている。引数の形は一致 | next/src/core/Keymap.cpp・Modes.cpp・Options.cpp |
 | K-MCP-2 | sleep-for の本体（キー・M-x・JS・call-command）は中核のスレッドで待つ。タイマーは回るが、待つ間は画面を描き直さず打鍵も処理しない。外の口と M-x ai は止めずに待つ | next/src/features/remote/RemoteCommands.cpp |
 | K-MCP-3 | NEM_SOCKET に名前付きパイプ（\\.\pipe\…）を与える形は未対応（口は AF_UNIX だけ・remote-mcp.md §6） | next/src/features/remote/RemoteServer.cpp |

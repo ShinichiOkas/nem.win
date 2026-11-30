@@ -357,6 +357,28 @@ float Renderer::lineShift(IDWriteTextLayout* layout, const std::wstring& text, s
   return std::max(shift, cx + w - width);  // 狭い窓でもカーソルは必ず見える
 }
 
+float Renderer::windowShift(const view::WindowView& w, long long line, IDWriteTextLayout* layout, const std::wstring& text,
+                            size_t cursorU16, float width) {
+  if (!layout) return 0;
+  KeptShift& kept = keptShifts_[w.id.v];
+  if (kept.buffer == w.buffer.v && kept.line == line && kept.shift > 0) {
+    float cx = 0, cy = 0;
+    DWRITE_HIT_TEST_METRICS hm{};
+    layout->HitTestTextPosition(static_cast<UINT32>(std::min(cursorU16, text.size())), FALSE, &cx, &cy, &hm);
+    float cw = metrics_.charWidth;
+    if (cursorU16 < text.size() && text[cursorU16] != L'	') cw = std::max(2.0f, hm.width);
+    DWRITE_TEXT_METRICS all{};
+    layout->GetMetrics(&all);
+    // 行の全部が入る幅になった・カーソルが "$" の下か右の外へ出た時は、決め直す
+    if (all.widthIncludingTrailingWhitespace + metrics_.charWidth > width && cx >= kept.shift + metrics_.charWidth &&
+        cx + cw <= kept.shift + width)
+      return kept.shift;
+  }
+  const float shift = lineShift(layout, text, cursorU16, width);
+  kept = {w.buffer.v, line, shift};
+  return shift;
+}
+
 void Renderer::drawShiftMark(float x, float y) {
   auto mark = makeLayout(L"$", false);
   if (mark) dc_->DrawTextLayout({x, y}, mark.Get(), brush(themeColor(L"secondary")));
@@ -424,7 +446,7 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
       if (!layout) continue;
 
       const float right = r.right - (sideBorder ? 1 : 0);
-      const float shift = hasCursor ? lineShift(layout.Get(), text, dcur.u16, right - x) : 0.0f;
+      const float shift = hasCursor ? windowShift(w, w.lines[i]->number, layout.Get(), text, dcur.u16, right - x) : 0.0f;
       const float lineX = x - shift;
       if (shift > 0) dc_->PushAxisAlignedClip(D2D1::RectF(x + metrics_.charWidth, y, right, y + lh), D2D1_ANTIALIAS_MODE_ALIASED);
 
@@ -944,7 +966,7 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
     float shift = 0;
     if (index == w.cursor.lineIndex) {  // 横に送って描いた行は、送った分を足して字の位置にする
       const float right = r.right - (r.right < width - 1 ? 1 : 0);
-      shift = lineShift(layout.Get(), line.text, graphemeStart(line, w.cursor.grapheme), right - r.left - kLeftMargin);
+      shift = windowShift(w, line.number, layout.Get(), line.text, graphemeStart(line, w.cursor.grapheme), right - r.left - kLeftMargin);
     }
     BOOL trailing = FALSE, inside = FALSE;
     DWRITE_HIT_TEST_METRICS hm{};
