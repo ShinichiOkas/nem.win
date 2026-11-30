@@ -314,6 +314,9 @@ public:
     void requestCloseFrame();
     // 対話中の isearch・query-replace を、いまの位置のまま終える（打鍵でない操作で問いや窓が替わる前）。
     void endSearchInteraction();
+    // Windows のシャットダウン・サインアウト（W-29）を止める理由の文。未保存のファイルが無ければ空（止めない）。
+    //   あれば OS の「このアプリが終了を妨げています」の画面に出す 1 つの文（OS の上限の 255 字以内）。
+    std::wstring sessionEndBlockReason();
     // プレビューの窓（features.md §18）。NemWin（WebView2）が差し込む。無ければ preview-buffer は「未実装: preview-buffer（表示側が無い）」。
     //   html はモードの preview が返した完全な HTML 文書。基準の場所（baseURL）はバッファのディレクトリ。
     std::function<void(Buffer& buffer, const std::wstring& html)> showPreview;

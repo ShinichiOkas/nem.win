@@ -189,6 +189,37 @@ void testDuringInteractions(Check check, const TempDir& tmp) {
     }
 }
 
+// Windows のシャットダウン・サインアウトを止める理由（W-29）。空なら止めない。
+void testSessionEndReason(Check check, const TempDir& tmp) {
+    {
+        Closer c;
+        c.type(L"abc"); // ファイルの無い *scratch* は止める理由にしない
+        check(c.ed.sessionEndBlockReason().empty(), L"session: nothing unsaved gives no block reason");
+    }
+    {
+        Closer c;
+        c.dirty(tmp.file(L"h.txt", "h\n"));
+        c.dirty(tmp.file(L"i.txt", "i\n"));
+        const std::wstring r = c.ed.sessionEndBlockReason();
+        check(has(r, L"2 件") && has(r, L"h.txt") && has(r, L"i.txt") && r.size() <= 255,
+              L"session: unsaved files are counted and named in the block reason");
+        check(c.quits == 0 && !c.open(), L"session: asking for the reason opens no question and does not quit");
+        c.keys(L"C-x C-s");
+        check(has(c.ed.sessionEndBlockReason(), L"1 件") && !has(c.ed.sessionEndBlockReason(), L"i.txt"),
+              L"session: a saved file leaves the block reason");
+    }
+    {
+        Closer c;
+        for (int i = 0; i < 12; ++i) {
+            const std::wstring name = L"a-rather-long-file-name-for-the-limit-" + std::to_wstring(i) + L".txt";
+            c.dirty(tmp.file(name.c_str(), "x\n"));
+        }
+        const std::wstring r = c.ed.sessionEndBlockReason();
+        check(r.size() == 255 && r.back() == L'…' && has(r, L"12 件"),
+              L"session: a long list is cut to the 255 characters Windows accepts, keeping the count");
+    }
+}
+
 } // namespace
 
 void runCloseTests(void (*check)(bool, const wchar_t*)) {
@@ -199,6 +230,7 @@ void runCloseTests(void (*check)(bool, const wchar_t*)) {
     testDuringAnotherQuestion(check, tmp);
     testFrames(check, tmp);
     testDuringInteractions(check, tmp);
+    testSessionEndReason(check, tmp);
 }
 
 } // namespace nemtest

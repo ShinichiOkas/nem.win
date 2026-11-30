@@ -59,6 +59,23 @@ std::vector<std::wstring> Editor::unsavedFileBuffers() {
     return out;
 }
 
+std::wstring Editor::sessionEndBlockReason() {
+    const std::vector<std::wstring> names = unsavedFileBuffers();
+    if (names.empty()) return L"";
+    constexpr size_t kMax = 255; // OS の MAX_STR_BLOCKREASON（256）から終端の 1 を引いた数
+    std::wstring out = L"保存していないファイルが " + std::to_wstring(names.size()) + L" 件あります: ";
+    for (size_t i = 0; i < names.size(); ++i) {
+        if (i) out += L", ";
+        out += names[i];
+    }
+    if (out.size() > kMax) {
+        size_t cut = kMax - 1;
+        if (out[cut - 1] >= 0xD800 && out[cut - 1] <= 0xDBFF) --cut; // サロゲートの組を割らない
+        out = out.substr(0, cut) + L"…";
+    }
+    return out;
+}
+
 void Editor::endSearchInteraction() {
     if (!extras || (!extras->isearch.active() && !extras->queryReplace.active())) return;
     try {

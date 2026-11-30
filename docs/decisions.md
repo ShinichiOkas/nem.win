@@ -35,6 +35,7 @@
 | W-26 | パッケージ ID を持たない exe のトースト通知の方式 | AUMID をレジストリに登録してトースト（WinRT）。要確認。ダメなら `Shell_NotifyIcon` のバルーン | 仮 | 同上。compile 完了の通知で測る |
 | W-27 | WSL のパス（`/mnt/c/…`・`\\wsl$`）の扱い | `\\wsl$\<distro>\…` は UNC として普通に開く。端末の出力の `/mnt/c/…` は誤りの行の正規表現に足さない（W-12 と一緒に決める） | 仮 | 同上 |
 | W-28 | 外部ツールの状態の画面と、依存が足りないときの失敗の表示 | コマンド `customize-external-tools` と `*Customize External Tools*`（`customize-mode`。`*Customize*` の 3 行目から RET でも開く）に依存 9 行を出す。足すコマンドは 1 つで、設定項目・モード・キーは足さない。クラウドは呼ばず鍵の有無だけ、接続はループバックの ollama だけ。版の確認は起こせる exe だけを cmd を通さず直接起こす。nem.mac にはまだ無い（提案は `docs/proposal-external-tools.md`） | 仮 | 2026-11-30 利用者の依頼「M-x grepなど外部ツールに依存するコマンドがいくつかあるよね、それらについては、custmomizeなどでステータス確認ができたほうがいい」。nem-selftest と窓の撮影で確認。spec-diff の変化は `info: command extra: customize-external-tools` だけ（必須の食い違いは増えない）。確定は利用者が使ってから |
+| W-29 | Windows のシャットダウン・サインアウト・再起動マネージャーと、未保存のファイル | 未保存のファイルがあれば `WM_QUERYENDSESSION` で `ShutdownBlockReasonCreate` に件数と名前（255 字以内）を登録して FALSE を返し、エコー領域にも同じ理由を残す。ハンドラでは尋ねない・窓を出さない。`WM_ENDSESSION`（FALSE＝取りやめ）で理由を下ろす。未保存が無ければ TRUE。利用者が OS の画面で「このまま続ける」を選ぶ・強制の終了（`ENDSESSION_CRITICAL`）は止められず、未保存は失われる（復旧用の写しは作らない） | 仮 | 2026-11-30 役I。実装の根拠は Windows の作法（ShutdownBlockReason）。確かめは自分の nem の窓へメッセージを送り、返り値と `ShutdownBlockReasonQuery` の理由を読んだ。実際のシャットダウン・サインアウトの画面は未確認。nem.mac に対応物は無い（`applicationShouldTerminate` が無い） |
 
 ## 固有の部品の対応（platform.md §1 の Windows 側）
 
@@ -61,3 +62,4 @@
 | 2026-11-30 | W-1 に最初の測定値（exe 858 KB・clang）、W-24〜W-27 を仮で追加 |
 | 2026-11-30 | W-1 の文から QuickJS-ng の残存を削除（W-2 に揃える）。os-integration.md の関連付けの登録時期を W-24 に揃える |
 | 2026-11-30 | W-28（外部ツールの状態の画面）を仮で追加。W-5 を実測で書き直し、git の管理外の既定を `git grep --no-index -n` に |
+| 2026-11-30 | W-29（Windows の終了・サインアウトと未保存のファイル）を仮で追加 |

@@ -9,6 +9,8 @@
 #     'close'（閉じるボタン＝WM_CLOSE）・'sysclose'（Alt+F4・タスクバーの「閉じる」＝WM_SYSCOMMAND SC_CLOSE）
 #     'close-preview'（プレビューの窓の閉じるボタン）・'windows'（この nem の主窓とプレビューの窓の数と、生きているかを出す）
 #     'minimize'（主窓を最小化する）・'state'（主窓が最小化されているかを出す）
+#     'queryendsession'・'queryendsession:logoff'・'queryendsession:closeapp'（WM_QUERYENDSESSION を送り、返り値と OS に登録した理由を出す）
+#     'endsession:cancel'・'endsession:end'（WM_ENDSESSION）。どれも nem の窓へのメッセージだけで、実際のシャットダウンは起こさない
 #   実入力（SendKeys・keybd_event）は前面の別の窓へ漏れるので使わない。PostMessage で nem の窓へだけ送り、
 #   修飾キーは入力状態を nem のスレッドにつないで SetKeyboardState で立てる。
 #   -NoWait は修飾の無いキーと text: に使う（nem が読むのが後になると、修飾キーの入力状態はもう戻している）。
@@ -62,6 +64,7 @@ Add-Type -Namespace NemSnap -Name Native -MemberDefinition @"
 [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string className, string title);
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+[DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool ShutdownBlockReasonQuery(IntPtr hWnd, System.Text.StringBuilder buffer, ref uint length);
 public struct RECT { public int Left, Top, Right, Bottom; }
 public struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam; public IntPtr lParam; public uint time; public int x; public int y; }
 "@
@@ -94,6 +97,22 @@ function Get-PreviewWindows {
     return ,$found
 }
 
+# メッセージを送って返り値を返す（nem が応えなければ例外）
+function Send-Message([uint32]$message, [long]$wParam, [long]$lParam) {
+    $result = [IntPtr]::Zero
+    $sent = [NemSnap.Native]::SendMessageTimeoutW($script:hwnd, $message, [IntPtr]$wParam, [IntPtr]$lParam, [uint32]0, [uint32]5000, [ref]$result)
+    if ($sent -eq [IntPtr]::Zero) { throw "message 0x$($message.ToString('X')) was not answered" }
+    return [long]$result
+}
+
+# OS に登録されている「終了を止める理由」。無ければ (none)、読めなければエラー番号
+function Get-BlockReason {
+    $buffer = New-Object System.Text.StringBuilder 512
+    $length = [uint32]512
+    if ([NemSnap.Native]::ShutdownBlockReasonQuery($script:hwnd, $buffer, [ref]$length)) { return $buffer.ToString() }
+    return "(none; error $([System.Runtime.InteropServices.Marshal]::GetLastWin32Error()))"
+}
+
 # 窓の操作の要素。扱ったら $true
 function Invoke-WindowToken([string]$token) {
     switch -Exact ($token) {
@@ -111,6 +130,11 @@ function Invoke-WindowToken([string]$token) {
         }
         'minimize' { [NemSnap.Native]::ShowWindow($script:hwnd, 6) | Out-Null }
         'state' { Write-Host "[snapshot] state: minimized=$([NemSnap.Native]::IsIconic($script:hwnd))"; return $true }
+        'queryendsession' { Write-Host "[snapshot] $token -> $(Send-Message 0x11 0 0); block reason: $(Get-BlockReason)" }
+        'queryendsession:logoff' { Write-Host "[snapshot] $token -> $(Send-Message 0x11 0 0x80000000L); block reason: $(Get-BlockReason)" }
+        'queryendsession:closeapp' { Write-Host "[snapshot] $token -> $(Send-Message 0x11 0 1); block reason: $(Get-BlockReason)" }
+        'endsession:cancel' { Send-Message 0x16 0 0 | Out-Null; Write-Host "[snapshot] $token; block reason: $(Get-BlockReason)" }
+        'endsession:end' { Send-Message 0x16 1 0 | Out-Null; Write-Host "[snapshot] $token sent" }
         default { return $false }
     }
     # 処理を終えるまで待つ（閉じて終わる場合は、プロセスが消えるのを少し待つ）

@@ -55,6 +55,7 @@
 | 長いパス・予約名 | `MAX_PATH` を超えるパス・`CON`・`NUL` などの予約名 | マニフェストの `longPathAware`・`\\?\` 接頭辞。予約名は開く時点で明示的に断る | 該当なし | 未着手 | W-10 | コア |
 | OneDrive・クラウドのプレースホルダー | OneDrive 上のファイルを開くと実体が降りてくる。「オンライン専用」のファイルの扱い | ファイルの属性 `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`（Cloud Files API。要確認）。開く時に降りるのを待つ表示を出す | iCloud Drive（NSFileCoordinator） | 未着手 | — | コア（要確認） |
 | 状態の復元 | 再起動・再ログオンで窓・バッファを戻す | nem 自身が `%USERPROFILE%\.nem` に保存して戻す。OS の `RegisterApplicationRestart`（クラッシュ・再起動後に OS が引数つきで再起動）を併用（要確認） | NSWindowRestoration | 未着手 | W-23 | コア |
+| シャットダウン・サインアウト・再起動マネージャー | 未保存のファイルがあるとき、黙って終わらせない。OS の「終了を妨げているアプリ」の画面に理由を出す | `WM_QUERYENDSESSION`（FALSE）・`ShutdownBlockReasonCreate`／`Destroy`・`WM_ENDSESSION`。強制の終了は止められない | 対応物なし（nem.mac に `applicationShouldTerminate` が無い） | 一部（自分の窓へメッセージを送って確認。実際のシャットダウン・サインアウトは未確認） | W-29 | コア |
 | 窓の標準機能 | スナップ・Win+矢印・仮想デスクトップ・全画面・複数モニター | 通常の Win32 の窓なら大半は OS が提供。全画面（F11 相当）とモニター間の移動の DPI 追従だけ作る。タブ（Windows 11 の Sets は廃止）は nem 自身のバッファ切り替えで足りる | フルスクリーン・タブ・Stage Manager | 未着手 | — | コア |
 | 最近使ったファイル（nem 内） | `recentf` の相当を OS の最近使った項目と同期 | `SHAddToRecentDocs`（上のジャンプリスト）。nem 内の履歴は `~/.nem` に持つ | 最近使った項目 | 未着手 | W-23 | コア |
 | メニューの検索 | メニューからコマンドを引く | 標準メニュー（全コマンドを載せる。アクセラレータは付けない。F10 とマウスで入る。keys.md §3・W-15） | ヘルプ > 検索 | 未着手 | W-15 | コア |

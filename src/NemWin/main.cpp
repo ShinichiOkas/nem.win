@@ -541,6 +541,27 @@ void OnCloseButton(App& app, HWND hwnd) {
     InvalidateRect(hwnd, nullptr, FALSE);
 }
 
+// Windows のシャットダウン・サインアウト・再起動マネージャー（WM_QUERYENDSESSION。W-29）。
+//   未保存があれば理由を OS に登録して FALSE（OS の「終了を妨げているアプリ」の画面に理由が出て、利用者が選ぶ）。
+//   ここでは尋ねない・窓を出さない（OS の作法。5 秒以内に返す）。キャンセルして戻った利用者にはエコー領域の理由が残る。
+BOOL OnQueryEndSession(App& app, HWND hwnd) {
+    ShutdownBlockReasonDestroy(hwnd); // 前の理由を捨てて作り直す（無ければ何もしない）
+    if (app.quitConfirmed) return TRUE; // 保存せずに終了すると答えた後
+    const std::wstring reason = app.editor.sessionEndBlockReason();
+    if (reason.empty()) return TRUE;
+    if (!ShutdownBlockReasonCreate(hwnd, reason.c_str()))
+        app.editor.echo(L"Windows に終了を止める理由を登録できません（エラー " + std::to_wstring(GetLastError()) + L"）。" + reason);
+    else
+        app.editor.echo(L"Windows の終了を止めました。" + reason);
+    InvalidateRect(hwnd, nullptr, FALSE);
+    return FALSE;
+}
+
+// WM_ENDSESSION: ending が偽なら終了は取りやめ（理由を下ろす）。真なら OS がこのプロセスを終わらせる（止められない）。
+void OnEndSession(HWND hwnd, bool ending) {
+    if (!ending) ShutdownBlockReasonDestroy(hwnd);
+}
+
 // ---- 統合点 10: プレビューの窓（features.md §18） ----
 //   バッファごとに 1 つの Win32 窓（NemWinPreview。題 "Preview: <バッファ名>"）に表示用の WebView2 を作り、モードの preview が返した HTML を
 //   NavigateToString で出す。初めて出すときは nem の主窓の右隣（8 px あけて）に同じ大きさ（画面外ならモニタの作業領域に収める）。
@@ -803,6 +824,12 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_CLOSE:
         if (app && !app->quitConfirmed) { OnCloseButton(*app, hwnd); return 0; }
         DestroyWindow(hwnd);
+        return 0;
+    case WM_QUERYENDSESSION:
+        if (app) return OnQueryEndSession(*app, hwnd);
+        break;
+    case WM_ENDSESSION:
+        OnEndSession(hwnd, wParam != 0);
         return 0;
     case WM_PAINT: {
         PAINTSTRUCT ps;
