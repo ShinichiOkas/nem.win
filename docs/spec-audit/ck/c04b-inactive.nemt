@@ -1,0 +1,22 @@
+# concepts §4.4 有効でなくてもマークがあれば使う（kill-ring-save・copy-to-register・kill-region）
+call insert {"text":"abcdef"}
+call goto-char {"position":0}
+call set-mark {"position":3}
+keys C-g
+js String(nem.call('region').active) => false
+call kill-ring-save
+call goto-char {"position":6}
+call yank
+text "abcdefabc"
+call goto-char {"position":0}
+call set-mark {"position":2}
+keys C-g
+call copy-to-register {"register":"z"}
+call goto-char {"position":9}
+call insert-register {"register":"z"}
+text "abcdefabcab"
+call goto-char {"position":1}
+call set-mark {"position":3}
+keys C-g
+call kill-region
+text "adefabcab"

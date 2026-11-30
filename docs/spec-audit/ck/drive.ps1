@@ -231,6 +231,22 @@ dump readonly
         "*" = @("command=[cmd2]", "!command=[cmd3]")
     })
 
+    # concepts §4.4 shell-command-on-region は有効でない領域も使う（偽の実行）
+    Run-Case "shell-region-inactive" @"
+fake 0 ok out
+sleep 1800
+type hello world
+key M-<
+key C-SPC
+key M-f
+key C-g
+key M-|
+type cmd
+key RET
+sleep 500
+dump done
+"@ ([ordered]@{ "*" = @("command=[cmd]", "stdin=[hello]") })
+
     # concepts §3.1 出力をエコーに出すか分ける 200 字は書記素で数える（国旗は 1 字が UTF-16 で 4）
     $flag = [char]::ConvertFromUtf32(0x1F1EF) + [char]::ConvertFromUtf32(0x1F1F5)
     Run-Case "grapheme-limit" @"
