@@ -321,8 +321,10 @@ namespace {
 
 class MissingHost final : public JsHost {
  public:
-  Status start(const JsHostConfig&, input::Inbox&) override {
-    return Status::error(L"WebView2 SDK 無しでビルドされています（external/webview2-sdk）。JavaScript は動きません");
+  Status start(const JsHostConfig&, input::Inbox& inbox) override {
+    const std::wstring why = L"WebView2 SDK 無しでビルドされています（external/webview2-sdk）。JavaScript は動きません";
+    inbox.push(input::JsInbound{1, L"F" + why});  // 中核が答えを待ち続けないように
+    return Status::error(why);
   }
   Result<std::uint64_t> newRealm() override { return Result<std::uint64_t>::unimplemented(L"JsHost::newRealm"); }
   void post(std::wstring) override {}

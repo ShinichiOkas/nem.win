@@ -219,6 +219,7 @@
       flag = new Int32Array(d.sab, 0, 4);
       buf = new Uint16Array(d.sab, 16);
       def2(nem, "platform", d.platform);
+      fnSeq = d.fnBase;   // 作り直す前の realm の札が別の関数に当たらないように
       post("Y");
       return;
     }

@@ -54,7 +54,7 @@
     w.onerror = function (e) {
       wv.postMessage(mine + "\x1fF" + "worker: " + (e.message || "?") + " (line " + e.lineno + ")");
     };
-    w.postMessage({sab: sab, platform: platform});
+    w.postMessage({sab: sab, platform: platform, fnBase: (r - 1) * 1000000});
   }
 
   wv.addEventListener("message", function (e) {
