@@ -4,7 +4,10 @@
 #include <icu.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cwctype>
+#include <execution>
+#include <future>
 #include <set>
 #include <unordered_map>
 
@@ -281,6 +284,53 @@ bool isNumberCp(UChar32 c) {
 
 using Paint = std::vector<const std::wstring*>;  // 書記素ごとの顔（nullptr は無し）
 
+// ---- 長い行の第 2 段: 一致を探すのを式ごとに別のコアで行う
+// 一致の並びは式と当てる文字列だけで決まる（ほかの規則の塗りを見ない）ので、先に全部の式の一致を集め、
+// 塗るのは規則の順に 1 本で行う。塗った結果は 1 本で順に探すときと同じ
+constexpr std::size_t kParallelFrom = 32768;  // 塗る部分がこれ以上なら分ける（短い行は分ける手間の方が大きい）
+
+using Matches = std::vector<std::pair<int, int>>;  // 塗る組の UTF-16 の範囲（見つかった順）
+
+// 同じ式（faces で組ごとに分けた規則は 1 つの式を使う）は 1 回だけ探す。式 1 つは 1 本のスレッドだけが触る。
+// 戻りは規則ごとの一致。失敗（メモリ不足）は空を返し、呼び手が 1 本で探す
+std::vector<Matches> findAll(const std::vector<Pattern>& patterns, std::wstring_view text, std::wstring_view whole) noexcept {
+  try {
+    std::vector<Matches> found(patterns.size());
+    std::vector<std::vector<std::size_t>> jobs;  // 式ごとの規則の番号
+    for (std::size_t i = 0; i < patterns.size(); ++i) {
+      auto it = std::find_if(jobs.begin(), jobs.end(), [&](const auto& j) { return patterns[j[0]].regex == patterns[i].regex; });
+      if (it == jobs.end())
+        jobs.push_back({i});
+      else
+        it->push_back(i);
+    }
+    std::atomic<bool> failed{false};
+    std::for_each(std::execution::par, jobs.begin(), jobs.end(), [&](const std::vector<std::size_t>& job) noexcept {
+      try {
+        LineRegex& re = *patterns[job[0]].regex;
+        const bool partial = whole.size() > text.size();
+        if (!re.bind(partial ? whole : text)) return;
+        if (partial) re.stopAt(static_cast<std::int64_t>(text.size()));
+        while (re.findNext()) {
+          for (const std::size_t i : job) {
+            const auto g = re.group(patterns[i].group);
+            if (g.first < 0 || g.second <= g.first || static_cast<std::size_t>(g.first) >= text.size()) continue;
+            found[i].push_back(g);
+          }
+        }
+        if (partial) re.stopAt(-1);
+      } catch (...) {
+        patterns[job[0]].regex->stopAt(-1);
+        failed = true;
+      }
+    });
+    if (failed) return {};
+    return found;
+  } catch (...) {
+    return {};
+  }
+}
+
 // 1 行を規則 r で塗る（コードブロックは見ない）。戻りはブロックコメントの中か。
 // whole: 行の全部（cm がその頭の部分だけのとき）。正規表現はいつも行の全部に当てる
 bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids, bool stateOnly = false,
@@ -295,6 +345,7 @@ bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids
   const auto at = [&](std::size_t p, const std::wstring& s) {
     if (s.empty() || p >= n) return false;
     const std::size_t o = cm.off(p);
+    if (text[o] != s[0]) return false;  // ほとんどの字はここで外れる（長い行は字ごとに何度も呼ぶ）
     if (o + s.size() > text.size() || text.compare(o, s.size(), s) != 0) return false;
     return cm.isBoundary(o + s.size());
   };
@@ -326,6 +377,15 @@ bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids
       if (!lc.empty()) opener(lc[0]);
     if (r.blockComment && !r.blockComment->first.empty()) opener(r.blockComment->first[0]);
     for (const wchar_t c : r.stringDelimiters) opener(c);
+  }
+
+  // 長い行は、下の第 1 段と並べて第 2 段の一致を先に探し始める
+  std::future<std::vector<Matches>> ahead;
+  if (!stateOnly && text.size() >= kParallelFrom && !r.patterns.empty()) {
+    try {
+      ahead = std::async(std::launch::async, [&r, text, whole]() noexcept { return findAll(r.patterns, text, whole); });
+    } catch (...) {  // スレッドを用意できなければ 1 本で探す
+    }
   }
 
   std::wstring word;
@@ -397,6 +457,23 @@ bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids
   }
 
   // 第 2 段: 正規表現の規則（UTF-16 の位置を書記素の位置に直して当てる）
+  const auto apply = [&](const Pattern& p, std::pair<int, int> g) {
+    const std::size_t a = cm.idx(static_cast<std::size_t>(g.first));
+    const std::size_t b = static_cast<std::size_t>(g.second) >= text.size() ? n : cm.idx(static_cast<std::size_t>(g.second));
+    for (std::size_t k = a; k < b && k < n; ++k) {
+      if (done[k]) continue;
+      ids[k] = &p.face;
+      if (r.exclusivePatterns) done[k] = 1;
+    }
+  };
+  if (ahead.valid()) {
+    const std::vector<Matches> found = ahead.get();
+    if (found.size() == r.patterns.size()) {
+      for (std::size_t m = 0; m < found.size(); ++m)
+        for (const auto& g : found[m]) apply(r.patterns[m], g);
+      return state;
+    }
+  }
   for (const Pattern& p : r.patterns) {
     if (n == 0 || stateOnly) break;
     const bool partial = whole.size() > text.size();
@@ -405,13 +482,7 @@ bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids
     while (p.regex->findNext()) {
       const auto g = p.regex->group(p.group);
       if (g.first < 0 || g.second <= g.first || static_cast<std::size_t>(g.first) >= text.size()) continue;
-      const std::size_t a = cm.idx(static_cast<std::size_t>(g.first));
-      const std::size_t b = static_cast<std::size_t>(g.second) >= text.size() ? n : cm.idx(static_cast<std::size_t>(g.second));
-      for (std::size_t k = a; k < b && k < n; ++k) {
-        if (done[k]) continue;
-        ids[k] = &p.face;
-        if (r.exclusivePatterns) done[k] = 1;
-      }
+      apply(p, g);
     }
     if (partial) p.regex->stopAt(-1);
   }
