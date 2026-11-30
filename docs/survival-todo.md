@@ -97,7 +97,7 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T031 | M-x compile | 着手中 | 役A: 窓が CompileEngine::pump() を呼ばないため完了行が出ない。主窓のタイマーで pump する修正をビルド・確認中 |
+| T031 | M-x compile | 着手中 | 役A: 窓で M-x compile の出力と完了行（Compilation exited abnormally … と echo）が届くのを確認（b9b4f6f の主窓のタイマーで pump）。誤りの行の確認を続けている。M-x compile はコマンドを尋ねず既定のまま走らせる |
 | T032 | C-c C-c（compile 出力から行へ） | 着手中 | 役A: 窓で確認中。中核はキー列台本で確認済み（*grep* の結果行で C-c C-c → 該当の行が別の窓に開く） |
 | T033 | `` C-x ` ``（next-error） | 着手中 | 役A: 窓で確認中。中核はキー列台本で確認済み（C-x ` と M-g n で次の一致が別の窓に開く） |
 
