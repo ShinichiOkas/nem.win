@@ -1,4 +1,4 @@
-# nem.win の固有の決定（W-1〜W-23）
+# nem.win の固有の決定（W-1〜W-30）
 
 番号は nem.mac の `docs/spec/platform.md` §4 を引き継ぐ。**状態**は「確定」か「仮」。
 
