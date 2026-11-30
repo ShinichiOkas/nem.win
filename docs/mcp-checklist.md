@@ -5,19 +5,18 @@
 
 ## 結果（2026-12-01）
 
-- 起動版（`out\next\` の 01:26 の写し）: 79 件中 76 件が通った。落ちた 3 件は、① `sleep-for` に本体が無く読むだけの一覧が 25/26（直した） ② `insert` の戻り値（確かめの側の期待違い。仕様どおり整数） ③ 11 コマンドの説明文が mac の登録簿と違う（K-MCP-1）。
-- 直しを入れた組（01:29 のビルド。`out\next\` への配置は役 A）: 81 件中 80 件が通った。残り 1 件は ③。
+- **起動版（`out\next\` の 01:31:43 の写し・01:35 に確かめた）: 81 件中 80 件が通った。** 読むだけのコマンドは 26/26。
+- 落ちた 1 件: 5 コマンドの説明文が mac の登録簿と違う（get-option・list-options・mode-info・save-options・where-is）。引数・型・既定・必須は一致。役 A が K-MCP-1 に解消の印を付けたが、その後の組ではこの台本を流していない（メモリの空き待ちで時間切れ）。
+- 直した物: `sleep-for` に本体が無く、読むだけの一覧が 25/26 だった（01:26 の版）。
 - 一覧に出ることだけ確かめた物（呼んでいない）: shell-command・shell-command-on-region・compile・grep・terminal・shell。
-- 件数: 読むだけで 26 個、書き換えを許すと 230 個（確かめ用に init.js で足した 7 個を含む）。
-確かめは、自分の一時フォルダの `NEM_HOME` と口だけを使う（利用者の起動している nem と利用者の口には触れない）。
-シェル・端末・compile・grep のコマンドは走らせない（利用者の判断が出るまで。一覧に出ることまでを見る）。
+- 件数: 読むだけで 26 個、書き換えを許すと 230 個（確かめ用に init.js で足した 8 個を含む。足さなければ 222 個）。
 
 ## 位置づけ・つなぎ先・開く条件（§1・§2.1・§6）
 
 | 番号 | 必須の内容 | 節 | 状態 | 台本 |
 |---|---|---|---|---|
 | M-01 | nem が MCP のサーバー側（ツールを出す。クライアントは外） | §1 | OK | init-capabilities |
-| M-02 | ツールは nem のコマンドそのもの。宣言はコマンドの宣言（schema）から機械的に作る。専用の別の API を作らない | §1 | OK | schema-matches-registry |
+| M-02 | ツールは nem のコマンドそのもの。宣言はコマンドの宣言（schema）から機械的に作る。専用の別の API を作らない | §1 | 一部 NG（宣言は登録簿の schema から機械的に作る。01:31:43 の版で説明文の 5 件が違った。役 A の直しの後は再確認していない） | schema-matches-registry |
 | M-03 | 既定の場所は `%USERPROFILE%\.nem\nem.sock`（`NEM_HOME` があればその下）。本体と nem-mcp が同じ規則 | §2.1・§6.3 | OK | default-path-opens・nem-mcp-finds-default-path |
 | M-04 | `NEM_SOCKET` で上書き（本体・nem-mcp の両方） | §2.1・§6.3 | OK | open-with-NEM_SOCKET |
 | M-05 | 本人以外はつなげない（0600・0700 の意味。Windows は ACL） | §2.1・§6.2 | OK（ACL は本人と SYSTEM だけ。口のファイルと、nem が作ったディレクトリ） | socket-acl・dir-acl（目で見る） |
@@ -37,7 +36,7 @@
 | M-14 | `id` は任意の JSON 値をそのまま。無ければ null | §2.3 | OK | id-any-json-echo・id-missing-null |
 | M-15 | `method: "tools"` は `command` より優先。`write` は `remote-allow-write` の今の値 | §2.3 | OK | method-tools-precedes-command・tools-write-false／true |
 | M-16 | ツールの一覧は今呼べるコマンドを名前の昇順 | §2.3 | OK | tools-sorted |
-| M-17 | 宣言の形（name・description〈戻り値〉・input_schema の properties／required。any は type なし・null の既定は出さない） | §2.3 | OK（220 コマンドの引数・型・既定・必須が登録簿と一致。説明文は 11 件が mac と違う＝K-MCP-1） | schema-matches-registry |
+| M-17 | 宣言の形（name・description〈戻り値〉・input_schema の properties／required。any は type なし・null の既定は出さない） | §2.3 | 一部 NG（形と 220 コマンドの引数・型・既定・必須は登録簿と一致。01:31:43 の版で説明文の 5 件が違った。役 A の直しの後は再確認していない） | schema-matches-registry |
 | M-18 | `args` の省略・null は `{}`。応答は `{id, ok, result}`／`{id, ok:false, error}` | §2.3 | OK | args-null-ok |
 | M-19 | 非対話で呼び、引数の検査は登録簿と同じ（知らない引数・型違い・必須の欠け） | §2.3 | OK | args-unknown-rejected・args-type-mismatch・args-required-missing |
 | M-20 | 数は整数だけ（1.0 は 1）。違えば「<name>: args が読めません（オブジェクトで、数は整数だけ）」 | §2.3 | OK | args-non-integer・args-not-object・args-1.0-is-integer |
