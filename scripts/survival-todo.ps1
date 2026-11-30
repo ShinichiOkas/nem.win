@@ -1,62 +1,115 @@
-﻿# docs/survival-todo.md を作り直す。項目は同梱の survival-card.js、キーは仕様の registry.json から引く。
-# -Dump に起動版の登録簿の出力（仕様の registry.json と同じ形の commands と keymaps）を渡すと、起動版の欄が埋まる。
-# 欄は手で直さない。
+﻿# docs/survival-todo.md を作り直す。項目は旧い一覧（docs/archive/survival-todo-oldcode.md）の全部と、
+# 仕様の survival-card.js にあって旧い一覧に無い操作。旧いコードで付けたチェックと備考は引き継がない。
+# 「起動版で確かめた」は docs/survival-todo-checked.json（ID -> 確かめた時刻とひとこと）からだけ付く。
+# -Dump に起動版の登録簿の出力（仕様の registry.json と同じ形の commands）を渡すと「コマンド」の欄が埋まる。
+# 出力は手で直さない。
 param(
     [string]$Spec = (Join-Path $PSScriptRoot '..\.claude\worktrees\rewrite-lead\external\nem.mac'),
-    [string]$Dump,
-    [string]$Out = (Join-Path $PSScriptRoot '..\docs\survival-todo.md')
+    [string]$Dump
 )
 $ErrorActionPreference = 'Stop'
+$root = Join-Path $PSScriptRoot '..'
+$old = Get-Content (Join-Path $root 'docs\archive\survival-todo-oldcode.md') -Encoding UTF8
 $card = Get-Content (Join-Path $Spec 'Resources\modes\survival-card.js') -Raw -Encoding UTF8
 $reg = Get-Content (Join-Path $Spec 'docs\spec\generated\registry.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 
-function Get-KeyTable($registry) {
-    $table = @{}
-    foreach ($mapName in @('global', 'minibuffer')) {
-        foreach ($b in @($registry.keymaps.$mapName)) {
-            if (-not $table.ContainsKey($b.command)) { $table[$b.command] = New-Object System.Collections.Generic.List[string] }
-            $table[$b.command].Add($b.key)
-        }
-    }
-    $table
+$checked = @{}
+$checkedPath = Join-Path $root 'docs\survival-todo-checked.json'
+if (Test-Path $checkedPath) {
+    $j = Get-Content $checkedPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($p in $j.PSObject.Properties) { $checked[$p.Name] = $p.Value }
 }
-$keys = Get-KeyTable $reg
-$preferred = @{}
-$prefBlock = [regex]::Match($card, '(?s)preferredKeys:\s*\{(.*?)\n\s*\},').Groups[1].Value
-foreach ($m in [regex]::Matches($prefBlock, '"([^"]+)":\s*\[([^\]]*)\]')) {
-    $preferred[$m.Groups[1].Value] = @([regex]::Matches($m.Groups[2].Value, '"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
-}
-
 $have = $null
 if ($Dump) {
     $d = Get-Content $Dump -Raw -Encoding UTF8 | ConvertFrom-Json
     $have = @{}
     foreach ($c in @($d.commands)) { $have[$c.name] = [bool]$c.implemented }
 }
+$byKey = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::Ordinal)
+foreach ($mapName in @('global', 'minibuffer')) {
+    foreach ($b in @($reg.keymaps.$mapName)) { if (-not $byKey.ContainsKey($b.key)) { $byKey[$b.key] = $b.command } }
+}
+$names = @{}
+foreach ($c in @($reg.commands)) { $names[$c.name] = $true }
+
+function Get-CommandOf([string]$text) {
+    $plain = (($text -replace '`', '') -replace '（.*$', '').Replace('\|', '|').Trim()
+    if ($plain -match '^M-x ([a-z0-9-]+)' -and $names.ContainsKey($Matches[1])) { return $Matches[1] }
+    if ($byKey.ContainsKey($plain)) { return $byKey[$plain] }
+    return $null
+}
+$script:total = 0; $script:done = 0
+function Add-Row($rows, [string]$id, [string]$text, [string]$cmd) {
+    $script:total++
+    $impl = ''
+    if ($cmd) { if ($null -ne $have -and $have[$cmd]) { $impl = '実装あり' } else { $impl = '未実装' } }
+    $state = '☐'
+    if ($checked.ContainsKey($id)) { $state = '☑ ' + $checked[$id]; $script:done++ }
+    $rows.Add("| $state | $id | $text | $impl |")
+}
+function Add-Table($rows, [string]$title) {
+    $rows.Add(''); $rows.Add("## $title"); $rows.Add('')
+    $rows.Add('| 起動版で確かめた | ID | 内容 | コマンド |'); $rows.Add('|---|---|---|---|')
+}
+function Split-Row([string]$line) { @([regex]::Split($line.Trim().Trim('|'), '(?<!\\)\|') | ForEach-Object { $_.Trim() }) }
 
 $rows = New-Object System.Collections.Generic.List[string]
-$total = 0; $done = 0
-foreach ($s in [regex]::Matches($card, '(?s)\{title:\s*"((?:[^"\\]|\\.)*)",\s*items:\s*\[(.*?)\n\s*\]\}')) {
-    $rows.Add(''); $rows.Add('## ' + $s.Groups[1].Value.Replace('\\', '\')); $rows.Add('')
-    $rows.Add('| キー | コマンド | 説明 | 起動版 |'); $rows.Add('|---|---|---|---|')
-    foreach ($i in [regex]::Matches($s.Groups[2].Value, '\["([^"]+)",\s*"((?:[^"\\]|\\.)*)"\]')) {
-        $name = $i.Groups[1].Value
-        $k = if ($preferred.ContainsKey($name)) { $preferred[$name] } elseif ($keys.ContainsKey($name)) { @($keys[$name])[0] } else { @("M-x $name") }
-        $kt = (@($k) | ForEach-Object { '`' + $_.Replace('|', '\|').Replace('`', '``') + '`' }) -join ' / '
-        if ($null -eq $have) { $st = '未実装' } elseif ($have[$name]) { $st = '実装あり' } else { $st = '未実装' }
-        $total++; if ($st -eq '実装あり') { $done++ }
-        $rows.Add("| $kt | ``$name`` | $($i.Groups[2].Value.Replace('|', '\|')) | $st |")
+$covered = @{}
+
+Add-Table $rows '利用者の皆さんから受けた報告'
+$reports = @{}
+foreach ($l in $old) { if ($l -match '^\| (R0\d) \|') { $c = Split-Row $l; $reports[$c[0]] = $c[1] } }
+if (-not $reports.ContainsKey('R03')) { $reports['R03'] = 'C-x 5 系のフレーム操作に対応できていない' }
+foreach ($id in ($reports.Keys | Sort-Object)) { Add-Row $rows $id $reports[$id] $null }
+
+$section = ''; $shown = ''
+foreach ($l in $old) {
+    if ($l -match '^## (.+)$') { $section = $Matches[1] }
+    if ($l -match '^\| (T\d{3}) \|') {
+        $c = Split-Row $l
+        if ($shown -ne $section) { Add-Table $rows "操作: $section"; $shown = $section }
+        $cmd = Get-CommandOf $c[1]
+        if ($cmd) { $covered[$cmd] = $true }
+        Add-Row $rows $c[0] $c[1] $cmd
     }
 }
+
+Add-Table $rows 'Survival Card にあって上の操作の表に無いコマンド（仕様 083963f の survival-card.js）'
+$n = 0
+foreach ($i in [regex]::Matches($card, '\["([^"]+)",\s*"((?:[^"\\]|\\.)*)"\]')) {
+    $name = $i.Groups[1].Value
+    if (-not $names.ContainsKey($name) -or $covered.ContainsKey($name)) { continue }
+    $n++; $covered[$name] = $true
+    Add-Row $rows ('C{0:d2}' -f $n) ('`' + $name + '` ' + $i.Groups[2].Value.Replace('|', '\|')) $name
+}
+
+Add-Table $rows 'Markdown の見せ方'
+foreach ($l in $old) { if ($l -match '^\| (N\d\d) \|') { $c = Split-Row $l; Add-Row $rows $c[0] $c[2] $null } }
+
+Add-Table $rows '終了の確認とマウス'
+foreach ($l in $old) { if ($l -match '^\| (I-\d) \|') { $c = Split-Row $l; Add-Row $rows $c[0] $c[1] $null } }
+
+Add-Table $rows '外部の道具の状態の表示と失敗の表示'
+foreach ($l in $old) { if ($l -match '^\| (H-[A-Z]\d?) \|') { $c = Split-Row $l; Add-Row $rows $c[0] $c[1] $null } }
+
+Add-Table $rows '古いコードで見つけた不具合（新しい版で起こさないこと）'
+$inBugs = $false; $n = 0
+foreach ($l in $old) {
+    if ($l -match '^## ') { $inBugs = $l -like '## 残り・見つけた不具合*' }
+    if ($inBugs -and $l.StartsWith('| ') -and -not $l.StartsWith('| 内容 |')) {
+        $c = Split-Row $l; $n++
+        Add-Row $rows ('B{0:d2}' -f $n) ($c[0] -replace '^【[^】]*】', '') $null
+    }
+}
+
 $stamp = Get-Date -Format 'MM-dd HH:mm'
-$source = if ($Dump) { '起動版の登録簿から自動で判定' } else { '起動版には編集のコマンドがまだ無いので、全部 未実装' }
 $head = @(
     '# Survival Card の TODO（抜けの確かめ。作り直しの版）', '',
-    "**起動版で実装あり: $done / $total**（$stamp。$source）", '',
-    '- 項目は Mac の同梱の `survival-card.js`（仕様 083963f）の全部。キーは仕様の登録簿の割り当て。`scripts/survival-todo.ps1` が作る（手で直さない）。',
-    '- 「実装あり」は、起動版の登録簿でそのコマンドが実装済みになっていること。**キーを押して正しく動くことの確認ではない。**',
-    '- 作り直す前のコードで付けた「済」は引き継がない（旧い一覧は `docs/archive/survival-todo-oldcode.md`）。',
-    '- 全体の進み具合は `docs/todo.md`（大きい機能の単位）。この一覧は抜けを見つけるためのもの。'
+    "**起動版で確かめた: $($script:done) / $($script:total)**（$stamp 作成）", '',
+    '- **旧いコードで付けたチェックは全部外した。** 項目は旧い一覧の全部（確かめた記録の備考は外した。`docs/archive/survival-todo-oldcode.md`）と、Survival Card にあって旧い一覧に無いコマンド。',
+    '- 「起動版で確かめた」に ☑ が付くのは、起動版で確かめた記録（`docs/survival-todo-checked.json`）があるものだけ。',
+    '- 「コマンド」の欄の「実装あり」は起動版の登録簿からの自動の判定で、**正しく動くことの確認ではない。** 空欄はコマンド 1 つに対応しない項目。',
+    '- `scripts/survival-todo.ps1` が作る（この表は手で直さない）。全体の進み具合は `docs/todo.md`。'
 )
-[System.IO.File]::WriteAllText($Out, (($head + $rows) -join "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
-"項目 $total・実装あり $done -> $Out"
+[System.IO.File]::WriteAllText((Join-Path $root 'docs\survival-todo.md'), (($head + $rows) -join "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
+"項目 $($script:total)・確かめた $($script:done)"
