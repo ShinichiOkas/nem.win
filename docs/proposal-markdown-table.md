@@ -1,6 +1,6 @@
 # 仕様の案: 編集画面の Markdown の表（nem.mac ／ nem.win）
 
-状態: **案**（2026-12-01。nem.win で先に実装中。nem.mac には無い。利用者は Mac 版にも同じ要望を出している）。
+状態: **案**（2026-12-01。nem.win に先に実装した〈0e8d355〉。nem.mac には無い。利用者は Mac 版にも同じ要望を出している）。
 取り込み先の案: nem.mac の `docs/spec/features.md` に「§18 の前の節」または「§18.1 編集画面の表」として足し、`options-modes.md` §3（色付け）と `generated/` を直す。
 この文書は nem.mac も `external/nem.mac` も変えていない。
 
