@@ -75,6 +75,9 @@ public:
     long long lineStart(long long position) const; // その行の頭の位置
     long long lineEnd(long long position) const;   // その行の `\n` の前（最後の行なら size）
     long long lineStartOfLine(long long line) const; // 1 始まりの行番号 → 行の頭（1…行数に丸める）
+    // first 行目から last 行目まで（1 始まり。first は 1…行数に丸め、行数を超える分は出さない）の行の頭。各行の lineStartOfLine と同じ値を、
+    //   先頭を 1 回探して続けてたどる（描画で見えている行の分をまとめて引く）。
+    std::vector<long long> lineStarts(long long first, long long last) const;
     long long columnOf(long long position) const;  // 0 始まりの桁（書記素の数）
 
     // ---- 編集（書記素の位置で。目印を追従させ、取り消しに記録し、modified を立てる） ----
@@ -105,7 +108,7 @@ public:
     const std::vector<UndoRecord>& undoRecords() const { return undo_; }
 
 private:
-    void invalidate() { boundariesValid_ = false; }
+    void invalidate() { boundariesValid_ = false; lineCount_ = -1; } // text_ を書き換えたら必ず呼ぶ
     const std::vector<size_t>& boundaries() const;
     void adjustMarkersForInsert(long long position, long long count);
     void adjustMarkersForDelete(long long start, long long end);
@@ -120,6 +123,7 @@ private:
 
     mutable std::vector<size_t> boundaries_;
     mutable bool boundariesValid_ = false;
+    mutable long long lineCount_ = -1; // 覚えた行数（-1 は未計算）
 
     std::vector<std::weak_ptr<Marker>> markers_;
     std::shared_ptr<Marker> point_;

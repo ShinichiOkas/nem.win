@@ -187,11 +187,12 @@ std::vector<std::vector<nem::win::StyleRun>> BuildLineStyles(App& app, nem::Buff
     catch (...) { return out; } // 色付けの失敗で描画を落とさない（既定の見た目で描く）
     const nem::StyleTable& table = app.editor.faces.styles();
     out.reserve(static_cast<size_t>(last - topLine + 1));
+    const std::vector<long long> starts = b.lineStarts(topLine + 1, last + 1); // 1 始まり。1 行ずつ先頭から数え直さない
     for (long long line = topLine; line <= last; ++line) {
         std::vector<nem::win::StyleRun> runs;
         const std::vector<nem::StyleId>* ids = app.editor.highlighter.lineStyles(b, line);
         if (ids && !ids->empty()) {
-            const long long startGrapheme = b.lineStartOfLine(line + 1); // 1 始まり
+            const long long startGrapheme = starts[static_cast<size_t>(line - topLine)];
             const size_t lineUtf16 = b.utf16Offset(startGrapheme);
             size_t i = 0;
             while (i < ids->size()) {
@@ -257,9 +258,10 @@ std::vector<std::vector<nem::win::StyleRun>> BuildTerminalLineStyles(App& app, n
     const nem::TerminalSession& session = tb.session();
     std::map<uint32_t, nem::win::Face> faceCache;
     out.reserve(static_cast<size_t>(last - topLine + 1));
+    const std::vector<long long> starts = b.lineStarts(topLine + 1, last + 1);
     for (long long line = topLine; line <= last; ++line) {
         std::vector<nem::win::StyleRun> runs;
-        const long long start = b.lineStartOfLine(line + 1);
+        const long long start = starts[static_cast<size_t>(line - topLine)];
         const long long end = b.lineEnd(start);
         const size_t s16 = b.utf16Offset(start);
         const size_t e16 = b.utf16Offset(end);

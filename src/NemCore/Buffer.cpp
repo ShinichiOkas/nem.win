@@ -112,9 +112,12 @@ std::wstring Buffer::graphemeAt(long long position) const {
 
 long long Buffer::lineCount() const {
     const perf::Span span("buffer.lineCount");
-    long long n = 1;
-    for (wchar_t c : text_) if (c == L'\n') ++n;
-    return n;
+    if (lineCount_ < 0) { // 本文が変わるまで覚える（1 回の打鍵の中で何度も引かれる）
+        long long n = 1;
+        for (wchar_t c : text_) if (c == L'\n') ++n;
+        lineCount_ = n;
+    }
+    return lineCount_;
 }
 
 long long Buffer::lineOf(long long position) const {
@@ -152,6 +155,24 @@ long long Buffer::lineStartOfLine(long long line) const {
         off = nl + 1;
     }
     return graphemePosition(off);
+}
+
+std::vector<long long> Buffer::lineStarts(long long first, long long last) const {
+    std::vector<long long> out;
+    const long long count = lineCount();
+    if (first < 1) first = 1;
+    if (first > count) first = count;
+    if (last > count) last = count;
+    if (first > last) return out;
+    out.reserve(static_cast<size_t>(last - first + 1));
+    size_t off = utf16Offset(lineStartOfLine(first));
+    for (long long l = first; l <= last; ++l) {
+        out.push_back(graphemePosition(off));
+        const size_t nl = text_.find(L'\n', off);
+        if (nl == std::wstring::npos) break;
+        off = nl + 1;
+    }
+    return out;
 }
 
 long long Buffer::columnOf(long long position) const {

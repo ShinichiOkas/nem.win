@@ -3,7 +3,9 @@
 #include "NemCore/Editor.h"
 #include "NemCore/Grep.h"
 
+#include <algorithm>
 #include <string>
+#include <vector>
 
 namespace nemtest {
 
@@ -178,6 +180,50 @@ void runCoreTests(void (*check)(bool, const wchar_t*)) {
         check(nem::graphemeCount(L"\xD83D\xDC68\x200D\xD83D\xDC69\x200D\xD83D\xDC67") == 1, L"grapheme: emoji ZWJ sequence is one");
         check(nem::graphemeCount(L"a\r\nb") == 3, L"grapheme: CR LF is one");
         check(nem::graphemeCount(L"") == 0, L"grapheme: empty text");
+    }
+
+    // ---- 行の数（本文が変わるまで覚える）と、続けた行の頭（描画がまとめて引く）。どちらも 1 つずつ引いた値と同じ ----
+    {
+        auto naiveCount = [](const std::wstring& t) {
+            long long n = 1;
+            for (wchar_t c : t) if (c == L'\n') ++n;
+            return n;
+        };
+        auto sameAsOneByOne = [](const nem::Buffer& b) {
+            const long long count = b.lineCount();
+            for (long long first = 0; first <= count + 1; ++first) {
+                for (long long last = first - 1; last <= count + 2; ++last) {
+                    std::vector<long long> expected;
+                    const long long from = std::max<long long>(1, std::min(first, count));
+                    for (long long l = from; l <= std::min(last, count); ++l) expected.push_back(b.lineStartOfLine(l));
+                    if (b.lineStarts(first, last) != expected) return false;
+                }
+            }
+            return true;
+        };
+        const std::wstring samples[] = {
+            L"", L"a", L"\n", L"a\n", L"a\nb\nc", L"\n\n\nx\n\n", L"日本語の行\r\nと CR LF\r\n\r\n末尾",
+            L"\x304B\x3099 の行\n\xD83D\xDC68\x200D\xD83D\xDC69\x200D\xD83D\xDC67\n\x0301行頭の結合文字\ne\x0301\n",
+        };
+        bool counts = true, starts = true, afterEdits = true;
+        for (const std::wstring& s : samples) {
+            nem::Buffer b(L"t");
+            b.setText(s);
+            counts = counts && b.lineCount() == naiveCount(b.text()) && b.lineCount() == naiveCount(b.text());
+            starts = starts && sameAsOneByOne(b);
+            // 覚えた行数は、挿入・削除・取り消し・全体の置き換えで数え直す
+            b.insert(b.size() / 2, L"\nいろは\n");
+            afterEdits = afterEdits && b.lineCount() == naiveCount(b.text()) && sameAsOneByOne(b);
+            b.deleteRange(0, b.size() / 2);
+            afterEdits = afterEdits && b.lineCount() == naiveCount(b.text()) && sameAsOneByOne(b);
+            b.undoOnce();
+            afterEdits = afterEdits && b.lineCount() == naiveCount(b.text()) && sameAsOneByOne(b);
+            b.setText(L"1\n2\n3");
+            afterEdits = afterEdits && b.lineCount() == 3;
+        }
+        check(counts, L"lines: lineCount equals the number of newlines + 1 (cached value is the same on the second call)");
+        check(starts, L"lines: lineStarts(first, last) equals lineStartOfLine for every line, including clamped ranges");
+        check(afterEdits, L"lines: cached line count follows insert, delete, undo and setText");
     }
 
     // ---- 読み取り専用（commands.md §7） ----
