@@ -131,23 +131,23 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T050 | M-%（query-replace） | 未確認 | 置換の書き方は ICU の $1 |
-| T051 | M-C-%（正規表現の query-replace） | 未確認 | |
-| T052 | 応答 SPC（置換して次へ） | 未確認 | |
-| T053 | 応答 `,`（置換して留まる） | 未確認 | |
-| T054 | 応答 DEL（飛ばす） | 未確認 | |
-| T055 | 応答 !（残りをすべて置換） | 未確認 | |
-| T056 | 応答 ^（前の一致へ戻る） | 未確認 | |
-| T057 | 応答 RET（終了） | 未確認 | |
+| T050 | M-%（query-replace） | 済 | 窓で確認（撮影）: M-% → 「Query replace: 」→ 「Query replace foo with: 」→「Query replacing foo with BAR: (? for help)」。対話中のキーでカーソルが窓で動かない不具合を直した（中核の検査も追加）。答えは履歴 replace に入り、C-x u 1 回で全部戻る（中核の検査）。残り: 窓はいまの一致を強調しない（nem.mac は searchHighlight で強調。中核の値は extras->queryReplace.state()->match。描画は src/NemWin の持ち場） |
+| T051 | M-C-%（正規表現の query-replace） | 不具合 | 票: 窓で C-M-% を押すと「C-M-5 is undefined」になる（撮影で確認）。src/NemWin/KeyTranslate.cpp の keepShiftInChar が Ctrl を含む組で偽になり、記号の Shift が落ちる（keys.md は C-M-%）。窓側の持ち場なので未修正。置換そのものは M-x query-replace-regexp を窓で撮って確認（問い・エコー・$1 $2 で one → eno）。C-M-% の経路と $1 は中核の検査で確認 |
+| T052 | 応答 SPC（置換して次へ） | 済 | 窓で確認（撮影）: SPC で置換して次へ |
+| T053 | 応答 `,`（置換して留まる） | 済 | 窓で確認（撮影）: , で置換して「(replaced — SPC for next)」、カーソルは置換した所の後ろ |
+| T054 | 応答 DEL（飛ばす） | 済 | 窓で確認（撮影）: DEL で飛ばして次へ |
+| T055 | 応答 !（残りをすべて置換） | 済 | 窓で確認（撮影）: ! で残りを置換し「Replaced 4 occurrences」 |
+| T056 | 応答 ^（前の一致へ戻る） | 済 | 窓で確認（撮影）: DEL の後の ^ で一つ前の一致へ戻り、続く ! がそこから置換 |
+| T057 | 応答 RET（終了） | 済 | 窓で確認（撮影）: RET で終わり「Replaced 1 occurrence」。改行は入らない |
 
 ## Registers
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T058 | C-x r s（領域をレジスタへ） | 未確認 | selftest 13 でコマンドは確認済み。キー経由の対話（readChar）は窓でないと確かめられない |
-| T059 | C-x r i（レジスタを挿入） | 未確認 | 同上 |
-| T060 | C-x r SPC（位置を記録） | 未確認 | 同上 |
-| T061 | C-x r j（位置へ飛ぶ） | 未確認 | 同上 |
+| T058 | C-x r s（領域をレジスタへ） | 済 | 窓で確認（撮影）: C-SPC M-f C-x r s a。問いは「Copy to register: 」（中核の検査）。残り: 窓は修飾つきのキーを黙って捨て、「レジスタには 1 文字を使います: <キー>」を出さない（コードを読んだだけ・窓側） |
+| T059 | C-x r i（レジスタを挿入） | 済 | 窓で確認（撮影）: C-x r i a で写した文字列が入り、ポイントは入れた頭 |
+| T060 | C-x r SPC（位置を記録） | 済 | 窓で確認（撮影）: C-x r SPC で「Point to register: 」が出る（SPC の文字が名前に吸い込まれない）。b で記録 |
+| T061 | C-x r j（位置へ飛ぶ） | 済 | 窓で確認（撮影）: M-> の後 C-x r j b で記録した位置へ戻る |
 
 ## Shells
 
