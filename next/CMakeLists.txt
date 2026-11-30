@@ -48,6 +48,11 @@ file(GLOB_RECURSE nem_feature_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_
 if(nem_feature_sources)
   target_sources(NemCore PRIVATE ${nem_feature_sources})
 endif()
+# AI と外部操作の口（役 G）: LLM・M-x ai・外の口（AF_UNIX）と、MCP の中継 nem-mcp
+target_link_libraries(NemCore PRIVATE ws2_32 winhttp)
+add_executable(nem-mcp src/nem-mcp/main.cpp src/nem-mcp/McpBridge.cpp)
+target_link_libraries(nem-mcp PRIVATE NemCore)
+
 # registry.json（共通仕様の生成物）を中核に埋め込む（コマンド・キー・顔・設定項目の正）
 set(nem_registry "${CMAKE_CURRENT_SOURCE_DIR}/../external/nem.mac/docs/spec/generated/registry.json")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${nem_registry}")
