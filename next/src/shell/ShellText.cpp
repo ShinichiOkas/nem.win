@@ -466,7 +466,9 @@ void Renderer::drawTextWindow(const view::WindowView& w, const D2D1_RECT_F& r, f
                       static_cast<size_t>(std::clamp<int>(comp->caret, 0, static_cast<int>(comp->text.size())));
     const Pos inner = at >= pointRow.text.size() ? static_cast<Pos>(pointRow.cellW.size()) : graphemeOfU16(pointRow, at);
     composedColumn = pointRow.cellX[static_cast<size_t>(inner)];
-    if (composedColumn > pointRow.hscroll + w.textColumns - 2) {
+    // 右の外へ出る時と、手で横に送って差し込みの頭が左の外（「$」の印の下を含む）にある時（K-DISP-8）
+    const int startColumn = pointRow.cellX[static_cast<size_t>(w.cursor.grapheme)];
+    if (composedColumn > pointRow.hscroll + w.textColumns - 2 || (pointRow.hscroll > 0 && startColumn < pointRow.hscroll + 1)) {
       pointRow.hscroll = std::max(0, composedColumn - w.textColumns / 2);
       groupScroll = pointRow.hscroll;
       groupFrom = cursorRow;
