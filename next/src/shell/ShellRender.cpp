@@ -198,7 +198,7 @@ Renderer::Rgba Renderer::themeColor(const std::wstring& name) const {
     return rgb(d ? 0x4CC2FF : 0x0067C0);
   }
   if (name == L"region") return rgb(d ? 0x3F638B : 0xB3D7FF);
-  if (name == L"match") return rgb(d ? 0xFFD600 : 0xFFCC00, 0.55f);  // systemYellow 55%
+  if (name == L"match") return rgb(d ? 0xFFD600 : 0xFFCC00, 0.55f);  // 代用値（HIG の Yellow）に nem.mac の 55%
   if (name == L"modeline") return rgb(d ? 0xFFFFFF : 0x000000, 0.20f);
   if (name == L"modeline-inactive") return rgb(d ? 0xFFFFFF : 0x000000, 0.07f);
   if (name == L"separator") return rgb(d ? 0xFFFFFF : 0x000000, 0.15f);
@@ -211,7 +211,8 @@ Renderer::Rgba Renderer::themeColor(const std::wstring& name) const {
     c.a = 0.08f;
     return c;
   }
-  // nem.mac の systemBlue などと同じ色（Apple の Human Interface Guidelines「Color」の表の値。gray は表に無いので従来の systemGray）
+  // 代用値: Mac の systemBlue などは macOS が値を決める（nem.mac のコードに値は無い）。下は Apple の HIG「Color」の表の値
+  // （gray は出典未確認）。実機の値は docs/mac-appearance-dump.swift で取って合わせる（docs/appearance-parity.md の B）
   if (name == L"blue") return rgb(d ? 0x0091FF : 0x0088FF);
   if (name == L"purple") return rgb(d ? 0xDB34F2 : 0xCB30E0);
   if (name == L"teal") return rgb(d ? 0x00D2E0 : 0x00C3D0);
