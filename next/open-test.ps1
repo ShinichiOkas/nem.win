@@ -114,6 +114,18 @@ try {
         $r = Ask "insert" @{ text = "x" }
         Check "remote write is refused by default" ($r.ok -eq $false) ($r | ConvertTo-Json -Compress)
     }
+    # 5) remote-enabled が nil なら口を開かない（§1.8）。起動の受け渡しは口が無くても働く
+    $null = $first.CloseMainWindow()
+    if (-not $first.WaitForExit(8000)) { $first.Kill(); $first.WaitForExit(5000) | Out-Null }
+    Check "first instance closed" $first.HasExited
+    Remove-Item -LiteralPath (Join-Path $home_ "nem.sock") -ErrorAction SilentlyContinue
+    [System.IO.File]::WriteAllText((Join-Path $home_ "custom.json"), '{"remote-enabled": false}', $utf8)
+    $first = Start-Process -FilePath $Exe -ArgumentList '"a.txt"' -WorkingDirectory $work -PassThru
+    $null = $first.Handle
+    Start-Sleep -Seconds 5
+    Check "remote-enabled nil opens no socket" ((-not $first.HasExited) -and -not (Test-Path -LiteralPath (Join-Path $home_ "nem.sock")))
+    $code = Start-Second @("b.txt")
+    Check "hand-off works without the socket" ($code -eq 0) "exit $code"
 } finally {
     if ($first -and -not $first.HasExited) {
         $null = $first.CloseMainWindow()

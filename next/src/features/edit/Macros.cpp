@@ -297,7 +297,7 @@ void registerMacroCommands(Editor& ed) {
     return e->askString(L"name", [s, prompt, existing] {
       MinibufferRequest r;
       r.prompt = prompt;
-      r.history = L"kbd-macro";
+      r.history = L"minibuffer";  // nem.mac の履歴の名前（files-state §1.7）
       if (existing) {
         std::vector<std::wstring> names;
         for (const auto& [name, calls] : s->named) names.push_back(name);

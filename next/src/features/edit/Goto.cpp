@@ -16,7 +16,7 @@ Editor::Collect prefixOrAsk(Editor* e, const std::wstring& param, const std::wst
     }
     MinibufferRequest r;
     r.prompt = prompt;
-    r.history = param;
+    r.history = L"minibuffer";  // nem.mac の履歴の名前（files-state §1.7）
     auto cont = proceed;
     r.done = [e, param, args, cont](const std::wstring& input) mutable {
       wchar_t* end = nullptr;

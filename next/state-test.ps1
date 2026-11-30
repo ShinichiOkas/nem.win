@@ -205,6 +205,36 @@ nem.defineAIPreset({name: "aa-throw", tools: ["pwd"], system: function () { thro
     Check "ai system gets cwd and buffer" ((Echo-Of (Section $o "ctx")) -eq "buffer,cwd|*scratch*|true") (Echo-Of (Section $o "ctx"))
     Check "ai system error is the command error" ((Echo-Of (Section $o "ai2")) -eq "Error: JS error: Error: sys") (Echo-Of (Section $o "ai2"))
     Check "unknown preset lists the names in order" ((Echo-Of (Section $o "ai3")) -eq "Error: AI の組がありません: nope（aa-throw・default・zz-num）") (Echo-Of (Section $o "ai3"))
+
+    # ---- 9) 見た目の項目の反映・色付け（コードブロックの背景と別名）・markdown のプレビュー（options-modes §1.3・§3.5・js-api §7.4）
+    Remove-Item -LiteralPath (Join-Path $home_ "init.js")
+    [System.IO.File]::WriteAllText((Join-Path $tmp "hl.md"), "x`n``````javascript`nconst a = 1; // c`n```````n<!--`ny`n", $utf8)
+    [System.IO.File]::WriteAllBytes((Join-Path $tmp "bad.bin"), [byte[]](0x81, 0x20, 0xFF, 0x0A))
+    $o = Run-Nem ("preview-windows`nsleep 2500`n" + (Eval-Step "nem.setOption('font-size', 18); nem.setOption('font-family', 'Consolas'); 'x'" "font") +
+        "key C-x`nkey C-f`ntype hl.md`nkey RET`ndump md`n" +
+        "key M-x`ntype preview-buffer`nkey RET`ndump preview`n" +
+        "key C-x`nkey C-f`ntype bad.bin`nkey RET`ndump bad`n")
+    Check "font options reach the screen" ((Section $o "font").Contains("font: Consolas 18pt")) ((Section $o "font").Split("`n")[1])
+    $md = Section $o "md"
+    Check "code fence has markup with the block background" ($md -match '\|\s```javascript.*\{.*0-13:markup\+code-block') $md
+    Check "embedded language by alias keeps the background" ($md -match 'const a = 1; // c.*\{.*0-5:keyword\+code-block.*13-17:comment\+code-block') $md
+    Check "block comment continues to following lines" ($md -match '\|\sy\s+\{.*0-1:comment') $md
+    $pv = Section $o "preview"
+    Check "markdown preview page highlights code with nem.highlight" ($pv.Contains('<code class="language-javascript"><span class="f-keyword">const</span>')) ($pv.Substring(0, [Math]::Min(600, $pv.Length)))
+    Check "undecodable file is an error" ((Echo-Of (Section $o "bad")) -match '^Cannot read .*bad\.bin: 文字コードが読めません（utf-8・cp932 のどれでもない）$') (Echo-Of (Section $o "bad"))
+
+    # ---- 10) NEM_HOME が無ければ %USERPROFILE%\.nem（§1.1）。履歴の名前は nem.mac の綴り（§1.7）
+    [Environment]::SetEnvironmentVariable("NEM_HOME", $null)
+    try {
+        $o = Run-Nem ("sleep 2500`nkey M-x`ntype goto-char`nkey RET`ntype 0`nkey RET`n" +
+            "key M-x`ntype describe-option`nkey RET`ntype tab-width`nkey RET`n" +
+            "key C-x`nkey b`ntype zz`nkey RET`nkey M-x`ntype save-options`nkey RET`ndump saved`n")
+        $dot = Join-Path $tmp ".nem"
+        $hpath = Join-Path $dot "history.json"
+        $names = if (Test-Path -LiteralPath $hpath) { @(((Get-Content -Raw -Encoding UTF8 -LiteralPath $hpath) | ConvertFrom-Json -AsHashtable).Keys | Sort-Object) -join "," } else { "(なし)" }
+        Check "state lives in USERPROFILE\.nem without NEM_HOME" ((Test-Path -LiteralPath (Join-Path $dot "custom.json")) -and (Test-Path -LiteralPath $hpath)) (Echo-Of (Section $o "saved"))
+        Check "history names" ($names -eq "buffer,command,minibuffer,option") $names
+    } finally { [Environment]::SetEnvironmentVariable("NEM_HOME", $home_) }
 } finally {
     Exit-NemLock $lock
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
