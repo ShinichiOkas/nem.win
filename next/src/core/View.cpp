@@ -12,15 +12,23 @@ namespace nem::core {
 namespace {
 
 // 折り返さない 1 本の行のうち、横に H 桁ずらした幅 C の窓に掛かる書記素の範囲 [first, second)。
-// 左右に印の分の余りを持たせる。行の全部が左の外なら最後の 1 字を残す（左端の「$」を出すため）
-std::pair<Pos, Pos> visibleRange(const LineLayout& l, int hscroll, int columns) {
+// 左右に印の分の余りを持たせる。右はもう 1 画面分も持つ（IME の変換中は UI が H を右へ寄せ直す）。
+// 行の全部が左の外なら最後の 1 字を残す（左端の「$」を出すため）。
+// point: ポイントのある行ならその行の中の位置（そうでなければ -1）。ポイントの周りまで必ず載せる（手で横にずらして
+// 窓の外に出ても、UI はカーソルと IME の未確定を写しの中の書記素の位置として引き、変換中は H をポイントの所へ寄せる）
+std::pair<Pos, Pos> visibleRange(const LineLayout& l, int hscroll, int columns, Pos point) {
   constexpr int kSlack = 8;
   const Pos n = l.size();
   const auto begin = l.x.begin(), end = l.x.begin() + static_cast<std::ptrdiff_t>(n);
   Pos from = static_cast<Pos>(std::lower_bound(begin, end, hscroll - kSlack) - begin);
-  const Pos to = static_cast<Pos>(std::lower_bound(begin, end, hscroll + columns + kSlack) - begin);
+  const Pos to = static_cast<Pos>(std::lower_bound(begin, end, hscroll + 2 * columns + kSlack) - begin);
   from = std::max<Pos>(0, std::min(from, n - 1));
-  return {from, std::max(to, std::min(n, from + 1))};
+  Pos until = std::max(to, std::min(n, from + 1));
+  if (point >= 0) {
+    from = std::min(from, std::max<Pos>(0, point - columns));
+    until = std::max(until, std::min<Pos>(n, point + 2 * columns));
+  }
+  return {from, until};
 }
 
 std::wstring percent(long long n) { return std::to_wstring(n) + L"%"; }
@@ -201,7 +209,8 @@ view::SnapshotPtr Editor::buildSnapshot() {
           const int sub = i == 0 ? std::min(topRow.sub, placed.layout.rowCount() - 1) : 0;
           std::pair<Pos, Pos> range;
           if (placed.layout.rowCount() == 1) {
-            range = visibleRange(placed.layout, screen.scrollsHorizontally(n, pline) ? w.hscroll : 0, screen.columns());
+            range = visibleRange(placed.layout, screen.scrollsHorizontally(n, pline) ? w.hscroll : 0, screen.columns(),
+                                 n == pline ? pcolumn : -1);
             ++used;
           } else {
             const int end = static_cast<int>(std::min<LineNo>(placed.layout.rowCount(), sub + (rows - used)));
@@ -233,7 +242,7 @@ view::SnapshotPtr Editor::buildSnapshot() {
           Pos to = last ? le - ls : layout.rowEnd(k);
           // 折り返さないとても長い行は、見える桁の範囲だけを写しに載せる（桁は行の頭からの値のまま）
           const bool clipped = !cells && parts == 1 && to - from > kLongLine;
-          if (clipped) std::tie(from, to) = visibleRange(layout, shift, screen.columns());
+          if (clipped) std::tie(from, to) = visibleRange(layout, shift, screen.columns(), n == pline ? pcolumn : -1);
           auto line = std::make_shared<view::Line>();
           line->number = n;
           line->offset = clipped ? 0 : from;  // 写しの offset は折り返しの続きの印（切り出した 1 本は行の頭と同じに扱う）
@@ -254,7 +263,7 @@ view::SnapshotPtr Editor::buildSnapshot() {
               line->cellW.push_back(layout.widths[static_cast<std::size_t>(g)]);
             }
             // 行末の桁。折り返した行は最後の字の右端
-            line->cellX.push_back(last && !clipped ? layout.x[static_cast<std::size_t>(to)]
+            line->cellX.push_back(last && to == layout.size() ? layout.x[static_cast<std::size_t>(to)]
                                        : (to > from ? layout.x[static_cast<std::size_t>(to) - 1] + layout.widths[static_cast<std::size_t>(to) - 1] : 0));
             line->fills = layout.fills;
           }
