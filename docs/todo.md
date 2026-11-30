@@ -37,4 +37,6 @@
 | 27 | インストール（`install.bat`） | 次の役 | 未着手 | 00:18 | |
 | 28 | Mac の仕様との突き合わせ（spec-diff・台本） | 次の役 | 未着手 | 00:18 | |
 
+抜けの確かめ（キー・コマンド単位）は [survival-todo.md](survival-todo.md)。
+
 分かっている不具合の票は、作り直しの枝の `docs/known-issues.md`（いまは 1 件: IME の保留）。
