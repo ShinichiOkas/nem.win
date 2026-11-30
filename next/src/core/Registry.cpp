@@ -155,6 +155,16 @@ void enforceRegistryDeclarations(Editor& ed) {
     c->returnType = str(e, L"returnType", L"null");
     c->remote = str(e, L"remote", L"write");
     c->recordable = flag(e, L"recordable");
+    if (c->returnType == L"null" && c->body) {
+      // 本体が返した値は外へ出さない。切り替えの知らせ（"… enabled" など）は対話のときエコーに出す
+      Editor* editor = &ed;
+      const bool toggle = c->name.size() > 5 && c->name.compare(c->name.size() - 5, 5, L"-mode") == 0;
+      c->body = [editor, toggle, body = c->body](const CallContext& ctx) -> Value {
+        const Value r = body(ctx);
+        if (toggle && ctx.calledInteractively && r.isString() && !r.s.empty()) editor->message(r.s);
+        return Value::null();
+      };
+    }
   }
 }
 

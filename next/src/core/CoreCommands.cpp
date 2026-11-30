@@ -240,7 +240,19 @@ void registerCoreCommands(Editor& ed) {
   // ---------------------------------------------------------------- ほか
   ed.implement(L"call-command", [e](const CallContext& c) {
     const Value* a = c.arg(L"args");
+    if (c.string(L"name") == L"call-command") throw NemError(L"call-command は入れ子にできません");
     return e->call(c.string(L"name"), a && a->isObject() ? *a : Value::obj());
+  });
+  ed.implement(L"completing-read-candidates", [e](const CallContext& c) {
+    const std::wstring kind = c.string(L"kind");
+    const std::wstring input = c.string(L"input");
+    Completer complete = kind == L"command" ? e->commandCompleter() : kind == L"buffer" ? e->bufferCompleter() : kind == L"file" ? e->fileCompleter() : Completer();
+    if (!complete) throw NemError(L"kind は command・buffer・file のどれか: " + kind);
+    std::vector<std::wstring> list = complete(input);
+    std::sort(list.begin(), list.end());
+    Value r = Value::array();
+    for (const auto& s : list) r.list.push_back(Value::string(s));
+    return r;
   });
 }
 

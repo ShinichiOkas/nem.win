@@ -117,7 +117,11 @@ void registerBasicCommands(Editor& ed) {
                  const long long n = countOf(c);
                  for (long long i = 0; i < n; ++i) e->insertText(text);
                }));
-  ed.implement(L"insert", v([e](const CallContext& c) { e->working().insertAtPoint(c.string(L"text")); }));
+  ed.implement(L"insert", [e](const CallContext& c) {
+    Buffer& b = e->working();
+    b.insertAtPoint(c.string(L"text"));
+    return Value::integer(b.point());
+  });
   ed.implement(L"newline", v([e](const CallContext& c) {
                  Buffer& b = e->working();
                  for (long long i = 0, n = countOf(c); i < n; ++i) {
@@ -154,15 +158,6 @@ void registerBasicCommands(Editor& ed) {
                  b.erase(s, t);
                }));
   ed.implement(L"erase-buffer", v([e](const CallContext&) { e->working().erase(0, e->working().size()); }));
-  ed.implement(L"transpose-chars", v([e](const CallContext&) {
-                 Buffer& b = e->working();
-                 Pos p = b.point();
-                 if (p == b.text.lineEnd(b.currentLine())) --p;
-                 if (p <= 0 || p >= b.size()) throw NemError(L"Beginning of buffer");
-                 const std::wstring a = at(b, p - 1), z = at(b, p);
-                 b.replace(p - 1, p + 1, z + a);
-                 b.setPoint(p + 1);
-               }));
   ed.implement(L"indent-for-tab-command", v([e](const CallContext&) {
                  Buffer& b = e->working();
                  if (!e->indentLine(b, b.currentLine())) b.insertAtPoint(L"\t");
@@ -393,12 +388,15 @@ void registerBasicCommands(Editor& ed) {
                }));
   ed.implement(L"quit-window", v([e](const CallContext&) {
                  Window& w = e->selectedWindow();
-                 if (e->deleteWindow(w)) return;
-                 for (Buffer* b : e->bufferList())
-                   if (b->id != e->selectedWindow().buffer) {
-                     e->switchToBuffer(*b);
-                     break;
-                   }
+                 const BufferId shown = w.buffer;
+                 if (!e->deleteWindow(w)) {
+                   for (Buffer* b : e->bufferList())
+                     if (b->id != shown) {
+                       e->switchToBuffer(*b);
+                       break;
+                     }
+                 }
+                 e->buryBuffer(shown);
                }));
   ed.implement(L"make-frame", v([e](const CallContext&) { e->makeFrame(); }));
   ed.implement(L"delete-frame", v([e](const CallContext&) {
@@ -538,7 +536,14 @@ void registerBasicCommands(Editor& ed) {
 
   ed.implement(L"buffer-list", [e](const CallContext&) {
     Value r = Value::array();
-    for (Buffer* b : e->bufferList()) r.list.push_back(Value::string(b->name));
+    const std::vector<Buffer*> recent = e->bufferList();  // 先頭が最も最近。返すのは古い順（concepts §2.4）
+    for (auto it = recent.rbegin(); it != recent.rend(); ++it) {
+      Buffer* b = *it;
+      r.list.push_back(Value::obj({{L"name", Value::string(b->name)},
+                                   {L"file", b->file.path ? Value::string(*b->file.path) : Value::null()},
+                                   {L"size", Value::integer(b->size())},
+                                   {L"modified", Value::boolean(b->modified())}}));
+    }
     return r;
   });
   ed.implement(L"list-buffers", v([e](const CallContext&) {

@@ -251,6 +251,7 @@ class Editor {
   Buffer& createBuffer(const std::wstring& base);   // 同じ名前があれば name<2>
   std::vector<Buffer*> bufferList();        // 最近使った順（内部のバッファは除く）
   bool killBuffer(BufferId id);             // 最後の 1 つは *scratch* を作り直す
+  void buryBuffer(BufferId id);             // 最も古い側へ回す（quit-window・concepts §2.4）
   void renameBuffer(Buffer& b, const std::wstring& name);
   void setReadOnly(Buffer& b, bool ro);
   void setMajorMode(Buffer& b, const std::wstring& mode);   // フックと当て直しまで

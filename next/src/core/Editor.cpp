@@ -170,7 +170,7 @@ Buffer& Editor::createBuffer(const std::wstring& base) {
   b->modeRegistry_ = &modes_;
   Buffer& r = *b;
   impl_->buffers[id] = std::move(b);
-  impl_->mru.push_back(id);
+  impl_->mru.insert(impl_->mru.begin(), id);
   modes_.setBufferName(r.id, name);
   return r;
 }
@@ -193,6 +193,13 @@ static void touch(std::vector<std::uint32_t>& mru, std::uint32_t id) {
   auto it = std::find(mru.begin(), mru.end(), id);
   if (it != mru.end()) mru.erase(it);
   mru.insert(mru.begin(), id);
+}
+
+void Editor::buryBuffer(BufferId id) {
+  auto it = std::find(impl_->mru.begin(), impl_->mru.end(), id.v);
+  if (it == impl_->mru.end()) return;
+  impl_->mru.erase(it);
+  impl_->mru.push_back(id.v);
 }
 
 bool Editor::killBuffer(BufferId id) {
