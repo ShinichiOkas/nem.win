@@ -1,6 +1,6 @@
 # nem.win 作り直しの TODO（大きい機能の単位）
 
-**起動版:** 01:05 の版。01:03 の版に Markdown のプレビュー（C-c C-c p・別の窓で表が表になる）と nem-mcp.exe・nem-agent.exe を足した。場所: `S:\work\develop\nem.win\out\next\nem-next.exe`
+**起動版:** 01:07 の版（customize の色とプレビューの窓の直しを足した）。01:05 の版:01:03 の版に Markdown のプレビュー（C-c C-c p・別の窓で表が表になる）と nem-mcp.exe・nem-agent.exe を足した。場所: `S:\work\develop\nem.win\out\next\nem-next.exe`
 
 **起動版で使える（確かめ済み）: 14 / 28**　入った（未確認）: 10
 
