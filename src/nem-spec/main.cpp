@@ -5,6 +5,7 @@
 //   同梱の JS（Resources/modes/*.js）を読み、electricChars・indent・preview・syntax を宣言から出す（nem.mac の nem-spec と同じ）。
 //   無いときは空・false のまま出し、標準エラーに「WebView2 なしのため JS の宣言は出せない」と書く。
 #include "NemCore/Editor.h"
+#include "NemCore/Persist.h"
 #if NEM_HAVE_WEBVIEW2
 #include "NemScript/Bindings.h"
 #include "NemScript/Loader.h"
@@ -364,6 +365,23 @@ int usage() {
 
 int wmain(int argc, wchar_t** argv) {
     _setmode(_fileno(stdout), _O_BINARY); // UTF-8 のバイト列をそのまま（CRLF 変換なし）
+    // 隔離（conformance.md・機械出力）: 利用者の ~/.nem を読まない・書かない。NEM_SNAPSHOT は状態を読み書きしない起動、
+    //   NEM_HOME はそれを見ない経路の受け皿（自分の一時フォルダ。終わったら消す）。
+    struct StateIsolation {
+        fs::path dir;
+        StateIsolation() {
+            std::error_code ec;
+            dir = fs::temp_directory_path(ec) / (L"nem-spec-state-" + std::to_wstring(GetCurrentProcessId()));
+            fs::create_directories(dir, ec);
+            SetEnvironmentVariableW(L"NEM_HOME", dir.c_str());
+            SetEnvironmentVariableW(L"NEM_SNAPSHOT", L"1");
+            SetEnvironmentVariableW(L"NEM_SOCKET", nullptr);
+        }
+        ~StateIsolation() {
+            std::error_code ec;
+            fs::remove_all(dir, ec);
+        }
+    } isolation;
     if (argc < 2) return usage();
     std::wstring mode = argv[1];
     if (mode == L"--registry") {

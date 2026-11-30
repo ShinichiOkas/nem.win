@@ -1,5 +1,6 @@
 // NemCore: 外部操作の口（AD-3・remote-mcp.md）の実装。Win32 の窓・描画には依存しない（Winsock2 と ACL のみ）。
 #include "NemCore/RemoteServer.h"
+#include "NemCore/Persist.h"
 
 #include <winsock2.h>
 #include <afunix.h>
@@ -311,13 +312,14 @@ const std::set<std::wstring>& RemoteServer::neverCommands() {
 // ---- つなぎ先 ----
 
 std::wstring RemoteServer::defaultSocketPath() {
-    std::wstring home = envVar(L"USERPROFILE");
-    if (home.empty()) {
-        PWSTR p = nullptr;
-        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Profile, 0, nullptr, &p)) && p) {
-            home = p;
-            CoTaskMemFree(p);
-        }
+    // 状態の置き場（NEM_HOME か %USERPROFILE%\.nem）の nem.sock。環境変数がどちらも無いときだけ OS に聞く
+    const std::wstring dir = nemDirectory();
+    if (!dir.empty()) return dir + L"\\nem.sock";
+    std::wstring home;
+    PWSTR p = nullptr;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Profile, 0, nullptr, &p)) && p) {
+        home = p;
+        CoTaskMemFree(p);
     }
     return home + L"\\.nem\\nem.sock";
 }

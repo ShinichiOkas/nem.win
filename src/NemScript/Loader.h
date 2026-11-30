@@ -40,7 +40,7 @@ public:
     // 同梱の JS の置き場（最初に見つかった物。無ければ空）:
     //   ① <exeDir>\Resources\modes  ② 環境変数 NEM_RESOURCES（<値>\modes）  ③ 開発時: <exeDir> の上を辿って external\nem.mac\Resources\modes
     static std::wstring bundledModesDirectory(const std::wstring& exeDir);
-    // %USERPROFILE%\.nem\init.js（USERPROFILE が無ければ空）。ファイルの有無は見ない。
+    // %USERPROFILE%\.nem\init.js（NEM_HOME があればその下。NEM_SNAPSHOT か置き場が無ければ空）。ファイルの有無は見ない。
     static std::wstring initJsPath();
     // dir の *.js をファイル名のバイト順（wcscmp）で並べて絶対パスで返す。
     static std::vector<std::wstring> listJsFiles(const std::wstring& dir);

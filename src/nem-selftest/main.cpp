@@ -1,10 +1,14 @@
 // nem-selftest: NemCore を叩く最小の検査（コンソール exe）。失敗があれば終了コード 1。
 #include "NemCore/Buffer.h"
 #include "NemCore/Command.h"
+#include "NemCore/Persist.h"
 
 #include <cstdio>
 #include <fcntl.h>
 #include <io.h>
+#include <windows.h>
+
+#include <filesystem>
 #include <string>
 
 // RemoteTests.cpp（外部操作の口と nem-mcp の検査）
@@ -63,11 +67,45 @@ void check(bool ok, const wchar_t* what) {
     std::fflush(stdout);
 }
 
+// 検査は利用者の状態に触れない。呼び出し側の指定に関係なく、起動の最初に自分の一時フォルダへ向け、終わったら消す。
+//   NEM_HOME が状態の置き場。USERPROFILE も別の空フォルダにする（NEM_HOME を見ずに ~/.nem を組む経路や、
+//   NEM_HOME を消したままにする検査があっても利用者の場所へ届かず、そこに .nem ができたら検査の失敗にする）。
+//   NEM_SOCKET（利用者の起動中の nem を指し得る）と NEM_SNAPSHOT は外し、シェルへの登録も止める。
+struct Sandbox {
+    std::filesystem::path root, home, profile;
+    Sandbox() {
+        root = std::filesystem::temp_directory_path() /
+               (L"nem-selftest-sandbox-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetTickCount64()));
+        home = root / L"nemhome";
+        profile = root / L"profile";
+        std::filesystem::create_directories(home);
+        std::filesystem::create_directories(profile);
+        const bool ok = SetEnvironmentVariableW(L"NEM_HOME", home.c_str()) && SetEnvironmentVariableW(L"USERPROFILE", profile.c_str());
+        SetEnvironmentVariableW(L"NEM_SOCKET", nullptr);
+        SetEnvironmentVariableW(L"NEM_SNAPSHOT", nullptr);
+        SetEnvironmentVariableW(L"NEM_NO_SHELL_REGISTER", L"1");
+        if (!ok) {
+            std::wprintf(L"FAIL sandbox: cannot set NEM_HOME / USERPROFILE\n");
+            std::exit(1);
+        }
+    }
+    ~Sandbox() {
+        std::error_code ec;
+        std::filesystem::remove_all(root, ec);
+    }
+    bool wroteUnderProfile() const {
+        std::error_code ec;
+        return std::filesystem::exists(profile / L".nem", ec);
+    }
+};
+
 } // namespace
 
 int wmain() {
     // 日本語を含む出力を壊さないため UTF-16 でコンソールへ出す。
     _setmode(_fileno(stdout), _O_U16TEXT);
+
+    const Sandbox sandbox;
 
     // 未捕捉の例外で落ちるとき、中身を出してから終わる（落ちた原因が 0xC0000409 だけでは分からないため）
     std::set_terminate([] {
@@ -176,6 +214,10 @@ int wmain() {
 #ifdef NEM_HAVE_WEBVIEW2
     nemtest::runJsApiTests(check);
 #endif
+
+    // 22. 状態の置き場の漏れ（利用者の ~/.nem に届く経路が無いこと）
+    check(nem::nemDirectory() == sandbox.home.wstring(), L"sandbox: no test left NEM_HOME changed or cleared");
+    check(!sandbox.wroteUnderProfile(), L"sandbox: nothing wrote %USERPROFILE%\\.nem (every state path goes through NEM_HOME)");
 
     std::wprintf(L"%d/%d passed\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;

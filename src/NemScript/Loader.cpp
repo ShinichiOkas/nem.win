@@ -1,5 +1,6 @@
 // NemScript: 起動時の JS の読み込み（Loader.h の説明を参照）。
 #include "NemScript/Loader.h"
+#include "NemCore/Persist.h"
 
 #include "NemCore/FileIO.h"
 #include "NemCore/Value.h"
@@ -102,9 +103,9 @@ std::wstring Loader::bundledModesDirectory(const std::wstring& exeDir) {
 }
 
 std::wstring Loader::initJsPath() {
-    std::wstring home = envVar(L"USERPROFILE");
-    if (home.empty()) return L"";
-    return joinPath(home, L".nem\\init.js");
+    // 状態の置き場（NEM_HOME か %USERPROFILE%\.nem）の init.js。撮影・検証の起動（NEM_SNAPSHOT）は読まない（files-state.md §1.1）
+    if (isSnapshotLaunch() || nemDirectory().empty()) return L"";
+    return stateFilePath(StateFile::InitJs);
 }
 
 Loader::FileResult Loader::loadFile(const std::wstring& path, const std::wstring& displayName) {

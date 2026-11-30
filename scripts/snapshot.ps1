@@ -103,6 +103,18 @@ function Send-Key([string]$token) {
     Start-Sleep -Milliseconds 60
 }
 
+# 利用者の状態に触れない: NEM_HOME の指定が無ければ一時フォルダを状態の置き場にする（撮影の後に消す）。
+# シェルへの登録（関連付け・ジャンプリストなど HKCU への書き込み）はいつも止める。
+$ownHome = $null
+$previousHome = $env:NEM_HOME
+$previousNoShell = $env:NEM_NO_SHELL_REGISTER
+if ([string]::IsNullOrEmpty($env:NEM_HOME)) {
+    $ownHome = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-snapshot-home-" + $PID + "-" + [System.Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Force -Path $ownHome | Out-Null
+    $env:NEM_HOME = $ownHome
+}
+$env:NEM_NO_SHELL_REGISTER = "1"
+
 Write-Host "[snapshot] start $Exe"
 $startArgs = @{ FilePath = $Exe; PassThru = $true }
 if (-not [string]::IsNullOrEmpty($File)) { $startArgs.ArgumentList = "`"$File`"" }
@@ -177,5 +189,11 @@ try {
     if ($attached) { [NemSnap.Native]::AttachThreadInput($me, $targetTid, $false) | Out-Null }
     # 起こした nem.exe は必ず終わらせる
     if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+    $env:NEM_HOME = $previousHome
+    $env:NEM_NO_SHELL_REGISTER = $previousNoShell
+    if ($ownHome) {
+        if ($p) { $p.WaitForExit(5000) | Out-Null }
+        Remove-Item -LiteralPath $ownHome -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 exit 0

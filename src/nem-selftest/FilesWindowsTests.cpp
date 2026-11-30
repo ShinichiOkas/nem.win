@@ -456,6 +456,8 @@ void test10(CheckFn check) {
 
 void testPersist(CheckFn check) {
     const std::wstring home = g_tmp + L"\\nemhome";
+    wchar_t previous[MAX_PATH * 4] = {};
+    const DWORD previousLength = GetEnvironmentVariableW(L"NEM_HOME", previous, static_cast<DWORD>(std::size(previous)));
     SetEnvironmentVariableW(L"NEM_HOME", home.c_str());
     SetEnvironmentVariableW(L"NEM_SNAPSHOT", nullptr);
 
@@ -491,7 +493,8 @@ void testPersist(CheckFn check) {
     nem::writeStateObject(nem::StateFile::LlmJson, w);
     check(!nem::fileExists(nem::stateFilePath(nem::StateFile::LlmJson)), L"persist: snapshot launch writes nothing");
     SetEnvironmentVariableW(L"NEM_SNAPSHOT", nullptr);
-    SetEnvironmentVariableW(L"NEM_HOME", nullptr);
+    // 元へ戻す（消すと、以後の検査が呼び出し側の隔離から外れる）
+    SetEnvironmentVariableW(L"NEM_HOME", previousLength > 0 && previousLength < std::size(previous) ? previous : nullptr);
 }
 
 // ---- §4.1 開く要求の受け側（起動の口の OpenRequest::toArgs() の形） ----

@@ -1,5 +1,6 @@
 // NemCore: customize（*Customize* バッファ）。features.md §17・options-modes.md §1.6/§1.7。
 #include "NemCore/Customize.h"
+#include "NemCore/Persist.h"
 
 #include <windows.h>
 
@@ -204,9 +205,7 @@ void CustomizeEngine::resetFace(const std::wstring& name) { faceTable_.set(name,
 
 std::wstring CustomizeEngine::stateDir() const {
     if (host_.stateDirectory) return host_.stateDirectory();
-    wchar_t buf[MAX_PATH];
-    DWORD n = GetEnvironmentVariableW(L"USERPROFILE", buf, MAX_PATH);
-    return (n ? std::wstring(buf, n) : L".") + L"\\.nem";
+    return nemDirectory(); // ~/.nem は必ずここを通す（NEM_HOME。Persist.h）
 }
 
 std::wstring CustomizeEngine::customJsonPath() const {

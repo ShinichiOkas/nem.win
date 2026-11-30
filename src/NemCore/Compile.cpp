@@ -1,5 +1,6 @@
 // NemCore: M-x compile と next-error。features.md §2。Win32 の窓・描画には依存しない（kernel32 だけ）。
 #include "NemCore/Compile.h"
+#include "NemCore/Persist.h"
 
 #include <windows.h>
 
@@ -188,9 +189,7 @@ std::pair<std::wstring, std::wstring> CompileEngine::defaultCompileCommand(const
 
 std::wstring CompileEngine::stateDir() const {
     if (host_.stateDirectory) return host_.stateDirectory();
-    wchar_t buf[MAX_PATH];
-    DWORD n = GetEnvironmentVariableW(L"USERPROFILE", buf, MAX_PATH);
-    return (n ? std::wstring(buf, n) : L".") + L"\\.nem";
+    return nemDirectory(); // ~/.nem は必ずここを通す（NEM_HOME。Persist.h）
 }
 
 std::wstring CompileEngine::compileCommandsPath() const { return stateDir() + L"\\compile-commands.json"; }
