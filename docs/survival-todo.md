@@ -188,7 +188,7 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T077 | M-x の TAB・SPC 補完 | 済 | 役D: 窓で確認（撮影: M-x name-la TAB で一意に補完／split-w TAB TAB で共通の頭と候補／desc SPC で describe-／help-with-t RET で一意に確定して実行）。候補が実装済みの全コマンドであることは中核の検査。? の一覧は撮っていない。nem.mac との違い: 候補は *Completions* でなくミニバッファ内に 30 件まで出る（NemWin の持ち場）。残り: 補完はキー操作として動くが、コマンド minibuffer-complete・minibuffer-complete-word・minibuffer-completion-help・completing-read-candidates は登録簿に無い（<f1> w や外部の口から引けない。台本 14 の #5 が落ちる） |
+| T077 | M-x の TAB・SPC 補完 | 済 | 役D: 窓で確認（撮影: M-x name-la TAB で一意に補完／split-w TAB TAB で共通の頭と候補／desc SPC で describe-／help-with-t RET で一意に確定して実行）。候補が実装済みの全コマンドであることは中核の検査。役A: ? の一覧を撮影（ミニバッファ内に {候補…} が出るが、窓の幅で切れて 3〜4 件しか見えない）。nem.mac との違い: 候補は *Completions* でなくミニバッファ内に 30 件まで出る（NemWin の持ち場）。残り: 補完はキー操作として動くが、コマンド minibuffer-complete・minibuffer-complete-word・minibuffer-completion-help・completing-read-candidates は登録簿に無い（<f1> w や外部の口から引けない。台本 14 の #5 が落ちる） |
 | T078 | `<f1>` k（describe-key） | 済 | 役D: 窓で確認（撮影: <f1> k C-x C-f → エコーと、別の窓の *Help* にキー・引数・戻り値・ツール定義）。C-h は DEL のまま。直した: *Help* が登録簿の古い写しを引き、引数・記録の欄が出ず、後から登録するコマンドが無いか「未実装」になった。<f1> <f1> は中核の検査 |
 | T079 | `<f1>` c（describe-key-briefly） | 済 | 役D: 窓で確認（撮影: <f1> c C-x C-s → エコー C-x C-s runs the command save-buffer）。未定義の列と、前置きでなくなった所で読むのを止めることは中核の検査 |
 | T080 | `<f1>` w（where-is） | 済 | 役D: 窓で確認（撮影: <f1> w call-last-kbd-macro RET → call-last-kbd-macro is on C-x e）。いま効くキーをキーマップの引き順で選ぶように直した（commands.md §11.5）。無いコマンド・キーの無いコマンドは中核の検査 |
