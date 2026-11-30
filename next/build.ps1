@@ -2,7 +2,7 @@
 #   powershell -File next\build.ps1 [-Target nem-next] [-Jobs 12] [-BuildDir next\build]
 param(
     [string]$Target = "",
-    [int]$Jobs = 12,
+    [int]$Jobs = 4,   # この PC はメモリの残りが少ないので 4 まで（2026-12-01 まとめ役）
     [string]$BuildDir = ""
 )
 $ErrorActionPreference = "Stop"
