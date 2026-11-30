@@ -1,0 +1,215 @@
+// 中核の状態 → 描画の写し（Snapshot.h・mac-behavior.md §4 の形）と、マウス（窓・見える行・書記素 → ポイント）。
+#include <algorithm>
+
+#include "EditorImpl.h"
+
+namespace nem::core {
+
+namespace {
+
+std::wstring percent(long long n) { return std::to_wstring(n) + L"%"; }
+
+// " U:--  名前    All  L1  C0    (モード)"
+std::wstring modeLine(Editor& ed, Buffer& b, const Window& w, Pos point) {
+  std::wstring s = L" ";
+  s += b.file.coding.modelineMark();
+  const bool ro = b.readOnly();
+  if (ro) s += b.modified() ? L"%*" : L"%%";
+  else s += b.modified() ? L"**" : L"--";
+  s += L"  " + b.name + L"    ";
+  const LineNo total = b.text.lineCount();
+  const LineNo rows = w.bodyRows();
+  std::wstring where;
+  if (w.top == 0 && total <= rows) where = L"All";
+  else if (w.top == 0) where = L"Top";
+  else if (w.top + rows >= total) where = L"Bot";
+  else where = percent(w.top * 100 / std::max<LineNo>(1, total - rows));
+  const LineNo line = b.text.lineOf(point);
+  s += where + L"  L" + std::to_wstring(line + 1) + L"  C" + std::to_wstring(point - b.text.lineStart(line));
+  s += L"    (" + ed.modes().modeLineName(b.id) + L")";
+  return s;
+}
+
+std::vector<std::uint32_t> graphemeOffsets(const Buffer& b, LineNo line) {
+  const Pos ls = b.text.lineStart(line), le = b.text.lineEnd(line);
+  const U16 u0 = b.text.toU16(ls);
+  std::vector<std::uint32_t> r;
+  r.reserve(static_cast<std::size_t>(le - ls + 1));
+  for (Pos p = ls; p <= le; ++p) r.push_back(static_cast<std::uint32_t>(b.text.toU16(p) - u0));
+  return r;
+}
+
+bool sameLine(const view::Line& a, const view::Line& b) {
+  if (a.number != b.number || a.text != b.text || a.faces.size() != b.faces.size() || a.overlays.size() != b.overlays.size()) return false;
+  for (std::size_t i = 0; i < a.faces.size(); ++i)
+    if (a.faces[i].start != b.faces[i].start || a.faces[i].end != b.faces[i].end || a.faces[i].face != b.faces[i].face) return false;
+  for (std::size_t i = 0; i < a.overlays.size(); ++i)
+    if (a.overlays[i].start != b.overlays[i].start || a.overlays[i].end != b.overlays[i].end || a.overlays[i].kind != b.overlays[i].kind) return false;
+  return true;
+}
+
+void addOverlay(view::Line& l, view::Overlay::Kind kind, Pos from, Pos to, Pos ls, Pos le) {
+  if (to <= ls || from > le || from >= to) return;
+  view::Overlay o;
+  o.kind = kind;
+  o.start = std::max(from, ls) - ls;
+  o.end = to > le ? (le - ls) + 1 : to - ls;
+  if (o.end > o.start) l.overlays.push_back(o);
+}
+
+}  // namespace
+
+view::SnapshotPtr Editor::buildSnapshot() {
+  auto s = std::make_shared<view::Snapshot>();
+  s->version = ++impl_->snapshotVersion;
+  s->dark = dark_;
+  s->exit = exitRequested_;
+  s->previews = previews_;
+  {
+    const Value ff = options_.value(L"font-family", BufferId{});
+    if (ff.isString()) s->fontFamily = ff.s;
+    const Value fs = options_.value(L"font-size", BufferId{});
+    if (fs.isInt()) s->fontSizePt = static_cast<int>(fs.i);
+  }
+  s->input.processedSeq = processedSeq;
+  s->input.keySequencePending = impl_->dispatcher.pending();
+  s->input.prefixArgPending = impl_->prefixActive;
+  s->input.wantsASCIIInput = (!impl_->readers.empty() && impl_->readers.back()->wantsASCII) || (impl_->mb && impl_->mb->asciiOnly);
+
+  Frame* current = &currentFrame();
+  for (auto& fp : impl_->frames) {
+    Frame& f = *fp;
+    view::FrameView fv;
+    fv.id = f.id;
+    fv.current = &f == current;
+    for (auto& wp : f.windows) {
+      Window& w = *wp;
+      Buffer* b = buffer(w.buffer);
+      if (!b) continue;
+      const bool selected = f.selected == w.id;
+      const Pos point = (selected && &f == current) ? b->point() : b->text.markerPos(w.point);
+      const LineNo total = b->text.lineCount();
+      const LineNo rows = w.bodyRows();
+      const LineNo pline = b->text.lineOf(point);
+      if (w.followCursor && (pline < w.top || pline >= w.top + rows)) w.top = std::max<LineNo>(0, pline - rows / 2);
+      w.top = std::clamp<LineNo>(w.top, 0, std::max<LineNo>(0, total - 1));
+      w.followCursor = true;
+
+      view::WindowView wv;
+      wv.id = w.id;
+      wv.buffer = b->id;
+      wv.rect = w.rect;
+      wv.selected = selected;
+      wv.modeLineSelected = selected && fv.current;
+      if (selected && fv.current) fv.title = b->name + L" — nem";
+
+      const LineNo count = std::max<LineNo>(0, std::min<LineNo>(rows, total - w.top));
+      std::vector<std::vector<HighlightSpan>> spans(static_cast<std::size_t>(count));
+      if (highlighter_ && count > 0) highlighter_->spans(*this, *b, w.top, count, spans);
+      auto& cache = impl_->lineCache[w.id.v];
+      std::map<LineNo, view::LinePtr> next;
+      for (LineNo i = 0; i < count; ++i) {
+        const LineNo n = w.top + i;
+        auto line = std::make_shared<view::Line>();
+        line->number = n;
+        line->text = b->text.lineText(n);
+        const Pos ls = b->text.lineStart(n), le = b->text.lineEnd(n);
+        for (const HighlightSpan& h : spans[static_cast<std::size_t>(i)]) {
+          view::FaceSpan sp;
+          sp.start = std::clamp<Pos>(h.start, 0, le - ls);
+          sp.end = std::clamp<Pos>(h.end, 0, le - ls);
+          sp.face = faceId(h.face);
+          if (sp.end > sp.start) line->faces.push_back(sp);
+        }
+        if (selected && b->markActive) {
+          if (auto r = b->region()) addOverlay(*line, view::Overlay::Kind::Region, r->first, r->second, ls, le);
+        }
+        if (selected && b->isearchMatch) addOverlay(*line, view::Overlay::Kind::IsearchMatch, b->isearchMatch->first, b->isearchMatch->second, ls, le);
+        view::LinePtr result;
+        auto old = cache.find(n);
+        if (old != cache.end() && sameLine(*old->second, *line)) {
+          result = old->second;
+        } else {
+          line->graphemeU16 = graphemeOffsets(*b, n);
+          result = std::move(line);
+        }
+        next[n] = result;
+        wv.lines.push_back(std::move(result));
+      }
+      cache = std::move(next);
+      wv.cursor.lineIndex = static_cast<int>(pline - w.top);
+      wv.cursor.grapheme = point - b->text.lineStart(pline);
+      if (pline < w.top || pline >= w.top + rows) wv.cursor.style = view::Cursor::Style::Hidden;
+      else wv.cursor.style = (selected && fv.current && !impl_->mb) ? view::Cursor::Style::Box : view::Cursor::Style::Hollow;
+      wv.modeLine = modeLine(*this, *b, w, point);
+      fv.windows.push_back(std::move(wv));
+    }
+    if (fv.title.empty()) fv.title = L"nem";
+    if (fv.current && impl_->mb) {
+      Buffer* m = buffer(BufferId{impl_->minibufferId});
+      auto& mv = fv.minibuffer;
+      mv.active = true;
+      mv.prompt = impl_->mb->prompt;
+      std::wstring input = m->allText();
+      mv.notice = impl_->mbNotice;
+      mv.cursor = m->point();
+      if (impl_->mb->secret) {
+        input = std::wstring(static_cast<std::size_t>(m->size()), L'•');
+        for (std::uint32_t u = 0; u <= input.size(); ++u) mv.inputGraphemeU16.push_back(u);
+      } else {
+        for (Pos p = 0; p <= m->size(); ++p) mv.inputGraphemeU16.push_back(static_cast<std::uint32_t>(m->text.toU16(p)));
+      }
+      mv.input = std::move(input);
+    }
+    if (fv.current) {
+      fv.echo = echo_;
+      if (!impl_->readers.empty()) {
+        const std::wstring p = impl_->readers.back()->prompt();
+        if (!p.empty()) fv.echo = p + (echo_.empty() ? L"" : L" " + echo_);
+      }
+    }
+    s->frames.push_back(std::move(fv));
+  }
+  s->faces = faces_;
+  return s;
+}
+
+void Editor::handleMouse(const input::MouseEvent& e) {
+  Window* w = window(e.window);
+  if (!w) return;
+  Buffer* b = buffer(w->buffer);
+  if (!b) return;
+  if (e.kind == input::MouseEvent::Kind::Wheel) {
+    // 上へ回すと前の行
+    const LineNo delta = e.wheelDelta > 0 ? -3 : 3;
+    const LineNo total = b->text.lineCount();
+    w->top = std::clamp<LineNo>(w->top + delta, 0, std::max<LineNo>(0, total - 1));
+    // ポイントは見える範囲に寄せる
+    const Pos p = windowPoint(*w);
+    const LineNo l = b->text.lineOf(p);
+    const LineNo rows = w->bodyRows();
+    if (l < w->top) setWindowPoint(*w, b->text.lineStart(w->top));
+    else if (l >= w->top + rows) setWindowPoint(*w, b->text.lineStart(w->top + rows - 1));
+    dirty = true;
+    return;
+  }
+  if (minibufferActive()) return;
+  const LineNo line = w->top + std::max(0, e.lineIndex);
+  Pos pos;
+  if (e.lineIndex == -1 || line >= b->text.lineCount()) pos = b->size();
+  else pos = std::min<Pos>(b->text.lineStart(line) + e.grapheme, b->text.lineEnd(line));
+  if (e.kind == input::MouseEvent::Kind::Down && e.button == 0) {
+    selectWindow(w->id);
+    if (e.lineIndex == -2) return;
+    b->setPoint(pos);
+    b->markActive = false;
+    b->setMark(pos);
+    message(L"");
+  } else if (e.kind == input::MouseEvent::Kind::Drag && e.lineIndex != -2 && w->id == selectedWindow().id) {
+    b->setPoint(pos);
+    if (b->mark() && *b->mark() != pos) b->markActive = true;
+  }
+  dirty = true;
+}
+
+}  // namespace nem::core

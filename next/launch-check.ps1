@@ -1,0 +1,73 @@
+﻿# 起動の確かめ: 隔離した環境で前面を奪わずに起動し、窓を撮り（PrintWindow）、WM_CHAR などを窓へ PostMessage して、閉じる。
+#   powershell -File next\launch-check.ps1 -Exe <nem-next.exe> -Png <出力.png> [-Type "abc"] [-Files path,...]
+# SendInput などの実入力の注入は使わない（利用者の窓に漏れない）。起こしたプロセスだけを終わらせる。
+param(
+    [Parameter(Mandatory = $true)][string]$Exe,
+    [Parameter(Mandatory = $true)][string]$Png,
+    [string]$Type = "",
+    [string[]]$Files = @(),
+    [int]$WaitMs = 2500
+)
+$ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class NemWinProbe {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  public static IntPtr Find(uint pid) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) { found = h; return false; } return true; }, IntPtr.Zero);
+    return found;
+  }
+}
+"@
+[NemWinProbe]::SetProcessDPIAware() | Out-Null
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-next-check-" + $PID)
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+$envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"; "NEM_NO_ACTIVATE" = "1" }
+$saved = @{}
+foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
+$p = $null
+try {
+    $args2 = @($Files)
+    if ($args2.Count -gt 0) { $p = Start-Process -FilePath $Exe -ArgumentList $args2 -WorkingDirectory $tmp -PassThru }
+    else { $p = Start-Process -FilePath $Exe -WorkingDirectory $tmp -PassThru }
+    $null = $p.Handle
+    $h = [IntPtr]::Zero
+    for ($i = 0; $i -lt 100 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 50; if ($p.HasExited) { break }; $h = [NemWinProbe]::Find([uint32]$p.Id) }
+    if ($h -eq [IntPtr]::Zero) { Write-Host "[check] FAIL: no window (exited=$($p.HasExited))"; exit 1 }
+    Start-Sleep -Milliseconds $WaitMs
+    if ($Type) {
+        foreach ($c in $Type.ToCharArray()) { [NemWinProbe]::PostMessage($h, 0x0102, [IntPtr][int]$c, [IntPtr]1) | Out-Null; Start-Sleep -Milliseconds 15 }
+        Start-Sleep -Milliseconds 700
+    }
+    $sb = New-Object System.Text.StringBuilder 256
+    [NemWinProbe]::GetWindowText($h, $sb, 256) | Out-Null
+    $r = New-Object NemWinProbe+RECT
+    [NemWinProbe]::GetWindowRect($h, [ref]$r) | Out-Null
+    $bmp = New-Object System.Drawing.Bitmap(($r.R - $r.L), ($r.B - $r.T))
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $dc = $g.GetHdc()
+    [NemWinProbe]::PrintWindow($h, $dc, 2) | Out-Null
+    $g.ReleaseHdc($dc); $g.Dispose()
+    $bmp.Save($Png, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+    Write-Host "[check] window title='$($sb.ToString())' saved $Png"
+    [NemWinProbe]::PostMessage($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    if (-not $p.WaitForExit(5000)) { Write-Host "[check] WARN: did not exit on WM_CLOSE; killing the process this script started"; $p.Kill(); $p.WaitForExit(3000) | Out-Null }
+    else { Write-Host "[check] exit=$($p.ExitCode)" }
+} finally {
+    if ($p -and -not $p.HasExited) { $p.Kill() }
+    foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}

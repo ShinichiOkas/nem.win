@@ -78,7 +78,7 @@ add_library(NemShell STATIC src/shell/Shell.cpp src/shell/ShellKeys.cpp src/shel
 target_link_libraries(NemShell PUBLIC NemBoundary
   PRIVATE user32 gdi32 ole32 oleaut32 uuid shell32 advapi32 dwmapi d3d11 dxgi dcomp d2d1 dwrite)
 
-add_executable(nem-next src/app/main.cpp)
+add_executable(nem-next WIN32 src/app/main.cpp)
 target_link_libraries(nem-next PRIVATE NemCore NemJsHost NemShell)
 
 # アプリのアイコン（役 B）。静的ライブラリの .rc は exe に入らないので exe に直接足す。.ico は scripts/make-ico.ps1 で作る。

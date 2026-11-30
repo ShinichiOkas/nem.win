@@ -1,0 +1,69 @@
+// Editor の中だけの状態（中核の部品だけが include する）。
+#pragma once
+#include <deque>
+#include <set>
+
+#include "nem/core/Editor.h"
+
+namespace nem::core {
+
+struct Frame::Split {
+  bool leaf = true;
+  WindowId window;
+  bool below = true;   // 真: 上下、偽: 左右
+  std::shared_ptr<Split> a, b;
+};
+
+struct Editor::Impl {
+  std::map<std::uint32_t, std::unique_ptr<Buffer>> buffers;
+  std::vector<std::uint32_t> mru;  // 最近使った順
+  std::uint32_t nextBuffer = 1;
+  std::vector<std::unique_ptr<Frame>> frames;
+  std::uint32_t nextFrame = 1, nextWindow = 1;
+  std::size_t currentFrame = 0;
+  std::vector<std::uint32_t> workingStack;
+
+  // ミニバッファ
+  std::uint32_t minibufferId = 0;
+  std::optional<MinibufferRequest> mb;
+  std::wstring mbNotice;
+  int mbHistoryIndex = -1;
+  std::wstring mbHistorySaved;
+  std::vector<std::function<void()>> deferred;  // コマンドが戻った後に走らせる（ミニバッファの done）
+  std::map<std::wstring, std::vector<std::wstring>> history;
+  WindowId completionWindow{};                  // *Completions* のために分けた窓
+
+  std::vector<std::shared_ptr<KeyReader>> readers;
+
+  // 打鍵
+  KeyDispatcher dispatcher;
+  std::vector<std::wstring> pendingEchoKeys;
+  bool prefixActive = false;
+  bool prefixHasDigits = false;
+  bool prefixDigitsDone = false;
+  bool prefixNegative = false;
+  long long prefixValue = 4;
+  std::wstring prefixEcho;
+
+  // コマンド
+  Version versionBeforeBody = 0;
+  std::uint32_t bufferBeforeBody = 0;
+  int amalgamate = 0;
+  int runDepth = 0;
+
+  // キルリング
+  std::deque<std::wstring> killRing;
+  std::size_t killIndex = 0;
+  std::wstring lastClipboard;
+
+  // タイマー
+  struct Timer { std::chrono::steady_clock::time_point at; std::function<void()> fn; };
+  std::map<std::uint64_t, Timer> timers;
+  std::uint64_t nextTimerId = 1;
+
+  // 描画の行の使い回し（窓 → 行の番号 → 前の行）
+  std::map<std::uint32_t, std::map<LineNo, view::LinePtr>> lineCache;
+  Version snapshotVersion = 0;
+};
+
+}  // namespace nem::core
