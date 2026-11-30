@@ -14,6 +14,7 @@
 #include <condition_variable>
 #include <cmath>
 #include <cstring>
+#include <regex>
 
 namespace nem {
 
@@ -270,7 +271,9 @@ std::wstring withOriginalId(std::wstring json, const Value& id) {
         const size_t end = restored.find(L'"', begin);
         if (end == std::wstring::npos) break;
         const std::wstring number = restored.substr(begin, end - begin);
-        if (number.empty() || number.find_first_not_of(L"-+.eE0123456789") != std::wstring::npos) continue;
+        // 相手が目印で始まる文字列を送っても、JSON の数でなければ戻さない（壊れた JSON の行を返さない）
+        static const std::wregex jsonNumber(L"-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][-+]?[0-9]+)?");
+        if (!std::regex_match(number, jsonNumber)) continue;
         restored.replace(at, end + 1 - at, number);
     }
     if (restored == asRead) return json;

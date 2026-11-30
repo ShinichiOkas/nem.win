@@ -26,6 +26,9 @@ nem.defineCommand("chk.dup", function () { return "dot"; }, {returns: "name"});
 nem.defineCommand("chk/dup", function () { return "slash"; }, {returns: "name"});
 '@, $utf8)
 [System.IO.File]::WriteAllText((Join-Path $home_ "macros.json"), '{"chk.dup":[{"name":"forward-char","args":{}}]}', $utf8)
+# 同梱の JS が後で宣言する設定の値（custom.json は JS より先に読むので、宣言まで預かる）
+[System.IO.File]::WriteAllText((Join-Path $home_ "custom.json"),
+    '{"llm-instructions":"chk-instructions","llm-default-models":{"ollama":"chk-model"},"compilation-error-regexp":"^CHK ([^:]+):([0-9]+)","grep-result-regexp":"^GREP ([^:]+):([0-9]+)"}', $utf8)
 $drive = Join-Path $tmp "drive.txt"
 [System.IO.File]::WriteAllText($drive, "sleep 25000`n", $utf8)
 $envs = @{ "NEM_HOME" = $home_; "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "l"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"
@@ -86,6 +89,18 @@ try {
 
     $r = Ask '{"id":0,"command":"current-message"}'
     Check "W-21 JS の定義が macros.json のマクロを置き換えたら起動の知らせに出る" ($r -like '*マクロ chk.dup を JS のコマンドが置き換えました*') $r
+
+    $want = @{ "llm-instructions" = '"result":"chk-instructions"'; "llm-default-models" = '"result":{"ollama":"chk-model"}'
+        "compilation-error-regexp" = '"result":"^CHK ([^:]+):([0-9]+)"'; "grep-result-regexp" = '"result":"^GREP ([^:]+):([0-9]+)"' }
+    $got = @($want.Keys | ForEach-Object { $a = Ask ('{"id":1,"command":"get-option","args":{"name":"' + $_ + '"}}'); if (-not $a.Contains($want[$_])) { "$_ : $a" } })
+    Check "JS が宣言する設定 4 つの custom.json の値が起動の後に効く" ($got.Count -eq 0) ($got -join " / ")
+    $r = Ask '{"id":1,"command":"save-options"}'
+    $custom = [System.IO.File]::ReadAllText((Join-Path $home_ "custom.json"))
+    Check "save-options の後も 4 つの値が custom.json に残る" (($r -like '*"ok":true*') -and $custom.Contains("chk-instructions") -and $custom.Contains("chk-model") -and $custom.Contains("^CHK ") -and $custom.Contains("^GREP ")) "$r $custom"
+    $r = Ask '{"id":"\u0001nonint:--","command":"point"}'
+    $parsed = $false
+    try { $null = $r | ConvertFrom-Json; $parsed = $true } catch { }
+    Check "§2.3 目印に似た文字列の id でも応答は正しい JSON" $parsed $r
 
     $others = @(((Get-Acl -LiteralPath $sockPath).Access | ForEach-Object { $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value }) |
         Where-Object { $_ -ne "S-1-5-18" -and $_ -ne [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value })

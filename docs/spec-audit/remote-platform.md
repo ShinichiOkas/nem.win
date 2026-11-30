@@ -122,7 +122,7 @@
 | D-01 | 仕様の範囲: 章・generated・台本・同梱の JS をそのまま読む | 合格 | submodule 0bd73ac・P-05・C-03・C-14 |
 | D-02 | 文言の扱い（台本に入る文言は一字一句） | 合格 | 台本・30 の範囲。台本に無い文言は各章の監査の持ち場 |
 | D-03 | 核 1・2: 操作はコマンド・マクロと AI は同じ集合 | 合格 | spec-diff・台本 12・20・`ai.md` の監査 |
-| D-04 | 核 3・追うこと③: コアと JS の境界。指示・既定モデル・エラーの行の正規表現をコアに書かない | 直した | コアは埋め込んだ nem.mac の registry.json から全部の設定項目を宣言していて、llm-instructions・llm-default-models・compilation-error-regexp・grep-result-regexp の値がコアに入っていた（JS が後から上書き）。この 4 つはコアで宣言しないようにした（c-basic-offset と同じ）。spec-diff 0・台本 22/22・spec-test・audit-features で確かめた |
+| D-04 | 核 3・追うこと③: コアと JS の境界。指示・既定モデル・エラーの行の正規表現をコアに書かない | 直した | コアは埋め込んだ nem.mac の registry.json から全部の設定項目を宣言していて、llm-instructions・llm-default-models・compilation-error-regexp・grep-result-regexp の値がコアに入っていた（JS が後から上書き）。この 4 つはコアで宣言しないようにした（c-basic-offset と同じ）。spec-diff 0・台本 22/22・spec-test・audit-features で確かめた。custom.json にあるこの 4 つの値が起動の後に効き、save-options の後も残ることは 口 |
 | D-05 | 核 4: `nem`／`ne` の API | 合格 | 台本 18・spec-test（jsapi・jsapi2） |
 | D-06 | 核 5: `~/.nem` の形式 | 合格 | state-test |
 | D-07 | 核 6: 口 | 合格 | 上の表 |
@@ -134,20 +134,20 @@
 | D-13 | 追うこと: grep-result-regexp・組が足りなくても落ちない | 合格 | audit-features（grep の結果の読み方）・コード（Compile.cpp parseLine は組の有無を見る。利用者の組の足りない正規表現は流していない） |
 | D-14 | 追うこと（display）①〜⑦ | 合格 | 台本 22・display-table・spec-diff。見た目は画面の監査の持ち場 |
 
-## 流した確かめ（2026-12-01 05:01〜05:10・fae47cf と続きの版）
+## 流した確かめ（2026-12-01 05:01〜05:32）
 
-| 確かめ | 結果 |
-|---|---|
-| spec-diff（next\conformance.ps1） | 必須 0（固有を除く） |
-| 共通の台本 22 本 | 22/22 |
-| next\tests\remote（30。nem.mac の自己検査の口の部分を移した） | 1/1 |
-| next\tests\remote\socket-check.ps1（窓なし・AF_UNIX・nem-mcp・nem-agent） | 29/29（60 秒の待ちは `-Slow` の 1 件。流した回は期待の文の誤りで nem-agent の 1 件が落ち、直して流し直した） |
-| next\spec-test.ps1（nem.mac の自己検査から移した分。pwsh で流す） | 10/10 |
-| next\regress.ps1 | 失敗 0 |
-| next\state-test.ps1 | 60/60 |
-| next\open-test.ps1 | 20/20 |
-| next\audit-features.ps1（偽の子だけ） | 14 本・失敗 0 |
-| next\tests\display-table の台本 3 本 | 3/3 |
-| next\tests\term-width（nem-term-test） | 30/0 |
+| 確かめ | 結果 | いつの版 |
+|---|---|---|
+| spec-diff（next\conformance.ps1） | 必須 0（固有を除く） | 最後の版（6561ccd を含む組） |
+| 共通の台本 22 本 | 22/22 | 最後の版 |
+| next\tests\remote（30。nem.mac の自己検査の口の部分を移した） | 1/1 | 最後の版 |
+| next\tests\remote\socket-check.ps1 `-Slow`（窓なし・AF_UNIX・nem-mcp・nem-agent・60 秒の待ち） | 32/32（1 回の実行） | 05:29（最後の直しを含む） |
+| next\spec-test.ps1（nem.mac の自己検査から移した分。pwsh で流す） | 10/10 | 最後の版 |
+| next\regress.ps1 | 失敗 0 | 最後の版 |
+| next\state-test.ps1 | 60/60 | a392aee の直しの組（05:23） |
+| next\open-test.ps1 | 20/20 | d5bcf4f の直しの組（05:16） |
+| next\audit-features.ps1（偽の子だけ） | 14 本・失敗 0 | d5bcf4f の直しの組（05:15） |
+| next\tests\display-table の台本 3 本 | 3/3 | ad34d20 の直しの組（05:04） |
+| next\tests\term-width（nem-term-test。lock.ps1 を通さず 1 回起こした単体の確かめ） | 30/0 | ad34d20 の直しの組（05:04） |
 
 流していない物: 撮影の台本（display-shots・display-table の capture.ps1。目で見る物で画面の監査の持ち場）・fuzz.py・quit-check.ps1（仕様の章でなく W-29）・nem.mac の `Tests/ui/*.js`（conformance §3 の参考）。nem.mac の nem-selftest（826 件）のうち nem.win に移していない分は流せない（移したのは 30 と spec-tests）。
