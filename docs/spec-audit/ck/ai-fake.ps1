@@ -22,11 +22,13 @@ $toolCalls = @(
     (Call "call-command" '{"name":"buffer-string"}'),
     (Call "call-command" '{"name":"point"}'),
     (Call "call-command" '{"name":"dired-list"}'),
-    (Call "call-command" '{"name":"transpose-chars"}')
+    (Call "call-command" '{"name":"transpose-chars"}'),
+    (Call "call-command" ('{"name":"no-such","args":{"text":"' + ("x" * 700) + '"}}'))
 ) -join ","
 $replies = '[{"role":"assistant","content":"REPLACED"},' +
     '{"role":"assistant","content":"","tool_calls":[' + $toolCalls + ']},' +
-    '{"role":"assistant","content":"done."}]'
+    '{"role":"assistant","content":"done."},' +
+    '{"role":"assistant","content":"LATE-REPLY","delay":6}]'
 $repliesFile = Join-Path $work "replies.json"
 $logFile = Join-Path $work "requests.jsonl"
 $portFile = Join-Path $work "port.txt"
@@ -75,6 +77,39 @@ type do it
 key RET
 sleep 5000
 dump ai
+key M-:
+type (()=>{const s=nem.call("switch-to-buffer",{name:"*AI*"})&&nem.call("buffer-string");const n=x=>[...new Intl.Segmenter().segment(x)].length;const blocks=s.split("\n``````").filter((_,i)=>i%2==1).map(b=>n(b.replace(/^(json)?\n/,"")));return "MAX="+Math.max(...blocks)+" HAS1201="+blocks.includes(1201)+" HAS601="+blocks.includes(601)+" NAME="+nem.call("buffer-name")+" MODE="+nem.call("mode-info").major})()
+key RET
+sleep 800
+dump ailog
+key M-:
+type nem.call("switch-to-buffer",{name:"*scratch*"}),"ok"
+key RET
+key M-x
+type ai
+key RET
+type wait for it
+key RET
+sleep 1500
+key C-g
+sleep 300
+dump stopped
+sleep 6500
+dump after-late
+key M-:
+type (()=>{nem.call("switch-to-buffer",{name:"*AI*"});const s=nem.call("buffer-string");return "STOP="+s.includes("止めました")+" LATE="+s.includes("LATE-REPLY")})()
+key RET
+sleep 500
+dump stoplog
+key M-x
+type llm-list-models
+key RET
+sleep 2500
+key M-:
+type "MODELS="+nem.call("buffer-list").some(b=>b.name==="*LLM Models*")
+key RET
+sleep 500
+dump models
 "@
     $file = Join-Path $work "ai.txt"
     [System.IO.File]::WriteAllText($file, $steps.Replace("`r`n", "`n"), $utf8)
@@ -88,8 +123,8 @@ dump ai
     Expect "llm に渡るのは領域の文字列" ($requests.Count -ge 1 -and ($requests[0].body.messages | Where-Object { $_.role -eq "user" }).content -like "*OLD*" -and -not (($requests[0].body.messages | Where-Object { $_.role -eq "user" }).content -like "*tail*")) ([string]$requests.Count)
     $toolResults = @()
     if ($requests.Count -ge 3) { $toolResults = @($requests[2].body.messages | Where-Object { $_.role -eq "tool" } | ForEach-Object { [string]$_.content }) }
-    Expect "ツールの結果が 6 つ返る" ($toolResults.Count -eq 6) ("requests=$($requests.Count) results=$($toolResults.Count)`n" + $out)
-    if ($toolResults.Count -eq 6) {
+    Expect "ツールの結果が 7 つ返る" ($toolResults.Count -eq 7) ("requests=$($requests.Count) results=$($toolResults.Count)`n" + $out)
+    if ($toolResults.Count -eq 7) {
         Expect "call-command で never は呼べない" ($toolResults[0] -eq "ERROR: save-buffers-kill-terminal は AI のツールからは呼べません") $toolResults[0]
         Expect "整数でない数はツールの誤り" ($toolResults[1].StartsWith("ERROR: 引数が読めません（数は整数だけ）: ")) $toolResults[1]
         $want = ($flag * 8000) + "…（9000 文字のうち 8000 文字）"
@@ -98,6 +133,10 @@ dump ai
         Expect "誤りはツールの誤り" ($toolResults[4].StartsWith("ERROR: ")) $toolResults[4]
         Expect "未実装の call-command" ($toolResults[5] -eq "ERROR: 未実装: transpose-chars") $toolResults[5]
     }
+    # *AI* に出すツールの結果は書記素で 1200 字と「…」まで
+    Expect "*AI* の表示は引数 600 字・結果 1200 字で切る（書記素）" ((Section "ailog") -match 'HAS1201=true HAS601=true NAME=\*AI\*') (Section "ailog")
+    Expect "C-g で走っている ai を止める" ((Section "stoplog").Contains("STOP=true LATE=false")) ((Section "stopped") + (Section "stoplog"))
+    Expect "*LLM Models* の名前" ((Section "models").Contains("echo: MODELS=true")) (Section "models")
 } finally {
     [Environment]::SetEnvironmentVariable("OLLAMA_HOST", $savedOllama)
     if ($server -and -not $server.HasExited) { $server.Kill() }

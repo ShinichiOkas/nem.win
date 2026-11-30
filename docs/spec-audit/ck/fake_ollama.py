@@ -2,6 +2,7 @@
 #   python -I fake_ollama.py <返事の JSON（配列）> <要求の記録（1 行 1 JSON）> <ポートを書くファイル>
 import json
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 replies = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -29,6 +30,8 @@ class Handler(BaseHTTPRequestHandler):
         with open(log, "a", encoding="utf-8") as f:
             f.write(json.dumps({"path": self.path, "body": req}, ensure_ascii=False) + "\n")
         msg = replies.pop(0) if replies else {"role": "assistant", "content": "(台本の返事がありません)"}
+        if "delay" in msg:  # 返事を待たせる（C-g で止める確かめ）
+            time.sleep(msg.pop("delay"))
         full = {"model": "fake-model", "message": msg, "done": True, "done_reason": "stop"}
         if req.get("stream"):
             first = {"model": "fake-model", "message": msg, "done": False}
@@ -42,7 +45,6 @@ server = HTTPServer(("127.0.0.1", 0), Handler)
 with open(sys.argv[3], "w") as f:
     f.write(str(server.server_address[1]))
 server.timeout = 1
-import time
 
 end = time.time() + 120  # 放っておいても 2 分で終わる
 while time.time() < end:

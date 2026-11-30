@@ -60,7 +60,10 @@ void finished(Editor& ed, Buffer& b, State& st, int status, bool killed) {
   std::wstring firstOutput;
   for (LineNo l = 4; l < b.text.lineCount() && firstOutput.empty(); ++l) {
     const std::wstring t = b.lineText(l);
-    if (t.find_first_not_of(L" \t\r") != std::wstring::npos) firstOutput = t.substr(0, 200);
+    if (t.find_first_not_of(L" \t\r") != std::wstring::npos) {
+      const text::Text whole{t};  // 字の途中で切らない
+      firstOutput = whole.substring(0, std::min<Pos>(200, whole.size()));
+    }
   }
   append(ed, b, L"\n");
   if (st.isGrep) {

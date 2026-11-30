@@ -96,3 +96,14 @@ keys <f5>
 msg <f5> is undefined
 keys C-g
 msg Quit
+# 6.3 構造化の execute-extended-command も中で run する（前置引数を渡す・足りない引数は尋ねる）
+call erase-buffer
+call insert {"text":"abcdef"}
+call goto-char {"position":0}
+call execute-extended-command {"command":"forward-char","prefix":3}
+point 3
+call execute-extended-command {"command":"goto-char"}
+buf  *Minibuf*
+type 1
+keys RET
+point 1

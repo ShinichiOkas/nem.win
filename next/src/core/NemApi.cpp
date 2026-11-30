@@ -177,7 +177,7 @@ class NemApiImpl final : public NemApi {
     Editor* e = &ed_;
     Command& ev = ed_.implement(L"eval-expression", [e](const CallContext& c) {
       if (!e->js || !e->js->unusableReason().empty())
-        throw NemError(L"eval-expression: WebView2 が使えないので JavaScript を実行できません。M-x customize-external-tools");
+        throw NemError(L"未実装: eval-expression");  // 拡張言語が無いときの文言（commands §8。直し方は起動の知らせと状態の画面）
       js::EntryCall call;
       call.entry = js::Entry::EvalExpression;
       call.source = c.string(L"code");
@@ -194,7 +194,7 @@ class NemApiImpl final : public NemApi {
     });
     Command& lf = ed_.implement(L"load-file", [this, e](const CallContext& c) {
       if (!e->js || !e->js->unusableReason().empty())
-        throw NemError(L"load-file: WebView2 が使えないので JavaScript を実行できません。M-x customize-external-tools");
+        throw NemError(L"未実装: load-file（拡張言語が無い）");
       const std::wstring given = c.string(L"path");
       const std::wstring abs = resolvePath(substituteTypedPath(given));
       std::optional<std::vector<unsigned char>> bytes;
