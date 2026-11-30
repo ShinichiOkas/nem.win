@@ -143,6 +143,7 @@ struct Shell::Impl {
   Composition composition;
   std::vector<std::unique_ptr<FrameWindow>> frames;
   FrameWindow* focused = nullptr;
+  FrameId currentFrame{};
 
   std::mutex mutex;
   view::SnapshotPtr pending;  // mutex の下
@@ -340,12 +341,26 @@ struct Shell::Impl {
         }
       }
     }
-    // keys §7.2: 英字だけの問いの間は IME を閉じる（前面の窓だけ。試験・撮影では利用者の入力の状態に触れない）
-    if (!offscreen && capturePath.empty()) {
-      const bool foreground = focused && GetForegroundWindow() == focused->hwnd;
-      if (foreground) ime.setAsciiOnly(current->input.wantsASCIIInput);
+    // 今のフレームが移ったら（C-x 5 o など）その窓を前へ。nem が前面の時だけ
+    FrameId now{};
+    for (const auto& v : current->frames)
+      if (v.current) now = v.id;
+    if (now.v != 0 && now != currentFrame) {
+      currentFrame = now;
+      const HWND front = GetForegroundWindow();
+      if (!offscreen && front && find(front)) {
+        for (auto& f : frames)
+          if (f->id == now && f->hwnd != front) SetForegroundWindow(f->hwnd);
+      }
     }
+    syncAsciiOnly();
     renderAll();
+  }
+
+  // keys §7.2: 英字だけの問いの間は IME を閉じる（前面の窓だけ。試験・撮影では利用者の入力の状態に触れない）
+  void syncAsciiOnly() {
+    if (offscreen || !capturePath.empty() || !current) return;
+    if (focused && GetForegroundWindow() == focused->hwnd) ime.setAsciiOnly(current->input.wantsASCIIInput);
   }
 
   input::ImeView imeView() const {
@@ -491,6 +506,8 @@ struct Shell::Impl {
       case WM_SETFOCUS:
         focused = &f;
         ime.focus();
+        syncAsciiOnly();
+        InvalidateRect(hwnd, nullptr, FALSE);
         return 0;
       case WM_KILLFOCUS:
         ime.setAsciiOnly(false);  // ほかのアプリには利用者の入力の状態を返す

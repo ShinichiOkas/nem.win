@@ -28,20 +28,19 @@ class TextStore : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeCla
 
   bool locked() const { return lockFlags != 0; }
 
+  // 確定と未確定の知らせの順は proto/ime.cpp のまま
   void finalizeAfterLock() {
     if (!composing && !text.empty()) {
       std::wstring committed = std::move(text);
       const LONG oldEnd = static_cast<LONG>(committed.size());
       text.clear();
       selStart = selEnd = 0;
-      notifyComposition();
       if (cb.commit) cb.commit(committed);
       if (sink) {
         TS_TEXTCHANGE ch{0, oldEnd, 0};
         sink->OnTextChange(0, &ch);
         sink->OnSelectionChange();
       }
-      return;
     }
     notifyComposition();
   }
@@ -52,19 +51,6 @@ class TextStore : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeCla
     lastShown = shown;
     lastCaret = caret;
     if (cb.composition) cb.composition(shown, caret);
-  }
-  // 中から（確定・中止）文書を空にして IME に知らせる
-  void reset() {
-    const LONG oldEnd = len();
-    text.clear();
-    selStart = selEnd = 0;
-    composing = false;
-    if (sink && oldEnd > 0) {
-      TS_TEXTCHANGE ch{0, oldEnd, 0};
-      sink->OnTextChange(0, &ch);
-      sink->OnSelectionChange();
-    }
-    notifyComposition();
   }
 
   IFACEMETHODIMP AdviseSink(REFIID riid, IUnknown* punk, DWORD) override {
@@ -266,7 +252,7 @@ class TextStore : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeCla
     const HRESULT hr = sink->OnLockGranted(flags);
     lockFlags = 0;
     if (phr) *phr = hr;
-    if ((flags & TS_LF_READWRITE) == TS_LF_READWRITE) finalizeAfterLock();
+    if (flags & TS_LF_READWRITE) finalizeAfterLock();  // proto/ime.cpp のまま（実機で通った形）
   }
   DWORD lockFlags = 0, pendingFlags = 0;
 };
