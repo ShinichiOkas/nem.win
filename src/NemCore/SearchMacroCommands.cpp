@@ -66,6 +66,14 @@ Value guarded(F&& f) {
     }
 }
 
+// 対話中のキーは登録簿を通らない（本体の後の同期が走らない）ので、抜けるときに作業のポイントを窓の目印へ写す。
+//   写さないと、置換・検索の途中のカーソルが窓では動かない。
+struct SyncPointOnExit {
+    Editor& ed;
+    bool enabled;
+    ~SyncPointOnExit() { if (enabled) ed.syncPointToWindow(); }
+};
+
 std::wstring stateFileOrEmpty(StateFile f) {
     if (isSnapshotLaunch()) return L"";
     try {
@@ -114,6 +122,7 @@ bool SearchMacroExtras::handleKey(const std::wstring& key) {
             return true;
         }
     }
+    const SyncPointOnExit sync{ed_, isearch.active() || queryReplace.active()};
     try {
         if (isearch.active()) return isearch.handleKey(key);
         if (queryReplace.active()) return queryReplace.handleKey(key);
@@ -137,6 +146,7 @@ bool SearchMacroExtras::handleText(const std::wstring& text) {
             return true;
         }
     }
+    const SyncPointOnExit sync{ed_, isearch.active() || queryReplace.active()};
     try {
         if (isearch.active()) {
             isearch.append(text);

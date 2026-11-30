@@ -568,6 +568,28 @@ void testQueryReplaceAndRegisterKeys(void (*check)(bool, const wchar_t*)) {
         ed.insertText(L"!");
         check(ed.currentBuffer().text() == L"X X X X", L"T052-T056: query-replace answers arriving as typed text (insertText)");
     }
+    // 対話中のキーでも窓のポイント（描画が読む）が追う
+    {
+        nem::Editor ed;
+        std::vector<std::wstring> ans = {L"foo", L"X"};
+        makeEd(ed, L"foo\nfoo\nfoo", ans);
+        ed.feedKeys(L"M-%");
+        ed.insertText(L",");
+        const bool afterComma = ed.frames().selectedWindow().point() == 1;
+        ed.insertText(L" ");
+        const bool nextMatch = ed.frames().selectedWindow().point() == 5;
+        ed.feedKey(L"DEL");
+        const bool third = ed.frames().selectedWindow().point() == 9;
+        ed.feedKey(L"RET");
+        check(afterComma && nextMatch && third, L"query-replace: the window point follows the dialogue keys");
+        ed.currentBuffer().setPoint(0);
+        ed.syncPointToWindow();
+        ed.feedKeys(L"C-s");
+        ed.insertText(L"foo");
+        check(ed.frames().selectedWindow().point() == ed.currentBuffer().point() && ed.frames().selectedWindow().point() > 0,
+              L"isearch: the window point follows typed search text");
+        ed.feedKey(L"RET");
+    }
     // 問いの文言・履歴・エコー・1 回の undo
     {
         nem::Editor ed;
