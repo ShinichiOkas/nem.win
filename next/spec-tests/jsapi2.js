@@ -36,6 +36,20 @@ function fnFromTestJs() { return 43; }
   nem.defineCommand("js-mac", function (a) { nem.call("insert", {text: "[" + (a.v || "") + "]"}); });
   nem.bindKey("C-c m", "js-mac");
 
+  // §3.2 runCommand は打ちかけの前置引数を消費する
+  TT.buffer("prefix-run", "abcdefghij");
+  nem.keys("C-u"); nem.runCommand("forward-char");
+  eq("runCommand consumes C-u", nem.point(), 4);
+  nem.keys("M-3"); nem.runCommand("forward-char");
+  eq("runCommand consumes M-3", nem.point(), 7);
+  nem.runCommand("forward-char");
+  eq("prefix consumed once", nem.point(), 8);
+  // 足りない引数はミニバッファで尋ね、答えを待たずに戻る
+  nem.runCommand("goto-line");
+  const asked = nem.bufferString();
+  nem.keys("C-g");
+  eq("runCommand asks", [asked, nem.bufferName()], ["", "prefix-run"]);
+
   // §3.4 filePatterns はファイル名（パスを除く）に当てる
   nem.defineMajorMode({name: "base-mode", filePatterns: ["^main\\."]});
   call("create-file", {path: dir + "/main.zz", text: ""});

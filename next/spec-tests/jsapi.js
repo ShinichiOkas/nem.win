@@ -264,6 +264,8 @@
   ev("let evLet = 6;\nclass EvClass {}");
   eq("eval let/class persist", ev("typeof EvClass + evLet"), "function6");
   eq("eval nem return", ev("nem.call('point') >= 0"), "true");
+  ev("6 * 7");
+  eq("eval echoes its result", TT.echo(), "42");
 
   // §6 load-file
   const dir2 = call("pwd");
@@ -278,7 +280,7 @@
   eq("runtime error line", call("load-file", {path: "ext3.js"}), "ERR JS error（3 行目）: Error: mid");
   call("create-file", {path: "ext4.js", text: "nem.nope();"});
   ok("nem unknown function", call("load-file", {path: "ext4.js"}).indexOf("ERR JS error（1 行目）: TypeError: ") === 0, call("load-file", {path: "ext4.js"}));
-  eq("load-file missing", call("load-file", {path: "no-such.js"}), "ERR ファイルがありません: no-such.js");
+  ok("load-file missing", /^ERR ファイルがありません: .+[\\\/]no-such\.js$/.test(call("load-file", {path: "no-such.js"})), call("load-file", {path: "no-such.js"}));
 
   // §3.8 タイマー
   globalThis.tOrder = [];
@@ -307,11 +309,11 @@
 TT.eq("timer order", tOrder.slice(), ["b", "a:0", "after-await"]);
 TT.eq("timer error echo", TT.echo(), "JS error（setTimeout）: Error: tboom");
 nem.message("");
-late(new Error("late bad"));
+nem.setTimeout(function () { late(new Error("late bad")); }, 0);
 //@sleep 100
 TT.eq("late async rejection", TT.echo(), "JS error（async）: Error: late bad");
 nem.message("");
-late2("timer bad");
+nem.setTimeout(function () { late2("timer bad"); }, 0);
 //@sleep 100
 TT.eq("late rejection in setTimeout", TT.echo(), "JS error（async）: timer bad");
 nem.setTimeout(function () { nem.setBufferText("*Cleared*", "x"); }, 100);

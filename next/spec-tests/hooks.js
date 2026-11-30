@@ -55,8 +55,9 @@
 })();
 //@sleep 100
 TT.eq("microtasks run after the outer call", hOrder.slice(), ["sync", "micro"]);
-//@step {"call": "eval-expression", "args": {"code": "try { String(nem.call('h-async')) } catch (e) { 'threw' }"}, "expect": "null"}
-//@step {"call": "current-message", "expect": "JS error（async）: Error: nested async"}
+//@step {"call": "eval-expression", "args": {"code": "nem.setTimeout(function () { globalThis.nestedAsync = String(nem.call('h-async')); }, 0); 'set'"}, "expect": "set"}
+//@sleep 100
+TT.eq("nested async returns null, then echoes", [nestedAsync, TT.echo()], ["null", "JS error（async）: Error: nested async"]);
 // eval-expression が返る前にマイクロタスクを流し切る
 nem.call("eval-expression", {code: "1"});
 //@step {"call": "eval-expression", "args": {"code": "globalThis.mq = []; Promise.resolve().then(function () { mq.push(1); nem.message('from microtask'); }); 'x'"}, "expect": "x"}

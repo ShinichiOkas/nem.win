@@ -256,6 +256,15 @@ void Editor::handleKey(const std::wstring& rawKey) {
   }
 }
 
+std::optional<long long> Editor::consumePendingPrefix() {
+  if (!impl_->prefixActive) return std::nullopt;
+  long long v = impl_->prefixValue;
+  if (impl_->prefixNegative) v = impl_->prefixHasDigits ? -v : -1;
+  impl_->prefixActive = false;
+  clearMessage();
+  return v;
+}
+
 bool Editor::graphemeCountOne(const std::wstring& s) { return text::graphemeCount(s) == 1; }
 
 void Editor::handleText(const std::wstring& s) {

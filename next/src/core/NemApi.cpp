@@ -183,7 +183,7 @@ class NemApiImpl final : public NemApi {
       call.source = c.string(L"code");
       const js::EntryOutcome o = e->js->enter(call);
       const std::wstring r = o.kind == js::EntryOutcome::Kind::Ok ? (o.value.isString() ? o.value.s : o.value.description()) : o.error;
-      if (c.calledInteractively) e->message(r);
+      e->message(r);  // 呼び方に依らずエコーにも出す（Builtins.swift eval-expression）
       return Value::string(r);
     });
     ev.collect = ed_.askString(L"code", [] {
@@ -202,7 +202,7 @@ class NemApiImpl final : public NemApi {
         bytes = readFileBytes(abs);
       } catch (const NemError&) {
       }
-      if (!bytes) throw NemError(L"ファイルがありません: " + given);
+      if (!bytes) throw NemError(L"ファイルがありません: " + abs);  // 解いた後のパス（CommandSystem.swift load-file）
       js::EntryCall call;
       call.entry = js::Entry::LoadFile;
       call.source = utf8ToWide(std::string(bytes->begin(), bytes->end()));
@@ -421,7 +421,7 @@ class NemApiImpl final : public NemApi {
     s.bg = faceColor(name, spec.get(L"bg"));
     auto flag = [&](const wchar_t* k) {
       const Value* v = spec.get(k);
-      return v && v->isBool() && v->b;
+      return v && ((v->isBool() && v->b) || (v->isInt() && v->i == 1));  // 1 も真（Scripting.swift の as? Bool）
     };
     s.bold = flag(L"bold");
     s.italic = flag(L"italic");
@@ -489,7 +489,10 @@ class NemApiImpl final : public NemApi {
     } else if (op == L"commands") {
       return ed_.commands().commandSchemas();
     } else if (op == L"runCommand") {
-      ed_.runCommand(str(a, 0));
+      // M-x name と同じ: 打ちかけの前置引数を消費する（js-api §3.2）
+      const std::wstring name = str(a, 0);
+      const bool prefixCommand = name == L"universal-argument" || name == L"digit-argument" || name == L"negative-argument";
+      ed_.runCommand(name, prefixCommand ? std::nullopt : ed_.consumePendingPrefix());
     } else if (op == L"keys") {
       for (const std::wstring& k : key::splitSequence(str(a, 0))) ed_.handleKey(k);
     } else if (op == L"bindKey") {

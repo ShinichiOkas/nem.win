@@ -363,6 +363,8 @@ class Editor {
   Value call(const std::wstring& name, const Value& args = Value::obj());  // 対話なし。誤りは NemError
   // 打鍵 1 つ（keys §2.1）。remote の send-keys・マクロの再生も使う
   void handleKey(const std::wstring& key);
+  // 打ちかけの前置引数（C-u・M-数字）を取り出して消す（nem.runCommand が M-x と同じく消費する。CommandSystem.swift consumePrefix）
+  std::optional<long long> consumePendingPrefix();
   void handleText(const std::wstring& text);   // IME の確定文字列（keys §2.4）
   void insertText(const std::wstring& text);   // 対話の self-insert（electric・auto-fill を含む）
   const std::wstring& lastCommand() const { return lastCommand_; }
