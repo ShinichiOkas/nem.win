@@ -6,10 +6,10 @@
 ## 進捗（更新するたびに数え直す）
 
 - 全 86 件 + 利用者報告 2 件（R01・R02）
-- 済（撮影または selftest で確認済み）: 74 件 + 報告 2 件
+- 済（撮影または selftest で確認済み）: 75 件 + 報告 2 件
 - 不具合: 1 件（T051）
 - 未実装（登録簿にコマンドが無い・implemented:false）: 0 件
-- 着手中（裏の役）: 11 件（T031〜T033・T037〜T040・T045〜T046・T062・T077）
+- 着手中（裏の役）: 10 件（T031〜T033・T037〜T040・T045〜T046・T077）
 - 未確認（nem.win での実装状況をまだ確かめていない）: 0 件
 
 確かめの土台（2026-11-30）: `nem-selftest` は 47fd1f8 で 1044/1044 通過。`nem-spec --registry` の出力は、コマンド 198 件・未実装 2 件（scroll-down-command・scroll-up-command）・全体キーマップ 136 件。備考の「キー列台本」「selftest」は中核の検査で確認したことを指し、「窓で確認」は nem.exe を起こしてキー列を窓へ送り、撮影（`scripts/snapshot.ps1`）やファイルの中身で確かめたことを指す。`spec-diff.py` の nem.mac との食い違いは初回の測定で 85 件（その後は測り直していない。個別は各項目の備考）。
@@ -153,7 +153,7 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T062 | M-x shell（= M-x terminal。ConPTY） | 着手中 | 役C: 窓で M-x shell（ConPTY の端末）を確認中 |
+| T062 | M-x shell（= M-x terminal。ConPTY） | 済 | 窓で確認（撮影）: M-x shell → *shell*（Term:char）で PowerShell 7.6 が起動し、echo の出力が出る。terminal の command は既定のシェルに渡すよう直した（64fd891。組んだコマンド行は中核の検査で確認・窓では command 付きは未撮影）。C-c C-j・C-c C-k の切り替えは窓では未確認 |
 | T063 | M-!（shell-command） | 済 | 窓で確認（撮影）: M-! → 「Shell command: 」→ echo の 1 行がエコーに出る。末尾 & は *Async Shell Command* の端末で走り出力が出る。直した不具合: 引数を尋ねない（3f24dfd）・時間切れが孫プロセスに効かない（3f24dfd）・& が「端末が未接続」になる（64fd891）。*Shell Command Output* の窓は T064 で確認。C-u M-! は T066 |
 | T064 | M-\|（shell-command-on-region） | 済 | 窓で確認（撮影）: C-x h M-| sort → *Shell Command Output* が別の窓に出て並び替わった 3 行、元の領域はそのまま。引数を尋ねない不具合を直した（3f24dfd）。注意: Windows の sort.exe は短い LF だけの入力で ?? を返す（OS の道具の癖。nem を通さず cmd で流しても同じ） |
 | T065 | C-u M-\|（結果で領域を置換） | 済 | 窓で確認（撮影）: C-x h C-u M-| sort → 領域が並び替えた出力に置き換わる。引数を尋ねない不具合を直した（3f24dfd）。マークとポイントの位置は中核の検査で確認 |
