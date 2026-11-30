@@ -1,6 +1,7 @@
 // UI（Shell・Input・OS）。HWND・DirectComposition＋DXGI flip model＋D3D11＋ID2D1DeviceContext・DirectWrite・TSF。
 // 中核の内部を見ない: 受け取るのは描画の写し（nem/Snapshot.h）だけ、出すのは入力の列（nem/Input.h）だけ。中核を待たない。
 #pragma once
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -24,6 +25,11 @@ class Shell final : public view::SnapshotSink {
   void writeClipboard(const std::wstring& text);
   void beep();
   bool testMode() const;  // 試験の形（Shell.cpp の頭の環境変数）。前面・キー入力・音・クリップボードに触れない
+
+  // 起動の口（役 K が追加・ShellLaunch.h）: setLaunchName は start の前、setLaunchHandler は中核を起こした後に呼ぶ。
+  // handler は 2 つ目の起動が渡した中身を UI のスレッドで受ける。
+  void setLaunchName(std::wstring name);
+  void setLaunchHandler(std::function<void(const std::string&)> handler);
 
  private:
   struct Impl;

@@ -68,7 +68,9 @@ int wmain(int argc, wchar_t** argv) {
   auto host = nem::js::createWebView2Host();
   nem::core::Core core(sink, *host, clock);
   nem::core::EditorConfig config;
-  config.resourceDirectory = exeDirectory() + L"\\nem-resources";
+  // 入れた版は nem-next-resources（同じ置き先の入れてある nem の nem-resources を読まない）
+  const std::wstring own = exeDirectory() + L"\\nem-next-resources";
+  config.resourceDirectory = GetFileAttributesW(own.c_str()) != INVALID_FILE_ATTRIBUTES ? own : exeDirectory() + L"\\nem-resources";
   config.startDirectory = directory;
   config.loadUserFiles = false;
   core.configure(config);

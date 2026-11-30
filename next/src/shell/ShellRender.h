@@ -66,6 +66,16 @@ class Renderer {
   // 描いて出す。caret には IME の候補窓を出す所（クライアントの DIP）。false は装置を失った（作り直して描き直す）
   bool draw(Surface& s, HWND hwnd, const view::FrameView* frame, const Composition& comp, D2D1_RECT_F* caret,
             const wchar_t* capturePath);
+  // その窓の矩形（DIP）。無ければ false（役 K が追加・ドラッグを押した窓に寄せる）
+  bool windowRect(const view::FrameView& frame, WindowId id, float width, float height, D2D1_RECT_F* out) const {
+    const auto rects = windowRects(frame, width, height);
+    for (std::size_t i = 0; i < frame.windows.size() && i < rects.size(); ++i)
+      if (frame.windows[i].id == id) {
+        *out = rects[i];
+        return true;
+      }
+    return false;
+  }
   Hit hitTest(const view::FrameView& frame, float x, float y, float width, float height);
 
  private:

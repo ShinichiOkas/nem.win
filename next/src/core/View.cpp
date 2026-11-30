@@ -1,4 +1,6 @@
 // 中核の状態 → 描画の写し（Snapshot.h・mac-behavior.md §4 の形）と、マウス（窓・見える行・書記素 → ポイント）。
+#include <windows.h>
+
 #include <algorithm>
 
 #include "EditorImpl.h"
@@ -112,7 +114,8 @@ view::SnapshotPtr Editor::buildSnapshot() {
       }
       wv.selected = selected;
       wv.modeLineSelected = selected && fv.current;
-      if (selected && fv.current) fv.title = b->name + L" — nem";
+      // 窓の題は選んでいる窓のバッファ名（nem.mac の updateTitle）。保存していないファイルは mac の閉じるボタンの点の代わりに ●
+      if (selected) fv.title = (b->modified() && b->file.path ? L"● " : L"") + b->name;
 
       const LineNo count = std::max<LineNo>(0, std::min<LineNo>(rows, total - w.top));
       std::vector<std::vector<HighlightSpan>> spans(static_cast<std::size_t>(count));
@@ -217,21 +220,50 @@ void Editor::handleMouse(const input::MouseEvent& e) {
     dirty = true;
     return;
   }
+  using Kind = input::MouseEvent::Kind;
+  // ドラッグの起点（nem.mac の dragAnchor）。押した位置を覚え、マークはドラッグが始まってから置く。
+  struct DragAnchor { std::optional<Pos> pos; };
+  if (e.kind == Kind::Up) {
+    b->ensure<DragAnchor>(L"mouse-drag").pos.reset();
+    return;
+  }
   if (minibufferActive()) return;
   const LineNo line = w->top + std::max(0, e.lineIndex);
   Pos pos;
   if (e.lineIndex == -1 || line >= b->text.lineCount()) pos = b->size();
   else pos = std::min<Pos>(b->text.lineStart(line) + e.grapheme, b->text.lineEnd(line));
-  if (e.kind == input::MouseEvent::Kind::Down && e.button == 0) {
+  if (e.kind == Kind::Down || e.kind == Kind::DoubleClick) {
     selectWindow(w->id);
-    if (e.lineIndex == -2) return;
-    b->setPoint(pos);
+    if (e.lineIndex == -2 || e.button != 0) {  // モードライン・左でないボタンは窓を選ぶだけ
+      dirty = true;
+      return;
+    }
     b->markActive = false;
-    b->setMark(pos);
-    message(L"");
-  } else if (e.kind == input::MouseEvent::Kind::Drag && e.lineIndex != -2 && w->id == selectedWindow().id) {
     b->setPoint(pos);
-    if (b->mark() && *b->mark() != pos) b->markActive = true;
+    b->ensure<DragAnchor>(L"mouse-drag").pos = pos;
+    if (e.kind == Kind::DoubleClick) {  // 2 回押しで語を選ぶ（字・数字・_）
+      auto isWord = [&](Pos p) {
+        const std::wstring g = b->substring(p, p + 1);
+        return !g.empty() && (g[0] == L'_' || IsCharAlphaNumericW(g[0]) || (g[0] >= 0xD800 && g[0] <= 0xDBFF));
+      };
+      Pos from = pos, to = pos;
+      while (from > 0 && isWord(from - 1)) --from;
+      while (to < b->size() && isWord(to)) ++to;
+      if (from < to) {
+        b->setMark(from);
+        b->markActive = true;
+        b->setPoint(to);
+      }
+    }
+    message(L"");
+  } else if (e.kind == Kind::Drag && e.lineIndex != -2 && w->id == selectedWindow().id) {
+    const std::optional<Pos> anchor = b->ensure<DragAnchor>(L"mouse-drag").pos;
+    if (!anchor || *anchor == pos) return;
+    if (!b->markActive) {
+      b->setMark(*anchor);
+      b->markActive = true;
+    }
+    b->setPoint(pos);
   }
   dirty = true;
 }

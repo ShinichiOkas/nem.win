@@ -1,0 +1,111 @@
+﻿# nem-next（作り直し）のインストール。ビルドして、nem-next.exe と同梱の JS を置き先へ置く。
+#   powershell -File next\install.ps1 [-InstallDir <dir>] [-BuildDir <dir>] [-NoBuild] [-Register] [-StartMenuDir <dir>] [-NoShortcut]
+# 置き先: 1. -InstallDir  2. 環境変数 AGENT_INSTALL_DIR  3. %USERPROFILE%\.local\bin
+# 入れてある nem は置き換えない: 置くのは nem-next.exe・nem-next-mcp.exe・nem-next-agent.exe と nem-next-resources\ だけ。
+# レジストリはこの台本では書かない。-Register は印のファイル nem-next.register を置く: 次の起動から nem-next が自分で
+#   HKCU に「プログラムから開く」・右クリックの項目・nemac:（ほかの nem が持っていれば取らない）を登録し、
+#   開いたファイルをジャンプリストの最近に足す（W-24）。印を消せば働かない（書いた登録は残る）。
+param(
+    [string]$InstallDir = "",
+    [string]$BuildDir = "",
+    [switch]$NoBuild,
+    [switch]$Register,
+    [string]$StartMenuDir = "",
+    [switch]$NoShortcut
+)
+$ErrorActionPreference = "Stop"
+$root = $PSScriptRoot
+$repo = Split-Path $root -Parent
+function Step([string]$msg) { Write-Host "[install] $msg" }
+function Fail([string]$msg) { Write-Host "[install] FAIL: $msg"; exit 1 }
+
+if (-not $InstallDir) {
+    if ($env:AGENT_INSTALL_DIR) { $InstallDir = $env:AGENT_INSTALL_DIR }
+    else { $InstallDir = Join-Path $env:USERPROFILE ".local\bin" }
+}
+$InstallDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir)
+if (-not $BuildDir) { $BuildDir = Join-Path $root "build" }
+$BuildDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BuildDir)
+
+Step "[1/4] build"
+if (-not $NoBuild) {
+    & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "build.ps1") -BuildDir $BuildDir
+    if ($LASTEXITCODE -ne 0) { Fail "build failed" }
+}
+
+Step "[2/4] check"
+$files = [ordered]@{ "nem-next.exe" = "nem-next.exe"; "nem-next-mcp.exe" = "nem-mcp.exe"; "nem-next-agent.exe" = "nem-agent.exe" }
+if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "nem-next.exe") -PathType Leaf)) { Fail "nem-next.exe was not built under $BuildDir; nothing installed" }
+$modesSource = Join-Path $repo "external\nem.mac\Resources\modes"
+$modeFiles = @(Get-ChildItem -LiteralPath $modesSource -File -Filter "*.js" -ErrorAction SilentlyContinue)
+if ($modeFiles.Count -eq 0) { Fail "no bundled JavaScript under $modesSource (git submodule update --init); nothing installed" }
+$resourceDir = Join-Path $InstallDir "nem-next-resources"
+$manifest = Join-Path $resourceDir "nem-next-install-manifest.txt"
+if ((Test-Path -LiteralPath $resourceDir) -and -not (Test-Path -LiteralPath $manifest) -and
+    @(Get-ChildItem -LiteralPath $resourceDir -Force).Count -gt 0) {
+    Fail "$resourceDir has files but was not placed by this script; nothing installed"
+}
+
+Step "[3/4] copy -> $InstallDir"
+$modesDir = Join-Path $resourceDir "modes"
+New-Item -ItemType Directory -Force -Path $modesDir | Out-Null
+$stamp = (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + $PID
+# 前に退けた物は、消せる物だけ消す（自分の名前の物だけ）
+Get-ChildItem -LiteralPath $InstallDir -File -Filter "nem-next*.exe.*.deleteme" | ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
+foreach ($name in $files.Keys) {
+    $source = Join-Path $BuildDir $files[$name]
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { Write-Host "[install] WARN: $($files[$name]) is not built; $name is not installed"; continue }
+    $dest = Join-Path $InstallDir $name
+    $backup = $null
+    try {
+        # 起動中の exe は止めない。名前を変えて退けてから置く
+        if (Test-Path -LiteralPath $dest -PathType Leaf) { $backup = "$dest.$stamp.deleteme"; [System.IO.File]::Move($dest, $backup) }
+        Copy-Item -LiteralPath $source -Destination $dest
+    } catch {
+        if ($backup -and -not (Test-Path -LiteralPath $dest)) { [System.IO.File]::Move($backup, $dest) }
+        Fail "could not copy $name : $($_.Exception.Message)"
+    }
+    if ($backup) { try { [System.IO.File]::Delete($backup) } catch { } }
+    Step "OK: $dest"
+}
+# 同梱の JS。前にこの台本が置いて、上流で無くなった物は消す（nem は *.js を全部読む）
+if (Test-Path -LiteralPath $manifest) {
+    foreach ($old in @([System.IO.File]::ReadAllLines($manifest))) {
+        if ($old -match '^[^\\/:*?"<>|]+\.js$' -and -not ($modeFiles.Name -contains $old)) {
+            Remove-Item -LiteralPath (Join-Path $modesDir $old) -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+[System.IO.File]::WriteAllLines($manifest, [string[]]@($modeFiles.Name))
+foreach ($f in $modeFiles) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $modesDir $f.Name) -Force }
+Step "OK: $modesDir ($($modeFiles.Count) files)"
+$marker = Join-Path $InstallDir "nem-next.register"
+if ($Register) {
+    [System.IO.File]::WriteAllText($marker, "nem-next registers itself in Explorer at startup while this file exists.`r`n")
+    Step "OK: $marker (Explorer integration is registered at the next start)"
+}
+
+Step "[4/4] start menu"
+if ($NoShortcut) {
+    Step "skipped (-NoShortcut)"
+} else {
+    if (-not $StartMenuDir) { $StartMenuDir = [Environment]::GetFolderPath("Programs") }
+    $StartMenuDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($StartMenuDir)
+    try {
+        New-Item -ItemType Directory -Force -Path $StartMenuDir | Out-Null
+        $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $StartMenuDir "nem-next.lnk"))
+        $link.TargetPath = Join-Path $InstallDir "nem-next.exe"
+        $link.WorkingDirectory = $env:USERPROFILE
+        $link.Description = "nem-next"
+        $link.Save()
+        Step "OK: $(Join-Path $StartMenuDir 'nem-next.lnk')"
+    } catch {
+        Write-Host "[install] WARN: could not create the start menu shortcut: $($_.Exception.Message)"
+    }
+}
+
+if (-not (($env:PATH -split ';') | Where-Object { $_.TrimEnd('\') -ieq $InstallDir.TrimEnd('\') })) {
+    Write-Host "[install] WARN: $InstallDir is not on PATH"
+}
+Step "OK: nem-next installed to $InstallDir"
+exit 0

@@ -31,3 +31,8 @@
 | K-CUST-1 | 顔の strike は custom.json の @faces に残すが、画面には打ち消し線を引かない（K-TEXT-2 と同じ欄が無いため）。nem.setFace の strike は覚えない | next/src/features/customize/Customize.cpp |
 | K-CUST-2 | Ctrl+, で customize を開く口（メニュー「設定」・features §17 の固有の案）が無い。M-x customize で開く | next/src/shell/Shell.cpp |
 | K-CUST-3 | custom.json が起動のときに読めなかった起動では、直しても保存しない（nem の起動し直しが要る）。型の合わない値は、利用者が変えるまでファイルに残す（mac は落とす） | next/src/core/Options.cpp saveOptions |
+| K-OS-1 | エクスプローラーの連携（プログラムから開く・右クリックの「nem-next で開く」・nemac:・最近使ったファイル）は実機のレジストリでは未確認。試作の間は利用者が選んだ時だけ働く（next\install.ps1 -Register が置く印 nem-next.register か NEM_SHELL_REGISTER=1）。書く中身は NEM_SHELL_REGISTER_DUMP=<file> で見られる。登録を消す口はまだ無い | next/src/features/os/ShellIntegration.cpp |
+| K-OS-2 | ジャンプリストは OS の自動の「最近」だけ。W-25 の固定タスク「新しい窓」は付けていない（引数なしの 2 つ目の起動は spec files-state §4.2 では「前に出すだけ」で、新しい窓にならないため） | next/src/features/os/ShellIntegration.cpp |
+| K-OS-3 | テキストのドラッグ＆ドロップ・共有・トースト通知・Windows の検索は未着手（docs/os-integration.md） | next/src/shell/Shell.cpp onDrop |
+| K-OS-4 | 起動の後に引数のファイルが開くまで、まっさらな LOCALAPPDATA の試験では数秒かかった（JS の場の立ち上げの後に開く。仕様の順どおり。性能は未測定） | next/src/core/Core.cpp run |
+| K-OS-5 | マウス: 2 回押しの語の判定は IsCharAlphaNumericW（サロゲートの字は全部語とみなす）。最後の行より下を押すとバッファの末尾（nem.mac は最後の行のその桁）。実際のマウスでの確かめは未実施（中核は --drive の mouse の手で確かめた） | next/src/core/View.cpp handleMouse |

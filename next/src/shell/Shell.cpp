@@ -29,6 +29,7 @@
 
 #include "ShellIme.h"
 #include "ShellKeys.h"
+#include "ShellLaunch.h"
 #include "ShellRender.h"
 
 namespace nem::shell {
@@ -63,6 +64,9 @@ struct MenuGroup {
   const wchar_t* title;
   std::vector<MenuEntry> items;
 };
+// コマンドでない項目（OS の物。mac の「しまう」「nem について」に当たる）
+constexpr wchar_t kMenuMinimize[] = L":minimize";
+constexpr wchar_t kMenuAbout[] = L":about";
 const std::vector<MenuGroup>& menuGroups() {
   static const std::vector<MenuGroup> groups = {
       {L"ファイル(&F)",
@@ -92,10 +96,13 @@ const std::vector<MenuGroup>& menuGroups() {
         {L"この窓を閉じる\tC-x 0", L"delete-window"},
         {L"他の窓を閉じる\tC-x 1", L"delete-other-windows"},
         {nullptr, nullptr},
-        {L"新しいフレーム\tC-x 5 2", L"make-frame-command"}}},
+        {L"新しいフレーム\tC-x 5 2", L"make-frame-command"},
+        {L"最小化", kMenuMinimize}}},
       {L"ヘルプ(&H)",
        {{L"ヘルプの一覧\t<f1> ?", L"help-for-help"},
-        {L"キーの説明\t<f1> k", L"describe-key"}}},
+        {L"キーの説明\t<f1> k", L"describe-key"},
+        {nullptr, nullptr},
+        {L"nem について", kMenuAbout}}},
   };
   return groups;
 }
@@ -135,6 +142,8 @@ struct Shell::Impl {
     D2D1_RECT_F caret{4, 4, 6, 20};
     int rows = 0, cols = 0;
     int buttonDown = -1;
+    WindowId pressWindow{};  // 押した窓（ドラッグはこの中に寄せる）
+    int wheelRemainder = 0;  // 1 刻みに満たないホイールの残り（タッチパッド）
     bool cloaked = false;
     wchar_t highSurrogate = 0;
   };
@@ -167,6 +176,8 @@ struct Shell::Impl {
   bool offscreen = false;
   bool dark = false;
   bool exiting = false;
+  std::wstring launchName;  // 起こし用の窓の題（2 つ目の起動が探す名前。空なら受けない）
+  std::function<void(const std::string&)> launchHandler;
   std::wstring capturePath;
   FILE* log = nullptr;
 
@@ -465,8 +476,18 @@ struct Shell::Impl {
     RECT rc{};
     GetClientRect(f.hwnd, &rc);
     const float scale = 96.0f / static_cast<float>(GetDpiForWindow(f.hwnd));
-    const Hit hit = renderer.hitTest(*v, pt.x * scale, pt.y * scale, rc.right * scale, rc.bottom * scale);
+    float x = pt.x * scale, y = pt.y * scale;
+    const float width = rc.right * scale, height = rc.bottom * scale;
+    if (kind == input::MouseEvent::Kind::Drag || kind == input::MouseEvent::Kind::Up) {  // 窓の外へ引いても押した窓の端に寄せる
+      D2D1_RECT_F r{};
+      if (renderer.windowRect(*v, f.pressWindow, width, height, &r)) {
+        x = std::clamp(x, r.left, std::max(r.left, r.right - 1.0f));
+        y = std::clamp(y, r.top, std::max(r.top, r.bottom - renderer.metrics().modeHeight() - 1.0f));
+      }
+    }
+    const Hit hit = renderer.hitTest(*v, x, y, width, height);
     if (!hit.inWindow) return;
+    if (kind == input::MouseEvent::Kind::Down || kind == input::MouseEvent::Kind::DoubleClick) f.pressWindow = hit.window;
     input::MouseEvent e;
     e.seq = nextSeq();
     e.frame = f.id;
@@ -481,6 +502,55 @@ struct Shell::Impl {
     e.wheelDelta = wheel;
     e.snapshotVersion = current ? current->version : 0;
     inbox.push(e);
+  }
+
+  // ---- メニュー（同じコマンドを名前で呼ぶ・AD-1）
+  void onMenu(FrameWindow& f, const wchar_t* name) {
+    if (wcscmp(name, kMenuMinimize) == 0) {
+      if (!offscreen) ShowWindow(f.hwnd, SW_MINIMIZE);
+      return;
+    }
+    if (wcscmp(name, kMenuAbout) == 0) {
+      showAbout(f.hwnd);
+      return;
+    }
+    std::wstring command = name;
+    // 端末の char モードのペーストは端末へ（keys §3・terminal §6）
+    if (command == L"yank" && current && current->input.terminalCharMode) command = L"terminal-paste";
+    ime.commitComposition();
+    Value args;
+    args.kind = Value::Kind::Object;
+    inbox.push(input::CommandEvent{nextSeq(), f.id, command, args, true});
+  }
+
+  void showAbout(HWND owner) {
+    if (offscreen) return;
+    MSGBOXPARAMSW box{sizeof(box)};
+    box.hwndOwner = owner;
+    box.hInstance = GetModuleHandleW(nullptr);
+    box.lpszText = L"nem-next（nem.win の作り直し）\nWindows ネイティブの Emacs 系エディタ";
+    box.lpszCaption = L"nem について";
+    box.dwStyle = MB_OK | MB_USERICON;
+    box.lpszIcon = MAKEINTRESOURCEW(1);
+    inMenu = true;  // この間の打鍵は OS の物
+    MessageBoxIndirectW(&box);
+    inMenu = false;
+  }
+
+  // ---- 2 つ目の起動から届いた要求（起動の口）
+  LRESULT onLaunch(const COPYDATASTRUCT* data) {
+    if (!data || data->dwData != static_cast<ULONG_PTR>(kLaunchMagic) || !launchHandler || exiting) return 0;
+    std::string payload;
+    if (data->lpData && data->cbData) payload.assign(static_cast<const char*>(data->lpData), data->cbData);
+    launchHandler(payload);
+    if (!offscreen && !frames.empty()) {  // 窓を前へ
+      FrameWindow* front = frames.front().get();
+      for (auto& f : frames)
+        if (f->id == currentFrame) front = f.get();
+      if (IsIconic(front->hwnd)) ShowWindow(front->hwnd, SW_RESTORE);
+      SetForegroundWindow(front->hwnd);
+    }
+    return 1;
   }
 
   void onDrop(FrameWindow& f, HDROP drop) {
@@ -586,9 +656,7 @@ struct Shell::Impl {
       case WM_COMMAND:
         if (HIWORD(wp) == 0) {
           if (const wchar_t* name = menuCommand(LOWORD(wp))) {
-            Value args;
-            args.kind = Value::Kind::Object;
-            inbox.push(input::CommandEvent{nextSeq(), f.id, name, args, true});
+            onMenu(f, name);
             return 0;
           }
         }
@@ -620,9 +688,15 @@ struct Shell::Impl {
       case WM_MOUSEMOVE:
         if (f.buttonDown == 0 && (wp & MK_LBUTTON)) sendMouse(f, input::MouseEvent::Kind::Drag, 0, lp, wp, 0);
         return 0;
-      case WM_MOUSEWHEEL:
-        sendMouse(f, input::MouseEvent::Kind::Wheel, 0, lp, wp, GET_WHEEL_DELTA_WPARAM(wp));
+      case WM_MOUSEWHEEL: {
+        // 中核はひと送り 3 行。細かい刻み（タッチパッド）は貯めて 1 刻み（120）ごとに送る
+        f.wheelRemainder += GET_WHEEL_DELTA_WPARAM(wp);
+        const int steps = f.wheelRemainder / WHEEL_DELTA;
+        f.wheelRemainder -= steps * WHEEL_DELTA;
+        for (int i = 0; i < std::abs(steps); ++i)
+          sendMouse(f, input::MouseEvent::Kind::Wheel, 0, lp, wp, steps > 0 ? WHEEL_DELTA : -WHEEL_DELTA);
         return 0;
+      }
       case WM_DROPFILES:
         onDrop(f, reinterpret_cast<HDROP>(wp));
         return 0;
@@ -656,6 +730,7 @@ struct Shell::Impl {
   }
 
   static LRESULT CALLBACK wakeWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_COPYDATA && instance) return instance->onLaunch(reinterpret_cast<const COPYDATASTRUCT*>(lp));
     if (msg == WM_NEM_SNAPSHOT && instance) {
       instance->applySnapshot();
       return 0;
@@ -726,7 +801,7 @@ Status Shell::start() {
   ww.hInstance = instance;
   ww.lpszClassName = kWakeClass;
   RegisterClassExW(&ww);
-  const HWND wake = CreateWindowExW(0, kWakeClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, instance, nullptr);
+  const HWND wake = CreateWindowExW(0, kWakeClass, p.launchName.c_str(), 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, instance, nullptr);
   if (!wake) return Status::error(L"窓を作れません");
 
   Ime::Callbacks cb;
@@ -778,6 +853,9 @@ Status Shell::start() {
 }
 
 bool Shell::testMode() const { return impl_->offscreen; }
+
+void Shell::setLaunchName(std::wstring name) { impl_->launchName = std::move(name); }
+void Shell::setLaunchHandler(std::function<void(const std::string&)> handler) { impl_->launchHandler = std::move(handler); }
 
 void Shell::publish(view::SnapshotPtr snapshot) {
   Impl& p = *impl_;

@@ -5,21 +5,30 @@
 #include <shellapi.h>
 
 #include <atomic>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "../core/Core.h"
 #include "../features/preview/window/PreviewWindow.h"
+#include "../features/os/OpenRequest.h"
+#include "../features/os/ShellIntegration.h"
 #include "../shell/Shell.h"
+#include "../shell/ShellLaunch.h"
 #include "Drive.h"
 #include "nem/core/FileIO.h"
 
 namespace {
 
-std::wstring exeDirectory() {
+std::wstring exePath() {
   std::wstring buf(32768, L'\0');
   const DWORD n = GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size()));
   buf.resize(n);
+  return buf;
+}
+
+std::wstring exeDirectory() {
+  const std::wstring buf = exePath();
   const std::size_t i = buf.find_last_of(L'\\');
   return i == std::wstring::npos ? buf : buf.substr(0, i);
 }
@@ -27,6 +36,15 @@ std::wstring exeDirectory() {
 bool hasEnv(const wchar_t* name) {
   wchar_t b[8];
   return GetEnvironmentVariableW(name, b, 8) > 0;
+}
+
+// 同梱の資源の場所。入れた版は nem-next-resources（同じ置き先の入れてある nem の nem-resources に触れない）、
+// ビルドの場所と out\next は nem-resources。
+std::wstring resourceDirectory() {
+  const std::wstring own = exeDirectory() + L"\\nem-next-resources";
+  const DWORD a = GetFileAttributesW(own.c_str());
+  if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)) return own;
+  return exeDirectory() + L"\\nem-resources";
 }
 
 // Core は写しの行き先を先に、Shell は入力の列を先に要るので、間に取り次ぎを挟む。
@@ -46,7 +64,7 @@ int dumpRegistry(const std::wstring& path) {
   nem::core::Core core(relay, *host, clock);
   nem::core::EditorConfig config;
   config.startDirectory = nem::core::startupDirectory();
-  config.resourceDirectory = exeDirectory() + L"\\nem-resources";
+  config.resourceDirectory = resourceDirectory();
   core.configure(config);
   // 同梱の JS が定義するコマンドも実装に数えるので、中核を起こして読み込みの後に書き出す
   nem::Value commands;
@@ -84,9 +102,25 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   if (args.size() >= 3 && args[0] == L"--drive") {
     auto driven = nem::js::createWebView2Host();
     nem::core::EditorConfig c;
-    c.resourceDirectory = exeDirectory() + L"\\nem-resources";
+    c.resourceDirectory = resourceDirectory();
     c.startDirectory = nem::core::startupDirectory();
     return nem::app::drive(args[1], args[2], c, *driven);
+  }
+
+  wchar_t cwdBuf[32768];
+  const DWORD cwdLen = GetCurrentDirectoryW(32768, cwdBuf);
+  const std::wstring cwd(cwdBuf, cwdLen);
+  const std::vector<nem::os::OpenRequest> requests = nem::os::parseArguments(args, cwd);
+
+  // 起動の口（files-state §4.2）: nem-next が起動していれば、そこへ渡して終わる。
+  // 試験の形では受け渡しをしない（ほかの試験の窓に渡さない）。確かめる時は NEM_HOME を分けて NEM_TEST_HANDOFF=1。
+  const bool testShape = hasEnv(L"NEM_SHELL_OFFSCREEN") || hasEnv(L"NEM_NO_ACTIVATE") || hasEnv(L"NEM_SNAPSHOT");
+  const bool handoff = !testShape || (hasEnv(L"NEM_TEST_HANDOFF") && hasEnv(L"NEM_HOME"));
+  const std::wstring launchName = nem::shell::instanceName();
+  std::optional<nem::shell::InstanceClaim> claim;
+  if (handoff) {
+    claim.emplace(launchName);
+    if (!claim->first() && nem::shell::forwardToInstance(launchName, nem::os::encodeRequests(requests))) return 0;
   }
 
   nem::js::SystemClock clock;
@@ -94,17 +128,15 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   auto host = nem::js::createWebView2Host();
   nem::core::Core core(relay, *host, clock);
 
-  wchar_t cwdBuf[32768];
-  const DWORD cwdLen = GetCurrentDirectoryW(32768, cwdBuf);
-  const std::wstring cwd(cwdBuf, cwdLen);
-
   nem::core::EditorConfig config;
-  config.resourceDirectory = exeDirectory() + L"\\nem-resources";
+  config.resourceDirectory = resourceDirectory();
   config.startDirectory = nem::core::startupDirectory();
-  for (const auto& a : args)
-    if (a.rfind(L"--", 0) != 0) config.openFiles.push_back(nem::core::absolutePath(a, cwd));
+
+  // エクスプローラー・タスクバーの連携（選んだ時だけ。窓を作る前に呼ぶ）
+  nem::os::startShellIntegration(exeDirectory(), exePath(), testShape);
 
   nem::shell::Shell shell(core.inbox());
+  if (handoff) shell.setLaunchName(launchName);
   if (const nem::Status s = shell.start(); !s.isOk()) {
     if (!testRun) MessageBoxW(nullptr, s.message.c_str(), L"nem-next", MB_OK | MB_ICONERROR);
     return 1;
@@ -127,7 +159,15 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   platform.beep = [&shell] { shell.beep(); };
 
   core.start();
+  // 引数のファイルは起動の最後（JS の読み込みの後）に開く。中核の列は起動の後に順に処理される。
+  auto open = [&core](std::vector<nem::os::OpenRequest> list) {
+    if (list.empty()) return;
+    core.editor().post([&core, list = std::move(list)] { nem::os::openRequests(core.editor(), list); });
+  };
+  open(requests);
+  shell.setLaunchHandler([open](const std::string& payload) { open(nem::os::decodeRequests(payload)); });
   const int code = shell.runMessageLoop();
+  shell.setLaunchHandler(nullptr);
   relay.target = nullptr;
   core.inbox().push(nem::input::Quit{});
   core.join();

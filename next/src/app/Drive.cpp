@@ -118,6 +118,26 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
         e.text = line.substr(i, 1);
         core.inbox().push(e);
       }
+    } else if (line.rfind(L"mouse ", 0) == 0) {  // "mouse down|drag|double|up <見える行> <書記素>"（選んでいる窓へ）
+      wchar_t kind[16] = {};
+      int row = 0, column = 0;
+      if (snap && swscanf_s(line.c_str() + 6, L"%15s %d %d", kind, static_cast<unsigned>(_countof(kind)), &row, &column) == 3) {
+        input::MouseEvent e;
+        e.seq = ++seq;
+        e.frame = current;
+        for (const auto& f : snap->frames)
+          if (f.id == current)
+            for (const auto& w : f.windows)
+              if (w.selected) e.window = w.id;
+        const std::wstring k = kind;
+        e.kind = k == L"drag" ? input::MouseEvent::Kind::Drag
+                 : k == L"double" ? input::MouseEvent::Kind::DoubleClick
+                 : k == L"up" ? input::MouseEvent::Kind::Up
+                              : input::MouseEvent::Kind::Down;
+        e.lineIndex = row;
+        e.grapheme = column;
+        core.inbox().push(e);
+      }
     } else if (line.rfind(L"sleep ", 0) == 0) {
       Sleep(static_cast<DWORD>(std::wcstoul(line.c_str() + 6, nullptr, 10)));
     } else if (line.rfind(L"dump", 0) == 0) {
