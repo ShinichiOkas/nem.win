@@ -128,6 +128,7 @@ class Renderer {
   float lineShift(IDWriteTextLayout* layout, const std::wstring& text, size_t cursorU16, float width) const;
   void drawShiftMark(float x, float y);
   void drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float frameWidth, const Composition* comp, D2D1_RECT_F* caret);
+  bool drawBox(wchar_t ch, float x, float y, float w, Rgba color);  // 端末の罫線を線で引く
   void drawCells(const view::WindowView& w, const D2D1_RECT_F& r, const Composition* comp, D2D1_RECT_F* caret);
   void drawMinibuffer(const view::FrameView& f, const D2D1_RECT_F& r, bool selected, const Composition* comp, D2D1_RECT_F* caret);
   void fill(const D2D1_RECT_F& r, Rgba c);

@@ -279,9 +279,8 @@ struct Shell::Impl {
     FrameWindow* p = f.get();
     frames.push_back(std::move(f));
     const UINT dpi = GetDpiForSystem();
-    const Metrics& m = renderer.metrics();
-    RECT rc{0, 0, MulDiv(static_cast<int>(m.charWidth * 100 + 8), dpi, 96),
-            MulDiv(static_cast<int>(m.lineHeight * 36 + m.minibufferHeight() + 4), dpi, 96)};
+    // 中身の大きさは nem.mac と同じ 900×700（論理画素。AppDelegate の openWindow）
+    RECT rc{0, 0, MulDiv(900, dpi, 96), MulDiv(700, dpi, 96)};
     const DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
     const DWORD ex = offscreen ? (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) : 0;
     AdjustWindowRectExForDpi(&rc, style, TRUE, ex, dpi);
