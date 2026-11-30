@@ -9,6 +9,7 @@
 #include "NemCore/Command.h"
 #include "NemCore/Editor.h"
 #include "NemCore/Highlight.h"
+#include "NemCore/Perf.h"
 #include "NemCore/SearchMacroCommands.h"
 #include "NemCore/StyleTable.h"
 #include "NemCore/TerminalSession.h"
@@ -25,6 +26,7 @@
 #include "NemWin/KeyTranslate.h"
 #include "NemWin/Launch.h"
 #include "NemWin/Mouse.h"
+#include "NemWin/PerfProbe.h"
 #include "NemWin/Renderer.h"
 #include "NemWin/Theme.h"
 #include "NemWin/Tsf.h"
@@ -142,6 +144,8 @@ struct App {
     std::wstring snapshotPng;
     UINT snapshotMessage = 0;
     UINT snapshotCellMessage = 0; // "nem.cell"（格子の大きさ。同じく撮影のときだけ）
+    UINT perfMessage = 0;         // "nem.perf"（scripts/perf.ps1。NEM_PERF_LOG があるときだけ）
+    bool startupDone = false;     // 起動の要求を終えた（計測: この後の最初の描画に印を付ける）
 };
 
 App* g_app = nullptr;
@@ -174,6 +178,7 @@ nem::win::Face ToFace(const nem::FaceStyle& s) {
 //   見えている行数は描画側（Renderer）が格子から決めるためここでは分からず、topLine から kVisibleLinesGuess 行まで付ける。
 constexpr long long kVisibleLinesGuess = 200;
 std::vector<std::vector<nem::win::StyleRun>> BuildLineStyles(App& app, nem::Buffer& b, long long topLine) {
+    const nem::perf::Span span("paint.lineStyles");
     std::vector<std::vector<nem::win::StyleRun>> out;
     const long long lineCount = b.lineCount();
     const long long last = std::min(lineCount - 1, topLine + kVisibleLinesGuess);
@@ -244,6 +249,7 @@ nem::win::Face ToFaceFromTerm(App& app, const nem::TermStyle& s) {
 // 統合点 7（styleAt）: 端末のバッファの見えている行の色を StyleRun の列に直す（lineStyles と同じ型）。
 //   TerminalBuffer::styleAt(行〈1 始まり〉, UTF-16 の桁) → スタイル番号 → session().styleOf → Face。番号 0 は既定（run を作らない）。
 std::vector<std::vector<nem::win::StyleRun>> BuildTerminalLineStyles(App& app, nem::TerminalBuffer& tb, nem::Buffer& b, long long topLine) {
+    const nem::perf::Span span("paint.lineStyles");
     std::vector<std::vector<nem::win::StyleRun>> out;
     const long long lineCount = b.lineCount();
     const long long last = std::min(lineCount - 1, topLine + kVisibleLinesGuess);
@@ -300,6 +306,7 @@ nem::win::FrameModel BuildFrameModel(App& app, int columns) {
         // 統合点 7: 端末のバッファのモード名は Term:char／Term:copy／Term:exited（端末でなければ空）。
         std::wstring term = app.editor.terminalHost().modeLineName(w->buffer());
         {
+            const nem::perf::Span span("paint.modeLine");
             nem::FileCoding coding; // ファイルの無いバッファは既定（UTF-8・LF）
             if (auto it = app.editor.fileStates.find(&w->buffer()); it != app.editor.fileStates.end()) coding = it->second.coding;
             const bool terminal = !term.empty();
@@ -384,10 +391,21 @@ void SyncWindowGeometry(App& app, HWND hwnd) {
 }
 
 void Paint(App& app, HWND hwnd) {
-    EnsureCompileTimer(app); // compile・grep を起こした打鍵は必ず再描画を呼ぶ（外の口からの起動は afterBody も見る）
-    SyncWindowGeometry(app, hwnd);
-    nem::win::FrameModel model = BuildFrameModel(app, app.renderer.gridSize(hwnd).cols);
+    nem::perf::paintBegin();
+    {
+        const nem::perf::Span span("paint.geometry");
+        EnsureCompileTimer(app); // compile・grep を起こした打鍵は必ず再描画を呼ぶ（外の口からの起動は afterBody も見る）
+        SyncWindowGeometry(app, hwnd);
+    }
+    nem::win::FrameModel model;
+    {
+        const nem::perf::Span span("paint.model");
+        model = BuildFrameModel(app, app.renderer.gridSize(hwnd).cols);
+    }
+    nem::perf::testDelay(); // 測定器の確かめ用（NEM_PERF_TEST_DELAY_MS があるときだけ待つ）
     app.renderer.paint(hwnd, model);
+    nem::perf::paintEnd(app.renderer.lastPaintOccluded());
+    nem::win::perfAfterPaint(app.startupDone);
 }
 
 // 統合点 2（keys.md §7.2 ②）: 英字だけの読み込みのミニバッファに居る間と、キー・1 文字を読む間は TSF で IME を閉じる
@@ -816,6 +834,11 @@ void OnPreviewTimer(App& app) {
 
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     App* app = g_app;
+    // 速度の計測（NEM_PERF_LOG があるときだけ働く）: 打鍵のメッセージの受信から処理の終わりまで
+    const nem::perf::KeyScope perfKey(msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN || msg == WM_CHAR);
+    if (nem::perf::enabled()) nem::win::perfCountMessage(msg);
+    if (app && app->perfMessage != 0 && msg == app->perfMessage)
+        return nem::win::perfMessage(hwnd, wParam, lParam, app->script.get(), app->renderer);
     // 撮影の道具がマウスのメッセージを送るための格子の大きさ（1 桁の幅・1 行の高さの物理画素の 1000 倍を上下に詰める）
     if (app && app->snapshotCellMessage != 0 && msg == app->snapshotCellMessage) {
         const auto [cellWidth, cellHeight] = app->renderer.cellPixels();
@@ -960,6 +983,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         return 0;
     }
     case WM_DESTROY:
+        nem::perf::flush();
         RemovePropW(hwnd, L"nem.ready");
         // 統合点 9: D&D を外す（RevokeDragDrop）。窓が消える前に。
         if (app && app->dropTarget) { nem::drop::detach(hwnd, app->dropTarget); app->dropTarget = nullptr; }
@@ -1019,6 +1043,8 @@ LONG WINAPI CrashFilter(EXCEPTION_POINTERS* ep) {
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     SetUnhandledExceptionFilter(CrashFilter);
+    nem::perf::startFromEnvironment(); // NEM_PERF_LOG があるときだけ（docs/performance.md）
+    nem::perf::mark("wWinMain");
     std::set_terminate([] {
         std::wstring msg = L"terminate";
         try {
@@ -1048,12 +1074,15 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     // OleInitialize で初期化する（中で CoInitializeEx(STA) も済む。終わりは OleUninitialize）。
     HRESULT coHr = OleInitialize(nullptr);
     bool coInited = SUCCEEDED(coHr);
+    nem::perf::mark("ole");
 
     // 統合点 9: ジャンプリスト・トーストで使う AppUserModelID（窓を作る前に 1 回。失敗しても続ける）。
     nem::jumplist::setAppUserModelId();
 
+    nem::perf::mark("appUserModelId");
     App app;
     g_app = &app;
+    nem::perf::mark("editor");
     // Editor の構築子が survival・builtins・file・frame・partial-edit・feature の登録と custom.json の読み込みを済ませる。
     app.editor.echoCallback = [&app](const std::wstring& text) {
         app.echo = text;
@@ -1065,10 +1094,12 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     // 統合点 3: 外観（UISettings の明暗・アクセント）と描画（DirectWrite・Direct2D）。DPI は Per-Monitor V2（窓を作る前に 1 回）。
     nem::win::enablePerMonitorV2();
     app.theme = nem::win::Theme::fromSystem();
+    nem::perf::mark("theme");
     if (!app.renderer.init(app.theme, kFontSize)) {
         MessageBoxW(nullptr, L"Direct2D / DirectWrite の初期化に失敗しました", kTitle, MB_ICONERROR);
         return 1;
     }
+    nem::perf::mark("renderer");
 
     WNDCLASSW wc{};
     wc.lpfnWndProc = WndProc;
@@ -1083,6 +1114,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
                                 nullptr, nullptr, hInstance, nullptr);
     if (!hwnd) return 1;
     app.hwnd = hwnd;
+    nem::perf::mark("window");
+    if (nem::perf::enabled()) app.perfMessage = RegisterWindowMessageW(L"nem.perf");
     {
         wchar_t buf[MAX_PATH * 4] = {};
         const DWORD n = GetEnvironmentVariableW(L"NEM_SNAPSHOT_PNG", buf, static_cast<DWORD>(std::size(buf)));
@@ -1102,6 +1135,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     else
         ShowWindow(hwnd, nCmdShow);
+    nem::perf::mark("showWindow");
 
     // 統合点 2: IME（TSF）。確定文字は insertText、未確定文字列は FrameModel::composition、候補窓の位置は Renderer::caretRect。
     // 起こせなければ IME 無しで動く（isActive が false。WM_CHAR の文字はそのまま入る）。
@@ -1126,6 +1160,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         };
         app.tsf.init(hwnd, std::move(cb)); // 失敗しても続ける（IME 無し）
     }
+    nem::perf::mark("tsf");
 
     // 統合点 9: エクスプローラーからの D&D。落とされた物は find-file で開く（ディレクトリも同じ口）。失敗なら nullptr（D&D 無しで続ける）。
     app.dropTarget = nem::drop::attach(hwnd, [&app](const nem::launch::OpenRequest& r) {
@@ -1224,10 +1259,12 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     // 起動の要求のファイルを開き終えるまで、打鍵は処理せずキューに残す。JS の読み込みは内側でメッセージを回すので、
     //   残さないと起動の直後の打鍵が *scratch* に入る。残した打鍵は下の本体の輪が打った順に受ける。
     app.script->setHoldKeyboardInput(true);
+    nem::perf::mark("beforeWebView2");
     if (!app.script->start(nullptr)) {
         app.script.reset();
         app.editor.echo(L"JS error: WebView2 を起こせません（ランタイムの有無を確かめる）");
     }
+    nem::perf::mark("webview2.startCalled");
 
     // 統合点 1: nem.* の受け皿 → 同梱の JS（nem-resources\modes\*.js）→ ~/.nem/init.js。
     std::wstring exeDir;
@@ -1249,6 +1286,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         // JavaScript を起こせないときは、eval-expression・load-file が原因を言う（W-28）
         nem::registerUnavailableScriptCommands(app.registry);
     }
+    nem::perf::mark("js.loaded");
     // 外部ツールの状態の画面の WebView2 の行（W-28）。起こせなかったときも調べられるように、いつも差す
     nem::registerWebView2ToolProbe(app.editor, [&app, jsLoadSummary, modes = nem::Loader::bundledModesDirectory(exeDir)]() {
         nem::ScriptRuntimeStatus status;
@@ -1325,24 +1363,31 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     };
     // 統合点 11: load-file・find-file 等（履歴名 file）のファイル名の補完は中核（MinibufferCompletion.cpp）が引く。
 
+    nem::perf::mark("assistant");
     // 統合点 4: 外部操作の口（remote-enabled が t か NEM_SOCKET があれば開く）。
     app.editor.startRemoteIfEnabled();
+    nem::perf::mark("remote");
 
     // 起動時の要求（files-state.md §4.1: 起動前の要求は貯めて最後に開く）。
     for (const auto& r : reqs) {
+        const nem::perf::Span span("startup.findFile");
         try { app.registry.call(L"find-file", r.toArgs()); }
         catch (const nem::NemError& e) { app.editor.echo(e.message); }
     }
+    if (!reqs.empty()) nem::perf::mark("startupFiles");
+    app.startupDone = true;
     InvalidateRect(hwnd, nullptr, FALSE);
     if (app.script) app.script->setHoldKeyboardInput(false);
     // 起動を終えた印。撮影（scripts/snapshot.ps1）はこれを待ってから打鍵を送る（-NoWait は待たずに送る）。
     SetPropW(hwnd, L"nem.ready", reinterpret_cast<HANDLE>(1));
+    nem::perf::mark("ready");
 
     MSG m{};
     while (GetMessageW(&m, nullptr, 0, 0)) {
         TranslateMessage(&m);
         DispatchMessageW(&m);
     }
+    nem::perf::flush();
     nem::win::Theme::unwatch(themeToken);
     app.tsf.shutdown(); // 統合点 2: OleUninitialize の前に TSF を畳む
     app.assistant.reset();

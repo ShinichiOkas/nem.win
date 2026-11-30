@@ -1,5 +1,6 @@
 // NemScript: 起動時の JS の読み込み（Loader.h の説明を参照）。
 #include "NemScript/Loader.h"
+#include "NemCore/Perf.h"
 #include "NemCore/Persist.h"
 
 #include "NemCore/FileIO.h"
@@ -124,6 +125,7 @@ Loader::FileResult Loader::loadFile(const std::wstring& path, const std::wstring
     r.read = true;
     std::wstring code = utf8ToWide(u8);
     std::wstring res = host_.eval(L"__nemLoad(" + ScriptHost::jsonQuote(code) + L")");
+    if (perf::enabled()) perf::mark("js.load " + wideToUtf8(displayName));
     try {
         Value v = Value::parseJson(res);
         if (v.isString()) { r.error = v.s; return r; }   // eval 自体の失敗（"JS error: …"）

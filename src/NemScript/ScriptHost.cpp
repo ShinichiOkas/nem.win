@@ -2,6 +2,8 @@
 #include "NemScript/ScriptHost.h"
 #include "NemScript/Bootstrap.js.h"   // kBootstrapBindings（nem.* の JS 側。kBootstrap の後に連ねる）
 
+#include "NemCore/Perf.h"
+
 #include <objbase.h>   // CoInitializeEx（WIN32_LEAN_AND_MEAN だと windows.h が ole2.h を含まない）
 #include <oaidl.h>     // IDispatch / VARIANT
 #include <oleauto.h>   // VariantChangeType / SysAllocStringLen
@@ -207,6 +209,7 @@ bool ScriptHost::start(HWND parent) {
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
             [this](HRESULT hrEnv, ICoreWebView2Environment* env) -> HRESULT {
                 if (FAILED(hrEnv) || !env) { failed_ = true; return S_OK; }
+                perf::mark("webview2.environment");
                 env_ = env;
                 HRESULT h = env_->CreateCoreWebView2Controller(
                     hiddenWindow_,
@@ -224,6 +227,7 @@ bool ScriptHost::start(HWND parent) {
 }
 
 void ScriptHost::onControllerCreated(ICoreWebView2Controller* ctl) {
+    perf::mark("webview2.controller");
     controller_ = ctl;
     controller_->put_IsVisible(FALSE);
     if (FAILED(controller_->get_CoreWebView2(&webview_)) || !webview_) { failed_ = true; return; }
@@ -240,6 +244,7 @@ void ScriptHost::onControllerCreated(ICoreWebView2Controller* ctl) {
                 if (!ready_) {
                     initMillis_ = nowMillis() - startMillis_;
                     ready_ = true;
+                    perf::mark("webview2.ready");
                 }
                 return S_OK;
             }).Get(), &tok);
@@ -272,6 +277,7 @@ bool ScriptHost::waitReady(DWORD timeoutMs) {
 }
 
 std::wstring ScriptHost::eval(const std::wstring& code) {
+    const perf::Span span("js.eval"); // ホスト → V8 → ホストの往復（V8 の中の時間と、待つ間に回すメッセージを含む）
     if (!waitReady()) return jsonQuote(L"JS error: WebView2 を初期化できません（ランタイムが無い・失敗）");
     bool done = false;
     HRESULT resultHr = S_OK;
@@ -357,6 +363,7 @@ std::wstring ScriptHost::jsonQuote(const std::wstring& s) {
 
 // JS → ホスト。kind: "message" | "call" | "define"。戻りは JS が受ける文字列。
 std::wstring ScriptHost::onInvoke(const std::wstring& kind, const std::wstring& a, const std::wstring& b) {
+    const perf::Span span("js.host"); // V8 → ホストの同期の呼び出し（nem.*）をホストで処理する時間
     if (invokeDelegate) { if (auto r = invokeDelegate(kind, a, b)) return *r; } // Bindings（nem.* の受け皿）が先に見る
     if (kind == L"message") {
         if (onMessage_) onMessage_(a);

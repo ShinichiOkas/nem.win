@@ -1,5 +1,6 @@
 // NemCore: ファイルの読み書き（files-state.md §3）とパスの表記（W-10）の実装。
 #include "NemCore/FileIO.h"
+#include "NemCore/Perf.h"
 #include "NemCore/Value.h"
 
 #include <windows.h>
@@ -351,7 +352,8 @@ std::wstring moveToTrash(const std::wstring& absPath) {
 
 LoadResult loadFile(const std::wstring& absPath, std::optional<Encoding> forced) {
     LoadResult r;
-    auto bytes = readFileBytes(absPath);
+    std::optional<std::vector<unsigned char>> bytes;
+    { const perf::Span span("file.read"); bytes = readFileBytes(absPath); }
     if (!bytes.has_value()) {
         r.existed = false;
         r.coding = FileCoding::defaults();
@@ -359,6 +361,7 @@ LoadResult loadFile(const std::wstring& absPath, std::optional<Encoding> forced)
     }
     r.existed = true;
     try {
+        const perf::Span span("file.decode");
         DecodeResult d = decodeFileBytes(*bytes, forced);
         r.text = std::move(d.text);
         r.coding = d.coding;

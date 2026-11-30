@@ -1,5 +1,6 @@
 // NemCore: バッファの実装（concepts.md §2〜§6）。書記素の境界は OS の ICU（icu.dll の ubrk。W-13）。
 #include "NemCore/Buffer.h"
+#include "NemCore/Perf.h"
 
 #include <windows.h>
 #include <icu.h>
@@ -20,6 +21,7 @@ bool isLowSurrogate(wchar_t c) { return c >= 0xDC00 && c <= 0xDFFF; }
 } // namespace
 
 std::vector<size_t> graphemeBoundaries(const std::wstring& text) {
+    const perf::Span span("icu.graphemeBoundaries");
     std::vector<size_t> out;
     out.push_back(0);
     if (text.empty()) return out;
@@ -109,6 +111,7 @@ std::wstring Buffer::graphemeAt(long long position) const {
 // ---- 行と桁 ----
 
 long long Buffer::lineCount() const {
+    const perf::Span span("buffer.lineCount");
     long long n = 1;
     for (wchar_t c : text_) if (c == L'\n') ++n;
     return n;
@@ -116,6 +119,7 @@ long long Buffer::lineCount() const {
 
 long long Buffer::lineOf(long long position) const {
     size_t off = utf16Offset(position);
+    const perf::Span span("buffer.lineOf");
     long long n = 1;
     for (size_t i = 0; i < off; ++i) if (text_[i] == L'\n') ++n;
     return n;
@@ -137,6 +141,7 @@ long long Buffer::lineEnd(long long position) const {
 }
 
 long long Buffer::lineStartOfLine(long long line) const {
+    const perf::Span span("buffer.lineStartOfLine");
     long long count = lineCount();
     if (line < 1) line = 1;
     if (line > count) line = count;
@@ -207,6 +212,7 @@ void Buffer::record(UndoRecord r) {
 
 void Buffer::insert(long long position, const std::wstring& t) {
     if (t.empty()) return;
+    const perf::Span span("buffer.insert");
     position = clamp(position);
     long long before = size();
     size_t off = utf16Offset(position);
@@ -220,6 +226,7 @@ void Buffer::insert(long long position, const std::wstring& t) {
 }
 
 std::wstring Buffer::deleteRange(long long start, long long end) {
+    const perf::Span span("buffer.delete");
     start = clamp(start);
     end = clamp(end);
     if (start > end) std::swap(start, end);

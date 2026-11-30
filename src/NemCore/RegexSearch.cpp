@@ -2,6 +2,7 @@
 // 仕様: features.md §9〜§12、commands.md §9.3、台本 07・20・21。
 // 位置は書記素の番号。UTF-16 の本文を ICU の ubrk で書記素に切って番号を付ける。
 #include "NemCore/RegexSearch.h"
+#include "NemCore/Perf.h"
 
 #include <windows.h>
 #include <icu.h>
@@ -60,6 +61,7 @@ Error::Error(std::wstring m) : message(std::move(m)), utf8(macro::toUtf8(message
 
 // ---- GraphemeText ----
 GraphemeText::GraphemeText(std::wstring text) : text_(std::move(text)) {
+    const perf::Span span("search.graphemes");
     u16_.push_back(0);
     if (text_.empty()) return;
     UErrorCode st = U_ZERO_ERROR;
@@ -164,6 +166,7 @@ Regex::~Regex() {
 }
 
 std::optional<Range> Regex::find(const GraphemeText& t, int from, bool forward, std::optional<Range> limit) const {
+    const perf::Span span("search.find");
     Range lim = limit ? *limit : Range{0, t.count()};
     UErrorCode st = U_ZERO_ERROR;
     uregex_setText(re_, up(t.text().data()), static_cast<int32_t>(t.text().size()), &st);
@@ -258,6 +261,7 @@ std::optional<std::wstring> Regex::replacement(const GraphemeText& t, Range r, c
 std::optional<Range> findString(const GraphemeText& q, const GraphemeText& text, int from, bool forward) {
     int qn = q.count(), tn = text.count();
     if (qn == 0 || qn > tn) return std::nullopt;
+    const perf::Span span("search.find");
     bool fold = !stringHasUppercase(q.text());
     auto matchesAt = [&](int i) {
         for (int j = 0; j < qn; ++j) if (!graphemeEq(text.grapheme(i + j), q.grapheme(j), fold)) return false;

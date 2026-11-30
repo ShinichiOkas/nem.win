@@ -196,6 +196,9 @@ public:
     // カーソル（選んでいる窓のポイント）の画素の矩形。TSF の GetTextExt・候補窓の位置に使う。paint の後に有効。
     std::optional<RECT> caretRect() const { return caretRect_; }
 
+    // 計測のときだけ調べる: 直前の paint の後に Direct2D が窓を「隠れている」と答えたか（隠れていれば描画は省かれる）。
+    bool lastPaintOccluded() const { return lastPaintOccluded_; }
+
 private:
     bool createTextFormats();
     bool createDeviceResources(HWND hwnd);
@@ -228,6 +231,7 @@ private:
     std::wstring fontFamily_;
     UINT width_ = 0, height_ = 0;
     bool redrawPending_ = false;
+    bool lastPaintOccluded_ = false;
     std::optional<RECT> caretRect_;
 };
 

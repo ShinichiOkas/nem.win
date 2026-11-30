@@ -1,6 +1,7 @@
 // NemCore: Editor の実装（concepts.md §2.3〜§2.5・§4.3・§5・§6.1・§7・§8・§12、commands.md §5.2）と、他の役の登録簿の束ね（統合点）。
 #include "NemCore/Editor.h"
 #include "NemCore/KeyName.h"
+#include "NemCore/Perf.h"
 #include "NemCore/Persist.h"
 #include "NemCore/SearchMacroCommands.h"
 #include "NemCore/TerminalSession.h"
@@ -66,6 +67,7 @@ void Editor::installHooks() {
     // 3: 取り消しの区切り（連続入力の結合を除く）。いちばん外側なら本文の写しも取る（6 で比べる）。
     registry.hooks.undoBoundary = [this](const std::wstring& name) {
         if (registry.depth() == 0) {
+            const perf::Span span("cmd.textSnapshot");
             textBeforeCommand = currentBuffer().text();
             bufferBeforeCommand_ = &currentBuffer();
             thisCommand = name;
@@ -79,7 +81,8 @@ void Editor::installHooks() {
         if (deactivatesMark(name)) currentBuffer().markActive = false;
         if (registry.depth() != 0) return;
         Buffer& b = currentBuffer();
-        bool changed = (b.text() != textBeforeCommand);
+        bool changed = false;
+        { const perf::Span span("cmd.textCompare"); changed = (b.text() != textBeforeCommand); }
         // ミニバッファで打ったコマンドがミニバッファを閉じたときは、戻った先の本文は変わっていない
         if (bufferBeforeCommand_ == minibufferBuffer_.get() && &b != minibufferBuffer_.get()) changed = false;
         if (changed && name != L"set-mark-command" && name != L"exchange-point-and-mark" &&
@@ -623,6 +626,7 @@ std::optional<long long> metaDigit(const std::wstring& keyName) {
 } // namespace
 
 void Editor::feedKey(const std::wstring& rawKey) {
+    const perf::Span span("command");
     const std::wstring k = key::normalize(rawKey);
 
     clearMinibufferNote(); // 一時の文言は次のキーで消す
@@ -698,6 +702,7 @@ void Editor::feedKeys(const std::wstring& sequence) {
 
 void Editor::insertText(const std::wstring& text) {
     if (text.empty()) return;
+    const perf::Span span("command");
     clearMinibufferNote();
     // 順は「端末 → 検索の対話 → 通常」。char モードの端末のバッファなら確定文字列は端末へ（terminal-send-string）。
     if (terminalHost_ && !dispatcher.pending() && !minibufferSelected() && terminalHost_->handleText(text)) return;

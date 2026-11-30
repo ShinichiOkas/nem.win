@@ -6,6 +6,7 @@
 #include <icu.h> // OS の ICU（icu.lib）。regex は uregex_*。std::regex は使わない（W-13）
 
 #include "NemCore/Buffer.h"
+#include "NemCore/Perf.h"
 
 namespace nem {
 
@@ -481,6 +482,7 @@ StyleId Highlighter::styleAt(const Buffer& b, long long position) const {
 }
 
 long long Highlighter::fontify(Buffer& b, long long lastLine) {
+    const perf::Span span("highlight");
     if (auto own = own_.find(&b); own != own_.end()) return static_cast<long long>(own->second.size());
     const SyntaxRules* rules = syntaxOf_ ? syntaxOf_(b.majorMode) : nullptr;
     BufferHighlight& h = buffers_[&b];

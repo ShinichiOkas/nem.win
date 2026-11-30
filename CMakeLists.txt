@@ -19,6 +19,8 @@ add_link_options(/DEBUG /MAP /OPT:REF /OPT:ICF)
 # ---- NemCore: UI 非依存の中核（Win32 の窓・描画に依存させない） ----
 add_library(NemCore STATIC
   src/NemCore/Value.cpp
+  # 速度の計測点（docs/performance.md。NEM_PERF_LOG があるときだけ働く）
+  src/NemCore/Perf.cpp
   src/NemCore/Command.cpp
   src/NemCore/Buffer.cpp
   # 中核（concepts.md・commands.md）: エディタの状態（バッファの集合・kill ring・前置引数・キーの処理）と台本 01〜06 の本実装
@@ -146,6 +148,8 @@ target_link_libraries(NemAssist PUBLIC NemCore winhttp advapi32)
 if(NEM_HAVE_WEBVIEW2)
 add_executable(nem WIN32
   src/NemWin/main.cpp
+  # 速度の計測の道具（scripts/perf.ps1）との口。NEM_PERF_LOG があるときだけ働く
+  src/NemWin/PerfProbe.cpp
   src/NemWin/Renderer.cpp
   src/NemWin/ViewModel.cpp
   # マウスのメッセージ（ホイール・クリック）を中核の操作にする

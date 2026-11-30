@@ -2,6 +2,7 @@
 #include "Renderer.h"
 
 #include "NemCore/Buffer.h"
+#include "NemCore/Perf.h"
 
 #include <dwrite_2.h>
 #include <wincodec.h>
@@ -226,9 +227,16 @@ bool Renderer::init(const Theme& theme, float fontSize, std::wstring fontFamily)
     theme_ = theme;
     fontSize_ = fontSize;
     fontFamily_ = std::move(fontFamily);
-    if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d_.GetAddressOf()))) return false;
-    if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
-                                   reinterpret_cast<IUnknown**>(dwrite_.GetAddressOf())))) return false;
+    {
+        const perf::Span span("init.d2dFactory");
+        if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d_.GetAddressOf()))) return false;
+    }
+    {
+        const perf::Span span("init.dwriteFactory");
+        if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+                                       reinterpret_cast<IUnknown**>(dwrite_.GetAddressOf())))) return false;
+    }
+    const perf::Span span("init.fonts");
     return createTextFormats();
 }
 
@@ -329,6 +337,7 @@ void Renderer::measureGrid() {
 
 bool Renderer::createDeviceResources(HWND hwnd) {
     if (target_) return true;
+    const perf::Span span("draw.createDevice");
     RECT rc{};
     GetClientRect(hwnd, &rc);
     D2D1_SIZE_U size = D2D1::SizeU(static_cast<UINT32>(rc.right - rc.left), static_cast<UINT32>(rc.bottom - rc.top));
@@ -424,10 +433,13 @@ void Renderer::drawWindow(const WindowView& view, const WindowRect& rect, const 
 
     // 表示の先頭行まで読み飛ばす。
     size_t pos = 0;
-    for (size_t line = 0; line < view.topLine; ++line) {
-        size_t nl = text.find(L'\n', pos);
-        if (nl == std::wstring::npos) { pos = text.size() + 1; break; }
-        pos = nl + 1;
+    {
+        const perf::Span span("draw.skipToTop");
+        for (size_t line = 0; line < view.topLine; ++line) {
+            size_t nl = text.find(L'\n', pos);
+            if (nl == std::wstring::npos) { pos = text.size() + 1; break; }
+            pos = nl + 1;
+        }
     }
 
     // 見えている行だけ描く。
@@ -630,9 +642,23 @@ void Renderer::paint(HWND hwnd, const FrameModel& model) {
     if (!d2d_ || !dwrite_ || !formatNormal_) return;
     if (!createDeviceResources(hwnd)) return;
     caretRect_.reset();
-    target_->BeginDraw();
-    drawFrame(model, gridSize(hwnd));
-    HRESULT hr = target_->EndDraw();
+    perf::drawBegin();
+    {
+        const perf::Span span("draw.record"); // 描画の命令を積む（DrawText のレイアウトを含む）
+        target_->BeginDraw();
+        drawFrame(model, gridSize(hwnd));
+    }
+    // 積んだ命令の送り出しと、画面への提示の待ちを分ける（計測のときだけ。NEM_PERF_NO_FLUSH で外して影響を比べられる）
+    if (perf::enabled() && !perf::noFlush()) {
+        const perf::Span span("draw.flush");
+        target_->Flush();
+    }
+    HRESULT hr;
+    {
+        const perf::Span span("draw.present"); // EndDraw（提示。垂直同期の待ちを含みうる）
+        hr = target_->EndDraw();
+    }
+    if (perf::enabled() && hwndTarget_) lastPaintOccluded_ = (hwndTarget_->CheckWindowState() & D2D1_WINDOW_STATE_OCCLUDED) != 0;
     if (hr == D2DERR_RECREATE_TARGET) discardDeviceResources();
 }
 

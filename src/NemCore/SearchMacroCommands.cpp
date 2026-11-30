@@ -2,6 +2,7 @@
 //   registry.json の名前・引数・型・recordable で登録簿に載せる。台本 07・12・13・20・21。
 #include "NemCore/SearchMacroCommands.h"
 
+#include "NemCore/Perf.h"
 #include "NemCore/Persist.h"
 
 #include <algorithm>
@@ -169,7 +170,10 @@ bool SearchMacroExtras::handleText(const std::wstring& text) {
 }
 
 // ---- ホスト: バッファ ----
-std::wstring SearchMacroExtras::text() { return ed_.currentBuffer().text(); }
+std::wstring SearchMacroExtras::text() {
+    const perf::Span span("search.textCopy");
+    return ed_.currentBuffer().text();
+}
 int SearchMacroExtras::point() { return static_cast<int>(ed_.currentBuffer().point()); }
 void SearchMacroExtras::setPoint(int p) { ed_.currentBuffer().setPoint(p); }
 void SearchMacroExtras::setMark(int p) { ed_.currentBuffer().setMark(p); }
