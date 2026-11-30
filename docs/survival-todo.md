@@ -81,7 +81,7 @@
 | T021 | M-w（copy-region） | 済 | キー列台本: M-w の後 C-y で末尾に複製。役F: 窓で確認（撮影と保存したバイト列: C-SPC M-f M-w で領域の強調が消え、M-> C-y で末尾に複製）。エコー Saved text from region が出ていなかったので直し、撮影で確認。OS のクリップボードとの受け渡しは窓では未確認（NEM_NO_CLIPBOARD） |
 | T022 | C-k（kill-line） | 済 | キー列台本: 行の中身が消え、C-y で戻る。役F: 窓で確認（撮影と保存したバイト列: C-k で行の中身が消えてモードラインが **、C-k C-k で行ごと消える）。OS のクリップボードとの受け渡しは窓では未確認（NEM_NO_CLIPBOARD） |
 | T023 | M-DEL（kill-word 後ろ） | 済 | キー列台本: 末尾で M-DEL → 「one two 」。役F: 窓で確認（撮影と保存したバイト列: C-e M-DEL → 「one two 」）。OS のクリップボードとの受け渡しは窓では未確認（NEM_NO_CLIPBOARD） |
-| T024 | C-y（yank） | 済 | キー列台本: C-k → C-y で元の文字列 |
+| T024 | C-y（yank） | 済 | キー列台本: C-k → C-y で元の文字列。役F: 窓で確認（撮影と保存したバイト列: C-k → C-n C-e C-y で別の行の末尾に貼れる）。OS のクリップボードからの貼り付けは窓では未確認（NEM_NO_CLIPBOARD） |
 | T025 | M-y（yank-pop） | 済 | キー列台本: C-k C-n C-k → C-y M-y で 1 つ前の kill に替わる |
 
 ## Searching
