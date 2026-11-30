@@ -396,6 +396,8 @@ void visit(Editor& ed, BufferId results, LineNo line, const compilation::Locatio
   Window* shown = ed.windowShowing(results);
   if (!shown) shown = &ed.displayBuffer(*b);
   ed.setWindowPoint(*shown, linePos);
+  // 窓に出さずに開いてから出す窓を選ぶ（Compile.swift visitError。モードとフックは出す前に走る・options-modes §2.5）
+  Buffer& src = ed.findFile(loc.path, false);
   if (ed.selectedWindow().buffer == results) {
     Window* other = nullptr;
     for (auto& w : ed.currentFrame().windows)
@@ -418,7 +420,7 @@ void visit(Editor& ed, BufferId results, LineNo line, const compilation::Locatio
     }
     if (other) ed.selectWindow(other->id);
   }
-  Buffer& src = ed.findFile(loc.path);
+  ed.switchToBuffer(src);
   const LineNo l = std::clamp<LineNo>(loc.line - 1, 0, src.text.lineCount() - 1);
   const Pos p = std::min<Pos>(src.text.lineStart(l) + (loc.column - 1), src.text.lineEnd(l));
   ed.setWindowPoint(ed.selectedWindow(), p);
