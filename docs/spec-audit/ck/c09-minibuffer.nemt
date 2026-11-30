@@ -219,3 +219,14 @@ keys C-x z
 msg C-x z is undefined
 
 # ファイルの候補は大文字・小文字を区別しない順（Mac の CompletionTable.matches）
+# cd の補完はディレクトリだけ（concepts §9.2）・C-x k の空の RET はいまのバッファを閉じる（commands §6.1）
+call cd {"directory":"{tmp}/d"}
+keys M-x
+type cd
+keys RET
+keys TAB
+js nem.call("buffer-string").split("\\").join("/") => {tmp}/d/sub/
+keys C-g
+call switch-to-buffer {"name":"to-kill"}
+keys C-x k RET
+js String(nem.call("buffer-list").some(b=>b.name==="to-kill")) => false
