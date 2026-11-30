@@ -51,6 +51,13 @@ std::vector<int> cellColumns(const view::Line& line) {
 
 }  // namespace
 
+namespace {
+UINT g_testDpi = 0;
+}
+void setTestDpi(UINT dpi) { g_testDpi = dpi; }
+UINT testDpi() { return g_testDpi; }
+UINT windowDpi(HWND hwnd) { return g_testDpi ? g_testDpi : GetDpiForWindow(hwnd); }
+
 bool Renderer::ensureDWrite() {
   if (dwrite_) return true;
   return SUCCEEDED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory2),
@@ -530,7 +537,7 @@ bool Renderer::ensureSurface(Surface& s, HWND hwnd) {
   RECT rc{};
   GetClientRect(hwnd, &rc);
   const UINT w = std::max<LONG>(1, rc.right - rc.left), h = std::max<LONG>(1, rc.bottom - rc.top);
-  const float dpi = static_cast<float>(GetDpiForWindow(hwnd));
+  const float dpi = static_cast<float>(windowDpi(hwnd));
   if (!s.swapChain) {
     ComPtr<IDXGIDevice> dxgi;
     ComPtr<IDXGIAdapter> adapter;
@@ -572,7 +579,7 @@ bool Renderer::draw(Surface& s, HWND hwnd, const view::FrameView* frame, const C
   if (!hasDevice() || !format_ || !ensureSurface(s, hwnd)) return false;
   ComPtr<IDXGISurface> back;
   if (FAILED(s.swapChain->GetBuffer(0, IID_PPV_ARGS(&back)))) return false;
-  const float dpi = static_cast<float>(GetDpiForWindow(hwnd));
+  const float dpi = static_cast<float>(windowDpi(hwnd));
   ComPtr<ID2D1Bitmap1> target;
   const D2D1_BITMAP_PROPERTIES1 bp = D2D1::BitmapProperties1(
       D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,

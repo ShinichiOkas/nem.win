@@ -21,6 +21,11 @@ namespace nem::shell {
 
 using Microsoft::WRL::ComPtr;
 
+// 試験の形だけの拡大率の指定（NEM_TEST_SCALE。OS の拡大率は変えない）。0 は指定なし。窓を作る前に Shell が入れる
+void setTestDpi(UINT dpi);
+UINT testDpi();
+UINT windowDpi(HWND hwnd);  // 窓の描画と座標に使う DPI（指定があればそれ、無ければ GetDpiForWindow）
+
 // 窓の中の寸法（DIP）
 struct Metrics {
   float lineHeight = 18;

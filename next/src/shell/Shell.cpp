@@ -11,6 +11,8 @@
 //   （非アクティブ・タスクバーに出ない・クリックでも前に出ない・メニューを開かない・警告音なし・IME の開閉とクリップボードに触れない）
 //   NEM_SNAPSHOT=<path>    描くたびに絵を BMP で書く
 //   NEM_TEST_COMPOSITION   IME の未確定の文字の代わりに見せる文字（testComposition）
+//   NEM_SHELL_THEME=dark|light  OS の設定に関わらず、この明暗で描く
+//   NEM_TEST_SCALE=<百分率>  試験の形だけ: この拡大率で描く（窓の枠とメニューは OS の実の拡大率のまま）
 //   NEM_SHELL_LOG=<path>   打鍵の振り分けと IME の出来事を書く（打った字が残るので、調べる時だけ）
 #include "Shell.h"
 
@@ -276,7 +278,7 @@ struct Shell::Impl {
     if (IsIconic(f.hwnd)) return;
     RECT rc{};
     GetClientRect(f.hwnd, &rc);
-    const float scale = 96.0f / static_cast<float>(GetDpiForWindow(f.hwnd));
+    const float scale = 96.0f / static_cast<float>(windowDpi(f.hwnd));
     const Metrics& m = renderer.metrics();
     const float width = rc.right * scale, height = rc.bottom * scale;
     const float area = height - m.minibufferHeight();
@@ -295,15 +297,15 @@ struct Shell::Impl {
     f->id = id;
     FrameWindow* p = f.get();
     frames.push_back(std::move(f));
-    const UINT dpi = GetDpiForSystem();
+    const UINT dpi = testDpi() ? testDpi() : GetDpiForSystem();
     // 中身の大きさは nem.mac と同じ 900×700（論理画素。AppDelegate の openWindow）
     RECT rc{0, 0, MulDiv(900, dpi, 96), MulDiv(700, dpi, 96)};
     const DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
     const DWORD ex = offscreen ? (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) : 0;
-    AdjustWindowRectExForDpi(&rc, style, TRUE, ex, dpi);
+    AdjustWindowRectExForDpi(&rc, style, TRUE, ex, GetDpiForSystem());  // 枠とメニューは OS が実の拡大率で描く
     int width = rc.right - rc.left, height = rc.bottom - rc.top;
     RECT work{};
-    if (SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0)) {
+    if (!testDpi() && SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0)) {
       width = std::min<int>(width, work.right - work.left);
       height = std::min<int>(height, work.bottom - work.top);
     }
@@ -522,7 +524,7 @@ struct Shell::Impl {
     if (kind == input::MouseEvent::Kind::Wheel) ScreenToClient(f.hwnd, &pt);
     RECT rc{};
     GetClientRect(f.hwnd, &rc);
-    const float scale = 96.0f / static_cast<float>(GetDpiForWindow(f.hwnd));
+    const float scale = 96.0f / static_cast<float>(windowDpi(f.hwnd));
     float x = pt.x * scale, y = pt.y * scale;
     const float width = rc.right * scale, height = rc.bottom * scale;
     if (kind == input::MouseEvent::Kind::Drag || kind == input::MouseEvent::Kind::Up) {  // 窓の外へ引いても押した窓の端に寄せる
@@ -670,7 +672,7 @@ struct Shell::Impl {
     if (!v) return false;
     RECT rc{};
     GetClientRect(f.hwnd, &rc);
-    const float scale = 96.0f / static_cast<float>(GetDpiForWindow(f.hwnd));
+    const float scale = 96.0f / static_cast<float>(windowDpi(f.hwnd));
     const Hit hit = renderer.hitTest(*v, GET_X_LPARAM(lp) * scale, GET_Y_LPARAM(lp) * scale, rc.right * scale, rc.bottom * scale);
     if (!hit.inWindow || hit.lineIndex < 0) return false;
     for (const auto& w : v->windows) {
@@ -1005,6 +1007,11 @@ struct Shell::Impl {
       SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(f));
       return DefWindowProcW(hwnd, msg, wp, lp);
     }
+    if (msg == WM_GETMINMAXINFO && testDpi()) {  // 試験の拡大率では画面より大きい窓も作れるようにする（窓は画面の外）
+      DefWindowProcW(hwnd, msg, wp, lp);
+      reinterpret_cast<MINMAXINFO*>(lp)->ptMaxTrackSize = {8000, 8000};
+      return 0;
+    }
     auto* f = reinterpret_cast<FrameWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     if (!f) return DefWindowProcW(hwnd, msg, wp, lp);
     return f->owner->frameProc(*f, hwnd, msg, wp, lp);
@@ -1067,6 +1074,10 @@ Status Shell::start() {
   p.osDumpPath = envValue(L"NEM_OS_DUMP");
   p.offscreen = envValue(L"NEM_SHELL_OFFSCREEN") == L"1" || envValue(L"NEM_NO_ACTIVATE") == L"1" || !p.capturePath.empty();
   p.rememberPlacement = !p.offscreen || envValue(L"NEM_TEST_WINDOW_STATE") == L"1";
+  if (p.offscreen) {  // 試験の形だけ: NEM_TEST_SCALE=<百分率> の拡大率で描く（OS の設定は変えない）
+    const int percent = _wtoi(envValue(L"NEM_TEST_SCALE").c_str());
+    if (percent >= 100 && percent <= 400) setTestDpi(static_cast<UINT>(MulDiv(96, percent, 100)));
+  }
   p.dark = systemUsesDarkTheme();
   // 描画の装置は裏のスレッドで並べて作る（architecture-win.md「起動の最初の描画」）
   p.deviceThread = std::thread([&p] {
@@ -1106,7 +1117,7 @@ Status Shell::start() {
   cb.caretRect = [&p]() -> RECT {
     Impl::FrameWindow* f = p.focused ? p.focused : (p.frames.empty() ? nullptr : p.frames.front().get());
     if (!f) return RECT{};
-    const float s = static_cast<float>(GetDpiForWindow(f->hwnd)) / 96.0f;
+    const float s = static_cast<float>(windowDpi(f->hwnd)) / 96.0f;
     POINT a{static_cast<LONG>(f->caret.left * s), static_cast<LONG>(f->caret.top * s)};
     POINT b{static_cast<LONG>(f->caret.right * s), static_cast<LONG>(f->caret.bottom * s)};
     ClientToScreen(f->hwnd, &a);
