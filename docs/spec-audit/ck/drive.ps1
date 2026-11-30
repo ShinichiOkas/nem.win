@@ -326,6 +326,79 @@ dump killed
         "*" = @("##### pty-write 61`n##### pty-write 20`n##### pty-write 01`n##### pty-write 1B`n##### pty-write 78`n##### pty-write 1B 5B 41`n##### pty-write 07`n##### pty-write 1B 4F 50`n##### pty-write 08`n##### pty-write 09`n##### pty-write 0D`n##### pty-write 1B 62`n##### pty-write 1B 3C`n##### pty-write 3C`n##### pty-write E6 97 A5`n##### pty-write E6 9C AC`n##### pty-write 03`n##### pty-write 61 62 0D 63 64`n##### pty-write 61 62 0D 63 64")
     })
 
+    # concepts §10 ビープ: 対話の誤りと C-g は鳴る。ESC ESC ESC・普通の打鍵は鳴らない
+    Run-Case "beep" @"
+sleep 1800
+type a
+dump b0
+key C-f
+dump b1
+key C-g
+dump b2
+key C-x
+key z
+dump b3
+key M-:
+type try{nem.call("forward-char",{count:9})}catch(e){}
+key RET
+sleep 300
+dump b4
+key C-x
+key 2
+key ESC
+key ESC
+key ESC
+dump b5
+"@ ([ordered]@{
+        "b0" = @("beeps: 0"); "b1" = @("beeps: 1", "echo: End of buffer"); "b2" = @("beeps: 2", "echo: Quit")
+        "b3" = @("beeps: 3", "C-x z is undefined"); "b4" = @("beeps: 3"); "b5" = @("beeps: 3")
+    })
+
+    # concepts §7.3 ミニバッファの間にマウスで選んだ窓が、閉じたときに戻る窓になる
+    Run-Case "mouse-return" @"
+sleep 1800
+key C-x
+key 2
+key C-x
+key o
+key C-x
+key b
+type two
+key RET
+key C-x
+key o
+key M-x
+mouse down 0 0 1
+mouse up 0 0 1
+sleep 100
+dump away
+key C-x
+key o
+key C-g
+key M-:
+type nem.call("buffer-name")
+key RET
+sleep 200
+dump back
+"@ ([ordered]@{ "away" = @("mb: M-x ") ; "back" = @("echo: two") })
+
+    # concepts §7.2 ポイントが窓から出たら、その行が中央に来るように先頭を動かす
+    $lines = (1..100 | ForEach-Object { "L$_" }) -join "\n"
+    Run-Case "recenter" @"
+sleep 1800
+key M-:
+type nem.insert("$lines"),nem.call("goto-char",{position:0}),"ok"
+key RET
+sleep 500
+key M-g
+key g
+type 60
+key RET
+dump mid
+key C-l
+dump again
+"@ ([ordered]@{ "mid" = @("| L49`n| L50", "| L59`n| L60    <cursor 0>`n| L61", "!| L48`n", "!| L71`n"); "again" = @("| L49`n| L50", "!| L48`n") })
+
     # concepts §2.8 起動のディレクトリがシステムの場所・ドライブのルートならホーム
     foreach ($d in @($env:SystemRoot, "$env:SystemDrive\")) {
         Run-Case ("startdir-" + ($d -replace '[:\\]', '_')) @"

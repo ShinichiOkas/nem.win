@@ -7,6 +7,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -123,11 +124,13 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
 
   js::SystemClock clock;
   Capture sink;
+  std::atomic<int> beeps{0};  // ビープの回数（音は鳴らさない。"dump" に出す）
   core::Core core(sink, host, clock);
   core.configure(config);
   core.editor().platform.webView2Version = js::webView2RuntimeVersion;  // 状態の画面（役 N）
   // "preview-windows" の行がある台本は、プレビューの表示側があることにする（窓は出さず、写しの previews を dump に出す）
   if (text.rfind(L"preview-windows", 0) == 0 || text.find(L"\npreview-windows") != std::wstring::npos) core.editor().platform.previewWindows = true;
+  core.editor().platform.beep = [&beeps] { ++beeps; };
   core.start();
   input::Seq seq = 0;
   std::wstring result;
@@ -217,15 +220,16 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
       }
     } else if (line.rfind(L"mouse ", 0) == 0) {  // "mouse down|drag|double|up <見える行> <書記素>"（選んでいる窓へ）
       wchar_t kind[16] = {};
-      int row = 0, column = 0;
-      if (snap && swscanf_s(line.c_str() + 6, L"%15s %d %d", kind, static_cast<unsigned>(_countof(kind)), &row, &column) == 3) {
+      int row = 0, column = 0, windowIndex = -1;
+      if (snap && swscanf_s(line.c_str() + 6, L"%15s %d %d %d", kind, static_cast<unsigned>(_countof(kind)), &row, &column, &windowIndex) >= 3) {
         input::MouseEvent e;
         e.seq = ++seq;
         e.frame = current;
         for (const auto& f : snap->frames)
           if (f.id == current)
-            for (const auto& w : f.windows)
-              if (w.selected || w.modeLineSelected) e.window = w.id;
+            for (std::size_t i = 0; i < f.windows.size(); ++i)
+              if (windowIndex >= 0 ? static_cast<int>(i) == windowIndex : (f.windows[i].selected || f.windows[i].modeLineSelected))
+                e.window = f.windows[i].id;
         const std::wstring k = kind;
         e.kind = k == L"drag" ? input::MouseEvent::Kind::Drag
                  : k == L"double" ? input::MouseEvent::Kind::DoubleClick
@@ -252,6 +256,7 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
       auto s = sink.waitFor(seq);
       result += L"##### " + line + L"\n";
       if (s) result += render(*s, line.rfind(L"dump cells", 0) == 0);
+      result += L"beeps: " + std::to_wstring(beeps.load()) + L"\n";
     }
   }
   auto s = sink.waitFor(seq);

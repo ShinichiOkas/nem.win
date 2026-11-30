@@ -74,6 +74,21 @@ dump cleared
     $after = Test-Path -LiteralPath (Join-Path $nemHome "history.json")
     $left = if ($after) { [System.IO.File]::ReadAllText((Join-Path $nemHome "history.json"), $utf8) } else { "(なし)" }
     Write-Host "history.json after clear: $left"
+    # savehist-mode が nil の間は書かない
+    $null = Run-Nem "nohist" @"
+sleep 2500
+key M-:
+type nem.call("set-option",{name:"savehist-mode",value:false})
+key RET
+sleep 300
+key M-x
+type buffer-name
+key RET
+sleep 300
+"@
+    $now = if (Test-Path -LiteralPath (Join-Path $nemHome "history.json")) { [System.IO.File]::ReadAllText((Join-Path $nemHome "history.json"), $utf8) } else { "" }
+    Expect "savehist-mode が nil なら書かない" ("[" + $(if ($now.Contains("buffer-name")) { "書いた" } else { "書かない" }) + "]") "[書かない]"
+    Remove-Item -LiteralPath (Join-Path $nemHome "custom.json") -Force -ErrorAction SilentlyContinue
     # 組み込みと同じ名前のマクロは登録しない（読めなかったものとして知らせる）
     [System.IO.File]::WriteAllText((Join-Path $nemHome "macros.json"), '{"forward-char": [{"name":"self-insert-command","args":{"text":"X"}}], "ok-one": [{"name":"self-insert-command"},{"args":{}}]}', $utf8)
     $third = Run-Nem "third" @"

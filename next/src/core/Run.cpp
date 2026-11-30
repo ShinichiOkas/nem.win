@@ -332,6 +332,7 @@ void Editor::read(MinibufferRequest r) {
   Buffer* m = buffer(BufferId{impl_->minibufferId});
   m->directory = working().directory;
   impl_->mb = std::move(r);
+  if (impl_->mb->history.empty() && !impl_->mb->secret) impl_->mb->history = L"minibuffer";  // 指定の無い問いの履歴（concepts §9.3）
   impl_->mbAway = false;
   impl_->mbOrigin = selectedWindow().id;
   impl_->mbNotice.clear();
