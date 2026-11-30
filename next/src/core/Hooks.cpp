@@ -19,9 +19,8 @@ std::vector<std::wstring> HookRegistry::declaredNames() const {
 
 void HookRegistry::add(const std::wstring& hook, const std::wstring& id, Fn fn) {
     auto& list = hooks_[hook];
-    for (auto& [existing, f] : list) {
-        if (existing == id) { f = std::move(fn); return; } // 同じ id は置き換え（位置はそのまま）
-    }
+    // 同じ id は消してから末尾に足す（足した順に走る。Modes.swift addHook）
+    std::erase_if(list, [&](const auto& e) { return e.first == id; });
     list.emplace_back(id, std::move(fn));
 }
 
@@ -58,18 +57,10 @@ std::vector<std::wstring> HookRegistry::run(const std::wstring& hook, const std:
     std::vector<std::wstring> out;
     auto it = hooks_.find(hook);
     if (it == hooks_.end()) return out;
-    // 走らせている間に add/remove されても壊れないよう、id の並びを写してから順に引く。
-    std::vector<std::wstring> order;
-    for (const auto& [id, _] : it->second) order.push_back(id);
-    for (const auto& id : order) {
-        Fn fn;
-        {
-            auto cur = hooks_.find(hook);
-            if (cur == hooks_.end()) break;
-            bool found = false;
-            for (const auto& [eid, f] : cur->second) if (eid == id) { fn = f; found = true; break; }
-            if (!found || !fn) continue; // 走らせる前に外された
-        }
+    // 走り始めた時の並びを写して順に呼ぶ（走っている間の add・remove は次の回から。Modes.swift runHooks の配列の写し）
+    const auto snapshot = it->second;
+    for (const auto& [id, fn] : snapshot) {
+        if (!fn) continue;
         std::wstring error;
         bool failed = false;
         try {

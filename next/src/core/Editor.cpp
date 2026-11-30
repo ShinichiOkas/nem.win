@@ -279,7 +279,8 @@ Buffer* Editor::otherBuffer() {
 void Editor::setReadOnly(Buffer& b, bool ro) { modes_.setReadOnlyExternally(b.id, ro); }
 
 void Editor::setMajorMode(Buffer& b, const std::wstring& mode) {
-  withBuffer(b, [&] { modes_.setMajorMode(b.id, mode); });
+  // フックの中の「いまのバッファ」は変えない（nem.mac の setMajorMode と同じ。選んでいる窓のバッファのまま）
+  modes_.setMajorMode(b.id, mode);
   rehighlight(b.id);
 }
 
@@ -636,14 +637,14 @@ Buffer& Editor::findFile(const std::wstring& path, bool select) {
   b.file.coding = r.coding;
   b.file.lastWrite = r.lastWrite;
   if (select) switchToBuffer(b);
-  withBuffer(b, [&] {
-    try {
-      modes_.applyModeForFile(b.id, abs);
-    } catch (const NemError& e) {
-      message(e.message);
-    }
-    hooks_.run(L"find-file-hook", b.name);
-  });
+  // 窓に出してからモードと find-file-hook（フックの中の「いまのバッファ」は開いたバッファ）。窓に出さない経路
+  // （create-file など）では、いまのバッファは変わらない（options-modes §2.5）
+  try {
+    modes_.applyModeForFile(b.id, abs);
+  } catch (const NemError& e) {
+    message(e.message);
+  }
+  hooks_.run(L"find-file-hook", b.name);
   if (!r.existed) message(L"(New file)");  // モードと find-file-hook の後（Editor.swift findFile）
   rehighlight(b.id);
   notifyFileOpened(abs);
@@ -655,7 +656,7 @@ void Editor::saveBuffer(Buffer& b) {
   saveToFile(b.file, b.allText());
   b.setModified(false);
   message(L"Wrote " + *b.file.path);
-  withBuffer(b, [&] { hooks_.run(L"after-save-hook", b.name); });
+  hooks_.run(L"after-save-hook", b.name);
 }
 
 // ================================================================ エコー

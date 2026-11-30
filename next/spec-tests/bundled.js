@@ -170,6 +170,7 @@
   });
   nem.addHook("conf-mode-hook", "my-conf", function () { nem.setOption("tab-width", 2, true); });
   call("create-file", {path: dir + "/a.conf", text: "[s]\n"});
+  call("kill-buffer", {name: "a.conf"});
   nem.findFile(dir + "/a.conf");
   eq("conf-mode", [call("mode-info"), nem.getOption("tab-width")], [{major: "conf-mode", lighter: "Conf", minor: []}, 2]);
   eq("conf highlight", nem.highlight("[sec]\nk = \"v\" # c", "conf"),

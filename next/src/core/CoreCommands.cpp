@@ -70,11 +70,14 @@ void registerCoreCommands(Editor& ed) {
     return Value::string(r);
   });
   ed.implement(L"create-file", [e](const CallContext& c) {
-    Buffer& b = e->findFile(c.string(L"path"));
+    // 窓に出さずに開いて書き、保存の後で出す（PartialEdit.swift create-file。フックの中の「いまのバッファ」は前のまま）
+    Buffer& b = e->findFile(c.string(L"path"), false);
+    if (b.readOnly()) throw NemError(L"Buffer is read-only: " + b.name);
     const std::wstring text = c.string(L"text");
     b.text.undoBoundary();
     b.replace(0, b.size(), text);
     e->saveBuffer(b);
+    if (b.id != e->current().id) e->switchToBuffer(b);
     return Value::string(L"ok: " + std::to_wstring(b.text.lineCount()) + L" 行を " + (b.file.path ? *b.file.path : c.string(L"path")) + L" に保存");
   });
   ed.implement(L"buffer-info", [e](const CallContext&) {
