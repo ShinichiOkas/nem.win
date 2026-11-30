@@ -387,6 +387,7 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
     r.prompt = prompt + L" (default " + ai::providerName(cur) + L"): ";
     r.history = L"llm-provider";
     r.complete = Editor::listCompleter(ai::providerNames());
+    r.requireMatch = true;  // 一致必須（§4.2。空は今のもの）
     r.done = [e = &ed_, cur, done](const std::wstring& input) {
       const std::wstring t = trimW(input);
       if (t.empty()) {
