@@ -109,7 +109,7 @@ keys C-g
 # ファイルの補完: 大文字小文字を区別しない・ディレクトリは区切り・. は打ったときだけ
 js nem.call('completing-read-candidates',{kind:'file',input:'al'}).join(',') => alpha.txt,alps.txt
 js nem.call('completing-read-candidates',{kind:'file',input:'z'}).join(',').toLowerCase() => zed.md
-js nem.call('completing-read-candidates',{kind:'file',input:''}).join(',').split('\\').join('/') => Zed.md,alpha.txt,alps.txt,sub/
+js nem.call('completing-read-candidates',{kind:'file',input:''}).join(',').split('\\').join('/') => alpha.txt,alps.txt,sub/,Zed.md
 js nem.call('completing-read-candidates',{kind:'file',input:'.'}).join(',').split('\\').join('/') => .hidden
 js nem.call('completing-read-candidates',{kind:'command',input:'kill-'}).join(',') => kill-buffer,kill-compilation,kill-line,kill-region,kill-ring-save,kill-word
 js nem.call('completing-read-candidates',{kind:'buffer',input:'c-m'}).join(',') => c-m-test
@@ -217,3 +217,5 @@ msg C-u C-x-
 keys C-g
 keys C-x z
 msg C-x z is undefined
+
+# ファイルの候補は大文字・小文字を区別しない順（Mac の CompletionTable.matches）

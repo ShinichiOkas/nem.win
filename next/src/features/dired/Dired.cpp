@@ -503,7 +503,6 @@ void registerDired(Editor& ed) {
     const std::wstring what = names.size() == 1 ? names[0] : std::to_wstring(names.size()) + L" files";
     MinibufferRequest r;
     r.prompt = verb + what + L"? (yes or no) ";
-    r.asciiOnly = true;
     auto cont = proceed;
     r.done = [args, cont](const std::wstring& input) mutable {
       if (!input.empty() && (input[0] == L'y' || input[0] == L'Y')) {

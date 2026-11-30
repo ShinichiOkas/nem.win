@@ -446,7 +446,6 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
       MinibufferRequest r;
       r.prompt = L"API key for " + pn + L"（空で削除）: ";
       r.secret = true;
-      r.asciiOnly = true;
       r.done = [self, pn](const std::wstring& input) {
         auto b = self.lock();
         if (!b) return;

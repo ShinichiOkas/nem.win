@@ -280,7 +280,7 @@ void registerCoreCommands(Editor& ed) {
     Completer complete = kind == L"command" ? e->commandCompleter() : kind == L"buffer" ? e->bufferCompleter() : kind == L"file" ? e->fileCompleter() : Completer();
     if (!complete) throw NemError(L"kind は command・buffer・file のどれか: " + kind);
     std::vector<std::wstring> list = complete(input);
-    std::sort(list.begin(), list.end());
+    if (kind != L"file") std::sort(list.begin(), list.end());  // ファイル名は大文字・小文字を区別せずに並んでいる（concepts §9.2）
     Value r = Value::array();
     for (const auto& s : list) r.list.push_back(Value::string(s));
     return r;

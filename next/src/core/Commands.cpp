@@ -331,13 +331,11 @@ void registerBasicCommands(Editor& ed) {
                    from = b.text.lineStart(std::max<LineNo>(0, l + n));
                  }
                  killRange(*e, from, to, false);  // kill-line はいつも後ろへつなぐ（concepts §5.1）
-                 e->setThisCommand(L"kill-line");
                }));
   ed.implement(L"kill-region", v([e](const CallContext&) {
                  auto r = requireRegion(e->working());
                  killRange(*e, r.first, r.second, false);
                  e->working().markActive = false;
-                 e->setThisCommand(L"kill-region");
                }));
   ed.implement(L"kill-ring-save", v([e](const CallContext&) {
                  Buffer& b = e->working();
@@ -356,7 +354,6 @@ void registerBasicCommands(Editor& ed) {
                  Pos q = b.point();
                  for (long long i = 0; i < std::llabs(n); ++i) q = n > 0 ? wordForward(b, q) : wordBackward(b, q);
                  killRange(*e, b.point(), q, n < 0);
-                 e->setThisCommand(L"kill-word");
                }));
   ed.implement(L"backward-kill-word", v([e](const CallContext& c) {
                  Buffer& b = e->working();
@@ -365,7 +362,6 @@ void registerBasicCommands(Editor& ed) {
                  Pos q = b.point();
                  for (long long i = 0; i < std::llabs(n); ++i) q = n > 0 ? wordBackward(b, q) : wordForward(b, q);
                  killRange(*e, q, b.point(), n > 0);
-                 e->setThisCommand(L"backward-kill-word");
                }));
   auto yanked = std::make_shared<std::pair<Pos, Pos>>(0, 0);
   ed.implement(L"yank", v([e, yanked](const CallContext&) {
@@ -388,7 +384,6 @@ void registerBasicCommands(Editor& ed) {
                  b.setPoint(yanked->first);
                  b.insertAtPoint(*s);
                  yanked->second = b.point();
-                 e->setThisCommand(L"yank-pop");
                }));
 
   // ---------------------------------------------------------------- 取り消し

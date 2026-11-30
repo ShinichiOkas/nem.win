@@ -735,7 +735,6 @@ void Editor::yOrN(const std::wstring& prompt, std::function<void(bool)> done) {
 void Editor::yesOrNo(const std::wstring& prompt, std::function<void(bool)> done) {
   MinibufferRequest r;
   r.prompt = prompt + L"(yes or no) ";
-  r.asciiOnly = true;
   r.done = [this, prompt, done](const std::wstring& in) {
     if (in == L"yes") done(true);
     else if (in == L"no") done(false);

@@ -1,5 +1,6 @@
 // NemCore: キー名の文法（keys.md §1〜§2）の実装。
 #include "nem/core/KeyName.h"
+#include "nem/Text.h"
 
 #include <array>
 #include <string_view>
@@ -21,14 +22,10 @@ bool startsWith(const std::wstring& s, size_t pos, std::wstring_view prefix) {
     return s.size() - pos >= prefix.size() && s.compare(pos, prefix.size(), prefix) == 0;
 }
 
-// 書記素 1 つか（簡易: UTF-16 の 1 単位、またはサロゲートペア 1 組）。
+// 書記素 1 つか（keys §1.2・commands §5.3。国旗や結合文字つきの字も 1 つ）。
 bool isSingleGrapheme(const std::wstring& s) {
     if (s.size() == 1) return true;
-    if (s.size() == 2) {
-        wchar_t hi = s[0], lo = s[1];
-        return hi >= 0xD800 && hi <= 0xDBFF && lo >= 0xDC00 && lo <= 0xDFFF;
-    }
-    return false;
+    return !s.empty() && s.size() <= 32 && nem::text::graphemeCount(s) == 1;
 }
 
 } // namespace

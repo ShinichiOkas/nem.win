@@ -95,7 +95,8 @@ view::SnapshotPtr Editor::buildSnapshot() {
   s->input.processedSeq = processedSeq;
   s->input.keySequencePending = impl_->dispatcher.pending();
   s->input.prefixArgPending = impl_->prefixActive;
-  s->input.wantsASCIIInput = (!impl_->readers.empty() && impl_->readers.back()->wantsASCII) || (minibufferSelected() && impl_->mb->asciiOnly);
+  // 英字だけの表（コマンド名・設定項目の名前）のミニバッファの間だけ（keys §7.2。1 打の問いでは入力の切り替えをしない。nem.mac と同じ）
+  s->input.wantsASCIIInput = minibufferSelected() && impl_->mb->asciiOnly;
 
   {
     const Buffer& cur = this->current();

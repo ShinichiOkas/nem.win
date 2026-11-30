@@ -1,0 +1,4 @@
+# keys §1.2・commands §5.3: 割り当ての無いキー名が書記素 1 つなら挿入する
+keys 🇯🇵 é 𠮷
+fail point {"x":1} => point: 知らない引数 x
+js String(nem.call("buffer-info").size) => 3
