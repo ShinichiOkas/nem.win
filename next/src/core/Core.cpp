@@ -51,6 +51,16 @@ struct Core::Impl {
     sink.publish(editor.buildSnapshot());
   }
 
+  // 本体の中で待つ間の描き直し。いま処理中の入力は「処理済み」に数えない（終わった後にもう一度出す）
+  void publishWhileBusy() {
+    if (!editor.dirty) return;
+    const auto seq = editor.processedSeq;
+    if (seq > 0) editor.processedSeq = seq - 1;
+    publish();
+    editor.processedSeq = seq;
+    editor.dirty = true;
+  }
+
   void handle(input::Event& ev) {
     std::visit(
         [&](auto& x) {
@@ -157,6 +167,7 @@ struct Core::Impl {
 
   void run() {
     SetThreadDescription(GetCurrentThread(), L"nem-core");
+    editor.redisplay = [this] { publishWhileBusy(); };
     publish();
     startupTrace("core.run");
     if (editor.config.loadStartup) guard([&] { startJs(); });

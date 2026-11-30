@@ -431,6 +431,7 @@ class Editor {
   void runDueTimers(std::chrono::steady_clock::time_point now);
   std::optional<std::chrono::steady_clock::time_point> nextTimer() const;
   bool dirty = true;                           // 次に写しを出す
+  std::function<void()> redisplay;             // 本体の中で長く待つ間にいまの画面を出す（sleep-for・features §21。Core が入れる）
 
  private:
   struct Impl;
