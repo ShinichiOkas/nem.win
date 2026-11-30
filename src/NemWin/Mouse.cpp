@@ -71,6 +71,9 @@ void MouseInput::wheel(nem::Editor& editor, const Renderer& renderer, HWND hwnd,
     // WM_MOUSEWHEEL の座標は画面のもの
     POINT point{ GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
     if (!ScreenToClient(hwnd, &point)) return;
+    // 焦点の窓には、ポインタが外にあってもホイールが届くことがある。指していない窓は送らない
+    RECT client{};
+    if (!GetClientRect(hwnd, &client) || !PtInRect(&client, point)) return;
     const Pointed p = pointAt(editor, renderer, hwnd, point.x, point.y);
     if (!p.window) return; // ミニバッファの行・区切り・窓の外
     UINT linesPerNotch = 3;
