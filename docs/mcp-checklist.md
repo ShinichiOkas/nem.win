@@ -5,6 +5,7 @@
 
 ## 結果（2026-12-01）
 
+- **04:2x（役「大きい機能の未確認」・枝のビルド）: 画面の外の窓と nem-mcp で、AF_UNIX と名前付きパイプの両方を確かめた（各 17 項目・失敗 0）。** 下の 01:35 の結果にある「説明文の 5 件」と、引数の説明 2 件（set-option の value・local）は直した。81 件の台本はリポジトリに無いので流し直していない。
 - **起動版（`out\next\` の 01:31:43 の写し・01:35 に確かめた）: 81 件中 80 件が通った。** 読むだけのコマンドは 26/26。
 - 落ちた 1 件: 5 コマンドの説明文が mac の登録簿と違う（get-option・list-options・mode-info・save-options・where-is）。引数・型・既定・必須は一致。役 A が K-MCP-1 に解消の印を付けたが、その後の組ではこの台本を流していない（メモリの空き待ちで時間切れ）。
 - 直した物: `sleep-for` に本体が無く、読むだけの一覧が 25/26 だった（01:26 の版）。
@@ -16,7 +17,7 @@
 | 番号 | 必須の内容 | 節 | 状態 | 台本 |
 |---|---|---|---|---|
 | M-01 | nem が MCP のサーバー側（ツールを出す。クライアントは外） | §1 | OK | init-capabilities |
-| M-02 | ツールは nem のコマンドそのもの。宣言はコマンドの宣言（schema）から機械的に作る。専用の別の API を作らない | §1 | 一部 NG（宣言は登録簿の schema から機械的に作る。01:31:43 の版で説明文の 5 件が違った。役 A の直しの後は再確認していない） | schema-matches-registry |
+| M-02 | ツールは nem のコマンドそのもの。宣言はコマンドの宣言（schema）から機械的に作る。専用の別の API を作らない | §1 | OK（04:2x のビルドで、224 コマンドの説明と引数 153 個の型・説明・既定・必須が Mac の登録簿と一致） | schema-matches-registry |
 | M-03 | 既定の場所は `%USERPROFILE%\.nem\nem.sock`（`NEM_HOME` があればその下）。本体と nem-mcp が同じ規則 | §2.1・§6.3 | OK | default-path-opens・nem-mcp-finds-default-path |
 | M-04 | `NEM_SOCKET` で上書き（本体・nem-mcp の両方） | §2.1・§6.3 | OK | open-with-NEM_SOCKET |
 | M-05 | 本人以外はつなげない（0600・0700 の意味。Windows は ACL） | §2.1・§6.2 | OK（ACL は本人と SYSTEM だけ。口のファイルと、nem が作ったディレクトリ） | socket-acl・dir-acl（目で見る） |
@@ -36,7 +37,7 @@
 | M-14 | `id` は任意の JSON 値をそのまま。無ければ null | §2.3 | OK | id-any-json-echo・id-missing-null |
 | M-15 | `method: "tools"` は `command` より優先。`write` は `remote-allow-write` の今の値 | §2.3 | OK | method-tools-precedes-command・tools-write-false／true |
 | M-16 | ツールの一覧は今呼べるコマンドを名前の昇順 | §2.3 | OK | tools-sorted |
-| M-17 | 宣言の形（name・description〈戻り値〉・input_schema の properties／required。any は type なし・null の既定は出さない） | §2.3 | 一部 NG（形と 220 コマンドの引数・型・既定・必須は登録簿と一致。01:31:43 の版で説明文の 5 件が違った。役 A の直しの後は再確認していない） | schema-matches-registry |
+| M-17 | 宣言の形（name・description〈戻り値〉・input_schema の properties／required。any は type なし・null の既定は出さない） | §2.3 | OK（同上。戻り値の行と set-option の引数の説明を登録簿の文にそろえた） | schema-matches-registry |
 | M-18 | `args` の省略・null は `{}`。応答は `{id, ok, result}`／`{id, ok:false, error}` | §2.3 | OK | args-null-ok |
 | M-19 | 非対話で呼び、引数の検査は登録簿と同じ（知らない引数・型違い・必須の欠け） | §2.3 | OK | args-unknown-rejected・args-type-mismatch・args-required-missing |
 | M-20 | 数は整数だけ（1.0 は 1）。違えば「<name>: args が読めません（オブジェクトで、数は整数だけ）」 | §2.3 | OK | args-non-integer・args-not-object・args-1.0-is-integer |
@@ -78,7 +79,7 @@
 
 | 番号 | 内容 | 節 | 状態 | 台本 |
 |---|---|---|---|---|
-| M-44 | `NEM_SOCKET` が `\\.\pipe\` で始まれば名前付きパイプ | §6.3 | 未対応（口は AF_UNIX だけ。名前付きパイプは §6.2 で任意の代わりの口） | — |
+| M-44 | `NEM_SOCKET` が `\\.\pipe\` で始まれば名前付きパイプ | §6.3 | OK（本人と SYSTEM だけの ACL・同じ名前が先にあれば開かない・つなぐ側は持ち主を確かめる。画面の外の窓と nem-mcp で確かめた。別のユーザーが先に作る場合は未確認） | — |
 | M-45 | Claude Code への登録（下の手順） | §4・§6.4 | 未確認（利用者の設定は書き換えないので実行していない） | — |
 
 ## Claude Code への登録（利用者が自分で実行する）

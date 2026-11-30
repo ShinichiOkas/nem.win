@@ -89,6 +89,8 @@ public:
 private:
     struct Client;
     void acceptLoop();
+    void acceptPipeLoop();                  // NEM_SOCKET が \\.\pipe\ のとき
+    void serve(std::shared_ptr<Client> c);  // つないだ相手のスレッドを起こす
     void clientLoop(std::shared_ptr<Client> c);
     void process(std::shared_ptr<Client> c, const std::string& line);
     Value toolsList() const;
