@@ -292,7 +292,7 @@ private:
 };
 
 // ============ UI の状態 ============
-bool g_selftest = false, g_noHold = false, g_loopOnly = false;
+bool g_selftest = false, g_noHold = false, g_loopOnly = false, g_smoke = false;
 ComPtr<ITfThreadMgr> g_tm;
 ComPtr<ITfDocumentMgr> g_dm;
 ComPtr<ITfContext> g_ctx;
@@ -313,6 +313,8 @@ int g_heldReplayedSinceCommit = 0;   // 保留から IME へ渡した打鍵の�
 bool g_replaying = false;            // 保留を流している最中（その打鍵は held）
 int g_processKeyCount = 0;           // IME が先に処理した（VK_PROCESSKEY）打鍵の数
 int g_holdTotal = 0;
+int g_cxPosted = 0;                  // UI が中核へ渡した C-x の数（1 本目は手順 ②、2 本目は ④）
+bool g_resetPending = false;         // F5: 中核の待ちが 0 になったらやり直す
 
 // ============ 判定 ============
 enum class Verdict { Running, Pass, Fail, Undecided };
@@ -338,8 +340,9 @@ bool hasAsciiLetter(const std::wstring& s) { for (wchar_t c : s) if (c < 0x80 &&
 
 void setVerdict(Verdict v, const std::wstring& line) {
     if (g_verdict != Verdict::Running) return;
-    g_verdict = v; g_verdictLine = line;
-    logf(L"VERDICT %s %s", v == Verdict::Pass ? L"PASS" : v == Verdict::Fail ? L"FAIL" : L"UNDECIDED", line.c_str());
+    g_verdict = v;
+    g_verdictLine = line + L"［IME が先に処理した打鍵 " + std::to_wstring(g_processKeyCount) + L"・保留 " + std::to_wstring(g_holdTotal) + L" 打］";
+    logf(L"VERDICT %s %s", v == Verdict::Pass ? L"PASS" : v == Verdict::Fail ? L"FAIL" : L"UNDECIDED", g_verdictLine.c_str());
     if (g_selftest) PostQuitMessage(v == Verdict::Pass ? 0 : (v == Verdict::Fail ? 1 : 2));
 }
 
@@ -357,7 +360,6 @@ void matchCoreEvent(const CoreDone& d) {
     auto fail = [&](const std::wstring& why) {
         std::wstring s = L"手順 " + circled + L": 期待 " + x.desc + L"、実際 " + describe(e);
         if (!why.empty()) s += L"（" + why + L"）";
-        if (g_processKeyCount > 0) s += L"［IME が先に処理した打鍵 " + std::to_wstring(g_processKeyCount) + L"］";
         setVerdict(Verdict::Fail, s);
     };
     bool ok = false;
@@ -480,6 +482,7 @@ void dispatchKey(const RawKey& k, bool held) {
     if (!composing && k.ctrl && a) {
         std::wstring n = L"C-"; n += static_cast<wchar_t>(towlower(a));
         logf(L"ROUTE vk=%02X scan=%02X -> Ctrl のキー %s held=%d", k.vk, scan, n.c_str(), held);
+        if (n == L"C-x") g_cxPosted++;
         postCore({CoreEvent::Key, n, L"", L"Ctrl", held, 0});
         return;
     }
@@ -495,6 +498,17 @@ void dispatchKey(const RawKey& k, bool held) {
     } else {
         logf(L"ROUTE vk=%02X scan=%02X -> 捨てた（文字にならない）", k.vk, scan);
     }
+}
+
+void applyResetIfIdle() {
+    if (!g_resetPending || corePending()) return;
+    std::lock_guard lk(g_coreMu);
+    g_core = CoreSnapshot{}; g_snap = CoreSnapshot{};
+    g_expIdx = 0; g_verdict = Verdict::Running; g_verdictLine.clear();
+    for (bool& b : g_stepHeld) b = false;
+    g_heldReplayedSinceCommit = 0; g_processKeyCount = 0; g_holdTotal = 0; g_cxPosted = 0;
+    g_resetPending = false;
+    logf(L"やり直した");
 }
 
 void drainHold() {
@@ -513,14 +527,11 @@ void onRawKey(const RawKey& k) {
         logf(L"Esc で終わる"); if (g_hwnd) DestroyWindow(g_hwnd); return;
     }
     if (k.down && k.vk == VK_F5) {
-        if (!corePending() && g_hold.empty()) {
-            std::lock_guard lk(g_coreMu);
-            g_core = CoreSnapshot{}; g_snap = CoreSnapshot{};
-            g_expIdx = 0; g_verdict = Verdict::Running; g_verdictLine.clear();
-            for (bool& b : g_stepHeld) b = false;
-            g_heldReplayedSinceCommit = 0; g_processKeyCount = 0; g_holdTotal = 0;
-            logf(L"F5 でやり直し");
-        }
+        // 保留はすぐ捨て、中核の待ちが 0 になったところでやり直す（それまで判定は中核の結果を見ない）
+        g_hold.clear();
+        g_resetPending = true;
+        logf(L"F5 でやり直し（中核の待ち %d）", g_posted - g_acked);
+        applyResetIfIdle();
         redraw(); return;
     }
     if (k.vk == VK_F5) return;
@@ -545,11 +556,9 @@ void onCompositionChanged(const std::wstring& c) {
     if (started && g_verdict == Verdict::Running) {
         wchar_t f = c[0];
         if (f == L'b' || f == L'ｂ' || f == L'B' || f == L'Ｂ')
-            setVerdict(Verdict::Fail, L"C-x の後の b が IME の未確定に入った（「" + c + L"」）" +
-                                          (g_processKeyCount ? L"［IME が先に処理した打鍵 " + std::to_wstring(g_processKeyCount) + L"］" : L""));
+            setVerdict(Verdict::Fail, std::wstring(L"手順 ") + (g_cxPosted >= 2 ? L"④" : L"②") + L": C-x の後の b が IME の未確定に入った（「" + c + L"」）");
         else if (f == L'4' || f == L'４')
-            setVerdict(Verdict::Fail, L"C-u の後の 4 が IME の未確定に入った（「" + c + L"」）" +
-                                          (g_processKeyCount ? L"［IME が先に処理した打鍵 " + std::to_wstring(g_processKeyCount) + L"］" : L""));
+            setVerdict(Verdict::Fail, L"手順 ③: C-u の後の 4 が IME の未確定に入った（「" + c + L"」）");
     }
     redraw();
 }
@@ -665,7 +674,7 @@ void paint(HWND hwnd) {
     };
     bool known = false; bool open = imeOpenNow(known);
     line(L"B7 の試作: IME の保留（中核はわざと 1 件 " + std::to_wstring(CORE_DELAY_MS) + L" ms 遅らせてある）", g_fmtMid.Get(), ink.Get(), 30);
-    line(std::wstring(L"1. 日本語入力をオンにする（いま: ") + (known ? (open ? L"オン" : L"オフ ← オンにしてください") : L"読めない。タスクバーの「あ」で確かめて") + L"）",
+    line(std::wstring(L"1. 日本語入力をオンにしておく（全部の窓で共通。いま: ") + (known ? (open ? L"オン" : L"オフ ← オンにしてください") : L"読めない。タスクバーの「あ」で確かめて") + L"）",
          g_fmt.Get(), known && !open ? red.Get() : ink.Get(), 26);
     line(L"2. 下の順に、間を空けず速く打つ（Ctrl はそのキーを押したまま）:", g_fmt.Get(), ink.Get(), 26);
     const wchar_t* steps[4] = {
@@ -680,7 +689,7 @@ void paint(HWND hwnd) {
         std::wstring mark = st < curStep ? L"✓ " : (st == curStep && g_verdict == Verdict::Running ? L"▶ " : L"   ");
         line(L"    " + mark + steps[i], g_fmt.Get(), st < curStep ? green.Get() : (st == curStep ? hi.Get() : ink.Get()), 26);
     }
-    line(L"3. 結果が下に大きく出ます。Esc か閉じるボタンで終わり。F5 でやり直し。", g_fmt.Get(), ink.Get(), 30);
+    line(L"3. 結果が下に大きく出ます。Esc か閉じるボタンで終わり。F5 でやり直し（中核の待ちが 0 になってから始まる）。", g_fmt.Get(), ink.Get(), 30);
 
     // 状態
     std::wstring st = L"中核の待ち " + std::to_wstring(g_posted - g_acked) + L" 件 ／ 保留中 " + std::to_wstring(g_hold.size()) +
@@ -712,7 +721,9 @@ void paint(HWND hwnd) {
     }
     line(big, g_fmtBig.Get(), b, 64);
     if (!g_verdictLine.empty()) line(g_verdictLine, g_fmt.Get(), b, 52);
-    if (g_rt->EndDraw() == D2DERR_RECREATE_TARGET) g_rt.Reset();
+    HRESULT ehr = g_rt->EndDraw();
+    if (g_selftest || g_smoke) logf(L"PAINT EndDraw 0x%08X size %.0fx%.0f", ehr, sz.width, sz.height);
+    if (ehr == D2DERR_RECREATE_TARGET) g_rt.Reset();
 }
 
 // ============ 自己検査（窓を出さない・フックも KeyDown も使わない） ============
@@ -744,7 +755,8 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g_acked++;
         g_snap = d->snap;
         logf(L"CORE-> %s ⇒ %s（待ち %d）", describe(d->ev).c_str(), d->outcome.c_str(), g_posted - g_acked);
-        matchCoreEvent(*d);
+        if (!g_resetPending) matchCoreEvent(*d);
+        applyResetIfIdle();
         delete d;
         drainHold();
         redraw();
@@ -755,7 +767,11 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (g_scriptPos < g_script.size()) { RawKey k = g_script[g_scriptPos++]; k.t = nowMs(); onRawKey(k); }
         } else if (wp == 2) { setVerdict(Verdict::Undecided, L"自己検査が時間内に終わらなかった"); }
         return 0;
-    case WM_SETFOCUS: if (g_tm && g_dm) g_tm->SetFocus(g_dm.Get()); redraw(); return 0;
+    case WM_SETFOCUS:
+        g_ctrl = GetKeyState(VK_CONTROL) < 0; g_shift = GetKeyState(VK_SHIFT) < 0;
+        if (g_tm && g_dm) g_tm->SetFocus(g_dm.Get());
+        redraw(); return 0;
+    case WM_KILLFOCUS: g_ctrl = g_shift = false; redraw(); return 0;
     case WM_ACTIVATEAPP: redraw(); return 0;
     case WM_SIZE: if (g_rt) g_rt->Resize(D2D1::SizeU(LOWORD(lp), HIWORD(lp))); redraw(); return 0;
     case WM_DPICHANGED: { g_rt.Reset(); auto* r = reinterpret_cast<RECT*>(lp); SetWindowPos(hwnd, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE); return 0; }
@@ -776,6 +792,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
     QueryPerformanceFrequency(&g_qpf); QueryPerformanceCounter(&g_t0);
     wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp);
     bool smoke = args.find(L"--smoke") != std::wstring::npos;
+    g_smoke = smoke;
     std::wstring logPath = std::wstring(tmp) + (g_selftest || smoke ? L"nem-proto-ime-selftest.log" : L"nem-proto-ime.log");
     _wfopen_s(&g_log, logPath.c_str(), L"w, ccs=UTF-8");
     logf(L"proto-ime 開始 mode=%s 中核の遅れ %d ms", g_selftest ? (g_noHold ? L"selftest-nohold" : L"selftest") : (g_loopOnly ? L"loop-only" : L"hook+loop"), CORE_DELAY_MS);
@@ -807,6 +824,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
         g_verdict = Verdict::Fail; g_verdictLine = L"手順 ④: 期待 b（英字で中核へ）、実際 確定「ｂ」（例の表示。本当の結果ではない）";
         ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
         UpdateWindow(g_hwnd);
+        for (int i = 0; i < 20; ++i) {   // 合成が追いつくのを待つ（300 ms ほど）
+            MSG pm; while (PeekMessageW(&pm, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&pm); DispatchMessageW(&pm); }
+            Sleep(15);
+        }
+        InvalidateRect(g_hwnd, nullptr, FALSE); UpdateWindow(g_hwnd);
+        Sleep(100);
         RECT rc2; GetClientRect(g_hwnd, &rc2);
         HDC wdc = GetDC(g_hwnd); HDC mdc = CreateCompatibleDC(wdc);
         BITMAPINFO bi{}; bi.bmiHeader.biSize = sizeof(bi.bmiHeader); bi.bmiHeader.biWidth = rc2.right; bi.bmiHeader.biHeight = -rc2.bottom;
