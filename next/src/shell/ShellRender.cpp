@@ -454,8 +454,8 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
       const bool hasCursor = static_cast<int>(i) == w.cursor.lineIndex;
       if (w.lineNumberDigits > 0 && line.offset == 0) drawLineNumber(  // 折り返しの続きには番号を出さない
           line.number + 1, w.lineNumberDigits, r.left + kLeftMargin, y, hasCursor);
-      if (line.table && !hasCursor && w.hscroll == 0) {
-        drawTableLine(line, x, y, r.right - (sideBorder ? 1 : 0));
+      if (line.table && !hasCursor) {
+        drawTableLine(line, x, y, r.right - (sideBorder ? 1 : 0), metrics_.charWidth * static_cast<float>(w.hscroll));
         continue;
       }
       const size_t cursorU16 = hasCursor ? graphemeStart(line, w.cursor.grapheme) : 0;
@@ -1006,8 +1006,8 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
       hit.grapheme = g;
       return hit;
     }
-    if (line.table && index != w.cursor.lineIndex && w.hscroll == 0) {
-      hit.grapheme = tableHit(line, lx, r.right - (r.right < width - 1 ? 1 : 0) - r.left - kLeftMargin - gutter);
+    if (line.table && index != w.cursor.lineIndex) {
+      hit.grapheme = tableHit(line, std::max(0.0f, lx) + metrics_.charWidth * static_cast<float>(w.hscroll));
       return hit;
     }
     auto layout = makeLayout(line.text, false);

@@ -1,7 +1,7 @@
 // Markdown の表の行を、列の位置をそろえて描く（decisions.md W-31。表示だけ。docs/proposal-markdown-table.md）。
 // 端末（文字の格子）で表せる物だけ: 1 桁は 'M' の幅・全角は 2 桁。縦の区切りは本文の | をそのまま、区切りの行は本文の - と : を
 // 列の幅まで - で伸ばし、足りない分は空白（寄せも空白の入れ方）。色は今の顔だけ。| は桁の位置に固定するので、字形の幅が違ってもずれない。
-// 窓より広い表は切り詰めない（ほかの長い行と同じに、呼ぶ側が x を送る）。
+// 窓より広い表は切り詰めない（ほかの長い行と同じに、横に送り、続きがある側に "$"）。折り返す窓では中核が表の行にしない。
 #include "ShellRender.h"
 
 #include <algorithm>
@@ -121,10 +121,14 @@ const Renderer::TableText* Renderer::tableText(const std::wstring& text, const v
   return &(tableTexts_[key] = std::move(t));
 }
 
-void Renderer::drawTableLine(const view::Line& line, float x, float y, float right) {
+void Renderer::drawTableLine(const view::Line& line, float x, float y, float right, float shift) {
   if (!line.table || !line.table->block) return;
   const Plan plan = planRow(line);
   const float cw = metrics_.charWidth, lh = metrics_.lineHeight;
+  int total = 0;
+  for (const Piece& p : plan.pieces) total = std::max(total, p.column + p.columns);
+  const bool more = cw * static_cast<float>(total) - shift > right - x + 0.5f;
+  dc_->PushAxisAlignedClip(D2D1::RectF(shift > 0 ? x + cw : x - cw, y, more ? right - cw : right, y + lh), D2D1_ANTIALIAS_MODE_ALIASED);
   auto faceAt = [&](Pos g) -> const view::FaceStyle* {
     for (const auto& s : line.faces)
       if (g >= s.start && g < s.end && s.face < faces_.size()) return &faces_[s.face];
@@ -141,7 +145,7 @@ void Renderer::drawTableLine(const view::Line& line, float x, float y, float rig
   };
   for (size_t i = 0; i < plan.pieces.size();) {
     const Piece& first = plan.pieces[i];
-    const float px = x + cw * static_cast<float>(first.column);
+    const float px = x - shift + cw * static_cast<float>(first.column);
     if (px >= right) break;
     const view::FaceStyle* f = faceAt(first.source);
     std::wstring text = textOf(first);
@@ -178,10 +182,13 @@ void Renderer::drawTableLine(const view::Line& line, float x, float y, float rig
     dc_->DrawTextLayout({px + dx, y}, t->layout.Get(), brush(fg), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
     dc_->SetTransform(before);
   }
+  dc_->PopAxisAlignedClip();
+  if (shift > 0) drawShiftMark(x, y);
+  if (more) drawShiftMark(right - cw, y);
 }
 
-// そろえて描いた行を押した位置 → 行の中の書記素の位置（lx は行の頭からの DIP）
-Pos Renderer::tableHit(const view::Line& line, float lx, float) {
+// そろえて描いた行を押した位置 → 行の中の書記素の位置（lx は行の頭からの DIP・横に送った量を足した値）
+Pos Renderer::tableHit(const view::Line& line, float lx) {
   const Pos end = line.graphemeU16.empty() ? 0 : static_cast<Pos>(line.graphemeU16.size()) - 1;
   if (!line.table || !line.table->block) return 0;
   const Plan plan = planRow(line);

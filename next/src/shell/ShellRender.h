@@ -96,8 +96,8 @@ class Renderer {
   };
   std::unordered_map<std::wstring, TableText> tableTexts_;  // 鍵の頭の 1 字は太字・斜体などの組
   const TableText* tableText(const std::wstring& text, const view::FaceStyle* face);
-  void drawTableLine(const view::Line& line, float x, float y, float right);
-  Pos tableHit(const view::Line& line, float lx, float available);
+  void drawTableLine(const view::Line& line, float x, float y, float right, float shift);  // shift は横に送った量
+  Pos tableHit(const view::Line& line, float lx);
   void forgetTables();
 
   ComPtr<ID3D11Device> d3d_;

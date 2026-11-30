@@ -188,9 +188,9 @@ view::SnapshotPtr Editor::buildSnapshot() {
         const LineNo n = w.top + i;
         const std::wstring full = b->text.lineText(n);
         const Pos ls = b->text.lineStart(n), le = b->text.lineEnd(n);
-        // Markdown の表はそろえて描く。ポイントのある行と重ねのある行は元の文字のまま（W-31）
+        // Markdown の表はそろえて描く。ポイントのある行・重ねのある行・折り返している窓では元の文字のまま（W-31）
         std::shared_ptr<const view::TableRow> table;
-        if (!cells && n != pline) {
+        if (!cells && n != pline && w.wrapColumns == 0) {
           bool overlaid = false;
           if (selected && b->markActive) {
             if (auto r = b->region()) overlaid = r->first < r->second && r->second > ls && r->first <= le;
@@ -326,7 +326,14 @@ void Editor::handleMouse(const input::MouseEvent& e) {
     if (e.modifiers.find(L"S-") != std::wstring::npos) {  // Shift+ホイール・横ホイール: 横に送る（W-32）
       long long longest = 0;
       for (const auto& r : w->shown)
-        if (r.line < total) longest = std::max(longest, displayColumns(b->text.lineText(r.line), w->tabWidth));
+        if (r.line < total) {
+          longest = std::max(longest, displayColumns(b->text.lineText(r.line), w->tabWidth));
+          if (const auto t = markdownTableRow(*this, *b, r.line)) {  // そろえた表は元の行より広いことがある
+            long long columns = t->block->leadingBar ? 1 : 0;
+            for (const int cells1 : t->block->widths) columns += cells1 + 3;
+            longest = std::max(longest, columns);
+          }
+        }
       const long long limit = std::max<long long>(0, longest - 8);
       w->hscroll = static_cast<int>(std::clamp<long long>(w->hscroll + (e.wheelDelta > 0 ? -8 : 8), 0, limit));
       const bool selected = w->id == selectedWindow().id;
