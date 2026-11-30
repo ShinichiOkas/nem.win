@@ -2,7 +2,7 @@
 //   --registry                 正規形の JSON を標準出力へ（external/nem.mac/scripts/spec-diff.py で nem.mac と比べる）
 //   --conformance <台本.json…>  台本を順に流し、落ちた段を `FAIL <台本> #<段> : …` で出す。1 本でも落ちれば終了コード 1
 // NemCore・NemAssist に依存する（Win32 の窓・描画は使わない）。WebView2 SDK があるとき（NEM_HAVE_WEBVIEW2）は NemScript で
-//   同梱の JS（Resources/modes/*.js）を読む。--registry は electricChars・indent・preview・syntax を宣言から出し、
+//   同梱の JS（external/nem.mac/Resources/modes/*.js。探す順は NemScript/Loader.h）を読む。--registry は electricChars・indent・preview・syntax を宣言から出し、
 //   --conformance は台本の eval-expression・nem.* を本物の JS で流す（conformance.md「実行器が守ること」）。
 //   無いときは JS の宣言は空・false のまま出し、標準エラーに「WebView2 なしのため JS の宣言は出せない」と書く。
 #include "NemAssist/Agent.h"
@@ -114,7 +114,7 @@ struct Headless {
             bindings = std::make_unique<Bindings>(ed, *host);
             const std::wstring dir = Loader::bundledModesDirectory(exeDirectory());
             if (dir.empty()) {
-                fputs("nem-spec: bundled modes directory not found (Resources\\modes / NEM_RESOURCES / external\\nem.mac); JS declarations are left empty\n", stderr);
+                fputs("nem-spec: bundled modes directory not found (nem-resources\\modes / NEM_RESOURCES / external\\nem.mac); JS declarations are left empty\n", stderr);
             } else {
                 Loader loader(*host);
                 const Loader::Result r = loader.loadAll(dir, L"");
