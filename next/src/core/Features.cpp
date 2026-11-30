@@ -7,12 +7,14 @@ void registerBasicCommands(Editor& ed);
 void registerHelpBasics(Editor& ed);
 void registerSearchCommands(Editor& ed);
 void registerDired(Editor& ed);
+void registerHelpFeature(Editor& ed);
 
 void registerAllFeatures(Editor& ed) {
   registerBasicCommands(ed);
   registerHelpBasics(ed);
   registerSearchCommands(ed);
   registerDired(ed);
+  registerHelpFeature(ed);
 }
 
 }  // namespace nem::core
