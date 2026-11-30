@@ -107,7 +107,7 @@ try {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Out) | Out-Null
     $bmp.Save($Out, [System.Drawing.Imaging.ImageFormat]::Png)
     $bmp.Dispose()
-    Write-Host "[snapshot] OK: $Out ($w x $h). Expect minibuffer: 未実装: $Command"
+    Write-Host "[snapshot] OK: $Out ($w x $h). -Command $Command を送って撮影した。画像を Read してミニバッファの表示を確かめる"
 } finally {
     # 起こした nem.exe は必ず終わらせる
     if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
