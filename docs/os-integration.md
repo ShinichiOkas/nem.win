@@ -83,6 +83,26 @@
 | ショートカット類（Power Automate・PowerToys） | 他の自動化ツールから nem を呼ぶ | URL スキーム `nemac:`（W-6）か `nem.exe` の引数。専用のコネクタは作らない | ショートカット.app | 未着手（口は上の二つ） | W-4・W-6 | コア |
 | Windows ハローなどの認証 | 資格情報の取り出しに生体認証を挟むか | 作らない（資格情報マネージャーで足りる） | キーチェーンの確認 | 対象外 | W-3 | — |
 
+## 共有の受け取りと Windows の検索（2026-12-01 に調べた。利用者の PC には何も登録していない）
+
+### 共有の受け取り（ShareTarget）: 登録せずには作れても確かめられない
+
+出典: Microsoft Learn「Grant package identity by packaging with external location manually」（https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/grant-identity-to-nonpackaged-apps）。
+
+- 共有先に出るには**パッケージ ID が要る**。今の exe のまま付けるには、外部の置き場を持つ ID パッケージ（AllowExternalContent）を作る。
+- 要るもの: (1) ID パッケージのマニフェスト（共有先の宣言を含む）と画像 (2) Windows SDK の MakeAppx と SignTool での作成と署名 (3) **その PC で信頼された証明書**（自己署名なら公開の証明書を「信頼されたユーザー」の証明書の置き場に入れる。配るなら正式な証明書） (4) exe のマニフェストに msix の要素（packageName・publisher・applicationId） (5) `Add-AppxPackage -Path <署名した msix> -ExternalLocation <置き先>` で登録。
+- (3) は証明書の置き場、(5) はアプリの登録で、どちらも利用者の PC の設定を変える。**利用者の判断が要る**（どの証明書で署名するか・登録してよいか）。登録しない形では、共有の画面に nem が出ず、受け取りの起動も起きないので、受け側のコードは一度も実行できない。このため作っていない。
+- 受け取った後の行き先は今の起動の口（引数のファイル・nemac:・2 つ目の起動の受け渡し）と外部操作の口で足りる。登録なしで今できる渡し方は、ファイルのドラッグ＆ドロップ・文字のドラッグ＆ドロップ・「プログラムから開く」（`-Register` を選んだ時）。
+
+### Windows の検索
+
+出典: Microsoft Learn「Registering filter handlers」（https://learn.microsoft.com/en-us/windows/win32/search/-search-ifilter-registering-filters）。
+
+- 中身の索引は、拡張子ごとのフィルターで OS が行う。nem が保存する物は普通のテキストなので、独自の形式も独自のフィルターも要らない。
+- フィルターの登録は **HKEY_LOCAL_MACHINE（管理者の権限）**が要る（索引の側が SYSTEM で動くため。HKCU は読まれない）。同じ文書は、.txt などの組み込みのフィルターの置き換えを勧めていない。nem は登録しない（上の表の「対象外」のまま）。
+- 利用者が .md などの中身を引けない場合に効くのは、Windows の「インデックスのオプション」の対象の場所とファイルの種類の設定。利用者の PC の設定なので nem は変えない。**この PC でどの拡張子が中身まで索引されるかは未確認**（レジストリと索引を見ていない）。
+- nem の側で残るのは、検索・スタートから nem のコマンドを実行する入口（上の表の「アクション」）だけ。公開された入口を確かめられていないので未着手のまま。
+
 ## 作らないもの（対象外のまとめ）
 
 - 独自の Windows Search のインデクサ・プロトコルハンドラ（通常のテキストは OS が索引する）
