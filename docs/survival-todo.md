@@ -8,9 +8,9 @@
 - 全 86 件 + 利用者報告 2 件（R01・R02）
 - 済（撮影または selftest で確認済み）: 53 件 + 報告 1 件
 - 不具合: 1 件（T051）
-- 未実装（登録簿にコマンドが無い・implemented:false）: 1 件
-- 着手中（裏の役）: 14 件 + 報告 1 件（T004・T007・T009〜T011・T017〜T019・T031〜T033・T062・T067〜T068）
-- 未確認（nem.win での実装状況をまだ確かめていない）: 17 件
+- 未実装（登録簿にコマンドが無い・implemented:false）: 0 件
+- 着手中（裏の役）: 32 件（T004・T007・T009〜T011・T017〜T019・T031〜T033・T062・T067〜T086） + 報告 1 件
+- 未確認（nem.win での実装状況をまだ確かめていない）: 0 件
 
 確かめの土台（2026-11-30）: `nem-selftest` は 47fd1f8 で 1044/1044 通過。`nem-spec --registry` の出力は、コマンド 198 件・未実装 2 件（scroll-down-command・scroll-up-command）・全体キーマップ 136 件。備考の「キー列台本」「selftest」は中核の検査で確認したことを指し、「窓で確認」は nem.exe を起こしてキー列を窓へ送り、撮影（`scripts/snapshot.ps1`）やファイルの中身で確かめたことを指す。`spec-diff.py` の nem.mac との食い違いは初回の測定で 85 件（その後は測り直していない。個別は各項目の備考）。
 
@@ -170,34 +170,34 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T069 | C-x (（記録開始） | 未確認 | |
-| T070 | C-x )（記録終了） | 未確認 | |
-| T071 | C-x e（実行。e で繰り返し） | 未確認 | |
-| T072 | C-u C-x (（追記） | 未確認 | |
-| T073 | M-x name-last-kbd-macro | 未確認 | |
-| T074 | F3（記録開始） | 未確認 | |
-| T075 | F4（記録終了・実行） | 未確認 | |
+| T069 | C-x (（記録開始） | 着手中 | 役D: 実装を直して中核の検査（キー列）で確認中 |
+| T070 | C-x )（記録終了） | 着手中 | 役D: 実装を直して中核の検査（キー列）で確認中 |
+| T071 | C-x e（実行。e で繰り返し） | 着手中 | 役D: 実装を直して中核の検査（キー列）で確認中 |
+| T072 | C-u C-x (（追記） | 着手中 | 役D: 中核の検査（キー列）で確認中 |
+| T073 | M-x name-last-kbd-macro | 着手中 | 役D: 実装を直して中核の検査（一時フォルダの macros.json）で確認中 |
+| T074 | F3（記録開始） | 着手中 | 役D: 中核の検査（キー列）で確認中 |
+| T075 | F4（記録終了・実行） | 着手中 | 役D: 中核の検査（キー列）で確認中 |
 
 ## Simple Customization
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T076 | M-x customize | 未確認 | |
+| T076 | M-x customize | 着手中 | 役D: *Customize* の移動・保存先・顔の接続を修正中 |
 
 ## Getting Help
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T077 | M-x の TAB・SPC 補完 | 未確認 | |
-| T078 | `<f1>` k（describe-key） | 未確認 | C-h は DEL のまま |
-| T079 | `<f1>` c（describe-key-briefly） | 未確認 | |
-| T080 | `<f1>` w（where-is） | 未確認 | |
-| T081 | `<f1>` x（describe-command） | 未確認 | |
-| T082 | `<f1>` o（describe-symbol） | 未確認 | 全体キーマップでは `<f1> o` は describe-option に割り当て済み（nem.mac の describe-symbol との対応は未突き合わせ） |
-| T083 | `<f1>` a（apropos） | 未確認 | |
-| T084 | `<f1>` m（describe-mode） | 未確認 | |
-| T085 | `<f1>` b（describe-bindings） | 未確認 | |
-| T086 | `<f1>` t（nem の基本の操作の一覧） | 未実装 | キー `<f1> t` は help-with-tutorial に割り当て済みだが、コマンドが登録簿に無い |
+| T077 | M-x の TAB・SPC 補完 | 着手中 | 役D: M-x の補完の表を中核の検査で確認中。TAB・SPC の動きは窓の側 |
+| T078 | `<f1>` k（describe-key） | 着手中 | 役D: C-h は DEL のまま。describe-command の表が古いままになる不具合を修正中 |
+| T079 | `<f1>` c（describe-key-briefly） | 着手中 | 役D: 中核の検査で確認中 |
+| T080 | `<f1>` w（where-is） | 着手中 | 役D: where-is が後から登録するコマンドを知らない不具合を修正中 |
+| T081 | `<f1>` x（describe-command） | 着手中 | 役D: 引数・戻り値・記録の欄が出ない不具合を修正中 |
+| T082 | `<f1>` o（describe-symbol） | 着手中 | 役D: nem.mac に describe-symbol は無く、<f1> o・<f1> v は describe-option（Help.swift・features.md §15）。全体キーマップのとおり |
+| T083 | `<f1>` a（apropos） | 着手中 | 役D: apropos を OS の ICU に替える修正中 |
+| T084 | `<f1>` m（describe-mode） | 着手中 | 役D: *Help* に出ない不具合を修正中 |
+| T085 | `<f1>` b（describe-bindings） | 着手中 | 役D: *Help* に出ない不具合を修正中 |
+| T086 | `<f1>` t（nem の基本の操作の一覧） | 着手中 | 役D: help-with-tutorial（*nem Survival Card*）を実装中 |
 
 ## 対象外（保留・除外）
 
