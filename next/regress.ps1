@@ -67,10 +67,9 @@ dump killyank
 key C-x
 key C-c
 dump exitask
-type n
 type yes
 key RET
-"@ @("Wrote {W}\w.txt", "| abc    <cursor 3>", "M-x split-window-", "*Buffer List*", "| abcxxxxxx    <cursor 9>", "(y or n)", "##### [exit]")
+"@ @("Wrote {W}\w.txt", "| abc    <cursor 3>", "M-x split-window-", "*Buffer List*", "| abcxxxxxx    <cursor 9>", "exit anyway? (yes or no) ", "##### [exit]")
 
     Run-Case "search" @"
 sleep 1500
@@ -186,7 +185,7 @@ type nem.call("save-buffers-kill-terminal")
 key RET
 sleep 800
 dump quit-asks
-"@ @("| typed original", "Q", "Save file {W}\js.txt? (y or n)")
+"@ @("| typed original", "Q", "Modified buffers exist (js.txt); exit anyway? (yes or no) ")
 
     # 240 字の名前のファイルを開いて保存できる
     $long = ("n" * 240) + ".txt"

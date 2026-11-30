@@ -597,35 +597,23 @@ void registerBasicCommands(Editor& ed) {
 
   // 呼び方（キー・JS・call-command・ツール）によらず、未保存のファイルがあれば確かめる（nem.mac と同じ。commands.md §6 の注）
   ed.implement(L"save-buffers-kill-terminal", v([e](const CallContext&) {
-                 auto pending = std::make_shared<std::vector<BufferId>>();
-                 for (Buffer* b : e->bufferList())
-                   if (b->modified() && b->file.path) pending->push_back(b->id);
-                 auto step = std::make_shared<std::function<void(std::size_t, bool)>>();
-                 std::weak_ptr<std::function<void(std::size_t, bool)>> weak = step;
-                 *step = [e, pending, weak](std::size_t i, bool skipped) {
-                   auto self = weak.lock();
-                   if (i >= pending->size()) {
-                     if (skipped) {
-                       e->yesOrNo(L"Modified buffers exist; exit anyway? ", [e](bool yes) {
-                         if (yes) e->requestExit();
-                       });
-                     } else {
-                       e->requestExit();
-                     }
-                     return;
-                   }
-                   Buffer* b = e->buffer((*pending)[i]);
-                   if (!b) {
-                     (*self)(i + 1, skipped);
-                     return;
-                   }
-                   e->yOrN(L"Save file " + *b->file.path + L"? ", [e, pending, self, i, skipped](bool yes) {
-                     Buffer* x = e->buffer((*pending)[i]);
-                     if (yes && x) e->saveBuffer(*x);
-                     (*self)(i + 1, skipped || !yes);
-                   });
+                 std::wstring names;
+                 const std::vector<Buffer*> recent = e->bufferList();
+                 for (auto it = recent.rbegin(); it != recent.rend(); ++it)  // 使った順で古いものから
+                   if ((*it)->modified() && (*it)->file.path) names += (names.empty() ? L"" : L", ") + (*it)->name;
+                 if (names.empty()) {
+                   e->requestExit();
+                   return;
+                 }
+                 // 尋ね方は nem.mac と同じ 1 問（features §19）。y で始まる答えで終了する
+                 MinibufferRequest r;
+                 r.prompt = L"Modified buffers exist (" + names + L"); exit anyway? (yes or no) ";
+                 r.asciiOnly = true;
+                 r.done = [e](const std::wstring& answer) {
+                   if (!answer.empty() && (answer[0] == L'y' || answer[0] == L'Y')) e->requestExit();
+                   else e->clearMessage();
                  };
-                 (*step)(0, false);
+                 e->read(std::move(r));
                }));
 
   // ---------------------------------------------------------------- M-x とミニバッファ

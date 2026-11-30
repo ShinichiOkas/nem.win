@@ -63,6 +63,14 @@ std::wstring render(const view::Snapshot& s) {
     if (f.minibuffer.active) o += L"mb: " + f.minibuffer.prompt + f.minibuffer.input + f.minibuffer.notice + L"\n";
     o += L"echo: " + f.echo + L"\n";
   }
+  for (const auto& p : s.previews) {
+    std::wstring html = p.html;
+    const std::size_t body = html.find(L"<body");
+    if (body != std::wstring::npos) html = html.substr(body);
+    for (auto& c : html)
+      if (c == L'\n') c = L' ';
+    o += L"preview: " + p.title + L" serial=" + std::to_wstring(p.showSerial) + L" base=" + p.baseDirectory + L" " + html.substr(0, 300) + L"\n";
+  }
   return o;
 }
 
@@ -100,6 +108,8 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
   core::Core core(sink, host, clock);
   core.configure(config);
   core.editor().platform.webView2Version = js::webView2RuntimeVersion;  // 状態の画面（役 N）
+  // "preview-windows" の行がある台本は、プレビューの表示側があることにする（窓は出さず、写しの previews を dump に出す）
+  if (text.rfind(L"preview-windows", 0) == 0 || text.find(L"\npreview-windows") != std::wstring::npos) core.editor().platform.previewWindows = true;
   core.start();
   input::Seq seq = 0;
   std::wstring result;
@@ -134,6 +144,17 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
       e.frame = current;
       e.key = line.substr(4);
       core.inbox().push(e);
+    } else if (line == L"close") {  // いまのフレームの閉じるボタン（Shell が積むのと同じ出来事）
+      input::FrameClosed e;
+      e.seq = ++seq;
+      e.frame = current;
+      core.inbox().push(e);
+    } else if (line.rfind(L"focus ", 0) == 0) {  // OS の窓の焦点がそのフレームへ移った
+      input::FocusEvent e;
+      e.seq = ++seq;
+      e.frame = FrameId{static_cast<decltype(FrameId{}.v)>(std::wcstoul(line.c_str() + 6, nullptr, 10))};
+      e.active = true;
+      core.inbox().push(e);
     } else if (line.rfind(L"fake ", 0) == 0) {
       fakeproc::Run r;
       const std::size_t a = line.find(L' ', 5);
@@ -143,16 +164,25 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
       r.timedOut = kind == L"timeout";
       r.hold = kind == L"hold";
       if (kind == L"fail") r.error = L"CreateProcess: 偽の失敗";
-      std::wstring out;
+      std::wstring out;  // まだバイトにしていない字
+      auto flush = [&] {
+        r.output += wideToUtf8(out);
+        out.clear();
+      };
       for (std::size_t i = b == std::wstring::npos ? line.size() : b + 1; i < line.size(); ++i) {
-        if (line[i] == L'\\' && i + 1 < line.size() && (line[i + 1] == L'n' || line[i + 1] == L'r' || line[i + 1] == L'e' || line[i + 1] == L'\\')) {
+        if (line[i] == L'\\' && i + 3 < line.size() && line[i + 1] == L'x') {  // \xHH は生のバイト（CP932 などの確かめ）
+          flush();
+          r.output += static_cast<char>(std::wcstoul(line.substr(i + 2, 2).c_str(), nullptr, 16));
+          i += 3;
+        } else if (line[i] == L'\\' && i + 1 < line.size() &&
+                   (line[i + 1] == L'n' || line[i + 1] == L'r' || line[i + 1] == L'e' || line[i + 1] == L'\\')) {
           const wchar_t c = line[++i];
           out += c == L'n' ? L'\n' : c == L'r' ? L'\r' : c == L'e' ? L'\x1b' : L'\\';
         } else {
           out += line[i];
         }
       }
-      r.output = wideToUtf8(out);
+      flush();
       std::lock_guard<std::mutex> g(fakes.m);
       fakes.queue.push_back(std::move(r));
     } else if (line.rfind(L"type ", 0) == 0) {
