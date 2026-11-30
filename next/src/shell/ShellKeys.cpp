@@ -102,6 +102,8 @@ bool isImeModeKeyVk(UINT vk) {
 
 bool isOsReservedKey(const input::RawKey& k, bool winKeyDown) {
   if (winKeyDown) return true;
+  // ブラウザ・音量・再生・起動のキー（0xA6〜0xB7）と PrintScreen・スリープはエディタのキーでない
+  if ((k.vk >= VK_BROWSER_BACK && k.vk <= VK_LAUNCH_APP2) || k.vk == VK_SNAPSHOT || k.vk == VK_SLEEP) return true;
   if (k.alt && !k.control && (k.vk == VK_F4 || k.vk == VK_SPACE)) return true;
   if (k.vk == VK_F10 && !k.control && !k.alt && !k.shift) return true;
   return false;

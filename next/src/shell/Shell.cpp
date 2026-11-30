@@ -158,7 +158,7 @@ struct Shell::Impl {
   std::thread deviceThread;
   std::atomic<bool> deviceReady{false};
   HHOOK hook = nullptr;
-  bool inMenu = false;
+  bool inMenu = false;  // メニューか窓の移動の OS の輪の中（打鍵を取らない）
   bool f10Pressed = false;
   bool downSwallowed[256] = {};
   bool downToIme[256] = {};
@@ -572,8 +572,12 @@ struct Shell::Impl {
         if ((wp & 0xFFF0) == SC_KEYMENU && lp == 0 && !f10Pressed) return 0;
         f10Pressed = false;
         break;
+      case WM_ENTERSIZEMOVE:  // 窓の移動・大きさ変え（Alt+Space から矢印と ESC で動かす）の間の打鍵は OS のもの
       case WM_ENTERMENULOOP:
         inMenu = true;
+        break;
+      case WM_EXITSIZEMOVE:
+        inMenu = false;
         break;
       case WM_EXITMENULOOP:
         inMenu = false;
