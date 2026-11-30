@@ -113,6 +113,8 @@ Status openRegex(RegexHandle& h, const SearchSpec& spec) {
   UParseError pe{};
   h.re = uregex_open(u16c(spec.pattern), static_cast<int32_t>(spec.pattern.size()), flags, &pe, &st);
   if (U_FAILURE(st) || !h.re) return Status::error(L"正規表現が読めません: " + spec.pattern);
+  // 戻り読みが爆発する式（(a+)+b など）で中核が固まると、未保存を保存できなくなるので打ち切る（単位は ICU の step）
+  if (spec.regex) uregex_setTimeLimit(h.re, 3000, &st);
   return Status::ok();
 }
 
@@ -168,7 +170,9 @@ Status scan(const Text& t, RegexHandle& h, bool regex, U16 regionStart, U16 regi
       uregex_setRegionAndStart(h.re, regionStart, regionEnd, s + 1, &st);
     }
   }
-  if (U_FAILURE(st)) return Status::error(L"検索に失敗しました: " + std::wstring(st == U_REGEX_STACK_OVERFLOW ? L"stack overflow" : L"ICU"));
+  if (U_FAILURE(st))
+    return Status::error(L"検索に失敗しました: " +
+                         std::wstring(st == U_REGEX_STACK_OVERFLOW ? L"stack overflow" : st == U_REGEX_TIME_OUT ? L"時間がかかりすぎます" : L"ICU"));
   return Status::ok();
 }
 
