@@ -240,7 +240,7 @@ class NemApiImpl final : public NemApi {
     c.name = name;
     c.doc = doc;
     c.params = {Param::optional(L"args", L"object", L"コマンドに渡す引数（JS の関数の第 1 引数）", Value::null())};
-    c.returnType = L"any";
+    c.returnType = L"null";  // registry の形（JS のコマンドの戻り値は宣言しない）
     c.implemented = true;
     c.recordable = true;
     c.remote = L"write";

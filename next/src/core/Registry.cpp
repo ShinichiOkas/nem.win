@@ -146,4 +146,17 @@ void setupRegistry(Editor& ed) {
   ed.installExecuteHooks();
 }
 
+// 本体を入れた定義が宣言（戻り値の型・外の口の区分）を変えていても、registry.json の宣言にそろえる。
+void enforceRegistryDeclarations(Editor& ed) {
+  const Value reg = Value::parseJson(utf8ToWide(std::string(reinterpret_cast<const char*>(kRegistryBytes), sizeof(kRegistryBytes) - 1)));
+  const Value* commands = reg.get(L"commands");
+  if (!commands) return;
+  for (const Value& e : commands->list) {
+    Command* c = ed.commands().findMutable(str(e, L"name"));
+    if (!c) continue;
+    c->returnType = str(e, L"returnType", L"null");
+    c->remote = str(e, L"remote", L"write");
+  }
+}
+
 }  // namespace nem::core

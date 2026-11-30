@@ -99,6 +99,10 @@ view::SnapshotPtr Editor::buildSnapshot() {
       wv.id = w.id;
       wv.buffer = b->id;
       wv.rect = w.rect;
+      {
+        const Value tw = options_.value(L"tab-width", b->id);
+        if (tw.isInt() && tw.i > 0 && tw.i <= 64) wv.tabWidth = static_cast<int>(tw.i);
+      }
       wv.selected = selected;
       wv.modeLineSelected = selected && fv.current;
       if (selected && fv.current) fv.title = b->name + L" — nem";

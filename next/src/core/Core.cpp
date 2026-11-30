@@ -11,6 +11,7 @@
 namespace nem::core {
 
 void setupRegistry(Editor& ed);
+void enforceRegistryDeclarations(Editor& ed);
 
 struct Core::Impl {
   view::SnapshotSink& sink;
@@ -38,6 +39,7 @@ struct Core::Impl {
     api = makeNemApi(editor, syntax);
     registerAllFeatures(editor);
     api->registerJsCommands();
+    enforceRegistryDeclarations(editor);
     editor.makeFrame();
   }
 
