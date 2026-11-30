@@ -2,6 +2,7 @@
 //   Direct2D の窓・DirectWrite のフォントは触らない（selftest はコンソール exe）。純粋な計算だけを見る。
 //   ビルド未確認（この PC に Build Tools が無い）。
 #include "NemCore/Editor.h"
+#include "NemCore/Grep.h"
 #include "NemWin/Clipboard.h"
 #include "NemWin/KeyTranslate.h"
 #include "NemWin/Renderer.h"
@@ -296,6 +297,28 @@ void runRenderTests(void (*check)(bool, const wchar_t*)) {
     check(nem::win::lineScrollColumns(79, 80) == 39 && nem::win::lineScrollColumns(150, 80) == 110,
           L"lineScrollColumns: scrolls the cursor to the middle when it would leave the window");
 
+    // ---- 13. C-v／M-v ----
+    {
+        nem::Editor ed;
+        std::wstring text;
+        for (int i = 1; i <= 100; ++i) text += L"line " + std::to_wstring(i) + L"\n";
+        nem::Buffer& b = ed.currentBuffer();
+        b.setText(text);
+        b.setPoint(0);
+        ed.syncPointToWindow();
+        nem::Window& w = ed.frames().selectedWindow();
+        w.visibleLines = 20;
+        w.recenterRequested = false;
+        ed.feedKeys(L"C-v");
+        check(w.startLine() == 19 && b.lineOf(b.point()) == 19 && w.point() == b.point(), L"C-v scrolls one screen and keeps point visible");
+        ed.feedKeys(L"C-v M-v");
+        check(w.startLine() == 19, L"M-v scrolls back one screen");
+        ed.feedKeys(L"C-u 3 C-v");
+        check(w.startLine() == 22, L"C-u 3 C-v scrolls 3 lines");
+        ed.feedKeys(L"M-v M-v");
+        check(w.startLine() == 1 && b.lineOf(b.point()) <= 20, L"M-v stops at the top and keeps point visible");
+    }
+
     // ---- 12. モードラインと一致の強調 ----
     {
         nem::Editor ed;
@@ -357,6 +380,9 @@ void runRenderTests(void (*check)(bool, const wchar_t*)) {
         check(prompt == L"Compile command: " && history == L"compile" && !initial.empty(),
               L"M-x compile asks with the default command as the initial input");
         check(!ed.compile->running(), L"M-x compile does not start before the answer");
+        ed.registry.run(L"grep");
+        check(prompt == L"Run grep (like this): " && history == L"grep" && initial == ed.grep->grepCommand() + L" ",
+              L"M-x grep asks with grep-command as the initial input");
     }
 
     // ---- 10. OS のキー → キー名（日本語配列と US 配列で同じになる打鍵だけを見る） ----

@@ -203,6 +203,17 @@ void registerFeatureCommands(Editor& ed) {
         L"string|null", true, L"write", true,
         [E](const CallContext& cc) -> Value {
             return E->grep->grep(optArg(cc, L"pattern"), optArg(cc, L"directory"), optArg(cc, L"command"), cc.integer(L"limit", 200));
+        },
+        // M-x grep は「Run grep (like this): 」と尋ねる（grep-command を入力欄に入れて。nem.mac Grep.swift）。
+        [E](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+            const auto given = [&args](const wchar_t* key) { const Value* v = args.get(key); return v && v->isString() && !v->s.empty(); };
+            if (given(L"pattern") || given(L"command") || !E->askString) { proceed(args); return; }
+            AskOptions opts;
+            opts.initial = E->grep->grepCommand() + L" ";
+            E->askString(L"Run grep (like this): ", L"grep", [args, proceed](const std::wstring& input) mutable {
+                args.set(L"command", Value::string(completeInteractiveGrepInput(input)));
+                proceed(args);
+            }, opts);
         });
 
     // ---- Dired（§7） ----

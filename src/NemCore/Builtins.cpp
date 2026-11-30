@@ -493,6 +493,33 @@ void registerBuiltins(Editor& ed) {
                  e.frames().selectedWindow().recenterRequested = true;
                  return Value::null();
              });
+    // C-v／M-v（nem.mac の scroll-up-command・scroll-down-command）: lines を省けば 1 画面（見えている行数 − 2）。
+    //   前置引数は行数（C-u 3 C-v で 3 行）。ポイントは見える範囲へ寄せる（Window::scrollByLines）。
+    auto defScroll = [&](const wchar_t* name, const wchar_t* doc, long long direction) {
+        Command c;
+        c.name = name;
+        c.doc = doc;
+        c.params = {Param::optional(L"lines", L"integer", L"スクロールする行数（省略で 1 画面）", Value::null())};
+        c.returnType = L"null";
+        c.recordable = true;
+        c.interactive = true;
+        c.collect = [](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
+            if (prefix && !args.get(L"lines")) args.set(L"lines", Value::integer(*prefix));
+            proceed(args);
+        };
+        c.body = [E, direction](const CallContext& cc) -> Value {
+            E->syncPointToWindow();
+            Window& w = E->frames().selectedWindow();
+            const long long page = std::max<long long>(1, w.visibleLines - 2);
+            w.scrollByLines(direction * (cc.has(L"lines") ? cc.integer(L"lines") : page));
+            E->syncPointFromWindow(); // 窓で動いたポイントを作業のポイントへ（本体の後は逆向きに写される）
+            return Value::null();
+        };
+        reg.define(std::move(c));
+    };
+    defScroll(L"scroll-up-command", L"下へスクロールする（C-v）", 1);
+    defScroll(L"scroll-down-command", L"上へスクロールする（M-v）", -1);
+
     defPlain(L"region", L"領域 {start, end, text, active}。マークが無ければ null", false, L"object|null",
              [](Editor& e, const CallContext&) { return regionValue(e); });
     reg.setRemote(L"region", L"read");
