@@ -205,15 +205,27 @@ function Format-RunSummary($result) {
     return ($lines -join "`n")
 }
 
-# 保存する要約からは、小さい区間と回数を落とす
+# 保存する要約からは、小さい区間・回数・道具の側の時計の値を落とす（全部の値は out\perf の result.json にある）
 function Select-SummaryMetrics($metrics) {
     $out = [ordered]@{}
     foreach ($key in $metrics.Keys) {
         $v = $metrics[$key]
-        if ($key -match '(^|/)span:' -and [double]$v.median -lt 0.05 -and [double]$v.p95 -lt 0.5) { continue }
+        if ($key -match '/calls:|/postToDrawn$') { continue }
+        if ($key -match '(^|/)span:' -and [double]$v.median -lt 0.1 -and [double]$v.p95 -lt 1.0) { continue }
         $out[$key] = $v
     }
     return $out
+}
+
+# 場面の id の並び。大きさ（1k・10k・1m）は数の大きさの順にする
+function Get-ScenarioSortKey([string]$id) {
+    return [regex]::Replace($id, '(\d+)([km]?)(?![a-z])', {
+            param($match)
+            $n = [long]$match.Groups[1].Value
+            if ($match.Groups[2].Value -eq "k") { $n *= 1000 }
+            if ($match.Groups[2].Value -eq "m") { $n *= 1000000 }
+            return $n.ToString("D10")
+        })
 }
 
 # docs/perf/summary.json に今回の場面を入れ替えて入れ、前の値との比較を出し、docs/performance.md の表を作り直す。
@@ -230,12 +242,13 @@ function Update-PerfSummary([string]$summaryPath, [string]$docPath, $result) {
     }
     $rows = Compare-Results $summary $accepted
     foreach ($id in $accepted.scenarios.Keys) { $summary.scenarios[$id] = $accepted.scenarios[$id] }
+    foreach ($id in @($summary.scenarios.Keys)) { $summary.scenarios[$id].metrics = Select-SummaryMetrics $summary.scenarios[$id].metrics }
     Write-Utf8File $summaryPath (($summary | ConvertTo-Json -Depth 8 -Compress) -replace '\},"', "},`n`"")
 
     if (-not (Test-Path -LiteralPath $docPath)) { return }
     $doc = [System.IO.File]::ReadAllText($docPath, [System.Text.Encoding]::UTF8)
     $groups = [ordered]@{}
-    foreach ($id in ($summary.scenarios.Keys | Sort-Object)) {
+    foreach ($id in ($summary.scenarios.Keys | Sort-Object { Get-ScenarioSortKey $_ })) {
         $g = $summary.scenarios[$id].group
         if (-not $groups.Contains($g)) { $groups[$g] = [ordered]@{} }
         $groups[$g][$id] = $summary.scenarios[$id]
@@ -251,9 +264,12 @@ function Update-PerfSummary([string]$summaryPath, [string]$docPath, $result) {
     $begin = "<!-- perf:begin compare -->"; $end = "<!-- perf:end compare -->"
     $a = $doc.IndexOf($begin); $b = $doc.IndexOf($end)
     if ($a -ge 0 -and $b -gt $a -and $rows.Count -gt 0) {
-        $main = @($rows | Where-Object { $_.metric -match '/total$|/toDraw$|/handle$|^again/mark:(paint\.first|ready|paint\.firstAfterStartup)$' })
-        if ($main.Count -gt 0) {
-            $body = "今回測った場面の、前に要約へ入れた値との比較（commit $($result.run.commit)、$($result.run.date)）。`n`n" + (Format-CompareTable $main -SummaryOnly)
+        # 主な指標のうち、1 割以上かつ 1 ms 以上変わったものだけを出す
+        $main = @($rows | Where-Object { $_.metric -match '/total$|/toDraw$|^again/(open\.toFirstDrawn|mark:(paint\.first|ready|paint\.firstAfterStartup))$' } |
+            Where-Object { [Math]::Abs($_.after - $_.before) -ge 1.0 -and ($null -eq $_.changePercent -or [Math]::Abs($_.changePercent) -ge 10) })
+        $text = "今回測った場面を、前に要約へ入れていた値と比べた（commit $($result.run.commit)、$($result.run.date)）。打鍵の「→描き始め」「→描き終わり」と起動の主な印のうち、1 割以上かつ 1 ms 以上変わったものだけを出す。"
+        if ($main.Count -eq 0) { $body = $text + "`n`n変わったものは無い。" } else { $body = $text + "`n`n" + (Format-CompareTable $main -SummaryOnly) }
+        if ($true) {
             $doc = $doc.Substring(0, $a + $begin.Length) + "`n`n" + $body + "`n`n" + $doc.Substring($b)
         }
     }
