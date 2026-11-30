@@ -33,6 +33,10 @@ struct ConPtyOptions {
 // 既定のシェルの実行ファイルを PATH から探す（W-11 の順）。見つからなければ %ComSpec%、それも無ければ "cmd.exe"。
 std::wstring defaultShellPath();
 
+// コマンド行をシェルに渡す形にする（terminal.md §12.3）: pwsh／powershell は `-NoLogo -Command "<コマンド行>"`、
+//   ほか（cmd.exe）は `/d /s /c "<コマンド行>"`。コマンド行は分けずに 1 つのまま渡す。
+std::wstring shellCommandLine(const std::wstring& shellPath, const std::wstring& command);
+
 class ConPtyProcess {
 public:
     // 子の出力（生のバイト列。UTF-8）。読み取りスレッドから呼ばれる。

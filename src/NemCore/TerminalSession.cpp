@@ -659,7 +659,7 @@ void TerminalHost::bufferKilled(Buffer& buffer) {
                  terms_.end());
 }
 
-std::wstring TerminalHost::open(const std::wstring& baseName, const std::wstring& command) {
+std::wstring TerminalHost::open(const std::wstring& baseName, const std::wstring& command, const std::wstring& commandLine) {
     sweep();
     // §2.2: 重なれば <2>・<3>
     std::wstring name = baseName;
@@ -691,7 +691,8 @@ std::wstring TerminalHost::open(const std::wstring& baseName, const std::wstring
     terms_.emplace_back(&buf, std::move(tb));
 
     ConPtyOptions opts;
-    opts.command = command;
+    if (!commandLine.empty()) opts.command = commandLine;
+    else if (!command.empty()) opts.command = shellCommandLine(defaultShellPath(), command);
     opts.cwd = buf.defaultDirectory();
     opts.cols = cols;
     opts.rows = rows;

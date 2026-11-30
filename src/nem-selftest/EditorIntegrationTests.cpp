@@ -5,6 +5,8 @@
 #include "NemCore/Coding.h"
 #include "NemCore/Editor.h"
 #include "NemCore/FileIO.h"
+#include "NemCore/ProcessRunner.h"
+#include "NemCore/TerminalSession.h"
 
 #include <windows.h>
 
@@ -708,6 +710,36 @@ void testShellCommandKeys(void (*check)(bool, const wchar_t*)) {
           L"T065: C-u M-| replaces the region with the output");
 }
 
+// ---- 端末に渡すコマンド行（M-x terminal の command と M-! の末尾 &。子は起こさず、組んだコマンド行を見る） ----
+void testTerminalCommandLine(void (*check)(bool, const wchar_t*)) {
+    check(nem::shellCommandLine(L"C:\\Program Files\\PowerShell\\7\\pwsh.exe", L"echo \"a b\"") ==
+              L"\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoLogo -Command \"echo \\\"a b\\\"\"",
+          L"shellCommandLine: pwsh gets the command line as one quoted -Command argument");
+    check(nem::shellCommandLine(L"C:\\Windows\\System32\\cmd.exe", L"echo hi") == L"C:\\Windows\\System32\\cmd.exe /d /s /c \"echo hi\"",
+          L"shellCommandLine: cmd.exe gets /d /s /c");
+
+    nem::Editor ed;
+    ed.options.setOption(L"savehist-mode", Value::boolean(false), false, nullptr);
+    std::wstring started;
+    ed.terminalHost().hooks.startSession = [&started](nem::TerminalSession&, const nem::ConPtyOptions& o, nem::TerminalSessionCallbacks, std::wstring*) {
+        started = o.command;
+        return true;
+    };
+    ed.askString = [](const std::wstring&, const std::wstring&, std::function<void(const std::wstring&)> done) { done(L"echo hi &"); };
+    ed.feedKeys(L"M-!");
+    check(started == nem::buildCmdLine(L"echo hi") && ed.currentBuffer().name() == L"*Async Shell Command*",
+          L"T063: M-! with trailing & runs cmd.exe /d /s /c in *Async Shell Command*");
+    ed.switchToBuffer(L"*scratch*");
+    started.clear();
+    Value a = Value::obj(); a.set(L"command", Value::string(L"echo hi"));
+    ed.registry.call(L"terminal", a);
+    check(started == nem::shellCommandLine(nem::defaultShellPath(), L"echo hi"), L"T062: terminal {command} hands the command line to the default shell");
+    started = L"x";
+    ed.switchToBuffer(L"*scratch*");
+    ed.registry.call(L"shell");
+    check(started.empty(), L"T062: M-x shell starts the default shell with no command line");
+}
+
 // ---- サバイバル T067・T068: C-x RET f／C-x RET r。保存したバイト列で確かめる ----
 void testCodingKeys(void (*check)(bool, const wchar_t*)) {
     wchar_t tmp[MAX_PATH] = {};
@@ -783,6 +815,7 @@ void runEditorIntegrationTests(void (*check)(bool, const wchar_t*)) {
         testQueryReplaceAndRegisterKeys(check);
         testShellCommandKeys(check);
         testCodingKeys(check);
+        testTerminalCommandLine(check);
         test10(check);
         test08(check);
         test15(check);

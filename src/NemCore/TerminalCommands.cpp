@@ -6,6 +6,7 @@
 
 #include "NemCore/Buffer.h"
 #include "NemCore/Editor.h"
+#include "NemCore/ProcessRunner.h"
 
 #include <sstream>
 
@@ -202,7 +203,8 @@ void registerTerminalCommands(Editor& ed, TerminalHost& host) {
     // ---- shell-command … & の口（ShellCommand.cpp: *Async Shell Command*）を host.open へ結ぶ ----
     ed.host.startTerminal = [&host](const std::wstring& bufferName, const std::wstring& command) -> std::optional<std::wstring> {
         try {
-            return host.open(bufferName, command);
+            // `&` は M-! と同じシェル（cmd.exe /d /s /c。W-11）で走らせる。echo などのシェルの組み込みも動く
+            return host.open(bufferName, command, buildCmdLine(command));
         } catch (const NemError&) {
             return std::nullopt;
         }

@@ -81,6 +81,25 @@ std::wstring defaultShellPath() {
     return L"cmd.exe";
 }
 
+std::wstring shellCommandLine(const std::wstring& shellPath, const std::wstring& command) {
+    std::wstring name = shellPath.substr(shellPath.find_last_of(L"\\/") + 1);
+    for (wchar_t& c : name) if (c >= L'A' && c <= L'Z') c = static_cast<wchar_t>(c - L'A' + L'a');
+    if (name != L"pwsh.exe" && name != L"powershell.exe") return quoteIfNeeded(shellPath) + L" /d /s /c \"" + command + L"\"";
+    // Windows の引数の引用: " の前の \ は 2 倍にして " を \" に。末尾の \ も（閉じる " の前なので）2 倍にする。
+    std::wstring quoted = L"\"";
+    size_t slashes = 0;
+    for (wchar_t c : command) {
+        if (c == L'\\') { ++slashes; continue; }
+        if (c == L'"') { quoted.append(slashes * 2 + 1, L'\\'); }
+        else { quoted.append(slashes, L'\\'); }
+        slashes = 0;
+        quoted += c;
+    }
+    quoted.append(slashes * 2, L'\\');
+    quoted += L'"';
+    return quoteIfNeeded(shellPath) + L" -NoLogo -Command " + quoted;
+}
+
 ConPtyProcess::ConPtyProcess() = default;
 
 ConPtyProcess::~ConPtyProcess() {

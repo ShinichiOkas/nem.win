@@ -213,7 +213,8 @@ public:
     TerminalBuffer* current();
     // 端末を開く（§2.3）: base はバッファ名（`*terminal*` など。重なれば <2>）、command は空ならログインシェル（既定のシェル）。
     // 起動に失敗したらバッファを消して NemError。戻り値はバッファ名。
-    std::wstring open(const std::wstring& baseName, const std::wstring& command);
+    //   command はシェルに渡す（terminal.md §12.3）。commandLine を与えると、それを子のコマンド行にする（`&` は cmd.exe。W-11）。
+    std::wstring open(const std::wstring& baseName, const std::wstring& command, const std::wstring& commandLine = L"");
     // バッファを消す前に呼ぶ（子を終わらせる。§2.8）。Editor::killBuffer に hook が無いので、呼ぶ側が先に呼ぶ。
     void bufferKilled(Buffer& buffer);
     // UI のスレッドで 8ms ほどに 1 回: 全部の端末を pump して、窓の大きさに追従させる（§10）。
