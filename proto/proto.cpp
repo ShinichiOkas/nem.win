@@ -337,6 +337,12 @@ static void startWebView() {
                                     a->put_Response(resp.Get());
                                     return S_OK;
                                 }
+                                if (u.rfind(L"http://nem.invalid/i", 0) != 0) {   // 知らない URL（favicon など）は中核を待たずにすぐ 404
+                                    ComPtr<ICoreWebView2WebResourceResponse> resp;
+                                    g_env->CreateWebResourceResponse(nullptr, 404, L"Not Found", L"", &resp);
+                                    a->put_Response(resp.Get());
+                                    return S_OK;
+                                }
                                 ComPtr<IStream> body; rq->get_Content(&body);
                                 std::string raw;
                                 if (body) { char buf[4096]; ULONG n = 0; while (SUCCEEDED(body->Read(buf, sizeof buf, &n)) && n > 0) raw.append(buf, n); }

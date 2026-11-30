@@ -89,12 +89,26 @@
   const failed = [];
   for (const n of before.own) { if (ES.has(n)) continue; try { if (!delete g[n]) failed.push(n); } catch (e) { failed.push(n); } }
 
+  function unconv(v, path) {
+    if (v === null || v === undefined || typeof v === "string" || typeof v === "boolean") return null;
+    if (typeof v === "number") {
+      if (Number.isFinite(v) && Math.trunc(v) === v && Math.abs(v) < 9.2e18) return null;
+      return path + " の " + (v !== v ? "nan" : v === Infinity ? "inf" : v === -Infinity ? "-inf" : String(v)) + "（数は整数だけ）";
+    }
+    if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) { const r = unconv(v[i], path + "[" + i + "]"); if (r) return r; } return null; }
+    if (typeof v === "object") { for (const k of Object.keys(v).sort()) { const r = unconv(v[k], path === "" ? k : path + "." + k); if (r) return r; } return null; }
+    return path + " の値（" + typeof v + "）は使えません";
+  }
   const nem = {
-    __inv: inv, __reg: reg, __now: function () { return perf.now(); }, __load: load, __ES: ES,
+    __inv: inv, __reg: reg, __MC: MC, __now: function () { return perf.now(); }, __load: load, __ES: ES,
     __b8: {before: before, failed: failed},
     message: function (t) { inv("message", String(t)); },
     call: function (name, args) {
-      const r = inv("call", String(name), JSON.stringify(args === undefined ? {} : args));
+      if (args !== undefined && args !== null) {
+        if (typeof args !== "object" || Array.isArray(args)) throw new Error(name + ": 引数はオブジェクトで渡す");
+        const why = unconv(args, ""); if (why) throw new Error(name + ": 引数 " + why);
+      }
+      const r = inv("call", String(name), JSON.stringify(args === undefined || args === null ? {} : args));
       return r === "" ? undefined : JSON.parse(r);
     },
     defineCommand: function (name, fn, doc) { inv("defineCommand", String(name), String(reg(fn))); },

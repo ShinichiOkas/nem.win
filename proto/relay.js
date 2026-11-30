@@ -11,9 +11,10 @@
   function parseLine(src) {
     let ln = null; const h = function (ev) { ln = ev.lineno; ev.preventDefault(); };
     window.addEventListener("error", h);
-    const sc = document.createElement("script"); sc.textContent = src; document.head.appendChild(sc); sc.remove();
+    const sc = document.createElement("script"); sc.textContent = src + "\n@@@"; document.head.appendChild(sc); sc.remove();
     window.removeEventListener("error", h);
-    return ln;
+    const last = src.split("\n").length + 1;
+    return (ln === last ? "none(not a parse error)" : ln) + " leak=" + typeof globalThis.__leak;
   }
   w.onmessage = function (e) {
     const d = e.data;
