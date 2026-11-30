@@ -174,11 +174,18 @@ KeyDispatcher::Outcome KeyDispatcher::feed(const std::wstring& keyNameIn, const 
         return o;
     }
 
-    // ESC は Meta の前置き（§4.3 の 7）
+    // ESC は Meta の前置き（§4.3 の 7）。ESC を足した列に割り当てがあれば（M-ESC ESC）、ESC はそのキーとして引く
+    bool escBound = false;
+    if (!escPending_ && k == L"ESC" && !pending_.empty()) {
+        std::vector<std::wstring> with = pending_;
+        with.push_back(k);
+        const auto kind = resolveKey(stack, with).kind;
+        escBound = kind == Keymap::Kind::Command || kind == Keymap::Kind::Prefix;
+    }
     if (escPending_) {
         escPending_ = false;
         k = key::withMeta(k); // ESC ESC → M-ESC、ESC C-s → C-M-s、既に Meta つきならそのまま
-    } else if (k == L"ESC") {
+    } else if (k == L"ESC" && !escBound) {
         escPending_ = true;
         o.kind = Kind::Prefix; o.echo = echoText();
         return o;

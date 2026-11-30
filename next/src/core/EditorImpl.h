@@ -26,6 +26,8 @@ struct Editor::Impl {
   // ミニバッファ
   std::uint32_t minibufferId = 0;
   std::optional<MinibufferRequest> mb;
+  bool mbAway = false;       // 開いたまま、C-x o でほかの窓を選んでいる（concepts.md §7: ミニバッファの窓も輪に入る）
+  WindowId mbOrigin{};       // 開く前に選んでいた窓。閉じる時に戻る（§9.1）
   std::wstring mbNotice;
   int mbHistoryIndex = -1;
   std::wstring mbHistorySaved;

@@ -136,7 +136,7 @@ view::SnapshotPtr Editor::buildSnapshot() {
         if (tw.isInt() && tw.i > 0 && tw.i <= 64) wv.tabWidth = static_cast<int>(tw.i);
       }
       // ミニバッファを開いている今のフレームでは、打つ所はミニバッファ（偽にすると UI はミニバッファに塗りのカーソルと IME の未確定を出す）
-      wv.selected = selected && !(fv.current && impl_->mb);
+      wv.selected = selected && !(fv.current && minibufferSelected());
       wv.modeLineSelected = selected && fv.current;
       // 窓の題は選んでいる窓のバッファ名（nem.mac の updateTitle）。保存していないファイルは mac の閉じるボタンの点の代わりに ●
       if (selected) fv.title = (b->modified() && b->file.path ? L"● " : L"") + b->name;
@@ -188,7 +188,7 @@ view::SnapshotPtr Editor::buildSnapshot() {
       wv.cursor.lineIndex = static_cast<int>(pline - w.top);
       wv.cursor.grapheme = point - b->text.lineStart(pline);
       if (pline < w.top || pline >= w.top + rows) wv.cursor.style = view::Cursor::Style::Hidden;
-      else wv.cursor.style = (selected && fv.current && !impl_->mb) ? view::Cursor::Style::Box : view::Cursor::Style::Hollow;
+      else wv.cursor.style = (selected && fv.current && !minibufferSelected()) ? view::Cursor::Style::Box : view::Cursor::Style::Hollow;
       if (cells && cells->charMode() && !cells->cursorVisible()) wv.cursor.style = view::Cursor::Style::Hidden;
       wv.modeLine = modeLine(*this, *b, w, point);
       fv.windows.push_back(std::move(wv));
@@ -227,6 +227,7 @@ void Editor::handleMouse(const input::MouseEvent& e) {
   if (e.lineIndex == -3) {  // ミニバッファの入力を押した: ポイントを置く（W-30。nem.mac には無い）
     const bool press = e.kind == input::MouseEvent::Kind::Down || e.kind == input::MouseEvent::Kind::DoubleClick;
     if (press && e.button == 0 && minibufferActive()) {
+      selectMinibuffer();
       if (Buffer* m = buffer(BufferId{impl_->minibufferId})) {
         m->setPoint(e.grapheme);
         m->markActive = false;

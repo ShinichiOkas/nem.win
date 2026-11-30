@@ -299,9 +299,13 @@ class Editor {
   void yesOrNo(const std::wstring& prompt, std::function<void(bool)> done);  // yes/no を打つ
   void yOrN(const std::wstring& prompt, std::function<void(bool)> done);     // y/n の 1 打
   bool minibufferActive() const;
+  bool minibufferSelected() const;          // 開いていて、ミニバッファの窓を選んでいる
+  void selectMinibuffer();                  // ほかの窓からミニバッファの窓へ戻る
+  void otherWindow(long long count);        // C-x o（開いていればミニバッファの窓も輪に入る）
   std::wstring minibufferInput() const;
   void setMinibufferInput(const std::wstring& s);
   void abortMinibuffer();                   // cancel を呼んで閉じる
+  void returnFromMinibuffer();              // ほかの窓を選んでいたら、開く前の窓へ戻る（閉じる前に呼ぶ）
   void exitMinibuffer();                    // RET の中身
   void minibufferComplete(bool word = false);
   void minibufferHistory(int delta);

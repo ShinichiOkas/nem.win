@@ -53,7 +53,7 @@
 | K-MCP-1 | （解消・役 A）外の口・M-x ai のツールの説明文が mac と違うコマンドが 11 個（auto-fill-mode・describe-key・describe-key-briefly・describe-mode・get-option・list-options・mode-info・read-only-mode・save-options・set-option・where-is）。中核が登録簿の doc を上書きしている。引数の形は一致 | next/src/core/Keymap.cpp・Modes.cpp・Options.cpp |
 | K-MCP-2 | sleep-for の本体（キー・M-x・JS・call-command）は中核のスレッドで待つ。タイマーは回るが、待つ間は画面を描き直さず打鍵も処理しない。外の口と M-x ai は止めずに待つ | next/src/features/remote/RemoteCommands.cpp |
 | K-MCP-3 | NEM_SOCKET に名前付きパイプ（\\.\pipe\…）を与える形は未対応（口は AF_UNIX だけ・remote-mcp.md §6） | next/src/features/remote/RemoteServer.cpp |
-| K-N-2 | （持ち主 A）`*Completions*` などほかの窓に居る間の C-g がミニバッファを閉じる。nem.mac は選んでいる窓がミニバッファの窓の時だけ閉じ、ほかは「Quit」だけ（B02 の残り。`*Completions*` への移動と C-v・M-v は効く） | next/src/core/Run.cpp keyboardQuit・external/nem.mac/Sources/NemCore/Builtins.swift keyboard-quit（役 N） |
+| K-N-2 | （解消・役 Q）ミニバッファの窓を C-x o の輪に入れた。`*Completions*` に居る間の C-g は Quit だけで閉じず、打鍵はその窓に向く。C-x o で入力へ戻る。ESC ESC ESC（前から効いていなかった・M-ESC の後の ESC を前置きに取っていた）も直した。残り: 開いている間にマウスでほかの窓を押しても何もしない（mac は選ぶ） | next/src/core/Run.cpp otherWindow・Keymap.cpp KeyDispatcher |
 | K-N-4 | 【再現せず・役 Q】画面の外の窓で ファイルを開き → customize-external-tools → quit-window → 新しいフレーム を 3 回（外の口）と、q を字で送って新しいフレームの後にフレームの作成・削除・分割・状態の画面を乱数で 150 手 × 4 回、どれも落ちない（c654943 のビルド）。元の観測は空きコミット 0.6 GB の 1 回だけ。コードで読んで、写しの反映中に反映がもう一度入っても壊れないようにした（再現はしていないので原因かは不明） | next/src/shell/Shell.cpp applySnapshot |
 | K-PV-6 | 編集画面の表（W-31）の速さは未測定。本文が変わるたびに全部の行を読み直し（行の数に比例）、見えている表の升は描くたびに組み直す | next/src/features/preview/MarkdownTable.cpp・next/src/shell/ShellTable.cpp |
 | K-PV-7 | 編集画面の表で確かめていないもの: 暗い表示・窓の分割・領域と isearch が表に重なる時の見え方・日本語の変換中・実物のマウス（升のクリックは画面の外の窓へ送ったメッセージで確認）。上下の移動は元の文字の桁で数えるので、表の行の間では横の位置が飛びうる | docs/proposal-markdown-table.md §8・§9 |

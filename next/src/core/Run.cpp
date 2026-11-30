@@ -94,7 +94,8 @@ void Editor::keyboardQuit() {
     r->onExit(*this);
   }
   current().markActive = false;
-  if (minibufferActive()) abortMinibuffer();
+  // 閉じるのはミニバッファの窓を選んでいる時だけ（keys.md §8.1。*Completions* を読んでいる間の C-g は Quit だけ）
+  if (minibufferSelected()) abortMinibuffer();
   message(L"Quit");
   beep();
 }
@@ -193,7 +194,7 @@ void Editor::handleKey(const std::wstring& rawKey) {
     }
   }
   lastKeys.push_back(k);
-  const bool inMinibuffer = impl_->mb.has_value();
+  const bool inMinibuffer = minibufferSelected();
   const KeymapStack stack = modes_.keymapStack(current().id, inMinibuffer);
   KeymapStack full = stack;
   full.global = &keymaps_.global;
@@ -294,6 +295,8 @@ void Editor::read(MinibufferRequest r) {
   Buffer* m = buffer(BufferId{impl_->minibufferId});
   m->directory = working().directory;
   impl_->mb = std::move(r);
+  impl_->mbAway = false;
+  impl_->mbOrigin = selectedWindow().id;
   impl_->mbNotice.clear();
   impl_->mbHistoryIndex = -1;
   setMinibufferInput(impl_->mb->initial);
@@ -311,9 +314,43 @@ void Editor::closeCompletions() {
   if (c) ed.killBuffer(c->id);
 }
 
+bool Editor::minibufferSelected() const { return impl_->mb.has_value() && !impl_->mbAway; }
+
+// ほかの窓へ移ったまま閉じる時は、開く前の窓へ戻る（無くなっていればそのまま）
+void Editor::returnFromMinibuffer() {
+  if (!impl_->mbAway) return;
+  if (window(impl_->mbOrigin)) selectWindow(impl_->mbOrigin);
+  impl_->mbAway = false;
+  dirty = true;
+}
+
+void Editor::selectMinibuffer() {
+  if (impl_->mb) returnFromMinibuffer();
+}
+
+// ミニバッファを開いている間の C-x o: 窓の順の最後にミニバッファの窓がある輪を回る
+void Editor::otherWindow(long long count) {
+  Frame& f = currentFrame();
+  const long long windows = static_cast<long long>(f.windows.size());
+  long long i = 0;
+  while (f.windows[static_cast<std::size_t>(i)]->id != f.selected) ++i;
+  const bool open = impl_->mb.has_value();
+  const long long n = windows + (open ? 1 : 0);
+  if (open && !impl_->mbAway) i = windows;
+  i = ((i + count) % n + n) % n;
+  if (i == windows) {
+    returnFromMinibuffer();
+  } else {
+    selectWindow(f.windows[static_cast<std::size_t>(i)]->id);
+    if (open) impl_->mbAway = true;
+  }
+  dirty = true;
+}
+
 void Editor::abortMinibuffer() {
   if (!impl_->mb) return;
   auto cancel = impl_->mb->cancel;
+  returnFromMinibuffer();
   impl_->mb.reset();
   impl_->mbNotice.clear();
   closeCompletions();
@@ -349,6 +386,7 @@ void Editor::exitMinibuffer() {
     if (onHistoryAdded) onHistoryAdded();
   }
   auto done = r.done;
+  returnFromMinibuffer();
   impl_->mb.reset();
   impl_->mbNotice.clear();
   closeCompletions();

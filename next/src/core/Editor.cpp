@@ -247,7 +247,7 @@ void Editor::withBuffer(Buffer& b, const std::function<void()>& body) {
 }
 
 Buffer& Editor::current() {
-  if (impl_->mb) {
+  if (impl_->mb && !impl_->mbAway) {
     Buffer* m = buffer(BufferId{impl_->minibufferId});
     if (m) return *m;
   }

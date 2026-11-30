@@ -367,7 +367,10 @@ void registerBasicCommands(Editor& ed) {
   ed.implement(L"current-message", [e](const CallContext&) { return Value::string(e->currentMessage()); });
   ed.implement(L"keyboard-quit", v([e](const CallContext&) { e->keyboardQuit(); }));
   ed.implement(L"keyboard-escape-quit", v([e](const CallContext&) {
-                 if (e->minibufferActive() || e->working().markActive) e->keyboardQuit();
+                 if (e->minibufferActive()) {  // ほかの窓に居ても閉じる
+                   e->abortMinibuffer();
+                   e->message(L"Quit");
+                 } else if (e->working().markActive) e->keyboardQuit();
                  else e->deleteOtherWindows(e->selectedWindow());
                }));
 
@@ -378,14 +381,7 @@ void registerBasicCommands(Editor& ed) {
                  if (!e->deleteWindow(e->selectedWindow())) throw NemError(L"Attempt to delete minibuffer or sole ordinary window");
                }));
   ed.implement(L"delete-other-windows", v([e](const CallContext&) { e->deleteOtherWindows(e->selectedWindow()); }));
-  ed.implement(L"other-window", v([e](const CallContext& c) {
-                 Frame& f = e->currentFrame();
-                 const long long n = static_cast<long long>(f.windows.size());
-                 long long i = 0;
-                 while (f.windows[static_cast<std::size_t>(i)]->id != f.selected) ++i;
-                 i = ((i + countOf(c)) % n + n) % n;
-                 e->selectWindow(f.windows[static_cast<std::size_t>(i)]->id);
-               }));
+  ed.implement(L"other-window", v([e](const CallContext& c) { e->otherWindow(countOf(c)); }));
   ed.implement(L"quit-window", v([e](const CallContext&) {
                  Window& w = e->selectedWindow();
                  const BufferId shown = w.buffer;
