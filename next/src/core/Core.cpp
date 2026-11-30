@@ -72,7 +72,10 @@ struct Core::Impl {
             if (x.active) editor.selectFrame(x.frame);
           } else if constexpr (std::is_same_v<T, input::FrameClosed>) {
             editor.processedSeq = x.seq;
-            if (!editor.deleteFrame(x.frame)) editor.runCommand(L"save-buffers-kill-terminal");
+            // もう無いフレームの通知（閉じるボタンを続けて押した）は捨てる。ほかのフレームがあるのに終了へ進まない
+            bool exists = false;
+            for (Frame* f : editor.frameList()) exists = exists || f->id == x.frame;
+            if (exists && !editor.deleteFrame(x.frame)) editor.runCommand(L"save-buffers-kill-terminal");
           } else if constexpr (std::is_same_v<T, input::ThemeEvent>) {
             editor.processedSeq = x.seq;
             editor.setDark(x.dark);

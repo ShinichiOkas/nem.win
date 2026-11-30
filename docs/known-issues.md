@@ -66,3 +66,7 @@
 | K-PERF-2 | 起動 → 打鍵が効くまでが旧版より 100ms 以上遅い（中央値 495〜562ms。旧 397ms。最初の描画は 267〜294ms で旧 315ms より速い）。中核は JS の場の立ち上げを待ってから打鍵を処理する。段ごとの内訳は未測定 | next/src/core/Core.cpp run・next/src/jshost/WebView2Host.cpp |
 | K-PERF-3 | 速さは画面の外の窓で測った。画面に出した状態の打鍵 → 描き終わり（合成と垂直同期を含む）は未確認 | docs/performance-next.md |
 | K-PERF-4 | 色付けの速さの直し（d37c14d。画面より前の行は状態だけ求める。起動版 02:00 に入った）は、飛んだ先の色の見え方を確かめていない（確かめたのは本文・検索・保存）。確かめ方: 複数行のブロックコメントとコードブロックのあるファイルで、M-> で直に飛んだ絵と、C-v で全部通ってから M-> した絵を NEM_SNAPSHOT で比べる | next/src/text/Highlight.cpp HighlightEngine::state・HighlightCache::lines |
+| K-DATA-1 | CP932 で同じ字に符号が 2 つ以上ある字（NEC 13 区・NEC 選定 IBM 拡張）は、編集していない行も保存でバイトが変わる（字は同じ。確かめた: 87 90→81 e0・ed 40→fa 5c。87 54 は変わらない）。開くときの知らせは無い | next/src/core/Coding.cpp（Windows の 932 の表・役 S） |
+| K-DATA-2 | 保存は確かめずに上書きする: 開いた後に外で書き換わったファイル（FileIO の modifiedOutside はどこからも呼ばれない）・write-file と「File to save in:」の既存のファイル。kill-buffer も未保存を確かめない（W-16）。仕様と nem.mac（Editor.save）も確かめないので変えていない | next/src/core/Commands.cpp・external/nem.mac/Sources/NemCore/Editor.swift save（役 S） |
+| K-DATA-3 | 改行が混ざったファイル（CR LF が 1 つでもあれば）は保存で単独の LF も CR LF になる（files-state §3.2 の仕様どおり）。CP932 として読めてしまうバイナリも同じ形でバイトが変わる | next/src/core/Coding.cpp normalizeLineEndings（役 S） |
+| K-DATA-4 | 保存は一時ファイルとの置き換えなので、ファイルに個別に付けた権限（ACL）・代替データストリームは引き継がない（隠し・システムの属性は引き継ぐ）。シンボリックリンクは指す先へ書くようにしたが、リンクを作る試験はしていない（未確認）。長いパス（240 字以上）は開く・保存を確かめた。Dired・一覧など他の道の長いパスは未確認 | next/src/core/FileIO.cpp writeFileAtomic・osPath（役 S） |
