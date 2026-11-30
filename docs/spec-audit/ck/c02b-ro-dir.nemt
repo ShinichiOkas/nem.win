@@ -11,8 +11,8 @@ js String(nem.call('buffer-info').modified) => true
 call undo
 js String(nem.call('buffer-info').modified) => true
 call save-buffer
-js String(nem.call('buffer-info').modified) => false
 msg Wrote {tmp}/sub/a.txt
+js String(nem.call('buffer-info').modified) => false
 call insert {"text":"y"}
 call revert-buffer
 js String(nem.call('buffer-info').modified) => false
@@ -77,8 +77,8 @@ text "ok"
 call read-only-mode
 # 2.8 ディレクトリ
 call cd {"directory":"{tmp}/sub"}
-js nem.call('pwd').split('\\').join('/') => {tmp}/sub
 msg Directory {tmp}/sub/
+js nem.call('pwd').split('\\').join('/') => {tmp}/sub
 fail cd {"directory":"nothere"} => nothere is not a directory
 call cd {"directory":".."}
 js nem.call('pwd').split('\\').join('/') => {tmp}

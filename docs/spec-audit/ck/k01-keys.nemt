@@ -176,5 +176,5 @@ call fundamental-mode
 keys C-x 1
 # §8.1 C-g は領域を外す
 keys C-SPC C-b C-g
-js String(nem.call('region').active) => false
 msg Quit
+js String(nem.call('region').active) => false

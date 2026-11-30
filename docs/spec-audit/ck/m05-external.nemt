@@ -55,3 +55,16 @@ text "p\nq\n"
 keys C-SPC
 call insert {"text":"z"}
 js String(nem.call('region').active) => false
+# 置換の問いの最中の外からの呼び出しは問いに触れない
+call erase-buffer
+call insert {"text":"a a a"}
+call goto-char {"position":0}
+keys M-%
+type a
+keys RET
+type b
+keys RET
+call point
+call buffer-info
+keys y y n
+text "b b a"

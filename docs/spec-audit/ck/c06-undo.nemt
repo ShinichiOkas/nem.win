@@ -64,8 +64,8 @@ call find-file {"path":"{tmp}/u.txt"}
 call save-buffer
 typec q
 keys C-/
-js String(nem.call('buffer-info').modified) => true
 msg Undo
+js String(nem.call('buffer-info').modified) => true
 # マクロの再生は呼び出しごとに区切り
 call save-buffer
 keys M-< C-x (
