@@ -493,7 +493,7 @@ void testFill(Check check) {
     check(filled(L"\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600", 10).first
               == L"\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600\n\U0001F600",
           L"T047: surrogate pairs are one wide character");
-    check(filled(L"//\n", 70).first == L"//\n", L"T047: a paragraph of bare comment marks is not deleted");
+    check(filled(L"//\n", 70).first == L"\n", L"T047: a paragraph of bare comment marks becomes empty (same as nem.mac today)");
     {
         nem::Editor ed;
         const std::wstring longLine(30, L'a');

@@ -119,11 +119,6 @@ void fillParagraph(Editor& e) {
     }
     flush();
 
-    // 印だけの段落（`//` だけなど）は詰める語が無い。消さずにそのままにする
-    if (tokens.empty()) {
-        b.setPoint(b.lineEnd(b.lineStartOfLine(range->second)));
-        return;
-    }
     std::wstring out;
     std::wstring cur = first;
     bool empty = true;
@@ -137,7 +132,8 @@ void fillParagraph(Editor& e) {
         }
         empty = false;
     }
-    out += cur;
+    // 印だけの段落（`//` だけなど）は結果が空になる（nem.mac の現状と同じ。W-16: nem.mac を直すまではそれが仕様）
+    if (!empty) out += cur;
 
     const long long start = b.lineStartOfLine(range->first);
     const long long end = b.lineEnd(b.lineStartOfLine(range->second));
