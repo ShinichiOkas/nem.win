@@ -72,6 +72,7 @@ void registerHelpBasics(Editor& ed) {
       r.prompt = prompt;
       r.history = L"command";
       r.complete = e->commandCompleter();
+      r.asciiOnly = r.spaceCompletes = r.requireMatch = true;
       return r;
     });
   };

@@ -554,7 +554,7 @@ void registerCustomizeFeature(Editor& ed) {
     MinibufferRequest r;
     r.prompt = prompt;
     r.history = L"option";
-    r.asciiOnly = true;
+    r.asciiOnly = r.spaceCompletes = r.requireMatch = true;
     r.complete = Editor::listCompleter(e->options().names());
     return r;
   };

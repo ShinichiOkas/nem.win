@@ -1,0 +1,219 @@
+# concepts §9 ミニバッファ・§10 エコー
+file d/alpha.txt "a"
+file d/alps.txt "b"
+file d/.hidden "h"
+file d/sub/x "x"
+file d/Zed.md "z"
+call cd {"directory":"{tmp}/d"}
+keys M-x
+buf  *Minibuf*
+js nem.call('buffer-list').some(b=>b.name.includes('Minibuf'))+'' => false
+fail find-file => find-file: 引数 path が要ります
+keys C-x C-f
+msg Command attempted to use minibuffer while in minibuffer
+keys C-g
+msg Quit
+# C-m・C-j でも確定
+keys M-x
+type buffer-name
+keys C-m
+msg
+keys C-x b
+type c-m-test
+keys C-j
+buf c-m-test
+# 編集キーが効く
+keys C-x b
+type abcdef
+keys C-a C-d C-e DEL
+text "bcde"
+keys C-a C-k
+text ""
+keys C-g
+buf c-m-test
+# SPC の補完（区切りまで）・TAB
+keys M-x
+type kill-
+keys TAB
+text "kill-"
+keys C-g
+keys M-x
+type kill-b
+keys TAB
+text "kill-buffer"
+keys C-g
+keys M-x
+type find
+keys SPC
+text "find-"
+keys C-g
+keys M-x
+type kill-
+keys SPC
+text "kill-"
+keys C-g
+keys M-x
+type kill-r
+keys TAB
+text "kill-r"
+keys SPC
+text "kill-r"
+keys C-g
+# 補完の一覧は *Completions*
+keys M-x
+type kill-
+keys TAB
+js nem.call('buffer-list').some(b=>b.name==='*Completions*')+'' => true
+js nem.call('window-list').map(w=>w.buffer).join(',') => c-m-test,*Completions*
+js nem.call('buffer-lines',{buffer:'*Completions*'}).includes('6 possible completions:')+'' => true
+type w
+keys TAB
+text "kill-word"
+js (function(){var l=nem.call('buffer-lines',{buffer:'*Completions*'});return l.includes('kill-word')+','+l.includes('kill-line')+','+l.includes('1 possible completions')})() => true,false,true
+keys C-g
+js nem.call('buffer-list').some(b=>b.name==='*Completions*')+'' => false
+js nem.call('window-list').map(w=>w.buffer).join(',') => c-m-test
+# ? は空白で補完する表で一覧
+keys M-x
+type kill-
+type ?
+text "kill-"
+keys C-g
+keys C-x b
+type a
+type ?
+text "a?"
+keys SPC
+text "a? "
+keys C-g
+# 一致を要る表: 一致しない RET は留まる・唯一なら確定・空は確定
+keys M-x
+type zzzz
+keys RET
+buf  *Minibuf*
+text "zzzz"
+keys C-g
+keys M-x
+type buffer-nam
+keys RET
+msg
+buf c-m-test
+keys M-x RET
+buf c-m-test
+# C-x k は一致を要る
+keys C-x k
+type nothing-like
+keys RET
+buf  *Minibuf*
+keys C-g
+# ファイルの補完: 大文字小文字を区別しない・ディレクトリは区切り・. は打ったときだけ
+js nem.call('completing-read-candidates',{kind:'file',input:'al'}).join(',') => alpha.txt,alps.txt
+js nem.call('completing-read-candidates',{kind:'file',input:'z'}).join(',').toLowerCase() => zed.md
+js nem.call('completing-read-candidates',{kind:'file',input:''}).join(',').split('\\').join('/') => Zed.md,alpha.txt,alps.txt,sub/
+js nem.call('completing-read-candidates',{kind:'file',input:'.'}).join(',').split('\\').join('/') => .hidden
+js nem.call('completing-read-candidates',{kind:'command',input:'kill-'}).join(',') => kill-buffer,kill-compilation,kill-line,kill-region,kill-ring-save,kill-word
+js nem.call('completing-read-candidates',{kind:'buffer',input:'c-m'}).join(',') => c-m-test
+fail completing-read-candidates {"kind":"x"} => kind は command・buffer・file のどれか: x
+keys C-x C-f
+type alp
+keys TAB
+js nem.call('buffer-string').split('\\').join('/') => {tmp}/d/alp
+keys TAB
+type h
+keys TAB
+js nem.call('buffer-string').split('\\').join('/') => {tmp}/d/alpha.txt
+keys C-g
+keys C-x C-f
+keys C-a C-k
+type ./al
+keys TAB
+js nem.call('buffer-string').split('\\').join('/') => ./alp
+keys C-g
+# 9.3 履歴
+call clear-minibuffer-history
+keys C-x b
+type h1
+keys RET
+keys C-x b
+type h2
+keys RET
+keys C-x b
+type h1
+keys RET
+call minibuffer-history {"name":"buffer"} => ["h2","h1"]
+keys C-x b
+type typed
+keys M-p
+text "h1"
+keys M-p
+text "h2"
+keys M-p
+text "h2"
+keys M-n M-n
+text "typed"
+keys <up>
+text "h1"
+keys <down>
+text "typed"
+keys M-n
+text "typed"
+keys C-g
+call minibuffer-history {"name":"buffer"} => ["h2","h1"]
+keys M-x
+type buffer-name
+keys RET
+call minibuffer-history {"name":"command"} => ["buffer-name"]
+keys M-x
+keys RET
+call minibuffer-history {"name":"command"} => ["buffer-name"]
+call clear-minibuffer-history {"name":"command"}
+call minibuffer-history {"name":"command"} => []
+call minibuffer-history => []
+keys M-:
+type 1+1
+keys RET
+keys M-%
+type zz
+keys RET
+type yy
+keys RET
+call minibuffer-history {"name":"replace"} => ["zz","yy"]
+call clear-minibuffer-history
+call minibuffer-history {"name":"replace"} => []
+# 10 エコー: 次のキーで消える・前置きの表示
+js (nem.message('hi'),'ok') => ok
+call insert {"text":"abc"}
+keys M->
+msg
+keys C-f
+msg End of buffer
+keys C-b
+msg
+keys C-x
+msg C-x-
+keys C-g
+msg Quit
+keys C-x r
+msg C-x r-
+keys C-g
+keys C-u
+msg C-u-
+keys C-u
+msg C-u C-u-
+keys C-g
+keys C-u 1 2
+msg C-u 12-
+keys C-g
+keys C-u -
+msg C-u --
+keys 5
+msg C-u -5-
+keys C-g
+keys M-5
+msg C-u 5-
+keys C-g
+keys C-u C-x
+msg C-u C-x-
+keys C-g
+keys C-x z
+msg C-x z is undefined

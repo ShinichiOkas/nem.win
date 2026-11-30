@@ -257,7 +257,7 @@ void registerHelpFeature(Editor& ed) {
     MinibufferRequest r;
     r.prompt = L"Describe option: ";
     r.history = L"option";
-    r.asciiOnly = true;
+    r.asciiOnly = r.spaceCompletes = r.requireMatch = true;
     r.complete = Editor::listCompleter(e->options().names());
     return r;
   });

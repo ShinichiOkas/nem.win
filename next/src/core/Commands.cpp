@@ -235,8 +235,13 @@ void registerBasicCommands(Editor& ed) {
     const Pos to = scrollRows(*e, w, b, b.point(), dir * amount);
     if (to != b.point()) b.setPoint(to);
   };
-  ed.implement(L"scroll-up-command", v([scroll](const CallContext& c) { scroll(c, 1); }));
-  ed.implement(L"scroll-down-command", v([scroll](const CallContext& c) { scroll(c, -1); }));
+  // 前置引数は行数（C-u 3 C-v は 3 行。concepts §12.2）
+  const Editor::Collect prefixLines = [](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
+    if (prefix && !args.get(L"lines")) args.set(L"lines", Value::integer(*prefix));
+    proceed(std::move(args));
+  };
+  ed.implement(L"scroll-up-command", v([scroll](const CallContext& c) { scroll(c, 1); })).collect = prefixLines;
+  ed.implement(L"scroll-down-command", v([scroll](const CallContext& c) { scroll(c, -1); })).collect = prefixLines;
   // 次の描画でポイントの行を中央にする（上・下へ回す動きは無い。concepts §7.2）
   ed.implement(L"recenter-top-bottom", v([e](const CallContext&) {
                  Window& w = e->selectedWindow();
@@ -409,9 +414,12 @@ void registerBasicCommands(Editor& ed) {
                  if (Buffer* o = e->otherBuffer(); o && o->id != shown) e->switchToBuffer(*o);
                  e->buryBuffer(shown);
                }));
-  ed.implement(L"make-frame", v([e](const CallContext&) { e->makeFrame(); }));
+  ed.implement(L"make-frame", [e](const CallContext&) {
+    e->makeFrame();
+    return Value::integer(static_cast<long long>(e->frameList().size()));
+  });
   ed.implement(L"delete-frame", v([e](const CallContext&) {
-                 if (!e->deleteFrame(e->currentFrame().id)) throw NemError(L"Attempt to delete the sole frame");
+                 if (!e->deleteFrame(e->currentFrame().id)) throw NemError(L"Attempt to delete the sole visible or iconified frame");
                }));
   ed.implement(L"other-frame", v([e](const CallContext& c) {
                  auto fs = e->frameList();
@@ -527,7 +535,13 @@ void registerBasicCommands(Editor& ed) {
     // 変更があっても確かめない（concepts §2.5 の「必須（現状）」。揃える向きは W-16）
     return Value::boolean(e->killBuffer(id));
   });
-  kb.collect = bufferCollect(askBuffer(L"Kill buffer", false), false);
+  kb.collect = bufferCollect(
+      [e, make = askBuffer(L"Kill buffer", false)] {
+        MinibufferRequest r = make();
+        r.requireMatch = true;
+        return r;
+      },
+      false);
 
   ed.implement(L"buffer-list", [e](const CallContext&) {
     Value r = Value::array();
@@ -610,6 +624,7 @@ void registerBasicCommands(Editor& ed) {
     r.prompt = L"M-x ";
     r.history = L"command";
     r.complete = e->commandCompleter();
+    r.requireMatch = r.spaceCompletes = r.asciiOnly = true;
     auto cont = proceed;
     r.done = [e, args, cont](const std::wstring& in) mutable {
       if (in.empty()) return;
@@ -621,7 +636,7 @@ void registerBasicCommands(Editor& ed) {
   ed.implement(L"exit-minibuffer", v([e](const CallContext&) { e->exitMinibuffer(); }));
   ed.implement(L"minibuffer-complete", v([e](const CallContext&) { e->minibufferComplete(false); }));
   ed.implement(L"minibuffer-complete-word", v([e](const CallContext&) { e->minibufferComplete(true); }));
-  ed.implement(L"minibuffer-completion-help", v([e](const CallContext&) { e->minibufferComplete(false); }));
+  ed.implement(L"minibuffer-completion-help", v([e](const CallContext&) { e->minibufferCompletionHelp(); }));
   ed.implement(L"previous-history-element", v([e](const CallContext&) { e->minibufferHistory(-1); }));
   ed.implement(L"next-history-element", v([e](const CallContext&) { e->minibufferHistory(1); }));
 }

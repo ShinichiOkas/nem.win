@@ -526,6 +526,10 @@ Window& Editor::displayBuffer(Buffer& b, bool select) {
 }
 
 Frame& Editor::makeFrame() {
+  if (minibufferActive()) {  // 開いているミニバッファは中止する（concepts §8）
+    abortMinibuffer();
+    message(L"Quit");
+  }
   Buffer* b = impl_->frames.empty() ? &getOrCreate(L"*scratch*") : &current();
   auto f = std::make_unique<Frame>();
   f->id = FrameId{impl_->nextFrame++};
@@ -551,6 +555,10 @@ Frame& Editor::makeFrame() {
 
 bool Editor::deleteFrame(FrameId id) {
   if (impl_->frames.size() <= 1) return false;
+  if (minibufferActive() && minibufferInFrame(id)) {
+    abortMinibuffer();
+    message(L"Quit");
+  }
   for (std::size_t i = 0; i < impl_->frames.size(); ++i) {
     Frame& f = *impl_->frames[i];
     if (!(f.id == id)) continue;
@@ -570,6 +578,8 @@ bool Editor::deleteFrame(FrameId id) {
 void Editor::selectFrame(FrameId id) {
   for (std::size_t i = 0; i < impl_->frames.size(); ++i) {
     if (!(impl_->frames[i]->id == id) || i == impl_->currentFrame) continue;
+    // 別のフレームへ移る: ミニバッファは中止・インクリメンタル検索は抜ける・打ちかけのキー列は捨てる（concepts §8）
+    leaveTransientInput();
     saveSelectedPoint(*this, selectedWindow());
     impl_->currentFrame = i;
     loadSelectedPoint(*this, selectedWindow());

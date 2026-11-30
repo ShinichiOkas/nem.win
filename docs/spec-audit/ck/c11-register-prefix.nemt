@@ -1,0 +1,156 @@
+# concepts §11 レジスタ・§12 前置引数
+type abcdef
+keys M-< C-SPC C-f C-f C-f
+keys C-x r s a
+msg Copied to register a
+js String(nem.call('region').active) => false
+keys M-> C-x r i a
+text "abcdefabc"
+point 6
+fail jump-to-register {"register":"a"} => Register doesn't contain a buffer position
+fail jump-to-register {"register":"q"} => Register doesn't contain a buffer position
+call goto-char {"position":2}
+keys C-x r SPC p
+msg Saved position in register p
+fail insert-register {"register":"p"} => Register does not contain text
+fail insert-register {"register":"q"} => Register does not contain text
+call switch-to-buffer {"name":"other"}
+keys C-x r j p
+buf *scratch*
+point 2
+call insert {"text":"__"}
+call goto-char {"position":0}
+call jump-to-register {"register":"p"}
+point 2
+call switch-to-buffer {"name":"tmpb"}
+keys C-x r SPC t
+call kill-buffer {}
+fail jump-to-register {"register":"t"} => That register's buffer no longer exists
+keys C-x r i C-g
+msg Quit
+keys C-x r i <f1>
+msg レジスタには 1 文字を使います: <f1>
+keys C-x r g a
+# SPC は空白 1 文字
+call set-mark {"position":0}
+keys C-x r s SPC
+call insert-register {"register":" "}
+# 12 前置引数
+call switch-to-buffer {"name":"p"}
+keys C-u a
+text "aaaa"
+keys C-u C-u b
+text "aaaabbbbbbbbbbbbbbbb"
+call erase-buffer
+keys C-u 1 2 x
+text "xxxxxxxxxxxx"
+call erase-buffer
+keys C-u 3 a
+text "aaa"
+keys M-5 b
+text "aaabbbbb"
+keys M-1 M-2 C-b
+point 0
+keys C-u 3 C-f
+point 3
+keys C-u - 2 C-f
+point 1
+keys M-- C-f
+point 0
+keys M-- M-3 C-b
+point 3
+keys M-3 M-- C-b
+point 6
+call goto-char {"position":0}
+keys ESC 4 C-f
+point 4
+keys C-u C-f
+point 8
+keys C-u - C-f
+point 7
+call erase-buffer
+keys C-u 0 a
+text ""
+keys C-u - a
+msg Negative repetition argument -1
+keys C-u 2 RET
+text "\n\n"
+keys C-u 2 C-o
+text "\n\n\n\n"
+# C-u は直前のコマンドを変えない（kill の結合が続く）
+call erase-buffer
+call insert {"text":"l1\nl2\nl3\n"}
+call goto-char {"position":0}
+keys C-k C-u 1 C-k C-y
+text "l1\nl2\nl3\n"
+# C-u C-k は 4 行
+call erase-buffer
+call insert {"text":"1\n2\n3\n4\n5\n"}
+call goto-char {"position":0}
+keys C-u C-k
+text "5\n"
+# goto-line・goto-char は尋ねない
+call erase-buffer
+call insert {"text":"1\n2\n3\n4\n5\n"}
+keys C-u 3 M-g g
+js String(nem.call('buffer-info').line) => 3
+keys C-u 2 M-g M-g
+js String(nem.call('buffer-info').line) => 2
+keys C-u 5 M-x
+type goto-char
+keys RET
+point 5
+# M-x へ渡る・プロンプト
+call goto-char {"position":0}
+keys C-u 5 M-x
+type forward-char
+keys RET
+point 5
+# 使わないものは捨てる
+keys C-u 3 C-SPC
+js nem.point()+','+nem.call('buffer-info').mark => 5,5
+keys C-g
+keys C-u C-y
+point 13
+# C-g は前置引数を捨てる
+keys C-u 5 C-g C-b
+point 12
+# scroll は lines に
+call erase-buffer
+js (nem.call('insert',{text:Array.from({length:50},(_,i)=>'L'+(i+1)).join('\n')}),'ok') => ok
+call goto-char {"position":0}
+keys C-u 3 C-v
+js String(nem.call('buffer-info').line) => 4
+# 検索は count に
+call erase-buffer
+call insert {"text":"x ab ab ab y"}
+call goto-char {"position":0}
+keys C-u 2 M-x
+type search-forward
+keys RET
+type ab
+keys RET
+point 7
+keys C-u - 2 M-x
+type search-forward
+keys RET
+type ab
+keys RET
+point 2
+# set-option は local: true
+keys C-u M-x
+type set-option
+keys RET
+type tab-width
+keys RET
+type 3
+keys RET
+js nem.call('get-option',{name:'tab-width'})+'' => 3
+call switch-to-buffer {"name":"another"}
+js nem.call('get-option',{name:'tab-width'})+'' => 8
+# other-window の count
+keys C-x 2 C-x 3
+call switch-to-buffer {"name":"w1"}
+keys C-u 2 C-x o
+js nem.call('window-list').map(w=>w.selected?1:0).join('') => 001
+keys C-x 1

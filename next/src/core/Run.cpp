@@ -50,6 +50,16 @@ Value Editor::call(const std::wstring& name, const Value& args) {
   return r;
 }
 
+namespace {
+// 前置引数の途中の表示: C-u- ・ C-u C-u- ・ C-u 12- ・ C-u -- ・ C-u -5-（concepts §12.1）
+std::wstring prefixEchoText(bool hasDigits, bool negative, long long value) {
+  if (hasDigits || negative) return L"C-u " + std::wstring(negative ? L"-" : L"") + (hasDigits ? std::to_wstring(value) : std::wstring());
+  std::wstring s = L"C-u";
+  for (long long v = value; v > 4; v /= 4) s += L" C-u";
+  return s;
+}
+}  // namespace
+
 void Editor::insertText(const std::wstring& text) {
   Buffer& b = working();
   b.insertAtPoint(text);
@@ -153,13 +163,18 @@ void Editor::handleKey(const std::wstring& rawKey) {
   if (!midSequence) {
     int d = 0;
     auto show = [&] {
-      impl_->prefixEcho += L" " + k;
+      impl_->prefixEcho = prefixEchoText(impl_->prefixHasDigits, impl_->prefixNegative, impl_->prefixValue);
       message(impl_->prefixEcho + L"-");
     };
     if (impl_->prefixActive) {
       if (k == L"C-u") {
         if (impl_->prefixHasDigits || impl_->prefixNegative) impl_->prefixDigitsDone = true;
         else impl_->prefixValue *= 4;
+        show();
+        return;
+      }
+      if (k == L"M--") {  // 数字の後の M-- は符号を返す（M-5 M-- は −5）
+        impl_->prefixNegative = !impl_->prefixNegative;
         show();
         return;
       }
@@ -180,6 +195,7 @@ void Editor::handleKey(const std::wstring& rawKey) {
       impl_->prefixHasDigits = impl_->prefixDigitsDone = impl_->prefixNegative = false;
       impl_->prefixValue = 4;
       impl_->prefixEcho = L"C-u";
+      if (!midSequence) clearMessage();
       message(L"C-u-");
       return;
     } else if (k.size() == 3 && k.compare(0, 2, L"M-") == 0 && (isDigitKey(k.substr(2), d) || k[2] == L'-')) {
@@ -188,8 +204,7 @@ void Editor::handleKey(const std::wstring& rawKey) {
       impl_->prefixHasDigits = k[2] != L'-';
       impl_->prefixNegative = k[2] == L'-';
       impl_->prefixValue = impl_->prefixHasDigits ? d : 4;
-      impl_->prefixEcho = k;
-      message(k + L"-");
+      show();
       return;
     }
   }
@@ -220,6 +235,7 @@ void Editor::handleKey(const std::wstring& rawKey) {
       runCommand(o.command, prefix);
       break;
     case KeyDispatcher::Kind::SelfInsert:
+      if (completionKey(o.text)) break;
       takePrefix();
       runCommand(L"self-insert-command", prefix, o.text);
       break;
@@ -252,10 +268,7 @@ void Editor::handleText(const std::wstring& s) {
     if (r->onText(*this, s)) return;
     popReader(r.get());
   }
-  if (single && (impl_->dispatcher.pending() || impl_->prefixActive)) {
-    handleKey(s == L" " ? std::wstring(L"SPC") : s);
-    return;
-  }
+  if (single && !impl_->dispatcher.pending() && !impl_->prefixActive && completionKey(s)) return;
   if (single) {
     handleKey(s == L" " ? std::wstring(L"SPC") : s);
     return;
@@ -284,6 +297,13 @@ void Editor::setMinibufferInput(const std::wstring& s) {
   dirty = true;
 }
 
+// 空白で補完する問い（コマンド名・設定項目の名前）では SPC・? は補完（keys §2.4 の 4）
+bool Editor::completionKey(const std::wstring& text) {
+  if (!minibufferSelected() || !impl_->mb->complete || !impl_->mb->spaceCompletes || (text != L" " && text != L"?")) return false;
+  runCommand(text == L" " ? L"minibuffer-complete-word" : L"minibuffer-completion-help");
+  return true;
+}
+
 void Editor::read(MinibufferRequest r) {
   if (impl_->mb) throw NemError(L"Command attempted to use minibuffer while in minibuffer");
   if (!impl_->minibufferId || !buffer(BufferId{impl_->minibufferId})) {
@@ -303,18 +323,49 @@ void Editor::read(MinibufferRequest r) {
   clearMessage();
 }
 
+// 一覧を出す前の窓に戻す（分けた窓は閉じる・借りた窓は元のバッファ）。どの窓にも出ていなければ *Completions* は消す
 void Editor::closeCompletions() {
-  Editor& ed = *this;
-  auto& impl = *impl_;
-  Buffer* c = ed.findBuffer(L"*Completions*");
-  if (impl.completionWindow.v) {
-    if (Window* w = ed.window(impl.completionWindow)) ed.deleteWindow(*w);
-    impl.completionWindow = {};
+  Buffer* c = findBuffer(L"*Completions*");
+  if (impl_->completionWindow.v) {
+    if (Window* w = window(impl_->completionWindow)) deleteWindow(*w);
+    impl_->completionWindow = {};
   }
-  if (c) ed.killBuffer(c->id);
+  if (impl_->completionBorrowed.v) {
+    Window* w = window(impl_->completionBorrowed);
+    Buffer* back = buffer(BufferId{impl_->completionBorrowedFrom});
+    if (w && back && c && w->buffer == c->id) showInWindow(*w, *back);
+    impl_->completionBorrowed = {};
+  }
+  if (!c) return;
+  for (Frame* f : frameList())
+    for (auto& w : f->windows)
+      if (w->buffer == c->id) return;
+  killBuffer(c->id);
 }
 
 bool Editor::minibufferSelected() const { return impl_->mb.has_value() && !impl_->mbAway; }
+
+bool Editor::minibufferInFrame(FrameId id) const {
+  if (!impl_->mb) return false;
+  for (auto& f : impl_->frames)
+    if (f->id == id)
+      for (auto& w : f->windows)
+        if (w->id == impl_->mbOrigin) return true;
+  return false;
+}
+
+void Editor::leaveTransientInput() {
+  impl_->dispatcher.reset();
+  while (!impl_->readers.empty()) {
+    auto r = impl_->readers.back();
+    impl_->readers.pop_back();
+    r->onExit(*this);
+  }
+  if (impl_->mb) {
+    abortMinibuffer();
+    message(L"Quit");
+  }
+}
 
 // ほかの窓へ移ったまま閉じる時は、開く前の窓へ戻る（無くなっていればそのまま）
 void Editor::returnFromMinibuffer() {
@@ -365,6 +416,20 @@ void Editor::abortMinibuffer() {
   dirty = true;
 }
 
+static bool sameText(const std::wstring& a, const std::wstring& b, bool ignoreCase) {
+  return CompareStringOrdinal(a.c_str(), static_cast<int>(a.size()), b.c_str(), static_cast<int>(b.size()), ignoreCase ? TRUE : FALSE) == CSTR_EQUAL;
+}
+
+static std::wstring commonPrefix(const std::vector<std::wstring>& v, bool ignoreCase) {
+  std::wstring p = v.front();
+  for (const auto& s : v) {
+    std::size_t n = 0;
+    while (n < p.size() && n < s.size() && sameText(p.substr(n, 1), s.substr(n, 1), ignoreCase)) ++n;
+    p.resize(n);
+  }
+  return p;
+}
+
 void Editor::exitMinibuffer() {
   if (!impl_->mb) return;
   std::wstring input = minibufferInput();
@@ -373,13 +438,24 @@ void Editor::exitMinibuffer() {
     auto c = r.complete(L"");
     if (!c.empty()) input = c.front();
   }
+  // 一致を要る表: 一致か空なら確定。そうでなければ補完して、唯一に決まれば確定（concepts §9.2）
   if (r.requireMatch && r.complete) {
+    while (!input.empty() && iswspace(input.front())) input.erase(input.begin());
+    while (!input.empty() && iswspace(input.back())) input.pop_back();
     auto c = r.complete(input);
-    if (std::find(c.begin(), c.end(), input) == c.end()) {
+    const bool exact = std::any_of(c.begin(), c.end(), [&](const std::wstring& s) { return sameText(s, input, r.completingFiles); });
+    if (!input.empty() && !exact) {
       if (c.size() == 1) {
         input = c.front();
-      } else {
+      } else if (c.empty()) {
         impl_->mbNotice = L" [No match]";
+        dirty = true;
+        return;
+      } else {
+        const std::wstring p = commonPrefix(c, r.completingFiles);
+        if (p.size() > input.size()) setMinibufferInput(p);
+        impl_->mbNotice = L" [Incomplete]";
+        showCompletions(c);
         dirty = true;
         return;
       }
@@ -410,64 +486,84 @@ void Editor::exitMinibuffer() {
 std::map<std::wstring, std::vector<std::wstring>>& Editor::minibufferHistories() { return impl_->history; }
 
 void Editor::minibufferHistory(int delta) {
-  if (!impl_->mb || impl_->mb->history.empty()) return;
+  if (!impl_->mb) return;
+  if (impl_->mb->history.empty() || impl_->mb->secret) {
+    impl_->mbNotice = L" [No history]";
+    dirty = true;
+    return;
+  }
   auto& h = impl_->history[impl_->mb->history];
-  if (impl_->mbHistoryIndex == -1) impl_->mbHistorySaved = minibufferInput();
-  int i = impl_->mbHistoryIndex - delta;  // delta < 0 が前の入力
+  int i = impl_->mbHistoryIndex - delta;  // -1 は打ちかけの入力。delta < 0 が前の入力
+  dirty = true;
   if (i < -1) {
-    impl_->mbNotice = L" [End of history]";
+    impl_->mbNotice = L" [End of history; no default available]";
     return;
   }
   if (i >= static_cast<int>(h.size())) {
-    impl_->mbNotice = L" [Beginning of history]";
+    impl_->mbNotice = L" [Beginning of history; no preceding item]";
     return;
   }
+  if (impl_->mbHistoryIndex == -1) impl_->mbHistorySaved = minibufferInput();
   impl_->mbHistoryIndex = i;
   setMinibufferInput(i == -1 ? impl_->mbHistorySaved : h[h.size() - 1 - static_cast<std::size_t>(i)]);
 }
 
-static std::wstring commonPrefix(const std::vector<std::wstring>& v) {
-  std::wstring p = v.front();
-  for (const auto& s : v) {
-    std::size_t n = 0;
-    while (n < p.size() && n < s.size() && p[n] == s[n]) ++n;
-    p.resize(n);
+// 候補の一覧に出す（開いたままなら作り直す）
+void Editor::minibufferCompletionHelp() {
+  if (!impl_->mb) return;
+  dirty = true;
+  if (!impl_->mb->complete) {
+    impl_->mbNotice = L" [No completions]";
+    return;
   }
-  return p;
+  const std::vector<std::wstring> c = impl_->mb->complete(minibufferInput());
+  if (c.empty()) impl_->mbNotice = L" [No match]";
+  else showCompletions(c);
 }
 
 void Editor::minibufferComplete(bool word) {
   if (!impl_->mb) return;
+  if (word && (!impl_->mb->complete || !impl_->mb->spaceCompletes)) {  // 空白で補完しない所の SPC は空白
+    insertText(L" ");
+    return;
+  }
+  dirty = true;
   if (!impl_->mb->complete) {
-    if (word) insertText(L" ");
+    impl_->mbNotice = L" [No completions]";
     return;
   }
   const std::wstring input = minibufferInput();
   std::vector<std::wstring> c = impl_->mb->complete(input);
-  dirty = true;
   if (c.empty()) {
     impl_->mbNotice = L" [No match]";
     return;
   }
-  std::wstring p = commonPrefix(c);
+  const bool ignoreCase = impl_->mb->completingFiles;
+  std::wstring p = commonPrefix(c, ignoreCase);
   if (word && p.size() > input.size()) {
-    // 1 語ぶんだけ伸ばす
-    std::size_t i = input.size() + 1;
-    while (i < p.size() && p[i - 1] != L'-') ++i;
-    p.resize(i);
+    // 入力の後ろの最初の区切り（文字・数字でない字）まで
+    std::size_t i = input.size();
+    while (i < p.size() && iswalnum(p[i])) ++i;
+    if (i < p.size()) p.resize(i + 1);
   }
-  if (p.size() > input.size()) {
+  if (p.size() > input.size() || (c.size() == 1 && p != input)) {
     setMinibufferInput(p);
-    if (c.size() == 1) impl_->mbNotice = L" [Sole completion]";
+    const bool directory = !p.empty() && (p.back() == L'\\' || p.back() == L'/');
+    if (c.size() == 1 && p == c.front() && !directory) impl_->mbNotice = L" [Sole completion]";
+    if (findBuffer(L"*Completions*") && (impl_->completionWindow.v || impl_->completionBorrowed.v)) showCompletions(impl_->mb->complete(p));
     return;
   }
   if (c.size() == 1) {
-    if (c.front() != input) setMinibufferInput(c.front());
     impl_->mbNotice = L" [Sole completion]";
     return;
   }
-  if (std::find(c.begin(), c.end(), input) != c.end()) impl_->mbNotice = L" [Complete, but not unique]";
-  // *Completions*
+  if (std::any_of(c.begin(), c.end(), [&](const std::wstring& s) { return sameText(s, input, ignoreCase); }))
+    impl_->mbNotice = L" [Complete, but not unique]";
+  showCompletions(c);
+}
+
+// *Completions* を、ミニバッファを開いた窓とは別の窓に出す
+void Editor::showCompletions(const std::vector<std::wstring>& c) {
   std::vector<std::wstring> shown = c;
   if (impl_->mb->completingFiles) {
     for (auto& s : shown) {
@@ -489,11 +585,29 @@ void Editor::minibufferComplete(bool word) {
   Buffer& b = getOrCreate(L"*Completions*");
   b.setContent(text);
   if (modes_.findMajor(L"completion-list-mode")) setMajorMode(b, L"completion-list-mode");
-  if (!windowShowing(b.id)) {
-    const std::size_t before = currentFrame().windows.size();
-    Window& w = displayBuffer(b);
-    if (currentFrame().windows.size() > before) impl_->completionWindow = w.id;
+  for (auto& w : currentFrame().windows)
+    if (w->buffer == b.id) {
+      setWindowPoint(*w, 0);
+      return;
+    }
+  Window* from = window(impl_->mbOrigin);
+  if (!from) from = currentFrame().windows.front().get();
+  if (currentFrame().windows.size() == 1) {
+    try {
+      Window& n = splitWindow(*from, true);
+      showInWindow(n, b);
+      impl_->completionWindow = n.id;
+    } catch (const NemError&) {
+    }
+    return;
   }
+  for (auto& w : currentFrame().windows)
+    if (w->id != from->id) {
+      impl_->completionBorrowed = w->id;
+      impl_->completionBorrowedFrom = w->buffer.v;
+      showInWindow(*w, b);
+      return;
+    }
 }
 
 // ---- 補完の元
@@ -525,9 +639,9 @@ Completer Editor::bufferCompleter() {
   };
 }
 
-Completer Editor::fileCompleter() {
+Completer Editor::fileCompleter(bool directoriesOnly) {
   const std::wstring base = working().directory;
-  return [base](const std::wstring& rawInput) {
+  return [base, directoriesOnly](const std::wstring& rawInput) {
     std::vector<std::wstring> r;
     const std::wstring input = substituteTypedPath(rawInput);
     const std::size_t slash = input.find_last_of(L"\\/");
@@ -537,9 +651,13 @@ Completer Editor::fileCompleter() {
     for (const auto& [name, isDir] : listDirectory(abs)) {
       if (name.size() < leaf.size()) continue;
       if (CompareStringOrdinal(name.c_str(), static_cast<int>(leaf.size()), leaf.c_str(), static_cast<int>(leaf.size()), TRUE) != CSTR_EQUAL) continue;
-      r.push_back(dir + leaf + name.substr(leaf.size()) + (isDir ? L"\\" : L""));
+      if (!name.empty() && name.front() == L'.' && (leaf.empty() || leaf.front() != L'.')) continue;  // . の名前は . を打ったときだけ
+      if (directoriesOnly && !isDir) continue;
+      r.push_back(dir + name + (isDir ? L"\\" : L""));
     }
-    std::sort(r.begin(), r.end());
+    std::sort(r.begin(), r.end(), [](const std::wstring& x, const std::wstring& y) {
+      return CompareStringOrdinal(x.c_str(), static_cast<int>(x.size()), y.c_str(), static_cast<int>(y.size()), TRUE) == CSTR_LESS_THAN;
+    });
     return r;
   };
 }

@@ -149,7 +149,7 @@ void registerCoreCommands(Editor& ed) {
     r.prompt = L"Change default directory: ";
     r.initial = displayPath(e->working().directory) + L"\\";
     r.history = L"file";
-    r.complete = e->fileCompleter();
+    r.complete = e->fileCompleter(true);  // cd の補完はディレクトリだけ
     r.completingFiles = true;
     return r;
   });

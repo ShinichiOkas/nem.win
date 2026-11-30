@@ -458,12 +458,17 @@ void registerSearchCommands(Editor& ed) {
 
   auto searcher = [e](const std::wstring& name, const wchar_t* param, bool regex, bool backward, const std::wstring& prompt) {
     Command& c = e->implement(name, [e, param, regex, backward](const CallContext& ctx) { return searchCommand(*e, ctx, param, regex, backward); });
-    c.collect = e->askString(param, [prompt] {
+    const Editor::Collect ask = e->askString(param, [prompt] {
       MinibufferRequest r;
       r.prompt = prompt;
       r.history = L"minibuffer";
       return r;
     });
+    // 前置引数は何個目か（concepts §12.2）
+    c.collect = [ask](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
+      if (prefix && !args.get(L"count")) args.set(L"count", Value::integer(*prefix));
+      ask(prefix, std::move(args), proceed);
+    };
   };
   searcher(L"search-forward", L"string", false, false, L"Search: ");
   searcher(L"search-backward", L"string", false, true, L"Search backward: ");

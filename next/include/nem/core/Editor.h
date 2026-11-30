@@ -157,6 +157,7 @@ struct MinibufferRequest {
   bool requireMatch = false;       // 候補に無ければ " [No match]"
   bool secret = false;             // • で表示
   bool asciiOnly = false;          // 英字だけの問い（keys §7.2）
+  bool spaceCompletes = false;     // SPC・? を補完に使う表（コマンド名・設定項目の名前。concepts §9.2）
   std::function<void(const std::wstring&)> done;   // RET。中で次の read を呼んでよい
   std::function<void()> cancel;                    // C-g
   // 打つたびに呼ぶ（絞り込みの表示などの機能用・任意）
@@ -329,6 +330,11 @@ class Editor {
   void returnFromMinibuffer();              // ほかの窓を選んでいたら、開く前の窓へ戻る（閉じる前に呼ぶ）
   void exitMinibuffer();                    // RET の中身
   void minibufferComplete(bool word = false);
+  void minibufferCompletionHelp();                     // ?（候補の一覧を出す）
+  bool minibufferInFrame(FrameId id) const;            // 開いたミニバッファの元の窓がそのフレームか
+  void leaveTransientInput();                          // 打ちかけのキー列・読み取り・ミニバッファをやめる（フレームを移る時）
+  void showCompletions(const std::vector<std::wstring>& candidates);
+  bool completionKey(const std::wstring& text);        // 空白で補完する問いの SPC・? を受けたら真
   void minibufferHistory(int delta);
   // 履歴の中身（名前 → 古い順）と、確定した入力が足されたときの知らせ（history.json は features/persist）
   std::map<std::wstring, std::vector<std::wstring>>& minibufferHistories();
@@ -337,7 +343,7 @@ class Editor {
   std::vector<std::function<void(std::vector<std::wstring>& problems)>> onStartupLoad;
   Completer commandCompleter();
   Completer bufferCompleter();
-  Completer fileCompleter();
+  Completer fileCompleter(bool directoriesOnly = false);
   static Completer listCompleter(std::vector<std::wstring> all);
 
   void pushReader(std::shared_ptr<KeyReader> r);

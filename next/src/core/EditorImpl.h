@@ -34,6 +34,8 @@ struct Editor::Impl {
   std::vector<std::function<void()>> deferred;  // コマンドが戻った後に走らせる（ミニバッファの done）
   std::map<std::wstring, std::vector<std::wstring>> history;
   WindowId completionWindow{};                  // *Completions* のために分けた窓
+  WindowId completionBorrowed{};                // *Completions* を出すために借りた窓と、元のバッファ
+  std::uint32_t completionBorrowedFrom = 0;
 
   std::vector<std::shared_ptr<KeyReader>> readers;
 
