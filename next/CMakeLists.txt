@@ -43,6 +43,24 @@ target_link_libraries(NemCore PUBLIC NemText NemBoundary)
 
 add_library(NemJsHost STATIC src/jshost/WebView2Host.cpp)
 target_link_libraries(NemJsHost PUBLIC NemBoundary)
+# WebView2 SDK（install.bat の [3/5] が external/webview2-sdk に取る。別の場所は -DNEM_WEBVIEW2_SDK=<dir>）
+set(NEM_WEBVIEW2_SDK "${CMAKE_CURRENT_SOURCE_DIR}/../external/webview2-sdk" CACHE PATH "WebView2 SDK (NuGet Microsoft.Web.WebView2)")
+if(EXISTS "${NEM_WEBVIEW2_SDK}/build/native/include/WebView2.h")
+  set(NEM_JS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/js")
+  set(NEM_JS_GEN "${CMAKE_CURRENT_BINARY_DIR}/generated")
+  add_custom_command(OUTPUT "${NEM_JS_GEN}/js_embed.h"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${NEM_JS_GEN}"
+    COMMAND ${CMAKE_COMMAND} "-DIN_DIR=${NEM_JS_DIR}" "-DOUT=${NEM_JS_GEN}/js_embed.h" -P "${NEM_JS_DIR}/embed.cmake"
+    DEPENDS "${NEM_JS_DIR}/worker.js" "${NEM_JS_DIR}/relay.js" "${NEM_JS_DIR}/embed.cmake"
+    VERBATIM)
+  target_sources(NemJsHost PRIVATE "${NEM_JS_GEN}/js_embed.h")
+  target_include_directories(NemJsHost PRIVATE "${NEM_JS_GEN}")
+  target_include_directories(NemJsHost SYSTEM PRIVATE "${NEM_WEBVIEW2_SDK}/build/native/include")
+  target_compile_definitions(NemJsHost PRIVATE NEM_HAVE_WEBVIEW2=1)
+  target_link_libraries(NemJsHost PUBLIC "${NEM_WEBVIEW2_SDK}/build/native/x64/WebView2LoaderStatic.lib" ole32 shlwapi version advapi32 user32)
+else()
+  message(WARNING "WebView2 SDK が無い（${NEM_WEBVIEW2_SDK}）。JsHost は「JavaScript は動きません」を返す代わりになる。install.bat [3/5] で取る")
+endif()
 
 add_library(NemShell STATIC src/shell/Shell.cpp)
 target_link_libraries(NemShell PUBLIC NemBoundary)

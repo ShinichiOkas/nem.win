@@ -10,7 +10,7 @@
 //  - JsHost は窓（Shell の HWND）に依存しない: nem-spec の台本から窓なしで立ち上がる。台本ごとに新しい realm（worker の作り直し）。
 //  - タイマー（nem.setTimeout）は中核が持ち、時計は差し替えられる（台本では仮の時計を進める）。
 // 線の上の符号（文字の並べ方）は JsPort.cpp と包みの JS（js/）で閉じ、ここでは意味の型だけを固定する。
-// 守る仕様: js-api §1〜§6（入口・誤りの文言・値の変換・35 個の関数・platform）、mac-behavior.md §1〜§3、AD-5。
+// 守る仕様: js-api §1〜§6（入口・誤りの文言・値の変換・37 個の関数・platform）、mac-behavior.md §1〜§3、AD-5。
 #pragma once
 #include <chrono>
 #include <functional>
@@ -25,7 +25,7 @@ namespace nem::js {
 
 // ---- 入口（js-api §1.3。nem から JS へ入る口。どれも同期に走り切る）
 enum class Entry : std::uint8_t {
-  LoadStartup,     // 起動時の読み込み（同梱 5 本 → init.js。1 本の誤りで次を止めない・§2.2）
+  LoadStartup,     // 起動時の読み込み（同梱 6 本 → init.js。1 本の誤りで次を止めない・§2.2）
   LoadFile,        // load-file（評価の前にタイマーを全部止める・§3.8）
   EvalExpression,  // eval-expression（結果は String(結果)）
   Command,         // defineCommand の本体（引数は args 1 つ・既定 {}）
@@ -116,7 +116,19 @@ class JsHost {
 std::unique_ptr<JsHost> createWebView2Host();
 
 // ---- JsPort（中核の側）。中核のスレッドだけが使う。
-// nem.* の受け皿（35 個の関数の意味）は中核の Commands・Editor が NemApi として渡す。JsPort は線と待ちと折り返しだけを持つ。
+// nem.* の受け皿（37 個の関数の意味）は中核の Commands・Editor が NemApi として渡す。JsPort は線と待ちと折り返しだけを持つ。
+//
+// 包みの JS（next/js/worker.js）が型を揃えてから渡す引数の形（中核は種類を前提にしてよい。S=String・I=Int・F=Function の札）:
+//  message(S) insert(S) point() gotoChar(I) bufferString() bufferName() lineText(I) lineCount() currentLine() charCount(S)
+//  lineStart(I) setBufferText(S,S) findFile(S) call(S 名前, Object 引数〈小数などは JS の側で例外にした後〉) commands()
+//  runCommand(S) keys(S) bindKey(S,S) defineCommand(S 名前, F か Null, S doc〈省略は "JavaScript で定義"〉)
+//  defineOption(Object spec) setOption(S, 値〈変換できない値は Null〉, Bool local) getOption(S)
+//  defineMajorMode(Object spec: indent・preview は F。options は鍵ごとに変換〈変換できない値は Null〉) defineMinorMode(Object spec: toggled は F)
+//  highlight(S code, S lang) addHook(S hook, S id, F か Null) removeHook(S,S) setFace(S, Object spec) setModeSyntax(S, 値)
+//  setSurvivalCard(Object) defineProjectType(Object spec: command は S か F) fileExists(S) readFile(S) defineAIPreset(Object spec: system は S か F)
+//  spec のオブジェクトでない引数は空の Object になる。spec の直下の変換できない数（1.5 など）は文字列 "1.5" で来る（型の検査に回す）。
+//  setTimeout・clearTimeout・clearAllTimers は JsPort が自分で持つので来ない。platform は JS の値。
+//  捕まえられなかった例外のエコー "JS error: …" は JsPort が message で出す（どの入口でも・§2.2）。入口ごとの続きの扱いは呼び手。
 class NemApi {
  public:
   virtual ~NemApi() = default;
@@ -135,7 +147,14 @@ class JsPort {
   ~JsPort();
   // 入口を 1 回走らせ、答えまで中核のスレッドで待つ（Inbox::takeJs）。待つ間は、いま走っている JS から来た nem.* だけを処理する。
   // 入れ子（NemApi::call の中から enter）は折り返しとして線に出る。
+  // Load* の誤りは error = "JS error: " + String(e)、line は取れた時だけ。eval-expression の成功の value は String(結果)。
+  // LoadFile は評価の前にタイマーを全部止める。Command の引数は args[0]（Object でなければ {} を渡す）。
   EntryOutcome enter(const EntryCall& call);
+  // 起動時の読み込み（js-api §5）: modesDir の *.js をファイル名の順（バイトの順）に、続けて initFile（空・無ければ読まない）。
+  // 1 本の誤りで次を止めない。返すのは「<ファイル名>: <例外>」の一覧（呼び手が "JS の読み込みで誤り: a / b" にまとめる・§2.2）。
+  std::vector<std::wstring> loadStartup(const std::wstring& modesDir, const std::wstring& initFile);
+  // realm を作り直す（関数の札とタイマーは無効になる。台本ごと・時間切れの後）。JsHost::newRealm を直に呼ばずにこれを使う。
+  Status resetRealm();
   // 入口の外（JS の非同期の源）から来た nem.* を中核の列で処理する（その中で JS を要しても同じ折り返し）。
   void handleOutside(const input::JsInbound& m);
   // 中核のタイマー（nem.setTimeout。番号は 1 から増え、読み直しでも戻らない）。期限は clock で判定する。
