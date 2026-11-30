@@ -296,7 +296,22 @@ void runRenderTests(void (*check)(bool, const wchar_t*)) {
     check(nem::win::lineScrollColumns(79, 80) == 39 && nem::win::lineScrollColumns(150, 80) == 110,
           L"lineScrollColumns: scrolls the cursor to the middle when it would leave the window");
 
-    // ---- 10. OS のキー → キー名（前置きの次の 1 打は英語配列なので、配列に依らず同じ結果） ----
+    // ---- 11. M-x compile の問い ----
+    {
+        nem::Editor ed;
+        std::wstring prompt, history, initial;
+        ed.askString = [&](const std::wstring& p, const std::wstring& h, nem::AskStringHook::Done, const nem::AskOptions& o) {
+            prompt = p;
+            history = h;
+            initial = o.initial;
+        };
+        ed.registry.run(L"compile");
+        check(prompt == L"Compile command: " && history == L"compile" && !initial.empty(),
+              L"M-x compile asks with the default command as the initial input");
+        check(!ed.compile->running(), L"M-x compile does not start before the answer");
+    }
+
+    // ---- 10. OS のキー → キー名（日本語配列と US 配列で同じになる打鍵だけを見る） ----
     {
         auto name = [](WPARAM vk, bool ctrl, bool alt, bool shift) {
             nem::win::Modifiers m;
@@ -306,8 +321,9 @@ void runRenderTests(void (*check)(bool, const wchar_t*)) {
             return nem::win::translateKeyDown(vk, 0, true, m).keyName;
         };
         check(name('5', true, true, true) == L"C-M-%", L"key: Ctrl+Alt+Shift+5 -> C-M-%");
-        check(name(VK_OEM_MINUS, true, false, true) == L"C-_", L"key: Ctrl+Shift+- -> C-_");
-        check(name('2', true, false, true) == L"C-@", L"key: Ctrl+Shift+2 -> C-@");
+        check(nem::win::asciiCapableChar(L"(", L"*") == L"(", L"key: after a prefix the current layout wins (JIS Shift+8 is '(')");
+        check(nem::win::asciiCapableChar(L"\x0439", L"q") == L"q" && nem::win::asciiCapableChar(L"", L"x") == L"x",
+              L"key: after a prefix a non-ASCII layout falls back to the US layout");
         check(name('A', true, false, true) == L"C-a", L"key: Ctrl+Shift+A -> C-a (W-22)");
         check(name('A', false, true, true) == L"M-A", L"key: Alt+Shift+A -> M-A");
         check(name('E', true, false, false) == L"C-e", L"key: Ctrl+E -> C-e");

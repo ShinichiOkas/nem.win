@@ -56,11 +56,15 @@ KeyTranslation translateChar(WPARAM ch, LPARAM lParam, bool afterPrefix);
 // 仮想キー → 名前キー（"<left>"・"RET"・"<f1>" …）。名前キーでなければ空。
 std::wstring namedBaseForVirtualKey(WPARAM vk);
 
-// 仮想キーを英語（US）配列で文字にする（前置きの次の 1 打に使う）。文字でなければ空。shift で大小・記号を選ぶ。
+// 仮想キーを英語（US）配列で文字にする（いまの配列で字が出ないときの代わり）。文字でなければ空。shift で大小・記号を選ぶ。
 std::wstring usLayoutChar(WPARAM vk, bool shift);
 
 // 仮想キーをいまの配列で文字にする（ToUnicodeEx。無修飾・Shift だけで出る文字）。出なければ空。
 std::wstring layoutChar(WPARAM vk, LPARAM lParam, bool shift);
+
+// 前置きの次の 1 打の字（keys.md §7.1「英字配列（現在の配列が ASCII を打てなければ US 配列）」）:
+//   いまの配列の字が ASCII の !〜~ ならそれ（日本語配列の Shift+8 は "("）、そうでなければ US 配列の字。
+std::wstring asciiCapableChar(const std::wstring& fromCurrentLayout, const std::wstring& fromUsLayout);
 
 // 修飾と基からキー名を組む（C- M- S- の順。基が 1 文字なら Shift は文字に畳む: S- は名前キーにだけ付ける）。
 std::wstring composeKeyName(bool ctrl, bool meta, bool shift, const std::wstring& base);

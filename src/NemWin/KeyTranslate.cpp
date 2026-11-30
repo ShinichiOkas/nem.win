@@ -131,6 +131,11 @@ std::wstring layoutChar(WPARAM vk, LPARAM lParam, bool shift) {
     return s;
 }
 
+std::wstring asciiCapableChar(const std::wstring& fromCurrentLayout, const std::wstring& fromUsLayout) {
+    const bool ascii = fromCurrentLayout.size() == 1 && fromCurrentLayout[0] >= 0x21 && fromCurrentLayout[0] <= 0x7E;
+    return ascii ? fromCurrentLayout : fromUsLayout;
+}
+
 std::wstring composeKeyName(bool ctrl, bool meta, bool shift, const std::wstring& base) {
     std::wstring out;
     if (ctrl) out += L"C-";
@@ -167,8 +172,7 @@ KeyTranslation translateKeyDown(WPARAM vk, LPARAM lParam, bool afterPrefix, cons
     // 修飾なし（Shift だけ）の文字: 前置きの次の 1 打は英語配列でキー名に、それ以外は WM_CHAR（IME を通る）に任せる
     if (!m.ctrl && !m.alt) {
         if (afterPrefix) {
-            std::wstring c = usLayoutChar(vk, m.shift);
-            if (c.empty()) c = layoutChar(vk, lParam, m.shift);
+            const std::wstring c = asciiCapableChar(layoutChar(vk, lParam, m.shift), usLayoutChar(vk, m.shift));
             if (c.empty()) { r.kind = KeyTranslation::Kind::Ignore; return r; }
             r.kind = KeyTranslation::Kind::Key;
             r.keyName = nem::key::normalize(c);
@@ -179,13 +183,13 @@ KeyTranslation translateKeyDown(WPARAM vk, LPARAM lParam, bool afterPrefix, cons
     }
 
     // Ctrl か Alt の組: 基の文字を決める。
-    //   前置きの次の 1 打は英語配列。それ以外はいまの配列（出なければ英語配列）。
+    //   いまの配列で引く（出なければ US 配列）。前置きの次の 1 打は ASCII の字に限る（keys.md §7.1）。
     //   Shift は文字に畳む（keys.md §1。記号は Shift 後の字: C-M-% ・C-@・C-_。Alt+Shift+文字 は M-A）。
     //   W-22: Ctrl+Shift+英字 は Shift を落とす（下で小文字にする）。
     std::wstring base;
     const bool keepShiftInChar = m.shift;
     if (afterPrefix) {
-        base = usLayoutChar(vk, keepShiftInChar);
+        base = asciiCapableChar(layoutChar(vk, lParam, keepShiftInChar), usLayoutChar(vk, keepShiftInChar));
     } else {
         base = layoutChar(vk, lParam, keepShiftInChar);
         if (base.empty()) base = usLayoutChar(vk, keepShiftInChar);

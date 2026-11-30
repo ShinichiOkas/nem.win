@@ -163,7 +163,22 @@ void registerFeatureCommands(Editor& ed) {
     def(reg, L"compile", L"ビルドする（*compilation*。裏で走る）。command・directory を省けばプロジェクトの既定",
         {optStr(L"command", L"コマンド行（省略でプロジェクトの既定）"), optStr(L"directory", L"走らせるディレクトリ（省略でプロジェクトの根）")},
         L"object", true, L"write", true,
-        [E](const CallContext& cc) -> Value { return E->compile->compile(cc.string(L"command"), cc.string(L"directory")); });
+        [E](const CallContext& cc) -> Value { return E->compile->compile(cc.string(L"command"), cc.string(L"directory")); },
+        // M-x compile は「Compile command: 」と尋ねる（既定のコマンドを入力欄に入れて。nem.mac Compile.swift）。
+        //   尋ねる口が無ければ（台本・検査）既定のまま走らせる。
+        [E](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+            const Value* given = args.get(L"command");
+            if ((given && given->isString() && !given->s.empty()) || !E->askString) { proceed(args); return; }
+            const auto defaults = E->compile->defaultCompileCommand(E->currentBuffer().defaultDirectory());
+            const Value* dir = args.get(L"directory");
+            if (!dir || !dir->isString() || dir->s.empty()) args.set(L"directory", Value::string(defaults.second));
+            AskOptions opts;
+            opts.initial = defaults.first;
+            E->askString(L"Compile command: ", L"compile", [args, proceed](const std::wstring& input) mutable {
+                args.set(L"command", Value::string(input));
+                proceed(args);
+            }, opts);
+        });
     def(reg, L"recompile", L"最後のコンパイルを同じディレクトリでもう一度（g）", {}, L"null", true, L"write", false,
         [E](const CallContext&) -> Value { E->compile->recompile(); return Value::null(); });
     def(reg, L"kill-compilation", L"走っているコンパイルを止める", {}, L"null", true, L"write", false,
