@@ -1,14 +1,59 @@
-// Inbox（入力の列）。持ち主は役 A（中核）。Shell・JsHost・働き手も push で使う。いまは骨組みだけ。
+// Inbox（入力の列）。持ち主は役 A（中核）。Shell・JsHost・働き手も push で使う。
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+
 #include "nem/Input.h"
 
 namespace nem::input {
 
-struct Inbox::Impl {};
+struct Inbox::Impl {
+  std::mutex m;
+  std::condition_variable cv;
+  std::deque<Event> q;
+};
 
 Inbox::Inbox() : impl_(std::make_unique<Impl>()) {}
 Inbox::~Inbox() = default;
-void Inbox::push(Event) {}  // 未実装
-std::optional<Event> Inbox::take(std::optional<std::chrono::steady_clock::time_point>) { return std::nullopt; }
-std::optional<JsInbound> Inbox::takeJs(std::optional<std::chrono::steady_clock::time_point>) { return std::nullopt; }
+
+void Inbox::push(Event e) {
+  {
+    std::lock_guard<std::mutex> g(impl_->m);
+    impl_->q.push_back(std::move(e));
+  }
+  impl_->cv.notify_all();
+}
+
+std::optional<Event> Inbox::take(std::optional<std::chrono::steady_clock::time_point> deadline) {
+  std::unique_lock<std::mutex> g(impl_->m);
+  auto ready = [&] { return !impl_->q.empty(); };
+  if (deadline) {
+    if (!impl_->cv.wait_until(g, *deadline, ready)) return std::nullopt;
+  } else {
+    impl_->cv.wait(g, ready);
+  }
+  Event e = std::move(impl_->q.front());
+  impl_->q.pop_front();
+  return e;
+}
+
+std::optional<JsInbound> Inbox::takeJs(std::optional<std::chrono::steady_clock::time_point> deadline) {
+  std::unique_lock<std::mutex> g(impl_->m);
+  auto find = [&] {
+    for (auto it = impl_->q.begin(); it != impl_->q.end(); ++it)
+      if (std::holds_alternative<JsInbound>(*it)) return it;
+    return impl_->q.end();
+  };
+  auto ready = [&] { return find() != impl_->q.end(); };
+  if (deadline) {
+    if (!impl_->cv.wait_until(g, *deadline, ready)) return std::nullopt;
+  } else {
+    impl_->cv.wait(g, ready);
+  }
+  auto it = find();
+  JsInbound r = std::move(std::get<JsInbound>(*it));
+  impl_->q.erase(it);
+  return r;
+}
 
 }  // namespace nem::input

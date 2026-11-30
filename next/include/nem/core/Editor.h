@@ -1,0 +1,377 @@
+// 中核の公開ヘッダ: バッファ・窓・フレーム・ミニバッファ・コマンドの実行を、機能を載せ替える役が使う口。
+// 持ち主は役 A（中核）。使ってよいのは中核（NemCore）の中の部品だけ（Shell・JsHost は include しない）。
+// スレッド: ここの全部は中核のスレッドだけが触る。ほかのスレッドから中核へ戻すのは post() だけ。
+// 誤りは NemError を投げる（コマンドの本体の誤りは呼び手がエコー・JS の Error・外の口の error に直す）。
+//
+// 機能を足す役の決まり:
+//   1. next/src/core/<機能>.cpp に `void register<機能>(Editor&)` を書き、next/src/core/Features.cpp の一覧に 1 行足す
+//      （next/CMakeLists.txt の NemCore のソースにも 1 行足す）。
+//   2. 全 227 コマンドは registry.json（external/nem.mac/docs/spec/generated）から「未実装」で登録済み。
+//      本体を入れるのは editor.implement(L"名前", body)（引数の宣言・doc・戻り値の型・remote は登録済みのまま）。
+//      対話で尋ねるコマンドは implement の戻り値の collect を差し込む（下の ask… の部品）。
+//      キーは registry.json の既定の割り当てがもう入っている。
+//   3. JS（nem.*）の受け皿 NemApi は役 A が src/core/NemApi.cpp に書く。JS の定義したコマンドは中核の登録簿に載る。
+#pragma once
+#include <chrono>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "nem/Base.h"
+#include "nem/Input.h"
+#include "nem/JsPort.h"
+#include "nem/Snapshot.h"
+#include "nem/Text.h"
+#include "nem/core/Command.h"
+#include "nem/core/FileIO.h"
+#include "nem/core/Hooks.h"
+#include "nem/core/KeyName.h"
+#include "nem/core/Keymap.h"
+#include "nem/core/Modes.h"
+#include "nem/core/Options.h"
+
+namespace nem::core {
+
+class Editor;
+
+// ---------------------------------------------------------------- バッファ（concepts §2）
+class Buffer {
+ public:
+  Buffer(BufferId id, std::wstring name);
+  Buffer(const Buffer&) = delete;
+  Buffer& operator=(const Buffer&) = delete;
+
+  const BufferId id;
+  std::wstring name;                 // 変えるときは Editor::renameBuffer
+  text::Text text;                   // 読むのは自由。書くのは下の insert/erase/replace（読み取り専用と変更の印を守る）
+  FileState file;                    // path・coding（files-state §3）。ファイルの無いバッファは path なし
+  std::wstring directory;            // 既定のディレクトリ（OS の表記・末尾の区切りなし）
+
+  Pos size() const { return text.size(); }
+  Pos point() const { return text.markerPos(point_); }
+  void setPoint(Pos p) { text.setMarker(point_, text.clamp(p)); }
+  std::optional<Pos> mark() const;
+  void setMark(Pos p);
+  void clearMark();
+  bool markActive = false;           // 領域の強調（concepts §3.4）
+  // 選んでいる領域 [start, end)（マークが無ければ nullopt。markActive は問わない）
+  std::optional<std::pair<Pos, Pos>> region() const;
+
+  bool modified() const { return modified_; }
+  void setModified(bool m) { modified_ = m; }
+
+  std::wstring lineText(LineNo l) const { return text.lineText(l); }
+  LineNo currentLine() const { return text.lineOf(point()); }
+  std::wstring substring(Pos s, Pos e) const { return text.substring(s, e); }
+  std::wstring allText() const { return text.substring(0, text.size()); }  // 大きいバッファでは使わない
+
+  // ---- 書き換え（読み取り専用なら NemError「Buffer is read-only: <名前>」）
+  // insert はポイントより前への挿入ならポイントがずれ、ちょうどポイントの位置なら動かさない。insertAtPoint は後ろへ動かす。
+  void insert(Pos at, std::wstring_view s);
+  void insertAtPoint(std::wstring_view s);
+  void erase(Pos start, Pos end);
+  void replace(Pos start, Pos end, std::wstring_view s);
+  // 特別なバッファの作り直し（*Help*・Dired・setBufferText）。読み取り専用でも書き、取り消しを捨て、modified を偽にする。
+  void setContent(std::wstring_view s, bool keepPoint = false);
+  // プロセスの出力の追記（読み取り専用でも書く・modified を立てない・ポイントが末尾なら追う）
+  void appendOutput(std::wstring_view s);
+
+  bool readOnly() const { return readOnly_; }   // 中身は ModeRegistry（Editor::setReadOnly で変える）
+
+  // 機能ごとの状態（Dired の一覧・compile の出力の場所・端末の画面など）。鍵は機能の名前。
+  std::map<std::wstring, std::shared_ptr<void>> data;
+  template <class T> T* get(const std::wstring& key) const {
+    auto it = data.find(key);
+    return it == data.end() ? nullptr : static_cast<T*>(it->second.get());
+  }
+  template <class T> T& ensure(const std::wstring& key) {
+    auto& p = data[key];
+    if (!p) p = std::make_shared<T>();
+    return *static_cast<T*>(p.get());
+  }
+  std::vector<std::function<void()>> onKill;    // 閉じる直前（プロセスを止める等）
+  std::optional<std::pair<Pos, Pos>> isearchMatch;  // isearch の今の一致（描画の重ね）
+  bool internal = false;                        // 一覧に出さない（名前が空白で始まる物）
+  bool isMinibuffer = false;
+
+ private:
+  friend class Editor;
+  void checkWritable() const;
+  text::MarkerId point_;
+  std::optional<text::MarkerId> mark_;
+  bool modified_ = false;
+  bool readOnly_ = false;
+};
+
+// ---------------------------------------------------------------- 窓とフレーム（concepts §7〜§8）
+struct Window {
+  WindowId id;
+  BufferId buffer;
+  text::MarkerId point;     // 選んでいない間のポイント（選んでいる窓のポイントは Buffer::point()）
+  LineNo top = 0;           // 先頭に見える行
+  view::Rect rect;          // モードラインの行を含む。Editor が分け方から計算する
+  bool followCursor = true; // 次の描画でポイントが見える位置へ top を直す
+  int bodyRows() const { return rect.rows > 1 ? rect.rows - 1 : 1; }
+};
+
+class Frame {
+ public:
+  FrameId id;
+  int rows = 36, cols = 100;       // Shell の ResizeEvent。最後の 1 行はミニバッファ／エコー、残りを窓が分ける
+  WindowId selected;
+  std::vector<std::unique_ptr<Window>> windows;   // other-window の順
+  std::wstring title = L"nem";
+  struct Split;                    // 分け方の木（Editor の中だけ）
+  std::shared_ptr<Split> layout;
+};
+
+// ---------------------------------------------------------------- ミニバッファ（concepts §9）
+using Completer = std::function<std::vector<std::wstring>(const std::wstring& input)>;
+
+struct MinibufferRequest {
+  std::wstring prompt;
+  std::wstring initial;
+  std::wstring history;            // 履歴の鍵（"command"・"file"・"buffer" など。空は履歴なし）
+  Completer complete;              // 入力全体 → 候補（入力全体を置き換える形の文字列）。無ければ補完なし
+  bool completingFiles = false;    // 候補の表示を末尾の名前にする
+  bool defaultToFirst = false;     // 空の RET で最初の候補
+  bool requireMatch = false;       // 候補に無ければ " [No match]"
+  bool secret = false;             // • で表示
+  bool asciiOnly = false;          // 英字だけの問い（keys §7.2）
+  std::function<void(const std::wstring&)> done;   // RET。中で次の read を呼んでよい
+  std::function<void()> cancel;                    // C-g
+  // 打つたびに呼ぶ（絞り込みの表示などの機能用・任意）
+  std::function<void(const std::wstring&)> changed;
+};
+
+// 打鍵の横取り（isearch・query-replace・1 文字の読み取り）。積んだ順の最後が先に受ける。
+class KeyReader {
+ public:
+  virtual ~KeyReader() = default;
+  // 真なら食べた。偽なら Editor はこの読み取りを外し（onExit を呼ぶ）、同じキーを普通に処理する。
+  virtual bool onKey(Editor& ed, const std::wstring& key) = 0;
+  // IME の確定文字列。既定は onKey へ 1 回で渡す
+  virtual bool onText(Editor& ed, const std::wstring& text) { return onKey(ed, text); }
+  virtual void onExit(Editor&) {}
+  virtual std::wstring prompt() const { return {}; }  // エコーの行に出し続ける文字（空なら echo のまま）
+  bool wantsASCII = false;
+};
+
+// ---------------------------------------------------------------- 色付け（役 C が実装して差し込む）
+struct HighlightSpan {
+  Pos start = 0, end = 0;     // 行の中の書記素の位置（行頭 0）
+  std::wstring face;          // 顔の名前
+};
+class Highlighter {
+ public:
+  virtual ~Highlighter() = default;
+  // 行 [first, first+count) の顔の区間（重ならない・昇順）。out の大きさは count。
+  virtual void spans(Editor& ed, Buffer& b, LineNo first, LineNo count, std::vector<std::vector<HighlightSpan>>& out) = 0;
+  virtual void invalidate(BufferId) {}       // モードが変わった・規則が変わった
+  virtual void forget(BufferId) {}           // バッファを閉じた
+};
+
+// OS の葉（app が差し込む。無ければ何もしない）
+struct Platform {
+  std::function<std::optional<std::wstring>()> readClipboard;
+  std::function<void(const std::wstring&)> writeClipboard;
+  std::function<void()> beep;
+};
+
+struct EditorConfig {
+  std::wstring resourceDirectory;   // modes/ のある場所（exe の隣の nem-resources）
+  std::wstring startDirectory;      // *scratch* のディレクトリ
+  std::vector<std::wstring> openFiles;  // コマンドラインのファイル
+  bool loadStartup = true;          // 同梱の JS と init.js を読む
+};
+
+// ---------------------------------------------------------------- Editor
+class Editor {
+ public:
+  Editor();
+  ~Editor();
+  Editor(const Editor&) = delete;
+
+  EditorConfig config;
+  Platform platform;
+
+  // ---- 登録簿
+  CommandRegistry& commands() { return commands_; }
+  KeymapService& keymaps() { return keymaps_; }
+  OptionRegistry& options() { return options_; }
+  HookRegistry& hooks() { return hooks_; }
+  ModeRegistry& modes() { return modes_; }
+
+  // 登録済みのコマンドに本体を入れる（implemented になる）。名前が無ければ新しく作る（引数なし）。
+  Command& implement(const std::wstring& name, std::function<Value(const CallContext&)> body);
+
+  // 対話の引数の集め方の部品（implement(...).collect = ... に入れる）。
+  using Collect = std::function<void(const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed)>;
+  // param が無ければミニバッファで尋ねて args に入れ proceed する。make は尋ね方（done は上書きされる）を作る。
+  Collect askString(const std::wstring& param, std::function<MinibufferRequest()> make, Collect next = {});
+
+  // 型つきの option の値（いまの作業のバッファ）
+  Value option(const std::wstring& name);
+  std::int64_t optionInt(const std::wstring& name, std::int64_t dflt = 0);
+  bool optionBool(const std::wstring& name, bool dflt = false);
+  std::wstring optionString(const std::wstring& name, const std::wstring& dflt = L"");
+
+  // ---- バッファ
+  Buffer& current();                        // 打鍵が向くバッファ（ミニバッファを出していればミニバッファ）
+  Buffer& working();                        // コマンドの作業のバッファ（withBuffer の中はそれ。ふだんは current）
+  Buffer* buffer(BufferId id);
+  Buffer* findBuffer(const std::wstring& name);
+  Buffer& getOrCreate(const std::wstring& name);    // 無ければ作る（directory は作業のバッファから）
+  Buffer& createBuffer(const std::wstring& base);   // 同じ名前があれば name<2>
+  std::vector<Buffer*> bufferList();        // 最近使った順（内部のバッファは除く）
+  bool killBuffer(BufferId id);             // 最後の 1 つは *scratch* を作り直す
+  void renameBuffer(Buffer& b, const std::wstring& name);
+  void setReadOnly(Buffer& b, bool ro);
+  void setMajorMode(Buffer& b, const std::wstring& mode);   // フックと当て直しまで
+  void withBuffer(Buffer& b, const std::function<void()>& body);  // 作業のバッファを一時的に替える
+
+  // ---- 窓とフレーム
+  Frame& currentFrame();
+  std::vector<Frame*> frameList();
+  Window& selectedWindow();
+  Window* window(WindowId id);
+  Window* windowShowing(BufferId id);       // 今のフレームで b を出している窓（選んでいる窓を優先）
+  void selectWindow(WindowId id);
+  void showInWindow(Window& w, Buffer& b);  // 窓のバッファを替える
+  void switchToBuffer(Buffer& b);           // 選んでいる窓に出す
+  Window& displayBuffer(Buffer& b, bool select = false);  // 別の窓に出す（無ければ分ける）
+  Window& splitWindow(Window& w, bool below);
+  bool deleteWindow(Window& w);             // 最後の 1 つは消せない
+  void deleteOtherWindows(Window& w);
+  Frame& makeFrame();
+  bool deleteFrame(FrameId id);
+  void selectFrame(FrameId id);
+  Pos windowPoint(const Window& w);
+  void setWindowPoint(Window& w, Pos p);
+
+  // 特別なバッファに本文を書いて別の窓に出す（*Help*・一覧など）。mode は読み取り専用のモード名。
+  Buffer& showText(const std::wstring& name, const std::wstring& text, const std::wstring& mode = L"help-mode", bool select = false);
+
+  // ---- ファイル（files-state §3・§4）
+  std::wstring expandPath(const std::wstring& path);      // ~・作業のバッファのディレクトリからの相対 → 絶対
+  // 開いて（開いていればそれ）選んでいる窓に出し、モードとフックまで。ディレクトリは dired の機能が openDirectory で受ける。
+  Buffer& findFile(const std::wstring& path, bool select = true);
+  void saveBuffer(Buffer& b);                             // Wrote … と after-save-hook まで
+  std::function<Buffer&(const std::wstring& absDir)> openDirectory;  // dired の役が入れる
+
+  // ---- 表示
+  void message(const std::wstring& m);      // エコー（最後の 1 つ）。*Messages* にも残す
+  const std::wstring& currentMessage() const { return echo_; }
+  void clearMessage();
+  void beep();
+
+  // ---- ミニバッファと読み取り
+  void read(MinibufferRequest r);           // 出ている間の read は誤り「Command attempted to use minibuffer while in minibuffer」
+  void readChar(const std::wstring& prompt, std::function<void(const std::wstring& key)> done);
+  void yesOrNo(const std::wstring& prompt, std::function<void(bool)> done);  // yes/no を打つ
+  void yOrN(const std::wstring& prompt, std::function<void(bool)> done);     // y/n の 1 打
+  bool minibufferActive() const;
+  std::wstring minibufferInput() const;
+  void setMinibufferInput(const std::wstring& s);
+  void abortMinibuffer();                   // cancel を呼んで閉じる
+  void exitMinibuffer();                    // RET の中身
+  void minibufferComplete(bool word = false);
+  void minibufferHistory(int delta);
+  Completer commandCompleter();
+  Completer bufferCompleter();
+  Completer fileCompleter();
+  static Completer listCompleter(std::vector<std::wstring> all);
+
+  void pushReader(std::shared_ptr<KeyReader> r);
+  void popReader(KeyReader* r);
+
+  // ---- コマンドの実行
+  // 対話で実行する（キー・M-x）。誤りはエコーに出す。
+  void runCommand(const std::wstring& name, std::optional<long long> prefix = std::nullopt,
+                  const std::optional<std::wstring>& typed = std::nullopt);
+  Value call(const std::wstring& name, const Value& args = Value::obj());  // 対話なし。誤りは NemError
+  // 打鍵 1 つ（keys §2.1）。remote の send-keys・マクロの再生も使う
+  void handleKey(const std::wstring& key);
+  void handleText(const std::wstring& text);   // IME の確定文字列（keys §2.4）
+  void insertText(const std::wstring& text);   // 対話の self-insert（electric・auto-fill を含む）
+  const std::wstring& lastCommand() const { return lastCommand_; }
+  const std::wstring& thisCommand() const { return thisCommand_; }
+  void setThisCommand(const std::wstring& n) { thisCommand_ = n; }
+  std::optional<long long> prefixArgument() const { return prefix_; }
+  void keyboardQuit();
+  std::vector<std::wstring> lastKeys;          // 直前に打ったキー列（describe-key 等）
+
+  // ---- キルリング（concepts §5）
+  void killNew(const std::wstring& s);
+  void killAppend(const std::wstring& s, bool before);
+  std::optional<std::wstring> currentKill(int rotate = 0);
+  bool lastCommandWasKill() const;
+
+  // ---- 字下げ・electric（options-modes §2.9）
+  bool indentLine(Buffer& b, LineNo line);     // モードの indent が無ければ偽
+
+  // ---- 色と顔（options-modes §3・mac-behavior §4）
+  void setFace(const view::FaceStyle& f);      // 丸ごと置き換え
+  const view::FaceStyle* findFace(const std::wstring& name) const;
+  view::FaceId faceId(const std::wstring& name);
+  const std::vector<view::FaceStyle>& faces() const { return faces_; }
+  void setHighlighter(std::unique_ptr<Highlighter> h);
+  Highlighter* highlighter() { return highlighter_.get(); }
+  void rehighlight(BufferId id);
+
+  // ---- プレビュー（features の preview-buffer）
+  void showPreview(const view::PreviewView& p);
+  void closePreview(BufferId id);
+  const std::vector<view::PreviewView>& previews() const { return previews_; }
+
+  // ---- 時計とスレッド
+  void post(std::function<void()> fn);         // どのスレッドからでもよい。中核のスレッドで走る
+  std::uint64_t setTimer(std::chrono::milliseconds delay, std::function<void()> fn);  // 中核のタイマー（1 回）
+  void cancelTimer(std::uint64_t id);
+  std::function<void(const input::RemoteRequest&)> remoteHandler;  // 外の口の役が入れる
+  input::Inbox* inbox = nullptr;               // Core が入れる。働き手は post を使う
+
+  // ---- JS
+  js::JsPort* js = nullptr;                    // JS が立ち上がっていなければ nullptr
+
+  // ---- 終わり
+  void requestExit() { exitRequested_ = true; }
+  bool exitRequested() const { return exitRequested_; }
+  std::vector<std::function<void()>> onShutdown;
+
+  // ---- 描画の写し・入力（Core が使う）
+  view::SnapshotPtr buildSnapshot();
+  void handleMouse(const input::MouseEvent& e);
+  void handleResize(const input::ResizeEvent& e);
+  void setDark(bool dark) { dark_ = dark; }
+  input::Seq processedSeq = 0;
+  void startup();                              // 起動の順（js-api §5）
+  void runDueTimers(std::chrono::steady_clock::time_point now);
+  std::optional<std::chrono::steady_clock::time_point> nextTimer() const;
+  bool dirty = true;                           // 次に写しを出す
+
+ private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
+  CommandRegistry commands_;
+  KeymapService keymaps_;
+  OptionRegistry options_;
+  HookRegistry hooks_;
+  ModeRegistry modes_{options_, hooks_, keymaps_};
+  std::vector<view::FaceStyle> faces_;
+  std::unique_ptr<Highlighter> highlighter_;
+  std::vector<view::PreviewView> previews_;
+  std::wstring echo_;
+  std::wstring lastCommand_, thisCommand_;
+  std::optional<long long> prefix_;
+  bool exitRequested_ = false;
+  bool dark_ = false;
+};
+
+// 機能の登録（src/core/Features.cpp が全部を呼ぶ）
+void registerAllFeatures(Editor& ed);
+
+}  // namespace nem::core

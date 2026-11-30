@@ -61,6 +61,8 @@ enum class Layout : std::uint8_t {
   Cells,         // 端末のバッファ: 2 桁固定の格子（terminal 章）
 };
 // 窓の配置の単位は「行の高さ × 既定のフォントの 'M' の幅」（窓を分ける割合のためだけ。中の文字の x とは関係しない）。
+// フレームの行の割り方（役 A）: ResizeEvent の rows の最後の 1 行はミニバッファ／エコー（rect の外）。窓の rect は 0…rows-2 を分け、
+// 各 rect の最後の 1 行がモードライン（lines は rect.rows - 1 行まで）。最初のフレームの FrameId は中核が作る（1）。
 struct Rect { int row = 0, col = 0, rows = 0, cols = 0; };
 
 struct Cursor {
@@ -123,6 +125,8 @@ struct Snapshot {
   std::vector<FaceStyle> faces; // FaceId の表
   std::vector<FrameView> frames;
   std::vector<PreviewView> previews;
+  // 中核が終わった（save-buffers-kill-terminal・Quit）。Shell は窓を閉じてメッセージの輪を抜ける（役 A が追加）
+  bool exit = false;
   bool dark = false;            // 明暗（中核の設定。OS の明暗に従う既定は Shell が中核へ知らせる）
   std::wstring fontFamily;      // font-family・font-size（設定項目）。空は既定（等幅のシステムフォント）
   int fontSizePt = 0;

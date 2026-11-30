@@ -29,14 +29,16 @@ add_compile_options(/utf-8 /W4 /EHsc /permissive-)
 set(NEM_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
 # Inbox.cpp の持ち主は役 A（中核）、ShellRules.cpp の持ち主は役 B（Shell）（docs/architecture-win.md「並列に書く役の分担」）
-add_library(NemBoundary STATIC src/boundary/Inbox.cpp src/boundary/ShellRules.cpp)
+add_library(NemBoundary STATIC src/boundary/Inbox.cpp src/boundary/ShellRules.cpp src/boundary/Value.cpp)
 target_include_directories(NemBoundary PUBLIC "${NEM_INCLUDE}")
 
 add_library(NemText STATIC src/text/Text.cpp src/text/Graphemes.cpp)
 target_include_directories(NemText PUBLIC "${NEM_INCLUDE}")
 target_link_libraries(NemText PUBLIC icu)
 
-add_library(NemCore STATIC src/core/Core.cpp src/core/JsPort.cpp)
+add_library(NemCore STATIC src/core/Core.cpp src/core/JsPort.cpp
+  src/core/Command.cpp src/core/KeyName.cpp src/core/Keymap.cpp src/core/Options.cpp src/core/Hooks.cpp src/core/Modes.cpp
+  src/core/Coding.cpp src/core/FileIO.cpp src/core/Persist.cpp)
 target_link_libraries(NemCore PUBLIC NemText NemBoundary)
 
 add_library(NemJsHost STATIC src/jshost/WebView2Host.cpp)
