@@ -56,3 +56,4 @@
 | K-SPEC-E1 | 【役 E】kill-compilation が未実装（apropos-command の一覧に出ない） | 台本 14 #4 |
 | K-SPEC-E2 | 【役 E】compilation-mode・grep-mode・dired-mode の色付け（syntax）が登録簿に無い | next/conformance.ps1 の MUST |
 | K-SPEC-H1 | 【役 H】save-options の recordable が仕様（true）と違う | next/conformance.ps1 の MUST |
+| K-OS-6 | 最初の窓の位置と大きさは %LOCALAPPDATA%\nem-next\window.txt に覚える。画面の外の試験の形で大きさの保存と復元だけを確かめた（実際の画面の位置・最大化・複数の画面・拡大率の違う画面は未確認） | next/src/shell/ShellPlacement.cpp |

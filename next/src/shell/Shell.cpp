@@ -30,6 +30,7 @@
 #include "ShellIme.h"
 #include "ShellKeys.h"
 #include "ShellLaunch.h"
+#include "ShellPlacement.h"
 #include "ShellRender.h"
 
 namespace nem::shell {
@@ -144,6 +145,7 @@ struct Shell::Impl {
     int buttonDown = -1;
     WindowId pressWindow{};  // 押した窓（ドラッグはこの中に寄せる）
     int wheelRemainder = 0;  // 1 刻みに満たないホイールの残り（タッチパッド）
+    bool primary = false;    // 最初の窓（位置と大きさを覚える）
     bool cloaked = false;
     wchar_t highSurrogate = 0;
   };
@@ -174,6 +176,7 @@ struct Shell::Impl {
   input::Seq seq = 0;
   input::Seq lastPushed = 0;
   bool offscreen = false;
+  bool rememberPlacement = false;  // 試験の形では読み書きしない（確かめる時は NEM_TEST_WINDOW_STATE=1 と LOCALAPPDATA を分ける）
   bool dark = false;
   bool exiting = false;
   std::wstring launchName;  // 起こし用の窓の題（2 つ目の起動が探す名前。空なら受けない）
@@ -284,8 +287,22 @@ struct Shell::Impl {
       width = std::min<int>(width, work.right - work.left);
       height = std::min<int>(height, work.bottom - work.top);
     }
-    HWND hwnd = CreateWindowExW(ex, kFrameClass, L"nem", style, offscreen ? -32000 : CW_USEDEFAULT,
-                                offscreen ? -32000 : CW_USEDEFAULT, width, height, nullptr, buildMenu(),
+    // 最初の窓は覚えた位置と大きさ。無ければ画面の中央（nem.mac の openWindow）。2 つ目からは OS がずらして重ねる。
+    p->primary = id.v == 0;
+    int x = CW_USEDEFAULT, y = CW_USEDEFAULT;
+    WINDOWPLACEMENT saved{};
+    const bool restore = p->primary && rememberPlacement && loadWindowPlacement(&saved, !offscreen);
+    if (offscreen) {
+      x = y = -32000;
+      if (restore) {
+        width = saved.rcNormalPosition.right - saved.rcNormalPosition.left;
+        height = saved.rcNormalPosition.bottom - saved.rcNormalPosition.top;
+      }
+    } else if (p->primary && work.right > work.left) {
+      x = work.left + (work.right - work.left - width) / 2;
+      y = work.top + (work.bottom - work.top - height) / 2;
+    }
+    HWND hwnd = CreateWindowExW(ex, kFrameClass, L"nem", style, x, y, width, height, nullptr, buildMenu(),
                                 GetModuleHandleW(nullptr), p);
     if (!hwnd) {
       frames.pop_back();
@@ -297,14 +314,20 @@ struct Shell::Impl {
     if (p->cloaked) SetTimer(hwnd, kUncloakTimer, 1500, nullptr);  // 写しが来なくても隠れたままにしない
     DragAcceptFiles(hwnd, TRUE);
     ime.attach(hwnd);
-    ShowWindow(hwnd, offscreen ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL);
+    if (restore && !offscreen) SetWindowPlacement(hwnd, &saved);  // 最大化もここで戻る
+    else ShowWindow(hwnd, offscreen ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL);
     return p;
+  }
+
+  void rememberFrame(const FrameWindow& f) {
+    if (f.primary && rememberPlacement && f.hwnd) saveWindowPlacement(f.hwnd);
   }
 
   void destroyFrame(size_t index) {
     std::unique_ptr<FrameWindow> f = std::move(frames[index]);
     frames.erase(frames.begin() + static_cast<std::ptrdiff_t>(index));
     if (focused == f.get()) focused = nullptr;
+    rememberFrame(*f);
     f->surface = Surface{};
     SetWindowLongPtrW(f->hwnd, GWLP_USERDATA, 0);
     DestroyWindow(f->hwnd);
@@ -648,6 +671,10 @@ struct Shell::Impl {
         break;
       case WM_EXITSIZEMOVE:
         inMenu = false;
+        rememberFrame(f);
+        break;
+      case WM_ENDSESSION:
+        if (wp) rememberFrame(f);
         break;
       case WM_EXITMENULOOP:
         inMenu = false;
@@ -780,6 +807,7 @@ Status Shell::start() {
   }
   p.capturePath = envValue(L"NEM_SNAPSHOT");
   p.offscreen = envValue(L"NEM_SHELL_OFFSCREEN") == L"1" || envValue(L"NEM_NO_ACTIVATE") == L"1" || !p.capturePath.empty();
+  p.rememberPlacement = !p.offscreen || envValue(L"NEM_TEST_WINDOW_STATE") == L"1";
   p.dark = systemUsesDarkTheme();
   // 描画の装置は裏のスレッドで並べて作る（architecture-win.md「起動の最初の描画」）
   p.deviceThread = std::thread([&p] {
