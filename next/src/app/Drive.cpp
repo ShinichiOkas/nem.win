@@ -52,6 +52,7 @@ std::wstring render(const view::Snapshot& s, bool cells) {
         for (const auto& sp : w.lines[static_cast<std::size_t>(i)]->faces)
           if (sp.face < s.faces.size()) faces += L" " + std::to_wstring(sp.start) + L"-" + std::to_wstring(sp.end) + L":" + s.faces[sp.face].name;
         if (w.cursor.lineIndex == i && (w.selected || w.modeLineSelected)) t += L"    <cursor " + std::to_wstring(w.cursor.grapheme) + L">";
+        if (w.cursor.lineIndex == i && w.cursor.style == view::Cursor::Style::Hidden) t += L"    <hidden>";  // 描かないカーソル
         if (w.lines[static_cast<std::size_t>(i)]->hscroll > 0) t += L"    <H " + std::to_wstring(w.lines[static_cast<std::size_t>(i)]->hscroll) + L">";
         if (w.lines[static_cast<std::size_t>(i)]->wrapped) t += L"\\";
         for (const auto& ov : w.lines[static_cast<std::size_t>(i)]->overlays)
