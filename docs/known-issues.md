@@ -40,3 +40,4 @@
 | K-OS-3 | テキストのドラッグ＆ドロップ・共有・トースト通知・Windows の検索は未着手（docs/os-integration.md） | next/src/shell/Shell.cpp onDrop |
 | K-OS-4 | 起動の後に引数のファイルが開くまで、まっさらな LOCALAPPDATA の試験では数秒かかった（JS の場の立ち上げの後に開く。仕様の順どおり。性能は未測定） | next/src/core/Core.cpp run |
 | K-OS-5 | マウス: 2 回押しの語の判定は IsCharAlphaNumericW（サロゲートの字は全部語とみなす）。最後の行より下を押すとバッファの末尾（nem.mac は最後の行のその桁）。実際のマウスでの確かめは未実施（中核は --drive の mouse の手で確かめた） | next/src/core/View.cpp handleMouse |
+| K-PV-5 | 試験の起動で 1 回だけ、M-x preview-buffer の後にプレビューの窓が出ず、続けて打った字もバッファに入らないまま終了した（00:54・メモリが逼迫した時間。同じ版のその後の起動では出た。原因は未調査） | scratchpad の preview-check（窓の試験） |
