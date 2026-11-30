@@ -56,3 +56,4 @@
 | K-SPEC-E2 | 【役 E】compilation-mode・grep-mode・dired-mode の色付け（syntax）が登録簿に無い | next/conformance.ps1 の MUST |
 | K-OS-6 | 最初の窓の位置と大きさは %LOCALAPPDATA%\nem-next\window.txt に覚える。画面の外の試験の形で大きさの保存と復元だけを確かめた（実際の画面の位置・最大化・複数の画面・拡大率の違う画面は未確認） | next/src/shell/ShellPlacement.cpp |
 | K-CUST-4 | 起動の知らせの「読めなかったもの:」はファイルごとに別の項目で出る（仕様は 1 つにコンマ区切り。files-state §1.3）。読めない custom.json も知らせに入れる（options-modes §1.6 の読みは黙る） | next/src/core/Startup.cpp |
+| K-OS-7 | Windows の終了と未保存（W-29）は、自分の画面の外の窓へ WM_QUERYENDSESSION／WM_ENDSESSION を送って確かめた（未保存なしは 1・ありは 0 で理由が OS に登録・取りやめで下りる・エコーに理由）。実際のシャットダウン・サインアウトの画面は未確認。打った直後で中核がまだ処理していない打鍵は、最新の写しに入らない。OS の画面で「このまま続ける」・強制の終了は止められない | next/src/shell/Shell.cpp onQueryEndSession・next/src/core/View.cpp sessionEndBlockReason |

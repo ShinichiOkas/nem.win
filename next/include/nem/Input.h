@@ -50,6 +50,9 @@ struct ThemeEvent { Seq seq = 0; bool dark = false; };   // OS の明暗が変�
 // OS 連携（メニュー・D&D・ジャンプリスト・関連付け・共有・通知の押下）は、どれもコマンドを名前で呼ぶ（AD-1）
 struct CommandEvent { Seq seq = 0; FrameId frame; std::wstring name; Value args; bool interactive = true; };
 
+// OS からの知らせをエコー領域に出す（Windows の終了を止めた理由・W-29。役 K が追加）
+struct NoticeEvent { Seq seq = 0; std::wstring text; };
+
 // JsHost から来た物（JS → 中核の nem.*・入口の終わり・入口の外の非同期の源から来た nem.*）。
 // 中身の符号は JsPort と JsHost の包みの JS で閉じる（同じ役の持ち場。ここでは開かない）。
 struct JsInbound { std::uint64_t realm = 0; std::wstring wire; };
@@ -61,7 +64,7 @@ struct RemoteRequest { std::uint64_t connection = 0; std::wstring line; };
 struct Quit {};
 
 using Event = std::variant<KeyEvent, TextEvent, MouseEvent, ResizeEvent, FocusEvent, FrameClosed, ThemeEvent,
-                           CommandEvent, JsInbound, WorkerDone, RemoteRequest, Quit>;
+                           CommandEvent, NoticeEvent, JsInbound, WorkerDone, RemoteRequest, Quit>;
 
 // 多くのスレッドが積み、中核のスレッドだけが取る列。
 class Inbox {

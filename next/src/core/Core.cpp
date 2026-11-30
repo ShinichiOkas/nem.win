@@ -76,6 +76,9 @@ struct Core::Impl {
           } else if constexpr (std::is_same_v<T, input::ThemeEvent>) {
             editor.processedSeq = x.seq;
             editor.setDark(x.dark);
+          } else if constexpr (std::is_same_v<T, input::NoticeEvent>) {
+            editor.processedSeq = x.seq;
+            editor.message(x.text);
           } else if constexpr (std::is_same_v<T, input::CommandEvent>) {
             editor.processedSeq = x.seq;
             editor.selectFrame(x.frame);

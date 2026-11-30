@@ -560,6 +560,24 @@ struct Shell::Impl {
     inMenu = false;
   }
 
+  // ---- Windows のシャットダウン・サインアウト・更新の再起動（W-29）
+  // 保存していないファイルがあれば理由を OS に登録して FALSE（OS の「終了を妨げているアプリ」の画面に出て、利用者が選ぶ）。
+  // ここでは尋ねない・窓を出さない・中核を待たない（最新の写しで答える）。取りやめて戻った利用者にはエコー領域の理由が残る。
+  BOOL onQueryEndSession(FrameWindow& f) {
+    view::SnapshotPtr latest;  // 届いていて未反映の写しがあればそれで答える（ここでは取り込まない: 窓が消えうる）
+    {
+      std::lock_guard<std::mutex> lock(mutex);
+      latest = pending ? pending : current;
+    }
+    ShutdownBlockReasonDestroy(f.hwnd);  // 前の理由を捨てて作り直す（無ければ何もしない）
+    if (!latest || latest->exit) return TRUE;  // exit は保存するか捨てると答えた後
+    const std::wstring& reason = latest->sessionEndBlockReason;
+    if (reason.empty()) return TRUE;
+    const bool registered = ShutdownBlockReasonCreate(f.hwnd, reason.c_str()) != 0;
+    inbox.push(input::NoticeEvent{nextSeq(), (registered ? L"Windows の終了を止めました。" : L"Windows に終了を止める理由を登録できません。") + reason});
+    return FALSE;
+  }
+
   // ---- 2 つ目の起動から届いた要求（起動の口）
   LRESULT onLaunch(const COPYDATASTRUCT* data) {
     if (!data || data->dwData != static_cast<ULONG_PTR>(kLaunchMagic) || !launchHandler || exiting) return 0;
@@ -673,9 +691,12 @@ struct Shell::Impl {
         inMenu = false;
         rememberFrame(f);
         break;
+      case WM_QUERYENDSESSION:
+        return onQueryEndSession(f);
       case WM_ENDSESSION:
         if (wp) rememberFrame(f);
-        break;
+        else ShutdownBlockReasonDestroy(hwnd);  // 終了は取りやめ
+        return 0;
       case WM_EXITMENULOOP:
         inMenu = false;
         f10Pressed = false;

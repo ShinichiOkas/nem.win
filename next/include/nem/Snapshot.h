@@ -130,6 +130,9 @@ struct Snapshot {
   std::vector<PreviewView> previews;
   // 中核が終わった（save-buffers-kill-terminal・Quit）。Shell は窓を閉じてメッセージの輪を抜ける（役 A が追加）
   bool exit = false;
+  // 保存していないファイルがある時の、Windows の終了（シャットダウン・サインアウト・更新の再起動）を止める理由の文（W-29・255 字以内）。
+  // 無ければ空。Shell は中核を待たずに、この写しで WM_QUERYENDSESSION に答える（役 K が追加）
+  std::wstring sessionEndBlockReason;
   bool dark = false;            // 明暗（中核の設定。OS の明暗に従う既定は Shell が中核へ知らせる）
   std::wstring fontFamily;      // font-family・font-size（設定項目）。空は既定（等幅のシステムフォント）
   int fontSizePt = 0;

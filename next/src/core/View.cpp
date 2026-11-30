@@ -59,6 +59,26 @@ void addOverlay(view::Line& l, view::Overlay::Kind kind, Pos from, Pos to, Pos l
   if (o.end > o.start) l.overlays.push_back(o);
 }
 
+// Windows の終了を止める理由（W-29）: ファイルを持つ未保存のバッファの件数と名前。無ければ空。OS の上限は 255 字。
+std::wstring sessionEndBlockReason(Editor& ed) {
+  std::wstring names;
+  std::size_t count = 0;
+  for (Buffer* b : ed.bufferList()) {
+    if (!b->file.path || !b->modified()) continue;
+    if (count++) names += L", ";
+    names += b->name;
+  }
+  if (count == 0) return {};
+  std::wstring out = L"保存していないファイルが " + std::to_wstring(count) + L" 件あります: " + names;
+  constexpr std::size_t kMax = 255;
+  if (out.size() > kMax) {
+    std::size_t cut = kMax - 1;
+    if (out[cut - 1] >= 0xD800 && out[cut - 1] <= 0xDBFF) --cut;  // サロゲートの組を割らない
+    out = out.substr(0, cut) + L"…";
+  }
+  return out;
+}
+
 }  // namespace
 
 view::SnapshotPtr Editor::buildSnapshot() {
@@ -66,6 +86,7 @@ view::SnapshotPtr Editor::buildSnapshot() {
   s->version = ++impl_->snapshotVersion;
   s->dark = dark_;
   s->exit = exitRequested_;
+  s->sessionEndBlockReason = sessionEndBlockReason(*this);
   s->previews = previews_;
   {
     const Value ff = options_.value(L"font-family", BufferId{});
