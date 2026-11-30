@@ -477,9 +477,8 @@ void registerBasicCommands(Editor& ed) {
   ed.implement(L"save-buffer", [e, typedPath, askFile, visit](const CallContext& c) {
     Buffer& b = e->working();
     if (c.has(L"path")) visit(b, e->expandPath(typedPath(c)));
-    if (!b.modified()) {
-      e->message(L"(No changes need to be saved)");
-    } else if (!b.file.path) {
+    // ファイルの無いバッファは、変更の有無より先に保存先を聞く（Builtins.swift save-buffer の順）
+    if (!b.file.path) {
       if (!c.calledInteractively) throw NemError(L"Buffer has no file（path を与える）");
       MinibufferRequest r = askFile(L"File to save in: ")();
       const BufferId id = b.id;
@@ -490,6 +489,8 @@ void registerBasicCommands(Editor& ed) {
         }
       };
       e->read(std::move(r));
+    } else if (!b.modified()) {
+      e->message(L"(No changes need to be saved)");
     } else {
       e->saveBuffer(b);
     }

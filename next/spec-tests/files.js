@@ -35,6 +35,13 @@
 
   // §3.3 保存
   call("kill-buffer", {name: "brand-new.c"});
+  // ファイルの無いバッファは、変更が無くても保存先が要る
+  TT.buffer("nofile-clean");
+  eq("no file, unmodified", call("save-buffer"), "ERR Buffer has no file（path を与える）");
+  nem.runCommand("save-buffer");
+  const askedClean = nem.bufferString();
+  nem.keys("C-g");
+  ok("unmodified asks where", askedClean.length > 0, askedClean);
   nem.setBufferText("nofile", ""); call("switch-to-buffer", {name: "nofile"}); nem.insert("q");
   eq("no file", call("save-buffer"), "ERR Buffer has no file（path を与える）");
   nem.runCommand("save-buffer");

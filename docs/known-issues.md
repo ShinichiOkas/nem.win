@@ -45,7 +45,7 @@
 | K-TERM-3 | 端末の日本語の変換中の表示・マウス・色の見え方は実の窓で確かめていない（確かめたのは窓なしの --drive） | next/src/features/terminal/Terminal.cpp |
 | K-SPEC-1 | external/nem.mac の scripts/spec-diff.py は `--allow <ファイル>` を渡すと使い方を出すだけ（引数の数を数えるのが allow のパスを除く前）。nem.mac への直しの提案。next/conformance.ps1 は固有の分を自分で除く | external/nem.mac/scripts/spec-diff.py main |
 | K-OS-6 | 最初の窓の位置と大きさは %LOCALAPPDATA%\nem-next\window.txt に覚える。画面の外の試験の形で大きさの保存と復元だけを確かめた（実際の画面の位置・最大化・複数の画面・拡大率の違う画面は未確認） | next/src/shell/ShellPlacement.cpp |
-| K-CUST-4 | 起動の知らせの「読めなかったもの:」はファイルごとに別の項目で出る（仕様は 1 つにコンマ区切り。files-state §1.3）。読めない custom.json も知らせに入れる（options-modes §1.6 の読みは黙る） | next/src/core/Startup.cpp |
+| K-CUST-4 | 起動の知らせの順と「読めなかったもの:」を 1 つにまとめるのは仕様どおりにした（役 Z）。違いは、読めない custom.json もこの知らせに入れること（options-modes §1.6 と nem.mac は黙る。K-CUST-3 の上書きしない決まりを利用者に知らせるため） | next/src/core/Startup.cpp |
 | K-OS-7 | Windows の終了と未保存（W-29）は、自分の画面の外の窓へ WM_QUERYENDSESSION／WM_ENDSESSION を送って確かめた（未保存なしは 1・ありは 0 で理由が OS に登録・取りやめで下りる・エコーに理由）。実際のシャットダウン・サインアウトの画面は未確認。打った直後で中核がまだ処理していない打鍵は、最新の写しに入らない。OS の画面で「このまま続ける」・強制の終了は止められない | next/src/shell/Shell.cpp onQueryEndSession・next/src/core/View.cpp sessionEndBlockReason |
 | K-SPEC-2 | nem-next --conformance は自分では隔離しない（NEM_HOME・USERPROFILE・LOCALAPPDATA は next/conformance.ps1 が一時フォルダに向ける。conformance.md は実行器が守ることとしている）。素で起こさない | next/src/app/Conformance.cpp |
 | K-SPEC-3 | next/conformance.ps1 は実行のたびに %TEMP%\nem-next-spec-<pid> が残ることがある（終わった直後は消せず、黙って残す。後からは消せる） | next/conformance.ps1 finally |
@@ -82,3 +82,6 @@
 | K-DATA-6 | 正規表現の打ち切りの上限は本文の長さに比べて広げる（小さい本文は数秒で止まる。大きい本文で戻り読みが爆発すると分の単位で待ちうる。未測定）。色付けの正規表現（Highlight.cpp）には上限が無い。llm の置き換えの後の取り消し・ディスク一杯・2 つ目の起動の受け渡しは実行して確かめていない（受け渡しはコードを読んだだけ） | next/src/text/Search.cpp attach（役 S） |
 | K-X-1 | 概念・コマンド・キーの必須で、動かして確かめていない物が 7 行（実プロセス・本物の IME・AltGr で字が出る配列・OS のクリップボード・端末の書き換えが取り消しに残らないこと・記録の観測者）。合格に数えていない | docs/spec-audit/concepts-commands-keys.md（役 X） |
 | K-X-2 | JS で定義したコマンドは宣言の戻り値の型が null だが、JS の関数の戻り値を返す（nem.mac の Scripting.swift も同じ）。共通の台本の実行器は call の段で型の違いとして落とす。仕様（commands §11.0）か nem.mac への直しの提案 | external/nem.mac/Sources/NemScript/Scripting.swift defineCommand（役 X） |
+| K-SPEC-5 | js-api §2.2 の表は「マイナーモードの toggled の誤りはエコーに出し、入り切りは済んでいる」、options-modes §2.7 と Mac のソース（Modes.swift setMinorMode）は「入り切りを戻してコマンドの誤り」。nem.win はソースに合わせた。nem.mac への文書の直しの提案（役 Z） | external/nem.mac/docs/spec/js-api.md §2.2 |
+| K-SPEC-6 | js-api §2.2 は preview の誤りを「呼んだコマンドの誤り」とするが、Mac の表示側（Preview.swift render）は誤りをプレビューの頁の <pre> に出し、コマンドは成功する。nem.win は表示側があれば Mac と同じ。nem.mac への文書の直しの提案（役 Z） | external/nem.mac/Sources/nem/Preview.swift |
+| K-AI-5 | LLM の提供元の既定が nem.mac と同じ apple で、Windows には無いので、選ぶ前の M-x ai は「未実装: apple のツールコール（M-x llm-select-provider で …）」になる。Windows の既定を何にするかは利用者の判断が要る見込み（役 Z が気づいた。直していない） | next/src/features/ai/LLM.cpp |
