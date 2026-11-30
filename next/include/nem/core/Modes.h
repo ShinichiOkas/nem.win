@@ -106,6 +106,9 @@ public:
     std::wstring describeMode(BufferId buffer) const;   // *Help* の本文
     // モードラインの末尾に足す語（マクロの記録中の "Def"。nem.mac Modes.swift modeLineName）。空なら何も足さない。
     std::function<std::wstring()> modeLineSuffix;
+    // エコー領域の読み書き（マイナーモードのコマンドが、toggled の出した文言を残すため。Editor が差し込む）
+    std::function<std::wstring()> echoText;
+    std::function<void(const std::wstring&)> setEcho;
 
     // ---- 引き順（keys.md §4.2）に使うキーマップの重なり ----
     KeymapStack keymapStack(BufferId buffer, bool minibufferSelected) const;

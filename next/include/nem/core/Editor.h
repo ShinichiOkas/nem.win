@@ -263,6 +263,7 @@ class Editor {
   // ---- バッファ
   Buffer& current();                        // 打鍵が向くバッファ（ミニバッファを出していればミニバッファ）
   Buffer& working();                        // コマンドの作業のバッファ（withBuffer の中はそれ。ふだんは current）
+  Buffer& workingBuffer();                  // nem.mac の workingBuffer（ミニバッファを使っている最中は、呼んだ窓のバッファ。js-api §3.0）
   Buffer* buffer(BufferId id);
   Buffer* findBuffer(const std::wstring& name);
   Buffer& getOrCreate(const std::wstring& name);    // 無ければ作る（directory は作業のバッファから）

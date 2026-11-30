@@ -1,8 +1,9 @@
 // NemCore: メジャー／マイナーモードの実装（options-modes.md §2）。
 #include "nem/core/Modes.h"
 
+#include <icu.h>
+
 #include <algorithm>
-#include <regex>
 
 namespace nem::core {
 
@@ -22,6 +23,23 @@ void erase(std::vector<std::wstring>& v, const std::wstring& s) {
 std::wstring lastElement(const std::wstring& path) {
     size_t p = path.find_last_of(L"/\\");
     return p == std::wstring::npos ? path : path.substr(p + 1);
+}
+
+// ファイル名の規則は ICU の正規表現・大文字小文字を区別しない（options-modes §2.4・§3.9）。
+// 読めなければ nullopt、読めれば「どこかに一致するか」。
+std::optional<bool> fileNameMatches(const std::wstring& pattern, const std::wstring& file) {
+    UErrorCode st = U_ZERO_ERROR;
+    UParseError pe{};
+    URegularExpression* re = uregex_open(reinterpret_cast<const UChar*>(pattern.c_str()), static_cast<int32_t>(pattern.size()),
+                                         UREGEX_CASE_INSENSITIVE, &pe, &st);
+    if (U_FAILURE(st)) {
+        if (re) uregex_close(re);
+        return std::nullopt;
+    }
+    uregex_setText(re, reinterpret_cast<const UChar*>(file.c_str()), static_cast<int32_t>(file.size()), &st);
+    const bool found = uregex_find(re, 0, &st) != 0 && U_SUCCESS(st);
+    uregex_close(re);
+    return found;
 }
 
 } // namespace
@@ -55,6 +73,9 @@ void ModeRegistry::defineMajorMode(MajorModeDecl d) {
     } else {
         d.parent.clear();
     }
+    for (const auto& pattern : d.filePatterns)
+        if (pattern.empty() || !fileNameMatches(pattern, L""))
+            throw NemError(d.name + L": ファイル名の正規表現が読めません: " + pattern);
     checkModeOptions(d.name, d.optionDefaults);
 
     const std::wstring name = d.name;
@@ -198,12 +219,7 @@ void ModeRegistry::applyMode(BufferId buffer, const std::wstring& name) {
 std::wstring ModeRegistry::modeForFileName(const std::wstring& path) const {
     const std::wstring file = lastElement(path);
     for (auto it = autoModeRules_.rbegin(); it != autoModeRules_.rend(); ++it) {
-        try {
-            std::wregex re(it->first, std::regex::ECMAScript | std::regex::icase);
-            if (std::regex_search(file, re) && majors_.count(it->second)) return it->second;
-        } catch (const std::regex_error&) {
-            // 書き損じの規則は飛ばす
-        }
+        if (fileNameMatches(it->first, file).value_or(false) && majors_.count(it->second)) return it->second;
     }
     return kFundamental;
 }
@@ -349,28 +365,29 @@ std::wstring ModeRegistry::describeMode(BufferId buffer) const {
     std::reverse(ch.begin(), ch.end()); // 子 → 根
     for (const auto& m : ch) {
         const MajorModeDecl& d = majors_.at(m).decl;
-        out += L"\n" + m + L"（" + d.lighter + L"）\n";
-        if (!d.doc.empty()) out += d.doc + L"\n";
-        auto b = majors_.at(m).keymap->bindings();
-        if (!b.empty()) {
-            out += L"キー:\n";
-            for (const auto& [k, c] : b) out += L"  " + k + L"  " + c + L"\n";
+        out += L"\n" + m + L": " + d.doc + L"\n";
+        auto bindings = majors_.at(m).keymap->bindings();
+        std::sort(bindings.begin(), bindings.end(), [](const auto& x, const auto& y) { return x.first < y.first; });
+        for (const auto& [k, c] : bindings) {
+            std::wstring key = k;
+            if (key.size() < 14) key.resize(14, L' ');
+            else key.resize(14);
+            out += L"  " + key + L" " + c + L"\n";
         }
         if (!d.optionDefaults.empty()) {
-            out += L"設定:\n";
-            for (const auto& [k, v] : d.optionDefaults) out += L"  " + k + L" = " + v.description() + L"\n";
-        }
-    }
-    const auto minors = enabledMinorModes(buffer);
-    if (!minors.empty()) {
-        out += L"\nマイナーモード:\n";
-        for (const auto& n : minors) {
-            const MinorModeDecl* d = findMinor(n);
-            out += L"  " + n;
-            if (d && !d->lighter.empty()) out += L"（" + d->lighter + L"）";
-            if (d && !d->doc.empty()) out += L"  " + d->doc;
+            out += L"  設定: ";
+            bool first = true;
+            for (const auto& [k, v] : d.optionDefaults) {
+                out += (first ? L"" : L" ") + k + L"=" + v.description();
+                first = false;
+            }
             out += L"\n";
         }
+    }
+    if (st && !st->minor.empty()) {
+        out += L"\nマイナーモード: ";
+        for (std::size_t i = 0; i < st->minor.size(); ++i) out += (i ? L" " : L"") + st->minor[i];
+        out += L"\n";
     }
     return out;
 }
@@ -406,11 +423,18 @@ void ModeRegistry::registerMajorCommand(const std::wstring& name) {
 
 void ModeRegistry::registerMinorCommand(const std::wstring& name) {
     const MinorModeDecl& d = minors_.at(name).decl;
-    commands_->define(name, d.doc, {Param::optional(L"arg", L"integer", L"正なら入れる・0 以下なら切る・省くと反転")}, L"string", true,
+    // nem.mac と同じ: 戻り値は null。toggled が何も出さなければ「<name> enabled / disabled」を出す
+    commands_->define(name, (d.lighter.empty() ? name : d.lighter) + L" を入り切りする（arg: 1 で入れる、0 で切る、省略で反転）。" + d.doc,
+                      {Param::optional(L"arg", L"integer", L"1 で入れる、0 で切る")}, L"null", true,
                       [this, name](const CallContext& c) -> Value {
                           std::optional<long long> arg;
                           if (c.has(L"arg")) arg = c.integer(L"arg");
-                          return Value::string(toggleMinorMode(name, arg, current()));
+                          const BufferId b = current();
+                          const bool on = arg ? *arg > 0 : !minorEnabled(name, b);
+                          if (setEcho) setEcho(L"");
+                          const std::wstring said = toggleMinorMode(name, on ? 1 : 0, b);
+                          if (echoText && echoText().empty() && setEcho) setEcho(said);
+                          return Value::null();
                       });
 }
 

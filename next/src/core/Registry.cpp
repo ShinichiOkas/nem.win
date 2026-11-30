@@ -97,8 +97,15 @@ void setupRegistry(Editor& ed) {
     return e->modes().majorKeymap(s ? s->major : L"fundamental-mode");
   };
   ed.keymaps().registerCommands(ed.commands());
-  ed.options().registerCommands(ed.commands(), [e] { return e->working().id; });
+  ed.options().registerCommands(ed.commands(), [e] { return e->workingBuffer().id; });
   ed.modes().registerCommands(ed.commands(), [e] { return e->working().id; });
+  ed.modes().echoText = [e] { return e->currentMessage(); };
+  ed.modes().setEcho = [e](const std::wstring& m) {
+    if (m.empty()) e->clearMessage();
+    else e->message(m);
+  };
+  // 宣言の時点で捨てた設定の値は、その場でもエコーに出す（files-state §1.3・Options.swift defineOption）
+  ed.options().onDropped = [e](const std::wstring& note) { e->message(L"型の合わない設定の値を捨てました: " + note); };
 
   // 4. 既定の割り当て（registry.json が正）
   if (const Value* maps = reg.get(L"keymaps")) {
@@ -164,12 +171,9 @@ void enforceRegistryDeclarations(Editor& ed) {
     c->remote = str(e, L"remote", L"write");
     c->recordable = flag(e, L"recordable");
     if (c->returnType == L"null" && c->body) {
-      // 本体が返した値は外へ出さない。切り替えの知らせ（"… enabled" など）は対話のときエコーに出す
-      Editor* editor = &ed;
-      const bool toggle = c->name.size() > 5 && c->name.compare(c->name.size() - 5, 5, L"-mode") == 0;
-      c->body = [editor, toggle, body = c->body](const CallContext& ctx) -> Value {
-        const Value r = body(ctx);
-        if (toggle && ctx.calledInteractively && r.isString() && !r.s.empty()) editor->message(r.s);
+      // 本体が返した値は外へ出さない
+      c->body = [body = c->body](const CallContext& ctx) -> Value {
+        body(ctx);
         return Value::null();
       };
     }

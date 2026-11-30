@@ -146,7 +146,14 @@ Editor::Collect Editor::askString(const std::wstring& param, std::function<Minib
   };
 }
 
-Value Editor::option(const std::wstring& name) { return options_.value(name, working().id); }
+Value Editor::option(const std::wstring& name) { return options_.value(name, workingBuffer().id); }
+
+Buffer& Editor::workingBuffer() {
+  if (impl_->workingStack.empty() && minibufferSelected())
+    if (Window* w = window(impl_->mbOrigin))
+      if (Buffer* b = buffer(w->buffer)) return *b;
+  return working();
+}
 std::int64_t Editor::optionInt(const std::wstring& name, std::int64_t dflt) {
   Value v = option(name);
   return v.isInt() ? v.i : dflt;
@@ -591,7 +598,7 @@ Buffer& Editor::showText(const std::wstring& name, const std::wstring& text, con
 
 // ================================================================ ファイル
 
-std::wstring Editor::expandPath(const std::wstring& path) { return absolutePath(path, working().directory); }
+std::wstring Editor::expandPath(const std::wstring& path) { return absolutePath(path, workingBuffer().directory); }
 
 static bool samePath(const std::wstring& a, const std::wstring& b) {
   return CompareStringOrdinal(a.c_str(), static_cast<int>(a.size()), b.c_str(), static_cast<int>(b.size()), TRUE) == CSTR_EQUAL;
@@ -619,7 +626,6 @@ Buffer& Editor::findFile(const std::wstring& path, bool select) {
   b.file.coding = r.coding;
   b.file.lastWrite = r.lastWrite;
   if (select) switchToBuffer(b);
-  if (!r.existed) message(L"(New file)");
   withBuffer(b, [&] {
     try {
       modes_.applyModeForFile(b.id, abs);
@@ -628,6 +634,7 @@ Buffer& Editor::findFile(const std::wstring& path, bool select) {
     }
     hooks_.run(L"find-file-hook", b.name);
   });
+  if (!r.existed) message(L"(New file)");  // モードと find-file-hook の後（Editor.swift findFile）
   rehighlight(b.id);
   notifyFileOpened(abs);
   return b;

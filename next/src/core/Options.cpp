@@ -42,17 +42,28 @@ void OptionRegistry::define(OptionDecl d) {
     }
     const std::wstring name = d.name;
     decls_[name] = std::move(d);
-    // custom.json から取っておいた未登録の値を、宣言の時点で検める（§1.6）。
-    auto it = pendingCustom_.find(name);
-    if (it != pendingCustom_.end()) {
-        const OptionDecl& decl = decls_[name];
-        if (it->second.matchesType(decl.type)) {
-            global_[name] = it->second;
-        } else {
-            saved_.erase(name);
-            messages_.push_back(L"型の合わない設定の値を捨てました: " + name + L"（" + it->second.jsonString() + L" は " + decl.type + L" ではない）");
-        }
+    // 宣言より前に入っていた値（custom.json の未宣言の項目・型を変えて宣言し直した項目）は、ここで型を検める
+    // （§1.6・js-api §3.3・Options.swift defineOption）。合わなければ全体の値・保存済みの記録・バッファごとの値から捨てる
+    const OptionDecl& decl = decls_[name];
+    auto drop = [&](const Value& v) {
+        const std::wstring note = name + L"（" + v.jsonString() + L" は " + decl.type + L" ではない）";
+        dropped_.push_back(note);
+        saved_.erase(name);
+        if (onDropped) onDropped(note);
+    };
+    if (auto it = pendingCustom_.find(name); it != pendingCustom_.end()) {
+        const Value v = it->second;
         pendingCustom_.erase(it);
+        if (v.matchesType(decl.type)) global_[name] = v;
+        else drop(v);
+    } else if (auto gi = global_.find(name); gi != global_.end() && !gi->second.matchesType(decl.type)) {
+        const Value v = gi->second;
+        global_.erase(gi);
+        drop(v);
+    }
+    for (auto& [buffer, values] : local_) {
+        auto vi = values.find(name);
+        if (vi != values.end() && !vi->second.matchesType(decl.type)) values.erase(vi);
     }
 }
 
@@ -142,20 +153,20 @@ Value OptionRegistry::parseInput(const OptionDecl& d, const std::wstring& input)
             long long v = std::stoll(t, &used, 10);
             if (!t.empty() && used == t.size()) return Value::integer(v);
         } catch (...) {}
-        throw NemError(d.name + L" は整数です: " + input);
+        throw NemError(d.name + L" は整数です: " + t);
     }
     if (d.type == L"boolean") {
         std::wstring t = lower(trim(input));
         if (t == L"t" || t == L"true" || t == L"yes" || t == L"on" || t == L"1") return Value::boolean(true);
         if (t == L"nil" || t == L"false" || t == L"no" || t == L"off" || t == L"0") return Value::boolean(false);
-        throw NemError(d.name + L" は真偽値です（t / nil）: " + input);
+        throw NemError(d.name + L" は真偽値です（t / nil）: " + trim(input));
     }
     if (d.type == L"string") return Value::string(input);
     // array・object・any: 空白を除いて JSON として読む
     try {
         return Value::parseJson(trim(input));
     } catch (const NemError&) {
-        throw NemError(d.name + L" は JSON で書きます: " + input);
+        throw NemError(d.name + L" は JSON で書きます: " + trim(input));
     }
 }
 
@@ -269,7 +280,6 @@ std::vector<std::wstring> OptionRegistry::loadCustomJsonText(const std::wstring&
         for (size_t i = 0; i < skipped.size(); ++i) { if (i) m += L", "; m += skipped[i]; }
         out.push_back(m);
     }
-    for (const auto& m : out) messages_.push_back(m);
     return out;
 }
 

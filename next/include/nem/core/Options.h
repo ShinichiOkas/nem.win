@@ -87,7 +87,9 @@ public:
     std::function<void(const std::wstring& name)> onChanged;
 
     // 起動のまとめに残す文言（custom.json の型違いなど）。
-    const std::vector<std::wstring>& startupMessages() const { return messages_; }
+    // 宣言の時点で捨てた値（「<名前>（<値の JSON> は <型> ではない）」）。起動のまとめに出す
+    const std::vector<std::wstring>& droppedValues() const { return dropped_; }
+    std::function<void(const std::wstring& note)> onDropped;
 
     // ---- 登録簿へ define する（set-option・get-option・list-options・save-options。describe-option は FeatureCommands.cpp が本文 describeOption を使って登録する） ----
     // currentBuffer は「いま働いているバッファ」の鍵を返す（無ければ null）。
@@ -98,7 +100,7 @@ private:
     std::map<std::wstring, Value> global_;
     std::map<BufferId, std::map<std::wstring, Value>> local_;
     std::map<std::wstring, Value> pendingCustom_; // custom.json から読んだ未登録の値
-    std::vector<std::wstring> messages_;
+    std::vector<std::wstring> dropped_;
     std::map<std::wstring, Value> saved_;
     bool customBroken_ = false;                   // 起動で読めなかった（上書きしない）
 };

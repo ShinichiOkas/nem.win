@@ -35,6 +35,12 @@ std::wstring regexEscape(const std::wstring& s) {
   return o;
 }
 
+// すべて文字列の配列（Scripting.swift の `as? [String]`。1 つでも違えば配列ごと無いのと同じ）
+bool isStringList(const Value* v) {
+  if (!v || !v->isList()) return false;
+  return std::all_of(v->list.begin(), v->list.end(), [](const Value& x) { return x.isString(); });
+}
+
 std::vector<std::pair<std::wstring, std::wstring>> modeKeys(const std::wstring& mode, const Value* keys) {
   std::vector<std::pair<std::wstring, std::wstring>> out;
   if (!keys || keys->isNull()) return out;
@@ -111,7 +117,7 @@ void checkSurvivalCard(const Value& card) {
     if (!title || !title->isString()) fail(L"区分には title（文字列）が要ります");
     const std::wstring bad = title->s + L": items の各項目は [コマンド, 説明]（文字列 2 つ）";
     const Value* items = s.get(L"items");
-    if (!items || !items->isList()) fail(bad);
+    if (!items || !items->isList()) continue;  // items の無い区分は空（Scripting.swift）
     for (const Value& i : items->list)
       if (!i.isList() || i.list.size() != 2 || !i.list[0].isString() || !i.list[1].isString()) fail(bad);
   }
@@ -149,7 +155,7 @@ class NemApiImpl final : public NemApi {
 
   js::StateStamp stamp() const override {
     js::StateStamp s;
-    Buffer& b = ed_.working();
+    Buffer& b = ed_.workingBuffer();
     s.workingBuffer = b.id;
     s.textVersion = b.text.version();
     s.stateVersion = stateVersion_;
@@ -159,7 +165,7 @@ class NemApiImpl final : public NemApi {
   js::LineBlock lineBlock(LineNo around) const override {
     js::LineBlock r;
     r.stamp = stamp();
-    Buffer& b = ed_.working();
+    Buffer& b = ed_.workingBuffer();
     r.lineCount = b.text.lineCount();
     r.first = std::clamp<LineNo>(around - 200, 0, std::max<LineNo>(0, r.lineCount - 1));
     const LineNo count = std::min<LineNo>(2000, r.lineCount - r.first);
@@ -287,7 +293,7 @@ class NemApiImpl final : public NemApi {
   std::wstring resolvePath(const std::wstring& path) const {
     std::wstring p = expandTilde(path);
     std::replace(p.begin(), p.end(), L'/', L'\\');
-    return absolutePath(p, ed_.working().directory);
+    return absolutePath(p, ed_.workingBuffer().directory);
   }
 
   void defineCommand(const std::wstring& name, const Value& fn, const std::wstring& doc) {
@@ -321,8 +327,6 @@ class NemApiImpl final : public NemApi {
       static const std::set<std::wstring> kTypes = {L"integer", L"string", L"boolean", L"array", L"object", L"any"};
       if (!kTypes.count(type->s)) throw NemError(L"defineOption: type は integer・string・boolean・array・object・any のどれか: " + type->s);
       d.type = type->s;
-    } else if (type && !type->isNull()) {
-      throw NemError(L"defineOption: type は integer・string・boolean・array・object・any のどれか: " + type->jsonString());
     } else {
       d.type = d.def.isInt() ? L"integer" : d.def.isBool() ? L"boolean" : d.def.isString() ? L"string" : d.def.isList() ? L"array"
                : d.def.isObject() ? L"object" : L"any";
@@ -345,20 +349,18 @@ class NemApiImpl final : public NemApi {
     d.lighter = strOf(spec.get(L"lighter"), name);
     d.parent = strOf(spec.get(L"parent"));
     d.doc = strOf(spec.get(L"doc"));
-    if (const Value* ext = spec.get(L"extensions"); ext && ext->isList()) {
+    if (const Value* fp = spec.get(L"filePatterns"); isStringList(fp))
+      for (const Value& x : fp->list) d.filePatterns.push_back(x.s);
+    if (const Value* ext = spec.get(L"extensions"); isStringList(ext)) {
       for (const Value& x : ext->list) {
-        if (!x.isString()) continue;
         std::wstring s = x.s;
         if (!s.empty() && s.front() == L'.') s.erase(0, 1);
         d.filePatterns.push_back(L"\\." + regexEscape(s) + L"$");
       }
     }
-    if (const Value* fp = spec.get(L"filePatterns"); fp && fp->isList())
-      for (const Value& x : fp->list)
-        if (x.isString()) d.filePatterns.push_back(x.s);
+    // まだ宣言されていない項目も覚えておく（モードに入るときに、登録済みの物だけ入れる・options-modes §2.3）
     if (const Value* o = spec.get(L"options"); o && o->isObject())
-      for (const auto& [k, v] : o->object)
-        if (ed_.options().find(k)) d.optionDefaults[k] = v;
+      for (const auto& [k, v] : o->object) d.optionDefaults[k] = v;
     d.keys = modeKeys(name, spec.get(L"keys"));
     const Value* syntax = spec.get(L"syntax");
     checkKeywords(name, syntax);
@@ -368,7 +370,6 @@ class NemApiImpl final : public NemApi {
       if (!s.isOk()) throw NemError(name + L": " + s.message);
     }
     const Value* preview = spec.get(L"preview");
-    if (preview && !preview->isNull() && !preview->isFunction()) throw NemError(name + L": preview は文字列（HTML）を返す");
 
     // 規則と字下げは、モードを当て直してフックが走る前に入れておく
     ModeExtra x;
@@ -401,15 +402,11 @@ class NemApiImpl final : public NemApi {
     d.keys = modeKeys(name, spec.get(L"keys"));
     if (isFn(spec.get(L"toggled"))) {
       const js::FnRef f = ref(*spec.get(L"toggled"));
-      d.toggled = [this, f, name](BufferId, bool on) -> std::optional<std::wstring> {
-        try {
-          const Value v = enter(js::Entry::Toggled, f, {Value::boolean(on)}, name + L": ");
-          if (v.isString()) return v.s;
-          return std::nullopt;
-        } catch (const NemError& e) {
-          ed_.message(e.message);
-          return e.message;  // 入り切りは済んでいる。誤りはエコーに出すだけ（js-api §2.2）
-        }
+      // 誤りは入り切りを戻してコマンドの誤り（Modes.swift setMinorMode・options-modes §2.7）。
+      // 戻り値は見ない。toggled が自分で nem.message すれば、その文言が残る
+      d.toggled = [this, f](BufferId, bool on) -> std::optional<std::wstring> {
+        enter(js::Entry::Toggled, f, {Value::boolean(on)});
+        return std::nullopt;
       };
     }
     ed_.modes().defineMinorMode(std::move(d));
@@ -449,26 +446,25 @@ class NemApiImpl final : public NemApi {
   }
 
   Value dispatch(const std::wstring& op, const std::vector<Value>& a) {
-    const Value none;
-    Buffer& b = ed_.working();
+    Buffer& cur = ed_.current();
+    Buffer& b = ed_.workingBuffer();
     if (op == L"message") {
       ed_.message(str(a, 0));
     } else if (op == L"insert") {
+      // 打った文字と同じ経路（js-api §3.1。electric・auto-fill・前置きの途中・読み取り専用はエコーだけ）
       try {
-        const std::wstring t = str(a, 0);
-        if (Editor::graphemeCountOne(t)) ed_.insertText(t);
-        else b.insertAtPoint(t);
+        ed_.handleText(str(a, 0));
       } catch (const NemError& e) {
         ed_.message(e.message);
       }
     } else if (op == L"point") {
-      return Value::integer(b.point());
+      return Value::integer(cur.point());
     } else if (op == L"gotoChar") {
-      b.setPoint(num(a, 0));
+      cur.setPoint(std::clamp<Pos>(num(a, 0), 0, cur.size()));
     } else if (op == L"bufferString") {
-      return Value::string(b.allText());
+      return Value::string(cur.allText());
     } else if (op == L"bufferName") {
-      return Value::string(b.name);
+      return Value::string(cur.name);
     } else if (op == L"lineCount") {
       return Value::integer(b.text.lineCount());
     } else if (op == L"currentLine") {
@@ -555,7 +551,7 @@ class NemApiImpl final : public NemApi {
     } else if (op == L"defineProjectType") {
       const Value& spec = at(a, 0);
       const Value* markers = spec.get(L"markers");
-      if (strOf(spec.get(L"name")).empty() || !markers || !markers->isList() || markers->list.empty())
+      if (!spec.get(L"name") || !spec.get(L"name")->isString() || !isStringList(markers) || markers->list.empty())
         throw NemError(L"defineProjectType: name と markers が要ります");
       const Value* c = spec.get(L"command");
       if (!c || !(c->isString() || c->isFunction())) throw NemError(L"defineProjectType: command は文字列か関数");
@@ -563,7 +559,7 @@ class NemApiImpl final : public NemApi {
     } else if (op == L"defineAIPreset") {
       const Value& spec = at(a, 0);
       const Value* tools = spec.get(L"tools");
-      if (strOf(spec.get(L"name")).empty() || !tools || !tools->isList()) throw NemError(L"defineAIPreset: name と tools が要ります");
+      if (!spec.get(L"name") || !spec.get(L"name")->isString() || !isStringList(tools)) throw NemError(L"defineAIPreset: name と tools が要ります");
       const Value* sys = spec.get(L"system");
       if (!sys || !(sys->isString() || sys->isFunction())) throw NemError(L"defineAIPreset: system は文字列か関数");
       upsert(ed_.aiPresets, spec);
@@ -573,7 +569,8 @@ class NemApiImpl final : public NemApi {
       try {
         auto bytes = readFileBytes(resolvePath(str(a, 0)));
         if (!bytes) return Value::null();
-        const std::string u8(bytes->begin(), bytes->end());
+        std::string u8(bytes->begin(), bytes->end());
+        if (u8.rfind("\xEF\xBB\xBF", 0) == 0) u8.erase(0, 3);  // BOM は読み飛ばす（nem.mac の String(contentsOfFile:) と同じ）
         const std::wstring w = utf8ToWide(u8);
         if (wideToUtf8(w) != u8) return Value::null();  // UTF-8 でない
         return Value::string(w);

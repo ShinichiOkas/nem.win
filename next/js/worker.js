@@ -96,9 +96,11 @@
       const v = s[k];
       if (v === undefined) continue;
       if (typeof v === "function" && fnKeys.indexOf(k) >= 0) { def(o, k, fnTag(v)); continue; }
-      if (k === "options" && v !== null && typeof v === "object" && !isArr(v)) {
+      if (k === "default") { def(o, k, convOrNull(v)); continue; }   // 変換できない既定値は null（js-api §3.0.1）
+      if ((k === "options" || k === "keys") && v !== null && typeof v === "object" && !isArr(v)) {
         const p = {};
-        for (const n of keysOf(v)) if (v[n] !== undefined) def(p, n, convOrNull(v[n]));
+        // keys の変換できない値は、中核が「どの鍵か」を言って拒めるように文字列でない形で渡す
+        for (const n of keysOf(v)) if (v[n] !== undefined) def(p, n, k === "keys" && conv(v[n]) === BAD ? [String(v[n])] : convOrNull(v[n]));
         def(o, k, p);
         continue;
       }

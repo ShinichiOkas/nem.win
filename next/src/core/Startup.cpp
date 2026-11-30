@@ -3,7 +3,6 @@
 #include "nem/core/Persist.h"
 #include "nem/StartupTrace.h"
 
-#include <algorithm>
 
 namespace nem::core {
 
@@ -17,11 +16,20 @@ void Editor::startup() {
       problems.push_back(e.message);
     }
   }
+  // 起動の知らせは決まった順に 1 つにまとめる（files-state §1.3）:
+  //   読めなかったもの → custom.json の飛ばした値 → JS の誤り → 宣言の時点で捨てた値
+  const std::wstring kUnreadable = L"読めなかったもの: ";
+  std::vector<std::wstring> unreadable, others;
+  auto sortProblem = [&](const std::wstring& m) {
+    if (m.rfind(kUnreadable, 0) == 0) unreadable.push_back(m.substr(kUnreadable.size()));
+    else others.push_back(m);
+  };
+  for (const auto& m : problems) sortProblem(m);
   if (config.loadUserFiles) try {
     options_.customFilePath = stateFilePath(StateFile::CustomJson);
-    for (const auto& m : options_.loadCustomJsonFile()) problems.push_back(m);
+    for (const auto& m : options_.loadCustomJsonFile()) sortProblem(m);
   } catch (const NemError& e) {
-    problems.push_back(e.message);
+    others.push_back(e.message);
   }
   startupTrace("core.state");
   // 同梱の JS → init.js（利用者の ~/.nem/init.js は読むだけ）
@@ -35,18 +43,20 @@ void Editor::startup() {
     if (!errors.empty()) {
       std::wstring m = L"JS の読み込みで誤り: ";
       for (std::size_t i = 0; i < errors.size(); ++i) m += (i ? L" / " : L"") + errors[i];
-      problems.push_back(m);
+      others.push_back(m);
     }
   }
   startupTrace("core.js");
-  // 起動の知らせは 1 つにまとめて出す（files-state §1.3）
-  for (const auto& m : options_.startupMessages())
-    if (std::find(problems.begin(), problems.end(), m) == problems.end()) problems.push_back(m);
-  if (!problems.empty()) {
-    std::wstring all;
-    for (std::size_t i = 0; i < problems.size(); ++i) all += (i ? L"／" : L"") + problems[i];
-    message(all);
-  }
+  std::vector<std::wstring> parts;
+  auto join = [](const std::vector<std::wstring>& list, const wchar_t* sep) {
+    std::wstring s;
+    for (std::size_t i = 0; i < list.size(); ++i) s += (i ? sep : L"") + list[i];
+    return s;
+  };
+  if (!unreadable.empty()) parts.push_back(kUnreadable + join(unreadable, L", "));
+  for (auto& m : others) parts.push_back(std::move(m));
+  if (!options_.droppedValues().empty()) parts.push_back(L"型の合わない設定の値を捨てました: " + join(options_.droppedValues(), L", "));
+  if (!parts.empty()) message(join(parts, L"／"));
   for (const auto& f : config.openFiles) {
     try {
       findFile(f);
