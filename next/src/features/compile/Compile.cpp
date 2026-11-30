@@ -65,10 +65,12 @@ void finished(Editor& ed, Buffer& b, State& st, int status, bool killed) {
   append(ed, b, L"\n");
   if (st.isGrep) {
     const bool failed = !killed && (status >= 2 || status < 0);
+    // cmd は道具が無いと終了コード 1。0 件と言わない（*grep* の終わりの行もエコーも）
+    const std::wstring missing = !killed && status != 0 && errors == 0 && !failed ? missingToolNote(st.command, st.directory) : std::wstring();
     std::wstring tail;
     if (killed) tail = L"Grep interrupted";
     else if (errors > 0) tail = L"Grep finished with " + std::to_wstring(errors) + (errors == 1 ? L" match found" : L" matches found");
-    else if (!failed && (status == 0 || status == 1)) tail = L"Grep finished with no matches found";
+    else if (!failed && missing.empty() && (status == 0 || status == 1)) tail = L"Grep finished with no matches found";
     else tail = L"Grep exited abnormally with code " + std::to_wstring(status);
     append(ed, b, tail + L" at " + at + L"\n");
     if (errors > 0)
@@ -76,8 +78,7 @@ void finished(Editor& ed, Buffer& b, State& st, int status, bool killed) {
     else if (failed)
       ed.message(L"Grep: 失敗しました（終了コード " + std::to_wstring(status) + L"）: " + (firstOutput.empty() ? L"出力はありません" : firstOutput) +
                  L"。M-x customize-external-tools");
-    else if (const std::wstring note = !killed && status != 0 ? missingToolNote(st.command, st.directory) : std::wstring(); !note.empty())
-      ed.message(L"Grep: 失敗しました: " + note);  // cmd は道具が無いと終了コード 1。0 件と言わない
+    else if (!missing.empty()) ed.message(L"Grep: 失敗しました: " + missing);
     else ed.message(L"Grep: 見つかりません");
   } else {
     std::wstring head;

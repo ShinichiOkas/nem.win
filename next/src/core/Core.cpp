@@ -77,7 +77,11 @@ struct Core::Impl {
             // もう無いフレームの通知（閉じるボタンを続けて押した）は捨てる。ほかのフレームがあるのに終了へ進まない
             bool exists = false;
             for (Frame* f : editor.frameList()) exists = exists || f->id == x.frame;
-            if (exists && !editor.deleteFrame(x.frame)) editor.runCommand(L"save-buffers-kill-terminal");
+            if (exists && !editor.deleteFrame(x.frame)) {
+              // 問いの前に対話（検索・置換・ミニバッファ）を終える。残すと、答えの y が置換の応答になって本文が変わる
+              editor.leaveTransientInput();
+              editor.runCommand(L"save-buffers-kill-terminal");
+            }
           } else if constexpr (std::is_same_v<T, input::ThemeEvent>) {
             editor.processedSeq = x.seq;
             editor.setDark(x.dark);
@@ -103,6 +107,7 @@ struct Core::Impl {
           } else if constexpr (std::is_same_v<T, input::CommandEvent>) {
             editor.processedSeq = x.seq;
             editor.selectFrame(x.frame);
+            if (x.name == L"save-buffers-kill-terminal") editor.leaveTransientInput();  // メニューの終了も閉じるボタンと同じ
             if (x.interactive && (!x.args.isObject() || x.args.object.empty())) {
               editor.runCommand(x.name);
             } else {

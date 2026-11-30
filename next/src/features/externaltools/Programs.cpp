@@ -144,11 +144,35 @@ std::wstring firstCommandWord(const std::wstring& line) {
 }
 
 std::optional<std::wstring> missingProgram(const std::wstring& commandLine, const std::wstring& directory) {
-  const std::wstring word = firstCommandWord(commandLine);
-  if (word.empty() || word.find_first_of(L"%!^*?") != std::wstring::npos) return std::nullopt;
-  if (isCmdBuiltin(lowerCase(word))) return std::nullopt;
-  if (findProgram(word, directory)) return std::nullopt;
-  return word;
+  // cmd の連結（&& || & |）は区切りごとの先頭の語を順に見る。引用の中・^ の直後・向け直しの >& は区切りでない
+  std::vector<std::wstring> parts(1);
+  bool quoted = false;
+  for (size_t i = 0; i < commandLine.size(); ++i) {
+    const wchar_t c = commandLine[i];
+    if (c == L'"') quoted = !quoted;
+    const bool redirect = i > 0 && (commandLine[i - 1] == L'>' || commandLine[i - 1] == L'<');
+    if (!quoted && c == L'^' && i + 1 < commandLine.size()) {
+      parts.back() += c;
+      parts.back() += commandLine[++i];
+    } else if (!quoted && (c == L'&' || c == L'|') && !(c == L'&' && redirect)) {
+      if (!parts.back().empty()) parts.emplace_back();
+    } else {
+      parts.back() += c;
+    }
+  }
+  bool moved = false;  // cd の後の相対の道は、走らせた場所からは解けない
+  for (const std::wstring& part : parts) {
+    const std::wstring word = firstCommandWord(part);
+    if (word.empty()) continue;
+    if (word.find_first_of(L"%!^*?") != std::wstring::npos) return std::nullopt;
+    const std::wstring lower = lowerCase(word);
+    if (lower == L"set" || lower == L"path" || lower == L"call") return std::nullopt;  // この後は PATH が変わりうる
+    if (lower == L"cd" || lower == L"chdir" || lower == L"pushd" || lower == L"popd") moved = true;
+    if (isCmdBuiltin(lower)) continue;
+    if (moved && word.find_first_of(L"\\/") != std::wstring::npos) continue;
+    if (!findProgram(word, directory)) return word;
+  }
+  return std::nullopt;
 }
 
 ToolLine programLine(const std::wstring& label, const std::wstring& path) {

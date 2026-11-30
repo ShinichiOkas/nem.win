@@ -362,6 +362,12 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
     ed_.message(L"Replaced " + std::to_wstring(count_) + (count_ == 1 ? L" occurrence" : L" occurrences"));
   }
 
+  // 答えを待たずに外された（閉じるボタン・フレームの移動）: 一致の塗りと目印だけ片付ける。何度呼んでもよい
+  void abandon() {
+    if (Buffer* b = ed_.buffer(buffer_)) b->isearchMatch.reset();
+    release();
+  }
+
   long long count() const { return count_; }
   bool canGoBack() const { return !history_.empty(); }
   void note(wchar_t a) { answers_ += a; }
@@ -402,6 +408,7 @@ class QueryReplaceReader final : public KeyReader {
  public:
   explicit QueryReplaceReader(std::shared_ptr<QueryReplace> q) : q_(std::move(q)) { wantsASCII = true; }
   std::wstring prompt() const override { return q_->prompt(); }
+  void onExit(Editor&) override { q_->abandon(); }
   bool onKey(Editor& ed, const std::wstring& k) override {
     wchar_t a = 0;
     if (k == L"SPC" || k == L"y") a = L'y';

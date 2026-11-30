@@ -120,7 +120,7 @@ ToolReport probeGrep(Editor& ed, const std::wstring& directory, const std::wstri
     note = L"。同梱の grep.js などが替えた値をそのまま使う";
     chosen = L"置き換えた既定値";
   } else {
-    note = L"。場所に合わせて git grep -n か git grep --no-index -n を選ぶ（git が無ければ findstr /s /n）";
+    note = L"。場所に合わせて git grep --untracked -n か git grep --no-index -n を選ぶ（git が無ければ findstr /s /n）";
     chosen = command.rfind(L"findstr", 0) == 0 ? L"git が無いので findstr" : (insideGit(directory) ? L"git の管理下" : L"git の管理外なので --no-index");
   }
   optionLine(ed, r, L"grep-command", note);
