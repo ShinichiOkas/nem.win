@@ -1,0 +1,83 @@
+﻿      1.1 proto-ime 開始 mode=window 中核の遅れ 1500 ms
+     13.7 TSF CoCreateInstance(ThreadMgr) 0x00000000
+     16.4 TSF Activate 0x00000000
+     16.5 TSF QI ITfConfigureSystemKeystrokeFeed 0x00000000
+     17.0 TSF CreateDocumentMgr 0x00000000
+     17.1 TSF CreateContext 0x00000000
+     17.1 TSF Push 0x00000000
+     17.2 TSF AssociateFocus 0x00000000
+     17.2 TSF QI ITfKeystrokeMgr 0x00000000
+     17.2 MODE 自然（システムの供給・迂回だけフックで抜く）（供給 有効・0x00000000）
+     17.3 HOOK WH_KEYBOARD OK
+   7817.1 COMPOSITION 始まり「ｎ」
+   7913.8 COMPOSITION 更新「に」
+   8118.6 COMPOSITION 更新「にｈ」
+   8214.7 COMPOSITION 更新「にほ」
+   8406.5 COMPOSITION 更新「にほｎ」
+   8590.2 COMPOSITION 更新「にほんｇ」
+   8703.0 COMPOSITION 更新「にほんご」
+   9121.4 COMPOSITION 更新「日本語」
+   9398.8 COMMIT「日本語」 IME へ行った down 0・保留 0・離した後に取り出し 0
+   9398.9 CORE<- 確定「日本語」 held=0
+   9398.9 COMPOSITION 終わり「」
+  10902.1 CORE-> 確定「日本語」 ⇒ 確定文字列を 1 回入れた（待ち 0）
+  10902.2 MATCH 0 確定（日本語） held=0
+  12231.8 KEY vk=58 scan=2D held=0 released=0 方式=自然
+  12231.9 ROUTE vk=58 scan=2D -> Ctrl のキー C-x held=0
+  12231.9 CORE<- キー C-x（Ctrl） held=0
+  13744.9 CORE-> キー C-x（Ctrl） ⇒ 前置き C-x（待ち 0）
+  13745.0 MATCH 1 C-x held=0
+  14040.9 COMPOSITION 始まり「ｂ」
+  14040.9 VERDICT FAIL 手順 ②: C-x の後の b が IME の未確定に入った（「ｂ」）［方式 自然・保留した打鍵 0］
+  18258.9 COMPOSITION 更新「ｂｂ」
+  19578.7 COMMIT「ｂ」 IME へ行った down 0・保留 0・離した後に取り出し 0
+  19578.7 CORE<- 確定「ｂ」 held=0
+  19578.8 COMPOSITION 終わり「」
+  21093.9 CORE-> 確定「ｂ」 ⇒ C-x ｂ は未定義（待ち 0）
+  21901.1 F5 でやり直し（中核の待ち 0）
+  21901.1 やり直した
+  24639.3 COMPOSITION 始まり「ｎ」
+  24774.4 COMPOSITION 更新「に」
+  24958.6 COMPOSITION 更新「にｈ」
+  25070.5 COMPOSITION 更新「にほ」
+  25286.0 COMPOSITION 更新「にほｎ」
+  25486.1 COMPOSITION 更新「にほんｇ」
+  25581.7 COMPOSITION 更新「にほんご」
+  25827.0 COMPOSITION 更新「日本語」
+  26094.7 COMMIT「日本語」 IME へ行った down 0・保留 0・離した後に取り出し 0
+  26094.8 CORE<- 確定「日本語」 held=0
+  26094.8 COMPOSITION 終わり「」
+  27597.6 CORE-> 確定「日本語」 ⇒ 確定文字列を 1 回入れた（待ち 0）
+  27597.7 MATCH 0 確定（日本語） held=0
+  32622.6 KEY vk=58 scan=2D held=0 released=0 方式=自然
+  32622.7 ROUTE vk=58 scan=2D -> Ctrl のキー C-x held=0
+  32622.7 CORE<- キー C-x（Ctrl） held=0
+  34128.3 CORE-> キー C-x（Ctrl） ⇒ 前置き C-x（待ち 0）
+  34128.3 MATCH 1 C-x held=0
+  34153.6 COMPOSITION 始まり「ｂ」
+  34153.7 VERDICT FAIL 手順 ②: C-x の後の b が IME の未確定に入った（「ｂ」）［方式 自然・保留した打鍵 0］
+  44665.4 COMPOSITION 更新「ｂ４」
+  45102.4 COMPOSITION 更新「ｂ４あ」
+  47565.9 COMPOSITION 更新「ｂ４」
+  47901.9 COMMIT「ｂ」 IME へ行った down 0・保留 0・離した後に取り出し 0
+  47902.0 CORE<- 確定「ｂ」 held=0
+  47902.0 COMPOSITION 終わり「」
+  49411.3 CORE-> 確定「ｂ」 ⇒ C-x ｂ は未定義（待ち 0）
+  49435.7 KEY vk=55 scan=16 held=1 released=1 方式=自然
+  49435.8 ROUTE vk=55 scan=16 -> Ctrl のキー C-u held=1
+  49435.8 CORE<- キー C-u（Ctrl） held=1
+  50939.1 CORE-> キー C-u（Ctrl） ⇒ 前置引数の開始（待ち 0）
+  50955.3 COMPOSITION 始まり「４」
+  50999.7 COMPOSITION 更新「４あ」
+  51599.9 COMMIT「４あ」 IME へ行った down 0・保留 0・離した後に取り出し 0
+  51600.0 CORE<- 確定「４あ」 held=0
+  51600.0 COMPOSITION 終わり「」
+  53110.6 CORE-> 確定「４あ」 ⇒ 確定文字列を 4 回入れた（待ち 0）
+  59059.9 KEY vk=58 scan=2D held=0 released=0 方式=自然
+  59060.0 ROUTE vk=58 scan=2D -> Ctrl のキー C-x held=0
+  59060.0 CORE<- キー C-x（Ctrl） held=0
+  60574.3 CORE-> キー C-x（Ctrl） ⇒ 前置き C-x（待ち 0）
+  60587.8 COMPOSITION 始まり「ｂ」
+  62464.1 COMPOSITION 終わり「」
+  62781.1 Esc で終わる
+  62815.3 終わり rc=0 判定=FAIL
