@@ -28,3 +28,6 @@
 | K-PV-2 | プレビューのリンクで開くのは http・https・mailto と、実行されない種類のローカルのファイルだけ（Mac は何でも OS の既定で開く）。相対の参照で返すのは画像と CSS だけ。リンクを押して実際に開くところは未確認（試験の形では何も起こさない） | next/src/features/preview/window/PreviewWindow.cpp openExternally |
 | K-PV-3 | 追従は 250 ms ごとに本文の版を見る形。大きい Markdown は作り直しのたびに全文を JS に渡し、写しにも HTML が載る（性能は未測定）。作り直しは頁の読み直しなので、ちらつきが出うる（画面に出した状態では未確認） | next/src/features/preview/Preview.cpp |
 | K-PV-4 | 窓なしの実行（--drive・外の口だけ）では preview-buffer は true を返すだけで何も出ない（仕様は「未実装: preview-buffer（表示側が無い）」） | next/src/features/preview/Preview.cpp |
+| K-CUST-1 | 顔の strike は custom.json の @faces に残すが、画面には打ち消し線を引かない（K-TEXT-2 と同じ欄が無いため）。nem.setFace の strike は覚えない | next/src/features/customize/Customize.cpp |
+| K-CUST-2 | Ctrl+, で customize を開く口（メニュー「設定」・features §17 の固有の案）が無い。M-x customize で開く | next/src/shell/Shell.cpp |
+| K-CUST-3 | custom.json が起動のときに読めなかった起動では、直しても保存しない（nem の起動し直しが要る）。型の合わない値は、利用者が変えるまでファイルに残す（mac は落とす） | next/src/core/Options.cpp saveOptions |

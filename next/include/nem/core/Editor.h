@@ -183,6 +183,10 @@ class CellSource {
   virtual bool mouse(Editor& ed, Window& w, const input::MouseEvent& e) = 0;  // 真なら中核の既定の処理をしない
 };
 
+// 画面が自分で色を持つバッファ（*Customize*）: data[L"fixed-faces"] に行ごとの区間を置くと、色付けの処理の代わりに使う
+struct FixedFaces {
+  std::vector<std::vector<HighlightSpan>> lines;
+};
 class Highlighter {
  public:
   virtual ~Highlighter() = default;

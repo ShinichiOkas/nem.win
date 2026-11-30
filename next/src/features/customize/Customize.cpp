@@ -197,6 +197,8 @@ class Customize {
     f.strike = it != strike_.end() && it->second;
     return f;
   }
+  // 色付けが内部で重ねて作る顔（「中の顔+code-block」）。一覧にも @faces にも出さない
+  static bool layered(const std::wstring& name) { return name.find(L'+') != std::wstring::npos; }
   FaceSpec builtin(const std::wstring& name) const {
     const auto it = builtin_.find(name);
     return it == builtin_.end() ? FaceSpec{} : it->second;
@@ -234,7 +236,7 @@ class Customize {
     Value out = disk.isObject() ? disk : Value::obj();
     for (const auto& face : ed_.faces()) {
       const std::wstring& name = face.name;
-      if (bad_.count(name) && !touched_.count(name)) continue;
+      if (layered(name) || (bad_.count(name) && !touched_.count(name))) continue;
       const FaceSpec cur = current(name);
       if (!(cur == builtin(name))) {
         Value entry = Value::obj();
@@ -255,7 +257,7 @@ class Customize {
     savedFaces_.clear();
     for (const auto& face : ed_.faces()) {
       const FaceSpec cur = current(face.name);
-      if (!(cur == builtin(face.name))) savedFaces_[face.name] = cur;
+      if (!layered(face.name) && !(cur == builtin(face.name))) savedFaces_[face.name] = cur;
     }
     refreshAll();
     return path;
@@ -265,7 +267,7 @@ class Customize {
   std::vector<std::wstring> faceNames() const {
     std::set<std::wstring> names;
     for (const auto& f : ed_.faces())
-      if (builtin_.count(f.name) || !(current(f.name) == FaceSpec{})) names.insert(f.name);
+      if (!layered(f.name) && (builtin_.count(f.name) || !(current(f.name) == FaceSpec{}))) names.insert(f.name);
     return {names.begin(), names.end()};
   }
   std::vector<std::wstring> groupNames() const {
@@ -278,8 +280,8 @@ class Customize {
   std::wstring optionStatus(const OptionDecl& d, const Value& cur) const {
     const auto& saved = ed_.options().savedValues();
     const auto s = saved.find(d.name);
-    if (cur == d.def) return s == saved.end() || s->second == cur ? (s == saved.end() ? L"[既定]" : L"[保存済み]") : L"[変更（未保存）]";
-    return s != saved.end() && s->second == cur ? L"[保存済み]" : L"[変更（未保存）]";
+    if (s != saved.end()) return s->second == cur ? L"[保存済み]" : L"[変更（未保存）]";
+    return cur == d.def ? L"[既定]" : L"[変更（未保存）]";
   }
   std::wstring faceStatus(const std::wstring& name) const {
     const FaceSpec cur = current(name);
@@ -288,19 +290,41 @@ class Customize {
     return cur == builtin(name) ? L"[既定]" : L"[変更（未保存）]";
   }
 
-  std::wstring render(View& v) {
+  std::wstring render(View& v, FixedFaces& faces) {
     v.items.clear();
+    faces.lines.clear();
     std::wstring out;
     LineNo line = 0;
-    auto put = [&](const std::wstring& s) {
-      out += s + L"\n";
+    std::vector<HighlightSpan> spans;  // いまの行の色
+    Pos column = 0;
+    std::wstring current_line;
+    // 行へ 1 切れ足す（face が空なら地の色）
+    auto piece = [&](const std::wstring& s, const std::wstring& face = {}) {
+      const Pos n = text::graphemeCount(s);
+      if (!face.empty() && n > 0) spans.push_back({column, column + n, face});
+      column += n;
+      current_line += s;
+    };
+    auto end = [&] {
+      out += current_line + L"\n";
+      faces.lines.push_back(std::move(spans));
+      spans.clear();
+      current_line.clear();
+      column = 0;
       ++line;
     };
-    auto withStatus = [&](const std::wstring& head, const std::wstring& status) {
-      const long long w = displayWidth(head);
-      put(head + std::wstring(static_cast<std::size_t>(w < 48 ? 48 - w : 2), L' ') + status);
+    auto put = [&](const std::wstring& s, const std::wstring& face = {}) {
+      piece(s, face);
+      end();
     };
-    put(L"Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・前・g 読み直し・q 閉じる");
+    // 状態の列は 48 桁にそろえる
+    auto withStatus = [&](const std::wstring& status) {
+      const long long w = displayWidth(current_line);
+      piece(std::wstring(static_cast<std::size_t>(w < 48 ? 48 - w : 2), L' '));
+      put(status, status == L"[既定]" ? L"comment" : status == L"[保存済み]" ? L"string" : L"warning");
+    };
+    piece(L"Customize", L"keyword");
+    put(L"  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・前・g 読み直し・q 閉じる", L"comment");
     std::wstring where = L"（なし）";
     if (ed_.options().customFilePath) {
       where = *ed_.options().customFilePath;
@@ -310,7 +334,7 @@ class Customize {
         std::replace(where.begin(), where.end(), L'\\', L'/');
       }
     }
-    put(L"保存先: " + where);
+    put(L"保存先: " + where, L"comment");
     if (v.group != L"faces") {
       std::map<std::wstring, std::vector<std::wstring>> groups;  // 群は名前の順、中は項目名の順
       for (const auto& n : ed_.options().names()) {
@@ -320,22 +344,27 @@ class Customize {
       }
       for (const auto& [group, names] : groups) {
         put(L"");
-        put(L"■ " + group);
+        put(L"■ " + group, L"keyword");
         for (const auto& n : names) {
           const OptionDecl* d = ed_.options().find(n);
           const Value cur = ed_.options().globalValue(n).value_or(d->def);
           v.items.push_back({false, n, line});
-          withStatus(L"  " + n + L": " + valueText(cur), optionStatus(*d, cur));
-          put(L"      " + d->doc + L"（" + d->type + (d->scope == OptionScope::Buffer ? L"・バッファごとに上書きできる" : L"") + L"）");
+          piece(L"  " + n + L": ", L"function-name");
+          piece(valueText(cur));
+          withStatus(optionStatus(*d, cur));
+          put(L"      " + d->doc + L"（" + d->type + (d->scope == OptionScope::Buffer ? L"・バッファごとに上書きできる" : L"") + L"）", L"comment");
         }
       }
     }
     if (v.option.empty() && (v.group.empty() || v.group == L"faces")) {
       put(L"");
-      put(L"■ faces（顔: 色付けの色。例: fg=#c03030 bold・4 italic・default）");
+      put(L"■ faces（顔: 色付けの色。例: fg=#c03030 bold・4 italic・default）", L"keyword");
       for (const auto& n : faceNames()) {
         v.items.push_back({true, n, line});
-        withStatus(L"  " + n + L": サンプル Sample 123  " + current(n).text(), faceStatus(n));
+        piece(L"  " + n + L": ", L"function-name");
+        piece(L"サンプル Sample 123", n);  // 見本はその顔そのもので
+        piece(L"  " + current(n).text());
+        withStatus(faceStatus(n));
       }
     }
     return out;
@@ -343,9 +372,11 @@ class Customize {
 
   // 本文を作り直し、keep（無ければ最初の項目）の行の 3 桁目にポイントを置く
   Buffer& show(const std::wstring& name, View& v, std::optional<LineNo> keep) {
-    const std::wstring text = render(v);
+    auto faces = std::make_shared<FixedFaces>();
+    const std::wstring body = render(v, *faces);
     Buffer& b = ed_.getOrCreate(name);
-    b.setContent(text);
+    b.setContent(body);
+    b.data[L"fixed-faces"] = faces;
     const BufferModeState* state = ed_.modes().findState(b.id);
     if (!state || state->major != L"customize-mode") ed_.setMajorMode(b, L"customize-mode");
     const LineNo line = keep ? *keep : (v.items.empty() ? 0 : v.items.front().line);

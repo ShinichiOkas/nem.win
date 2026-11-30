@@ -119,6 +119,9 @@ view::SnapshotPtr Editor::buildSnapshot() {
       if (cells) {
         wv.layout = view::Layout::Cells;
         for (LineNo i = 0; i < count; ++i) cells->spans(*this, w.top + i, spans[static_cast<std::size_t>(i)]);
+      } else if (const FixedFaces* fixed = b->get<FixedFaces>(L"fixed-faces")) {
+        for (LineNo i = 0; i < count; ++i)
+          if (static_cast<std::size_t>(w.top + i) < fixed->lines.size()) spans[static_cast<std::size_t>(i)] = fixed->lines[static_cast<std::size_t>(w.top + i)];
       } else if (highlighter_ && count > 0) {
         highlighter_->spans(*this, *b, w.top, count, spans);
       }
