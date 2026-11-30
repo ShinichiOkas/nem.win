@@ -10,6 +10,7 @@ void registerCoreCommands(Editor& ed);
 void registerDired(Editor& ed);
 void registerHelpFeature(Editor& ed);
 void registerEditFeatures(Editor& ed);
+void registerTerminal(Editor& ed);
 
 void registerAllFeatures(Editor& ed) {
   registerBasicCommands(ed);
@@ -19,6 +20,7 @@ void registerAllFeatures(Editor& ed) {
   registerDired(ed);
   registerHelpFeature(ed);
   registerEditFeatures(ed);
+  registerTerminal(ed);
 }
 
 }  // namespace nem::core

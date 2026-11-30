@@ -37,6 +37,7 @@
 namespace nem::core {
 
 class Editor;
+class CellSource;  // 格子で描くバッファ（端末）の差し込み口。下で定義（役 F が追加）
 
 // ---------------------------------------------------------------- バッファ（concepts §2）
 class Buffer {
@@ -95,6 +96,7 @@ class Buffer {
   }
   std::vector<std::function<void()>> onKill;    // 閉じる直前（プロセスを止める等）
   std::optional<std::pair<Pos, Pos>> isearchMatch;  // isearch の今の一致（描画の重ね）
+  std::shared_ptr<CellSource> cells;                // 端末のバッファなら非 null（格子で描き、打鍵・マウスを先に受ける）
   bool internal = false;                        // 一覧に出さない（名前が空白で始まる物）
   bool isMinibuffer = false;
 
@@ -166,6 +168,21 @@ struct HighlightSpan {
   Pos start = 0, end = 0;     // 行の中の書記素の位置（行頭 0）
   std::wstring face;          // 顔の名前
 };
+// ---------------------------------------------------------------- 格子のバッファ（端末・役 F）
+// Buffer::cells に置く。中核は描画の写し・打鍵・マウスでこの口を呼ぶだけで、中身は features/terminal が持つ。
+class CellSource {
+ public:
+  virtual ~CellSource() = default;
+  virtual void prepare(Editor& ed, Window& w) = 0;  // 窓の写しを作る直前（大きさ合わせ・先頭の固定。本文を書き換えてよい）
+  virtual void spans(Editor& ed, LineNo line, std::vector<HighlightSpan>& out) = 0;  // 行の顔の区間（構文の色付けの代わり）
+  virtual std::wstring modeName() const = 0;        // モードラインのモード名
+  virtual bool charMode() const = 0;                // 打鍵を端末へ送る状態
+  virtual bool cursorVisible() const = 0;
+  virtual bool key(Editor& ed, const std::wstring& rawKey) = 0;  // 真なら食べた（前置きの途中・ミニバッファでは呼ばない）
+  virtual bool text(Editor& ed, const std::wstring& s) = 0;      // IME の確定文字列。真なら食べた
+  virtual bool mouse(Editor& ed, Window& w, const input::MouseEvent& e) = 0;  // 真なら中核の既定の処理をしない
+};
+
 class Highlighter {
  public:
   virtual ~Highlighter() = default;
@@ -352,6 +369,7 @@ class Editor {
   void handleMouse(const input::MouseEvent& e);
   void handleResize(const input::ResizeEvent& e);
   void setDark(bool dark) { dark_ = dark; }
+  bool dark() const { return dark_; }
   input::Seq processedSeq = 0;
   void startup();                              // 起動の順（js-api §5）
   void installExecuteHooks();

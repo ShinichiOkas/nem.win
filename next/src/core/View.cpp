@@ -14,7 +14,7 @@ std::wstring modeLine(Editor& ed, Buffer& b, const Window& w, Pos point) {
   std::wstring s = L" ";
   s += b.file.coding.modelineMark();
   const bool ro = b.readOnly();
-  if (ro) s += b.modified() ? L"%*" : L"%%";
+  if (ro && !b.cells) s += b.modified() ? L"%*" : L"%%";
   else s += b.modified() ? L"**" : L"--";
   s += L"  " + b.name + L"    ";
   const LineNo total = b.text.lineCount();
@@ -26,7 +26,7 @@ std::wstring modeLine(Editor& ed, Buffer& b, const Window& w, Pos point) {
   else where = percent(w.top * 100 / std::max<LineNo>(1, total - rows));
   const LineNo line = b.text.lineOf(point);
   s += where + L"  L" + std::to_wstring(line + 1) + L"  C" + std::to_wstring(point - b.text.lineStart(line));
-  s += L"    (" + ed.modes().modeLineName(b.id) + L")";
+  s += L"    (" + (b.cells ? b.cells->modeName() : ed.modes().modeLineName(b.id)) + L")";
   return s;
 }
 
@@ -76,6 +76,11 @@ view::SnapshotPtr Editor::buildSnapshot() {
   s->input.prefixArgPending = impl_->prefixActive;
   s->input.wantsASCIIInput = (!impl_->readers.empty() && impl_->readers.back()->wantsASCII) || (impl_->mb && impl_->mb->asciiOnly);
 
+  {
+    const Buffer& cur = this->current();
+    s->input.terminalCharMode = !impl_->mb && !s->input.keySequencePending && !s->input.prefixArgPending && cur.cells && cur.cells->charMode();
+  }
+
   Frame* current = &currentFrame();
   for (auto& fp : impl_->frames) {
     Frame& f = *fp;
@@ -87,6 +92,8 @@ view::SnapshotPtr Editor::buildSnapshot() {
       Buffer* b = buffer(w.buffer);
       if (!b) continue;
       const bool selected = f.selected == w.id;
+      const std::shared_ptr<CellSource> cells = b->cells;
+      if (cells) cells->prepare(*this, w);
       const Pos point = (selected && &f == current) ? b->point() : b->text.markerPos(w.point);
       const LineNo total = b->text.lineCount();
       const LineNo rows = w.bodyRows();
@@ -109,7 +116,12 @@ view::SnapshotPtr Editor::buildSnapshot() {
 
       const LineNo count = std::max<LineNo>(0, std::min<LineNo>(rows, total - w.top));
       std::vector<std::vector<HighlightSpan>> spans(static_cast<std::size_t>(count));
-      if (highlighter_ && count > 0) highlighter_->spans(*this, *b, w.top, count, spans);
+      if (cells) {
+        wv.layout = view::Layout::Cells;
+        for (LineNo i = 0; i < count; ++i) cells->spans(*this, w.top + i, spans[static_cast<std::size_t>(i)]);
+      } else if (highlighter_ && count > 0) {
+        highlighter_->spans(*this, *b, w.top, count, spans);
+      }
       auto& cache = impl_->lineCache[w.id.v];
       std::map<LineNo, view::LinePtr> next;
       for (LineNo i = 0; i < count; ++i) {
@@ -145,6 +157,7 @@ view::SnapshotPtr Editor::buildSnapshot() {
       wv.cursor.grapheme = point - b->text.lineStart(pline);
       if (pline < w.top || pline >= w.top + rows) wv.cursor.style = view::Cursor::Style::Hidden;
       else wv.cursor.style = (selected && fv.current && !impl_->mb) ? view::Cursor::Style::Box : view::Cursor::Style::Hollow;
+      if (cells && cells->charMode() && !cells->cursorVisible()) wv.cursor.style = view::Cursor::Style::Hidden;
       wv.modeLine = modeLine(*this, *b, w, point);
       fv.windows.push_back(std::move(wv));
     }
@@ -183,6 +196,10 @@ void Editor::handleMouse(const input::MouseEvent& e) {
   if (!w) return;
   Buffer* b = buffer(w->buffer);
   if (!b) return;
+  if (auto cells = b->cells; cells && !minibufferActive() && cells->mouse(*this, *w, e)) {
+    dirty = true;
+    return;
+  }
   if (e.kind == input::MouseEvent::Kind::Wheel) {
     // 上へ回すと前の行
     const LineNo delta = e.wheelDelta > 0 ? -3 : 3;
