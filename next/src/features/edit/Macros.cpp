@@ -106,13 +106,21 @@ bool takenByCommand(Editor& ed, const MacroState& s, const std::wstring& name) {
   return c && c->implemented && !s.named.count(name);
 }
 
-void loadNamed(Editor& ed, const StatePtr& s) {
+// 読めなかった物は起動の知らせの「読めなかったもの:」に入れる（commands §9.6・files-state §1.3）
+void loadNamed(Editor& ed, const StatePtr& s, std::vector<std::wstring>& problems) {
   if (isSnapshotLaunch()) return;
   try {
     const auto object = readStateObject(StateFile::MacrosJson);
     if (!object) return;
     for (const auto& [name, list] : object->object) {
-      if (!list.isList() || takenByCommand(ed, *s, name)) continue;
+      if (!list.isList()) {
+        problems.push_back(L"読めなかったもの: macros.json: " + name);
+        continue;
+      }
+      if (takenByCommand(ed, *s, name)) {
+        problems.push_back(L"読めなかったもの: macros.json: " + name + L"（既にあるコマンド）");
+        continue;
+      }
       Calls calls;
       for (const Value& v : list.list) {
         const Value* n = v.get(L"name");
@@ -125,8 +133,8 @@ void loadNamed(Editor& ed, const StatePtr& s) {
       s->named[name] = std::move(calls);
       defineNamed(ed, s, name);
     }
-  } catch (const NemError& e) {
-    ed.message(e.message);
+  } catch (const NemError&) {
+    problems.push_back(L"読めなかったもの: macros.json");
   }
 }
 
@@ -322,7 +330,7 @@ void registerMacroCommands(Editor& ed) {
                              }));
   del.collect = askName(L"Delete kbd macro: ", true);
 
-  loadNamed(ed, s);
+  ed.onStartupLoad.push_back([e, s](std::vector<std::wstring>& problems) { loadNamed(*e, s, problems); });
 }
 
 }  // namespace nem::core
