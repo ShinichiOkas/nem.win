@@ -187,6 +187,95 @@ sleep 800
 dump quit-asks
 "@ @("| typed original", "Q", "Modified buffers exist (js.txt); exit anyway? (yes or no) ")
 
+    # ---- 終了の確かめ（役 T）: 未保存があるとき、閉じるボタン・もう一度の閉じるボタン・C-g・no・空の答えのどれでも終わらない
+    # 場面ごとの dump を分けて見る（どこかに在るだけの確かめにしない）。最後に打った字が出れば、終わっていない
+    function Test-Sections([string]$name, [string]$steps, $checks) {
+        $file = Join-Path $work "$name.steps"
+        [System.IO.File]::WriteAllText($file, $steps.Replace("{W}", $work), $utf8)
+        $out = (& (Join-Path $root "drive-check.ps1") -Script $file -Exe $Exe 6>&1 | Out-String)
+        $sections = @{}
+        foreach ($part in ($out -split "##### ")) {
+            $head = ($part -split "`r?`n")[0].Trim()
+            if ($head) { $sections[$head] = $part }
+        }
+        $bad = @()
+        foreach ($c in $checks) {
+            $dump = "dump " + $c[0]
+            if (-not $sections.ContainsKey($dump)) { $bad += "$($c[0]): 画面が無い（終わった）"; continue }
+            if ($c[1] -eq "has" -and -not $sections[$dump].Contains($c[2])) { $bad += "$($c[0]) に無い: $($c[2])" }
+            if ($c[1] -eq "not" -and $sections[$dump].Contains($c[2])) { $bad += "$($c[0]) に在る: $($c[2])" }
+        }
+        if ($bad.Count) { $script:failed++; Write-Host "FAIL $name"; $bad | ForEach-Object { Write-Host "  無い: $_" }; Write-Host $out }
+        else { Write-Host "PASS $name" }
+    }
+    [System.IO.File]::WriteAllText((Join-Path $work "qc.txt"), "orig`n", $utf8)
+    Test-Sections "quit-confirm" @"
+sleep 1500
+key C-x
+key C-f
+key C-a
+key C-k
+type {W}\qc.txt
+key RET
+type X
+close
+dump button
+close
+dump button-again
+key C-g
+dump cg
+key C-g
+key C-x
+key C-c
+type no
+key RET
+dump no
+key C-x
+key C-c
+key RET
+dump empty
+type ALIVE
+dump alive
+"@ @(
+        @("button", "has", "Modified buffers exist (qc.txt); exit anyway? (yes or no) "),
+        @("button-again", "has", "qc.txt"),
+        @("cg", "has", "qc.txt"),
+        @("no", "not", "exit anyway?"),
+        @("empty", "not", "exit anyway?"),
+        @("alive", "has", "ALIVE"))
+    if ([System.IO.File]::ReadAllText((Join-Path $work "qc.txt")) -ne "orig`n") { $script:failed++; Write-Host "FAIL quit-confirm-file-untouched" }
+
+    # 2 つのフレームの片方の閉じるボタンを続けて押しても、終了の確かめにも終了にも進まない
+    Test-Sections "close-twice-two-frames" @"
+sleep 1500
+key C-x
+key C-f
+key C-a
+key C-k
+type {W}\qc.txt
+key RET
+type Y
+key C-x
+key 5
+key 2
+sleep 300
+dump before
+close 2
+close 2
+sleep 500
+dump after
+type ALIVE
+dump alive
+"@ @(
+        @("before", "has", "--- frame 2"),
+        @("after", "not", "--- frame 2"),
+        @("after", "not", "exit anyway?"),
+        @("alive", "has", "ALIVE"))
+
+    # Windows のシャットダウン・サインアウトの問いと、閉じるボタンの連打（画面の外の窓。next\quit-check.ps1）
+    & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "quit-check.ps1") -Exe $Exe
+    if ($LASTEXITCODE -ne 0) { $script:failed++; Write-Host "FAIL quit-check" }
+
     # 240 字の名前のファイルを開いて保存できる
     $long = ("n" * 240) + ".txt"
     [System.IO.File]::WriteAllText("\\?\" +(Join-Path $work $long), "keep`n", $utf8)
