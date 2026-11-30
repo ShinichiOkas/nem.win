@@ -321,7 +321,12 @@ class WebView2Host final : public JsHost {
 
 }  // namespace
 
-std::unique_ptr<JsHost> createWebView2Host() { return std::make_unique<WebView2Host>(); }
+std::unique_ptr<JsHost> createWebView2Host() {
+  // 同じ利用者データのフォルダのブラウザは、拡大率の扱いが違う 2 つ目のプロセスを受けない。窓のある nem と、窓の無い
+  // nem-agent・--drive・--conformance で扱いをそろえる（そろえないと nem の起動中は JavaScript が起きない）。2 回目の呼び出しは何もしない
+  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+  return std::make_unique<WebView2Host>();
+}
 
 std::wstring webView2RuntimeVersion() {
   LPWSTR version = nullptr;
