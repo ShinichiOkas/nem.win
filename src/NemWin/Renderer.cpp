@@ -242,10 +242,12 @@ bool Renderer::init(const Theme& theme, float fontSize, std::wstring fontFamily)
 
 void Renderer::setTheme(const Theme& theme) { theme_ = theme; }
 
-void Renderer::setFontSize(float fontSize) {
-    if (fontSize <= 0 || fontSize == fontSize_) return;
+bool Renderer::setFont(float fontSize, const std::wstring& fontFamily) {
+    if (fontSize <= 0 || (fontSize == fontSize_ && fontFamily == fontFamily_)) return false;
     fontSize_ = fontSize;
+    fontFamily_ = fontFamily;
     if (dwrite_) createTextFormats();
+    return true;
 }
 
 void Renderer::setDpi(float dpi) {
@@ -423,7 +425,8 @@ bool sameFace(const Face* a, const Face* b) {
 
 } // namespace
 
-void Renderer::drawWindow(const WindowView& view, const WindowRect& rect, const FaceTable&, int tabWidth) {
+void Renderer::drawWindow(const WindowView& view, const WindowRect& rect, const FaceTable&) {
+    const int tabWidth = view.tabWidth;
     const int textRows = rect.rows - 1;  // 最後の 1 行はモードライン
     if (!view.buffer || textRows <= 0) { drawModeline(view, rect); return; }
 
@@ -673,7 +676,7 @@ void Renderer::drawFrame(const FrameModel& model, const GridSize& size) {
     std::vector<WindowRect> rects = layoutWindows(model.root, cols, rows - 1);
     for (const WindowRect& r : rects) {
         if (r.windowIndex < 0 || static_cast<size_t>(r.windowIndex) >= model.windows.size()) continue;
-        drawWindow(model.windows[static_cast<size_t>(r.windowIndex)], r, faces, model.tabWidth);
+        drawWindow(model.windows[static_cast<size_t>(r.windowIndex)], r, faces);
         // 左右分割の区切り（右に別の窓がある）。
         if (r.col + r.cols < cols) {
             float x = grid_.columnX(r.col + r.cols) + grid_.cellW * 0.5f;

@@ -57,7 +57,6 @@ using Microsoft::WRL::ComPtr;
 namespace {
 
 const wchar_t* kTitle = L"nem";
-const float kFontSize = 16.0f;
 
 // UI スレッドへ処理を届けるメッセージ（runOnMain・redisplay・Http の Dispatcher・端末の wake が使う）。
 // wParam は new した std::function<void()>*（受け側が delete する）。
@@ -305,6 +304,7 @@ nem::win::FrameModel BuildFrameModel(App& app, int columns) {
         // 位置（point・先頭行・リージョン）は描画の単位（UTF-16・0 始まり）に直して組む（ViewModel）
         nem::win::WindowView v = nem::win::makeWindowView(*w, w == selected, match);
         const long long topLine = static_cast<long long>(v.topLine);
+        v.tabWidth = nem::win::tabWidthOf(app.editor.options, w->buffer());
         // 統合点 7: 端末のバッファのモード名は Term:char／Term:copy／Term:exited（端末でなければ空）。
         std::wstring term = app.editor.terminalHost().modeLineName(w->buffer());
         {
@@ -385,6 +385,7 @@ void OnCompileTimer(App& app, HWND hwnd) {
 void SyncWindowGeometry(App& app, HWND hwnd) {
     RECT client{};
     if (IsIconic(hwnd) || !GetClientRect(hwnd, &client) || client.right <= client.left || client.bottom <= client.top) return; // 最小化中は触らない
+    nem::win::applyFontOptions(app.renderer, app.editor.options); // 格子を決める前に、設定の文字の大きさ・名前を当てる
     if (nem::win::syncWindowGeometry(app.editor.frames().current(), app.renderer.gridSize(hwnd))) {
         PostToMain(hwnd, []() {
             if (g_app && g_app->editor.terminalHost().pumpAll()) InvalidateRect(g_app->hwnd, nullptr, FALSE);
@@ -899,7 +900,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         return DefWindowProc(hwnd, msg, wParam, lParam);
     case WM_DPICHANGED:
         // 統合点 3: Per-Monitor V2。OS の勧める矩形に動かし Renderer に DPI を伝える。
-        if (app) return nem::win::onDpiChanged(hwnd, wParam, lParam, app->renderer, kFontSize);
+        if (app) return nem::win::onDpiChanged(hwnd, wParam, lParam, app->renderer);
         return 0;
     case nem::win::WM_NEM_THEME_CHANGED:
         // 統合点 9: OS の明暗・アクセント色の変化（Theme::watch）。
@@ -1097,7 +1098,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     nem::win::enablePerMonitorV2();
     app.theme = nem::win::Theme::fromSystem();
     nem::perf::mark("theme");
-    if (!app.renderer.init(app.theme, kFontSize)) {
+    if (!app.renderer.init(app.theme)) {
         MessageBoxW(nullptr, L"Direct2D / DirectWrite の初期化に失敗しました", kTitle, MB_ICONERROR);
         return 1;
     }
@@ -1212,6 +1213,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     // 統合点 4: 主スレッドへの渡し口（別スレッドから PostMessage）。remoteHost の runOnMain は editor.runOnMain を使う。
     app.editor.runOnMain = [hwnd](std::function<void()> fn) { PostToMain(hwnd, std::move(fn)); };
     app.editor.redisplay = [hwnd]() { InvalidateRect(hwnd, nullptr, FALSE); };
+    // 設定が変わったら描き直す（値は描画の前に読む）
+    app.editor.options.onChanged = [&app](const std::wstring&) { if (app.editor.redisplay) app.editor.redisplay(); };
     // save-buffers-kill-terminal（C-x C-c）の終了の口。未保存の確かめは中核が済ませている（quitConfirmed で二重に尋ねない）。
     //   WM_CLOSE → DestroyWindow → WM_DESTROY の既存の終了処理へ流す（問いの続きの中では窓を壊さない）。
     app.editor.quitHandler = [&app, hwnd]() { app.quitConfirmed = true; PostMessageW(hwnd, WM_CLOSE, 0, 0); };

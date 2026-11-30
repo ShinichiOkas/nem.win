@@ -12,9 +12,15 @@
 #include <utility>
 #include <vector>
 
-namespace nem { class Editor; }
+namespace nem { class Editor; class OptionRegistry; }
 
 namespace nem::win {
+
+// 設定の font-size（ポイント）・font-family を Renderer に当てる。変わったら true。窓ごとの Renderer に、描画の前に呼ぶ
+//   （set-option・customize・custom.json・init.js のどの経路の値もここで効く）。1 ポイントは 96/72 DIP。0 以下は既定の 13。
+bool applyFontOptions(Renderer& renderer, const nem::OptionRegistry& options);
+// そのバッファでの tab-width（1 以上。描画とマウスが同じ値を使う）。
+int tabWidthOf(const nem::OptionRegistry& options, const nem::Buffer& buffer);
 
 // 中核の Layout（木）を LayoutNode に写す。葉は order（frame.windows() の順）の添字。
 LayoutNode toLayoutNode(const nem::Layout& layout, const std::vector<nem::Window*>& order);

@@ -23,7 +23,7 @@ float scaledFontSize(float basePtAt96, float dpi) {
     return basePtAt96 * (dpi / kBaseDpi);
 }
 
-LRESULT onDpiChanged(HWND hwnd, WPARAM wParam, LPARAM lParam, Renderer& renderer, float basePtAt96) {
+LRESULT onDpiChanged(HWND hwnd, WPARAM wParam, LPARAM lParam, Renderer& renderer) {
     float newDpi = static_cast<float>(HIWORD(wParam));
     if (newDpi <= 0.0f) newDpi = dpiForWindow(hwnd);
 
@@ -35,9 +35,8 @@ LRESULT onDpiChanged(HWND hwnd, WPARAM wParam, LPARAM lParam, Renderer& renderer
                      SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
-    // Direct2D は DIP で描くので、文字の大きさは 96 DPI の値のまま、SetDpi で拡大する。
+    // Direct2D は DIP で描くので、文字の大きさ（設定の値）はそのまま、SetDpi で拡大する。
     renderer.setDpi(newDpi);
-    renderer.setFontSize(basePtAt96);
     renderer.requestRedraw(hwnd);
     return 0;
 }

@@ -32,7 +32,7 @@ Pointed pointAt(nem::Editor& editor, const Renderer& renderer, HWND hwnd, int x,
 nem::MousePoint textPoint(nem::Editor& editor, const nem::Window& window, int windowColumns, int row, double column) {
     const bool cellGrid = editor.terminalHost().find(&window.buffer()) != nullptr;
     nem::MousePoint at;
-    at.position = positionAtCell(window, windowColumns, row, column, cellGrid, FrameModel{}.tabWidth);
+    at.position = positionAtCell(window, windowColumns, row, column, cellGrid, tabWidthOf(editor.options, window.buffer()));
     at.row = row;
     at.column = std::max(0, static_cast<int>(column));
     return at;

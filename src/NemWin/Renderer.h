@@ -113,6 +113,7 @@ struct WindowView {
     std::wstring modeline;     // モードラインの文字列（組む側が作る。空なら Renderer が `-UUU:----F1  名前` の形を作る）
     std::vector<std::vector<StyleRun>> lineStyles; // 行ごとの顔の区間（topLine からの相対。無ければ既定の見た目）
     bool selected = false;
+    int tabWidth = 8;          // このバッファの tab-width
     // IME の未確定文字列（本文に打っている間。カーソル位置に下線で重ねる）。ミニバッファの分は FrameModel の composition。
     std::wstring composition;
     size_t compositionCaret = 0;
@@ -142,7 +143,6 @@ struct FrameModel {
     std::wstring composition;            // IME の未確定文字列（カーソル位置に下線で出す）
     size_t compositionCaret = 0;         // 未確定文字列の中のキャレット
     const FaceTable* faces = nullptr;    // 無ければ Renderer の既定の表
-    int tabWidth = 8;
 };
 
 // 木を桁・行の矩形に写す（純粋な計算。窓無しで検査できる）。
@@ -171,7 +171,7 @@ public:
     // DirectWrite／Direct2D のファクトリと文字の書式を作る。fontFamily が空なら Cascadia Mono、日本語の代替は BIZ UDGothic（decisions.md）。
     bool init(const Theme& theme, float fontSize = 16.0f, std::wstring fontFamily = L"");
     void setTheme(const Theme& theme);            // テーマが替わったら呼ぶ（ブラシを作り直す）
-    void setFontSize(float fontSize);             // DPI の変化などで文字の大きさを替える（格子を再計算）
+    bool setFont(float fontSize, const std::wstring& fontFamily); // 文字の大きさ（DIP）と名前を替える（変わったら格子を再計算して true）
     void setDpi(float dpi);                       // Direct2D の DPI（Per-Monitor V2。既定 96）
 
     void resize(UINT width, UINT height);         // WM_SIZE
@@ -207,7 +207,7 @@ private:
     void drawFrame(const FrameModel& model, const GridSize& size); // target_ へ 1 コマ描く（BeginDraw/EndDraw は呼ぶ側）
     ID2D1SolidColorBrush* brush(const D2D1_COLOR_F& color);
     void drawText(std::wstring_view text, int col, int row, const Face& face, const D2D1_COLOR_F& defaultFg);
-    void drawWindow(const WindowView& view, const WindowRect& rect, const FaceTable& faces, int tabWidth);
+    void drawWindow(const WindowView& view, const WindowRect& rect, const FaceTable& faces);
     void drawModeline(const WindowView& view, const WindowRect& rect);
     void drawCells(std::wstring_view text, int row, int cols, const Face& face, const D2D1_COLOR_F& defaultFg);
     void drawMinibuffer(const FrameModel& model, int row, int cols);

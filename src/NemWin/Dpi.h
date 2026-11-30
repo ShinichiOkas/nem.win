@@ -1,11 +1,11 @@
 // NemWin: DPI（Per-Monitor V2 だけ。System DPI・Per-Monitor V1 の分岐は置かない。決定 2026-11-30）。
-//   - 既定の文字の大きさは「96 DPI での pt」で持ち、窓の DPI に合わせて Renderer::setFontSize／setDpi を呼ぶ。
+//   - 文字の大きさは設定の font-size（ViewModel の applyFontOptions）。DPI が替わったら Renderer::setDpi だけを呼ぶ。
 //   - WM_DPICHANGED で OS が勧める矩形（lParam の RECT）にそのまま動かし、文字と格子を再計算する。
 //
 // main.cpp への配線（別の役が触るのでここに書くだけ）:
 //   1. wWinMain の最初（窓を作る前）に `nem::win::enablePerMonitorV2()`（マニフェストに書くのが本筋。無ければこれで同じ結果）。
-//   2. 窓を作った直後に `app.renderer.setDpi(nem::win::dpiForWindow(hwnd)); app.renderer.setFontSize(nem::win::scaledFontSize(basePt, dpi))`。
-//   3. WM_DPICHANGED で `return nem::win::onDpiChanged(hwnd, wParam, lParam, app.renderer, basePt);`。
+//   2. 窓を作った直後に `app.renderer.setDpi(nem::win::dpiForWindow(hwnd))`。
+//   3. WM_DPICHANGED で `return nem::win::onDpiChanged(hwnd, wParam, lParam, app.renderer);`。
 #pragma once
 
 #include <windows.h>
@@ -29,6 +29,6 @@ float scaledFontSize(float basePtAt96, float dpi);
 
 // WM_DPICHANGED: wParam の HIWORD が新しい DPI、lParam が OS の勧める窓の矩形。窓を動かし Renderer に DPI を伝える。
 // 返り値は WndProc の返り値（0）。
-LRESULT onDpiChanged(HWND hwnd, WPARAM wParam, LPARAM lParam, Renderer& renderer, float basePtAt96 = 16.0f);
+LRESULT onDpiChanged(HWND hwnd, WPARAM wParam, LPARAM lParam, Renderer& renderer);
 
 } // namespace nem::win

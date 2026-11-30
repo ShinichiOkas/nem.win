@@ -51,6 +51,18 @@ size_t suffixStartWithin(const std::wstring& s, int columns) {
 
 } // namespace
 
+bool applyFontOptions(Renderer& renderer, const nem::OptionRegistry& options) {
+    const nem::Value size = options.value(L"font-size", nullptr);
+    const nem::Value family = options.value(L"font-family", nullptr);
+    const long long points = size.isInt() && size.i > 0 ? std::min<long long>(size.i, 400) : 13;
+    return renderer.setFont(static_cast<float>(points) * 96.0f / 72.0f, family.isString() ? family.s : std::wstring());
+}
+
+int tabWidthOf(const nem::OptionRegistry& options, const nem::Buffer& buffer) {
+    const nem::Value v = options.value(L"tab-width", &buffer);
+    return v.isInt() ? static_cast<int>(std::max<long long>(1, std::min<long long>(v.i, 1000))) : 8;
+}
+
 std::wstring minibufferDisplay(const std::wstring& input, bool secret) {
     if (secret) return std::wstring(input.size(), L'*');
     std::wstring out = input;
