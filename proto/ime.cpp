@@ -610,11 +610,18 @@ void initTsf(HWND hwnd) {
 bool imeOpenNow(bool& known) {
     known = false;
     if (!g_tm) return false;
-    ComPtr<ITfCompartmentMgr> mgr; if (FAILED(g_tm.As(&mgr))) return false;
-    ComPtr<ITfCompartment> comp; if (FAILED(mgr->GetCompartment(GUID_COMPARTMENT_KEYBOARD_OPENCLOSE, &comp))) return false;
-    VARIANT v; VariantInit(&v);
-    if (comp->GetValue(&v) == S_OK && v.vt == VT_I4) { known = true; return v.lVal != 0; }
-    VariantClear(&v); return false;
+    // 読むだけ（書かない）。スレッドの区画、無ければ全体の区画。
+    ComPtr<ITfCompartmentMgr> mgrs[2];
+    g_tm.As(&mgrs[0]);
+    g_tm->GetGlobalCompartment(&mgrs[1]);
+    for (auto& mgr : mgrs) {
+        if (!mgr) continue;
+        ComPtr<ITfCompartment> comp; if (FAILED(mgr->GetCompartment(GUID_COMPARTMENT_KEYBOARD_OPENCLOSE, &comp))) continue;
+        VARIANT v; VariantInit(&v);
+        if (comp->GetValue(&v) == S_OK && v.vt == VT_I4) { known = true; return v.lVal != 0; }
+        VariantClear(&v);
+    }
+    return false;
 }
 void shutdownTsf() {
     if (!g_tm) return;
@@ -658,7 +665,7 @@ void paint(HWND hwnd) {
     };
     bool known = false; bool open = imeOpenNow(known);
     line(L"B7 の試作: IME の保留（中核はわざと 1 件 " + std::to_wstring(CORE_DELAY_MS) + L" ms 遅らせてある）", g_fmtMid.Get(), ink.Get(), 30);
-    line(std::wstring(L"1. 日本語入力をオンにする（いま: ") + (known ? (open ? L"オン" : L"オフ ← オンにしてください") : L"不明") + L"）",
+    line(std::wstring(L"1. 日本語入力をオンにする（いま: ") + (known ? (open ? L"オン" : L"オフ ← オンにしてください") : L"読めない。タスクバーの「あ」で確かめて") + L"）",
          g_fmt.Get(), known && !open ? red.Get() : ink.Get(), 26);
     line(L"2. 下の順に、間を空けず速く打つ（Ctrl はそのキーを押したまま）:", g_fmt.Get(), ink.Get(), 26);
     const wchar_t* steps[4] = {
@@ -768,7 +775,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
     g_loopOnly = args.find(L"--loop-only") != std::wstring::npos;
     QueryPerformanceFrequency(&g_qpf); QueryPerformanceCounter(&g_t0);
     wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp);
-    std::wstring logPath = std::wstring(tmp) + (g_selftest ? L"nem-proto-ime-selftest.log" : L"nem-proto-ime.log");
+    bool smoke = args.find(L"--smoke") != std::wstring::npos;
+    std::wstring logPath = std::wstring(tmp) + (g_selftest || smoke ? L"nem-proto-ime-selftest.log" : L"nem-proto-ime.log");
     _wfopen_s(&g_log, logPath.c_str(), L"w, ccs=UTF-8");
     logf(L"proto-ime 開始 mode=%s 中核の遅れ %d ms", g_selftest ? (g_noHold ? L"selftest-nohold" : L"selftest") : (g_loopOnly ? L"loop-only" : L"hook+loop"), CORE_DELAY_MS);
 
@@ -791,7 +799,33 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
     initTsf(g_hwnd);
     std::thread core(coreThread);
 
-    if (g_selftest) {
+    if (args.find(L"--smoke") != std::wstring::npos) {
+        // 描画の確かめ: 画面の外に、前面もキー入力も取らずに出し、PrintWindow で BMP に撮って終わる（フックは入れない）。
+        SetWindowLongPtrW(g_hwnd, GWL_EXSTYLE, WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+        SetWindowPos(g_hwnd, nullptr, -30000, -30000, W, H, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        g_snap.body = L"日本語ああああ"; g_comp = L"にほん"; g_expIdx = 6;
+        g_verdict = Verdict::Fail; g_verdictLine = L"手順 ④: 期待 b（英字で中核へ）、実際 確定「ｂ」（例の表示。本当の結果ではない）";
+        ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
+        UpdateWindow(g_hwnd);
+        RECT rc2; GetClientRect(g_hwnd, &rc2);
+        HDC wdc = GetDC(g_hwnd); HDC mdc = CreateCompatibleDC(wdc);
+        BITMAPINFO bi{}; bi.bmiHeader.biSize = sizeof(bi.bmiHeader); bi.bmiHeader.biWidth = rc2.right; bi.bmiHeader.biHeight = -rc2.bottom;
+        bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
+        void* bits = nullptr; HBITMAP bmp = CreateDIBSection(wdc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        HGDIOBJ old = SelectObject(mdc, bmp);
+        BOOL ok = PrintWindow(g_hwnd, mdc, PW_CLIENTONLY | PW_RENDERFULLCONTENT);
+        GdiFlush();
+        std::wstring out = std::wstring(tmp) + L"nem-proto-ime-smoke.bmp";
+        FILE* f = nullptr; _wfopen_s(&f, out.c_str(), L"wb");
+        if (f && bits) {
+            DWORD sz = rc2.right * rc2.bottom * 4;
+            BITMAPFILEHEADER fh{0x4D42, static_cast<DWORD>(sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER) + sz), 0, 0, sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER)};
+            fwrite(&fh, sizeof(fh), 1, f); fwrite(&bi.bmiHeader, sizeof(bi.bmiHeader), 1, f); fwrite(bits, 1, sz, f); fclose(f);
+        }
+        logf(L"SMOKE PrintWindow=%d → %s", ok, out.c_str());
+        SelectObject(mdc, old); DeleteObject(bmp); DeleteDC(mdc); ReleaseDC(g_hwnd, wdc);
+        DestroyWindow(g_hwnd);
+    } else if (g_selftest) {
         // 窓は出さない。TSF は立ち上げの結果だけを記録し、打鍵は偽の IME へ。
         buildScript();
         SetTimer(g_hwnd, 1, 40, nullptr);

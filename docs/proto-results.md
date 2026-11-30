@@ -23,7 +23,9 @@
 
 ### B7（IME の保留）
 - **(a) は安全の規則の中で組めない（この PC で確かめた）**: `SystemParametersInfo(SPI_GETTHREADLOCALINPUTSETTINGS)` を読むだけで調べると 0（「アプリ ウィンドウごとに異なる入力方式を設定する」が切）。入力方式は全部の窓で共有なので、試作が自分のスレッドで日本語 IME を入れると利用者の入力の状態を変える。前面を取らずに TSF がキーを受けるかも未確認。
-- **(b) の proto-ime.exe は作っていない**（割り当てを果たしていない。判定ではない）: 時間を第 2 回の項目 1（B3 の期待値・値の変換・非同期の源・構文の誤りの行）に使った。作るには TSF の text store（ITextStoreACP）と、打鍵ごとの記録（届いた時刻・保留したか・TestKeyDown／KeyDown の結果・合成の始まりと終わり）が要る。利用者に試してもらう物は無い。
+- **(b) の proto-ime.exe を作った（第 3 回・`proto/ime.cpp`・判定は利用者の 1 分の打鍵待ち）**: 中核は別スレッドで 1 件 500 ms 遅らせる。打鍵の取り口は 2 層（スレッドの WH_KEYBOARD フックで IME より先に取って捨てる／`ITfConfigureSystemKeystrokeFeed::DisableSystemKeystrokeFeed` の後のメッセージループ。`--loop-only` でフックを外す）。中核に未処理の入力がある間は保留し、追いついたら前置きの途中・C-u の途中の数字は英字配列（スキャンコードの表。`LoadKeyboardLayout` は使わない）で中核へ、それ以外は `ITfKeystrokeMgr::TestKeyDown／KeyDown`（保留した時の Ctrl・Shift の状態をスレッドのキーの状態に入れて渡す）で IME へ。修飾・IME の切り替えのキー・Alt つきは保留も横取りもしない。窓が手順 ①〜④（にほんご 確定 → C-x b → C-u 4 a Enter → C-x b の直後に にほん 確定）を中核の処理の順で突き合わせ、PASS／FAIL（手順と期待と実際の 1 行）／未判定（保留が起きなかった）を出す。記録は `%TEMP%\nem-proto-ime.log`。
+  - 自分で確かめた範囲: ビルド（MSVC・x64・静的 CRT・依存は OS の DLL だけ）。`--selftest`（窓を出さず、フックも KeyDown も使わず、偽の IME）で保留・振り分け・判定の論理が PASS、`--selftest-nohold`（保留を外す）が「C-x の後の b が IME の未確定に入った」で FAIL。TSF の立ち上げ（ThreadMgr の Activate・DisableSystemKeystrokeFeed・CreateContext・AssociateFocus・ITfKeystrokeMgr）はどれも S_OK。描画は画面の外に前面も入力も取らずに出して撮った。
+  - 未確認: 本物の日本語 IME の経路全部（フックが IME より先か〈記録の `VK_PROCESSKEY` の数〉・保留した打鍵を後で KeyDown で渡して合成になるか・確定が text store に来るか）。IME の開閉の区画は前面でない窓からは読めなかった（窓に「読めない」と出る）。
 
 ## 賭けごとの結果（第 1 回: 頁の realm）
 
@@ -36,7 +38,7 @@
 | B4 | 合格（入れ子でない） | タイマーの async 関数: `timer-begin → await-done → timer-end → redraw`。戻る時点で失敗: `JS error（async）: Error: boom` | 入れ子の中の async、hanoi そのもの |
 | B5 | 合格（確かめた範囲） | `let __lx = 1` の後の script で `__lx + 1` = 2、2 度目の `const` は `SyntaxError: Identifier '__cc' has already been declared`、3 行目の throw は line 3、nem.* の誤りは `Error: forward-char: 引数 count の 1.5（数は整数だけ）` | NaN・Infinity の変換、台本 18 の全段、load-file の `JS error（N 行目）` の文言 |
 | B6 | 不合格（この測り方で） | 試作は装置を UI スレッドで同期に作った（設計の「裏で並べて始める」形ではない）。窓 18〜38 ms、D3D11＋flip model＋DirectComposition＋D2D の装置の作成 239〜256 ms、最初の 1 コマ 270〜289 ms（条件 ≤ 100 ms）。WebView2 の環境 6 ms、頁と包みの準備 346〜412 ms | 装置の作成を別スレッドで並べる形、打鍵の受け付けの時刻（試作は中核を装置の後に起こした） |
-| B7 | 未確認 | B8 が外れたので止めた。proto-ime.exe は作っていない | (a)(b) とも |
+| B7 | 未確認 | B8 が外れたので止めた。proto-ime.exe は第 3 回で作った（上の「B7」） | (a)(b) とも（(b) は利用者の打鍵待ち） |
 | B8 | **不合格（頁の realm）** | 下 | — |
 
 ## B8: 頁の大域の名前（止めた理由）
