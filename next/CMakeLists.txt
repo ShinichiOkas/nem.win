@@ -42,9 +42,9 @@ add_library(NemCore STATIC src/core/Core.cpp src/core/JsPort.cpp
   src/core/Editor.cpp src/core/Run.cpp src/core/View.cpp src/core/Commands.cpp src/core/Registry.cpp src/core/Features.cpp src/core/Startup.cpp
   src/core/Help.cpp src/core/NemApi.cpp src/core/SearchCommands.cpp
   src/text/CoreHighlighter.cpp)  # 色付けの本体を中核の口につなぐ（役 C）
-target_link_libraries(NemCore PUBLIC NemText NemBoundary PRIVATE shell32 ole32 uuid advapi32 user32)
+target_link_libraries(NemCore PUBLIC NemText NemBoundary PRIVATE shell32 ole32 uuid advapi32 user32 shlwapi)
 # 機能を載せ替える役のソース（置けば入る。登録は src/core/Features.cpp）
-file(GLOB nem_feature_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/features/*.cpp")
+file(GLOB_RECURSE nem_feature_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/features/*.cpp")
 if(nem_feature_sources)
   target_sources(NemCore PRIVATE ${nem_feature_sources})
 endif()
