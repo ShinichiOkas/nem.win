@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "nem/core/Editor.h"
+#include "Display.h"
 
 namespace nem::core {
 namespace {
@@ -210,6 +211,11 @@ void registerBasicCommands(Editor& ed) {
     Buffer& b = *e->buffer(w.buffer);
     const long long amount = c.has(L"lines") ? c.integer(L"lines") : std::max(1, w.bodyRows() - 2);
     const LineNo total = b.text.lineCount();
+    if (w.wrapColumns > 0) {  // 折り返している窓は見える行で送る（W-32）
+      const Pos to = scrollWrapped(b, w, b.point(), dir * amount);
+      if (to != b.point()) b.setPoint(to);
+      return;
+    }
     // 端でも誤りにせず、表示の先頭行を 0…行数−1 に丸める（concepts.md §7 の必須。nem.mac と同じ）
     w.top = std::clamp<LineNo>(w.top + dir * amount, 0, total - 1);
     const LineNo l = b.currentLine();
@@ -227,6 +233,10 @@ void registerBasicCommands(Editor& ed) {
                  const LineNo rows = w.bodyRows();
                  const LineNo top = *recenter == 0 ? l - rows / 2 : (*recenter == 1 ? l : l - rows + 1);
                  w.top = std::max<LineNo>(0, top);
+                 if (w.wrapColumns > 0) {
+                   const long long above = *recenter == 0 ? rows / 2 : (*recenter == 1 ? 0 : rows - 1);
+                   setWindowTopRow(w, moveRows(b, rowOfPoint(b, b.point(), w), -above, w));
+                 }
                  *recenter = (*recenter + 1) % 3;
                }));
 

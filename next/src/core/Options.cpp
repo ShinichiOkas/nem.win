@@ -394,6 +394,8 @@ void registerCoreOptions(OptionRegistry& o) {
               L"ミニバッファの履歴（M-x・ファイル名・grep・AI の依頼など）を ~/.nem/history.json に残し、次に起動したときも M-p で使えるようにする", S::Global, L"editing"});
     o.define({L"shell-command-timeout", L"integer", Value::integer(30), L"M-! と M-| がコマンドの終わりを待つ秒数（過ぎたら止める）", S::Global, L"shell"});
     o.define({L"tab-width", L"integer", Value::integer(8), L"タブ文字の幅（桁数）", S::Buffer, L"editing"});
+    o.define({L"truncate-lines", L"boolean", Value::boolean(true),
+              L"窓の横幅を超える行を折り返さず、横に送って見せる（nil なら画面の幅で折り返す）", S::Buffer, L"display"});
 }
 
 void registerBundledModeOptions(OptionRegistry& o) {

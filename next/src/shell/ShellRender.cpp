@@ -154,6 +154,12 @@ bool Renderer::createFormats() {
     m->GetMetrics(&tm);
     metrics_.charWidth = std::max(1.0f, tm.widthIncludingTrailingWhitespace);
   }
+  auto wide = makeLayout(L"あ", false);
+  if (wide) {
+    DWRITE_TEXT_METRICS tm{};
+    wide->GetMetrics(&tm);
+    metrics_.wideColumns = std::clamp(tm.widthIncludingTrailingWhitespace / metrics_.charWidth, 1.0f, 2.5f);
+  }
   format_->SetIncrementalTabStop(metrics_.charWidth * 8);
   if (formatBold_) formatBold_->SetIncrementalTabStop(metrics_.charWidth * 8);
   return true;
@@ -379,6 +385,23 @@ float Renderer::windowShift(const view::WindowView& w, long long line, IDWriteTe
   return shift;
 }
 
+Renderer::LineView Renderer::lineView(const view::WindowView& w, long long line, IDWriteTextLayout* layout,
+                                      const std::wstring& text, bool hasCursor, size_t cursorU16, float width) {
+  LineView v;
+  DWRITE_TEXT_METRICS all{};
+  layout->GetMetrics(&all);
+  const float total = all.widthIncludingTrailingWhitespace;
+  const bool truncated = w.wrapColumns == 0;
+  // 右に続きがある行は、右端の 1 個分を "$" に使う
+  const float usable = truncated && total > width ? width - metrics_.charWidth : width;
+  if (truncated && w.hscroll > 0)
+    v.shift = metrics_.charWidth * static_cast<float>(w.hscroll);
+  else if (hasCursor)
+    v.shift = windowShift(w, line, layout, text, cursorU16, usable);
+  v.moreRight = truncated && total - v.shift > width + 0.5f;
+  return v;
+}
+
 void Renderer::drawShiftMark(float x, float y) {
   auto mark = makeLayout(L"$", false);
   if (mark) dc_->DrawTextLayout({x, y}, mark.Get(), brush(themeColor(L"secondary")));
@@ -429,8 +452,9 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
       if (!w.lines[i]) continue;
       const view::Line& line = *w.lines[i];
       const bool hasCursor = static_cast<int>(i) == w.cursor.lineIndex;
-      if (w.lineNumberDigits > 0) drawLineNumber(line.number + 1, w.lineNumberDigits, r.left + kLeftMargin, y, hasCursor);
-      if (line.table && !hasCursor) {
+      if (w.lineNumberDigits > 0 && line.offset == 0) drawLineNumber(  // 折り返しの続きには番号を出さない
+          line.number + 1, w.lineNumberDigits, r.left + kLeftMargin, y, hasCursor);
+      if (line.table && !hasCursor && w.hscroll == 0) {
         drawTableLine(line, x, y, r.right - (sideBorder ? 1 : 0));
         continue;
       }
@@ -459,9 +483,14 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
       if (!layout) continue;
 
       const float right = r.right - (sideBorder ? 1 : 0);
-      const float shift = hasCursor ? windowShift(w, w.lines[i]->number, layout.Get(), text, dcur.u16, right - x) : 0.0f;
+      const LineView lv = lineView(w, line.number, layout.Get(), text, hasCursor, dcur.u16, right - x);
+      const float shift = lv.shift;
       const float lineX = x - shift;
-      if (shift > 0) dc_->PushAxisAlignedClip(D2D1::RectF(x + metrics_.charWidth, y, right, y + lh), D2D1_ANTIALIAS_MODE_ALIASED);
+      const bool clipped = shift > 0 || lv.moreRight;
+      if (clipped)
+        dc_->PushAxisAlignedClip(D2D1::RectF(shift > 0 ? x + metrics_.charWidth : r.left, y,
+                                             lv.moreRight ? right - metrics_.charWidth : right, y + lh),
+                                 D2D1_ANTIALIAS_MODE_ALIASED);
 
       auto fillRange = [&](size_t a, size_t b, Rgba color) {
         if (composing) {
@@ -504,9 +533,16 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
         }
         *caret = at;
       }
-      if (shift > 0) {
+      if (clipped) {
         dc_->PopAxisAlignedClip();
-        drawShiftMark(x, y);
+        if (shift > 0 && !text.empty()) drawShiftMark(x, y);
+        if (lv.moreRight) drawShiftMark(right - metrics_.charWidth, y);
+      }
+      if (line.wrapped) {  // 折り返しの印
+        auto mark = makeLayout(L"\\", false);
+        if (mark)
+          dc_->DrawTextLayout({std::min(x + metrics_.charWidth * static_cast<float>(w.wrapColumns), right - metrics_.charWidth), y},
+                              mark.Get(), brush(themeColor(L"secondary")));
       }
     }
   }
@@ -970,19 +1006,18 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
       hit.grapheme = g;
       return hit;
     }
-    if (line.table && index != w.cursor.lineIndex) {
+    if (line.table && index != w.cursor.lineIndex && w.hscroll == 0) {
       hit.grapheme = tableHit(line, lx, r.right - (r.right < width - 1 ? 1 : 0) - r.left - kLeftMargin - gutter);
       return hit;
     }
     auto layout = makeLayout(line.text, false);
     if (!layout) return hit;
     setTabWidth(layout.Get(), w.tabWidth);
-    float shift = 0;
-    if (index == w.cursor.lineIndex) {  // 横に送って描いた行は、送った分を足して字の位置にする
-      const float right = r.right - (r.right < width - 1 ? 1 : 0);
-      shift = windowShift(w, line.number, layout.Get(), line.text, graphemeStart(line, w.cursor.grapheme),
-                          right - r.left - kLeftMargin - gutter);
-    }
+    // 横に送って描いた行は、送った分を足して字の位置にする
+    const bool cursorLine = index == w.cursor.lineIndex;
+    const float shift = lineView(w, line.number, layout.Get(), line.text, cursorLine,
+                                 cursorLine ? graphemeStart(line, w.cursor.grapheme) : 0,
+                                 r.right - (r.right < width - 1 ? 1 : 0) - r.left - kLeftMargin - gutter).shift;
     BOOL trailing = FALSE, inside = FALSE;
     DWRITE_HIT_TEST_METRICS hm{};
     layout->HitTestPoint(std::max(0.0f, lx) + shift, metrics_.lineHeight / 2, &trailing, &inside, &hm);

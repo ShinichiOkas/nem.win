@@ -63,7 +63,7 @@ struct Editor::Impl {
   std::uint64_t nextTimerId = 1;
 
   // 描画の行の使い回し（窓 → 行の番号 → 前の行）
-  std::map<std::uint32_t, std::map<LineNo, view::LinePtr>> lineCache;
+  std::map<std::uint32_t, std::map<std::pair<LineNo, int>, view::LinePtr>> lineCache;  // 窓 →（行, 何番目の見える行）
   Version snapshotVersion = 0;
 };
 

@@ -162,6 +162,7 @@ struct Shell::Impl {
     LPARAM regionPressAt = 0;
     WPARAM regionPressKeys = 0;
     int wheelRemainder = 0;  // 1 刻みに満たないホイールの残り（タッチパッド）
+    int hwheelRemainder = 0;
     bool primary = false;    // 最初の窓（位置と大きさを覚える）
     bool cloaked = false;
     wchar_t highSurrogate = 0;
@@ -287,7 +288,7 @@ struct Shell::Impl {
     if (!always && rows == f.rows && cols == f.cols) return;
     f.rows = rows;
     f.cols = cols;
-    inbox.push(input::ResizeEvent{nextSeq(), f.id, rows, cols});
+    inbox.push(input::ResizeEvent{nextSeq(), f.id, rows, cols, m.wideColumns});
   }
 
   // ---- 窓
@@ -516,7 +517,8 @@ struct Shell::Impl {
   }
 
   // ---- マウス
-  void sendMouse(FrameWindow& f, input::MouseEvent::Kind kind, int button, LPARAM lp, WPARAM wp, int wheel) {
+  void sendMouse(FrameWindow& f, input::MouseEvent::Kind kind, int button, LPARAM lp, WPARAM wp, int wheel,
+                 bool horizontal = false) {
     const view::FrameView* v = viewOf(f);
     if (!v) return;
     POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
@@ -544,7 +546,7 @@ struct Shell::Impl {
     e.button = button;
     if (GetKeyState(VK_CONTROL) < 0) e.modifiers += L"C-";
     if (GetKeyState(VK_MENU) < 0) e.modifiers += L"M-";
-    if ((wp & MK_SHIFT) || GetKeyState(VK_SHIFT) < 0) e.modifiers += L"S-";
+    if (horizontal || (wp & MK_SHIFT) || GetKeyState(VK_SHIFT) < 0) e.modifiers += L"S-";  // 横ホイールは Shift+ホイールと同じ
     e.lineIndex = hit.lineIndex;
     e.grapheme = hit.grapheme;
     e.wheelDelta = wheel;
@@ -944,6 +946,14 @@ struct Shell::Impl {
           if (f.dragging) sendMouse(f, input::MouseEvent::Kind::Drag, 0, lp, wp, 0);
         }
         return 0;
+      case WM_MOUSEHWHEEL: {  // 横ホイール（右が正）→ 横の送り（W-32）
+        f.hwheelRemainder += GET_WHEEL_DELTA_WPARAM(wp);
+        const int steps = f.hwheelRemainder / WHEEL_DELTA;
+        f.hwheelRemainder -= steps * WHEEL_DELTA;
+        for (int i = 0; i < std::abs(steps); ++i)
+          sendMouse(f, input::MouseEvent::Kind::Wheel, 0, lp, wp, steps > 0 ? -WHEEL_DELTA : WHEEL_DELTA, true);
+        return 0;
+      }
       case WM_MOUSEWHEEL: {
         // 中核はひと送り 3 行。細かい刻み（タッチパッド）は貯めて 1 刻み（120）ごとに送る
         f.wheelRemainder += GET_WHEEL_DELTA_WPARAM(wp);

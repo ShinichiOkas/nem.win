@@ -67,6 +67,8 @@ struct TableRow {
 };
 struct Line {
   LineNo number = 0;                 // バッファの行の番号（0 始まり）
+  Pos offset = 0;                    // 折り返しの続きの行なら、本文の行の中の始まり（書記素）。0 でなければ行番号を出さない（W-32）
+  bool wrapped = false;              // 次の見える行へ折り返して続く（折り返しの印。W-32）
   std::wstring text;                 // 改行を含まない
   std::vector<std::uint32_t> graphemeU16;  // 書記素 i の頭の UTF-16 の位置。大きさは書記素の数 + 1（最後は text.size()）
   std::vector<FaceSpan> faces;       // 書記素の位置で。重ならない・昇順
@@ -105,6 +107,8 @@ struct WindowView {
   std::wstring modeLine;        // 文字列そのもの（形は mac-behavior.md §4。組み立ては中核）
   bool modeLineSelected = false;  // 選んでいる窓は semibold・文字色、他は副の文字色
   int tabWidth = 8;               // そのバッファの tab-width（'M' の幅の何個分か。役 B が追加）
+  int wrapColumns = 0;            // 0 でなければ折り返している（本文の桁数。印はこの桁に出す・W-32・役 W が追加）
+  int hscroll = 0;                // 利用者が横に送った量（'M' の幅の個数。折り返さない窓だけ・W-32・役 W が追加）
   int lineNumberDigits = 0;       // 0 でなければ左に行番号の欄（'M' の幅の digits + 1 個分）を取る（W-32・役 W が追加）
 };
 

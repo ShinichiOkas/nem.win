@@ -25,6 +25,7 @@ using Microsoft::WRL::ComPtr;
 struct Metrics {
   float lineHeight = 18;
   float charWidth = 8;
+  float wideColumns = 2;  // 全角の字の幅が 'M' の何個分か（折り返し・W-32）
   float modeHeight() const { return lineHeight + 4; }
   float minibufferHeight() const { return lineHeight + 6; }
 };
@@ -147,6 +148,13 @@ class Renderer {
   };
   std::map<unsigned long long, KeptShift> keptShifts_;  // 窓の番号ごと
   void drawShiftMark(float x, float y);
+  // 本文の 1 行の横の送り（W-32）。利用者が横に送っていればその量、そうでなければカーソルのある行だけカーソルを追う
+  struct LineView {
+    float shift = 0;
+    bool moreRight = false;  // 右に続きがある（右端に "$"）
+  };
+  LineView lineView(const view::WindowView& w, long long line, IDWriteTextLayout* layout, const std::wstring& text,
+                    bool hasCursor, size_t cursorU16, float width);
   float gutterWidth(const view::WindowView& w) const;  // 行番号の欄の幅（W-32）
   void drawLineNumber(long long number, int digits, float x, float y, bool current);
   void drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float frameWidth, const Composition* comp, D2D1_RECT_F* caret);
