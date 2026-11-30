@@ -143,6 +143,7 @@ struct PreviewHost::Impl {
     std::uint64_t loads = 0;
     double scrollY = 0;
     bool ready = false;
+    bool creating = false;  // 制御を作っている最中（二重に作らない）
     bool closed = false;
   };
   using WinPtr = std::shared_ptr<Win>;
@@ -277,7 +278,8 @@ struct PreviewHost::Impl {
   }
 
   void createController(const WinPtr& w) {
-    if (!env || w->controller || w->closed) return;
+    if (!env || w->controller || w->creating || w->closed) return;
+    w->creating = true;
     std::weak_ptr<Win> weak = w;
     const HRESULT hr = env->CreateCoreWebView2Controller(
         w->hwnd, Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
@@ -287,6 +289,7 @@ struct PreviewHost::Impl {
                          if (c) c->Close();
                          return S_OK;
                        }
+                       p->creating = false;
                        if (FAILED(r) || !c) {
                          fail(*p, L"WebView2 を起こせません", r);
                          return S_OK;
@@ -295,7 +298,10 @@ struct PreviewHost::Impl {
                        return S_OK;
                      })
                      .Get());
-    if (FAILED(hr)) fail(*w, L"WebView2 を起こせません", hr);
+    if (FAILED(hr)) {
+      w->creating = false;
+      fail(*w, L"WebView2 を起こせません", hr);
+    }
   }
 
   void onController(const WinPtr& w, ICoreWebView2Controller* c) {
