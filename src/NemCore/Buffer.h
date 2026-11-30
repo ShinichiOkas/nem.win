@@ -54,6 +54,8 @@ public:
 
     // ---- 本文 ----
     const std::wstring& text() const { return text_; }
+    // 本文を書き換えるたびに増える番号（本文を比べずに変化を知る。プレビューの追従）。
+    unsigned long long changeTick() const { return changeTick_; }
     // 本文の全体を置き換える。記録を捨て、目印を丸め、modified を下ろす（§6.1「全体の置き換えは記録を捨てる」・§2.6）。
     void setText(const std::wstring& t);
     // 末尾に足す（最小版の互換。挿入として記録する）。
@@ -108,7 +110,8 @@ public:
     const std::vector<UndoRecord>& undoRecords() const { return undo_; }
 
 private:
-    void invalidate() { boundariesValid_ = false; lineCount_ = -1; } // text_ を書き換えたら必ず呼ぶ
+    void invalidate() { boundariesValid_ = false; lineCount_ = -1; ++changeTick_; } // text_ を書き換えたら必ず呼ぶ
+    unsigned long long changeTick_ = 0;
     const std::vector<size_t>& boundaries() const;
     void adjustMarkersForInsert(long long position, long long count);
     void adjustMarkersForDelete(long long start, long long end);

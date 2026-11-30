@@ -40,6 +40,7 @@
 #include <wrl/client.h>
 #include <wrl/event.h>
 #include <shlwapi.h>  // SHCreateStreamOnFileEx（撮影のプレビューの PNG）
+#include <shellapi.h> // ShellExecuteW（プレビューのリンクを既定のブラウザで開く）
 
 #include <algorithm>
 #include <cstdint>
@@ -102,7 +103,7 @@ struct App {
 
     // 統合点 10: プレビューの窓（features.md §18）。バッファごとに 1 つの Win32 窓（題 "Preview: <バッファ名>"）に表示用の WebView2。
     //   環境は ScriptHost と同じ利用者データのフォルダ（%LOCALAPPDATA%\nem\webview2）で作る（同じフォルダなら同じブラウザのプロセスを共有する）。
-    //   追従: 主窓の SetTimer 250 ms（kPreviewTimerId）で、各窓のバッファの本文が変わっていればモードの preview を引き直して再表示。
+    //   追従: 本文が変わって 0.25 秒打ち止んだら、モードの preview を引き直して再表示（features.md §18。打ち続ける間はまとめる）。
     //   作り直しでもスクロールの位置を保つ（再表示の前に window.scrollY を取り、NavigationCompleted で scrollTo）。
     struct PreviewWindow {
         HWND hwnd = nullptr;
@@ -110,7 +111,9 @@ struct App {
         Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller;
         Microsoft::WRL::ComPtr<ICoreWebView2> webView;
         std::wstring bufferName;   // 追従しているバッファ（名前。findBuffer で引き直し、消えていれば追従をやめる）
-        std::wstring lastText;     // 最後に表示した時点の本文（変化の検出）
+        unsigned long long renderedTick = 0; // 最後に表示した時点の本文の番号（Buffer::changeTick）
+        unsigned long long seenTick = 0;     // 最後に見た本文の番号と、それが変わった時刻（打ち止んでから作り直す）
+        ULONGLONG seenAt = 0;
         std::wstring pendingHtml;  // WebView2 の準備ができる前に受けた HTML（準備後に出す）
         bool ready = false;
         double scrollY = 0;        // 作り直しの前に取ったスクロール位置（NavigationCompleted で戻す）
@@ -507,6 +510,18 @@ void OnChar(App& app, HWND hwnd, WPARAM wParam, LPARAM lParam) {
     InvalidateRect(hwnd, nullptr, FALSE);
 }
 
+// Key として処理する打鍵（ESC x → M-x など）は、TranslateMessage が先に積んだ WM_CHAR を捨てる。捨てないと、開いたばかりの
+//   ミニバッファに 'x' が入る。コマンドを走らせる前に捨てる: JS を呼ぶコマンド（C-c C-c p など）は中でメッセージを回すので、
+//   後では 'p' が先に本文へ入る。捨てるのは同じキー（同じスキャンコード）の WM_CHAR だけ。次の打鍵の文字まで巻き込まない。
+void DiscardTranslatedChar(HWND hwnd, LPARAM lParam) {
+    MSG chr;
+    const UINT scan = static_cast<UINT>((lParam >> 16) & 0xFF);
+    while (PeekMessageW(&chr, hwnd, WM_CHAR, WM_DEADCHAR, PM_NOREMOVE) &&
+           static_cast<UINT>((chr.lParam >> 16) & 0xFF) == scan) {
+        PeekMessageW(&chr, hwnd, WM_CHAR, WM_DEADCHAR, PM_REMOVE);
+    }
+}
+
 // 統合点 2: WM_KEYDOWN / WM_SYSKEYDOWN。Alt=Meta。処理したら true、OS に残すなら false（Alt+F4・Alt+Space・F10・W-15）。
 bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
     const bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
@@ -519,6 +534,7 @@ bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
             //   （nem.mac の feedCharReader）。
             auto key = nem::win::translateKeyDown(vk, lParam, false);
             if (key.kind != nem::win::KeyTranslation::Kind::Key || key.keyName == L"SPC") return false;
+            DiscardTranslatedChar(hwnd, lParam);
             auto done = EndKeyRead(app);
             if (done) {
                 try { done(key.keyName); }
@@ -529,7 +545,7 @@ bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
         }
         auto r = nem::win::translateKeyDown(vk, lParam, app.keyReadDispatcher.pending());
         using K = nem::win::KeyTranslation::Kind;
-        if (r.kind == K::Key && !r.keyName.empty()) { FeedKeyRead(app, hwnd, r.keyName); return true; }
+        if (r.kind == K::Key && !r.keyName.empty()) { DiscardTranslatedChar(hwnd, lParam); FeedKeyRead(app, hwnd, r.keyName); return true; }
         if (r.kind == K::PassToOS) return false;
         return r.kind != K::Text; // Text は WM_CHAR に任せる。Ignore は食べる
     }
@@ -541,6 +557,7 @@ bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
     case K::Ignore:   return false;
     case K::Text:     return false; // WM_CHAR に任せる
     case K::Key:
+        DiscardTranslatedChar(hwnd, lParam);
         // M-x は中核の keymap（execute-extended-command）が受ける。中核の対話は editor.askString（統合点 5）で UI に戻る。
         app.editor.feedKey(r.keyName);
         InvalidateRect(hwnd, nullptr, FALSE);
@@ -678,6 +695,37 @@ void NavigatePreview(App& app, PreviewWindow& pw, const std::wstring& html) {
     }
 }
 
+// プレビューの中で押されたリンク（features.md §18: 窓の中では移らず OS の既定のブラウザで開く）。
+//   文書の中の見出しへのリンクはその場で送る。ローカルのファイルは開かない（リンクを押すだけで実行ファイルが走らないように）。
+void OpenPreviewLink(App& app, ICoreWebView2* view, const std::wstring& uri) {
+    const std::wstring host = std::wstring(L"https://") + kPreviewHost + L"/";
+    const std::wstring anchor = host + L"#";
+    if (uri.compare(0, anchor.size(), anchor) == 0) {
+        const std::wstring js = L"(function(i){var e=document.getElementById(decodeURIComponent(i));if(e)e.scrollIntoView();})(" +
+                                nem::ScriptHost::jsonQuote(uri.substr(anchor.size())) + L")";
+        if (view) view->ExecuteScript(js.c_str(), nullptr);
+        return;
+    }
+    const bool local = uri.compare(0, host.size(), host) == 0;
+    const bool web = !local && (uri.rfind(L"http://", 0) == 0 || uri.rfind(L"https://", 0) == 0 || uri.rfind(L"mailto:", 0) == 0);
+    if (!web) { app.editor.echo(L"preview: このリンクは開きません: " + uri); return; }
+    if (!app.snapshotPng.empty()) { app.editor.echo(L"preview: 撮影の起動ではリンクを開きません: " + uri); return; }
+    ShellExecuteW(nullptr, L"open", uri.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+// リンクの移動と新しい窓の要求を取り上げる。利用者が押したものだけを開く。
+template <class Args>
+std::wstring PreviewLinkTarget(Args* args, bool& byUser) {
+    BOOL user = FALSE;
+    args->get_IsUserInitiated(&user);
+    byUser = user != FALSE;
+    LPWSTR raw = nullptr;
+    if (FAILED(args->get_Uri(&raw)) || !raw) return L"";
+    std::wstring uri = raw;
+    CoTaskMemFree(raw);
+    return uri;
+}
+
 LRESULT CALLBACK PreviewWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     App* app = g_app;
     switch (msg) {
@@ -771,9 +819,31 @@ PreviewWindow* CreatePreviewWindow(App& app, nem::Buffer& b, HINSTANCE hInstance
                             ctl->put_Bounds(rc);
                             ctl->put_IsVisible(TRUE);
                             // 作り直してもスクロールの位置を保つ（features.md §18）: 読み込みが終わったら、再表示の前に取った scrollY へ戻す。
+                            // 自分の NavigateToString（data:・about:）のほかは、窓の中で移らない
+                            p2->webView->add_NavigationStarting(
+                                Microsoft::WRL::Callback<ICoreWebView2NavigationStartingEventHandler>(
+                                    [](ICoreWebView2* view, ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT {
+                                        bool byUser = false;
+                                        const std::wstring uri = PreviewLinkTarget(args, byUser);
+                                        if (!byUser && (uri.rfind(L"data:", 0) == 0 || uri.rfind(L"about:", 0) == 0)) return S_OK;
+                                        args->put_Cancel(TRUE);
+                                        if (byUser && g_app) OpenPreviewLink(*g_app, view, uri);
+                                        return S_OK;
+                                    }).Get(), nullptr);
+                            p2->webView->add_NewWindowRequested(
+                                Microsoft::WRL::Callback<ICoreWebView2NewWindowRequestedEventHandler>(
+                                    [](ICoreWebView2* view, ICoreWebView2NewWindowRequestedEventArgs* args) -> HRESULT {
+                                        args->put_Handled(TRUE);
+                                        bool byUser = false;
+                                        const std::wstring uri = PreviewLinkTarget(args, byUser);
+                                        if (byUser && g_app) OpenPreviewLink(*g_app, view, uri);
+                                        return S_OK;
+                                    }).Get(), nullptr);
                             p2->webView->add_NavigationCompleted(
                                 Microsoft::WRL::Callback<ICoreWebView2NavigationCompletedEventHandler>(
-                                    [hwnd](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs*) -> HRESULT {
+                                    [hwnd](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs* done) -> HRESULT {
+                                        BOOL succeeded = FALSE;
+                                        if (!done || FAILED(done->get_IsSuccess(&succeeded)) || !succeeded) return S_OK; // 取りやめたリンクで位置を動かさない
                                         App* a3 = g_app;
                                         if (!a3) return S_OK;
                                         PreviewWindow* p3 = FindPreviewByHwnd(*a3, hwnd);
@@ -817,29 +887,49 @@ void ShowPreview(App& app, nem::Buffer& b, const std::wstring& html) {
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
     pw->bufferName = b.name();
-    pw->lastText = b.text();
+    pw->renderedTick = pw->seenTick = b.changeTick();
     MapPreviewBase(*pw, b.defaultDirectory()); // 準備前なら ready の中で引き直す
     NavigatePreview(app, *pw, WithPreviewBase(html));
-    SetTimer(app.hwnd, kPreviewTimerId, 250, nullptr);
+    SetTimer(app.hwnd, kPreviewTimerId, 50, nullptr);
 }
 
-// 250 ms ごと: 各窓のバッファの本文が変わっていれば preview を引き直して出す。バッファが消えていればその窓を閉じる。
+// 追従（features.md §18）: 本文が変わって 0.25 秒打ち止んだ窓の preview を引き直して出す。バッファが消えていればその窓を閉じる。
+//   preview（JS）を呼ぶ間はメッセージが回る（打鍵・窓を閉じる操作が割り込む）ので、窓は呼ぶたびに hwnd で引き直し、入れ子では動かない。
 void OnPreviewTimer(App& app) {
     if (app.previews.empty()) { KillTimer(app.hwnd, kPreviewTimerId); return; }
-    std::vector<HWND> gone;
-    for (auto& [key, pw] : app.previews) {
-        if (!pw || !pw->hwnd) continue;
-        nem::Buffer* b = app.editor.findBuffer(pw->bufferName);
-        if (!b || b != key) { gone.push_back(pw->hwnd); continue; } // バッファが消えた（killBuffer の closePreview が届かなかったときの保険）
-        if (b->text() == pw->lastText) continue;
-        pw->lastText = b->text();
-        std::optional<std::wstring> html;
-        try { html = app.editor.modes.previewHTML(b, b->text(), b->defaultDirectory()); }
-        catch (const nem::NemError& e) { app.editor.echo(e.message); continue; }
-        catch (...) { continue; }
-        if (html) NavigatePreview(app, *pw, WithPreviewBase(*html));
+    static bool rendering = false;
+    if (rendering) return;
+    struct Guard { Guard() { rendering = true; } ~Guard() { rendering = false; } } guard;
+    std::vector<std::pair<nem::Buffer*, HWND>> windows;
+    for (auto& [key, pw] : app.previews) if (pw && pw->hwnd) windows.emplace_back(key, pw->hwnd);
+    for (const auto& [key, hwnd] : windows) {
+        PreviewWindow* pw = FindPreviewByHwnd(app, hwnd);
+        if (!pw) continue;
+        const std::vector<nem::Buffer*> alive = app.editor.buffers();
+        if (std::find(alive.begin(), alive.end(), key) == alive.end()) { DestroyWindow(hwnd); continue; } // closePreview が届かなかったときの保険
+        nem::Buffer& b = *key;
+        if (pw->bufferName != b.name()) { // 名前が変わった（別名で保存など）。窓は同じバッファを追い続ける
+            pw->bufferName = b.name();
+            SetWindowTextW(hwnd, (L"Preview: " + b.name()).c_str());
+        }
+        const unsigned long long tick = b.changeTick();
+        if (tick != pw->seenTick) { pw->seenTick = tick; pw->seenAt = GetTickCount64(); continue; }
+        if (tick == pw->renderedTick || GetTickCount64() - pw->seenAt < 250) continue;
+        pw->renderedTick = tick;
+        std::wstring html = L"<p>このモードにはプレビューがありません</p>";
+        try {
+            if (auto made = app.editor.modes.previewHTML(&b, b.text(), b.defaultDirectory())) html = *made;
+        } catch (const nem::NemError& e) {
+            std::wstring escaped;
+            for (wchar_t c : e.message) {
+                if (c == L'&') escaped += L"&amp;";
+                else if (c == L'<') escaped += L"&lt;";
+                else escaped += c;
+            }
+            html = L"<pre>" + escaped + L"</pre>";
+        } catch (...) { continue; }
+        if (PreviewWindow* now = FindPreviewByHwnd(app, hwnd)) NavigatePreview(app, *now, WithPreviewBase(html));
     }
-    for (HWND h : gone) DestroyWindow(h); // 反復の外で（WM_DESTROY が map から消す）
 }
 
 // 撮影の起動だけ: 最初のプレビューの窓の表示を path に PNG で書く（非同期。書き終えてから名前を付け替える）。
@@ -959,15 +1049,6 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         }
         if (OnKeyDown(*app, hwnd, wParam, lParam, false)) {
             SyncMinibufferIme(*app); // C-x o でミニバッファを出入りする
-            // Key として処理した打鍵（ESC x → M-x など）は、TranslateMessage が続けて積む WM_CHAR を捨てる。
-            // 捨てないと、開いたばかりのミニバッファに 'x' が入る。
-            // 捨てるのは同じキー（同じスキャンコード）の WM_CHAR だけ。次の打鍵の文字まで巻き込まない。
-            MSG chr;
-            const UINT scan = static_cast<UINT>((lParam >> 16) & 0xFF);
-            while (PeekMessageW(&chr, hwnd, WM_CHAR, WM_DEADCHAR, PM_NOREMOVE) &&
-                   static_cast<UINT>((chr.lParam >> 16) & 0xFF) == scan) {
-                PeekMessageW(&chr, hwnd, WM_CHAR, WM_DEADCHAR, PM_REMOVE);
-            }
             return 0;
         }
         return DefWindowProc(hwnd, msg, wParam, lParam);
