@@ -6,6 +6,8 @@
 #   'text:abc' の要素は文字としてそのまま打つ（空白も文字になる）。'sleep:2000' はその間（ミリ秒）待つ（子の出力を待つとき）。
 #   実入力（SendKeys・keybd_event）は前面の別の窓へ漏れるので使わない。PostMessage で nem の窓へだけ送り、
 #   修飾キーは入力状態を nem のスレッドにつないで SetKeyboardState で立てる。
+#   画面が消えている・窓が隠れていると窓の面は更新されず、写しは白くなる。そのときは nem にいまのコマを画面外の PNG へ描かせる
+#   （NEM_SNAPSHOT_PNG とメッセージ "nem.snapshot"。タイトルバーは写らない）。
 param(
     [string]$Exe = "",
     [string]$Out = "",
@@ -41,6 +43,7 @@ Add-Type -Namespace NemSnap -Name Native -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "PostMessageW")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetPropW(IntPtr hWnd, string name);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint RegisterWindowMessageW(string name);
 [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
 [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
@@ -132,6 +135,11 @@ if ([string]::IsNullOrEmpty($env:NEM_HOME)) {
     $env:NEM_HOME = $ownHome
 }
 $env:NEM_NO_SHELL_REGISTER = "1"
+$Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
+$offscreen = "$Out.offscreen.png"
+$previousSnapshotPng = $env:NEM_SNAPSHOT_PNG
+$env:NEM_SNAPSHOT_PNG = $offscreen
+Remove-Item -LiteralPath $offscreen -Force -ErrorAction SilentlyContinue
 
 Write-Host "[snapshot] start $Exe"
 $startArgs = @{ FilePath = $Exe; PassThru = $true }
@@ -208,9 +216,30 @@ try {
     $g.Dispose()
     if (-not $ok) { $bmp.Dispose(); Write-Host "[snapshot] FAIL: PrintWindow"; exit 1 }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Out) | Out-Null
-    $bmp.Save($Out, [System.Drawing.Imaging.ImageFormat]::Png)
-    $bmp.Dispose()
-    Write-Host "[snapshot] OK: $Out ($w x $h)。画像を Read して確かめる"
+    # クライアント領域が一色なら窓の面が更新されていない（nem はいつもモードラインを描く）
+    $blank = $true
+    $first = $bmp.GetPixel([Math]::Min(20, $w - 1), [Math]::Min(60, $h - 1)).ToArgb()
+    for ($y = 40; $blank -and $y -lt $h - 12; $y += 5) {
+        for ($x = 12; $x -lt $w - 12; $x += 5) {
+            if ($bmp.GetPixel($x, $y).ToArgb() -ne $first) { $blank = $false; break }
+        }
+    }
+    if (-not $blank) {
+        $bmp.Save($Out, [System.Drawing.Imaging.ImageFormat]::Png)
+        $bmp.Dispose()
+        Write-Host "[snapshot] OK: $Out ($w x $h)。画像を Read して確かめる"
+    } else {
+        $bmp.Dispose()
+        $result = [IntPtr]::Zero
+        $message = [NemSnap.Native]::RegisterWindowMessageW("nem.snapshot")
+        [NemSnap.Native]::SendMessageTimeoutW($script:hwnd, $message, [IntPtr]::Zero, [IntPtr]::Zero, [uint32]0, [uint32]10000, [ref]$result) | Out-Null
+        if ($result -eq [IntPtr]::Zero -or -not (Test-Path -LiteralPath $offscreen)) {
+            Write-Host "[snapshot] FAIL: 窓の写しが白く、画面外の描画もできない（画面が消えているか古い nem.exe）"
+            exit 1
+        }
+        Move-Item -LiteralPath $offscreen -Destination $Out -Force
+        Write-Host "[snapshot] OK(offscreen): $Out。窓の面が更新されていないので同じコマを画面外に描いた（タイトルバーなし）。画像を Read して確かめる"
+    }
 } finally {
     if ($attached) { [NemSnap.Native]::AttachThreadInput($me, $targetTid, $false) | Out-Null }
     # 起こした nem.exe は必ず終わらせる
@@ -218,6 +247,7 @@ try {
     $env:NEM_HOME = $previousHome
     $env:NEM_NO_SHELL_REGISTER = $previousNoShell
     $env:NEM_NO_CLIPBOARD = $previousNoClipboard
+    $env:NEM_SNAPSHOT_PNG = $previousSnapshotPng
     if ($ownHome) {
         if ($p) { $p.WaitForExit(5000) | Out-Null }
         Remove-Item -LiteralPath $ownHome -Recurse -Force -ErrorAction SilentlyContinue

@@ -4,6 +4,7 @@
 #include "NemCore/Buffer.h"
 
 #include <dwrite_2.h>
+#include <wincodec.h>
 
 #include <algorithm>
 
@@ -334,8 +335,9 @@ bool Renderer::createDeviceResources(HWND hwnd) {
     // DPI は Per-Monitor V2 の窓の値を Direct2D にも合わせる（描画は DIP）。
     D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(
         D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_IGNORE), dpi_, dpi_);
-    HRESULT hr = d2d_->CreateHwndRenderTarget(props, D2D1::HwndRenderTargetProperties(hwnd, size), &target_);
+    HRESULT hr = d2d_->CreateHwndRenderTarget(props, D2D1::HwndRenderTargetProperties(hwnd, size), &hwndTarget_);
     if (FAILED(hr)) return false;
+    target_ = hwndTarget_;
     target_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
     target_->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0), &solid_);
     return solid_ != nullptr;
@@ -344,11 +346,12 @@ bool Renderer::createDeviceResources(HWND hwnd) {
 void Renderer::discardDeviceResources() {
     solid_.Reset();
     target_.Reset();
+    hwndTarget_.Reset();
 }
 
 void Renderer::resize(UINT width, UINT height) {
     width_ = width; height_ = height;
-    if (target_) target_->Resize(D2D1::SizeU(width, height));
+    if (hwndTarget_) hwndTarget_->Resize(D2D1::SizeU(width, height));
 }
 
 GridSize Renderer::gridSize(HWND hwnd) const {
@@ -628,9 +631,14 @@ void Renderer::paint(HWND hwnd, const FrameModel& model) {
     if (!createDeviceResources(hwnd)) return;
     caretRect_.reset();
     target_->BeginDraw();
+    drawFrame(model, gridSize(hwnd));
+    HRESULT hr = target_->EndDraw();
+    if (hr == D2DERR_RECREATE_TARGET) discardDeviceResources();
+}
+
+void Renderer::drawFrame(const FrameModel& model, const GridSize& size) {
     target_->Clear(toD2d(theme_.background()));
 
-    const GridSize size = gridSize(hwnd);
     const int cols = size.cols;
     const int rows = size.rows;
     const FaceTable& faces = model.faces ? *model.faces : defaultFaces_;
@@ -648,9 +656,49 @@ void Renderer::paint(HWND hwnd, const FrameModel& model) {
         }
     }
     drawMinibuffer(model, rows - 1, cols);
+}
 
-    HRESULT hr = target_->EndDraw();
-    if (hr == D2DERR_RECREATE_TARGET) discardDeviceResources();
+bool Renderer::renderToPng(HWND hwnd, const FrameModel& model, const std::wstring& path) {
+    if (!d2d_ || !dwrite_ || !formatNormal_) return false;
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    const UINT w = static_cast<UINT>(std::max<LONG>(1, rc.right - rc.left));
+    const UINT h = static_cast<UINT>(std::max<LONG>(1, rc.bottom - rc.top));
+    ComPtr<IWICImagingFactory> wic;
+    ComPtr<IWICBitmap> bitmap;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic)))) return false;
+    if (FAILED(wic->CreateBitmap(w, h, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &bitmap))) return false;
+    const D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(
+        D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), dpi_, dpi_);
+    ComPtr<ID2D1RenderTarget> offscreen;
+    if (FAILED(d2d_->CreateWicBitmapRenderTarget(bitmap.Get(), props, &offscreen))) return false;
+    offscreen->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+    ComPtr<ID2D1SolidColorBrush> offscreenBrush;
+    if (FAILED(offscreen->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0), &offscreenBrush))) return false;
+
+    // 描画の本体は窓と同じもの。面とブラシとカーソルの矩形だけ差し替えて、終わったら戻す。
+    const ComPtr<ID2D1RenderTarget> savedTarget = target_;
+    const ComPtr<ID2D1SolidColorBrush> savedBrush = solid_;
+    const std::optional<RECT> savedCaret = caretRect_;
+    target_ = offscreen;
+    solid_ = offscreenBrush;
+    target_->BeginDraw();
+    drawFrame(model, gridSize(hwnd));
+    const HRESULT drawn = target_->EndDraw();
+    target_ = savedTarget;
+    solid_ = savedBrush;
+    caretRect_ = savedCaret;
+    if (FAILED(drawn)) return false;
+
+    ComPtr<IWICStream> stream;
+    ComPtr<IWICBitmapEncoder> encoder;
+    ComPtr<IWICBitmapFrameEncode> frame;
+    if (FAILED(wic->CreateStream(&stream)) || FAILED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE))) return false;
+    if (FAILED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) ||
+        FAILED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache))) return false;
+    if (FAILED(encoder->CreateNewFrame(&frame, nullptr)) || FAILED(frame->Initialize(nullptr))) return false;
+    if (FAILED(frame->WriteSource(bitmap.Get(), nullptr)) || FAILED(frame->Commit())) return false;
+    return SUCCEEDED(encoder->Commit());
 }
 
 void Renderer::requestRedraw(HWND hwnd) {

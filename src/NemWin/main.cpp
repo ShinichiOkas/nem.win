@@ -136,6 +136,10 @@ struct App {
     nem::win::Theme theme;
     nem::win::Renderer renderer;
     nem::win::FaceTable faces;
+
+    // 撮影（scripts/snapshot.ps1）: 環境変数 NEM_SNAPSHOT_PNG があるときだけ、メッセージ "nem.snapshot" でいまのコマをそのファイルに描く。
+    std::wstring snapshotPng;
+    UINT snapshotMessage = 0;
 };
 
 App* g_app = nullptr;
@@ -898,6 +902,11 @@ void OnPreviewTimer(App& app) {
 
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     App* app = g_app;
+    if (app && app->snapshotMessage != 0 && msg == app->snapshotMessage) {
+        SyncWindowGeometry(*app, hwnd);
+        const nem::win::FrameModel model = BuildFrameModel(*app, app->renderer.gridSize(hwnd).cols);
+        return app->renderer.renderToPng(hwnd, model, app->snapshotPng) ? 1 : 0;
+    }
     switch (msg) {
     case WM_PAINT: {
         PAINTSTRUCT ps;
@@ -1130,6 +1139,14 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
                                 nullptr, nullptr, hInstance, nullptr);
     if (!hwnd) return 1;
     app.hwnd = hwnd;
+    {
+        wchar_t buf[MAX_PATH * 4] = {};
+        const DWORD n = GetEnvironmentVariableW(L"NEM_SNAPSHOT_PNG", buf, static_cast<DWORD>(std::size(buf)));
+        if (n > 0 && n < std::size(buf)) {
+            app.snapshotPng.assign(buf, n);
+            app.snapshotMessage = RegisterWindowMessageW(L"nem.snapshot");
+        }
+    }
     // 統合点 3・9: 窓の DPI を Renderer に伝え、タイトルバーを明暗に合わせ、テーマの変化（WM_NEM_THEME_CHANGED）を見る。
     app.renderer.setDpi(nem::win::dpiForWindow(hwnd));
     app.theme.applyToTitleBar(hwnd);

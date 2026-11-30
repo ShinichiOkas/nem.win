@@ -175,6 +175,9 @@ public:
 
     void resize(UINT width, UINT height);         // WM_SIZE
     void paint(HWND hwnd, const FrameModel& model); // WM_PAINT の中で呼ぶ（BeginPaint/EndPaint は呼ぶ側）
+    // 撮影（scripts/snapshot.ps1）用: 同じコマを画面に依らず窓の大きさの PNG に描く。画面が消えている・窓が隠れていると
+    //   窓の面は更新されず、窓を写しても白いままになる。タイトルバーは写らない。
+    bool renderToPng(HWND hwnd, const FrameModel& model, const std::wstring& path);
 
     // 再描画の依頼の束ね: 何度呼んでも 1 コマ（16 ms）に 1 回の InvalidateRect になる。
     void requestRedraw(HWND hwnd);
@@ -193,6 +196,7 @@ private:
     bool createDeviceResources(HWND hwnd);
     void discardDeviceResources();
     void measureGrid();
+    void drawFrame(const FrameModel& model, const GridSize& size); // target_ へ 1 コマ描く（BeginDraw/EndDraw は呼ぶ側）
     ID2D1SolidColorBrush* brush(const D2D1_COLOR_F& color);
     void drawText(std::wstring_view text, int col, int row, const Face& face, const D2D1_COLOR_F& defaultFg);
     void drawWindow(const WindowView& view, const WindowRect& rect, const FaceTable& faces, int tabWidth);
@@ -208,7 +212,8 @@ private:
     Microsoft::WRL::ComPtr<IDWriteTextFormat> formatBold_;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> formatItalic_;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> formatBoldItalic_;
-    Microsoft::WRL::ComPtr<ID2D1HwndRenderTarget> target_;
+    Microsoft::WRL::ComPtr<ID2D1HwndRenderTarget> hwndTarget_; // 窓の面
+    Microsoft::WRL::ComPtr<ID2D1RenderTarget> target_;         // いま描いている面（ふだんは窓の面。renderToPng の間だけ画面外）
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> solid_;   // 1 本のブラシの色を替えて使う
     Theme theme_;
     FaceTable defaultFaces_;

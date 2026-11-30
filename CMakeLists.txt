@@ -152,7 +152,7 @@ add_executable(nem WIN32
 # Theme は C++/WinRT の UISettings（windowsapp）と DwmSetWindowAttribute（dwmapi）。Tsf は TSF（msctf.lib は不要・COM のみ）。
 # JumpList の InitPropVariantFromString は propsys。shell32（CommandLineToArgvW・SHAddToRecentDocs・DragQueryFileW）・
 # advapi32（FileAssoc のレジストリ）・ole32（RegisterDragDrop）は NemCore から PUBLIC で来る。
-target_link_libraries(nem PRIVATE NemCore NemAssist NemScript d2d1 dwrite dwmapi windowsapp ole32 oleaut32 uuid user32 gdi32 shell32 advapi32 propsys)
+target_link_libraries(nem PRIVATE NemCore NemAssist NemScript d2d1 dwrite dwmapi windowscodecs windowsapp ole32 oleaut32 uuid user32 gdi32 shell32 advapi32 propsys)
 endif()
 
 # ---- nem-agent: コンソール exe。M-x ai を 1 回走らせる（ai.md §7）。窓・WebView2 は持たない ----
@@ -233,7 +233,7 @@ add_executable(nem-selftest
 )
 # Renderer/Theme のリンクに要る物（d2d1・dwrite・dwmapi・windowsapp）。selftest は窓を作らないが、シンボルの解決に要る。
 # Launch/FileAssoc/DropTarget: shell32（CommandLineToArgvW・DragQueryFileW）・advapi32（レジストリ）・ole32（RegisterDragDrop）
-target_link_libraries(nem-selftest PRIVATE NemCore NemAssist d2d1 dwrite dwmapi windowsapp ole32 user32 shell32 advapi32)
+target_link_libraries(nem-selftest PRIVATE NemCore NemAssist d2d1 dwrite dwmapi windowscodecs windowsapp ole32 user32 shell32 advapi32)
 # NemScript（WebView2）は SDK があるときだけリンクし、main.cpp の runScriptTests の宣言・呼び出しを NEM_HAVE_WEBVIEW2 で有効にする
 if(NEM_HAVE_WEBVIEW2)
   target_link_libraries(nem-selftest PRIVATE NemScript)
