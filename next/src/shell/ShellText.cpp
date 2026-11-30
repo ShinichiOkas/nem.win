@@ -259,15 +259,17 @@ D2D1_RECT_F Renderer::drawRow(const view::Line& line, float x0, float y, const R
   }
   if (st.underlineTo > st.underlineFrom) rule(xOf(st.underlineFrom), xOf(st.underlineTo), y + lh - 2, foreground(), 1);
   // 空けた桁を - で埋める（表の区切りの行・§6.3）
+  const view::FaceStyle* tableFace = nullptr;  // 色は顔 table の字の色（nem.mac の FrameView と同じ）
+  if (!line.fills.empty())
+    for (const view::FaceStyle& f : faces_)
+      if (f.name == L"table") {
+        tableFace = &f;
+        break;
+      }
   for (const auto& [from, to] : line.fills) {
-    const view::FaceStyle* f = nullptr;
-    Pos before = 0;
-    while (before < n && line.cellX[static_cast<size_t>(before)] < from) ++before;
-    for (const auto& s : line.faces)
-      if (before > 0 && before - 1 >= s.start && before - 1 < s.end && s.face < faces_.size()) f = &faces_[s.face];
     const Glyph* dash = glyph(L"-", 0);
     for (int c = std::max(from, lo); dash && c < std::min(to, hi); ++c)
-      dc_->DrawTextLayout({colX(c), y}, dash->layout.Get(), brush(colorOf(f, foreground())));
+      dc_->DrawTextLayout({colX(c), y}, dash->layout.Get(), brush(colorOf(tableFace, foreground())));
   }
   if (st.cursorStyle == view::Cursor::Style::Hollow)
     dc_->DrawRectangle(D2D1::RectF(cursorRect.left + 0.5f, cursorRect.top + 0.5f, cursorRect.right - 0.5f, cursorRect.bottom - 0.5f),
