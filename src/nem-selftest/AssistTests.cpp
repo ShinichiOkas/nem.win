@@ -427,10 +427,14 @@ void runAssistTests(void (*check)(bool, const wchar_t*)) {
             });
             pump->until([&]() { return *listed; }, 5000);
             check(*listed && *listOk, L"assist: ollama /api/tags round trip");
-            if (*listOk && !models->empty()) {
+            // 生成の往復は、NEM_SELFTEST_LIVE_LLM=1 を明示したときだけ。モデルを空で渡すと既定の gemma4:31b-cloud が選ばれ、
+            //   ローカルの ollama から外のクラウドへ中継される（検査が黙って外へ送らない・課金を起こさない）。
+            if (environmentVariable(L"NEM_SELFTEST_LIVE_LLM") != std::optional<std::wstring>(L"1")) {
+                std::wprintf(L"skip assist: ollama single-shot (外へ送り得るので NEM_SELFTEST_LIVE_LLM=1 のときだけ。未確認)\n");
+            } else if (*listOk && !models->empty()) {
                 auto done = std::make_shared<bool>(false);
                 auto res = std::make_shared<TextResult>();
-                // モデルは空（/api/tags の最初のモデル）。短い答えを頼む
+                // モデルは空（設定の値か既定のモデル）。短い答えを頼む
                 llm.complete(Provider::Ollama, L"", L"Reply with exactly the word OK and nothing else.", L"OK",
                              [done, res](TextResult t) { *res = std::move(t); *done = true; });
                 pump->until([&]() { return *done; }, 120000);

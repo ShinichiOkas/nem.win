@@ -88,13 +88,13 @@ const wchar_t* const kPathNote = L"PATH は nem を起こしたときの環境�
 ToolReport probeGrep(Editor& ed, const ToolContext& cx) {
     ToolReport r;
     const GrepChoice choice = ed.grep->chooseGrepCommand(cx.directory);
-    const wchar_t* const automatic = L"。場所に合わせて git grep -n か findstr /s /n を選ぶ";
+    const wchar_t* const automatic = L"。場所に合わせて git grep -n か git grep --no-index -n を選ぶ（git が無ければ findstr /s /n）";
     std::wstring chosen, note;
     switch (choice.source) {
     case GrepCommandSource::UserValue: note = L"。そのまま使う"; chosen = L"利用者の値"; break;
     case GrepCommandSource::ReplacedDefault: note = L"。同梱の grep.js などが替えた値をそのまま使う"; chosen = L"置き換えた既定値"; break;
     case GrepCommandSource::AutoGit: note = automatic; chosen = L"git の管理下"; break;
-    case GrepCommandSource::AutoOutsideGit: note = automatic; chosen = L"git の管理外なので findstr"; break;
+    case GrepCommandSource::AutoOutsideGit: note = automatic; chosen = L"git の管理外なので --no-index"; break;
     case GrepCommandSource::AutoNoGit: note = automatic; chosen = L"git が無いので findstr"; break;
     }
     optionLine(ed, r, L"grep-command", note);
@@ -128,7 +128,10 @@ ToolReport probeGrep(Editor& ed, const ToolContext& cx) {
     } else if (usesGit && choice.command.find(L"grep") != std::wstring::npos && choice.command.find(L"--no-index") == std::wstring::npos &&
                !insideGitWorkTree(cx.directory)) {
         r.state = ToolState::Partial;
-        r.fixes.push_back(L"この場所は git の管理外なので git grep は失敗する。grep-command の行で RET を押し、r で既定に戻すと場所に合わせて findstr に切り替わる");
+        r.fixes.push_back(L"この場所は git の管理外なので git grep は失敗する。grep-command の行で RET を押し、r で既定に戻すと場所に合わせて git grep --no-index になる");
+    } else if (usesFindstr) {
+        r.state = ToolState::Partial;
+        r.fixes.push_back(L"findstr は UTF-8 の日本語を見つけられず（0 件になる）、空白を含む語は語ごとの OR になる。git（git の管理外でも git grep --no-index を使う）か ripgrep を入れる");
     }
     if (choice.source == GrepCommandSource::AutoNoGit && brokenGit)
         r.fixes.push_back(L"PATH の git は壊れているか、この PC で動かない形式なので使わない。git grep を使うには入れ直す（入れた後は nem を起こし直す）");

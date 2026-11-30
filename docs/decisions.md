@@ -11,7 +11,7 @@
 | W-2 | 拡張言語・JS エンジン | **JavaScript（標準の完全な JS。サブセット・JS 風の自前言語は作らない）。エンジンは Windows 標準の WebView2 ランタイム（Edge の V8。Windows 11 に同梱され OS 側で更新され続ける）。同梱・自前の JS エンジン（QuickJS-ng を含む）は置かない。外部依存はゼロ** | 確定 | 2026-11-30 師匠「JSで行きましょう」→「なるほどWebView2に決定しよう。いろいろ検討する時間が無駄でバカバカしい、もう決定で進め」。JS を採る理由は言語の好みではなく、mac で OS 標準のエンジン（JavaScriptCore）があり**メンテフリーで常に最新の実装が得られる**から（師匠「スクラッチで作ったらメンテが必要になって無駄なコストが発生する」）。Windows でこの理由を満たすのは WebView2 だけ。QuickJS-ng（同梱・版を自分で追う）と自前実装（サブセット＝仕様の矮小化）は却下。測る: ホスト〈nem〉⇄ V8 の往復の遅さ（TAB の字下げ・フックが 1 コマ 16 ms に収まるか）、WebView2 の起動時間、ランタイム不在時の案内（Evergreen ブートストラップ）。結果は決定を覆さず、作り方（呼び出しの束ね方・非表示の WebView2 の持ち方）に反映する |
 | W-3 | LLM の設定の置き場 | `~/.nem/llm.json`（レジストリは使わない。秘密は入れない） | 仮 | nem.mac が UserDefaults のままでも nem.win は llm.json で始める。持ち運びの実機で確かめる |
 | W-4 | 外部操作の口の通り道 | AF_UNIX `%USERPROFILE%\.nem\nem.sock` を既定、名前付きパイプは代わり | 仮 | 測る: Windows 10 1803+ の AF_UNIX の可用性、権限（0600 相当を ACL でどう作るか）、nem-mcp からの見つけ方。ダメなら名前付きパイプ `\\.\pipe\nem-<sid>` に切り替える |
-| W-5 | grep の既定 | `git grep -n` があればそれ、無ければ `findstr /s /n` | 仮 | 出力の書式 `file:line:text` を features.md に合わせる。`grep-command` の既定値は固有として spec-diff の allow に入れる |
+| W-5 | grep の既定 | `grep-command` の宣言の既定は `git grep -n`（git が無ければ `findstr /s /n`）。**宣言の値のままなら走らせる場所で選ぶ**: git の管理下は `git grep -n`、管理外は `git grep --no-index -n`、git が無い（起こせない）ときは `findstr /s /n`。利用者の値と同梱の `grep.js` が替えた既定は変えない | 仮 | 出力の書式 `file:line:text` は features.md に合う。`grep-command` の既定値は固有として spec-diff の allow に入れる。2026-11-30 実測（git 2.52.0・Windows 11。nem と同じ `cmd /d /s /c "chcp 65001>nul & …"`、UTF-8 のファイル、git の外）: ① `findstr /s /n "日本語" *` は行があるのに終了コード 1（0 件） ② `findstr /s /n "alpha only" *` は語ごとの OR で 2 行に当たる（該当は 0 行） ③ `git grep -n "日本語" .` は `fatal: not a git repository` で終了コード 128 ④ `git grep --no-index -n "日本語" .` は見つかる ⑤ `git grep --no-index -n "alpha only" .` は 0 件（正しい） ⑥ `git grep --no-index -n "beta only" .` は該当の 1 行。nem の窓でも ④⑥ と pattern を渡す形を確認。確定の前に測る: 大きい非 git の木での速さ |
 | W-6 | URL スキームの名前 | 両版とも `nemac:` を残す（`HKCU\Software\Classes\nemac`） | 仮 | 改名の益が無ければそのまま確定 |
 | W-7 | 端末内の AI（`M-x siri` 相当） | 当面作らない（未実装として登録） | 仮 | Windows AI の API（Phi Silica）が普通の PC に来たら作る |
 | W-8 | 端末の中の Ctrl+V | `C-v` として端末へ送る。貼り付けは Shift+Insert と `C-y` | 仮 | 実機で Claude Code を動かして確かめる |
@@ -34,6 +34,7 @@
 | W-25 | ジャンプリストのタスクの引数の文法 | `nem.exe [+行] ファイル…`（W-23）だけを使い、独自の `--…` は作らない。タスクは「新しい窓」のみ | 仮 | 同上 |
 | W-26 | パッケージ ID を持たない exe のトースト通知の方式 | AUMID をレジストリに登録してトースト（WinRT）。要確認。ダメなら `Shell_NotifyIcon` のバルーン | 仮 | 同上。compile 完了の通知で測る |
 | W-27 | WSL のパス（`/mnt/c/…`・`\\wsl$`）の扱い | `\\wsl$\<distro>\…` は UNC として普通に開く。端末の出力の `/mnt/c/…` は誤りの行の正規表現に足さない（W-12 と一緒に決める） | 仮 | 同上 |
+| W-28 | 外部ツールの状態の画面と、依存が足りないときの失敗の表示 | コマンド `customize-external-tools` と `*Customize External Tools*`（`customize-mode`。`*Customize*` の 3 行目から RET でも開く）に依存 9 行を出す。足すコマンドは 1 つで、設定項目・モード・キーは足さない。クラウドは呼ばず鍵の有無だけ、接続はループバックの ollama だけ。版の確認は起こせる exe だけを cmd を通さず直接起こす。nem.mac にはまだ無い（提案は `docs/proposal-external-tools.md`） | 仮 | 2026-11-30 利用者の依頼「M-x grepなど外部ツールに依存するコマンドがいくつかあるよね、それらについては、custmomizeなどでステータス確認ができたほうがいい」。nem-selftest と窓の撮影で確認。spec-diff の変化は `info: command extra: customize-external-tools` だけ（必須の食い違いは増えない）。確定は利用者が使ってから |
 
 ## 固有の部品の対応（platform.md §1 の Windows 側）
 
@@ -59,3 +60,4 @@
 | 2026-11-30 | 初版。W-1・W-2 を師匠の決定で確定、W-3〜W-23 を仮採用 |
 | 2026-11-30 | W-1 に最初の測定値（exe 858 KB・clang）、W-24〜W-27 を仮で追加 |
 | 2026-11-30 | W-1 の文から QuickJS-ng の残存を削除（W-2 に揃える）。os-integration.md の関連付けの登録時期を W-24 に揃える |
+| 2026-11-30 | W-28（外部ツールの状態の画面）を仮で追加。W-5 を実測で書き直し、git の管理外の既定を `git grep --no-index -n` に |

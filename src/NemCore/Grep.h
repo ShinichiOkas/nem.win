@@ -26,8 +26,8 @@ enum class GrepCommandSource {
     UserValue,       // 利用者が入れた値（そのまま使う）
     ReplacedDefault, // 同梱の grep.js などが置き換えた既定値（そのまま使う）
     AutoGit,         // 既定のまま: git の管理下なので git grep -n
-    AutoOutsideGit,  // 既定のまま: git の管理外なので findstr
-    AutoNoGit        // 既定のまま: git が無いので findstr
+    AutoOutsideGit,  // 既定のまま: git の管理外なので git grep --no-index -n
+    AutoNoGit        // 既定のまま: git が無い（起こせない）ので findstr
 };
 struct GrepChoice {
     std::wstring command;
@@ -57,7 +57,8 @@ public:
                long long limit);
 
     // directory で使うコマンド（W-5）: 利用者の値・置き換えた既定値はそのまま。コアの既定のままなら、
-    //   git があって directory が git の管理下なら git grep -n、ほかは findstr /s /n。
+    //   git があれば、directory が git の管理下なら git grep -n、管理外なら git grep --no-index -n。git が無ければ findstr /s /n。
+    //   findstr を管理外の既定にしないのは、UTF-8 の日本語を見つけられず、空白を含む語を語ごとの OR にするため（2026-11-30 実測）。
     GrepChoice chooseGrepCommand(const std::wstring& directory) const;
     // いまのバッファのディレクトリで使うコマンド（M-x grep の問いの初期値）。
     std::wstring grepCommand() const;

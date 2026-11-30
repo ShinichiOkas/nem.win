@@ -564,7 +564,20 @@ std::wstring CustomizeEngine::renderExternalTools(std::vector<CustomizeItem>* it
                 block(L"    " + l.label + L": " + l.value, FaceStyle{});
             }
         }
-        for (const std::wstring& f : e.report.fixes) block(L"    直し方: " + f, face(L"warning"));
+        // 直し方はいちばん読んでほしい行なので本文は地の色（warning は明るいテーマの白地で読みにくい）。見出しの語だけ色を付ける
+        for (const std::wstring& f : e.report.fixes) {
+            const std::wstring head = L"    直し方: ";
+            std::wstring flat = head + f;
+            for (auto& ch : flat) if (ch == L'\n' || ch == L'\r' || ch == L'\t') ch = L' ';
+            const std::vector<std::wstring> rows = wrapColumns(flat, kToolsWrapColumns, L"        ");
+            put(rows.front().substr(0, head.size()), face(L"keyword"));
+            plain(rows.front().size() > head.size() ? rows.front().substr(head.size()) : std::wstring());
+            nl();
+            for (size_t i = 1; i < rows.size(); ++i) {
+                plain(rows[i]);
+                nl();
+            }
+        }
         nl();
     }
     return out;

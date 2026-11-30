@@ -218,7 +218,7 @@ void testWrap(Check check) {
     check(ed.currentBuffer().name() == L"*Customize Option: grep-command*", L"external-tools: RET on a continuation line opens that setting");
 }
 
-// ---- W-5: コアの既定のままなら、git の管理下は git grep -n、外は findstr。利用者の値は変えない ----
+// ---- W-5: コアの既定のままなら、git の管理下は git grep -n、外は --no-index、git が無ければ findstr。利用者の値は変えない ----
 void testGrepChoice(Check check) {
     const Sandbox box;
     const EnvGuard ceiling(L"GIT_CEILING_DIRECTORIES", box.root.wstring());
@@ -232,13 +232,16 @@ void testGrepChoice(Check check) {
         check(pick(L"repo\\src").command == L"git grep -n" && pick(L"repo\\src").source == S::AutoGit,
               L"grep W-5: inside a git work tree -> git grep -n");
         check(pick(L"tree").command == L"git grep -n", L"grep W-5: a .git file (worktree) counts as inside");
-        check(pick(L"plain\\sub").command == L"findstr /s /n" && pick(L"plain\\sub").source == S::AutoOutsideGit,
-              L"grep W-5: outside git -> findstr /s /n");
+        check(pick(L"plain\\sub").command == L"git grep --no-index -n" && pick(L"plain\\sub").source == S::AutoOutsideGit,
+              L"grep W-5: outside git -> git grep --no-index -n");
+        check(nem::buildGrepCommandLine(pick(L"plain\\sub").command, L"beta only") == L"git grep --no-index -n \"beta only\" ." &&
+                  nem::completeInteractiveGrepInput(L"git grep --no-index -n x") == L"git grep --no-index -n x .",
+              L"grep W-5: --no-index keeps a pattern with spaces as one pattern and searches '.'");
         ed.currentBuffer().setDefaultDirectory(box.path(L"plain"));
         std::wstring initial;
         ed.askString = [&](const std::wstring&, const std::wstring&, nem::AskStringHook::Done, const nem::AskOptions& o) { initial = o.initial; };
         ed.registry.run(L"grep");
-        check(initial == L"findstr /s /n ", L"grep W-5: M-x grep outside git asks with findstr as the initial input");
+        check(initial == L"git grep --no-index -n ", L"grep W-5: M-x grep outside git asks with --no-index as the initial input");
         ed.options.setOption(L"grep-command", Value::string(L"git grep -n"), false, nullptr);
         check(pick(L"plain\\sub").command == L"git grep -n" && pick(L"plain\\sub").source == S::UserValue,
               L"grep W-5: a user value is never replaced");
@@ -261,7 +264,7 @@ void testGrepChoice(Check check) {
                   ed.grep->chooseGrepCommand(box.path(L"repo")).command == L"findstr /s /n",
               L"grep W-5: no git on PATH -> findstr /s /n");
     }
-    // 実物の findstr: git の外の grep（pattern を渡す形）が結果を返す
+    // 実物の findstr（この検査の PATH は System32 だけで git が無い）: pattern を渡す grep が結果を返す
     {
         nem::Editor ed;
         Value a = args(L"pattern", L"needle");
@@ -269,7 +272,11 @@ void testGrepChoice(Check check) {
         std::wstring result;
         try { result = ed.registry.call(L"grep", a).s; }
         catch (const nem::NemError& e) { result = L"ERROR " + e.message; }
-        check(has(result, L"sub\\a.txt:2:needle here") && has(result, L"（1 件）"), L"grep W-5: outside git, findstr really finds the match");
+        check(has(result, L"sub\\a.txt:2:needle here") && has(result, L"（1 件）"), L"grep W-5: without git, findstr really finds an ASCII match");
+        ed.externalTools->refresh(box.path(L"plain"));
+        check(rowState(ed, L"grep") == ToolState::Partial && has(rowText(ed, L"grep"), L"findstr は UTF-8 の日本語を見つけられず") &&
+                  has(rowText(ed, L"grep"), L"git-scm.com"),
+              L"external-tools: when only findstr is left, the row says its limits and how to get git");
     }
 }
 

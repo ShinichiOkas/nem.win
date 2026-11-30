@@ -87,7 +87,7 @@ GrepChoice GrepEngine::chooseGrepCommand(const std::wstring& directory) const {
     if (!value.empty() && value != defaultGrepCommand()) return {value, GrepCommandSource::ReplacedDefault};
     if (!gitAvailable()) return {L"findstr /s /n", GrepCommandSource::AutoNoGit};
     if (insideGitWorkTree(directory)) return {L"git grep -n", GrepCommandSource::AutoGit};
-    return {L"findstr /s /n", GrepCommandSource::AutoOutsideGit};
+    return {L"git grep --no-index -n", GrepCommandSource::AutoOutsideGit};
 }
 
 std::wstring GrepEngine::grepCommand() const {

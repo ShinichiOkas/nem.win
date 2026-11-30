@@ -306,6 +306,7 @@ void registerCoreOptions(OptionRegistry& o) {
               L"フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）", S::Global, L"display"});
     o.define({L"font-size", L"integer", Value::integer(13), L"文字の大きさ（ポイント）", S::Global, L"display"});
     // W-5: Windows に grep は無い。git grep -n があればそれ、無ければ findstr /s /n（Grep.cpp の defaultGrepCommand）。
+    //   この宣言の値のままなら、走らせる時に場所で選ぶ（GrepEngine::chooseGrepCommand。git の管理外は git grep --no-index -n）。
     o.define({L"grep-command", L"string", Value::string(defaultGrepCommand()),
               L"M-x grep が走らせるコマンド（後ろに探す語と場所が付く。ripgrep なら rg -n --no-heading --color=never -e）", S::Global, L"grep"});
     o.define({L"indent-tabs-mode", L"boolean", Value::boolean(false), L"字下げにタブ文字を使う（nil なら空白だけ）", S::Buffer, L"editing"});
