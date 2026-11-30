@@ -22,8 +22,44 @@ if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
 }
 
 . (Join-Path $root "lock.ps1")
+
+# ヘッダーの依存: cl の /showIncludes の前置き（日本語）はコンソールのコードページの文字で出る。CMake は configure した時の
+# バイト列を rules.ninja の msvc_deps_prefix に焼くので、configure と build のコードページが違うと ninja が依存を 1 つも
+# 取れず、古い .obj が残る（Bash から起こすと 932、別の殻では 65001）。VSLANG は英語の言語パックが無いと効かない。
+# ここでは configure も build も ANSI（GetACP）に固定し、前置きが今の cl の出力と合わない木は作り直す。
+function Test-NemDepsPrefix([string]$Dir) {
+    $rules = Join-Path $Dir "CMakeFiles\rules.ninja"
+    if (-not (Test-Path -LiteralPath $rules)) { return $false }
+    $latin = [System.Text.Encoding]::GetEncoding(28591)   # バイト列のまま比べる
+    $m = [regex]::Match($latin.GetString([System.IO.File]::ReadAllBytes($rules)), '(?m)^\s*msvc_deps_prefix = ([^\r\n]+)')
+    if (-not $m.Success) { return $false }
+    $probe = Join-Path $Dir "deps-probe"
+    New-Item -ItemType Directory -Force -Path $probe | Out-Null
+    Set-Content -LiteralPath (Join-Path $probe "probe.h") -Value "// probe" -Encoding Ascii
+    Set-Content -LiteralPath (Join-Path $probe "probe.cpp") -Value '#include "probe.h"' -Encoding Ascii
+    Push-Location -LiteralPath $probe
+    try { cmd /c "cl /nologo /showIncludes /Zs probe.cpp > out.txt 2>&1" } finally { Pop-Location }
+    $out = $latin.GetString([System.IO.File]::ReadAllBytes((Join-Path $probe "out.txt")))
+    return $out.Contains("`n" + $m.Groups[1].Value)
+}
+# 前置きが合わないまま作った .obj は「依存 0 件」で記録され、前置きを直しても作り直されない。消して作り直させる
+function Remove-NemObjectsWithoutDeps([string]$Dir) {
+    $make = Select-String -LiteralPath (Join-Path $Dir "CMakeCache.txt") -Pattern '^CMAKE_MAKE_PROGRAM:[^=]*=(.+)$' | Select-Object -First 1
+    $ninja = "ninja"
+    if ($make) { $ninja = $make.Matches[0].Groups[1].Value }
+    $count = 0
+    foreach ($l in @(& $ninja -C $Dir -t deps)) {
+        if ($l -match '^(.+\.cpp\.obj): #deps 0,') {
+            $obj = Join-Path $Dir $Matches[1]
+            if (Test-Path -LiteralPath $obj) { Remove-Item -LiteralPath $obj -Force; $count++ }
+        }
+    }
+    if ($count) { Write-Host "[next] removed $count object(s) built without header dependencies" }
+}
+
 $lock = $null
 $self = $null
+$oldCp = $null
 try {
     $lock = Enter-NemLock
     if ($Jobs -le 0) { $Jobs = $lock.Jobs }
@@ -32,27 +68,31 @@ try {
     $self = [System.Diagnostics.Process]::GetCurrentProcess()
     $oldPriority = $self.PriorityClass
     $self.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal
-    # ninja はヘッダーの依存を cl の「インクルード ファイル」の行で追う。前置きは configure の時のコンソールの文字コードで決まり、
-    # 違う文字コードの端末（PowerShell の窓は 65001・Git Bash からは 932 など）で組むと一致せず、依存が 0 件になって
-    # ヘッダーを直しても作り直さない（古い型の大きさのまま link した壊れた exe になる）。違う時は configure からやり直す。
-    # 文字コードは変えない（configure の前に変えると try_compile が rules.ninja を読めず失敗した）
-    $codePage = [string][Console]::OutputEncoding.CodePage
-    $stamp = Join-Path $BuildDir "nem-configure-codepage.txt"
-    if (Test-Path -LiteralPath (Join-Path $BuildDir "build.ninja")) {
-        $was = if (Test-Path -LiteralPath $stamp) { (Get-Content -Raw -LiteralPath $stamp).Trim() } else { "" }
-        if ($was -ne $codePage) {
-            Write-Host "[next] console code page changed ($was -> $codePage); configuring and building from scratch"
-            foreach ($n in "CMakeCache.txt", "build.ninja", "CMakeFiles", ".ninja_deps", ".ninja_log") {
-                $gone = Join-Path $BuildDir $n
-                if (Test-Path -LiteralPath $gone) { Remove-Item -LiteralPath $gone -Recurse -Force }
-            }
-        }
-    }
+    # cl の前置きはコンソールの出力のコードページの文字になり、cmake は入力の側のコードページでも読む。片方だけ変えると
+    # configure が失敗する（rules.ninja が出来ない）ので、両方を ANSI（GetACP。コンソールの無い起こし方の子と同じ値）に固定し、終わったら戻す
+    Add-Type -Namespace NemBuild -Name Console -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint GetConsoleCP(); [DllImport("kernel32.dll")] public static extern bool SetConsoleCP(uint cp); [DllImport("kernel32.dll")] public static extern uint GetConsoleOutputCP(); [DllImport("kernel32.dll")] public static extern bool SetConsoleOutputCP(uint cp); [DllImport("kernel32.dll")] public static extern uint GetACP();'
+    $oldCp = @([NemBuild.Console]::GetConsoleCP(), [NemBuild.Console]::GetConsoleOutputCP())
+    $null = [NemBuild.Console]::SetConsoleCP([NemBuild.Console]::GetACP())
+    $null = [NemBuild.Console]::SetConsoleOutputCP([NemBuild.Console]::GetACP())
+    $configure = @("-S", $root, "-B", $BuildDir, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release")
     if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "build.ninja"))) {
-        & cmake -S $root -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release
+        & cmake @configure
         if ($LASTEXITCODE -ne 0) { exit 1 }
-        Set-Content -LiteralPath $stamp -Value $codePage -Encoding ascii
     }
+    if (-not (Test-NemDepsPrefix $BuildDir)) {
+        Write-Host "[next] msvc_deps_prefix does not match cl (code page differs): reconfiguring, rebuilding all"
+        $sdk = Select-String -LiteralPath (Join-Path $BuildDir "CMakeCache.txt") -Pattern '^NEM_WEBVIEW2_SDK:[^=]*=(.+)$' | Select-Object -First 1
+        if ($sdk -and (Test-Path -LiteralPath $sdk.Matches[0].Groups[1].Value)) { $configure += "-DNEM_WEBVIEW2_SDK=" + $sdk.Matches[0].Groups[1].Value }
+        # CMakeFiles（.obj もこの下）ごと消して、全部作り直す。cmake --fresh は残った build.ninja で失敗するので手で消す
+        foreach ($f in @("CMakeCache.txt", "build.ninja", "CMakeFiles", ".ninja_deps", ".ninja_log")) {
+            $path = Join-Path $BuildDir $f
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+        }
+        & cmake @configure
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        if (-not (Test-NemDepsPrefix $BuildDir)) { Write-Host "[next] FAIL: msvc_deps_prefix still does not match cl /showIncludes"; exit 1 }
+    }
+    Remove-NemObjectsWithoutDeps $BuildDir
     $extra = @()
     if ($Target) { $extra = @("--target", $Target) }
     & cmake --build $BuildDir --parallel $Jobs @extra
@@ -62,6 +102,10 @@ try {
     New-Item -ItemType Directory -Force -Path $modes | Out-Null
     Copy-Item -Path (Join-Path (Split-Path $root -Parent) "external\nem.mac\Resources\modes\*.js") -Destination $modes -Force
 } finally {
+    if ($oldCp -and $oldCp[1]) {
+        $null = [NemBuild.Console]::SetConsoleCP($oldCp[0])
+        $null = [NemBuild.Console]::SetConsoleOutputCP($oldCp[1])
+    }
     if ($self) { $self.PriorityClass = $oldPriority }
     Exit-NemLock $lock
 }

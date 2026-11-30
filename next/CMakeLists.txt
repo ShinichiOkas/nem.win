@@ -134,3 +134,18 @@ if(EXISTS "${NEM_ICON_SOURCE}")
 else()
   message(WARNING "nem.mac の AppIcon.png が無い（git submodule update --init）。アイコン無しで作る")
 endif()
+
+# ヘッダーの依存が取れない状態（configure と build でコンソールのコードページが違う）でコンパイルしない。cmake/check-deps-prefix.cmake
+if(CMAKE_GENERATOR MATCHES "Ninja")
+  add_custom_target(nem-deps-check
+    COMMAND ${CMAKE_COMMAND} "-DNEM_BUILD_DIR=${CMAKE_BINARY_DIR}" "-DNEM_CL=${CMAKE_CXX_COMPILER}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/check-deps-prefix.cmake"
+    VERBATIM)
+  get_property(nem_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+  foreach(nem_target IN LISTS nem_targets)
+    get_target_property(nem_type ${nem_target} TYPE)
+    if(NOT nem_type STREQUAL "UTILITY")
+      add_dependencies(${nem_target} nem-deps-check)
+    endif()
+  endforeach()
+endif()
