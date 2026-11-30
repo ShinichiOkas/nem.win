@@ -52,6 +52,6 @@
 | K-M-1 | 【役 H】M-x set-option の値の問いに今の値が初期入力で入り、打った字が後ろに足される（fill-column で 20 を打つと 7020）。mac の問いは `Set <名> to (<型>, now <今の値>): ` で入力は空 | next/src/features/customize/Customize.cpp set-option の collect・external/nem.mac/Sources/NemCore/Options.swift |
 | K-M-2 | 【役 H】旧版にあった M-x customize-external-tools（外部の道具の状態と失敗の表示。survival の H-S・H-D1〜D9）が無い（「定義されていません」） | 役 M の打鍵の確かめ（rewrite 9bfd6c9） |
 | K-OS-8 | 横に送っている長い行は、押した字へカーソルが移ると送り量が変わり、字がポインターの下から動く。そのため押してから引くと範囲が飛び、2 回押しの 2 打目が別の字になりうる（押した 1 回の位置は合う）。R02 の送り方（カーソルのある行だけ送る）との組み合わせ | next/src/shell/ShellRender.cpp hitTest・lineShift |
-| K-MCP-1 | 外の口・M-x ai のツールの説明文が mac と違うコマンドが 11 個（auto-fill-mode・describe-key・describe-key-briefly・describe-mode・get-option・list-options・mode-info・read-only-mode・save-options・set-option・where-is）。中核が登録簿の doc を上書きしている。引数の形は一致 | next/src/core/Keymap.cpp・Modes.cpp・Options.cpp |
+| K-MCP-1 | （解消・役 A）外の口・M-x ai のツールの説明文が mac と違うコマンドが 11 個（auto-fill-mode・describe-key・describe-key-briefly・describe-mode・get-option・list-options・mode-info・read-only-mode・save-options・set-option・where-is）。中核が登録簿の doc を上書きしている。引数の形は一致 | next/src/core/Keymap.cpp・Modes.cpp・Options.cpp |
 | K-MCP-2 | sleep-for の本体（キー・M-x・JS・call-command）は中核のスレッドで待つ。タイマーは回るが、待つ間は画面を描き直さず打鍵も処理しない。外の口と M-x ai は止めずに待つ | next/src/features/remote/RemoteCommands.cpp |
 | K-MCP-3 | NEM_SOCKET に名前付きパイプ（\\.\pipe\…）を与える形は未対応（口は AF_UNIX だけ・remote-mcp.md §6） | next/src/features/remote/RemoteServer.cpp |

@@ -152,6 +152,7 @@ void enforceRegistryDeclarations(Editor& ed) {
   for (const Value& e : commands->list) {
     Command* c = ed.commands().findMutable(str(e, L"name"));
     if (!c) continue;
+    c->doc = str(e, L"doc", c->doc);  // 外の口と AI のツールの説明は仕様の文（K-MCP-1）
     c->returnType = str(e, L"returnType", L"null");
     c->remote = str(e, L"remote", L"write");
     c->recordable = flag(e, L"recordable");
