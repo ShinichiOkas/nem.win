@@ -82,6 +82,8 @@ add_library(NemCore STATIC
   src/NemCore/MinibufferCompletion.cpp
   # ミニバッファの本体（専用のバッファと窓。concepts.md §9.1）
   src/NemCore/Minibuffer.cpp
+  # マウスの操作が中核でする事（nem.mac FrameView.swift の mouseDown・scrollWheel）
+  src/NemCore/MouseInput.cpp
 )
 target_include_directories(NemCore PUBLIC src)
 # FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName、Persist の ACL（SDDL の変換）
@@ -146,6 +148,8 @@ add_executable(nem WIN32
   src/NemWin/main.cpp
   src/NemWin/Renderer.cpp
   src/NemWin/ViewModel.cpp
+  # マウスのメッセージ（ホイール・クリック）を中核の操作にする
+  src/NemWin/Mouse.cpp
   src/NemWin/Theme.cpp
   src/NemWin/Tsf.cpp
   src/NemWin/Clipboard.cpp
@@ -229,6 +233,8 @@ add_executable(nem-selftest
   src/nem-selftest/MinibufferTests.cpp
   # 窓の閉じるボタンと終了の確かめ（Editor::requestCloseFrame）
   src/nem-selftest/CloseTests.cpp
+  # マウス（点 → 窓・位置の計算と、中核の操作。実際のマウスは動かさない）
+  src/nem-selftest/MouseTests.cpp
   # 対話の引数収集と履歴（全コマンドの洗い出し・nem.mac の interactive との突き合わせ・M-p の履歴。役E）
   src/nem-selftest/InteractiveTests.cpp
   src/nem-mcp/McpBridge.cpp

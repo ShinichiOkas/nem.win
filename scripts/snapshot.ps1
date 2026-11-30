@@ -11,6 +11,9 @@
 #     'minimize'（主窓を最小化する）・'state'（主窓が最小化されているかを出す）
 #     'queryendsession'・'queryendsession:logoff'・'queryendsession:closeapp'（WM_QUERYENDSESSION を送り、返り値と OS に登録した理由を出す）
 #     'endsession:cancel'・'endsession:end'（WM_ENDSESSION）。どれも nem の窓へのメッセージだけで、実際のシャットダウンは起こさない
+#     'click:桁,行'・'rclick:桁,行'（左・右ボタンの押下と解放）・'wheel:桁,行,delta'（delta は 1 目盛り 120。正は奥へ＝上へ）。
+#     桁は格子の左端からの小数（'click:3.2,0' は 3 桁目の字の左寄り）、行は画面の行（0 始まり。下の 1 行はミニバッファ）。
+#     利用者のマウスは動かさない（実入力は注入せず、nem の窓へメッセージを送る）
 #   実入力（SendKeys・keybd_event）は前面の別の窓へ漏れるので使わない。PostMessage で nem の窓へだけ送り、
 #   修飾キーは入力状態を nem のスレッドにつないで SetKeyboardState で立てる。
 #   -NoWait は修飾の無いキーと text: に使う（nem が読むのが後になると、修飾キーの入力状態はもう戻している）。
@@ -64,6 +67,9 @@ Add-Type -Namespace NemSnap -Name Native -MemberDefinition @"
 [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string className, string title);
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+[DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);
+[DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+public struct POINT { public int X, Y; }
 [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool ShutdownBlockReasonQuery(IntPtr hWnd, System.Text.StringBuilder buffer, ref uint length);
 public struct RECT { public int Left, Top, Right, Bottom; }
 public struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam; public IntPtr lParam; public uint time; public int x; public int y; }
@@ -111,6 +117,43 @@ function Get-BlockReason {
     $length = [uint32]512
     if ([NemSnap.Native]::ShutdownBlockReasonQuery($script:hwnd, $buffer, [ref]$length)) { return $buffer.ToString() }
     return "(none; error $([System.Runtime.InteropServices.Marshal]::GetLastWin32Error()))"
+}
+
+# 格子の位置（桁は小数・行は整数）をクライアント座標の画素にする。1 マスの大きさは nem に尋ねる（"nem.cell"）
+function Get-CellPoint([double]$column, [int]$row) {
+    $packed = Send-Message ([NemSnap.Native]::RegisterWindowMessageW("nem.cell")) 0 0
+    if ($packed -eq 0) { throw "nem did not answer nem.cell (older nem.exe?)" }
+    $cellWidth = ($packed -shr 32) / 1000.0
+    $cellHeight = ($packed -band 0xFFFFFFFFL) / 1000.0
+    return @([int][Math]::Floor($column * $cellWidth), [int][Math]::Floor(($row + 0.5) * $cellHeight))
+}
+
+function Join-Point([int]$x, [int]$y) { return [long]((([long]$y -band 0xFFFF) -shl 16) -bor ([long]$x -band 0xFFFF)) }
+
+# マウスの要素。扱ったら $true
+function Invoke-MouseToken([string]$token) {
+    if ($token -notmatch '^(click|rclick|wheel):(.+)$') { return $false }
+    $kind = $Matches[1]
+    $parts = $Matches[2] -split ','
+    $client = Get-CellPoint ([double]::Parse($parts[0], [System.Globalization.CultureInfo]::InvariantCulture)) ([int]$parts[1])
+    if ($kind -eq 'wheel') {
+        # WM_MOUSEWHEEL の座標は画面のもの。nem と同じ画素（モニターごとの DPI）で変える
+        $previous = [NemSnap.Native]::SetThreadDpiAwarenessContext([IntPtr](-4))
+        $point = New-Object NemSnap.Native+POINT
+        $point.X = $client[0]; $point.Y = $client[1]
+        [NemSnap.Native]::ClientToScreen($script:hwnd, [ref]$point) | Out-Null
+        [NemSnap.Native]::SetThreadDpiAwarenessContext($previous) | Out-Null
+        $wParam = [long]([int]$parts[2]) -shl 16
+        [NemSnap.Native]::PostMessage($script:hwnd, [uint32]0x20A, [IntPtr]$wParam, [IntPtr](Join-Point $point.X $point.Y)) | Out-Null
+    } else {
+        $down, $up, $held = if ($kind -eq 'click') { 0x201, 0x202, 1 } else { 0x204, 0x205, 2 }
+        $lParam = [IntPtr](Join-Point $client[0] $client[1])
+        [NemSnap.Native]::PostMessage($script:hwnd, [uint32]$down, [IntPtr]$held, $lParam) | Out-Null
+        [NemSnap.Native]::PostMessage($script:hwnd, [uint32]$up, [IntPtr]::Zero, $lParam) | Out-Null
+    }
+    Wait-Processed
+    Start-Sleep -Milliseconds 200   # 描き直し（次の要素は描いた画面を指す）
+    return $true
 }
 
 # 窓の操作の要素。扱ったら $true
@@ -269,6 +312,7 @@ try {
         foreach ($item in $Keys) {
             if ($p.HasExited) { Write-Host "[snapshot] nem はここで終了している。残りの要素は送らない: $item"; break }
             if (Invoke-WindowToken $item) { continue }
+            if (Invoke-MouseToken $item) { continue }
             if ($item.StartsWith('text:')) { Send-Text $item.Substring(5); continue }
             if ($item.StartsWith('sleep:')) { Start-Sleep -Milliseconds ([int]$item.Substring(6)); continue }
             foreach ($tok in ($item -split ' ' | Where-Object { $_ })) {

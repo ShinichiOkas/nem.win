@@ -1,6 +1,8 @@
 // NemWin: 中核の窓 → 描画の形の変換の実装。ViewModel.h を参照。
 #include "NemWin/ViewModel.h"
 
+#include "NemCore/Editor.h"
+
 #include <algorithm>
 
 namespace nem::win {
@@ -74,7 +76,7 @@ MinibufferLine fitMinibuffer(const std::wstring& prompt, const std::wstring& inp
     }
     const int wanted = std::max(cursorCells, Grid::textWidth(after)); // カーソルから後ろに見せたい桁
     const std::wstring all = prompt + input + note;
-    const MinibufferLine whole{all.substr(0, prefixWithin(all, columns)), prompt.size() + c};
+    const MinibufferLine whole{all.substr(0, prefixWithin(all, columns)), prompt.size() + c, prompt.size(), 0};
     if (Grid::textWidth(prompt + before) + wanted <= columns) return whole;
 
     const bool keepPrompt = Grid::textWidth(prompt) <= columns / 2;
@@ -93,7 +95,109 @@ MinibufferLine fitMinibuffer(const std::wstring& prompt, const std::wstring& inp
     out.cursor = shown.size();
     const std::wstring full = shown + after;
     out.text = full.substr(0, std::max(prefixWithin(full, columns), std::min(out.cursor, full.size())));
+    // 見えている入力の始まり: 問いを残したときは "$" の後ろ。問いごと送ったときは、残った問いの分だけ後ろ。
+    const size_t promptShown = keepPrompt || cut >= prompt.size() ? 0 : prompt.size() - cut;
+    out.inputStart = head.size() + 1 + promptShown;
+    out.inputSkipped = keepPrompt ? cut : (cut > prompt.size() ? cut - prompt.size() : 0);
     return out;
+}
+
+MinibufferLine coreMinibufferLine(const nem::Editor& editor, const std::wstring& composition, int columns) {
+    const nem::MinibufferRead& read = *editor.minibufferState();
+    const bool inMinibuffer = editor.minibufferSelected();
+    // 打っている所（カーソルと、後ろに一時的に出す注記）が見えるように横へ送る。
+    //   C-x o で他の窓に居る間も 1 行は出したままで、カーソルはそちらの窓に出る。
+    const nem::Buffer& input = editor.minibufferBuffer();
+    const long long point = inMinibuffer ? input.point() : editor.minibufferWindow().point();
+    return fitMinibuffer(read.prompt, minibufferDisplay(input.text(), read.secret), input.utf16Offset(point), read.note,
+                         inMinibuffer ? composition : std::wstring(), columns);
+}
+
+PointerHit hitFrame(const LayoutNode& root, const GridSize& grid, double cellWidth, double cellHeight, int x, int y) {
+    PointerHit hit;
+    if (x < 0 || y < 0 || cellWidth <= 0 || cellHeight <= 0) return hit;
+    const double column = x / cellWidth;
+    const int row = static_cast<int>(y / cellHeight);
+    if (row >= grid.rows - 1) {
+        hit.area = PointerHit::Area::Minibuffer;
+        hit.column = column;
+        return hit;
+    }
+    for (const WindowRect& r : layoutWindows(root, grid.cols, grid.rows - 1)) {
+        if (r.windowIndex < 0 || row < r.row || row >= r.row + r.rows) continue;
+        const bool rightmost = r.col + r.cols >= grid.cols;
+        if (column < r.col || (!rightmost && column >= r.col + r.cols)) continue;
+        const int inside = row - r.row;
+        hit.area = inside < r.rows - 1 ? PointerHit::Area::Text : PointerHit::Area::Modeline;
+        hit.windowIndex = r.windowIndex;
+        hit.windowColumns = r.cols;
+        hit.row = std::max(0, std::min(inside, r.rows - 2));
+        hit.column = column - r.col;
+        return hit;
+    }
+    return hit;
+}
+
+long long positionAtCell(const nem::Window& window, int windowColumns, int row, double column, bool cellGrid, int tabWidth) {
+    const nem::Buffer& b = window.buffer();
+    const long long line = std::max<long long>(1, std::min(b.lineCount(), window.startLine() + std::max(0, row)));
+    const long long start = b.lineStartOfLine(line);
+    const long long end = b.lineEnd(start);
+    const size_t start16 = b.utf16Offset(start);
+    const std::wstring_view text = std::wstring_view(b.text()).substr(start16, b.utf16Offset(end) - start16);
+    // 描画と同じ: ポイントのある行だけ左へ送ってある
+    int scrolled = 0;
+    if (b.lineOf(window.point()) == line)
+        scrolled = lineScrollColumns(Grid::columnOf(text, b.utf16Offset(window.point()) - start16, tabWidth), windowColumns);
+    const double target = std::max(0.0, column) + scrolled;
+    const int tab = tabWidth > 0 ? tabWidth : 8;
+    int left = 0;
+    size_t from = 0;
+    for (long long g = start; g < end; ++g) {
+        const size_t to = b.utf16Offset(g + 1) - start16;
+        const std::wstring_view piece = text.substr(from, to - from);
+        from = to;
+        // 書記素ごとの幅の和は Grid::textWidth（行の頭から）と同じ。TAB だけは行の中の桁で幅が決まる
+        const int right = left + (piece == L"\t" ? tab - (left % tab) : Grid::textWidth(piece, tabWidth));
+        if (target < right) return cellGrid || target < (left + right) / 2.0 ? g : g + 1;
+        left = right;
+    }
+    return end;
+}
+
+size_t minibufferInputOffsetAt(const MinibufferLine& line, double column, size_t inputLength) {
+    const std::wstring& s = line.text;
+    size_t at = s.size();
+    int left = 0;
+    for (size_t i = 0; i < s.size();) {
+        const size_t begin = i;
+        const char32_t cp = takeCodePoint(s, i);
+        const int width = Grid::cellsAt(s, i, cp);
+        // 結合文字・異体字選択子は直前の字と同じ塊
+        while (i < s.size()) {
+            size_t next = i;
+            if (Grid::charWidth(takeCodePoint(s, next)) != 0) break;
+            i = next;
+        }
+        if (column < left + width) {
+            at = column < left + width / 2.0 ? begin : i;
+            break;
+        }
+        left += width;
+    }
+    if (at < line.inputStart) return std::min(line.inputSkipped, inputLength);
+    return std::min(inputLength, line.inputSkipped + (at - line.inputStart));
+}
+
+long long WheelAccumulator::add(int delta, unsigned linesPerNotch, long long pageLines) {
+    if (linesPerNotch == 0) return 0;
+    const double perNotch = linesPerNotch == 0xFFFFFFFFu ? static_cast<double>(std::max<long long>(1, pageLines))
+                                                         : static_cast<double>(linesPerNotch);
+    constexpr double kNotch = 120.0; // WHEEL_DELTA
+    remainder -= delta / kNotch * perNotch; // 奥へ回す（正）は上へ（行が負）
+    const long long lines = static_cast<long long>(remainder); // 0 の向きへ切り捨て
+    remainder -= static_cast<double>(lines);
+    return lines;
 }
 
 LayoutNode toLayoutNode(const nem::Layout& layout, const std::vector<nem::Window*>& order) {

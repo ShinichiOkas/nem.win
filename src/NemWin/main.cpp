@@ -23,6 +23,7 @@
 #include "NemWin/JumpList.h"
 #include "NemWin/KeyTranslate.h"
 #include "NemWin/Launch.h"
+#include "NemWin/Mouse.h"
 #include "NemWin/Renderer.h"
 #include "NemWin/Theme.h"
 #include "NemWin/Tsf.h"
@@ -119,6 +120,9 @@ struct App {
     // 統合点 9: エクスプローラーからの D&D（RegisterDragDrop）。attach の戻り。WM_DESTROY で detach。
     nem::drop::DropTarget* dropTarget = nullptr;
 
+    // マウス（ホイール・クリック）。メッセージの座標を指している窓・位置にして中核の操作を呼ぶ。
+    nem::win::MouseInput mouse;
+
     // 統合点 2: IME（TSF だけ。IMM32 は使わない）。確定文字は insertText、未確定文字列は FrameModel::composition へ。
     nem::win::TsfInput tsf;
     std::wstring composition;        // 未確定文字列（描画に写す）
@@ -136,6 +140,7 @@ struct App {
     // 撮影（scripts/snapshot.ps1）: 環境変数 NEM_SNAPSHOT_PNG があるときだけ、メッセージ "nem.snapshot" でいまのコマをそのファイルに描く。
     std::wstring snapshotPng;
     UINT snapshotMessage = 0;
+    UINT snapshotCellMessage = 0; // "nem.cell"（格子の大きさ。同じく撮影のときだけ）
 };
 
 App* g_app = nullptr;
@@ -323,13 +328,7 @@ nem::win::FrameModel BuildFrameModel(App& app, int columns) {
         m.minibufferActive = true;
         m.minibufferCursor = line.cursor;
     } else if (read) {
-        // 打っている所（カーソルと、後ろに一時的に出す注記）が見えるように横へ送る。
-        //   C-x o で他の窓に居る間も 1 行は出したままで、カーソルはそちらの窓に出る。
-        const nem::Buffer& input = app.editor.minibufferBuffer();
-        const long long point = inMinibuffer ? input.point() : app.editor.minibufferWindow().point();
-        const nem::win::MinibufferLine line = nem::win::fitMinibuffer(
-            read->prompt, nem::win::minibufferDisplay(input.text(), read->secret), input.utf16Offset(point),
-            read->note, inMinibuffer ? app.composition : std::wstring(), columns);
+        const nem::win::MinibufferLine line = nem::win::coreMinibufferLine(app.editor, app.composition, columns);
         m.minibuffer = line.text;
         m.minibufferActive = inMinibuffer;
         m.minibufferCursor = line.cursor; // 注記の前にカーソル
@@ -815,6 +814,11 @@ void OnPreviewTimer(App& app) {
 
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     App* app = g_app;
+    // 撮影の道具がマウスのメッセージを送るための格子の大きさ（1 桁の幅・1 行の高さの物理画素の 1000 倍を上下に詰める）
+    if (app && app->snapshotCellMessage != 0 && msg == app->snapshotCellMessage) {
+        const auto [cellWidth, cellHeight] = app->renderer.cellPixels();
+        return (static_cast<LRESULT>(cellWidth * 1000.0) << 32) | static_cast<LRESULT>(cellHeight * 1000.0);
+    }
     if (app && app->snapshotMessage != 0 && msg == app->snapshotMessage) {
         SyncWindowGeometry(*app, hwnd);
         const nem::win::FrameModel model = BuildFrameModel(*app, app->renderer.gridSize(hwnd).cols);
@@ -920,6 +924,15 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_CHAR:
         if (app) { OnChar(*app, hwnd, wParam, lParam); SyncMinibufferIme(*app); }
         return 0;
+    case WM_MOUSEWHEEL:
+    case WM_LBUTTONDOWN: case WM_MBUTTONDOWN: case WM_RBUTTONDOWN:
+    case WM_LBUTTONUP: case WM_MBUTTONUP: case WM_RBUTTONUP:
+        if (app && app->mouse.handle(app->editor, app->renderer, hwnd, msg, wParam, lParam, app->composition)) {
+            SyncMinibufferIme(*app); // クリックでミニバッファを出入りする
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
+        return DefWindowProc(hwnd, msg, wParam, lParam);
     case WM_COPYDATA:
         // 統合点 1: 2 つ目の nem（Launch::sendToRunningInstance）からの find-file。要求が空なら前に出すだけ。
         if (!app) return 0;
@@ -1072,6 +1085,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         if (n > 0 && n < std::size(buf)) {
             app.snapshotPng.assign(buf, n);
             app.snapshotMessage = RegisterWindowMessageW(L"nem.snapshot");
+            app.snapshotCellMessage = RegisterWindowMessageW(L"nem.cell");
         }
     }
     // 統合点 3・9: 窓の DPI を Renderer に伝え、タイトルバーを明暗に合わせ、テーマの変化（WM_NEM_THEME_CHANGED）を見る。

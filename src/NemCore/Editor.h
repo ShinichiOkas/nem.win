@@ -47,6 +47,18 @@ struct MinibufferRead {
     unsigned long long session = 0;   // 読み込みの通し番号
 };
 
+// マウスが指す、窓の本文の点（窓の側が描画と同じ格子で求める）。
+struct MousePoint {
+    long long position = 0; // 指している位置（書記素）
+    long long row = 0;      // 窓の本文の中の画面の行（0 始まり）
+    long long column = 0;   // 窓の左端からの桁（0 始まり。端末へ送る桁）
+};
+struct MouseModifiers {
+    bool shift = false;
+    bool meta = false;
+    bool control = false;
+};
+
 class SearchMacroExtras; // SearchMacroCommands.h（Editor.h を含むので前方宣言。Editor.cpp で束ねる）
 class TerminalHost;      // TerminalSession.h（同じく前方宣言。端末のバッファの集合。Editor.cpp で束ねる）
 
@@ -154,6 +166,8 @@ public:
     void syncPointFromWindow();
     // 窓を選ぶ（ポイントの同期つき）。
     void selectWindow(Window& w);
+    // マウスで窓を選ぶ: 替わるなら先に検索・置換の対話と前置きを終える。
+    void selectWindowByMouse(Window& w);
     // b を「他の窓」に出す（窓が 1 つなら上下に分けてから。選んでいる窓は変えない）。features.md §20・nem.mac の showInOtherWindow。
     void showInOtherWindow(Buffer& b);
     // *Buffer List* の「行番号（1 始まり）→ バッファ名」（list-buffers が書き、buffer-menu-this-window が引く）。
@@ -317,6 +331,16 @@ public:
     // Windows のシャットダウン・サインアウト（W-29）を止める理由の文。未保存のファイルが無ければ空（止めない）。
     //   あれば OS の「このアプリが終了を妨げています」の画面に出す 1 つの文（OS の上限の 255 字以内）。
     std::wstring sessionEndBlockReason();
+    // ---- マウス（MouseInput.cpp。nem.mac の FrameView.swift の mouseDown・mouseUp・scrollWheel） ----
+    // 本文の上の押下（button: 0 左・1 中・2 右）。押した窓を選び、左ボタンならポイントを置いて領域をやめる。at が無ければ
+    //   モードライン（選ぶだけ）。端末の char モードはポイントを動かさず、アプリがマウスを求めていれば送って true
+    //   （呼ぶ側は離したときに mouseRelease を呼ぶ）。
+    bool mousePress(Window& w, const std::optional<MousePoint>& at, int button, const MouseModifiers& mods);
+    void mouseRelease(Window& w, const MousePoint& at, int button, const MouseModifiers& mods);
+    // 開いているミニバッファの入力の上の左ボタン（inputOffset は入力の UTF-16 の位置）。ミニバッファを選んでポイントを置く。
+    void mouseClickMinibuffer(size_t inputOffset);
+    // ホイール（lines は下へが正）。指している窓を送る。選ぶ窓は替えない。端末の char モードはアプリへの事象か矢印。
+    void mouseWheel(Window& w, const MousePoint& at, long long lines, const MouseModifiers& mods);
     // プレビューの窓（features.md §18）。NemWin（WebView2）が差し込む。無ければ preview-buffer は「未実装: preview-buffer（表示側が無い）」。
     //   html はモードの preview が返した完全な HTML 文書。基準の場所（baseURL）はバッファのディレクトリ。
     std::function<void(Buffer& buffer, const std::wstring& html)> showPreview;

@@ -56,6 +56,8 @@ namespace nemtest { void runExternalToolsTests(void (*check)(bool, const wchar_t
 namespace nemtest { void runMinibufferTests(void (*check)(bool, const wchar_t*)); }
 // CloseTests.cpp（窓の閉じるボタン: 未保存の確かめ・複数のフレーム・別の問いの最中・検索の最中）
 namespace nemtest { void runCloseTests(void (*check)(bool, const wchar_t*)); }
+// MouseTests.cpp（マウス: 点 → 窓・位置、クリックとホイールの中核の操作、端末）
+namespace nemtest { void runMouseTests(void (*check)(bool, const wchar_t*)); }
 
 namespace {
 
@@ -224,6 +226,7 @@ int wmain() {
     nemtest::runExternalToolsTests(check);
     nemtest::runMinibufferTests(check);
     nemtest::runCloseTests(check);
+    nemtest::runMouseTests(check);
 
     // 21. nem.*（JsApiTests.cpp）: Bindings・Bootstrap.js.h・Loader。WebView2 ランタイムが無ければ失敗（skip にしない・W-2）
 #ifdef NEM_HAVE_WEBVIEW2

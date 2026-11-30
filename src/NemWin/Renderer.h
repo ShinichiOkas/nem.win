@@ -26,6 +26,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace nem { class Buffer; }
@@ -186,6 +187,10 @@ public:
     const Grid& grid() const { return grid_; }
     // クライアント領域に入る格子の大きさ（paint と、描画の前に各窓の行数・桁数を決める側が同じ式を使う）。
     GridSize gridSize(HWND hwnd) const;
+    // 1 桁の幅と 1 行の高さ（物理画素。描画は DIP なので DPI を掛ける）。マウスの座標を格子に戻すのに使う。
+    std::pair<double, double> cellPixels() const {
+        return { grid_.cellW * dpi_ / 96.0, grid_.cellH * dpi_ / 96.0 };
+    }
     float fontSize() const { return fontSize_; }
 
     // カーソル（選んでいる窓のポイント）の画素の矩形。TSF の GetTextExt・候補窓の位置に使う。paint の後に有効。
