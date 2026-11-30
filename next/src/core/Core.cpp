@@ -7,6 +7,7 @@
 
 #include "NemApi.h"
 #include "nem/core/Persist.h"
+#include "nem/StartupTrace.h"
 
 namespace nem::core {
 
@@ -24,6 +25,7 @@ struct Core::Impl {
   std::thread thread;
   bool quit = false;
   bool built = false;
+  std::optional<Status> hostStarted;  // 先に始めた立ち上げ（prestartJs）の結果
 
   Impl(view::SnapshotSink& s, js::JsHost& h, const js::Clock& c) : sink(s), host(h), clock(c) {}
 
@@ -133,9 +135,13 @@ struct Core::Impl {
   }
 
   // JS の場（WebView2 の worker）を立ち上げる。立ち上がらなくても中核は動く。
-  void startJs() {
+  Status startHost() {
     js::JsHostConfig c;  // ユーザーデータは既定（%LOCALAPPDATA%\nem-next\WebView2。~/.nem ではない）
-    const Status s = host.start(c, inbox);
+    return host.start(c, inbox);
+  }
+
+  void startJs() {
+    const Status s = hostStarted ? *hostStarted : startHost();
     if (!s.isOk()) {
       editor.message(s.message);
       return;
@@ -147,8 +153,10 @@ struct Core::Impl {
   void run() {
     SetThreadDescription(GetCurrentThread(), L"nem-core");
     publish();
+    startupTrace("core.run");
     if (editor.config.loadStartup) guard([&] { startJs(); });
     guard([&] { editor.startup(); });
+    startupTrace("core.ready");
     editor.dirty = true;
     publish();
     while (!quit && !editor.exitRequested()) {
@@ -183,6 +191,10 @@ Core::~Core() = default;
 input::Inbox& Core::inbox() { return impl_->inbox; }
 Editor& Core::editor() { return impl_->editor; }
 void Core::configure(const EditorConfig& config) { impl_->build(config); }
+
+void Core::prestartJs() {
+  if (!impl_->hostStarted) impl_->hostStarted = impl_->startHost();
+}
 
 Status Core::start() {
   impl_->build(impl_->editor.config);

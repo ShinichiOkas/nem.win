@@ -20,6 +20,7 @@
 #include "Drive.h"
 #include "nem/core/FileIO.h"
 #include "nem/core/RegistryDump.h"
+#include "nem/StartupTrace.h"
 
 namespace {
 
@@ -90,6 +91,7 @@ int dumpRegistry(const std::wstring& path) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+  nem::startupTrace("main");
   int argc = 0;
   LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
   std::vector<std::wstring> args(argv + 1, argv + argc);
@@ -137,12 +139,19 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   // エクスプローラー・タスクバーの連携（選んだ時だけ。窓を作る前に呼ぶ）
   nem::os::startShellIntegration(exeDirectory(), exePath(), testShape);
 
+  nem::startupTrace("shellintegration");
+  // WebView2 の準備は起動の中で一番長いので、窓を作るのと並べて先に始める（打鍵は列に残り、同梱の JS と init.js の後に順に処理する）。
+  // 拡大率の扱いは、どの窓よりも先に決める（Shell::start の同じ呼び出しより前に JsHost のスレッドが窓を作るので）
+  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+  core.prestartJs();
   nem::shell::Shell shell(core.inbox());
   if (handoff) shell.setLaunchName(launchName);
   if (const nem::Status s = shell.start(); !s.isOk()) {
+    host->stop();  // 先に始めた JsHost は Core の inbox へ積むので、Core より先に止める
     if (!testRun) MessageBoxW(nullptr, s.message.c_str(), L"nem-next", MB_OK | MB_ICONERROR);
     return 1;
   }
+  nem::startupTrace("window");
   relay.target = &shell;
   nem::preview::PreviewOptions previewOptions;
   previewOptions.testMode = shell.testMode();
@@ -164,6 +173,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   platform.dragText = [&shell](nem::FrameId f, const std::wstring& text) { shell.dragText(f, text); };
   platform.webView2Version = nem::js::webView2RuntimeVersion;  // 状態の画面（役 N）
 
+  nem::startupTrace("configured");
   core.start();
   // 引数のファイルは起動の最後（JS の読み込みの後）に開く。中核の列は起動の後に順に処理される。
   auto open = [&core](std::vector<nem::os::OpenRequest> list) {

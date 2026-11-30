@@ -4,6 +4,7 @@
 // 起動に失敗したら "F<理由>" の JsInbound を積む（中核が待ち続けないように）。
 #include "nem/Input.h"
 #include "nem/JsPort.h"
+#include "nem/StartupTrace.h"
 
 #if defined(NEM_HAVE_WEBVIEW2)
 
@@ -126,6 +127,7 @@ class WebView2Host final : public JsHost {
     threadId_ = GetCurrentThreadId();
     HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(hr)) { failHr(L"CoInitializeEx", hr); return; }
+    startupTrace("host.thread");
     HINSTANCE inst = GetModuleHandleW(nullptr);
     WNDCLASSW wc{};
     wc.lpfnWndProc = WndProc;
@@ -171,6 +173,7 @@ class WebView2Host final : public JsHost {
             [this, h](HRESULT r, ICoreWebView2Environment* env) -> HRESULT {
               if (FAILED(r) || !env) { failHr(L"WebView2 の環境を作れません", r); return S_OK; }
               env_ = env;
+              startupTrace("host.environment");
               HRESULT r2 = env->CreateCoreWebView2Controller(
                   h, Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
                          [this](HRESULT r3, ICoreWebView2Controller* c) -> HRESULT {
@@ -194,6 +197,7 @@ class WebView2Host final : public JsHost {
   }
 
   void onController(ICoreWebView2Controller* c) {
+    startupTrace("host.controller");
     controller_ = c;
     controller_->get_CoreWebView2(&wv_);
     ComPtr<ICoreWebView2Settings> settings;
@@ -214,6 +218,7 @@ class WebView2Host final : public JsHost {
               size_t sep = s.find(L'\x1f');
               if (sep == std::wstring::npos) return S_OK;
               std::uint64_t realm = _wcstoui64(s.c_str(), nullptr, 10);
+              if (!heard_) { heard_ = true; startupTrace("host.firstmessage"); }
               inbox_->push(input::JsInbound{realm, s.substr(sep + 1)});
               return S_OK;
             }).Get(),
@@ -234,6 +239,7 @@ class WebView2Host final : public JsHost {
         Callback<ICoreWebView2NavigationStartingEventHandler>(
             [this](ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* a) -> HRESULT {
               if (++navigations_ > 1) a->put_Cancel(TRUE);
+              else startupTrace("page.starting");
               return S_OK;
             }).Get(),
         nullptr);
@@ -259,6 +265,9 @@ class WebView2Host final : public JsHost {
               static const wchar_t kJsHeaders[] =
                   L"Content-Type: text/javascript; charset=utf-8\r\nCross-Origin-Embedder-Policy: require-corp\r\n"
                   L"Cross-Origin-Resource-Policy: same-origin";
+              if (u == L"https://nem.invalid/") startupTrace("page.request.html");
+              else if (u == L"https://nem.invalid/relay.js") startupTrace("page.request.relay");
+              else startupTrace("page.request.other");
               if (u == L"https://nem.invalid/") {
                 static const char html[] = "<!doctype html><meta charset=utf-8><title>nem</title><script src=\"/relay.js\"></script>";
                 respond(a, html, sizeof(html) - 1, 200, L"OK",
@@ -283,6 +292,7 @@ class WebView2Host final : public JsHost {
               if (!pageReady_) {
                 if (!ok) { fail(L"JS の頁を開けません"); return S_OK; }
                 pageReady_ = true;
+                startupTrace("host.page");
                 flush();
               }
               return S_OK;
@@ -302,6 +312,7 @@ class WebView2Host final : public JsHost {
   HWND hwnd_ = nullptr;
   // 以下は JsHost のスレッドだけが触る
   bool pageReady_ = false;
+  bool heard_ = false;
   int navigations_ = 0;
   ComPtr<ICoreWebView2Environment> env_;
   ComPtr<ICoreWebView2Controller> controller_;

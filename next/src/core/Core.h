@@ -16,6 +16,9 @@ class Core {
   Editor& editor();
   // 登録簿と最初のフレームを作る（start の前・呼び手のスレッドで）。
   void configure(const EditorConfig& config);
+  // JS の場（WebView2）の立ち上げを先に始める（窓を作るのと並べる）。呼ばなければ中核のスレッドが起こす。
+  // 呼んだ後に start せずに終わる時は、呼び手が Core より先に JsHost::stop を呼ぶ（JsHost は inbox へ積む）。
+  void prestartJs();
   // 中核のスレッドを起こして輪を回す（Quit か終了のコマンドで終わる）。
   Status start();
   void join();

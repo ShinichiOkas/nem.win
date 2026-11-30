@@ -10,7 +10,11 @@ param(
     [string]$Label = "run",
     [string]$OutDir = "",
     [string[]]$BigCases = @(),     # big の場面を絞る（例 js.100000,c.100000）
-    [switch]$OpenOnly            # big は開くところまで
+    [switch]$OpenOnly,           # big は開くところまで
+    [ValidateSet("close", "kill")][string]$StopMode = "close",   # 前の nem-next の終わらせ方。close は WM_CLOSE（利用者の普通の終了）、kill は落ちた時
+    [int]$GapMs = 700,           # 起動の場面で、前の nem-next が終わってから次を起こすまで
+    [int]$AgainCount = 7,        # 起動の場面の「2 回目以降」の回数
+    [switch]$AgainOnly           # 起動の場面は空の起動の「2 回目以降」だけ（引数の違いを比べる用）
 )
 $ErrorActionPreference = "Stop"
 $Select = @($Select | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
@@ -217,6 +221,8 @@ function Start-Nem([string[]]$files = @(), [string]$profile = "shared") {
     $e["NEM_NO_ACTIVATE"] = "1"
     $e["NEM_SHELL_OFFSCREEN"] = "1"
     $e["NEM_PERF_LOG"] = $logPath
+    $stagePath = Join-Path $tmp ("stage-{0}.log" -f $script:runNo)
+    $e["NEM_STARTUP_LOG"] = $stagePath
     foreach ($k in "NEM_SOCKET", "NEM_SELFTEST_LIVE_LLM", "NEM_SNAPSHOT", "NEM_SHELL_LOG", "NEM_SHELL_REGISTER", "NEM_TEST_HANDOFF") { [void]$e.Remove($k) }
     $p = [System.Diagnostics.Process]::Start($psi)
     $script:launched.Add($p)
@@ -229,7 +235,7 @@ function Start-Nem([string[]]$files = @(), [string]$profile = "shared") {
         if ($h -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 2 }
     }
     if ($h -eq [IntPtr]::Zero) { throw "窓が出ない" }
-    return [pscustomobject]@{ P = $p; H = $h; Log = (New-Object NemPerf+Log($logPath)); Created = $created }
+    return [pscustomobject]@{ P = $p; H = $h; Log = (New-Object NemPerf+Log($logPath)); Created = $created; Stages = $stagePath }
 }
 function Get-Tree([int]$rootPid) {
     $all = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name)
@@ -243,8 +249,13 @@ function Get-Tree([int]$rootPid) {
 function Stop-Nem($n) {
     if (-not $n) { return }
     $n.Log.Close()
+    if (-not $n.P.HasExited -and $StopMode -eq "close") {
+        # 利用者の普通の終了（× と同じ WM_CLOSE）。保存していないバッファがあると終了の確かめが出るので、待っても終わらなければ下で終了する
+        [void][NemPerf]::PostMessage($n.H, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+        [void]$n.P.WaitForExit(3000)
+    }
     if (-not $n.P.HasExited) {
-        # 保存していないバッファがあると終了の確かめが出るので、自分が起こしたプロセスを終了する（WebView2 の子は親が消えると終わる）
+        if ($StopMode -eq "close") { Write-Host "[perf] WM_CLOSE で終わらないので終了させる（pid $($n.P.Id)）" }
         $n.P.Kill()
         [void]$n.P.WaitForExit(5000)
     }
@@ -298,10 +309,13 @@ function Invoke-Startup {
     foreach ($case in @(@{ id = "startup.empty"; file = $null }, @{ id = "startup.file"; file = "start.js" })) {
         $files = @()
         if ($case.file) { $files = @(New-PerfFile "start.js" "js" 200) }
-        foreach ($phase in "first", "again") {
-            $count = 7; if ($phase -eq "first") { $count = 3 }
+        if ($AgainOnly -and $case.file) { continue }
+        $phases = @("first", "again"); if ($AgainOnly) { $phases = @("again") }
+        foreach ($phase in $phases) {
+            $count = $AgainCount; if ($phase -eq "first") { $count = 3 }
             if ($phase -eq "again") { $w = Start-Nem $files "warm"; Wait-Ready $w; Start-Sleep -Milliseconds 800; Stop-Nem $w; Start-Sleep -Milliseconds 1200 }
             $firstDraw = @(); $ready = @(); $fileShown = @()
+            $stages = [ordered]@{}
             for ($i = 0; $i -lt $count; $i++) {
                 $profile = "warm"; if ($phase -eq "first") { $profile = "fresh-$($case.id)-$i" }
                 $n = Start-Nem $files $profile
@@ -316,14 +330,28 @@ function Invoke-Startup {
                         if ($fd) { $fileShown += ($fd.End - $n.Created) / 10000.0 }
                     }
                     Start-Sleep -Milliseconds 300
+                    # 起動の段（NEM_STARTUP_LOG。測定の口を持たない版では空）。打鍵が効くまで 2 秒を超えた回は全部の段を出す
+                    $one = @()
+                    if (Test-Path -LiteralPath $n.Stages) {
+                        foreach ($line in @(Get-Content -LiteralPath $n.Stages)) {
+                            $a = $line -split ' '
+                            $ms = ([long]$a[1] - $n.Created) / 10000.0
+                            if (-not $stages.Contains($a[0])) { $stages[$a[0]] = New-Object System.Collections.Generic.List[double] }
+                            $stages[$a[0]].Add($ms)
+                            $one += "{0}={1:N0}" -f $a[0], $ms
+                        }
+                    }
+                    if ($d -and (($d.End - $n.Created) / 10000.0) -gt 2000) { Write-Host ("[perf]   遅い回 #{0}: ready={1:N0} {2}" -f $i, (($d.End - $n.Created) / 10000.0), ($one -join " ")) }
                 } finally { Stop-Nem $n }
-                Start-Sleep -Milliseconds 700
+                Start-Sleep -Milliseconds $GapMs
             }
             $label = "2 回目以降"; if ($phase -eq "first") { $label = "初回（空の LOCALAPPDATA）" }
             $what = "空の起動"; if ($case.file) { $what = "200 行の .js を指定した起動" }
             Add-Result "$($case.id).$phase.firstdraw" "$what・$label → 最初の描画の終わり" $firstDraw
             Add-Result "$($case.id).$phase.ready" "$what・$label → 最初の打鍵が画面に出る" $ready
+            Write-Host ("[perf]   ready の各回: " + (($ready | ForEach-Object { [Math]::Round($_) }) -join " "))
             if ($case.file) { Add-Result "$($case.id).$phase.fileshown" "$what・$label → ファイルが画面に出る" $fileShown }
+            foreach ($k in @($stages.Keys)) { Add-Result "$($case.id).$phase.stage.$k" "$what・$label の段 $k（プロセスの開始から）" $stages[$k].ToArray() }
         }
     }
 }

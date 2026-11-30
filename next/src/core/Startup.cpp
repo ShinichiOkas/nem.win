@@ -1,6 +1,7 @@
 // 起動の順（js-api §5）: コアの設定項目とモード（Registry.cpp）→ custom.json → 同梱の JS → init.js → コマンドラインのファイル。
 #include "nem/core/Editor.h"
 #include "nem/core/Persist.h"
+#include "nem/StartupTrace.h"
 
 #include <algorithm>
 
@@ -22,6 +23,7 @@ void Editor::startup() {
   } catch (const NemError& e) {
     problems.push_back(e.message);
   }
+  startupTrace("core.state");
   // 同梱の JS → init.js（利用者の ~/.nem/init.js は読むだけ）
   if (js && config.loadStartup) {
     std::wstring init;
@@ -36,6 +38,7 @@ void Editor::startup() {
       problems.push_back(m);
     }
   }
+  startupTrace("core.js");
   // 起動の知らせは 1 つにまとめて出す（files-state §1.3）
   for (const auto& m : options_.startupMessages())
     if (std::find(problems.begin(), problems.end(), m) == problems.end()) problems.push_back(m);

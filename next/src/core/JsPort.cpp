@@ -13,6 +13,7 @@
 #include <sstream>
 
 #include "nem/Input.h"
+#include "nem/StartupTrace.h"
 
 namespace nem::js {
 namespace {
@@ -471,6 +472,7 @@ std::vector<std::wstring> JsPort::loadStartup(const std::wstring& modesDir, cons
     call.sourceName = path.wstring();
     if (!readUtf8File(path, call.source)) continue;  // 読めなければ黙って飛ばす（§5）
     EntryOutcome o = impl_->enter(call);
+    startupTrace(("js." + wideToUtf8(path.filename().wstring())).c_str());
     if (o.kind != EntryOutcome::Kind::Ok) {
       std::wstring why = o.error.rfind(L"JS error: ", 0) == 0 ? o.error.substr(10) : o.error;
       errors.push_back(path.filename().wstring() + L": " + why);
