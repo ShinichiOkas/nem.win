@@ -119,10 +119,19 @@ struct SearchSpec {
 struct Match {
   Pos start = 0;
   Pos end = 0;
-  std::vector<std::pair<Pos, Pos>> groups;  // 組。無い組は {-1,-1}
+  std::vector<std::pair<Pos, Pos>> groups;  // 組。添字 = 組の番号（[0] は一致の全体）。無い組は {-1,-1}
 };
 // from から limit（含まない）までで最初の一致。端が書記素の途中なら次の書記素の頭へ寄せる（concepts §3.1）。
+// 前へ: from <= 頭、終わり <= limit。無ければ value は nullopt（誤りではない）。
+// 後ろへ（spec.backward）: from がポイント、limit は下の端（limit <= from。ふつうは 0）。
+//   文字列は「終わりが from 以下」、正規表現は「頭が from より前」（features §12）の一致のうち最も後ろのもの。
+// 文字列の検索は両端が書記素の境目の一致だけ。空のパターン・読めないパターンは誤り（文言は features §9・§12）。
 Result<std::optional<Match>> search(const Text& t, const SearchSpec& spec, Pos from, Pos limit);
+// 大小の区別の規則（features §11）: パターンに大文字があるか。正規表現ではエスケープの文字を数えない。
+// caseFold には !patternHasUppercase(pattern, regex) を渡す（case-fold-search が入っているとき）。
+bool patternHasUppercase(std::wstring_view pattern, bool regex);
+// ICU の置換の書き方（$0・$1・${名前}・\ で次の 1 字）を、一致の組で展開する（query-replace-regexp。置き換える前の本文に対して呼ぶ）。
+std::wstring expandReplacement(const Text& t, const SearchSpec& spec, const Match& match, std::wstring_view tmpl);
 // 全置換用: 一致を 1 回の走査で全部集める（新しい本文は呼び手が 1 回で組み、取り消しは 1 件の束）。
 Result<std::vector<Match>> searchAll(const Text& t, const SearchSpec& spec, Pos from, Pos limit);
 

@@ -337,5 +337,4 @@ std::span<const Change> Text::changesSince(Version since, bool& truncated) const
   const auto it = std::upper_bound(v.begin(), v.end(), since, [](Version s, const Change& c) { return s < c.version; });
   return std::span<const Change>(v.data() + (it - v.begin()), static_cast<std::size_t>(v.end() - it));
 }
-
 }  // namespace nem::text
