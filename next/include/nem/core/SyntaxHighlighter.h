@@ -22,6 +22,10 @@ class SyntaxHighlighter : public Highlighter {
   virtual std::wstring html(Editor& ed, const std::wstring& code, const std::wstring& lang) = 0;
   // モードの規則（親をたどる）のコメントの書き方・語の記号。規則が無ければ nullopt。
   virtual std::optional<text::SyntaxInfo> info(Editor& ed, const std::wstring& mode) = 0;
+  // 行 n がコードブロックの中で始まるか（表を探すときに除く・display.md §6.1）
+  virtual bool inCodeBlock(Editor& ed, Buffer& b, LineNo n) = 0;
+  // 規則を定義し直すたびに増える（規則から作った覚えを捨てる判定に使う）
+  virtual std::uint64_t generation() const = 0;
 };
 
 std::unique_ptr<SyntaxHighlighter> makeSyntaxHighlighter();

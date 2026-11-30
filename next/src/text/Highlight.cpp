@@ -86,6 +86,7 @@ struct Syntax {
   std::vector<Pattern> patterns;
   std::set<wchar_t> extraWordChars = {L'_'};
   bool exclusivePatterns = false;
+  bool alignTables = false;
   std::optional<CodeBlock> codeBlock;
   std::wstring comment = L"comment", string = L"string", number = L"number";
 };
@@ -167,6 +168,7 @@ std::shared_ptr<Syntax> build(const Value& o) {
     }
   }
   if (const Value* v = o.get(L"exclusive"); v && v->isBool()) r->exclusivePatterns = v->b;
+  if (const Value* v = o.get(L"alignTables"); v && v->isBool()) r->alignTables = v->b;
   if (const Value* ps = o.get(L"patterns");
       ps && ps->isList() && std::all_of(ps->list.begin(), ps->list.end(), [](const Value& e) { return e.isObject(); })) {
     for (const auto& p : ps->list) {
@@ -643,6 +645,13 @@ void HighlightCache::lines(HighlightEngine& engine, const Text& text, const std:
   }
 }
 
+LineState HighlightCache::entryState(HighlightEngine& engine, const Text& text, const std::shared_ptr<const Syntax>& syntax,
+                                     LineNo line) {
+  std::vector<std::vector<ColorSpan>> unused;
+  lines(engine, text, syntax, line, 1, unused);
+  return line >= 0 && static_cast<std::size_t>(line) < entries_.size() ? entries_[static_cast<std::size_t>(line)].entry : 0;
+}
+
 // ---- 表
 
 Status SyntaxTable::define(const std::wstring& mode, const Value& spec) {
@@ -670,6 +679,8 @@ SyntaxInfo syntaxInfo(const Syntax& syntax) {
     r.blockClose = syntax.blockComment->second;
   }
   r.extraWordChars.assign(syntax.extraWordChars.begin(), syntax.extraWordChars.end());
+  r.alignTables = syntax.alignTables;
+  r.codeBlock = syntax.codeBlock.has_value();
   return r;
 }
 

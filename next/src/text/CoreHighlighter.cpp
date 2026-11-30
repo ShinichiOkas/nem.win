@@ -60,6 +60,16 @@ class SyntaxHighlighterImpl final : public SyntaxHighlighter {
     return text::syntaxInfo(*syntax);
   }
 
+  bool inCodeBlock(Editor& ed, Buffer& b, LineNo n) override {
+    const BufferModeState* state = ed.modes().findState(b.id);
+    if (!state || state->terminal) return false;
+    const auto syntax = syntaxOf(ed, state->major);
+    if (!syntax) return false;
+    engine_.setLookup(lookup(ed));
+    return caches_[b.id].entryState(engine_, b.text, syntax, n) >= 2;
+  }
+  std::uint64_t generation() const override { return table_.generation(); }
+
   std::wstring html(Editor& ed, const std::wstring& code, const std::wstring& lang) override {
     engine_.setLookup(lookup(ed));
     return engine_.toHtml(code, lang, [&ed](const std::wstring& face) -> std::wstring {
