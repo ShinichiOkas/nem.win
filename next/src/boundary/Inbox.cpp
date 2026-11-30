@@ -56,4 +56,19 @@ std::optional<JsInbound> Inbox::takeJs(std::optional<std::chrono::steady_clock::
   return r;
 }
 
+std::optional<ResizeEvent> Inbox::takeInitialSize() {
+  std::lock_guard<std::mutex> g(impl_->m);
+  std::optional<ResizeEvent> r;
+  for (auto it = impl_->q.begin(); it != impl_->q.end();) {
+    const ResizeEvent* e = std::get_if<ResizeEvent>(&*it);
+    if (e && e->frame.v == 0) {
+      r = *e;
+      it = impl_->q.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  return r;
+}
+
 }  // namespace nem::input

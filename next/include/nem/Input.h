@@ -85,6 +85,8 @@ class Inbox {
   std::optional<Event> take(std::optional<std::chrono::steady_clock::time_point> deadline);
   // JS を待つ間だけ: JsInbound だけを取り出す。ほかの事象は順のまま残す。
   std::optional<JsInbound> takeJs(std::optional<std::chrono::steady_clock::time_point> deadline);
+  // 起動の同梱の JS と init.js の前に使う: Shell が最初の窓を作った時に積んだ大きさ（フレームの番号は 0）だけを取る。待たない。
+  std::optional<ResizeEvent> takeInitialSize();
 
  private:
   struct Impl;

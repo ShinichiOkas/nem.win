@@ -171,6 +171,12 @@ struct Core::Impl {
     publish();
     startupTrace("core.run");
     if (editor.config.loadStartup) guard([&] { startJs(); });
+    // 画面があれば、init.js も実の窓の大きさで走らせる（nem.mac は窓を作ってから読み込む）。仮の 22 行のままだと、
+    // init.js で開いて分けた窓の先頭が、最初の描画でずれる
+    if (auto size = inbox.takeInitialSize()) {
+      size->frame = editor.currentFrame().id;
+      guard([&] { editor.handleResize(*size); });
+    }
     guard([&] { editor.startup(); });
     startupTrace("core.ready");
     editor.dirty = true;
