@@ -70,6 +70,8 @@ void Editor::installHooks() {
     };
     // 6: 本体の後。本文が変わっていれば領域を無効に（§4.3 の 1）。一覧のコマンドは変わらなくても無効に（2・3）。
     registry.hooks.afterBody = [this](const std::wstring& name) {
+        // 領域を下ろす決まりのコマンドは、呼ばれた深さに関係なく（M-x・JS の中から呼ばれた kill-ring-save など。nem.mac は本体で下ろす）
+        if (deactivatesMark(name)) currentBuffer().markActive = false;
         if (registry.depth() != 0) return;
         Buffer& b = currentBuffer();
         bool changed = (b.text() != textBeforeCommand);
@@ -77,7 +79,6 @@ void Editor::installHooks() {
             b.majorMode != L"terminal-mode") {
             b.markActive = false;
         }
-        if (deactivatesMark(name)) b.markActive = false;
         // 上下移動以外のコマンドで goal column を忘れる（§3.3）
         if (name != L"next-line" && name != L"previous-line") b.goalColumn.reset();
         // 作業のポイント（Buffer::point）を選んでいる窓の目印へ写す（描画・window-list が窓のポイントを読む。§7）

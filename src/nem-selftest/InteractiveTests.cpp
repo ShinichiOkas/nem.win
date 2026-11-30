@@ -672,6 +672,16 @@ void completionCommands(Check check) {
     try { candidates(L"nope", L""); } catch (const nem::NemError& e) { refused = e.message == L"kind は command・buffer・file のどれか: nope"; }
     check(refused, L"completing-read-candidates refuses an unknown kind");
 
+    // M-x で呼んだコマンドは execute-extended-command の内側で走る。それでも領域は下りる
+    setText(ed, L"one two", 0);
+    ed.currentBuffer().setMark(0);
+    ed.currentBuffer().markActive = true;
+    ed.currentBuffer().setPoint(3);
+    ed.syncPointToWindow();
+    mx(ed, ask, L"kill-ring-save");
+    check(!ed.currentBuffer().markActive && ed.currentBuffer().text() == L"one two" && ed.killRingEntry(0) == std::wstring(L"one"),
+          L"M-x kill-ring-save deactivates the region like the key does");
+
     // erase-buffer（読み取り専用は拒む）
     setText(ed, L"abc");
     ed.registry.call(L"erase-buffer");
