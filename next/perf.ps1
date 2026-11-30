@@ -434,6 +434,7 @@ function New-LongFile([string]$name, [string]$kind, [int]$bytes) {
     $unit = switch ($kind) {
         "minjs" { 'var a1=function(x){return x*2+"s"};/*c*/if(a1(3)>4){a1(5)}' }
         "ja" { 'nem は軽快なエディタです。起動は速く、打鍵はすぐ画面に出ます。' }
+        "md" { '本文 **強調** と `code` と [リンク](https://example.com/a) と *斜体* の続き。' }
         default { 'The quick brown fox jumps over the lazy dog. ' }
     }
     $n = [int][Math]::Ceiling($bytes / [System.Text.Encoding]::UTF8.GetByteCount($unit))
@@ -443,7 +444,7 @@ function New-LongFile([string]$name, [string]$kind, [int]$bytes) {
     return $path
 }
 function Invoke-Long {
-    foreach ($case in @(@("ascii", "txt", 1), @("ascii", "txt", 4), @("ja", "txt", 3), @("minjs", "js", 1), @("minjs", "js", 4))) {
+    foreach ($case in @(@("ascii", "txt", 1), @("ascii", "txt", 4), @("ja", "txt", 3), @("minjs", "js", 1), @("minjs", "js", 4), @("md", "md", 1))) {
         $kind = $case[0]; $ext = $case[1]; $mb = $case[2]
         foreach ($mode in "wrap", "trunc") {
             $id = "long.$kind.${mb}mb.$mode"
