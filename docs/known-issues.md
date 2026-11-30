@@ -8,8 +8,7 @@
 | K-FEAT-1 | compile・grep（役 E）は子プロセスを走らせる道（出力の取り込み・終わりの行・next-error の移動・grep の結果・g の再実行・kill-compilation）を一度も実行していない（実行する --drive の試験が作業環境の自動の権限判定で拒否された）。通したのはビルド・--dump-registry・M-x grep と M-x compile の問いが出るところまで。試す手: M-x compile で echo a.txt:1:3: error: boom（a.txt のある所で）→ C-x の次に ` 、M-x grep で語を打つ → M-g n | next/src/features/compile・grep |
 | K-FEAT-2 | pattern を渡した grep（AI・MCP 向け）は中核のスレッドで終わるまで待つ（最大 shell-command-timeout 秒、その間は打鍵に応じない） | next/src/features/grep/Grep.cpp |
 | K-FEAT-3 | コマンドが見つからないときの原因の文言（main の ExternalPrograms の missingProgram・W-28）は載せ替えていない。*compilation*・*grep* に cmd の出力は出る | next/src/features/compile/Compile.cpp finished |
-| K-FEAT-4 | Dired の q（quit-window）は Dired をバッファの一覧の古い側へ回さない（中核に回す口が無い・features.md §1） | next/src/core/Commands.cpp quit-window |
-| K-FEAT-5 | エラーの行の判定は行ごとに本文と正規表現を作り直し、終わりの件数・next-error は全行を中核のスレッドで走る。出力が大きいと打鍵が止まる見込み（未測定） | next/src/features/compile/Compile.cpp parseLine・countErrors・seekError |
+| K-FEAT-4 | エラーの行の判定は行ごとに本文と正規表現を作り直し、終わりの件数・next-error は全行を中核のスレッドで走る。出力が大きいと打鍵が止まる見込み（未測定） | next/src/features/compile/Compile.cpp parseLine・countErrors・seekError |
 | K-JS-1 | eval-expression は間接 eval なので、トップレベルの let・const が次の eval や後のファイルから見えない（mac は見える。var・function・globalThis への代入は見える） | next/js/worker.js evalSource |
 | K-JS-2 | JS が 30 秒答えない（暴走）と realm を使えない扱いにし、以後の JS は全部誤りになる（作り直し JsPort::resetRealm は中核が呼ぶ。呼ぶ所はまだ無い）。WebView2 のプロセスが落ちた時も同じ | next/src/core/JsPort.cpp |
 | K-TEXT-1 | 後ろ向きの正規表現の検索は行の頭から区切って走査する。前の行から始まり改行をまたぐ一致は、先頭からの走査と違うことがある。見つからないときは大きいバッファで走査を何度か繰り返す | next/src/text/Search.cpp search |
