@@ -155,6 +155,7 @@ struct Shell::Impl {
   view::SnapshotPtr current;  // UI のスレッドだけ
 
   std::thread deviceThread;
+  std::atomic<bool> deviceReady{false};
   HHOOK hook = nullptr;
   bool inMenu = false;
   bool f10Pressed = false;
@@ -204,6 +205,8 @@ struct Shell::Impl {
   // ---- 描画
   void render(FrameWindow& f) {
     if (exiting || IsIconic(f.hwnd)) return;
+    // 最初の写しが来る前は装置を待たない（起動で中核を並べて立ち上げられるように。窓は隠してある）
+    if (!current && !deviceReady.load() && f.cloaked) return;
     waitDevice();
     const view::FrameView* v = viewOf(f);
     D2D1_RECT_F caret = f.caret;
@@ -518,6 +521,7 @@ struct Shell::Impl {
         if (wp == kUncloakTimer) {
           KillTimer(hwnd, kUncloakTimer);
           uncloak(f);
+          render(f);
           return 0;
         }
         break;
@@ -704,7 +708,10 @@ Status Shell::start() {
   p.capturePath = envValue(L"NEM_SNAPSHOT");
   p.dark = systemUsesDarkTheme();
   // 描画の装置は裏のスレッドで並べて作る（architecture-win.md「起動の最初の描画」）
-  p.deviceThread = std::thread([&p] { p.renderer.createDevice(); });
+  p.deviceThread = std::thread([&p] {
+    p.renderer.createDevice();
+    p.deviceReady.store(true);
+  });
 
   const HINSTANCE instance = GetModuleHandleW(nullptr);
   WNDCLASSEXW wc{sizeof(wc)};
