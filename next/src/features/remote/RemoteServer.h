@@ -98,6 +98,7 @@ private:
     RemoteHost host_;
     std::wstring path_;
     std::uintptr_t listenSocket_ = ~static_cast<std::uintptr_t>(0); // INVALID_SOCKET
+    void* pipeStop_ = nullptr;  // 名前付きパイプの口を閉じる合図（手で戻すイベント）
     std::atomic<bool> running_{false};
     std::thread acceptThread_;
     std::mutex clientsMutex_;

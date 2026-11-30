@@ -124,9 +124,10 @@ bool protectFile(const std::wstring& path) {
 
 bool isPipePath(const std::wstring& path) { return path.size() > 9 && _wcsnicmp(path.c_str(), L"\\\\.\\pipe\\", 9) == 0; }
 
-// 重ね合わせの 1 回の接続待ち・読み・書き。cancel が立つか timeoutMs を過ぎたら取り消す。戻り値は移したバイト数（失敗は -1）
+// 重ね合わせの 1 回の接続待ち・読み・書き。stop（手で戻すイベント。無ければ null）が立つか timeoutMs を過ぎたら取り消す。
+// 戻り値は移したバイト数（失敗は -1）
 enum class PipeOp { Connect, Read, Write };
-int pipeIo(HANDLE h, PipeOp op, char* data, DWORD len, const std::atomic<bool>* cancel, ULONGLONG timeoutMs = ~0ull) {
+int pipeIo(HANDLE h, PipeOp op, char* data, DWORD len, HANDLE stop, DWORD timeoutMs = INFINITE) {
     OVERLAPPED ov{};
     ov.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!ov.hEvent) return -1;
@@ -139,13 +140,8 @@ int pipeIo(HANDLE h, PipeOp op, char* data, DWORD len, const std::atomic<bool>* 
         if (op == PipeOp::Connect && e == ERROR_PIPE_CONNECTED) return 0;
         if (e != ERROR_IO_PENDING) return -1;
     }
-    const ULONGLONG start = GetTickCount64();
-    while (WaitForSingleObject(ov.hEvent, 50) == WAIT_TIMEOUT) {
-        if ((cancel && cancel->load()) || GetTickCount64() - start >= timeoutMs) {
-            CancelIoEx(h, &ov);
-            break;
-        }
-    }
+    const HANDLE waits[2] = {ov.hEvent, stop};
+    if (WaitForMultipleObjects(stop ? 2 : 1, waits, FALSE, timeoutMs) != WAIT_OBJECT_0) CancelIoEx(h, &ov);
     DWORD done = 0;
     if (!GetOverlappedResult(h, &ov, &done, TRUE)) return -1;
     return static_cast<int>(done);
@@ -420,7 +416,7 @@ struct RemoteServer::Client {
     bool pipe = false;  // sock は名前付きパイプのハンドル
     std::mutex writeMutex;
     std::atomic<bool> closed{false};
-    std::atomic<bool> stopping{false};  // 口を閉じる（パイプの読み書きの待ちを解く）
+    HANDLE stopEvent = nullptr;         // 口を閉じる合図（パイプの読み書きの待ちを解く。持ち主はサーバー）
     std::atomic<bool> finished{false};
     std::thread thread;
 
@@ -432,7 +428,7 @@ struct RemoteServer::Client {
         out += '\n';
         size_t sent = 0;
         while (sent < out.size()) {
-            int n = pipe ? pipeIo(reinterpret_cast<HANDLE>(sock), PipeOp::Write, out.data() + sent, static_cast<DWORD>(out.size() - sent), &stopping)
+            int n = pipe ? pipeIo(reinterpret_cast<HANDLE>(sock), PipeOp::Write, out.data() + sent, static_cast<DWORD>(out.size() - sent), stopEvent)
                          : ::send(static_cast<SOCKET>(sock), out.data() + sent, static_cast<int>(out.size() - sent), 0);
             if (n <= 0) return;
             sent += static_cast<size_t>(n);
@@ -481,6 +477,11 @@ void RemoteServer::start() {
                 throw NemError(L"ほかの nem が " + path_ + L" で受けています");
             throw NemError(L"ソケットを開けません: " + path_ + L"（Windows " + std::to_wstring(e) + L"）");
         }
+        pipeStop_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!pipeStop_) {
+            CloseHandle(h);
+            throw NemError(L"ソケットを開けません: " + path_ + L"（Windows " + std::to_wstring(GetLastError()) + L"）");
+        }
         listenSocket_ = reinterpret_cast<std::uintptr_t>(h);
         running_.store(true);
         acceptThread_ = std::thread([this] { acceptPipeLoop(); });
@@ -518,6 +519,7 @@ void RemoteServer::start() {
 
 void RemoteServer::stop() {
     if (!running_.exchange(false)) return;
+    if (pipeStop_) SetEvent(static_cast<HANDLE>(pipeStop_));  // パイプの待ち受けと読み書きを解く
     if (acceptThread_.joinable()) acceptThread_.join();
     const bool pipes = isPipePath(path_);
     if (listenSocket_ != kInvalid) {
@@ -531,13 +533,16 @@ void RemoteServer::stop() {
         cs.swap(clients_);
     }
     for (auto& c : cs) {
-        c->stopping.store(true);  // 書きの待ちは writeMutex を持っているので、鍵を取る前に解く
         c->markClosed();
         if (!c->pipe && c->sock != kInvalid) ::shutdown(static_cast<SOCKET>(c->sock), SD_BOTH);
     }
     for (auto& c : cs) {
         if (c->thread.joinable()) c->thread.join();
         c->closeSocket();
+    }
+    if (pipeStop_) {
+        CloseHandle(static_cast<HANDLE>(pipeStop_));
+        pipeStop_ = nullptr;
     }
     if (!pipes) DeleteFileW(path_.c_str());
 }
@@ -550,18 +555,18 @@ void RemoteServer::acceptPipeLoop() {
             listenSocket_ = reinterpret_cast<std::uintptr_t>(h);
         }
         const HANDLE h = reinterpret_cast<HANDLE>(listenSocket_);
-        std::atomic<bool> cancel{false};
-        // running_ が下りたら待ちをやめる（pipeIo は cancel を見るので、100 ms ごとに区切る）
-        if (pipeIo(h, PipeOp::Connect, nullptr, 0, &cancel, 100) < 0) {
-            const DWORD e = GetLastError();
-            if (e != ERROR_OPERATION_ABORTED) { CloseHandle(h); listenSocket_ = kInvalid; }
-            continue;
-        }
+        const bool connected = pipeIo(h, PipeOp::Connect, nullptr, 0, static_cast<HANDLE>(pipeStop_)) >= 0;
+        if (!running_.load()) break;  // 待ち受けのハンドルは stop が閉じる
         // 先に次の待ち受けを作る（名前が途切れて、ほかの者が作れる間を空けない）
         const HANDLE next = createPipeInstance(path_, false);
         listenSocket_ = next == INVALID_HANDLE_VALUE ? kInvalid : reinterpret_cast<std::uintptr_t>(next);
+        if (!connected) {  // つなぐ前に相手が閉じたなど
+            CloseHandle(h);
+            continue;
+        }
         auto c = std::make_shared<Client>();
         c->pipe = true;
+        c->stopEvent = static_cast<HANDLE>(pipeStop_);
         c->sock = reinterpret_cast<std::uintptr_t>(h);
         serve(c);
     }
@@ -604,7 +609,7 @@ void RemoteServer::clientLoop(std::shared_ptr<Client> c) {
     std::string buf;
     std::vector<char> chunk(65536);
     while (!c->closed.load()) {
-        int n = c->pipe ? pipeIo(reinterpret_cast<HANDLE>(c->sock), PipeOp::Read, chunk.data(), static_cast<DWORD>(chunk.size()), &c->stopping)
+        int n = c->pipe ? pipeIo(reinterpret_cast<HANDLE>(c->sock), PipeOp::Read, chunk.data(), static_cast<DWORD>(chunk.size()), c->stopEvent)
                         : ::recv(static_cast<SOCKET>(c->sock), chunk.data(), static_cast<int>(chunk.size()), 0);
         if (n <= 0) break; // 相手が閉じた（またはエラー）
         buf.append(chunk.data(), static_cast<size_t>(n));
@@ -704,7 +709,7 @@ std::string askPipe(const std::wstring& path, const std::string& lineUtf8, int t
     if (h == INVALID_HANDLE_VALUE) throw NemError(closedMsg);
     struct Guard { HANDLE h; ~Guard() { CloseHandle(h); } } guard{h};
     if (!pipeOwnedByMe(h)) throw NemError(closedMsg);
-    const ULONGLONG ms = static_cast<ULONGLONG>(timeoutSeconds) * 1000;
+    const DWORD ms = static_cast<DWORD>(timeoutSeconds) * 1000;
     std::string out = lineUtf8;
     out += '\n';
     size_t sent = 0;
