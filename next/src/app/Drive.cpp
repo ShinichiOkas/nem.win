@@ -45,7 +45,7 @@ std::wstring render(const view::Snapshot& s) {
         std::wstring faces;
         for (const auto& sp : w.lines[static_cast<std::size_t>(i)]->faces)
           if (sp.face < s.faces.size()) faces += L" " + std::to_wstring(sp.start) + L"-" + std::to_wstring(sp.end) + L":" + s.faces[sp.face].name;
-        if (w.cursor.lineIndex == i && w.selected) t += L"    <cursor " + std::to_wstring(w.cursor.grapheme) + L">";
+        if (w.cursor.lineIndex == i && (w.selected || w.modeLineSelected)) t += L"    <cursor " + std::to_wstring(w.cursor.grapheme) + L">";
         for (const auto& ov : w.lines[static_cast<std::size_t>(i)]->overlays)
           t += std::wstring(ov.kind == view::Overlay::Kind::Region ? L"    <region " : L"    <isearch ") + std::to_wstring(ov.start) + L"-" +
                std::to_wstring(ov.end) + L">";
@@ -124,7 +124,7 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
         for (const auto& f : snap->frames)
           if (f.id == current)
             for (const auto& w : f.windows)
-              if (w.selected) e.window = w.id;
+              if (w.selected || w.modeLineSelected) e.window = w.id;
         const std::wstring k = kind;
         e.kind = k == L"drag" ? input::MouseEvent::Kind::Drag
                  : k == L"double" ? input::MouseEvent::Kind::DoubleClick
