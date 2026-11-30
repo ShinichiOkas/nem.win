@@ -166,7 +166,7 @@ void registerMacroCommands(Editor& ed) {
   auto previous = ed.commands().invocationObserver;
   ed.commands().invocationObserver = [e, s, previous](const Invocation& inv) {
     if (previous) previous(inv);
-    if (!s->recording || s->replaying || e->minibufferActive()) return;
+    if (!s->recording || s->replaying || e->minibufferSelected()) return;
     const int depth = e->commands().depth();
     if (depth > 0 && depth != s->mxDepth) return;
     append(s->current, inv);
@@ -194,7 +194,7 @@ void registerMacroCommands(Editor& ed) {
   if (Command* c = ed.commands().findMutable(L"keyboard-quit")) {
     if (auto body = c->body) {
       c->body = [e, s, body](const CallContext& ctx) {
-        const bool abort = s->recording && !e->minibufferActive();
+        const bool abort = s->recording && !e->minibufferSelected();
         Value r = body(ctx);
         if (abort) {
           s->recording = false;

@@ -99,11 +99,11 @@ view::SnapshotPtr Editor::buildSnapshot() {
   s->input.processedSeq = processedSeq;
   s->input.keySequencePending = impl_->dispatcher.pending();
   s->input.prefixArgPending = impl_->prefixActive;
-  s->input.wantsASCIIInput = (!impl_->readers.empty() && impl_->readers.back()->wantsASCII) || (impl_->mb && impl_->mb->asciiOnly);
+  s->input.wantsASCIIInput = (!impl_->readers.empty() && impl_->readers.back()->wantsASCII) || (minibufferSelected() && impl_->mb->asciiOnly);
 
   {
     const Buffer& cur = this->current();
-    s->input.terminalCharMode = !impl_->mb && !s->input.keySequencePending && !s->input.prefixArgPending && cur.cells && cur.cells->charMode();
+    s->input.terminalCharMode = !minibufferSelected() && !s->input.keySequencePending && !s->input.prefixArgPending && cur.cells && cur.cells->charMode();
   }
 
   Frame* current = &currentFrame();

@@ -146,7 +146,7 @@ void Editor::handleKey(const std::wstring& rawKey) {
     lastKeys.clear();
   }
   // 端末の char モードは打鍵を先に受ける（C-x・M-x・C-c などは通して中核が引く）
-  if (!midSequence && !impl_->prefixActive && !impl_->mb) {
+  if (!midSequence && !impl_->prefixActive && !minibufferSelected()) {
     if (auto cells = current().cells; cells && cells->key(*this, rawKey)) return;
   }
   // 前置引数（C-u・M-数字・M--）
@@ -261,7 +261,7 @@ void Editor::handleText(const std::wstring& s) {
     return;
   }
   clearMessage();
-  if (!impl_->mb && !impl_->dispatcher.pending()) {
+  if (!minibufferSelected() && !impl_->dispatcher.pending()) {
     if (auto cells = current().cells; cells && cells->text(*this, s)) return;
   }
   runCommand(L"self-insert-command", std::nullopt, s);
