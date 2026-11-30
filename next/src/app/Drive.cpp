@@ -2,7 +2,7 @@
 // 台本は UTF-8 で 1 行 1 手: "key C-x" / "type 文字列"（1 字ずつ確定文字列）/ "dump" / "sleep ミリ秒"
 // "fake <終了コード> <ok|timeout|hold|fail> <出力の中身>"（\n と \r と \\ は読み替え）: 次に起こすはずの子の出力を 1 件積む。
 //   fake の行がある台本は全部の子が偽になり、本物は 1 つも起きない（nem/FakeProcess.h）。起こしたはずのコマンドは出力の末尾に出る
-// 出力は dump のたびの画面の文字（窓の行・モードライン・ミニバッファ・エコー）。
+// 出力は dump のたびの画面の文字（窓の行・モードライン・ミニバッファ・エコー）。"dump cells" は行ごとの桁の置き方も出す。
 #include "Drive.h"
 
 #include <windows.h>
@@ -36,7 +36,7 @@ struct Capture final : view::SnapshotSink {
   }
 };
 
-std::wstring render(const view::Snapshot& s) {
+std::wstring render(const view::Snapshot& s, bool cells) {
   std::wstring o;
   if (s.exit) o += L"[exit]\n";
   o += L"font: " + s.fontFamily + L" " + std::to_wstring(s.fontSizePt) + L"pt\n";
@@ -56,6 +56,12 @@ std::wstring render(const view::Snapshot& s) {
           t += std::wstring(ov.kind == view::Overlay::Kind::Region ? L"    <region " : L"    <isearch ") + std::to_wstring(ov.start) + L"-" +
                std::to_wstring(ov.end) + L">";
         if (!faces.empty()) t += L"    {" + faces + L" }";
+        if (cells) {  // 桁の置き方（表の詰め物を含む）
+          t += L"    <x";
+          for (const int x : w.lines[static_cast<std::size_t>(i)]->cellX) t += L" " + std::to_wstring(x);
+          for (const auto& [from, to] : w.lines[static_cast<std::size_t>(i)]->fills) t += L" fill " + std::to_wstring(from) + L"-" + std::to_wstring(to);
+          t += L">";
+        }
         o += L"| " + t + L"\n";
       }
       o += L"= " + w.modeLine + L"\n";
@@ -230,7 +236,7 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
     } else if (line.rfind(L"dump", 0) == 0) {
       auto s = sink.waitFor(seq);
       result += L"##### " + line + L"\n";
-      if (s) result += render(*s);
+      if (s) result += render(*s, line.rfind(L"dump cells", 0) == 0);
     }
   }
   auto s = sink.waitFor(seq);
