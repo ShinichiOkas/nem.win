@@ -82,7 +82,7 @@
 | T022 | C-k（kill-line） | 済 | キー列台本: 行の中身が消え、C-y で戻る。役F: 窓で確認（撮影と保存したバイト列: C-k で行の中身が消えてモードラインが **、C-k C-k で行ごと消える）。OS のクリップボードとの受け渡しは窓では未確認（NEM_NO_CLIPBOARD） |
 | T023 | M-DEL（kill-word 後ろ） | 済 | キー列台本: 末尾で M-DEL → 「one two 」。役F: 窓で確認（撮影と保存したバイト列: C-e M-DEL → 「one two 」）。OS のクリップボードとの受け渡しは窓では未確認（NEM_NO_CLIPBOARD） |
 | T024 | C-y（yank） | 済 | キー列台本: C-k → C-y で元の文字列。役F: 窓で確認（撮影と保存したバイト列: C-k → C-n C-e C-y で別の行の末尾に貼れる）。OS のクリップボードからの貼り付けは窓では未確認（NEM_NO_CLIPBOARD） |
-| T025 | M-y（yank-pop） | 済 | キー列台本: C-k C-n C-k → C-y M-y で 1 つ前の kill に替わる |
+| T025 | M-y（yank-pop） | 済 | キー列台本: C-k C-n C-k → C-y M-y で 1 つ前の kill に替わる。役F: 窓で確認（撮影と保存したバイト列: C-k C-n C-k → M-> C-y M-y で 1 つ前の kill に替わる）。kill ring だけで確認（NEM_NO_CLIPBOARD） |
 
 ## Searching
 
