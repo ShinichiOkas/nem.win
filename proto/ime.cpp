@@ -36,7 +36,7 @@ using Microsoft::WRL::ComPtr;
 
 namespace {
 
-constexpr int CORE_DELAY_MS = 500;
+constexpr int CORE_DELAY_MS = 1500;
 constexpr UINT WM_CORE_DONE = WM_APP + 1;
 
 // ============ 記録 ============
@@ -88,7 +88,9 @@ struct CoreEvent {
     std::wstring text;     // Commit: 確定文字列
     std::wstring route;    // UI がどの経路で渡したか（英字で迂回・IME が食べず・Ctrl）
     bool held = false;     // その打鍵が保留を経たか
-    int heldReplayed = 0;  // Commit: この確定までに保留から IME へ渡した打鍵の数
+    int heldReplayed = 0;  // Commit: この確定までに IME へ行った down のうち保留した数
+    int releasedReplayed = 0; // Commit: そのうち、取り出した時点でキーが離されていた数
+    int imeDowns = 0;      // Commit: この確定までに IME へ行った down の数
 };
 struct CoreSnapshot { bool prefix = false; bool argPending = false; std::wstring argDigits; std::wstring body; };
 struct CoreDone { CoreEvent ev; CoreSnapshot snap; std::wstring outcome; int argUsed = 1; };
@@ -295,7 +297,15 @@ private:
 };
 
 // ============ UI の状態 ============
-bool g_selftest = false, g_noHold = false, g_loopOnly = false, g_smoke = false;
+// 方式（F6 で切り替え）:
+//   Natural = システムの打鍵の供給を有効のまま、TSF に自然に処理させる。英字の迂回だけをフック（IME より先）で抜く
+//   Feed    = DisableSystemKeystrokeFeed し、取り出した打鍵を ITfKeystrokeMgr::TestKeyDown／KeyDown で渡す
+// どちらも、中核に未処理の入力がある間はキーのメッセージを取り出さずにキューに残す（保留）。
+// 取り出すときのキーボードの状態はスレッドの自然な状態のまま（SetKeyboardState でかぶせない）。
+bool g_selftest = false, g_noHold = false, g_smoke = false;
+enum class Mode { Natural, Feed };
+Mode g_mode = Mode::Natural;
+bool g_feedDisabled = false;
 ComPtr<ITfThreadMgr> g_tm;
 ComPtr<ITfDocumentMgr> g_dm;
 ComPtr<ITfContext> g_ctx;
@@ -306,17 +316,12 @@ ComPtr<ITextStoreACP2> g_storeIface;
 TfClientId g_cid = TF_CLIENTID_NULL;
 HHOOK g_hook = nullptr;
 
-// ks: 打鍵を受けた時点のキーボードの状態（256 バイト）。TSF へ渡すとき（再生も即時も）はこれを丸ごと使う。
-struct RawKey { UINT vk; LPARAM lp; bool down; bool ctrl, shift; double t; const wchar_t* src; std::array<BYTE, 256> ks{}; bool ksValid = false; };
-bool g_downToTsf[256] = {};          // その仮想キーの down を TSF へ渡したか（up は down を渡したときだけ渡す）
+// held: 中核の待ちのために取り出しを待たされた。released: 取り出した時点でそのキーはもう離されていた。
+struct RawKey { UINT vk; LPARAM lp; bool down; bool ctrl, shift; double t; const wchar_t* src; bool held = false; bool released = false; };
+bool g_downToTsf[256] = {};          // Feed: その仮想キーの down を TSF へ渡したか（up は down を渡したときだけ渡す）
+bool g_downBypassed[256] = {};       // Natural: down をフックで抜いた（up も抜く）
+bool g_fakePhys[256] = {};           // 自己検査の「物理」の押下
 
-// 打鍵を受けた時点の状態を記録する。その打鍵自身のキーのビットは down/up に合わせて立てる／落とす
-// （フックの時点でスレッドの状態に反映済みかを決めつけない）。トグルのビット（下位）は読んだまま。
-void captureState(RawKey& k) {
-    if (!GetKeyboardState(k.ks.data())) return;
-    if (k.vk < 256) k.ks[k.vk] = static_cast<BYTE>(k.down ? (k.ks[k.vk] | 0x80) : (k.ks[k.vk] & ~0x80));
-    k.ksValid = true;
-}
 std::wstring downList(const BYTE* s) {
     std::wstring r;
     wchar_t b[8];
@@ -329,45 +334,44 @@ std::wstring asyncDownList() {
     for (int i = 1; i < 255; ++i) if (GetAsyncKeyState(i) & 0x8000) { swprintf_s(b, L"%s%02X", r.empty() ? L"" : L",", i); r += b; }
     return r.empty() ? L"-" : r;
 }
-std::deque<RawKey> g_hold;
 int g_posted = 0, g_acked = 0;       // 中核へ渡した数・中核から返った数（UI だけが触る）
 CoreSnapshot g_snap;                 // UI の写し
 std::wstring g_comp;                 // 未確定文字列（表示）
+bool g_anyComposition = false;       // 未確定が一度でも始まったか（日本語入力がオフかの見分け）
 bool g_ctrl = false, g_shift = false;
-int g_heldReplayedSinceCommit = 0;   // 保留から IME へ渡した打鍵の数（確定ごとに 0 へ）
-bool g_replaying = false;            // 保留を流している最中（その打鍵は held）
-int g_processKeyCount = 0;           // IME が先に処理した（VK_PROCESSKEY）打鍵の数
-int g_holdTotal = 0;
+int g_imeHeld = 0, g_imeReleased = 0, g_imeDowns = 0;  // 確定ごと: IME へ行った down の数・そのうち保留・離した後に取り出し
+int g_processKeyCount = 0;           // ループで VK_PROCESSKEY を見た数（IME が処理した）
+int g_heldTotal = 0;                 // 取り出しを待たされた down の数
 int g_cxPosted = 0;                  // UI が中核へ渡した C-x の数（1 本目は手順 ②、2 本目は ④）
 bool g_resetPending = false;         // F5: 中核の待ちが 0 になったらやり直す
+DWORD g_lastGateOpenTick = 0;        // 中核が追いつき、取り出しを再開した時刻（GetTickCount）
+RawKey g_cur{};                      // いま取り出しているキーのメッセージの held・released（フックとループが使う）
 
 // ============ 判定 ============
-enum class Verdict { Running, Pass, Fail, Undecided };
+enum class Verdict { Running, Pass, Fail, Undecided, Typo };
 Verdict g_verdict = Verdict::Running;
 std::wstring g_verdictLine;
 struct Expect { int step; std::wstring desc; };
-// 期待の列（中核が処理した順）
-//  ① 確定（英字を含まない）
-//  ② C-x → b（英字で迂回）
-//  ③ C-u → 4（英字で迂回・数字）→ 確定（英字を含まない・前置引数 4）
-//  ④ C-x → b（英字で迂回）→ 確定（英字を含まない・保留から IME へ渡した打鍵あり）
 const Expect kExpect[] = {
     {1, L"確定（日本語）"},
     {2, L"C-x"}, {2, L"b（英字で中核へ）"},
     {3, L"C-u"}, {3, L"4（英字で中核へ・前置引数）"}, {3, L"確定（日本語・4 回）"},
-    {4, L"C-x"}, {4, L"b（英字で中核へ）"}, {4, L"確定（日本語）"},
+    {4, L"C-x"}, {4, L"b（英字で中核へ）"}, {4, L"確定（日本語・保留した nihon から）"},
 };
 constexpr int kExpectN = static_cast<int>(sizeof(kExpect) / sizeof(kExpect[0]));
 int g_expIdx = 0;
-bool g_stepHeld[5] = {};  // 手順ごとに保留が起きたか
+bool g_stepHeld[5] = {};
+std::wstring g_step4Note;
 
 bool hasAsciiLetter(const std::wstring& s) { for (wchar_t c : s) if (c < 0x80 && iswalnum(c)) return true; return false; }
+const wchar_t* modeName() { return g_mode == Mode::Natural ? L"自然（システムの供給・迂回だけフックで抜く）" : L"渡す（供給を止め ITfKeystrokeMgr で渡す）"; }
 
 void setVerdict(Verdict v, const std::wstring& line) {
     if (g_verdict != Verdict::Running) return;
     g_verdict = v;
-    g_verdictLine = line + L"［IME が先に処理した打鍵 " + std::to_wstring(g_processKeyCount) + L"・保留 " + std::to_wstring(g_holdTotal) + L" 打］";
-    logf(L"VERDICT %s %s", v == Verdict::Pass ? L"PASS" : v == Verdict::Fail ? L"FAIL" : L"UNDECIDED", g_verdictLine.c_str());
+    g_verdictLine = line + L"［方式 " + (g_mode == Mode::Natural ? std::wstring(L"自然") : std::wstring(L"渡す")) + L"・保留した打鍵 " + std::to_wstring(g_heldTotal) + L"］";
+    const wchar_t* n = v == Verdict::Pass ? L"PASS" : v == Verdict::Fail ? L"FAIL" : v == Verdict::Typo ? L"TYPO" : L"UNDECIDED";
+    logf(L"VERDICT %s %s", n, g_verdictLine.c_str());
     if (g_selftest) PostQuitMessage(v == Verdict::Pass ? 0 : (v == Verdict::Fail ? 1 : 2));
 }
 
@@ -375,54 +379,58 @@ std::wstring describe(const CoreEvent& e) {
     if (e.kind == CoreEvent::Commit) return L"確定「" + e.text + L"」";
     return L"キー " + e.key + L"（" + e.route + L"）";
 }
+std::wstring circled(int step) { return std::wstring(1, static_cast<wchar_t>(L'①' + step - 1)); }
 
 void matchCoreEvent(const CoreDone& d) {
     if (g_verdict != Verdict::Running || g_expIdx >= kExpectN) return;
     const CoreEvent& e = d.ev;
     int idx = g_expIdx;
     const Expect& x = kExpect[idx];
-    std::wstring circled = std::wstring(1, static_cast<wchar_t>(L'①' + x.step - 1));
-    auto fail = [&](const std::wstring& why) {
-        std::wstring s = L"手順 " + circled + L": 期待 " + x.desc + L"、実際 " + describe(e);
-        if (!why.empty()) s += L"（" + why + L"）";
-        setVerdict(Verdict::Fail, s);
-    };
-    bool ok = false;
+    std::wstring head = L"手順 " + circled(x.step) + L": ";
+    // IME へ行くはずの打鍵が IME に食べられず中核へ届いた
+    if (e.kind == CoreEvent::Key && e.route == L"IME が食べず" && e.key.size() == 1 && iswalpha(e.key[0])) {
+        if (!g_anyComposition) return setVerdict(Verdict::Undecided, head + L"英字 " + e.key + L" が IME を通らず届いた。日本語入力がオンか確かめて F5");
+        return setVerdict(Verdict::Fail, head + L"IME 行きの打鍵 " + e.key + L" が IME に食べられず中核へ届いた" + (e.held ? L"（保留した打鍵）" : L""));
+    }
+    if (e.kind == CoreEvent::Commit && (e.text.empty() || hasAsciiLetter(e.text)))
+        return setVerdict(Verdict::Fail, head + L"確定「" + e.text + L"」に英字が混じった（打鍵が二重に入った）");
+    auto typo = [&]() { setVerdict(Verdict::Typo, head + L"打ち間違い: 期待 " + x.desc + L"、実際 " + describe(e) + L"（F5 でやり直し）"); };
     switch (idx) {
     case 0: case 5: case 8:
-        if (e.kind != CoreEvent::Commit) {
-            if (idx == 0 && e.kind == CoreEvent::Key && e.key.size() == 1) return fail(L"IME を通らず英字で届いた。日本語入力がオンか確かめて F5");
-            return fail(L"");
+        if (e.kind != CoreEvent::Commit) return typo();
+        if (idx == 5 && d.argUsed != 4) return setVerdict(Verdict::Fail, head + L"前置引数が " + std::to_wstring(d.argUsed) + L"（4 のはず）");
+        if (idx == 8) {
+            g_step4Note = L"nihon: IME へ " + std::to_wstring(e.imeDowns) + L" 打・保留 " + std::to_wstring(e.heldReplayed) +
+                          L" 打・離した後に取り出し " + std::to_wstring(e.releasedReplayed) + L" 打";
+            logf(L"STEP4 %s", g_step4Note.c_str());
+            if (e.heldReplayed >= 2 && e.releasedReplayed >= 1) g_stepHeld[4] = true;
         }
-        if (e.text.empty() || hasAsciiLetter(e.text)) return fail(L"英字が混じった");
-        if (idx == 5 && d.argUsed != 4) return fail(L"前置引数が " + std::to_wstring(d.argUsed));
-        if (idx == 8 && e.heldReplayed > 0) g_stepHeld[4] = true;
-        ok = true; break;
-    case 1: case 6: ok = (e.kind == CoreEvent::Key && e.key == L"C-x"); if (!ok) return fail(L""); break;
-    case 3: ok = (e.kind == CoreEvent::Key && e.key == L"C-u"); if (!ok) return fail(L""); break;
+        break;
+    case 1: case 6: if (!(e.kind == CoreEvent::Key && e.key == L"C-x")) return typo(); break;
+    case 3: if (!(e.kind == CoreEvent::Key && e.key == L"C-u")) return typo(); break;
     case 2: case 7:
-        ok = (e.kind == CoreEvent::Key && e.key == L"b" && e.route == L"英字で迂回" && d.ev.kind == CoreEvent::Key);
-        if (!ok) return fail(L"");
+        if (!(e.kind == CoreEvent::Key && e.key == L"b")) return typo();
+        if (e.route != L"英字で迂回") return setVerdict(Verdict::Fail, head + L"C-x の後の b が英字で迂回されなかった（" + e.route + L"）");
         if (e.held) g_stepHeld[x.step] = true;
         break;
     case 4:
-        ok = (e.kind == CoreEvent::Key && e.key == L"4" && e.route == L"英字で迂回");
-        if (!ok) return fail(L"");
+        if (!(e.kind == CoreEvent::Key && e.key == L"4")) return typo();
+        if (e.route != L"英字で迂回") return setVerdict(Verdict::Fail, head + L"C-u の後の 4 が英字で迂回されなかった（" + e.route + L"）");
         if (e.held) g_stepHeld[3] = true;
         break;
     }
-    if (!ok) return;
-    logf(L"MATCH %d %s", idx, x.desc.c_str());
+    logf(L"MATCH %d %s held=%d", idx, x.desc.c_str(), e.held ? 1 : 0);
     g_expIdx++;
     if (g_expIdx == kExpectN) {
         for (int st = 2; st <= 4; ++st) {
             if (!g_stepHeld[st]) {
-                setVerdict(Verdict::Undecided, L"手順 " + std::wstring(1, static_cast<wchar_t>(L'①' + st - 1)) +
-                                                    L" で保留が起きなかった（もっと速く打って F5 でやり直し）");
+                std::wstring why = st == 4 ? (L"④ の nihon が保留されなかった（" + g_step4Note + L"。要るのは保留 2 打以上・離した後 1 打以上）")
+                                           : (circled(st) + L" で保留が起きなかった");
+                setVerdict(Verdict::Undecided, why + L"。C-x b の直後、画面を待たずに続けて打って F5 でやり直し");
                 return;
             }
         }
-        setVerdict(Verdict::Pass, L"保留した打鍵が、中核が追いついた後に正しく英字／IME へ分かれた");
+        setVerdict(Verdict::Pass, L"保留した打鍵が、中核が追いついた後に英字／IME へ正しく分かれ、④ の nihon は 1 つの未確定から日本語で確定した（" + g_step4Note + L"）");
     }
 }
 
@@ -435,6 +443,7 @@ void postCore(CoreEvent ev) {
     g_coreCv.notify_one();
 }
 bool corePending() { return g_posted != g_acked; }
+bool gateClosed() { return !g_noHold && corePending(); }
 
 // ============ 偽の IME（--selftest だけ） ============
 std::wstring g_fakeRomaji, g_fakeConv;
@@ -468,65 +477,82 @@ bool fakeImeKeyDown(const RawKey& k) {
     }
     return false;
 }
+bool composingNow() { return g_selftest ? g_fakeComposing : (g_store && g_store->composing); }
 
-// ============ TSF へ渡す（記録した修飾の状態で） ============
+// ============ TSF へ渡す（Feed の方式。スレッドの自然な状態のまま） ============
 bool tsfKey(const RawKey& k) {
     if (g_selftest) return k.down ? fakeImeKeyDown(k) : false;
     if (!g_ksm) return false;
-    BYTE cur[256]{}, mod[256]{};
+    BYTE cur[256]{};
     GetKeyboardState(cur);
-    if (k.ksValid) memcpy(mod, k.ks.data(), 256); else memcpy(mod, cur, 256);
-    if (k.vk < 256) mod[k.vk] = static_cast<BYTE>(k.down ? (mod[k.vk] | 0x80) : (mod[k.vk] & ~0x80));
-    logf(L"TSFSTATE %s vk=%02X lp=%08llX 記録=%d 渡す押下=[%s] 差し替え前=[%s] 物理=[%s]", k.down ? L"down" : L"up", k.vk,
-         static_cast<unsigned long long>(k.lp), k.ksValid ? 1 : 0, downList(mod).c_str(), downList(cur).c_str(), asyncDownList().c_str());
-    SetKeyboardState(mod);
+    logf(L"TSFSTATE %s vk=%02X lp=%08llX 押下=[%s] 物理=[%s] held=%d released=%d", k.down ? L"down" : L"up", k.vk,
+         static_cast<unsigned long long>(k.lp), downList(cur).c_str(), asyncDownList().c_str(), k.held, k.released);
     BOOL eaten = FALSE, eaten2 = FALSE;
     HRESULT h1, h2 = S_FALSE;
     if (k.down) { h1 = g_ksm->TestKeyDown(k.vk, k.lp, &eaten); if (SUCCEEDED(h1) && eaten) h2 = g_ksm->KeyDown(k.vk, k.lp, &eaten2); }
     else { h1 = g_ksm->TestKeyUp(k.vk, k.lp, &eaten); if (SUCCEEDED(h1) && eaten) h2 = g_ksm->KeyUp(k.vk, k.lp, &eaten2); }
-    SetKeyboardState(cur);
     logf(L"TSF %s vk=%02X test=0x%08X eaten=%d key=0x%08X eaten2=%d", k.down ? L"KeyDown" : L"KeyUp", k.vk, h1, eaten, h2, eaten2);
     return eaten && eaten2;
 }
 
 void redraw() { if (g_hwnd && !g_selftest) InvalidateRect(g_hwnd, nullptr, FALSE); }
 
-// ============ 1 打の振り分け（中核の写しが最新のときだけ呼ぶ） ============
-void dispatchKey(const RawKey& k, bool held) {
+void countImeDown(const RawKey& k) {
+    g_imeDowns++;
+    if (k.held) g_imeHeld++;
+    if (k.held && k.released) g_imeReleased++;
+}
+
+// 英字で迂回するか（取り出した時点の中核の写しで決める）
+bool bypassFor(const RawKey& k, wchar_t& a) {
+    a = usAscii((k.lp >> 16) & 0xFF, k.shift);
+    if (composingNow() || k.ctrl || !a || a == L' ') return false;
+    return g_snap.prefix || (g_snap.argPending && ((a >= L'0' && a <= L'9') || a == L'-'));
+}
+
+// ============ 1 打の振り分け（取り出したキー。中核の写しは最新） ============
+void dispatchKey(const RawKey& k) {
     UINT scan = (k.lp >> 16) & 0xFF;
-    wchar_t a = usAscii(scan, k.shift);
-    bool composing = g_selftest ? g_fakeComposing : (g_store && g_store->composing);
+    wchar_t a = 0;
+    bool bypass = bypassFor(k, a);
+    bool composing = composingNow();
     if (!k.down) {
-        if (g_selftest) return;
-        if (k.vk < 256 && g_downToTsf[k.vk]) { g_downToTsf[k.vk] = false; tsfKey(k); }
-        else logf(L"KeyUp vk=%02X は TSF に渡さない（down を TSF へ渡していない）", k.vk);
+        if (g_mode == Mode::Feed && !g_selftest) {
+            if (k.vk < 256 && g_downToTsf[k.vk]) { g_downToTsf[k.vk] = false; tsfKey(k); }
+            else logf(L"KeyUp vk=%02X は TSF に渡さない（down を TSF へ渡していない）", k.vk);
+        }
         return;
     }
+    if (k.held) g_heldTotal++;
     if (k.vk < 256) g_downToTsf[k.vk] = false;
     std::wstring name;
     if (a == L' ') name = L"SPC"; else if (k.vk == VK_RETURN) name = L"RET"; else if (a) name = std::wstring(1, a);
-    if (!composing && !k.ctrl && a && a != L' ' && (g_snap.prefix || (g_snap.argPending && ((a >= L'0' && a <= L'9') || a == L'-')))) {
-        logf(L"ROUTE vk=%02X scan=%02X -> 英字で迂回 '%c'（%s）held=%d", k.vk, scan, a, g_snap.prefix ? L"前置きの途中" : L"C-u の途中", held);
-        postCore({CoreEvent::Key, name, L"", L"英字で迂回", held, 0});
+    if (bypass) {
+        logf(L"ROUTE vk=%02X scan=%02X -> 英字で迂回 '%c'（%s）held=%d released=%d", k.vk, scan, a, g_snap.prefix ? L"前置きの途中" : L"C-u の途中", k.held, k.released);
+        postCore({CoreEvent::Key, name, L"", L"英字で迂回", k.held, 0});
         return;
     }
     if (!composing && k.ctrl && a) {
         std::wstring n = L"C-"; n += static_cast<wchar_t>(towlower(a));
-        logf(L"ROUTE vk=%02X scan=%02X -> Ctrl のキー %s held=%d", k.vk, scan, n.c_str(), held);
+        logf(L"ROUTE vk=%02X scan=%02X -> Ctrl のキー %s held=%d", k.vk, scan, n.c_str(), k.held);
         if (n == L"C-x") g_cxPosted++;
-        postCore({CoreEvent::Key, n, L"", L"Ctrl", held, 0});
+        postCore({CoreEvent::Key, n, L"", L"Ctrl", k.held, 0});
         return;
     }
-    if (k.vk < 256) g_downToTsf[k.vk] = true;
-    bool eaten = tsfKey(k);
+    bool eaten = false;
+    if (g_mode == Mode::Feed || g_selftest) {
+        if (k.vk < 256) g_downToTsf[k.vk] = true;
+        eaten = tsfKey(k);
+    }
+    // Natural では、ここに来た打鍵は TSF が自然に処理して食べなかった物（食べた物は VK_PROCESSKEY で来る）
     if (eaten) {
-        if (held) g_heldReplayedSinceCommit++;
-        logf(L"ROUTE vk=%02X scan=%02X -> IME が食べた held=%d", k.vk, scan, held);
+        countImeDown(k);
+        logf(L"ROUTE vk=%02X scan=%02X -> IME が食べた held=%d released=%d", k.vk, scan, k.held, k.released);
         return;
     }
     if (!name.empty()) {
-        logf(L"ROUTE vk=%02X scan=%02X -> IME が食べず中核へ %s held=%d", k.vk, scan, name.c_str(), held);
-        postCore({CoreEvent::Key, name, L"", L"IME が食べず", held, 0});
+        logf(L"ROUTE vk=%02X scan=%02X -> IME が食べず中核へ %s held=%d released=%d", k.vk, scan, name.c_str(), k.held, k.released);
+        postCore({CoreEvent::Key, name, L"", L"IME が食べず", k.held, 0});
     } else {
         logf(L"ROUTE vk=%02X scan=%02X -> 捨てた（文字にならない）", k.vk, scan);
     }
@@ -536,54 +562,47 @@ void applyResetIfIdle() {
     if (!g_resetPending || corePending()) return;
     std::lock_guard lk(g_coreMu);
     g_core = CoreSnapshot{}; g_snap = CoreSnapshot{};
-    g_expIdx = 0; g_verdict = Verdict::Running; g_verdictLine.clear();
+    g_expIdx = 0; g_verdict = Verdict::Running; g_verdictLine.clear(); g_step4Note.clear();
     for (bool& b : g_stepHeld) b = false;
-    g_heldReplayedSinceCommit = 0; g_processKeyCount = 0; g_holdTotal = 0; g_cxPosted = 0;
+    g_imeHeld = g_imeReleased = g_imeDowns = 0; g_processKeyCount = 0; g_heldTotal = 0; g_cxPosted = 0;
     g_resetPending = false;
     logf(L"やり直した");
 }
 
-void drainHold() {
-    while (!g_hold.empty() && !corePending()) {
-        RawKey k = g_hold.front();
-        g_hold.pop_front();
-        logf(L"RELEASE vk=%02X %s 保留 %.1f ms", k.vk, k.down ? L"down" : L"up", nowMs() - k.t);
-        dispatchKey(k, true);
+void setMode(Mode m) {
+    g_mode = m;
+    if (g_feed) {
+        HRESULT hr = S_OK;
+        if (m == Mode::Feed && !g_feedDisabled) { hr = g_feed->DisableSystemKeystrokeFeed(); g_feedDisabled = SUCCEEDED(hr); }
+        if (m == Mode::Natural && g_feedDisabled) { hr = g_feed->EnableSystemKeystrokeFeed(); g_feedDisabled = !SUCCEEDED(hr); }
+        logf(L"MODE %s（供給 %s・0x%08X）", modeName(), g_feedDisabled ? L"止めた" : L"有効", hr);
+    } else {
+        logf(L"MODE %s", modeName());
     }
-    redraw();
+    for (bool& b : g_downToTsf) b = false;
+    for (bool& b : g_downBypassed) b = false;
 }
 
-// 生の打鍵の入口（フック・メッセージループ・自己検査の 3 つから）
-void onRawKey(const RawKey& k) {
-    if (k.down && k.vk == VK_ESCAPE && g_hold.empty() && !(g_store && g_store->composing) && !g_fakeComposing) {
-        logf(L"Esc で終わる"); if (g_hwnd) DestroyWindow(g_hwnd); return;
-    }
-    if (k.down && k.vk == VK_F5) {
-        // 保留はすぐ捨て、中核の待ちが 0 になったところでやり直す（それまで判定は中核の結果を見ない）
-        g_hold.clear();
+// F5・F6・Esc（down だけ）。扱ったら true
+bool handleControlKey(UINT vk) {
+    if (vk == VK_ESCAPE && !composingNow()) { logf(L"Esc で終わる"); if (g_hwnd) DestroyWindow(g_hwnd); return true; }
+    if (vk == VK_F5) {
         g_resetPending = true;
         logf(L"F5 でやり直し（中核の待ち %d）", g_posted - g_acked);
-        applyResetIfIdle();
-        redraw(); return;
+        applyResetIfIdle(); redraw(); return true;
     }
-    if (k.vk == VK_F5) return;
-    bool composing = g_selftest ? g_fakeComposing : (g_store && g_store->composing);
-    if (!g_noHold && (!g_hold.empty() || (corePending() && !composing))) {
-        // 中核に未処理の入力がある（または先に保留した打鍵がある）間は TSF に渡さず保留する
-        g_hold.push_back(k);
-        if (k.down) g_holdTotal++;
-        logf(L"HOLD src=%s vk=%02X scan=%02X %s 中核の待ち %d", k.src, k.vk, (UINT)((k.lp >> 16) & 0xFF), k.down ? L"down" : L"up", g_posted - g_acked);
-        redraw();
-        return;
+    if (vk == VK_F6) {
+        if (composingNow()) { logf(L"F6: 変換中は切り替えない"); return true; }
+        setMode(g_mode == Mode::Natural ? Mode::Feed : Mode::Natural);
+        g_resetPending = true; applyResetIfIdle(); redraw(); return true;
     }
-    logf(L"KEY src=%s vk=%02X scan=%02X %s ctrl=%d shift=%d", k.src, k.vk, (UINT)((k.lp >> 16) & 0xFF), k.down ? L"down" : L"up", k.ctrl, k.shift);
-    dispatchKey(k, false);
-    redraw();
+    return false;
 }
 
 void onCompositionChanged(const std::wstring& c) {
     bool started = g_comp.empty() && !c.empty();
     g_comp = c;
+    if (started) g_anyComposition = true;
     logf(L"COMPOSITION %s「%s」", c.empty() ? L"終わり" : (started ? L"始まり" : L"更新"), c.c_str());
     if (started && g_verdict == Verdict::Running) {
         wchar_t f = c[0];
@@ -595,12 +614,14 @@ void onCompositionChanged(const std::wstring& c) {
     redraw();
 }
 void onCommit(const std::wstring& t) {
-    logf(L"COMMIT「%s」 保留から IME へ渡した打鍵 %d", t.c_str(), g_heldReplayedSinceCommit);
-    postCore({CoreEvent::Commit, L"", t, L"IME の確定", false, g_heldReplayedSinceCommit});
-    g_heldReplayedSinceCommit = 0;
+    logf(L"COMMIT「%s」 IME へ行った down %d・保留 %d・離した後に取り出し %d", t.c_str(), g_imeDowns, g_imeHeld, g_imeReleased);
+    CoreEvent ev{CoreEvent::Commit, L"", t, L"IME の確定", false, g_imeHeld};
+    ev.releasedReplayed = g_imeReleased; ev.imeDowns = g_imeDowns;
+    postCore(ev);
+    g_imeHeld = g_imeReleased = g_imeDowns = 0;
 }
 
-// ============ フック（IME より先に取る） ============
+// ============ フック（Natural の方式で英字の迂回を IME より先に抜く） ============
 bool swallowable(UINT vk, LPARAM lp) {
     if (isModifierVk(vk) || isImeModeVk(vk)) return false;
     if ((lp >> 29) & 1) return false;  // Alt つきは OS に残す（Alt+F4 など）
@@ -611,16 +632,26 @@ void trackModifier(UINT vk, bool down) {
     if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) g_shift = down;
 }
 LRESULT CALLBACK keyboardHook(int code, WPARAM wp, LPARAM lp) {
-    if (code == HC_ACTION && GetForegroundWindow() == g_hwnd) {
+    if (code == HC_ACTION && g_mode == Mode::Natural) {
         UINT vk = static_cast<UINT>(wp);
         bool down = ((lp >> 31) & 1) == 0;
-        if (vk == VK_PROCESSKEY) { if (down) g_processKeyCount++; logf(L"HOOK VK_PROCESSKEY（IME が先に処理した）scan=%02X", (UINT)((lp >> 16) & 0xFF)); }
+        if (vk == VK_PROCESSKEY) logf(L"HOOK VK_PROCESSKEY scan=%02X", (UINT)((lp >> 16) & 0xFF));
         trackModifier(vk, down);
-        if (swallowable(vk, lp)) {
-            RawKey rk{vk, lp, down, g_ctrl, g_shift, nowMs(), L"hook"};
-            captureState(rk);
-            onRawKey(rk);
-            return 1;  // 捨てる（TSF にもループにも行かない）
+        if (vk < 256 && swallowable(vk, lp)) {
+            if (down) {
+                RawKey k{vk, lp, true, g_ctrl, g_shift, nowMs(), L"hook", g_cur.held, g_cur.released};
+                wchar_t a = 0;
+                if (bypassFor(k, a)) {
+                    g_downBypassed[vk] = true;
+                    dispatchKey(k);   // 英字で迂回して中核へ
+                    return 1;         // 捨てる（IME にもループにも行かない）
+                }
+                g_downBypassed[vk] = false;
+            } else if (g_downBypassed[vk]) {
+                g_downBypassed[vk] = false;
+                logf(L"HOOK vk=%02X の up を抜いた（down を迂回した）", vk);
+                return 1;
+            }
         }
     }
     return CallNextHookEx(g_hook, code, wp, lp);
@@ -634,7 +665,7 @@ void initTsf(HWND hwnd) {
     hr = g_tm->Activate(&g_cid); logf(L"TSF Activate 0x%08X", hr);
     if (FAILED(hr)) { g_tm.Reset(); return; }
     hr = g_tm.As(&g_feed); logf(L"TSF QI ITfConfigureSystemKeystrokeFeed 0x%08X", hr);
-    if (g_feed) { hr = g_feed->DisableSystemKeystrokeFeed(); logf(L"TSF DisableSystemKeystrokeFeed 0x%08X", hr); }
+    // 供給を止めるかは方式で決める（setMode。既定は自然）
     ComPtr<TextStore> store = Microsoft::WRL::Make<TextStore>();
     store->hwnd = hwnd; store->cb.onCommit = onCommit; store->cb.onComposition = onCompositionChanged;
     hr = g_tm->CreateDocumentMgr(&g_dm); logf(L"TSF CreateDocumentMgr 0x%08X", hr);
@@ -668,7 +699,7 @@ bool imeOpenNow(bool& known) {
 }
 void shutdownTsf() {
     if (!g_tm) return;
-    if (g_feed) g_feed->EnableSystemKeystrokeFeed();
+    if (g_feed && g_feedDisabled) { g_feed->EnableSystemKeystrokeFeed(); g_feedDisabled = false; }
     if (g_dm) { ComPtr<ITfDocumentMgr> prev; g_tm->AssociateFocus(g_hwnd, nullptr, &prev); g_dm->Pop(TF_POPF_ALL); }
     g_ksm.Reset(); g_ctx.Reset(); g_dm.Reset(); g_feed.Reset(); g_store = nullptr; g_storeIface.Reset();
     g_tm->Deactivate(); g_tm.Reset();
@@ -710,7 +741,7 @@ void paint(HWND hwnd) {
     line(L"B7 の試作: IME の保留（中核はわざと 1 件 " + std::to_wstring(CORE_DELAY_MS) + L" ms 遅らせてある）", g_fmtMid.Get(), ink.Get(), 30);
     line(std::wstring(L"1. 日本語入力をオンにしておく（全部の窓で共通。いま: ") + (known ? (open ? L"オン" : L"オフ ← オンにしてください") : L"読めない。タスクバーの「あ」で確かめて") + L"）",
          g_fmt.Get(), known && !open ? red.Get() : ink.Get(), 26);
-    line(L"2. 下の順に、間を空けず速く打つ（Ctrl はそのキーを押したまま）:", g_fmt.Get(), ink.Get(), 26);
+    line(L"2. 下の順に打つ。反応が遅いのは正常。画面を待たずに続けて打つ（Ctrl はそのキーを押したまま）:", g_fmt.Get(), ink.Get(), 26);
     const wchar_t* steps[4] = {
         L"①  n i h o n g o  →  Space（変換）→  Enter（確定）",
         L"②  C-x  b   （Ctrl を押したまま x、Ctrl を離して b）",
@@ -723,12 +754,13 @@ void paint(HWND hwnd) {
         std::wstring mark = st < curStep ? L"✓ " : (st == curStep && g_verdict == Verdict::Running ? L"▶ " : L"   ");
         line(L"    " + mark + steps[i], g_fmt.Get(), st < curStep ? green.Get() : (st == curStep ? hi.Get() : ink.Get()), 26);
     }
-    line(L"3. 結果が下に大きく出ます。Esc か閉じるボタンで終わり。F5 でやり直し（中核の待ちが 0 になってから始まる）。", g_fmt.Get(), ink.Get(), 30);
+    line(L"3. 結果が下に大きく出ます。Esc か閉じるボタンで終わり。F5 でやり直し。F6 で方式を切り替え（切り替えるとやり直し）。", g_fmt.Get(), ink.Get(), 30);
 
     // 状態
-    std::wstring st = L"中核の待ち " + std::to_wstring(g_posted - g_acked) + L" 件 ／ 保留中 " + std::to_wstring(g_hold.size()) +
-                      L" 打（累計 " + std::to_wstring(g_holdTotal) + L"）／ 写し: " + (g_snap.prefix ? L"C-x の途中" : (g_snap.argPending ? L"C-u の途中 " + g_snap.argDigits : L"—")) +
-                      (g_loopOnly ? L" ／ ループだけ" : L"");
+    std::wstring st = L"中核の待ち " + std::to_wstring(g_posted - g_acked) + L" 件（待ちの間はキーを取り出さない）／ 保留した打鍵 " + std::to_wstring(g_heldTotal) +
+                      L" ／ 写し: " + (g_snap.prefix ? L"C-x の途中" : (g_snap.argPending ? L"C-u の途中 " + g_snap.argDigits : L"—"));
+    line(st, g_fmt.Get(), dim.Get(), 24);
+    st = std::wstring(L"方式（F6 で切り替え）: ") + modeName();
     line(st, g_fmt.Get(), dim.Get(), 26);
 
     // 本文と未確定
@@ -752,6 +784,7 @@ void paint(HWND hwnd) {
     case Verdict::Pass: big = L"PASS"; b = green.Get(); break;
     case Verdict::Fail: big = L"FAIL"; b = red.Get(); break;
     case Verdict::Undecided: big = L"未判定"; b = amber.Get(); break;
+    case Verdict::Typo: big = L"打ち間違い"; b = amber.Get(); break;
     }
     line(big, g_fmtBig.Get(), b, 64);
     if (!g_verdictLine.empty()) line(g_verdictLine, g_fmt.Get(), b, 52);
@@ -765,9 +798,15 @@ void paint(HWND hwnd) {
 std::vector<RawKey> g_script;
 size_t g_scriptPos = 0;
 void buildScript() {
+    auto raw = [&](UINT vk, UINT scan, bool down) {
+        LPARAM lp = static_cast<LPARAM>((scan & 0xFF) << 16) | 1;
+        if (!down) lp |= (1LL << 30) | (1LL << 31);
+        g_script.push_back({vk, lp, down, false, false, 0, L"selftest"});
+    };
     auto key = [&](UINT vk, UINT scan, bool ctrl = false) {
-        g_script.push_back({vk, static_cast<LPARAM>((scan & 0xFF) << 16) | 1, true, ctrl, false, 0, L"selftest"});
-        g_script.push_back({vk, static_cast<LPARAM>((scan & 0xFF) << 16) | 1 | (1LL << 30) | (1LL << 31), false, ctrl, false, 0, L"selftest"});
+        if (ctrl) raw(VK_CONTROL, 0x1D, true);   // Ctrl も本物と同じくメッセージで置く
+        raw(vk, scan, true); raw(vk, scan, false);
+        if (ctrl) raw(VK_CONTROL, 0x1D, false);
     };
     auto word = [&](const char* s) {
         for (; *s; ++s) {
@@ -793,13 +832,18 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (!g_resetPending) matchCoreEvent(*d);
         applyResetIfIdle();
         delete d;
-        drainHold();
+        if (!corePending()) g_lastGateOpenTick = GetTickCount();
         redraw();
         return 0;
     }
     case WM_TIMER:
         if (wp == 1 && g_selftest) {
-            if (g_scriptPos < g_script.size()) { RawKey k = g_script[g_scriptPos++]; k.t = nowMs(); onRawKey(k); }
+            if (g_scriptPos < g_script.size()) {
+                // 自分の窓（非表示）へキーのメッセージを置く。SendInput ではない。「物理」の押下は偽の表で持つ
+                RawKey k = g_script[g_scriptPos++];
+                if (k.vk < 256) g_fakePhys[k.vk] = k.down;
+                PostMessageW(g_hwnd, k.down ? WM_KEYDOWN : WM_KEYUP, k.vk, k.lp);
+            }
         } else if (wp == 2) { setVerdict(Verdict::Undecided, L"自己検査が時間内に終わらなかった"); }
         return 0;
     case WM_SETFOCUS:
@@ -823,7 +867,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
     std::wstring args = cmd ? cmd : L"";
     g_selftest = args.find(L"--selftest") != std::wstring::npos;
     g_noHold = args.find(L"--selftest-nohold") != std::wstring::npos;
-    g_loopOnly = args.find(L"--loop-only") != std::wstring::npos;
+    bool startFeed = args.find(L"--feed") != std::wstring::npos || g_selftest;
     QueryPerformanceFrequency(&g_qpf); QueryPerformanceCounter(&g_t0);
     wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp);
     bool smoke = args.find(L"--smoke") != std::wstring::npos;
@@ -838,7 +882,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
         MoveFileExW(logPath.c_str(), moved.c_str(), MOVEFILE_REPLACE_EXISTING);
     }
     g_log = _wfsopen(logPath.c_str(), L"w, ccs=UTF-8", _SH_DENYWR);
-    logf(L"proto-ime 開始 mode=%s 中核の遅れ %d ms", g_selftest ? (g_noHold ? L"selftest-nohold" : L"selftest") : (g_loopOnly ? L"loop-only" : L"hook+loop"), CORE_DELAY_MS);
+    logf(L"proto-ime 開始 mode=%s 中核の遅れ %d ms", g_selftest ? (g_noHold ? L"selftest-nohold" : L"selftest") : L"window", CORE_DELAY_MS);
 
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -892,59 +936,87 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
         SelectObject(mdc, old); DeleteObject(bmp); DeleteDC(mdc); ReleaseDC(g_hwnd, wdc);
         DestroyWindow(g_hwnd);
     } else if (g_selftest) {
-        // 窓は出さない。TSF は立ち上げの結果だけを記録し、打鍵は偽の IME へ。
-        {   // 記録する状態: その打鍵自身のビットが down で立ち、up で落ちる
-            RawKey d{'A', 0x001E0001, true, false, false, 0, L"selftest"}, u{'A', static_cast<LPARAM>(0xC01E0001), false, false, false, 0, L"selftest"};
-            captureState(d); captureState(u);
-            bool ok = d.ksValid && u.ksValid && (d.ks['A'] & 0x80) && !(u.ks['A'] & 0x80);
-            logf(L"STATECHECK %s down=[%s] up=[%s]", ok ? L"ok" : L"NG", downList(d.ks.data()).c_str(), downList(u.ks.data()).c_str());
-            if (!ok) { logf(L"VERDICT FAIL 記録する状態の自己検査"); PostQuitMessage(3); }
-        }
+        // 窓は出さない。フックは入れず、方式は「渡す」で偽の IME へ。キーのメッセージは自分の窓へ置いて、同じループで取り出す。
+        setMode(Mode::Feed);
         buildScript();
         SetTimer(g_hwnd, 1, 40, nullptr);
-        SetTimer(g_hwnd, 2, 30000, nullptr);
+        SetTimer(g_hwnd, 2, 40000, nullptr);
     } else {
-        if (!g_loopOnly) {
-            g_hook = SetWindowsHookExW(WH_KEYBOARD, keyboardHook, nullptr, GetCurrentThreadId());
-            logf(L"HOOK WH_KEYBOARD %s", g_hook ? L"OK" : L"失敗");
-        }
+        setMode(startFeed ? Mode::Feed : Mode::Natural);
+        g_hook = SetWindowsHookExW(WH_KEYBOARD, keyboardHook, nullptr, GetCurrentThreadId());
+        logf(L"HOOK WH_KEYBOARD %s", g_hook ? L"OK" : L"失敗");
         ShowWindow(g_hwnd, SW_SHOWNORMAL);
         UpdateWindow(g_hwnd);
     }
 
-    MSG m;
+    // 1 つのメッセージループ。中核の待ちの間はキーのメッセージ（WM_KEYFIRST〜WM_KEYLAST）を取り出さずにキューに残す。
+    // 待つときは、待ちの間は QS_KEY を起床の条件から外す（残ったキー入力で空回りしない）。
+    MSG m{};
     int rc = 0;
-    while (GetMessageW(&m, nullptr, 0, 0) > 0) {
-        if (!g_selftest && (m.message == WM_KEYDOWN || m.message == WM_KEYUP || m.message == WM_SYSKEYDOWN || m.message == WM_SYSKEYUP) && m.hwnd == g_hwnd) {
+    for (;;) {
+        bool got = false, isKey = false;
+        if (PeekMessageW(&m, nullptr, 0, WM_KEYFIRST - 1, PM_REMOVE) || PeekMessageW(&m, nullptr, WM_KEYLAST + 1, 0xFFFFFFFF, PM_REMOVE)) {
+            got = true;
+        } else if (!gateClosed() && PeekMessageW(&m, nullptr, WM_KEYFIRST, WM_KEYLAST, PM_NOREMOVE)) {
+            // 取り出す前に、このキーが待たされたか・もう離されたかを決める（フックもこれを使う）
+            UINT pvk = static_cast<UINT>(m.wParam);
+            g_cur = RawKey{};
+            g_cur.held = g_lastGateOpenTick != 0 && static_cast<LONG>(m.time - g_lastGateOpenTick) < 0;
+            bool phys = g_selftest ? (pvk < 256 && g_fakePhys[pvk]) : ((GetAsyncKeyState(pvk) & 0x8000) != 0);
+            g_cur.released = !phys;
+            if (PeekMessageW(&m, nullptr, WM_KEYFIRST, WM_KEYLAST, PM_REMOVE)) { got = true; isKey = true; }
+        }
+        if (!got) {
+            DWORD mask = gateClosed() ? (QS_ALLINPUT & ~QS_KEY) : QS_ALLINPUT;
+            MsgWaitForMultipleObjectsEx(0, nullptr, INFINITE, mask, 0);
+            continue;
+        }
+        if (m.message == WM_QUIT) { rc = static_cast<int>(m.wParam); break; }
+        if (isKey && (m.message == WM_KEYDOWN || m.message == WM_KEYUP || m.message == WM_SYSKEYDOWN || m.message == WM_SYSKEYUP) && m.hwnd == g_hwnd) {
             UINT vk = static_cast<UINT>(m.wParam);
             bool down = (m.message == WM_KEYDOWN || m.message == WM_SYSKEYDOWN);
-            if (vk == VK_PROCESSKEY) { if (down && g_hook == nullptr) g_processKeyCount++; logf(L"LOOP VK_PROCESSKEY（IME が先に処理した）"); }
-            trackModifier(vk, down);
-            if (swallowable(vk, m.lParam)) {
-                // フックが外れている（--loop-only）か、フックを通らずに届いた
-                RawKey rk{vk, m.lParam, down, g_ctrl, g_shift, nowMs(), L"loop"};
-                captureState(rk);
-                onRawKey(rk);
+            if (vk == VK_PROCESSKEY) {
+                // Natural: TSF が自然に処理して食べた打鍵
+                logf(L"LOOP VK_PROCESSKEY %s scan=%02X held=%d released=%d", down ? L"down" : L"up", (UINT)((m.lParam >> 16) & 0xFF), g_cur.held, g_cur.released);
+                if (down) {
+                    g_processKeyCount++;
+                    if (g_cur.held) g_heldTotal++;
+                    RawKey k{vk, m.lParam, true, g_ctrl, g_shift, nowMs(), L"loop", g_cur.held, g_cur.released};
+                    countImeDown(k);
+                }
+                redraw();
                 continue;
             }
-            // 修飾・IME の切り替えのキー・Alt つき: システムの供給を止めているので、TSF へはアプリが渡す
-            if (g_ksm && vk != VK_PROCESSKEY) {
+            trackModifier(vk, down);
+            if (down && handleControlKey(vk)) continue;
+            if (vk == VK_F5 || vk == VK_F6) continue;
+            if (swallowable(vk, m.lParam)) {
+                RawKey k{vk, m.lParam, down, g_ctrl, g_shift, nowMs(), L"loop", g_cur.held, g_cur.released};
+                if (down) logf(L"KEY vk=%02X scan=%02X held=%d released=%d 方式=%s", vk, (UINT)((m.lParam >> 16) & 0xFF), k.held, k.released, g_mode == Mode::Natural ? L"自然" : L"渡す");
+                dispatchKey(k);
+                redraw();
+                continue;
+            }
+            // 修飾・IME の切り替えのキー・Alt つき: Feed では TSF へアプリが渡す。Alt つきは OS に残す
+            if (g_mode == Mode::Feed && g_ksm && !g_selftest) {
                 BOOL e1 = FALSE, e2 = FALSE;
                 if (down) { if (SUCCEEDED(g_ksm->TestKeyDown(m.wParam, m.lParam, &e1)) && e1) g_ksm->KeyDown(m.wParam, m.lParam, &e2); }
                 else { if (SUCCEEDED(g_ksm->TestKeyUp(m.wParam, m.lParam, &e1)) && e1) g_ksm->KeyUp(m.wParam, m.lParam, &e2); }
                 if (e1 && e2) { logf(L"PASS-THROUGH vk=%02X TSF が食べた", vk); redraw(); continue; }
             }
+            if (m.message == WM_SYSKEYDOWN || m.message == WM_SYSKEYUP) TranslateMessage(&m);
+            DispatchMessageW(&m);
+            continue;
         }
         TranslateMessage(&m);
         DispatchMessageW(&m);
     }
-    if (m.message == WM_QUIT) rc = static_cast<int>(m.wParam);
     if (g_hook) UnhookWindowsHookEx(g_hook);
     { std::lock_guard lk(g_coreMu); g_coreQuit = true; g_coreCv.notify_one(); }
     core.join();
     shutdownTsf();
     g_rt.Reset();
-    logf(L"終わり rc=%d 判定=%s", rc, g_verdict == Verdict::Pass ? L"PASS" : g_verdict == Verdict::Fail ? L"FAIL" : g_verdict == Verdict::Undecided ? L"未判定" : L"途中");
+    logf(L"終わり rc=%d 判定=%s", rc, g_verdict == Verdict::Pass ? L"PASS" : g_verdict == Verdict::Fail ? L"FAIL" : g_verdict == Verdict::Undecided ? L"未判定" : g_verdict == Verdict::Typo ? L"打ち間違い" : L"途中");
     if (g_log) fclose(g_log);
     CoUninitialize();
     return rc;
