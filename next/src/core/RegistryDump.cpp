@@ -59,7 +59,7 @@ Value styleValue(const view::FaceStyle& s) {
 Value fullRegistry(Editor& ed) {
   Value root = Value::obj();
   root.set(L"format", Value::string(L"nem-registry/1"));
-  root.set(L"implementation", Value::string(L"nem.win-next"));
+  root.set(L"implementation", Value::string(L"nem.win"));
   root.set(L"commands", ed.commands().registryCommands());
 
   Value options = Value::array();

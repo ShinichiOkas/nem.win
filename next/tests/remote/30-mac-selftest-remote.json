@@ -77,6 +77,14 @@
     {"call": "describe-coding-system"},
     {"call": "sleep-for", "args": {"seconds": 0}},
     {"call": "buffer-string", "expect": "alpha\nbeta"},
-    {"call": "window-list"}
+    {"call": "window-list"},
+
+    {"call": "find-file", "args": {"path": "new-file.txt"}},
+    {"type": "あ"},
+    {"keys": "RET"},
+    {"type": "b"},
+    {"keys": "RET"},
+    {"call": "save-buffer"},
+    {"readFile": "new-file.txt", "expect": "44GCCmIK"}
   ]
 }

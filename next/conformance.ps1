@@ -25,6 +25,7 @@ foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable(
 . (Join-Path $root "lock.ps1")
 $lock = Enter-NemLock
 $code = 0
+$registryFailed = $false   # 食い違い（固有を除く）があれば終了コード 1（conformance.md §1）
 try {
     function Invoke-Nem([string[]]$ArgList, [int]$Seconds) {
         $p = Start-Process -FilePath (Resolve-Path $Exe).Path -ArgumentList $ArgList -WorkingDirectory $tmp -PassThru
@@ -43,8 +44,8 @@ try {
         $allow = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root "spec-allow-win.json") | ConvertFrom-Json
         $must = @($diff | Where-Object { $_ -like "MUST:*" } | Where-Object { $line = $_; @($allow.options | Where-Object { $line -like "MUST: option $_.*" }).Count -eq 0 })
         $must | ForEach-Object { Write-Host $_ }
-        if (-not ($diff | Where-Object { $_ -like "--- *" })) { Write-Host "[spec] FAIL: spec-diff.py が結果を出さない" }
-        else { Write-Host ("--- registry: {0} must（固有として除いた後）" -f $must.Count) }
+        if (-not ($diff | Where-Object { $_ -like "--- *" })) { Write-Host "[spec] FAIL: spec-diff.py が結果を出さない"; $registryFailed = $true }
+        else { Write-Host ("--- registry: {0} must（固有として除いた後）" -f $must.Count); $registryFailed = $must.Count -gt 0 }
     }
     if (-not $SkipScripts) {
         if (-not $ScriptDir) { $ScriptDir = Join-Path $repo "external\nem.mac\docs\spec\conformance" }
@@ -67,4 +68,5 @@ try {
         if (Test-Path -LiteralPath $tmp) { Start-Sleep -Milliseconds 500 }
     }
 }
+if ($registryFailed -and $code -eq 0) { $code = 1 }
 exit $code
