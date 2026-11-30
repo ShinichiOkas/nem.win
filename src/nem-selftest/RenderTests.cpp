@@ -297,6 +297,57 @@ void runRenderTests(void (*check)(bool, const wchar_t*)) {
     check(nem::win::lineScrollColumns(79, 80) == 39 && nem::win::lineScrollColumns(150, 80) == 110,
           L"lineScrollColumns: scrolls the cursor to the middle when it would leave the window");
 
+    // ---- ミニバッファの 1 行の横の送り（fitMinibuffer）: 打っている所と後ろの注記が必ず見える ----
+    {
+        using nem::win::fitMinibuffer;
+        using nem::win::Grid;
+        auto cursorColumn = [](const nem::win::MinibufferLine& l) { return Grid::columnOf(l.text, l.cursor); };
+        const auto fits = fitMinibuffer(L"Find file: ", L"~/a.txt", 7, L"", L"", 80);
+        check(fits.text == L"Find file: ~/a.txt" && fits.cursor == fits.text.size(), L"fitMinibuffer: a short line is left as it is");
+
+        std::wstring path = L"~/";
+        for (int i = 0; i < 12; ++i) path += L"directory" + std::to_wstring(i) + L"/";
+        path += L"tail.txt";
+        const auto longPath = fitMinibuffer(L"Find file: ", path, path.size(), L"", L"", 40);
+        check(Grid::textWidth(longPath.text) <= 40 && cursorColumn(longPath) == 39 && longPath.cursor == longPath.text.size() &&
+                  longPath.text.rfind(L"Find file: $", 0) == 0 && longPath.text.size() >= 8 &&
+                  longPath.text.substr(longPath.text.size() - 8) == L"tail.txt",
+              L"fitMinibuffer: a long path keeps the prompt, marks the cut with $ and shows the end with the cursor");
+
+        const std::wstring note = L" [No match]";
+        const auto noted = fitMinibuffer(L"Find file: ", path, path.size(), note, L"", 40);
+        check(Grid::textWidth(noted.text) <= 40 && noted.text.find(L"tail.txt [No match]") != std::wstring::npos &&
+                  noted.cursor + note.size() == noted.text.size(),
+              L"fitMinibuffer: the transient note stays visible behind the cursor");
+
+        const auto longNote = fitMinibuffer(L"M-x ", L"abcdefghij", 10, std::wstring(100, L'n'), L"", 30);
+        check(Grid::textWidth(longNote.text) <= 30 && longNote.text.find(L"cdefghij") != std::wstring::npos && cursorColumn(longNote) < 30,
+              L"fitMinibuffer: a very long note never pushes the typed text out of sight");
+
+        const std::wstring question(60, L'q');
+        const auto longPrompt = fitMinibuffer(question + L" (yes or no) ", L"ye", 2, L"", L"", 40);
+        check(Grid::textWidth(longPrompt.text) <= 40 && longPrompt.text[0] == L'$' && cursorColumn(longPrompt) == 39 &&
+                  longPrompt.text.find(L"(yes or no) ye") != std::wstring::npos,
+              L"fitMinibuffer: a prompt longer than half the window scrolls with the input");
+
+        const std::wstring wide(40, L'\x6F22'); // 全角
+        const auto japanese = fitMinibuffer(L"Find file: ", wide, wide.size(), L"", L"", 30);
+        check(Grid::textWidth(japanese.text) <= 30 && cursorColumn(japanese) <= 29 && cursorColumn(japanese) >= 28,
+              L"fitMinibuffer: full-width characters are not split and the cursor stays inside");
+
+        const std::wstring composition = L"\x306B\x307B\x3093";
+        const auto composing = fitMinibuffer(L"Find file: ", path, path.size(), L"", composition, 40);
+        check(cursorColumn(composing) + Grid::textWidth(composition) + 1 <= 40,
+              L"fitMinibuffer: room is left for the IME composition and its caret");
+
+        bool inside = true;
+        for (int cols = 2; cols <= 60; ++cols) {
+            const auto l = fitMinibuffer(L"Find file: ", path, path.size(), L" [Sole completion]", L"", cols);
+            if (l.cursor > l.text.size() || cursorColumn(l) >= cols || Grid::textWidth(l.text) > cols) inside = false;
+        }
+        check(inside, L"fitMinibuffer: the cursor is inside the window at every width from 2 to 60");
+    }
+
     // ---- 13. C-v／M-v ----
     {
         nem::Editor ed;

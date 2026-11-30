@@ -36,4 +36,17 @@ WindowView makeWindowView(const nem::Window& window, bool selected, const std::o
 std::wstring modeLineText(const nem::Window& window, const nem::FileCoding& coding, bool readOnly, bool terminal,
                           const std::wstring& modeName);
 
+// 下の 1 行（ミニバッファ）を窓の幅（columns 桁）に収めた形。
+struct MinibufferLine {
+    std::wstring text;   // 画面に出す文字列（columns 桁に収まる）
+    size_t cursor = 0;   // text の中のカーソルの位置（UTF-16）
+};
+// 「問い + 入力 + 一時の注記（ [No match] など）」の 1 行を、打っている所が必ず見えるように横へ送る。
+//   inputCursor は input の中のカーソル（UTF-16）。composition は IME の未確定文字列（カーソルの位置に重ねて出すので、その幅も空ける）。
+//   収まればそのまま。はみ出すなら入力の頭の側を削って左端に "$" を出し、カーソルと後ろの注記が見える量だけ送る。
+//   問いが窓の幅の半分までなら問いは残して入力だけを送る。長ければ問いごと送る。
+//   （nem.mac のミニバッファは送らず右で切れる。送るのは nem.win の振る舞い。エコー領域は nem.mac と同じく送らず右で切る）
+MinibufferLine fitMinibuffer(const std::wstring& prompt, const std::wstring& input, size_t inputCursor,
+                             const std::wstring& note, const std::wstring& composition, int columns);
+
 } // namespace nem::win

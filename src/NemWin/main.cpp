@@ -274,8 +274,8 @@ std::vector<std::vector<nem::win::StyleRun>> BuildTerminalLineStyles(App& app, n
     return out;
 }
 
-// 統合点 3: editor.frames() の写しを FrameModel に組む（窓ごとのポイントは Editor が同期済み）。
-nem::win::FrameModel BuildFrameModel(App& app) {
+// 統合点 3: editor.frames() の写しを FrameModel に組む（窓ごとのポイントは Editor が同期済み）。columns は窓の幅（桁）。
+nem::win::FrameModel BuildFrameModel(App& app, int columns) {
     nem::win::FrameModel m;
     nem::Frame& frame = app.editor.frames().current();
     std::vector<nem::Window*> order = frame.windows();
@@ -319,13 +319,19 @@ nem::win::FrameModel BuildFrameModel(App& app) {
         // 統合点 11: readKeySequence／readChar の問い。前置きの途中は "C-x-" のような途中表示を続ける（keys.md §5）。
         std::wstring pend = app.keyReadDispatcher.echoText();
         if (pend.empty() && !app.keyReadKeys.empty()) { for (size_t i = 0; i < app.keyReadKeys.size(); ++i) { if (i) pend += L' '; pend += app.keyReadKeys[i]; } pend += L'-'; }
-        m.minibuffer = app.keyReadPrompt + pend;
+        const nem::win::MinibufferLine line = nem::win::fitMinibuffer(app.keyReadPrompt, pend, pend.size(), L"", L"", columns);
+        m.minibuffer = line.text;
         m.minibufferActive = true;
-        m.minibufferCursor = m.minibuffer.size();
+        m.minibufferCursor = line.cursor;
+    } else if (app.minibufferActive) {
+        // 打っている所（カーソルと、後ろに一時的に出す注記）が見えるように横へ送る
+        const nem::win::MinibufferLine line = nem::win::fitMinibuffer(app.minibufferPrompt, shownInput, shownInput.size(),
+                                                                     app.minibufferFlash, app.composition, columns);
+        m.minibuffer = line.text;
+        m.minibufferActive = true;
+        m.minibufferCursor = line.cursor; // 注記の前にカーソル
     } else {
-        m.minibuffer = app.minibufferActive ? (app.minibufferPrompt + shownInput + app.minibufferFlash) : app.echo;
-        m.minibufferActive = app.minibufferActive;
-        m.minibufferCursor = app.minibufferPrompt.size() + shownInput.size(); // flash の前にカーソル
+        m.minibuffer = app.echo; // エコー領域は nem.mac と同じく 1 行で、はみ出す右は切る
     }
     // 統合点 2: IME の未確定文字列（TSF の onCompositionChanged で写したもの。カーソル位置に下線で出す）
     //   ミニバッファが開いていればそこへ、そうでなければ選んでいる窓のポイントへ。
@@ -376,7 +382,7 @@ void SyncWindowGeometry(App& app, HWND hwnd) {
 void Paint(App& app, HWND hwnd) {
     EnsureCompileTimer(app); // compile・grep を起こした打鍵は必ず再描画を呼ぶ（外の口からの起動は afterBody も見る）
     SyncWindowGeometry(app, hwnd);
-    nem::win::FrameModel model = BuildFrameModel(app);
+    nem::win::FrameModel model = BuildFrameModel(app, app.renderer.gridSize(hwnd).cols);
     app.renderer.paint(hwnd, model);
 }
 

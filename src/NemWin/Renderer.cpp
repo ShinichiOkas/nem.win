@@ -561,9 +561,40 @@ void Renderer::drawModeline(const WindowView& view, const WindowRect& rect) {
     drawText(s, rect.col, row, f, toD2d(theme_.foreground()));
 }
 
+// 1 行を格子に置いて描く: 半角はまとめて、全角と代替の書体になりうる記号は 1 字ずつ桁に置く（カーソルの桁と字がずれない）。
+void Renderer::drawCells(std::wstring_view text, int row, int cols, const Face& face, const D2D1_COLOR_F& defaultFg) {
+    int col = 0;
+    std::wstring pending;
+    int pendingCol = 0;
+    auto flush = [&]() {
+        if (!pending.empty()) { drawText(pending, pendingCol, row, face, defaultFg); pending.clear(); }
+    };
+    for (size_t i = 0; i < text.size() && col < cols;) {
+        const size_t start = i;
+        const char32_t cp = nextCodePoint(text, i);
+        const int w = Grid::cellsAt(text, i, cp);
+        if (w == 2 && Grid::charWidth(cp) == 1) ++i; // VS16 は同じ塊で描く
+        while (i < text.size()) { // 結合文字は直前の字と同じ塊にする
+            size_t next = i;
+            if (Grid::charWidth(nextCodePoint(text, next)) != 0) break;
+            i = next;
+        }
+        const std::wstring_view piece = text.substr(start, i - start);
+        if (w == 2 || cp >= 0x2000) {
+            flush();
+            drawText(piece, col, row, face, defaultFg);
+        } else {
+            if (pending.empty()) pendingCol = col;
+            pending.append(piece);
+        }
+        col += w;
+    }
+    flush();
+}
+
 void Renderer::drawMinibuffer(const FrameModel& model, int row, int cols) {
     Face f;
-    drawText(model.minibuffer, 0, row, f, toD2d(theme_.foreground()));
+    drawCells(model.minibuffer, row, cols, f, toD2d(theme_.foreground()));
     if (!model.minibufferActive) return;
     size_t pos = std::min(model.minibufferCursor, model.minibuffer.size());
     int pc = Grid::columnOf(model.minibuffer, pos);

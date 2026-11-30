@@ -197,6 +197,7 @@ private:
     void drawText(std::wstring_view text, int col, int row, const Face& face, const D2D1_COLOR_F& defaultFg);
     void drawWindow(const WindowView& view, const WindowRect& rect, const FaceTable& faces, int tabWidth);
     void drawModeline(const WindowView& view, const WindowRect& rect);
+    void drawCells(std::wstring_view text, int row, int cols, const Face& face, const D2D1_COLOR_F& defaultFg);
     void drawMinibuffer(const FrameModel& model, int row, int cols);
     // IME の未確定文字列を桁・行の位置に重ねる（下線つき）。キャレットの線を引き、候補窓の位置（caretRect_）をそこにする。
     void drawComposition(const std::wstring& composition, size_t caret, int col, int row);
