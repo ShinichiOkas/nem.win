@@ -154,6 +154,7 @@ void enforceRegistryDeclarations(Editor& ed) {
     if (!c) continue;
     c->returnType = str(e, L"returnType", L"null");
     c->remote = str(e, L"remote", L"write");
+    c->recordable = flag(e, L"recordable");
   }
 }
 
