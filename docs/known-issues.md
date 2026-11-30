@@ -15,7 +15,7 @@
 | K-TEXT-3 | コードブロックの背景は「中の顔+code-block」という名前の顔を setFace で足して表す。顔の一覧・customize・custom.json の @faces は名前に + を含む顔を除く必要がある | next/src/text/CoreHighlighter.cpp layered |
 | K-SH-1 | 日本語入力（TSF）は本物の IME で未確認。組は実機で通った形（フック＋打鍵の供給を止める＋ITfKeystrokeMgr、テキストストアは proto/ime.cpp）。調べる時は NEM_SHELL_LOG に打鍵の振り分けと IME の出来事が出る（打った字が残る） | next/src/shell/Shell.cpp・ShellIme.cpp |
 | K-SH-2 | （解消）プレビューの窓は Shell とは別のスレッドの窓（NemPreview）が出す | next/src/features/preview/window |
-| K-SH-3 | 行は行ごとの IDWriteTextLayout（DrawGlyphRun のキャッシュではない）。端末の格子は 1 字ずつ組むので遅い。性能は未測定 | next/src/shell/ShellRender.cpp |
+| K-SH-3 | （解消・役 W）文章のバッファは行ごとの整形をやめ、書記素か ASCII の続きごとの整形を覚えて桁に置く。打鍵の描画は画面の外の窓で p95 3ms 前後（`next\perf.ps1 -Select keys`、日本語を含む場面）。端末の格子は 1 字ずつ組むまま（未測定） | next/src/shell/ShellText.cpp |
 | K-SH-4 | メニューの帯は暗い表示でも明るいまま | next/src/shell/Shell.cpp buildMenu |
 | K-SH-5 | scripts/snapshot.ps1・perf.ps1 は古い src の exe 向けのまま（nem-next の測定は next/perf.ps1）。nem-next は NEM_SHELL_OFFSCREEN=1・NEM_SNAPSHOT=<bmp> で絵を撮れる | next/src/shell/Shell.cpp 冒頭 |
 | K-SH-6 | 本物のキーボードの道（WH_KEYBOARD フック）は実行して確かめていない（積んだメッセージはフックを通らない。確かめたのは輪の側の同じ関数 takeKey）。OS のクリップボードの読み書きと、英字だけの問いで IME を閉じる書き込み（keys §7.2）も未確認 | next/src/shell/Shell.cpp |
@@ -38,7 +38,7 @@
 | K-OS-9 | 通知は実際に出していない（NEM_OS_DUMP の書き出しの口だけで、compile・grep・AI を走らせていないので呼び出しの道は未確認）。トーストはパッケージ ID の無い exe では HKCU の AppUserModelId の登録で出る見込み（未確認。登録を選んでいなければタスクバーの点滅だけ）。押しても nem は前に出ない見込み。短い compile・grep でも前面でなければ知らせる。nem.mac は通知を出さない（Windows 側の追加） | next/src/shell/ShellWinRt.cpp・Shell.cpp doNotify |
 | K-OS-10 | 外へのドラッグのため、選んだ範囲の字の上を左ボタンで押した時は、離すまで（または引くまで）中核へ送らない。nem.mac は範囲の中から引くと選び直しになるが、nem-next は文字を外へ出す（Shift・Ctrl・Alt を押していれば今まで通り）。端末のバッファは対象外。nem から出した文字を nem の窓（別のフレームも）に落としても何も入れない（nem の中での移動・コピーは無い） | next/src/shell/Shell.cpp onRegion |
 | K-OS-4 | 起動の後に引数のファイルが開くまで、まっさらな LOCALAPPDATA の試験では数秒かかった（JS の場の立ち上げの後に開く。仕様の順どおり。性能は未測定） | next/src/core/Core.cpp run |
-| K-OS-5 | マウス: 2 回押しの語の判定は IsCharAlphaNumericW（サロゲートの字は全部語とみなす）。最後の行より下を押すとバッファの末尾（nem.mac は最後の行のその桁）。確かめは --drive の mouse の手と、自分の画面の外の窓へのマウスのメッセージ（2 回押し・ドラッグ・窓の外へのドラッグ・横送りの行・ミニバッファ）。実物のマウス・拡大率の違う画面・IME の変換中のクリックは未確認 | next/src/core/View.cpp handleMouse |
+| K-OS-5 | マウス: 2 回押しの語の判定は IsCharAlphaNumericW（サロゲートの字は全部語とみなす）。文章の窓の最後の表示行より下を押すと、最後の表示行のその桁（nem.mac と同じ。役 W）。確かめは --drive の mouse の手と、自分の画面の外の窓へのマウスのメッセージ（2 回押し・ドラッグ・窓の外へのドラッグ・横送りの行・ミニバッファ）。実物のマウス・拡大率の違う画面・IME の変換中のクリックは未確認 | next/src/core/View.cpp handleMouse |
 | K-PV-5 | 窓の試験で 1 回だけ（00:54・メモリが逼迫した時間）、プレビューの窓が出なかった。打った字を足す回だったのにバッファは未変更のまま終了しており、積んだ打鍵が届いていない見込み（プレビューの窓の側とは限らない）。原因は未調査。同じ版のその後の起動では出た。再発したら NEM_SNAPSHOT で主窓を撮ると切り分けられる | next/src/shell/Shell.cpp |
 | K-TERM-1 | 端末の全角の判定が中身（termCharWidth・terminal.md §3.7）と窓の格子（ShellRender の isWide）で別の表。絵文字・一部の記号で桁がずれうる | next/src/shell/ShellRender.cpp isWide |
 | K-TERM-2 | 端末の顔は「term:…」という名前で顔の表に足す。顔の一覧・customize に出うる。真色を大量に使う出力では顔が増え続ける（引くのは順に比べるので遅くなる・番号は 16 ビット）。打ち消し線は描かない | next/src/features/terminal/Terminal.cpp faceName |
@@ -51,7 +51,7 @@
 | K-SPEC-3 | next/conformance.ps1 は実行のたびに %TEMP%\nem-next-spec-<pid> が残ることがある（終わった直後は消せず、黙って残す。後からは消せる） | next/conformance.ps1 finally |
 | K-SPEC-4 | js-api §3.4 の nem.highlight の例は f-type だが、見た目が同じ顔は名前の順で先の物になる（Mac の Highlight.swift highlightHTML を読むと f-builtin になりうる。nem.win も同じ。Mac では実行して確かめていない）。nem.mac への文書の直しの提案 | external/nem.mac/docs/spec/js-api.md §3.4 |
 | K-M-1 | （解消・役 Q）set-option の値の問いは `Set <名> to (<型>, now <今の値>): ` で入力は空。終わるとエコーに `<名> = <値>`（--drive で fill-column に 20・33 を打って確かめた） | next/src/features/customize/Customize.cpp |
-| K-OS-8 | （解消・役 Q）横に送っている長い行は、前の送り量でカーソルが見える間は送りを変えない（押した字が動かない。自分の画面の外の窓へのマウスのメッセージで、同じ所を 2 回押して同じ位置・引くと続いた範囲・2 回押しのメッセージでその語が選ばれることを確かめた。実物のマウスは未確認） | next/src/shell/ShellRender.cpp windowShift |
+| K-OS-8 | （解消・役 Q）横に送っている長い行は、前の送り量でカーソルが見える間は送りを変えない（押した字が動かない。自分の画面の外の窓へのマウスのメッセージで、同じ所を 2 回押して同じ位置・引くと続いた範囲・2 回押しのメッセージでその語が選ばれることを確かめた。実物のマウスは未確認） | next/src/core/View.cpp（横のずれは display.md §3 の式。役 W が windowShift を置き換えた。置き換え後の「押した字が動かない」は式からの判断で、撮影では確かめていない） |
 | K-MCP-1 | （解消・役 A）外の口・M-x ai のツールの説明文が mac と違うコマンドが 11 個（auto-fill-mode・describe-key・describe-key-briefly・describe-mode・get-option・list-options・mode-info・read-only-mode・save-options・set-option・where-is）。中核が登録簿の doc を上書きしている。引数の形は一致 | next/src/core/Keymap.cpp・Modes.cpp・Options.cpp |
 | K-MCP-2 | sleep-for の本体（キー・M-x・JS・call-command）は中核のスレッドで待つ。タイマーは回るが、待つ間は画面を描き直さず打鍵も処理しない。外の口と M-x ai は止めずに待つ | next/src/features/remote/RemoteCommands.cpp |
 | K-MCP-3 | NEM_SOCKET に名前付きパイプ（\\.\pipe\…）を与える形は未対応（口は AF_UNIX だけ・remote-mcp.md §6） | next/src/features/remote/RemoteServer.cpp |
@@ -61,6 +61,10 @@
 | K-PV-7 | 編集画面の表（display.md §6・役 V 2026-12-01 02:50）: 画面の外の窓の撮影と自作の台本で、§6.3 の例・寄せ・字下げ・閉じないセル・コードブロック・§6.4 の横送り・押下・窓の分割・顔 table の色を確認。**未確認**: 表の行での日本語の変換中（コードを読んだだけ）・暗い表示・実物のマウス。22-display の台本に表の手順は無い。国旗の絵文字は Windows のフォントに字形が無く英字 2 つの形で出る（桁は 2 で表はそろう） | next/src/core/Tables.cpp・external/nem.mac/Tests/ui/markdown-sample.md |
 | K-PV-8 | プレビューの窓の普通の道は、窓を覆った状態（NEM_PREVIEW_CLOAK=1）で、置き場が作業領域の内側・焦点と前面を取らないことまで確認。nem が前面の時に前へ出す手順・右隣に並ぶ見え方・拡大率の違うモニタへの移動は未確認 | next/src/features/preview/window/PreviewWindow.cpp |
 | K-SH-8 | 窓の撮影でメニューの帯が写らない・一部だけ写ることがある（0e8d355 と a67c58b を同じ条件で 4 回ずつ撮ると、どちらも 3 回は帯が白で 1 回は 4 つ。a67c58b の後退ではない。撮影の道だけか実の窓でもかは未確認） | next/launch-check.ps1 の撮影（役 A）。**調べた結果（役 T・bb5c18b・02:12）: 再現しない。** 撮影の前の待ち 100ms で 8 回・2500ms で 8 回・6000ms で 4 回、20 回すべて帯の 4 項目が写った（代表 1 枚を目で確認・残りは帯の行の暗い画素の数が同じ）。コードは、メニューを CreateWindowExW の時に全項目ごと付けて後で作り替えず、WM_NC* は処理せず DefWindowProc に任せている（next/src/shell/Shell.cpp）。直す所は見つからず、コードは変えていない。実の窓で起きるかは未確認のまま。また欠けたら、その時の撮影の引数を添える |
+| K-DISP-1 | 画面（display.md・役 W）で**未確認**: 本物の IME での未確定の表示と候補窓の位置（撮影は手元の一時の差し込み口で描画だけを見た）・実物のマウスと横ホイール・等幅でないフォントを font-family に指定した時・暗い表示・拡大率の違う画面 | next/src/shell/ShellText.cpp |
+| K-DISP-2 | IME の変換中の文節の太い下線（display.md §7 推奨）が無い（TSF の表示属性を読んでいない。全体が細い下線） | next/src/shell/ShellIme.cpp |
+| K-DISP-3 | とても長い 1 行（数 MB）は、描くたびに行の全部の桁を置き直す（未測定） | next/src/core/Display.cpp ScreenLines::line |
+| K-DISP-4 | 窓の先頭は「行の番号と、その中の何番目の表示行か」で持つ（nem.mac は本文の位置の目印）。窓の幅を変えた時や、先頭より上をほかの窓で書き換えた時は、見える先頭がずれることがある | next/include/nem/core/Editor.h Window::top |
 | K-M-4 | 【役 K】打鍵の道をコードで読んだ結果の未確認（本物のキーボードが要る）: 英語配列で日本語入力の入り切りに使う Alt+` が VK_KANJI でなく Alt＋VK_OEM_3 で届くと、nem が M-` として取り IME に渡らない見込み。日本語配列はいまの配列の字を使うので記号と「ろ」(VK_OEM_102) は通る見込み。Shift+0 だけは配列に字が無く、前置きの後・Ctrl/Alt つきでは英語配列の ) になる | next/src/boundary/ShellRules.cpp routeRawKey・next/src/shell/ShellKeys.cpp asciiBase |
 | K-PERF-1 | 起動で時々、打鍵が効くまで約 6 秒（役 P が起動版 02:00 の写しで 7 回の中に 6035・6103ms）。役 U は再現できず: 起動版の写しを WM_CLOSE／強制終了 × 間隔 700ms／0ms（閉じてすぐ開く・落ちた後に開く）で約 110 回起こして最大 1.9 秒、その後の約 150 回で最大 3.0 秒。2〜3 秒の遅い回は、どれか 1 つの段で止まるのではなく WebView2 の制御と頁（子プロセスの起動）と後ろの段が全部伸びていた（ほかのビルドが並ぶ時）。6 秒の原因は未確認。手掛かり（未確認）: 道具は起こす直前に同梱の JS を一時フォルダへ写すので、書いた直後の JS の初回の読みが OS の側で約 5.9 秒止まる現象（docs/performance-next.md の「測り方の注意」）と同じ可能性がある。もう一度出たら perf.ps1 が 2 秒を超えた回の全部の段を出す（js.<ファイル> の段で空くか、WebView2 の段で空くかで分かる） | docs/performance-next.md「起動の段」・next/perf.ps1 -Select startup |
 | K-PERF-2 | 起動 → 打鍵が効くまでが旧版（397ms）より遅い。WebView2 の準備を窓と並べて先に始めて縮めたが（交互の測定で中央値 686→589ms。負荷の高い時）、まだ旧版より遅い。残りの大きい段は WebView2 の制御の作成（約 300ms）・頁（約 90ms。うち HTML を返してから relay.js を求めるまで約 80ms）・同梱の JS 6 本（約 40〜80ms。nem.* 1 回ごとに worker と中核を往復）。ブラウザの引数（--no-proxy-server・--disable-gpu・SmartScreen や背景の通信の停止・サイトの分離の停止）は、差が測定のばらつきの内で採っていない | docs/performance-next.md「起動の段」・next/src/jshost/WebView2Host.cpp・next/src/core/JsPort.cpp |
