@@ -141,6 +141,8 @@ class ISearch final : public KeyReader {
     }
     const bool turned = backward != backward_;
     backward_ = backward;
+    if (turned) repeats_ = 0;
+    else ++repeats_;
     if (failing_ && !turned) {
       find(ed, backward_ ? b->size() : 0);  // 回り込む
       return;
@@ -179,10 +181,55 @@ class ISearch final : public KeyReader {
     if (Window* w = ed.windowShowing(buffer_)) w->followCursor = true;
   }
 
+  // 始めた位置から from の向きで探して target に着くまでの回数（着かなければ 0）
+  static long long stepsTo(Buffer& b, const text::SearchSpec& spec, Pos from, Pos target) {
+    Pos p = from;
+    for (long long n = 1; n <= 10000; ++n) {
+      auto m = findOne(b, spec, p, spec.backward ? 0 : b.size());
+      if (m && spec.regex && !spec.backward && m->start == m->end && m->start == p && p < b.size()) m = findOne(b, spec, p + 1, b.size());
+      if (!m) return 0;
+      p = spec.backward ? m->start : m->end;
+      if (p == target) return n;
+    }
+    return 0;
+  }
+
+  // 抜けたときの結果を、始めた位置から再生して同じ位置に着く呼び出しにして記録の口へ流す
+  void record(Editor& ed, Buffer& b) {
+    if (cancelled_ || failing_ || incomplete_ || query_.empty() || !b.isearchMatch || !ed.commands().invocationObserver) return;
+    auto emit = [&](bool backward, long long count) {
+      Invocation inv;
+      inv.name = std::wstring(regex_ ? L"re-search-" : L"search-") + (backward ? L"backward" : L"forward");
+      inv.args = Value::obj();
+      inv.args.set(regex_ ? L"regexp" : L"string", Value::string(query_));
+      if (count != 1) inv.args.set(L"count", Value::integer(count));
+      ed.commands().invocationObserver(inv);
+    };
+    const Pos target = b.point();
+    try {
+      if (const long long n = stepsTo(b, makeSpec(query_, regex_, backward_), origin_, target)) {
+        emit(backward_, n);
+        return;
+      }
+      const Pos farEnd = backward_ ? b.isearchMatch->second : b.isearchMatch->first;
+      if (const long long k = stepsTo(b, makeSpec(query_, regex_, !backward_), origin_, farEnd)) {
+        if (stepsTo(b, makeSpec(query_, regex_, backward_), farEnd, target) == 1) {
+          emit(!backward_, k);
+          emit(backward_, 1);
+          return;
+        }
+      }
+    } catch (const NemError&) {
+      return;
+    }
+    emit(backward_, repeats_ + 1);
+  }
+
   void finish(Editor& ed) {
     Buffer* b = ed.buffer(buffer_);
     if (!query_.empty()) (regex_ ? last_->regex : last_->text) = query_;
     if (!b) return;
+    record(ed, *b);
     b->isearchMatch.reset();
     if (!cancelled_ && b->point() != origin_) {
       b->setMark(origin_);
@@ -196,6 +243,7 @@ class ISearch final : public KeyReader {
   Pos origin_;
   std::wstring query_, good_;
   bool failing_ = false, incomplete_ = false, cancelled_ = false;
+  long long repeats_ = 0;
 };
 
 // ---------------------------------------------------------------- query-replace
@@ -303,6 +351,16 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
   }
 
   long long count() const { return count_; }
+  bool canGoBack() const { return !history_.empty(); }
+  void note(wchar_t a) { answers_ += a; }
+  // 対話で終えたときに、応答の列ごと 1 つの呼び出しとして記録の口へ流す
+  void record() {
+    if (!ed_.commands().invocationObserver) return;
+    Invocation inv;
+    inv.name = regex_ ? L"query-replace-regexp" : L"query-replace";
+    inv.args = Value::obj({{L"from", Value::string(from_)}, {L"to", Value::string(to_)}, {L"answers", Value::string(answers_)}});
+    ed_.commands().invocationObserver(inv);
+  }
   std::wstring prompt() const {
     return std::wstring(L"Query replacing ") + (regex_ ? L"regexp " : L"") + from_ + L" with " + to_ + L": (? for help)";
   }
@@ -325,6 +383,7 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
   bool replacedHere_ = false;
   long long count_ = 0;
   std::vector<Pos> history_;
+  std::wstring answers_;
 };
 
 class QueryReplaceReader final : public KeyReader {
@@ -349,13 +408,16 @@ class QueryReplaceReader final : public KeyReader {
       ed.beep();
       return true;
     } else {
+      q_->record();
       q_->finish();
       return false;
     }
     ed.clearMessage();
+    if (a != L'^' || q_->canGoBack()) q_->note(a);
     if (!q_->answer(a)) {
       auto q = q_;
       ed.popReader(this);
+      q->record();
       q->finish();
     }
     return true;
