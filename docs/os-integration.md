@@ -6,7 +6,9 @@
 
 - **済**: 対応済み・実機で確かめた
 - **一部**: 実装したが未検証、または一部だけ
-- **未着手**: まだ作っていない（現時点ではすべてこれ）
+- **未着手**: まだ作っていない
+
+状態の列は作り直しの版（`next/`・nem-next）のもの。登録の名前は nem-next（入れてある nem とは別）。インストールは `next\install.ps1`（`-Register` を付けた時だけ、次の起動から登録する）。
 - **対象外**: 作らない。理由を添える
 
 層: **コア** = Visual Studio Build Tools だけでビルドでき、`nem.exe` 本体に入る。**プラグイン** = MSIX のパッケージ拡張・パッケージ ID が要るもので、別にビルドして後から入れる。プラグインが無くてもコアは完全に動き、プラグインは外部操作の口（W-4）か URL スキーム（W-6）を呼ぶだけの薄いつなぎにとどめる（nem.mac の「コアとプラグインの分離」と同じ）。
@@ -17,25 +19,25 @@
 
 | 連携 | 内容 | Windows の仕組み | nem.mac の対応物 | 状態 | W-* | 層 |
 |---|---|---|---|---|---|---|
-| エクスプローラーの「プログラムから開く」 | 右クリック > プログラムから開く に nem が出る | `HKCU\Software\Classes\Applications\nem.exe\shell\open\command`（`"%1"`）と `OpenWithList`／`SupportedTypes` | Finder の「このアプリで開く」（CFBundleDocumentTypes） | 未着手 | W-23 | コア |
-| 既定のアプリ・ファイルの関連付け | 拡張子を nem に関連付けて、ダブルクリックで開く | `HKCU\Software\Classes\.ext` と ProgID（`nem.File` など）。登録は初回起動時（`HKCU`。`install.bat` では触らない。W-24）。ユーザーの既定の選択は `UserChoice` が OS 保護でスクリプトから書けないため、設定アプリ（ms-settings:defaultapps）を開いて利用者が選ぶ | Finder のダブルクリック・CFBundleDocumentTypes | 未着手 | W-23 | コア |
-| 「nem で開く」の右クリック項目 | 任意のファイル・フォルダーの右クリックに直接出す | `HKCU\Software\Classes\*\shell\nem`（クラシックメニュー。Windows 11 では「その他のオプション」の中）。Windows 11 の新しいメニューに直接出すのは IExplorerCommand＋パッケージ ID が要る（要確認） | Finder のサービス | 未着手 | W-23 | クラシックはコア／新メニューはプラグイン |
-| URL スキーム `nemac:` | `nemac://open?path=…&line=…&column=…` で起動・既存の nem へ渡す | `HKCU\Software\Classes\nemac`（`URL Protocol`・`shell\open\command`）。引数は起動の口（W-23）へ流す | CFBundleURLTypes の `nemac://`（いまは open だけ） | 未着手 | W-6・W-23 | コア（プラグインの土台でもある） |
-| コマンドライン起動と単一インスタンス | `nem.exe [+行] ファイル…`。起動中の nem があればそこへ `find-file` を送り、無ければ自分が立ち上がる | 名前付き mutex で起動中を見つける。渡す道は外部操作の口（AF_UNIX `%USERPROFILE%\.nem\nem.sock`。ダメなら名前付きパイプ）、口が無ければ `WM_COPYDATA`。`+行` は files-state.md §4.2 に従う | ランチャー `~/.local/bin/nem`（zsh）と URL 経由 | 未着手 | W-4・W-23 | コア |
-| ジャンプリスト（最近使ったファイル） | タスクバーの nem の右クリックに最近のファイル | `SHAddToRecentDocs`（ファイルを開く・保存するたび）と `ICustomDestinationList`／自動の「最近」。ファイルの関連付けが登録済みのとき出る | 最近使った項目（NSDocumentController） | 未着手 | W-23 | コア |
-| ジャンプリスト（タスク） | 新規バッファ・開いているバッファ・`*scratch*` などの固定タスク | `ICustomDestinationList` ＋ `IShellLink`（引数 `nem.exe --…`。実際の引数の文法は未決・要確認） | Dock メニュー（applicationDockMenu） | 未着手 | W-23 | コア |
+| エクスプローラーの「プログラムから開く」 | 右クリック > プログラムから開く に nem が出る | `HKCU\Software\Classes\Applications\nem.exe\shell\open\command`（`"%1"`）と `OpenWithList`／`SupportedTypes` | Finder の「このアプリで開く」（CFBundleDocumentTypes） | 一部（選んだ時だけ登録。書く中身を出力して確認。レジストリへは未確認） | W-23 | コア |
+| 既定のアプリ・ファイルの関連付け | 拡張子を nem に関連付けて、ダブルクリックで開く | `HKCU\Software\Classes\.ext` と ProgID（`nem.File` など）。登録は初回起動時（`HKCU`。`install.bat` では触らない。W-24）。ユーザーの既定の選択は `UserChoice` が OS 保護でスクリプトから書けないため、設定アプリ（ms-settings:defaultapps）を開いて利用者が選ぶ | Finder のダブルクリック・CFBundleDocumentTypes | 一部（ProgID と候補の登録だけ。選んだ時だけ。既定は奪わない。レジストリへは未確認） | W-23 | コア |
+| 「nem で開く」の右クリック項目 | 任意のファイル・フォルダーの右クリックに直接出す | `HKCU\Software\Classes\*\shell\nem`（クラシックメニュー。Windows 11 では「その他のオプション」の中）。Windows 11 の新しいメニューに直接出すのは IExplorerCommand＋パッケージ ID が要る（要確認） | Finder のサービス | 一部（クラシックメニュー。選んだ時だけ登録。レジストリへは未確認） | W-23 | クラシックはコア／新メニューはプラグイン |
+| URL スキーム `nemac:` | `nemac://open?path=…&line=…&column=…` で起動・既存の nem へ渡す | `HKCU\Software\Classes\nemac`（`URL Protocol`・`shell\open\command`）。引数は起動の口（W-23）へ流す | CFBundleURLTypes の `nemac://`（いまは open だけ） | 一部（引数で受ける側は画面の外の窓で確認。スキームの登録は選んだ時だけ・未確認） | W-6・W-23 | コア（プラグインの土台でもある） |
+| コマンドライン起動と単一インスタンス | `nem.exe [+行] ファイル…`。起動中の nem があればそこへ `find-file` を送り、無ければ自分が立ち上がる | 名前付き mutex で起動中を見つける。渡す道は外部操作の口（AF_UNIX `%USERPROFILE%\.nem\nem.sock`。ダメなら名前付きパイプ）、口が無ければ `WM_COPYDATA`。`+行` は files-state.md §4.2 に従う | ランチャー `~/.local/bin/nem`（zsh）と URL 経由 | 一部（+行・フォルダー・無いファイル・2 つ目の起動の受け渡し〈WM_COPYDATA〉を画面の外の窓で確認。前面に出る所は未確認） | W-4・W-23 | コア |
+| ジャンプリスト（最近使ったファイル） | タスクバーの nem の右クリックに最近のファイル | `SHAddToRecentDocs`（ファイルを開く・保存するたび）と `ICustomDestinationList`／自動の「最近」。ファイルの関連付けが登録済みのとき出る | 最近使った項目（NSDocumentController） | 一部（選んだ時だけ SHAddToRecentDocs。実機は未確認） | W-23 | コア |
+| ジャンプリスト（タスク） | 新規バッファ・開いているバッファ・`*scratch*` などの固定タスク | `ICustomDestinationList` ＋ `IShellLink`（引数 `nem.exe --…`。実際の引数の文法は未決・要確認） | Dock メニュー（applicationDockMenu） | 未着手（引数なしの起動は前に出すだけで「新しい窓」にならない。K-OS-2） | W-23 | コア |
 | タスクバーの進捗 | compile・grep・LLM 応答など長い処理の進み具合・エラーの色 | `ITaskbarList3::SetProgressValue`／`SetProgressState` | 該当なし（Dock のバッジに近い） | 未着手 | — | コア |
 | タスクバーのサムネイル | 窓のサムネイルと、サムネイルのツールバー（任意）。ホバーのプレビュー | `DwmSetIconicThumbnail` は不要（通常の窓は自動）。`ITaskbarList3::ThumbBarAddButtons` は後回し（要確認） | 該当なし | 未着手 | — | コア |
 | タスクバーのバッジ・点滅 | 外から完了を知らせる（通知を出さない軽い版） | `ITaskbarList3::SetOverlayIcon`・`FlashWindowEx` | Dock のバッジ | 未着手 | — | コア |
-| ドラッグ＆ドロップ（ファイル） | エクスプローラーからファイルを窓へ。開く | `IDropTarget`（`CF_HDROP`）。窓側は `RegisterDragDrop`。管理者権限で動く nem に通常権限のエクスプローラーから落とせない OS の制限（UIPI）は注記する | NSDraggingDestination | 未着手 | W-10 | コア |
+| ドラッグ＆ドロップ（ファイル） | エクスプローラーからファイルを窓へ。開く | `IDropTarget`（`CF_HDROP`）。窓側は `RegisterDragDrop`。管理者権限で動く nem に通常権限のエクスプローラーから落とせない OS の制限（UIPI）は注記する | NSDraggingDestination | 一部（WM_DROPFILES で開く。実機は未確認） | W-10 | コア |
 | ドラッグ＆ドロップ（テキスト） | 他アプリから選択テキストを窓・ミニバッファへ。nem から外へ出す | `IDropTarget`（`CF_UNICODETEXT`）・`IDropSource`・`DoDragDrop` | 同上 | 未着手 | W-20 | コア |
-| クリップボード | kill と yank が OS のクリップボードとつながる。CRLF の扱い | Win32（`CF_UNICODETEXT`）。W-20: 書くときは CRLF、読むときは LF に直す（入口で LF に直す）。他アプリのクリップボードの変化は `AddClipboardFormatListener`（kill ring との同期。要確認） | NSPasteboard | 未着手 | W-20 | コア |
+| クリップボード | kill と yank が OS のクリップボードとつながる。CRLF の扱い | Win32（`CF_UNICODETEXT`）。W-20: 書くときは CRLF、読むときは LF に直す（入口で LF に直す）。他アプリのクリップボードの変化は `AddClipboardFormatListener`（kill ring との同期。要確認） | NSPasteboard | 一部（kill と yank が CF_UNICODETEXT とつながる。OS のクリップボードでは未確認。K-SH-6） | W-20 | コア |
 | クリップボードの履歴・クラウド | Win+V の履歴・他の PC への同期 | OS 側の機能。nem は通常の書き込みをするだけで、履歴に載せたくない内容（API キーなど）は `ExcludeClipboardContentFromMonitorProcessing`／`CanIncludeInClipboardHistory`（要確認）で除外する | 該当なし | 未着手 | — | コア |
 | Windows の検索（インデックス） | nem で書いたファイルの中身が検索で引ける | 通常のテキストは Windows Search のインデクサが拡張子の IFilter で索引する。**独自の索引・独自形式のプロトコルハンドラは作らない（対象外）**。`.nem` 配下の状態ファイルは検索から外れてよい | Spotlight（検索）。通常テキストは OS が索引 | 対象外（独自のインデクサ登録は作らない。通常のテキストは OS が索引） | — | — |
 | Windows の検索・スタート（アクション） | スタートや検索から nem のコマンドを実行 | 公開された入口が無い（Windows 11 のコマンド系の入口は要確認）。当面は nem の URL スキーム（W-6）を検索結果から開く運用 | Spotlight（アクション）。App Intents | 未着手・調査 | W-6 | プラグイン（要確認） |
 | 共有（Share contract） | 他アプリの共有メニューから nem へ。nem から選択範囲を他アプリへ | 受け取る側は ShareTarget（パッケージ ID が要る）、送る側は `IDataTransferManagerInterop::ShowShareUIForWindow`（要確認）。受け取った内容は外部操作の口の `find-file`／新しいバッファへ流す | 共有（NSSharingServicePicker）・サービス | 未着手 | W-4・W-6 | プラグイン（受け取り）／コア（送る側。要確認） |
 | 通知（トースト） | compile 完了・長い grep・LLM 応答・端末の終了など | `ToastNotificationManager`（WinRT。パッケージ ID が無い exe では AppUserModelID の登録＋スタートメニューのショートカットが要る。要確認）。無い場合は `Shell_NotifyIcon` のバルーンを代わりとする | UserNotifications | 未着手 | — | コア（AUMID 登録で。要確認） |
-| 明暗テーマ | OS のライト／ダークに窓の外観が追従 | `HKCU\...\Themes\Personalize\AppsUseLightTheme` と `WM_SETTINGCHANGE("ImmersiveColorSet")`。タイトルバーは `DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE)`。`named` 色は decisions.md の対応どおり割り当てる | ダークモード（動的な NSColor） | 未着手 | — | コア |
+| 明暗テーマ | OS のライト／ダークに窓の外観が追従 | `HKCU\...\Themes\Personalize\AppsUseLightTheme` と `WM_SETTINGCHANGE("ImmersiveColorSet")`。タイトルバーは `DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE)`。`named` 色は decisions.md の対応どおり割り当てる | ダークモード（動的な NSColor） | 一部（本文とタイトルバーが追従。メニューの帯は明るいまま。K-SH-4） | — | コア |
 | アクセント色 | OS のアクセント色を `named` 色（link など）に反映 | `UISettings::GetColorValue(UIColorType::Accent)`（WinRT）か `DwmGetColorizationColor`。変更の通知は `WM_DWMCOLORIZATIONCOLORCHANGED` か `UISettings::ColorValuesChanged` | アクセントカラー | 未着手 | — | コア |
 | ハイコントラスト | OS のハイコントラストのテーマでは、その色に従う | `SystemParametersInfo(SPI_GETHIGHCONTRAST)`・`GetSysColor`・`WM_SYSCOLORCHANGE`。`named` 色をシステム色へ割り当てる。テーマ（顔）より優先する | アクセシビリティの「コントラストを上げる」 | 未着手 | — | コア |
 | 日本語 IME・TSF | 変換・候補窓の位置・変換中の下線。前置きキーの直後の 1 打は IME を通さない。英字だけのミニバッファでは IME を閉じる（keys.md §7） | TSF（`ITfThreadMgr`・`ITextStoreACP2`・`ITfContextOwnerCompositionSink`）。①前置きキー直後は `WM_KEYDOWN` の仮想キーを英字配列で読み IME に渡さない ②英字ミニバッファの間は `ImmSetOpenStatus` 相当で閉じ、終わったら戻す。候補窓の位置は `GetTextExt` で返す | NSTextInputClient・TIS（日本語 IME は実機で入力できた） | 未着手 | W-15・W-20 | コア |
