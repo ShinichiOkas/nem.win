@@ -39,7 +39,7 @@ target_link_libraries(NemText PUBLIC icu)
 add_library(NemCore STATIC src/core/Core.cpp src/core/JsPort.cpp
   src/core/Command.cpp src/core/KeyName.cpp src/core/Keymap.cpp src/core/Options.cpp src/core/Hooks.cpp src/core/Modes.cpp
   src/core/Coding.cpp src/core/FileIO.cpp src/core/Persist.cpp
-  src/core/Editor.cpp src/core/Run.cpp src/core/View.cpp src/core/Commands.cpp src/core/Registry.cpp src/core/Features.cpp src/core/Startup.cpp src/core/Display.cpp src/core/Cells.cpp
+  src/core/Editor.cpp src/core/Run.cpp src/core/View.cpp src/core/Commands.cpp src/core/Registry.cpp src/core/Features.cpp src/core/Startup.cpp src/core/Display.cpp src/core/Cells.cpp src/core/Tables.cpp
   src/core/RegistryDump.cpp
   src/core/Help.cpp src/core/NemApi.cpp src/core/SearchCommands.cpp src/core/CoreCommands.cpp src/core/PartialEdit.cpp
   src/text/CoreHighlighter.cpp)  # 色付けの本体を中核の口につなぐ（役 C）
