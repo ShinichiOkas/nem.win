@@ -110,6 +110,10 @@ struct WindowView {
     std::wstring modeline;     // モードラインの文字列（組む側が作る。空なら Renderer が `-UUU:----F1  名前` の形を作る）
     std::vector<std::vector<StyleRun>> lineStyles; // 行ごとの顔の区間（topLine からの相対。無ければ既定の見た目）
     bool selected = false;
+    // リージョン（ポイントとマークの間）。regionActive が真のときだけ Theme::region() の色で塗る。位置は UTF-16 のオフセット。
+    bool regionActive = false;
+    size_t regionStart = 0;
+    size_t regionEnd = 0;
 };
 
 // 窓の画素の矩形（桁・行の単位）。layout() の結果。

@@ -524,10 +524,60 @@ void testKeyboardQuit(void (*check)(bool, const wchar_t*)) {
     check(kq && kq->implemented && !kq->recordable, L"keyboard-quit is implemented and not recordable");
 }
 
+// ---- サバイバル T050〜T061: M-%・C-M-% の応答キーとレジスタのキーを、窓の入力と同じ経路（feedKey）で通す ----
+void testQueryReplaceAndRegisterKeys(void (*check)(bool, const wchar_t*)) {
+    auto makeEd = [](nem::Editor& ed, const wchar_t* text, std::vector<std::wstring>& answers) {
+        ed.askString = [&answers](const std::wstring&, const std::wstring&, std::function<void(const std::wstring&)> done) {
+            std::wstring a = answers.empty() ? L"" : answers.front();
+            if (!answers.empty()) answers.erase(answers.begin());
+            done(a);
+        };
+        ed.readChar = [&answers](const std::wstring&, std::function<void(const std::wstring&)> done) {
+            std::wstring a = answers.empty() ? L"" : answers.front();
+            if (!answers.empty()) answers.erase(answers.begin());
+            done(a);
+        };
+        ed.currentBuffer().setText(text);
+        ed.currentBuffer().setPoint(0);
+    };
+    auto qr = [&](const wchar_t* text, const wchar_t* start, std::vector<std::wstring> ans, const wchar_t* keys) {
+        nem::Editor ed;
+        makeEd(ed, text, ans);
+        ed.feedKeys(start);
+        ed.feedKeys(keys);
+        return ed.currentBuffer().text();
+    };
+    check(qr(L"foo foo foo", L"M-%", {L"foo", L"X"}, L"SPC DEL SPC") == L"X foo X", L"T050/T052/T054: M-% SPC DEL SPC -> 'X foo X'");
+    check(qr(L"foo foo foo", L"M-%", {L"foo", L"X"}, L"!") == L"X X X", L"T055: M-% ! replaces all");
+    check(qr(L"foo foo", L"M-%", {L"foo", L"X"}, L", RET") == L"X foo", L"T053/T057: M-% , replaces and stays, RET ends");
+    check(qr(L"foo foo", L"M-%", {L"foo", L"X"}, L"DEL ^ SPC RET") == L"X foo", L"T056: M-% DEL ^ SPC goes back to the previous match");
+    check(qr(L"ab12 cd34", L"C-M-%", {L"[a-z]+([0-9]+)", L"$1"}, L"!") == L"12 34", L"T051: C-M-% regexp with $1");
+
+    // レジスタ: C-x r s / C-x r i / C-x r SPC / C-x r j（1 文字は readChar で読む）
+    {
+        nem::Editor ed;
+        std::vector<std::wstring> ans = {L"a", L"a"};
+        makeEd(ed, L"hello world", ans);
+        ed.feedKeys(L"C-SPC M-f C-x r s");
+        ed.feedKeys(L"M-> C-x r i");
+        check(ed.currentBuffer().text() == L"hello worldhello", L"T058/T059: C-x r s a then C-x r i a inserts the saved text");
+    }
+    {
+        nem::Editor ed;
+        std::vector<std::wstring> ans = {L"b", L"b"};
+        makeEd(ed, L"hello world", ans);
+        ed.feedKeys(L"M-f C-x r SPC");
+        long long saved = ed.currentBuffer().point();
+        ed.feedKeys(L"M-> C-x r j");
+        check(saved > 0 && ed.currentBuffer().point() == saved, L"T060/T061: C-x r SPC b then C-x r j b returns to the saved point");
+    }
+}
+
 } // namespace
 
 void runEditorIntegrationTests(void (*check)(bool, const wchar_t*)) {
     try {
+        testQueryReplaceAndRegisterKeys(check);
         test10(check);
         test08(check);
         test15(check);

@@ -403,6 +403,23 @@ void Renderer::drawWindow(const WindowView& view, const WindowRect& rect, const 
         std::wstring_view line(text.data() + pos, end - pos);
         const std::vector<StyleRun>* runs = (static_cast<size_t>(r) < view.lineStyles.size()) ? &view.lineStyles[static_cast<size_t>(r)] : nullptr;
 
+        // リージョン（ポイントとマークの間）の背景。文字より先に塗る。改行を含む行は行末に 1 セル足す（Emacs と同じ見た目）。
+        if (view.regionActive && view.regionEnd > view.regionStart) {
+            const size_t lineEndWithNl = (nl == std::wstring::npos) ? end : end + 1;
+            if (view.regionStart < lineEndWithNl && view.regionEnd > pos) {
+                const size_t s = std::max(view.regionStart, pos);
+                const size_t e = std::min(view.regionEnd, end);
+                int c0 = Grid::columnOf(line, s - pos, tabWidth);
+                int c1 = (e > s) ? Grid::columnOf(line, e - pos, tabWidth) : c0;
+                if (view.regionEnd > end && nl != std::wstring::npos) c1 = std::max(c1, Grid::textWidth(line, tabWidth)) + 1;
+                c1 = std::min(c1, rect.cols);
+                if (c1 > c0) {
+                    float x0 = grid_.columnX(rect.col + c0), x1 = grid_.columnX(rect.col + c1), y0 = grid_.rowY(rect.row + r);
+                    target_->FillRectangle(D2D1::RectF(x0, y0, x1, y0 + grid_.cellH), brush(toD2d(theme_.region())));
+                }
+            }
+        }
+
         // 1 行を「同じ顔の半角の連続」「全角 1 字」「TAB」に分けて桁へ置く。
         int col = 0;
         std::wstring pending;

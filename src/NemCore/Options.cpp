@@ -1,6 +1,8 @@
 // NemCore: 設定項目（options-modes.md §1）の実装。
 #include "NemCore/Options.h"
 
+#include "NemCore/Grep.h"
+
 #include <algorithm>
 #include <cwctype>
 #include <filesystem>
@@ -303,7 +305,8 @@ void registerCoreOptions(OptionRegistry& o) {
     o.define({L"font-family", L"string", Value::string(L""),
               L"フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）", S::Global, L"display"});
     o.define({L"font-size", L"integer", Value::integer(13), L"文字の大きさ（ポイント）", S::Global, L"display"});
-    o.define({L"grep-command", L"string", Value::string(L"grep -rnHI --exclude-dir=.git -e"),
+    // W-5: Windows に grep は無い。git grep -n があればそれ、無ければ findstr /s /n（Grep.cpp の defaultGrepCommand）。
+    o.define({L"grep-command", L"string", Value::string(defaultGrepCommand()),
               L"M-x grep が走らせるコマンド（後ろに探す語と場所が付く。ripgrep なら rg -n --no-heading --color=never -e）", S::Global, L"grep"});
     o.define({L"indent-tabs-mode", L"boolean", Value::boolean(false), L"字下げにタブ文字を使う（nil なら空白だけ）", S::Buffer, L"editing"});
     o.define({L"remote-allow-write", L"boolean", Value::boolean(false),

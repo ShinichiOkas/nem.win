@@ -103,6 +103,10 @@ public:
     static std::wstring normalizePath(const std::wstring& path, const std::wstring& base);
 
 private:
+    // バッファのポイントの行を pointLine へ取り込む（いまのバッファが st のときだけ。正はバッファのポイント）。
+    void syncFromBuffer(DiredState& st);
+    // pointLine の行へバッファのポイント・窓を動かす。
+    void gotoPointLine(DiredState& st);
     void render(DiredState& st);
     void refresh(DiredState& st, bool keepFlags);
     DiredState& open(const std::wstring& directory);

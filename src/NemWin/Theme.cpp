@@ -132,6 +132,9 @@ Rgba Theme::modelineBackground() const {
 Rgba Theme::modelineInactiveBackground() const {
     return dark_ ? blendOver(fg_, 0.08f, bg_) : blendOver(fg_, 0.06f, bg_);
 }
+Rgba Theme::region() const {
+    return dark_ ? blendOver(accent_, 0.38f, bg_) : blendOver(accent_, 0.28f, bg_);
+}
 
 bool Theme::named(std::wstring_view name, Rgba& out) const {
     const SystemColors& sc = dark_ ? kDark : kLight;

@@ -45,7 +45,8 @@ public:
     // ---- 対話中のキー・文字の取り次ぎ（Win32 側のキーの処理から呼ぶ）。処理したら true ----
     bool handleKey(const std::wstring& key);
     bool handleText(const std::wstring& text);
-    bool interacting() const { return isearch.active() || queryReplace.active(); }
+    // macroRepeatArmed_: C-x e（対話）の直後だけ真。次の 1 打が e ならもう一度流す（nem.mac Editor.macroRepeatArmed）。
+    bool interacting() const { return isearch.active() || queryReplace.active() || macroRepeatArmed_; }
 
     // ---- Win32 側が差し込む口（無ければ何もしない／既定の値） ----
     std::function<void()> beepCallback;
@@ -102,6 +103,7 @@ private:
     // レジスタの位置の目印（バッファの名前と目印。番号で引く）
     std::vector<std::pair<std::wstring, std::shared_ptr<Marker>>> markers_;
     std::function<void(const Invocation&)> previousObserver_;
+    bool macroRepeatArmed_ = false; // C-x e（対話）の直後だけ真
 };
 
 } // namespace nem

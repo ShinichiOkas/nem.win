@@ -171,7 +171,26 @@ void registerFeatureCommands(Editor& ed) {
         [E](const CallContext& cc) -> Value { E->dired->unmark(cc.integer(L"count", 1)); E->syncPointToWindow(); return Value::null(); });
     def(reg, L"dired-do-flagged-delete", L"D の印のファイルを削除する（x）。戻り値は消した数",
         {Param::optional(L"confirm", L"boolean", L"確認せずに消す", Value::boolean(false))}, L"integer", true, L"write", true,
-        [E](const CallContext& cc) -> Value { return E->dired->doFlaggedDelete(cc.boolean(L"confirm", false)); });
+        [E](const CallContext& cc) -> Value { return E->dired->doFlaggedDelete(cc.boolean(L"confirm", false)); },
+        // 引数無しの対話（nem.mac Dired.swift の interactive）: 印が無ければ echo だけ。あれば「Move to Trash <名前>? (yes or no) 」と尋ね、y で始まれば confirm: true で消す。
+        [E](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+            if (const Value* c = args.get(L"confirm"); c && c->isBool() && c->b) { proceed(args); return; }
+            Value list = E->dired->diredList();
+            std::vector<std::wstring> names;
+            if (const Value* es = list.get(L"entries")) {
+                for (const auto& e : es->list) {
+                    const Value* f = e.get(L"flagged");
+                    const Value* n = e.get(L"name");
+                    if (f && f->isBool() && f->b && n && n->isString()) names.push_back(n->s);
+                }
+            }
+            if (names.empty()) { E->dired->doFlaggedDelete(false); return; } // 「(No deletions requested)」を echo して 0 を返す
+            if (!E->askString) throw NemError(L"dired-do-flagged-delete: confirm が要ります（対話では集められません）");
+            std::wstring what = names.size() == 1 ? names[0] : std::to_wstring(names.size()) + L" files";
+            E->askString(L"Move to Trash " + what + L"? (yes or no) ", L"minibuffer", [args, proceed](const std::wstring& input) mutable {
+                if (!input.empty() && (input[0] == L'y' || input[0] == L'Y')) { args.set(L"confirm", Value::boolean(true)); proceed(args); }
+            });
+        });
     def(reg, L"dired-find-file", L"ポイントの行のファイル・ディレクトリを開く（RET）", {}, L"null", true, L"write", false,
         [E](const CallContext&) -> Value { E->dired->findFile(); E->syncPointToWindow(); return Value::null(); });
     def(reg, L"dired-up-directory", L"親のディレクトリへ（^）", {}, L"null", true, L"write", false,
