@@ -463,7 +463,7 @@ void LLMClient::complete(Provider p, const std::wstring& model, const std::wstri
         TextResult r; r.error = std::move(msg);
         if (done) done(std::move(r));
     };
-    if (p == Provider::Apple) { fail(u2w("Apple Intelligence が使えません（この OS には端末内モデルの口がありません）")); return; }
+    if (p == Provider::Apple) { fail(u2w("Apple Intelligence が使えません（Windows には端末内モデルの口がありません。M-x llm-select-provider で提供元を選んでください）")); return; }
     if (needsKey(p) && !apiKey(p)) { fail(missingKeyMessage(p)); return; }
 
     std::wstring m = model.empty() ? settings_.model(p) : model;

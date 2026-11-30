@@ -61,6 +61,9 @@ std::wstring nowText() {
 
 std::wstring strOf(const Value* v) { return v && v->isString() ? v->s : std::wstring(); }
 
+// 既定の提供元は apple（ai.md §3）だが Windows では使えない。モデルの話しか出ない場面には提供元の選び方を添える。
+constexpr const wchar_t* kAppleHint = L"［apple は Windows では使えません。提供元は M-x llm-select-provider で選ぶ］";
+
 // ---- 別のスレッド（HTTP）から中核へ渡す口。中核が終わり始めたら何も渡さない ----
 struct Gate {
   std::mutex m;
@@ -360,7 +363,7 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
       Buffer& b = ed.getOrCreate(L"*LLM Models*");
       b.setContent(body);
       if (!ed.windowShowing(b.id)) ed.displayBuffer(b, false);
-      ed.message(std::to_wstring(models.size()) + L" 件");
+      ed.message(std::to_wstring(models.size()) + L" 件" + (pn == L"apple" ? kAppleHint : L""));
     });
   }
 
@@ -405,7 +408,8 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
         note = L"・" + std::to_wstring(models.size()) + L" 件から TAB で";
         r.complete = Editor::listCompleter(models);
       }
-      r.prompt = L"Model for " + pn + note + L" (default " + (cur.empty() ? std::wstring(L"最初のモデル") : cur) + L"): ";
+      r.prompt = L"Model for " + pn + note + L" (default " + (cur.empty() ? std::wstring(L"最初のモデル") : cur) + L")" +
+                 (pn == L"apple" ? kAppleHint : L"") + L": ";
       r.history = L"llm-model";
       r.done = [done](const std::wstring& input) { done(trimW(input)); };
       ed.read(std::move(r));
