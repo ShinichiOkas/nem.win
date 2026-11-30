@@ -2,7 +2,8 @@
 #   powershell -File next\deploy.ps1 [-Dest S:\work\develop\nem.win\out\next] [-BuildDir next\build]
 param(
     [string]$Dest = "",
-    [string]$BuildDir = ""
+    [string]$BuildDir = "",
+    [string]$NoteFile = ""
 )
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
@@ -33,4 +34,34 @@ if (Test-Path -LiteralPath $js) {
     Copy-Item -Path (Join-Path $js "*") -Destination $d -Recurse -Force
 }
 Get-ChildItem -LiteralPath $Dest -File -Filter "nem-next.exe.*.deleteme" | ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
+
+# 置いた版の登録簿（抜けの確かめ用）。窓は出ない。隔離した環境で走らせる。
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-next-dump-" + $PID)
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+$envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1" }
+$saved = @{}
+foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
+try {
+    $out = Join-Path $Dest "registry.json"
+    $p = Start-Process -FilePath $target -ArgumentList "--dump-registry", ('"' + $out + '"') -WorkingDirectory $tmp -PassThru
+    $null = $p.Handle
+    if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Host "[deploy] WARN: --dump-registry timeout" }
+    else {
+        $cmds = (Get-Content -Raw -Encoding UTF8 -LiteralPath $out | ConvertFrom-Json).commands
+        Write-Host ("[deploy] registry.json: commands={0} implemented={1}" -f @($cmds).Count, @($cmds | Where-Object { $_.implemented }).Count)
+    }
+} finally {
+    foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# CHANGES.txt の先頭に足す
+if ($NoteFile) {
+    $changes = Join-Path $Dest "CHANGES.txt"
+    $old = ""
+    if (Test-Path -LiteralPath $changes) { $old = [System.IO.File]::ReadAllText($changes, [System.Text.Encoding]::UTF8) }
+    $note = [System.IO.File]::ReadAllText($NoteFile, [System.Text.Encoding]::UTF8).Trim()
+    $text = (Get-Date -Format "HH:mm") + " 版`n" + $note + "`n`n" + $old
+    [System.IO.File]::WriteAllText($changes, $text, (New-Object System.Text.UTF8Encoding($true)))
+}
 Write-Host "[deploy] OK: $target"
