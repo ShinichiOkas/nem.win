@@ -102,6 +102,24 @@ std::wstring absolutePath(const std::wstring& path, const std::wstring& baseDir)
     return full;
 }
 
+std::wstring startupDirectory(const std::wstring& cwd, const std::wstring& systemRoot) {
+    std::wstring d = cwd;
+    while (d.size() > 1 && isSep(d.back()) && !isRootPath(d)) d.pop_back();
+    if (d.empty() || isRootPath(d)) return homeDirectory();
+    if (!systemRoot.empty() && startsWithNoCase(d, systemRoot) && (d.size() == systemRoot.size() || isSep(d[systemRoot.size()])))
+        return homeDirectory();
+    return d;
+}
+
+std::wstring startupDirectory() {
+    wchar_t cwd[MAX_PATH * 4] = {};
+    const DWORD n = GetCurrentDirectoryW(static_cast<DWORD>(std::size(cwd)), cwd);
+    wchar_t root[MAX_PATH] = {};
+    const UINT r = GetSystemWindowsDirectoryW(root, MAX_PATH);
+    return startupDirectory((n > 0 && n < std::size(cwd)) ? std::wstring(cwd, n) : std::wstring(),
+                            (r > 0 && r < MAX_PATH) ? std::wstring(root, r) : std::wstring());
+}
+
 std::wstring substituteTypedPath(const std::wstring& typed) {
     const size_t n = typed.size();
     size_t start = 0;

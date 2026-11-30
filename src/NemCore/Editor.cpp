@@ -34,6 +34,7 @@ bool mergesUndo(const std::wstring& name) {
 Editor::Editor() : modes(options, hooks, keymaps), highlighter(faces) {
     auto scratch = std::make_unique<Buffer>(L"*scratch*");
     Buffer* raw = scratch.get();
+    raw->setDefaultDirectory(startupDirectory()); // §2.8。後で作るバッファはこれを受け継ぐ
     buffers_.push_back(std::move(scratch));
     frames_ = std::make_unique<Frames>(*raw); // 最初のフレーム・最初の窓は *scratch*（§7）
     installHooks();

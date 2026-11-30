@@ -301,6 +301,25 @@ void substitutePaths(Check check) {
           L"substituteTypedPath: ordinary paths stay as typed");
 }
 
+// ---- 起動時の *scratch* のディレクトリ（concepts.md §2.8） ----
+void startupDirectories(Check check) {
+    using nem::startupDirectory;
+    const std::wstring home = nem::homeDirectory();
+    check(startupDirectory(L"S:\\work\\a\\", L"C:\\Windows") == L"S:\\work\\a" &&
+              startupDirectory(L"C:\\Windows.old\\x", L"C:\\Windows") == L"C:\\Windows.old\\x",
+          L"startupDirectory: the process directory, without a trailing separator");
+    check(startupDirectory(L"C:\\Windows\\System32", L"C:\\Windows") == home && startupDirectory(L"c:\\windows", L"C:\\Windows") == home &&
+              startupDirectory(L"D:\\", L"C:\\Windows") == home && startupDirectory(L"", L"C:\\Windows") == home,
+          L"startupDirectory: a system directory, a drive root or nothing becomes the home directory");
+    nem::Editor ed;
+    check(!ed.currentBuffer().defaultDirectory().empty() && ed.currentBuffer().defaultDirectory() == startupDirectory(),
+          L"*scratch* starts in the startup directory");
+    Ask ask(ed);
+    ed.feedKeys(L"C-x C-f");
+    check(ask.options.size() == 1 && !ask.options[0].initial.empty(), L"C-x C-f in a fresh *scratch* has the directory as initial input");
+    ask.quit();
+}
+
 // ---- C-x C-f・C-x 5 C-f・C-x 5 d・cd・pwd ----
 void filesAndDirectories(Check check) {
     const TempDir dir(L"files");
@@ -505,6 +524,7 @@ void runInteractiveTests(Check check) {
         {L"sweep", sweep},
         {L"saveAndWrite", saveAndWrite},
         {L"substitutePaths", substitutePaths},
+        {L"startupDirectories", startupDirectories},
         {L"filesAndDirectories", filesAndDirectories},
         {L"textCommands", textCommands},
         {L"historyKeys", historyKeys},

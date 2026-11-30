@@ -37,6 +37,11 @@ std::wstring displayPath(const std::wstring& absPath);
 //   入力欄の初期値（いまのディレクトリ）を消さずに絶対パスを打ち足せる。Windows のパスの途中に `C:` は現れないので曖昧にならない。
 std::wstring substituteTypedPath(const std::wstring& typed);
 
+// 起動時の *scratch* のディレクトリ（concepts.md §2.8）: プロセスのカレントディレクトリ cwd。空・ドライブや共有のルート・
+//   システムの場所（systemRoot の中）ならホーム。末尾の区切りは付けない。
+std::wstring startupDirectory(const std::wstring& cwd, const std::wstring& systemRoot);
+std::wstring startupDirectory();
+
 // 末尾の名前・親ディレクトリ。
 std::wstring fileNameOf(const std::wstring& path);
 std::wstring directoryOf(const std::wstring& path);
