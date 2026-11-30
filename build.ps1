@@ -33,23 +33,6 @@ $exeNames = @("nem.exe", "nem-mcp.exe", "nem-agent.exe")
 
 function Fail([string]$msg) { Write-Host "[build] FAIL: $msg"; exit 1 }
 
-# 置き先の exe が掴まれていたら失敗する（稼働中の本体は殺さない。師匠が作業中かもしれない）。
-#   ビルドの前（長いビルドと検査を待たせない）と、配置の直前の 2 回調べる。
-function Assert-InstalledExeWritable {
-    foreach ($name in $exeNames) {
-        $dest = Join-Path $InstallDir $name
-        if (Test-Path -LiteralPath $dest) {
-            try {
-                $stream = [System.IO.File]::Open($dest, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
-                $stream.Close()
-            } catch {
-                Fail "cannot overwrite $dest (is it running? close nem; nem-mcp.exe may be held by Claude Code or another MCP client). Nothing installed : $($_.Exception.Message)"
-            }
-        }
-    }
-}
-if (-not $NoInstall) { Assert-InstalledExeWritable }
-
 $buildDir = Join-Path $PSScriptRoot "build"
 
 # WebView2 SDK（W-2）。install.bat の [3/5] が external/webview2-sdk に取る（ここでは取らない: 取るのは install.bat の責務）。
@@ -114,7 +97,9 @@ if ($NoInstall) { Step "skip install (-NoInstall)"; exit 0 }
 #   - 置いたファイルは nem-resources\nem-install-manifest.txt に記録する。掃除（上流で消えた・名前の変わった JS。nem は *.js を全部読む）は
 #     そこに載ったファイルだけを消す。載っていないファイルは消さずに知らせる
 #   - nem-resources が印なしで中身を持つ・リンク（junction など）・ファイルのときは、何も書かずに失敗する
-#   - 稼働中の nem（nem.exe・nem-mcp.exe・nem-agent.exe）は殺さない。何も書く前に調べて失敗する
+#   - 稼働中の nem（nem.exe・nem-mcp.exe・nem-agent.exe）は止めない。使用中でも置けるように、前の版は
+#     <名前>.<日時>-<PID>.deleteme に改名してから新しい物を置く（Windows は実行中の exe の名前を変えられる）。
+#     配置か自己検査が失敗したら前の版に戻す。消せずに残った *.deleteme は次の配置で消せる物だけ消す（この形の自分の名前だけ）
 #   - 置いた後に、置き先の nem.exe 自身に「どこの JS を読み、全部読めるか」を報告させて確かめる（下の自己検査）
 function Test-Link([string]$path) {
     return [bool]((Get-Item -LiteralPath $path -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint)
@@ -161,19 +146,69 @@ if (Test-Path -LiteralPath $resourceDir) {
     }
 }
 
-# 3. 置き先の exe が掴まれていないか（ビルドの間に起こされたかもしれないので、書く直前にもう一度）
-Assert-InstalledExeWritable
+# 3. 前の配置が残した *.deleteme を、消せる物だけ消す（まだ使用中の物は残す。失敗にしない）
+function Remove-OldBackups([string]$dir, [string]$namePattern) {
+    if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return }
+    $pattern = "^($namePattern)\.\d{8}-\d{6}-\d+\.deleteme$"
+    foreach ($old in @(Get-ChildItem -LiteralPath $dir -File -Force | Where-Object { $_.Name -match $pattern })) {
+        try { [System.IO.File]::Delete($old.FullName) } catch { }
+    }
+}
+Remove-OldBackups $InstallDir 'nem\.exe|nem-mcp\.exe|nem-agent\.exe'
+Remove-OldBackups $resourceDir 'nem-install-manifest\.txt'
+Remove-OldBackups $modesDir '[^\\]+\.js'
+
+$stamp = (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + $PID
+$journal = New-Object System.Collections.ArrayList   # 触ったファイル（dest）と、前の版を改名した先（backup。無かったら $null）
+$newDirs = @(@($modesDir, $resourceDir) | Where-Object { -not (Test-Path -LiteralPath $_) })   # 戻すときに消す（深い順）
+
+function Move-Aside([string]$dest) {
+    if (Test-Path -LiteralPath $dest -PathType Container) { throw "$dest is a folder" }
+    $backup = $null
+    if (Test-Path -LiteralPath $dest -PathType Leaf) {
+        $backup = "$dest.$stamp.deleteme"
+        [System.IO.File]::Move($dest, $backup)
+    }
+    [void]$journal.Add(@{ dest = $dest; backup = $backup })
+}
+
+function Install-File([string]$source, [string]$dest) {
+    Move-Aside $dest
+    Copy-Item -LiteralPath $source -Destination $dest
+}
+
+# 途中で失敗したら前の版に戻して exit 1
+function Fail-Restore([string]$msg) {
+    for ($i = $journal.Count - 1; $i -ge 0; $i--) {
+        $entry = $journal[$i]
+        try {
+            if (Test-Path -LiteralPath $entry.dest -PathType Leaf) {
+                try { [System.IO.File]::Delete($entry.dest) }
+                catch { [System.IO.File]::Move($entry.dest, "$($entry.dest).${stamp}0.deleteme") }   # 新しい版がもう起こされていた
+            }
+            if ($entry.backup) { [System.IO.File]::Move($entry.backup, $entry.dest) }
+        } catch {
+            Write-Host "[build] WARN: could not restore $($entry.dest) (previous file: $($entry.backup)) : $($_.Exception.Message)"
+        }
+    }
+    foreach ($dir in $newDirs) {
+        if ((Test-Path -LiteralPath $dir -PathType Container) -and @(Get-ChildItem -LiteralPath $dir -Force).Count -eq 0) {
+            Remove-Item -LiteralPath $dir -Force -ErrorAction SilentlyContinue
+        }
+    }
+    Fail "$msg (previous version restored)"
+}
 
 # 4. exe
 try {
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     foreach ($name in $exeNames) {
         $dest = Join-Path $InstallDir $name
-        Copy-Item -LiteralPath $exeSources[$name] -Destination $dest -Force
+        Install-File $exeSources[$name] $dest
         Step "OK: $dest"
     }
 } catch {
-    Fail "could not copy to $InstallDir : $($_.Exception.Message)"
+    Fail-Restore "could not copy to $InstallDir : $($_.Exception.Message)"
 }
 
 # 5. 同梱の JS。記録は先に「古い＋新しい」で書く（途中で止まっても次の回に自分の物と分かる）
@@ -182,20 +217,21 @@ try {
     $newEntries = @($modeFiles | ForEach-Object { "modes\" + $_.Name })
     $both = @(@($oldEntries) + @($newEntries) | Sort-Object -Unique)
     $utf8 = New-Object System.Text.UTF8Encoding($false)
+    Move-Aside $manifestPath
     [System.IO.File]::WriteAllLines($manifestPath, [string[]](@($manifestHeader) + $both), $utf8)
     foreach ($entry in $oldEntries) {
         if ($newEntries -contains $entry) { continue }
         $stale = Join-Path $resourceDir $entry
         if (Test-Path -LiteralPath $stale -PathType Leaf) {
-            Remove-Item -LiteralPath $stale -Force
+            Move-Aside $stale
             Step "removed stale: $stale"
         }
     }
-    foreach ($file in $modeFiles) { Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $modesDir $file.Name) -Force }
+    foreach ($file in $modeFiles) { Install-File $file.FullName (Join-Path $modesDir $file.Name) }
     [System.IO.File]::WriteAllLines($manifestPath, [string[]](@($manifestHeader) + $newEntries), $utf8)
     Step "OK: $modesDir ($($modeFiles.Count) files)"
 } catch {
-    Fail "could not install the bundled JavaScript into $modesDir : $($_.Exception.Message)"
+    Fail-Restore "could not install the bundled JavaScript into $modesDir : $($_.Exception.Message)"
 }
 $names = @($modeFiles | ForEach-Object { $_.Name })
 foreach ($other in @(Get-ChildItem -LiteralPath $modesDir -File | Where-Object { $_.Extension -eq ".js" -and $names -notcontains $_.Name })) {
@@ -264,7 +300,15 @@ foreach ($file in $modeFiles) {
 }
 if ($problems.Count -gt 0) {
     foreach ($problem in $problems) { Write-Host "[build] check: $problem" }
-    Fail "install check failed for $InstallDir"
+    Fail-Restore "install check failed for $InstallDir"
 }
 Step "OK: install check ($($modeFiles.Count) bundled JavaScript files loaded from $reportedDir)"
+
+# 7. 前の版を消す。実行中の exe は消せないので残る（次の配置で消す）
+$inUse = $false
+foreach ($entry in $journal) {
+    if (-not $entry.backup) { continue }
+    try { [System.IO.File]::Delete($entry.backup) } catch { $inUse = $true }
+}
+if ($inUse) { Step "起動中の nem は古い版のまま。再起動で新しくなる" }
 exit 0
