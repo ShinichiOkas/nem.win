@@ -8,6 +8,7 @@
 #include <sstream>
 
 #include "TerminalSession.h"
+#include "nem/FakeProcess.h"
 #include "nem/core/Editor.h"
 
 namespace nem::core {
@@ -495,7 +496,9 @@ std::wstring openTerminal(Editor& ed, const std::wstring& baseName, const std::w
   opts.env.emplace_back(L"COLORFGBG", dark ? L"15;0" : L"0;15");
 
   std::wstring error;
-  if (!term->session().start(opts, term->callbacks(), &error)) {
+  if (nem::fakeproc::active() && nem::fakeproc::ptyWrite()) {  // 確かめの偽の端末（子は起こさない）
+    term->session().startDetached(term->callbacks(), [](std::string_view bytes) { nem::fakeproc::ptyWrite()(std::string(bytes)); });
+  } else if (!term->session().start(opts, term->callbacks(), &error)) {
     const BufferId id = b.id;
     b.cells.reset();
     ed.killBuffer(id);

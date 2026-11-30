@@ -108,6 +108,17 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
       fakes.queue.pop_front();
       return r;
     };
+    fakeproc::ptyWrite() = [&fakes](const std::string& bytes) {  // 偽の端末へ書くはずのバイト列（16 進）
+      std::lock_guard<std::mutex> g(fakes.m);
+      std::wstring hex;
+      for (const unsigned char c : bytes) {
+        const wchar_t* d = L"0123456789ABCDEF";
+        hex += L' ';
+        hex += d[c >> 4];
+        hex += d[c & 15];
+      }
+      fakes.log += L"##### pty-write" + hex + L"\n";
+    };
   }
 
   js::SystemClock clock;
@@ -246,6 +257,7 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
   host.stop();
   result += fakes.log;
   fakeproc::handler() = nullptr;
+  fakeproc::ptyWrite() = nullptr;
   const std::string u8 = wideToUtf8(result);
   core::writeFileAtomic(core::absolutePath(out, cwd), std::vector<unsigned char>(u8.begin(), u8.end()));
   return 0;
