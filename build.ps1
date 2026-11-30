@@ -4,10 +4,13 @@
 #   1. -InstallDir <パス>
 #   2. 環境変数 AGENT_INSTALL_DIR
 #   3. 既定 $env:USERPROFILE\.local\bin
+# 並列度の決め方: 1. -Jobs <数>  2. 環境変数 CMAKE_BUILD_PARALLEL_LEVEL  3. ビルドの道具の既定
+#   値なしの --parallel は環境変数を読まない（2026-11-30 実測: 48 論理プロセッサで環境変数 2 でも全部同時に走る）ので、数を渡す。
 param(
     [string]$InstallDir = "",
     [string]$Config = "Release",
-    [switch]$NoInstall
+    [switch]$NoInstall,
+    [int]$Jobs = 0
 )
 
 $ErrorActionPreference = "Stop"
@@ -46,8 +49,19 @@ if (Get-Command ninja.exe -ErrorAction SilentlyContinue) {
 & cmake -S $PSScriptRoot -B $buildDir @gen
 if ($LASTEXITCODE -ne 0) { Write-Host "[build] FAIL: cmake configure"; exit 1 }
 
-Step "build ($Config)"
-& cmake --build $buildDir --config $Config --parallel
+if ($Jobs -le 0 -and -not [string]::IsNullOrWhiteSpace($env:CMAKE_BUILD_PARALLEL_LEVEL)) {
+    $parsed = 0
+    if ([int]::TryParse($env:CMAKE_BUILD_PARALLEL_LEVEL.Trim(), [ref]$parsed) -and $parsed -gt 0) {
+        $Jobs = $parsed
+    } else {
+        Write-Host "[build] WARN: CMAKE_BUILD_PARALLEL_LEVEL='$($env:CMAKE_BUILD_PARALLEL_LEVEL)' is not a positive number; using the build tool default"
+    }
+}
+$parallel = @("--parallel")
+if ($Jobs -gt 0) { $parallel += "$Jobs" }
+
+Step "build ($Config, jobs=$(if ($Jobs -gt 0) { $Jobs } else { 'default' }))"
+& cmake --build $buildDir --config $Config @parallel
 if ($LASTEXITCODE -ne 0) { Write-Host "[build] FAIL: cmake build"; exit 1 }
 
 # 出力の場所はジェネレータで変わる（Ninja: build/、VS: build/Release/）
