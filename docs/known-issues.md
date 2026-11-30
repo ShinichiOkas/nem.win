@@ -8,7 +8,7 @@
 | K-FEAT-1 | compile・grep（役 E）は子プロセスを走らせる道（出力の取り込み・終わりの行・next-error の移動・grep の結果・g の再実行・kill-compilation）を一度も実行していない（実行する --drive の試験が作業環境の自動の権限判定で拒否された）。通したのはビルド・--dump-registry・M-x grep と M-x compile の問いが出るところまで。試す手: M-x compile で echo a.txt:1:3: error: boom（a.txt のある所で）→ C-x の次に ` 、M-x grep で語を打つ → M-g n | next/src/features/compile・grep |
 | K-FEAT-2 | pattern を渡した grep（AI・MCP 向け）は中核のスレッドで終わるまで待つ（最大 shell-command-timeout 秒、その間は打鍵に応じない） | next/src/features/grep/Grep.cpp |
 | K-FEAT-3 | コマンドが見つからないときの原因の文言（main の ExternalPrograms の missingProgram・W-28）は載せ替えていない。*compilation*・*grep* に cmd の出力は出る | next/src/features/compile/Compile.cpp finished |
-| K-FEAT-4 | エラーの行の判定は行ごとに本文と正規表現を作り直し、終わりの件数・next-error は全行を中核のスレッドで走る。出力が大きいと打鍵が止まる見込み（未測定） | next/src/features/compile/Compile.cpp parseLine・countErrors・seekError |
+| K-FEAT-4 | （解消・役 A）エラーの行の判定は行ごとに本文と正規表現を作り直し、終わりの件数・next-error は全行を中核のスレッドで走る。出力が大きいと打鍵が止まる見込み（未測定） | next/src/features/compile/Compile.cpp parseLine・countErrors・seekError |
 | K-JS-1 | eval-expression は間接 eval なので、トップレベルの let・const が次の eval や後のファイルから見えない（mac は見える。var・function・globalThis への代入は見える） | next/js/worker.js evalSource |
 | K-JS-2 | JS が 30 秒答えない（暴走）と realm を使えない扱いにし、以後の JS は全部誤りになる（作り直し JsPort::resetRealm は中核が呼ぶ。呼ぶ所はまだ無い）。WebView2 のプロセスが落ちた時も同じ | next/src/core/JsPort.cpp |
 | K-TEXT-1 | 後ろ向きの正規表現の検索は行の頭から区切って走査する。前の行から始まり改行をまたぐ一致は、先頭からの走査と違うことがある。見つからないときは大きいバッファで走査を何度か繰り返す | next/src/text/Search.cpp search |
@@ -23,7 +23,7 @@
 | K-ED-2 | upcase-word・downcase-word・capitalize-word・redo は nem.mac でも未実装（registry.json implemented:false・台本 13）なので未実装のまま。矩形は nem.mac で保留で、コマンドが無い | external/nem.mac/docs/spec/commands.md §8 |
 | K-ED-3 | dabbrev-expand と auto-fill は本文・行を書記素の並びに写して調べる（大きいバッファで遅い）。dabbrev は 200 万字を超える他のバッファを見ない。性能は未測定 | next/src/features/edit/Dabbrev.cpp・Fill.cpp |
 | K-AI-1 | 鍵の要る提供元（anthropic・openai・gemini・grok）の通信と llm-set-api-key は未確認（利用者の資格情報マネージャーに触れる確かめはしていない）。偽の相手で確かめたのは ollama の道だけ。要求と応答の形は main の部品の載せ替え | next/src/features/ai/LLM.cpp・Secrets.cpp |
-| K-AI-2 | next/deploy.ps1 は nem-next.exe だけを置く。nem-mcp.exe と nem-agent.exe は next/build にあるだけで out/next に届かない（役 A の持ち場） | next/deploy.ps1 |
+| K-AI-2 | （解消・役 A）next/deploy.ps1 は nem-next.exe だけを置く。nem-mcp.exe と nem-agent.exe は next/build にあるだけで out/next に届かない（役 A の持ち場） | next/deploy.ps1 |
 | K-AI-3 | nem-next は普通に起動すると ~/.nem/nem.sock を開く（仕様どおり・入れてある nem と同じ場所）。先に開いた方が持ち、後の方は「外からの口を開けません: ほかの nem が … で受けています」。nem-next が持っている間は、登録済みの nem-mcp は nem-next につながる | next/src/features/remote/RemoteCommands.cpp |
 | K-AI-4 | M-x ai の同期でないツール（grep・shell-command の待ち）の結果の扱いは未確認。sleep-for だけは止めずに待つ。AI のツールは呼んだ時の作業のバッファに働く（ai.md §8 の W-17 の後半は未決） | next/src/features/ai/AiCommands.cpp executeTools |
 | K-PV-1 | Markdown の表がバッファの中で表の形にならないのは Mac も同じ（バッファは `|` と区切りの行に顔 table の色だけ。表の形はプレビュー C-c C-c p） | external/nem.mac/Resources/modes/markdown.js mdSyntax・Sources/nem/FrameView.swift drawLine |

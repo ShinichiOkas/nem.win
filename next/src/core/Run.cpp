@@ -67,12 +67,9 @@ void Editor::installExecuteHooks() {
     Buffer& b = e->working();
     e->impl_->versionBeforeBody = b.text.version();
     e->impl_->bufferBeforeBody = b.id.v;
-    // 続けて打った 1 字は 20 字まで 1 回の取り消しにまとめる（concepts §6）
-    if (name == L"self-insert-command" && e->lastCommand_ == L"self-insert-command" && e->impl_->amalgamate < 19) {
-      ++e->impl_->amalgamate;
-      return;
-    }
-    e->impl_->amalgamate = 0;
+    // 続けて打った字・続けて消した字は 1 回の取り消しにまとめる（concepts §6.1。直前が同じ名前なら区切らない・上限は無い）
+    const bool joins = name == L"self-insert-command" || name == L"delete-char" || name == L"delete-backward-char";
+    if (joins && e->lastCommand_ == name) return;
     if (name != L"undo") b.text.undoBoundary();
   };
   commands_.hooks.afterBody = [e](const std::wstring&) {

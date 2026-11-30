@@ -524,12 +524,7 @@ void registerBasicCommands(Editor& ed) {
     Buffer* b = c.has(L"name") ? e->findBuffer(c.string(L"name")) : &e->working();
     if (!b) throw NemError(L"No such buffer: " + c.string(L"name"));
     const BufferId id = b->id;
-    if (c.calledInteractively && b->modified() && b->file.path) {
-      e->yesOrNo(L"Buffer " + b->name + L" modified; kill anyway? ", [e, id](bool yes) {
-        if (yes) e->killBuffer(id);
-      });
-      return Value::boolean(false);
-    }
+    // 変更があっても確かめない（concepts §2.5 の「必須（現状）」。揃える向きは W-16）
     return Value::boolean(e->killBuffer(id));
   });
   kb.collect = bufferCollect(askBuffer(L"Kill buffer", false), false);

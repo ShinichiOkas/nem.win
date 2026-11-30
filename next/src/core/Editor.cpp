@@ -166,7 +166,7 @@ Buffer& Editor::createBuffer(const std::wstring& base) {
   if (!impl_->frames.empty()) dir = working().directory;
   auto b = std::make_unique<Buffer>(BufferId{id}, name);
   b->directory = dir;
-  b->internal = !name.empty() && name[0] == L' ';
+  b->internal = name == L" *Minibuf*";  // 空白で始まる名前を一般に隠す規則は無い（concepts §2.2）
   b->modeRegistry_ = &modes_;
   Buffer& r = *b;
   impl_->buffers[id] = std::move(b);

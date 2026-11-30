@@ -48,7 +48,6 @@ struct Editor::Impl {
   // コマンド
   Version versionBeforeBody = 0;
   std::uint32_t bufferBeforeBody = 0;
-  int amalgamate = 0;
   int runDepth = 0;
 
   // キルリング
