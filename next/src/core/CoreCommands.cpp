@@ -108,20 +108,44 @@ void registerCoreCommands(Editor& ed) {
     }
     return revert(c, false);
   });
-  auto codingPrompt = [e](const std::wstring& prompt) {
-    return e->askString(L"coding", [prompt] {
+  // 対話は 1 つの文字列で尋ね、末尾の -dos／-unix を改行に、残りを文字コードに割る（files-state §3.6・Coding.swift askCoding）
+  auto codingPrompt = [e](const std::wstring& prompt) -> Editor::Collect {
+    return [e, prompt](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+      if (args.get(L"coding") || args.get(L"eol")) {
+        proceed(std::move(args));
+        return;
+      }
       MinibufferRequest r;
       r.prompt = prompt;
       r.history = L"minibuffer";
       r.complete = Editor::listCompleter(codingNameCandidates());
-      return r;
-    });
+      auto cont = proceed;
+      r.done = [args, cont](const std::wstring& input) mutable {
+        std::wstring n = input;
+        for (auto& ch : n)
+          if (ch >= L'A' && ch <= L'Z') ch = static_cast<wchar_t>(ch - L'A' + L'a');
+        auto ends = [&n](const wchar_t* tail) {
+          const std::wstring t = tail;
+          return n.size() >= t.size() && n.compare(n.size() - t.size(), t.size(), t) == 0;
+        };
+        if (ends(L"-dos")) {
+          args.set(L"eol", Value::string(L"crlf"));
+          n.erase(n.size() - 4);
+        } else if (ends(L"-unix")) {
+          args.set(L"eol", Value::string(L"lf"));
+          n.erase(n.size() - 5);
+        }
+        if (!n.empty()) args.set(L"coding", Value::string(n));
+        cont(args);
+      };
+      e->read(std::move(r));
+    };
   };
   Command& rc = ed.implement(L"revert-buffer-with-coding-system", [revert](const CallContext& c) { return revert(c, true); });
-  rc.collect = codingPrompt(L"Revert with coding system: ");
+  rc.collect = codingPrompt(L"Coding system for visited file (utf-8, cp932): ");
   ed.implement(L"describe-coding-system", [e](const CallContext& c) {
     const FileCoding coding = e->working().file.coding;
-    if (c.calledInteractively) e->message(coding.name());
+    e->message(L"Coding system: " + coding.name());
     return codingValue(coding);
   });
   Command& sc = ed.implement(L"set-buffer-file-coding-system", [e](const CallContext& c) {
@@ -130,10 +154,10 @@ void registerCoreCommands(Editor& ed) {
     const auto eol = c.has(L"eol") ? std::optional<std::wstring>(c.string(L"eol")) : std::nullopt;
     const std::wstring name = setBufferFileCodingSystem(b.file, coding, eol);
     b.setModified(true);
-    e->message(name);
+    e->message(L"Coding system: " + name);
     return Value::null();
   });
-  sc.collect = codingPrompt(L"Coding system for saving: ");
+  sc.collect = codingPrompt(L"Coding system for saving file (utf-8, utf-8-with-signature, cp932, -unix/-dos): ");
 
   // ---------------------------------------------------------------- ディレクトリ
   Command& cd = ed.implement(L"cd", [e](const CallContext& c) {

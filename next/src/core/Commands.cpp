@@ -469,25 +469,27 @@ void registerBasicCommands(Editor& ed) {
   Command& ff = ed.implement(L"find-file", [e, typedPath](const CallContext& c) { return Value::string(e->findFile(typedPath(c)).name); });
   ff.collect = ed.askString(L"path", askFile(L"Find file: "));
 
-  ed.implement(L"save-buffer", [e, typedPath, askFile](const CallContext& c) {
+  // バッファをファイルに結び付ける: 名前を変え、モードをファイル名から決め直す（Builtins.swift save-buffer・write-file。保存の前）
+  auto visit = [e](Buffer& b, const std::wstring& path) {
+    b.file.path = path;
+    b.directory = directoryOf(path);
+    e->renameForFile(b, path);
+    b.setModified(true);  // 保存に失敗したら、新しいパスにまだ書けていないので変更の印を残す
+    e->modes().applyModeForFile(b.id, path);
+    e->rehighlight(b.id);
+  };
+  ed.implement(L"save-buffer", [e, typedPath, askFile, visit](const CallContext& c) {
     Buffer& b = e->working();
-    if (c.has(L"path")) {
-      b.file.path = e->expandPath(typedPath(c));
-      b.directory = directoryOf(*b.file.path);
-      e->renameForFile(b, *b.file.path);
-      b.setModified(true);
-    }
+    if (c.has(L"path")) visit(b, e->expandPath(typedPath(c)));
     if (!b.modified()) {
       e->message(L"(No changes need to be saved)");
     } else if (!b.file.path) {
       if (!c.calledInteractively) throw NemError(L"Buffer has no file（path を与える）");
       MinibufferRequest r = askFile(L"File to save in: ")();
       const BufferId id = b.id;
-      r.done = [e, id](const std::wstring& input) {
+      r.done = [e, id, visit](const std::wstring& input) {
         if (Buffer* x = e->buffer(id)) {
-          x->file.path = e->expandPath(substituteTypedPath(input));
-          x->directory = directoryOf(*x->file.path);
-          e->renameForFile(*x, *x->file.path);
+          visit(*x, e->expandPath(substituteTypedPath(input)));
           e->saveBuffer(*x);
         }
       };
@@ -498,16 +500,11 @@ void registerBasicCommands(Editor& ed) {
     return b.file.path ? Value::string(*b.file.path) : Value::null();
   });
 
-  Command& wf = ed.implement(L"write-file", [e, typedPath](const CallContext& c) {
+  Command& wf = ed.implement(L"write-file", [e, typedPath, visit](const CallContext& c) {
     Buffer& b = e->working();
     const std::wstring path = e->expandPath(typedPath(c));
-    b.file.path = path;
-    b.directory = directoryOf(path);
-    e->renameForFile(b, path);
-    b.setModified(true);  // 保存に失敗したら、新しいパスにまだ書けていないので変更の印を残す
+    visit(b, path);
     e->saveBuffer(b);
-    e->modes().applyModeForFile(b.id, path);
-    e->rehighlight(b.id);
     return Value::string(path);
   });
   wf.collect = ed.askString(L"path", askFile(L"Write file: "));
