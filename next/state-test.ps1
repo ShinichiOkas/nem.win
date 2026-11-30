@@ -159,6 +159,52 @@ nem.nope();'
     $o = Run-Nem "sleep 2500`ndump start`n"
     $echo = Echo-Of (Section $o "start")
     Check "two kinds joined with fullwidth slash" ($echo.StartsWith("custom.json: 型の合わない値を飛ばしました: font-size／JS の読み込みで誤り: init.js: TypeError: ")) $echo
+
+    # ---- 7) 顔の値の読み方（§1.6）・置き場が無ければ作る（§1.1）・書けない時の文言（§1.2）
+    Remove-Item -LiteralPath $home_ -Recurse -Force
+    $o = Run-Nem ("sleep 2500`nkey M-x`ntype save-options`nkey RET`ndump saved`n")
+    Check "save creates the state directory" ($null -ne (Get-State "custom.json") -and (Get-State "custom.json") -eq "{}") ([string](Get-State "custom.json"))
+    Put "custom.json" '{"@faces": {"keyword": {"fg": "4", "bg": "@code-bg"}, "string": {"fg": "#ABCDEF"}, "comment": {"fg": "red"}}}'
+    $o = Run-Nem ("sleep 2500`ndump start`nkey M-x`ntype save-options`nkey RET`ndump saved`n")
+    Check "numeric string and @name faces are read" ((Echo-Of (Section $o "start")) -eq "custom.json: 型の合わない値を飛ばしました: @faces.comment") (Echo-Of (Section $o "start"))
+    $c = (Get-State "custom.json") | ConvertFrom-Json -AsHashtable
+    Check "faces written in the file form" ($c["@faces"]["keyword"]["fg"] -eq 4 -and $c["@faces"]["keyword"]["bg"] -eq "@code-bg" -and $c["@faces"]["string"]["fg"] -ceq "#abcdef" -and -not $c["@faces"].ContainsKey("comment")) (Get-State "custom.json")
+    Remove-Item -LiteralPath (Join-Path $home_ "history.json") -ErrorAction SilentlyContinue
+    Put "macros.json" '{}'
+    Set-ItemProperty -LiteralPath (Join-Path $home_ "macros.json") -Name IsReadOnly -Value $true
+    $o = Run-Nem ("sleep 2500`nkey C-x`nkey (`nkey a`nkey C-x`nkey )`nkey M-x`ntype name-last-kbd-macro`nkey RET`ntype ro-macro`nkey RET`ndump ro`n")
+    Set-ItemProperty -LiteralPath (Join-Path $home_ "macros.json") -Name IsReadOnly -Value $false
+    Check "write failure is echoed with the file name" ((Section $o "ro").Contains("macros.json に書けません: ")) (Echo-Of (Section $o "ro"))
+
+    # ---- 8) 表示側があるときのプレビューの誤りと、AI の組の指示の誤り（js-api §2.2・§3.4・§3.9。LLM には送らない）
+    Remove-Item -LiteralPath (Join-Path $home_ "custom.json"), (Join-Path $home_ "macros.json") -ErrorAction SilentlyContinue
+    Put "init.js" @'
+nem.defineMajorMode({name: "pv-num-mode", preview: function () { return 3; }});
+nem.defineMajorMode({name: "pv-throw-mode", preview: function () { throw new Error("pvx"); }});
+nem.defineMajorMode({name: "pv-ok-mode", preview: function (text, directory) { globalThis.pvArgs = text + "|" + (directory.length > 0); return "<p>" + text + "</p>"; }});
+nem.defineAIPreset({name: "zz-num", tools: ["pwd"], system: function (c) { globalThis.aiCtx = Object.keys(c).sort().join() + "|" + c.buffer + "|" + (c.cwd.length > 0); return 3; }});
+nem.defineAIPreset({name: "aa-throw", tools: ["pwd"], system: function () { throw new Error("sys"); }});
+'@
+    $savedOllama = [Environment]::GetEnvironmentVariable("OLLAMA_HOST")
+    [Environment]::SetEnvironmentVariable("OLLAMA_HOST", "http://127.0.0.1:1")   # 万一送っても、どこにも届かない
+    try {
+        $o = Run-Nem ("preview-windows`nsleep 2500`n" +
+            "key M-x`ntype pv-num-mode`nkey RET`nkey M-x`ntype preview-buffer`nkey RET`ndump num`n" +
+            "key M-x`ntype pv-throw-mode`nkey RET`nkey M-x`ntype preview-buffer`nkey RET`ndump throw`n" +
+            "type abc`nkey M-x`ntype pv-ok-mode`nkey RET`nkey M-x`ntype preview-buffer`nkey RET`n" + (Eval-Step "pvArgs" "ok") +
+            (Eval-Step "nem.setOption('ai-preset', 'zz-num'); try { nem.call('ai', {task: 't', provider: 'ollama'}); 'started' } catch (e) { String(e) }" "ai1") +
+            (Eval-Step "aiCtx" "ctx") +
+            (Eval-Step "nem.setOption('ai-preset', 'aa-throw'); try { nem.call('ai', {task: 't', provider: 'ollama'}); 'started' } catch (e) { String(e) }" "ai2") +
+            (Eval-Step "nem.setOption('ai-preset', 'nope'); try { nem.call('ai', {task: 't', provider: 'ollama'}); 'started' } catch (e) { String(e) }" "ai3"))
+    } finally { [Environment]::SetEnvironmentVariable("OLLAMA_HOST", $savedOllama) }
+    # 誤りはプレビューの頁に出す（nem.mac の Preview.swift render と同じ）。捕まらなかった例外はエコーにも出る
+    Check "preview must return a string" ((Section $o "num").Contains("<pre>pv-num-mode: preview は文字列（HTML）を返す</pre>")) (Section $o "num")
+    Check "preview error is shown" ((Section $o "throw").Contains("<pre>JS error: Error: pvx</pre>") -and (Echo-Of (Section $o "throw")) -eq "JS error: Error: pvx") (Section $o "throw")
+    Check "preview gets text and directory" ((Echo-Of (Section $o "ok")) -eq "abc|true") (Echo-Of (Section $o "ok"))
+    Check "ai system must return a string" ((Echo-Of (Section $o "ai1")) -eq "Error: zz-num: system は文字列を返す") (Echo-Of (Section $o "ai1"))
+    Check "ai system gets cwd and buffer" ((Echo-Of (Section $o "ctx")) -eq "buffer,cwd|*scratch*|true") (Echo-Of (Section $o "ctx"))
+    Check "ai system error is the command error" ((Echo-Of (Section $o "ai2")) -eq "Error: JS error: Error: sys") (Echo-Of (Section $o "ai2"))
+    Check "unknown preset lists the names in order" ((Echo-Of (Section $o "ai3")) -eq "Error: AI の組がありません: nope（aa-throw・default・zz-num）") (Echo-Of (Section $o "ai3"))
 } finally {
     Exit-NemLock $lock
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }

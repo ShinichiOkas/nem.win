@@ -163,13 +163,13 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
                  L"insert",       L"erase-buffer", L"shell-command", L"load-file",    L"call-command"};
       return p;
     }
-    if (names.empty()) names = {L"default"};
+    std::sort(names.begin(), names.end());  // 名前の順（AIPresets.swift）
     throw NemError(L"AI の組がありません: " + name + L"（" + join(names, L"・") + L"）");
   }
 
   std::wstring systemText(const Preset& p) {
-    const std::wstring cwd = ed_.working().directory;
-    const std::wstring buffer = ed_.working().name;
+    const std::wstring cwd = ed_.workingBuffer().directory;
+    const std::wstring buffer = ed_.workingBuffer().name;
     if (p.system.isString()) return p.system.s;
     if (!p.system.isFunction()) {
       return L"You are an agent inside the nem editor. Act only through the tools (editor commands). "
@@ -182,7 +182,7 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
     call.fn = js::FnRef{static_cast<std::uint32_t>(p.system.i)};
     call.args = {Value::obj({{L"cwd", Value::string(cwd)}, {L"buffer", Value::string(buffer)}})};
     const js::EntryOutcome o = ed_.js->enter(call);
-    if (o.kind != js::EntryOutcome::Kind::Ok) throw NemError(p.name + L": " + o.error);
+    if (o.kind != js::EntryOutcome::Kind::Ok) throw NemError(o.error);  // 呼んだコマンドの誤り "JS error: …"（js-api §2.2）
     if (!o.value.isString()) throw NemError(p.name + L": system は文字列を返す");
     return o.value.s;
   }
