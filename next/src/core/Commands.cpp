@@ -460,6 +460,7 @@ void registerBasicCommands(Editor& ed) {
     b.directory = directoryOf(path);
     const std::wstring name = fileNameOf(path);
     if (b.name != name && !e->findBuffer(name)) e->renameBuffer(b, name);
+    b.setModified(true);  // 保存に失敗したら、新しいパスにまだ書けていないので変更の印を残す
     e->saveBuffer(b);
     e->modes().applyModeForFile(b.id, path);
     e->rehighlight(b.id);
@@ -554,11 +555,8 @@ void registerBasicCommands(Editor& ed) {
                  e->showText(L"*Buffer List*", text, L"buffer-menu-mode");
                }));
 
-  ed.implement(L"save-buffers-kill-terminal", v([e](const CallContext& c) {
-                 if (!c.calledInteractively) {
-                   e->requestExit();
-                   return;
-                 }
+  // 呼び方（キー・JS・call-command・ツール）によらず、未保存のファイルがあれば確かめる（nem.mac と同じ。commands.md §6 の注）
+  ed.implement(L"save-buffers-kill-terminal", v([e](const CallContext&) {
                  auto pending = std::make_shared<std::vector<BufferId>>();
                  for (Buffer* b : e->bufferList())
                    if (b->modified() && b->file.path) pending->push_back(b->id);

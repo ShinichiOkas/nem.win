@@ -197,12 +197,13 @@ std::vector<unsigned char> encodeFileBytes(const std::wstring& text, const FileC
     if (!body.empty()) {
         if (body.size() > static_cast<size_t>(INT32_MAX)) throw NemError(L"文字列が大きすぎます");
         const int n = WideCharToMultiByte(CP_UTF8, 0, body.data(), static_cast<int>(body.size()), nullptr, 0, nullptr, nullptr);
-        if (n > 0) {
-            const size_t head = out.size();
-            out.resize(head + static_cast<size_t>(n));
-            WideCharToMultiByte(CP_UTF8, 0, body.data(), static_cast<int>(body.size()),
-                                reinterpret_cast<char*>(out.data() + head), n, nullptr, nullptr);
-        }
+        // 符号化できないときは誤りにする（空や BOM だけの中身で元を置き換えない）
+        if (n <= 0) throw NemError(L"utf-8 にできません（保存していません）");
+        const size_t head = out.size();
+        out.resize(head + static_cast<size_t>(n));
+        if (WideCharToMultiByte(CP_UTF8, 0, body.data(), static_cast<int>(body.size()),
+                                reinterpret_cast<char*>(out.data() + head), n, nullptr, nullptr) != n)
+            throw NemError(L"utf-8 にできません（保存していません）");
     }
     return out;
 }

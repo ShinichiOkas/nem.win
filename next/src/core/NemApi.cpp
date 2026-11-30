@@ -480,7 +480,7 @@ class NemApiImpl final : public NemApi {
     } else if (op == L"charCount") {
       return Value::integer(text::graphemeCount(str(a, 0)));
     } else if (op == L"setBufferText") {
-      ed_.getOrCreate(str(a, 0)).setContent(str(a, 1), true);
+      ed_.getOrCreate(str(a, 0)).setTextKeepingUndo(str(a, 1));
     } else if (op == L"findFile") {
       try {
         ed_.call(L"find-file", Value::obj({{L"path", Value::string(str(a, 0))}}));

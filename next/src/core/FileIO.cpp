@@ -36,10 +36,36 @@ bool isRootPath(const std::wstring& p) {
     return false;
 }
 
+// OS に渡す形。長いパス（MAX_PATH の手前から）は \\?\ を付ける（付けないと「無いファイル」に見え、開くと空になる）。
+std::wstring osPath(const std::wstring& p) {
+    if (p.size() < 240 || p.compare(0, 4, L"\\\\?\\") == 0) return p;
+    if (p.size() >= 3 && p[1] == L':' && isSep(p[2])) return L"\\\\?\\" + p;
+    if (p.size() >= 2 && isSep(p[0]) && isSep(p[1])) return L"\\\\?\\UNC\\" + p.substr(2);
+    return p;
+}
+
+// シンボリックリンクなら指す先（置き換えでリンクが普通のファイルに化けて、指す先が古いまま残らないように）。
+std::wstring linkTarget(const std::wstring& absPath) {
+    WIN32_FIND_DATAW fd;
+    HANDLE f = FindFirstFileW(osPath(absPath).c_str(), &fd);
+    if (f == INVALID_HANDLE_VALUE) return absPath;
+    FindClose(f);
+    if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) || fd.dwReserved0 != IO_REPARSE_TAG_SYMLINK) return absPath;
+    HANDLE h = CreateFileW(osPath(absPath).c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return absPath;
+    std::wstring out(32768, L'\0');
+    const DWORD n = GetFinalPathNameByHandleW(h, out.data(), static_cast<DWORD>(out.size()), VOLUME_NAME_DOS);
+    CloseHandle(h);
+    if (n == 0 || n >= out.size()) return absPath;
+    out.resize(n);
+    return out;
+}
+
 void ensureDirectory(const std::wstring& dir) {
     if (dir.empty() || isRootPath(dir) || isDirectory(dir)) return;
     ensureDirectory(directoryOf(dir));
-    if (!CreateDirectoryW(dir.c_str(), nullptr)) {
+    if (!CreateDirectoryW(osPath(dir).c_str(), nullptr)) {
         const DWORD e = GetLastError();
         if (e != ERROR_ALREADY_EXISTS) throw NemError(dir + L" に書けません: " + win32ErrorMessage(e));
     }
@@ -188,16 +214,16 @@ std::wstring win32ErrorMessage(unsigned long code) {
 }
 
 bool fileExists(const std::wstring& absPath) {
-    return GetFileAttributesW(absPath.c_str()) != INVALID_FILE_ATTRIBUTES;
+    return GetFileAttributesW(osPath(absPath).c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
 bool isDirectory(const std::wstring& absPath) {
-    const DWORD a = GetFileAttributesW(absPath.c_str());
+    const DWORD a = GetFileAttributesW(osPath(absPath).c_str());
     return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
 
 std::optional<std::vector<unsigned char>> readFileBytes(const std::wstring& absPath) {
-    HANDLE h = CreateFileW(absPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+    HANDLE h = CreateFileW(osPath(absPath).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         const DWORD e = GetLastError();
@@ -230,33 +256,41 @@ std::optional<std::vector<unsigned char>> readFileBytes(const std::wstring& absP
 
 void writeFileAtomic(const std::wstring& absPath, const std::vector<unsigned char>& bytes) {
     ensureDirectory(directoryOf(absPath));
-    const std::wstring tmp = absPath + L".nem-tmp-" + std::to_wstring(GetCurrentProcessId());
+    const std::wstring target = linkTarget(absPath);
+    // 名前が長いファイルは、後ろに足すと名前の長さの上限を超えて保存できないので、同じフォルダの短い名前にする
+    const std::wstring suffix = L".nem-tmp-" + std::to_wstring(GetCurrentProcessId());
+    const std::wstring tmp = osPath(fileNameOf(target).size() < 220 ? target + suffix : directoryOf(target) + L"\\" + suffix);
     HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) throw NemError(absPath + L" に書けません: " + win32ErrorMessage(GetLastError()));
+    // どの段で失敗しても元のファイルは置き換えない（一杯のディスク・切れた共有は確定や閉じる時に初めて分かることがある）
+    auto fail = [&](DWORD e) {
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        DeleteFileW(tmp.c_str());
+        throw NemError(absPath + L" に書けません: " + win32ErrorMessage(e));
+    };
     size_t done = 0;
     while (done < bytes.size()) {
         DWORD put = 0;
         const DWORD want = static_cast<DWORD>(std::min<size_t>(bytes.size() - done, 1u << 30));
-        if (!WriteFile(h, bytes.data() + done, want, &put, nullptr)) {
-            const DWORD e = GetLastError();
-            CloseHandle(h);
-            DeleteFileW(tmp.c_str());
-            throw NemError(absPath + L" に書けません: " + win32ErrorMessage(e));
-        }
+        if (!WriteFile(h, bytes.data() + done, want, &put, nullptr)) fail(GetLastError());
+        if (put == 0) fail(ERROR_DISK_FULL);
         done += put;
     }
-    FlushFileBuffers(h);
-    CloseHandle(h);
-    if (!MoveFileExW(tmp.c_str(), absPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        const DWORD e = GetLastError();
-        DeleteFileW(tmp.c_str());
-        throw NemError(absPath + L" に書けません: " + win32ErrorMessage(e));
-    }
+    if (!FlushFileBuffers(h)) fail(GetLastError());
+    const BOOL closed = CloseHandle(h);
+    h = INVALID_HANDLE_VALUE;
+    if (!closed) fail(GetLastError());
+    const std::wstring dest = osPath(target);
+    // 置き換えで隠し・システムの属性が消えないように
+    const DWORD old = GetFileAttributesW(dest.c_str());
+    if (old != INVALID_FILE_ATTRIBUTES && (old & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)))
+        SetFileAttributesW(tmp.c_str(), old & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_ARCHIVE));
+    if (!MoveFileExW(tmp.c_str(), dest.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) fail(GetLastError());
 }
 
 std::optional<unsigned long long> lastWriteTime(const std::wstring& absPath) {
     WIN32_FILE_ATTRIBUTE_DATA d{};
-    if (!GetFileAttributesExW(absPath.c_str(), GetFileExInfoStandard, &d)) return std::nullopt;
+    if (!GetFileAttributesExW(osPath(absPath).c_str(), GetFileExInfoStandard, &d)) return std::nullopt;
     ULARGE_INTEGER t;
     t.LowPart = d.ftLastWriteTime.dwLowDateTime;
     t.HighPart = d.ftLastWriteTime.dwHighDateTime;

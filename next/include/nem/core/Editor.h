@@ -76,8 +76,11 @@ class Buffer {
   void insertAtPoint(std::wstring_view s);
   void erase(Pos start, Pos end);
   void replace(Pos start, Pos end, std::wstring_view s);
-  // 特別なバッファの作り直し（*Help*・Dired・setBufferText）。読み取り専用でも書き、取り消しを捨て、modified を偽にする。
+  // 特別なバッファの作り直し（*Help*・Dired）。読み取り専用でも書き、取り消しを捨て、modified を偽にする。
   void setContent(std::wstring_view s, bool keepPoint = false);
+  // nem.setBufferText: 読み取り専用でも書き、modified を偽にする。利用者の内容がありうるバッファ（ファイル・打った跡）では
+  // 取り消しで戻せる（nem.mac と同じ）。作り物だけのバッファ（描き直しの繰り返し）では記録を貯めない。
+  void setTextKeepingUndo(std::wstring_view s);
   // プロセスの出力の追記（読み取り専用でも書く・modified を立てない・ポイントが末尾なら追う）
   void appendOutput(std::wstring_view s);
 

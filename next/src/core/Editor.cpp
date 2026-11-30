@@ -81,6 +81,21 @@ void Buffer::setContent(std::wstring_view s, bool keepPoint) {
   modified_ = false;
   markActive = false;
 }
+void Buffer::setTextKeepingUndo(std::wstring_view s) {
+  if (!file.path && !modified_ && !text.canUndo()) {
+    setContent(s, true);
+    return;
+  }
+  if (allText() != s) {
+    const Pos p = point();
+    text.undoBoundary();  // 直前に打った分と同じ束にしない（取り消しのやり直しが無いので戻しすぎない）
+    check(text.replace(0, size(), s));
+    text.undoBoundary();
+    text.setMarker(point_, text.clamp(p));
+    markActive = false;
+  }
+  modified_ = false;
+}
 void Buffer::appendOutput(std::wstring_view s) {
   if (s.empty()) return;
   const bool atEnd = point() == text.size();
