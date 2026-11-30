@@ -20,3 +20,7 @@
 | K-ED-1 | isearch と対話の query-replace の結果がマクロに記録されない（commands §9.3。抜けるときに `ed.commands().invocationObserver` へ search-forward などの {name,args} を流せば入る） | next/src/core/SearchCommands.cpp ISearch・QueryReplace::finish |
 | K-ED-2 | upcase-word・downcase-word・capitalize-word・redo は nem.mac でも未実装（registry.json implemented:false・台本 13）なので未実装のまま。矩形は nem.mac で保留で、コマンドが無い | external/nem.mac/docs/spec/commands.md §8 |
 | K-ED-3 | dabbrev-expand と auto-fill は本文・行を書記素の並びに写して調べる（大きいバッファで遅い）。dabbrev は 200 万字を超える他のバッファを見ない。性能は未測定 | next/src/features/edit/Dabbrev.cpp・Fill.cpp |
+| K-AI-1 | 鍵の要る提供元（anthropic・openai・gemini・grok）の通信と llm-set-api-key は未確認（利用者の資格情報マネージャーに触れる確かめはしていない）。偽の相手で確かめたのは ollama の道だけ。要求と応答の形は main の部品の載せ替え | next/src/features/ai/LLM.cpp・Secrets.cpp |
+| K-AI-2 | next/deploy.ps1 は nem-next.exe だけを置く。nem-mcp.exe と nem-agent.exe は next/build にあるだけで out/next に届かない（役 A の持ち場） | next/deploy.ps1 |
+| K-AI-3 | nem-next は普通に起動すると ~/.nem/nem.sock を開く（仕様どおり・入れてある nem と同じ場所）。先に開いた方が持ち、後の方は「外からの口を開けません: ほかの nem が … で受けています」。nem-next が持っている間は、登録済みの nem-mcp は nem-next につながる | next/src/features/remote/RemoteCommands.cpp |
+| K-AI-4 | M-x ai の同期でないツール（grep・shell-command の待ち）の結果の扱いは未確認。sleep-for だけは止めずに待つ。AI のツールは呼んだ時の作業のバッファに働く（ai.md §8 の W-17 の後半は未決） | next/src/features/ai/AiCommands.cpp executeTools |
