@@ -583,7 +583,8 @@ void Editor::showCompletions(const std::vector<std::wstring>& c) {
   std::size_t longest = 0;
   for (const auto& s : shown) longest = std::max(longest, s.size());
   const int width = static_cast<int>(longest) + 2;
-  const int columns = std::clamp(currentFrame().cols / std::max(1, width), 1, 4);
+  const Window* opened = window(impl_->mbOrigin);  // 列の数はミニバッファを開いた窓の幅に合わせる
+  const int columns = std::clamp(((opened ? opened->rect.cols : currentFrame().cols) - 1) / std::max(1, width), 1, 4);
   std::wstring text = std::to_wstring(shown.size()) + L" possible completions:\n";
   for (std::size_t i = 0; i < shown.size(); ++i) {
     text += shown[i];

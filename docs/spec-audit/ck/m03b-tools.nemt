@@ -1,0 +1,5 @@
+# commands §3.2 ツールの宣言の一覧（名前の順・未実装は含めない）・§3.3 正規形の書き方
+js (function(){nem.call('set-option',{name:'remote-allow-write',value:true});return 'ok'})() => ok
+js (function(){var t=JSON.parse(nem.call('describe-command',{name:'point'}).split('ツール定義:\n')[1]);return JSON.stringify(Object.keys(t))})() => ["description","input_schema","name"]
+fail read-only-mode {"arg":"a\u0001\n\t\"\\/é𠮷"} => read-only-mode: 引数 arg は integer です（"a\u0001\n\t\"\\/é𠮷"）
+fail forward-char {"count":[true,false,null,-3,{"z":1,"A":2,"b":{}}]} => forward-char: 引数 count は integer です（[true,false,null,-3,{"A":2,"b":{},"z":1}]）

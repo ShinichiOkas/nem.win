@@ -61,6 +61,7 @@ std::wstring render(const view::Snapshot& s) {
       o += L"= " + w.modeLine + L"\n";
     }
     if (f.minibuffer.active) o += L"mb: " + f.minibuffer.prompt + f.minibuffer.input + f.minibuffer.notice + L"\n";
+    if (f.current && s.input.wantsASCIIInput) o += L"ascii-input\n";  // 英字だけの問い（keys §7.2。表示側は IME を閉じる）
     o += L"echo: " + f.echo + L"\n";
   }
   for (const auto& p : s.previews) {
@@ -220,6 +221,11 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
       e.seq = ++seq;
       e.frame = FrameId{static_cast<std::uint32_t>(std::wcstoul(line.c_str() + 6, nullptr, 10))};
       e.active = true;
+      core.inbox().push(e);
+    } else if (line.rfind(L"close ", 0) == 0) {  // "close <フレームの番号>"（OS の窓の閉じるボタンと同じ）
+      input::FrameClosed e;
+      e.seq = ++seq;
+      e.frame = FrameId{static_cast<std::uint32_t>(std::wcstoul(line.c_str() + 6, nullptr, 10))};
       core.inbox().push(e);
     } else if (line.rfind(L"dump", 0) == 0) {
       auto s = sink.waitFor(seq);
