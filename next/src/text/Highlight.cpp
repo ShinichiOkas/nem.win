@@ -45,6 +45,14 @@ class LineRegex {
     uregex_setTimeLimit(re_, static_cast<int32_t>(std::min<std::size_t>(200 + text.size() / 100, 100000)), &st);
     return U_SUCCESS(st);
   }
+  // 一致を探し始める位置が limit に達したら、そこで探すのをやめる（負なら最後まで）。当てる文字列は切らないので、
+  // それより前から始まる一致は、最後まで探すときと同じ（閉じる記号が limit の先でも見える）。次の bind の後も効くので、
+  // 使い終わりに -1 に戻す
+  void stopAt(std::int64_t limit) {
+    limit_ = limit;
+    UErrorCode st = U_ZERO_ERROR;
+    uregex_setFindProgressCallback(re_, limit < 0 ? nullptr : &LineRegex::proceed, limit < 0 ? nullptr : &limit_, &st);
+  }
   bool findNext() {
     UErrorCode st = U_ZERO_ERROR;
     const bool ok = uregex_findNext(re_, &st) != 0;
@@ -60,7 +68,11 @@ class LineRegex {
   }
 
  private:
+  static UBool U_CALLCONV proceed(const void* context, std::int64_t matchIndex) {
+    return matchIndex < *static_cast<const std::int64_t*>(context);
+  }
   URegularExpression* re_ = nullptr;
+  std::int64_t limit_ = -1;
 };
 
 struct CodeBlock {
@@ -270,7 +282,9 @@ bool isNumberCp(UChar32 c) {
 using Paint = std::vector<const std::wstring*>;  // 書記素ごとの顔（nullptr は無し）
 
 // 1 行を規則 r で塗る（コードブロックは見ない）。戻りはブロックコメントの中か。
-bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids, bool stateOnly = false) {
+// whole: 行の全部（cm がその頭の部分だけのとき）。正規表現はいつも行の全部に当てる
+bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids, bool stateOnly = false,
+               std::wstring_view whole = {}) {
   const std::wstring_view text = cm.text;
   const std::size_t n = cm.count;
   if (!stateOnly) ids.assign(n, nullptr);
@@ -385,10 +399,12 @@ bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids
   // 第 2 段: 正規表現の規則（UTF-16 の位置を書記素の位置に直して当てる）
   for (const Pattern& p : r.patterns) {
     if (n == 0 || stateOnly) break;
-    if (!p.regex->bind(text)) continue;
+    const bool partial = whole.size() > text.size();
+    if (!p.regex->bind(partial ? whole : text)) continue;
+    if (partial) p.regex->stopAt(static_cast<std::int64_t>(text.size()));
     while (p.regex->findNext()) {
       const auto g = p.regex->group(p.group);
-      if (g.first < 0 || g.second <= g.first) continue;
+      if (g.first < 0 || g.second <= g.first || static_cast<std::size_t>(g.first) >= text.size()) continue;
       const std::size_t a = cm.idx(static_cast<std::size_t>(g.first));
       const std::size_t b = static_cast<std::size_t>(g.second) >= text.size() ? n : cm.idx(static_cast<std::size_t>(g.second));
       for (std::size_t k = a; k < b && k < n; ++k) {
@@ -397,6 +413,7 @@ bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids
         if (r.exclusivePatterns) done[k] = 1;
       }
     }
+    if (partial) p.regex->stopAt(-1);
   }
   return state;
 }
@@ -480,44 +497,46 @@ int HighlightEngine::languageIndex(const std::wstring& lang) {
   return static_cast<int>(languages_.size() - 1);
 }
 
-LineState HighlightEngine::line(std::wstring_view text, LineState entry, const Syntax& r, std::vector<ColorSpan>& out) {
+LineState HighlightEngine::line(std::wstring_view whole, LineState entry, const Syntax& r, std::vector<ColorSpan>& out,
+                                std::size_t paintLength) {
   out.clear();
+  const std::wstring_view text = whole.substr(0, std::min(paintLength, whole.size()));  // 色を塗る部分
   const ClusterMap cm(text);
   const Pos n = static_cast<Pos>(cm.count);
   Paint ids;
   if (r.codeBlock) {
     const CodeBlock& cb = *r.codeBlock;
-    const auto whole = [&](const std::wstring& face) {
+    const auto fill = [&](const std::wstring& face) {
       if (n > 0) out.push_back({0, n, face, cb.face});
     };
     if (entry >= 2) {
       const int v = entry - 2, li = v >> 1;
-      if (cb.end->bind(text) && cb.end->findNext()) {
-        whole(cb.fenceFace);
+      if (cb.end->bind(whole) && cb.end->findNext()) {
+        fill(cb.fenceFace);
         return 0;
       }
       const std::wstring lang = li < static_cast<int>(languages_.size()) ? languages_[static_cast<std::size_t>(li)] : std::wstring();
       const auto inner = embeddedSeen(lang, &cb.aliases);
       if (!inner) {
-        whole(std::wstring());
+        fill(std::wstring());
         return entry;
       }
-      const bool exit = paintLine(cm, (v & 1) != 0, *inner, ids);
+      const bool exit = paintLine(cm, (v & 1) != 0, *inner, ids, false, whole);
       toSpans(ids, cb.face, out);
       return static_cast<LineState>(2 + li * 2 + (exit ? 1 : 0));
     }
     // コードブロックの始まりの判定はブロックコメントの状態より先（§6）
-    if (cb.begin->bind(text) && cb.begin->findNext()) {
+    if (cb.begin->bind(whole) && cb.begin->findNext()) {
       std::wstring lang;
       if (cb.languageGroup > 0) {
         const auto g = cb.begin->group(cb.languageGroup);
-        if (g.first >= 0) lang = lowered(text.substr(static_cast<std::size_t>(g.first), static_cast<std::size_t>(g.second - g.first)));
+        if (g.first >= 0) lang = lowered(whole.substr(static_cast<std::size_t>(g.first), static_cast<std::size_t>(g.second - g.first)));
       }
-      whole(cb.fenceFace);
+      fill(cb.fenceFace);
       return static_cast<LineState>(2 + languageIndex(lang) * 2);
     }
   }
-  const bool exit = paintLine(cm, entry == 1, r, ids);
+  const bool exit = paintLine(cm, entry == 1, r, ids, false, whole);
   toSpans(ids, std::wstring(), out);
   return exit ? 1 : 0;
 }
@@ -663,14 +682,15 @@ void HighlightCache::lines(HighlightEngine& engine, const Text& text, const std:
   // 行 l を塗る。upTo が 0 以上でとても長い行なら、その少し先までの頭の部分だけを塗る（頭から塗るので色は同じ。
   // 先読みする規則のために余りを持つ）。次の行の頭の状態は行の全部を塗ったときだけ分かる
   const auto paint = [&](LineNo l, Entry& e, Pos upTo) {
-    std::wstring_view part = text.lineView(l);
+    const std::wstring_view whole = text.lineView(l);
+    std::size_t length16 = whole.size();
     const Pos start = text.lineStart(l), length = text.lineEnd(l) - start;
     Pos to = -1;
     if (upTo >= 0 && length > kLongLine && upTo + kPaintSlack < length) {
       to = upTo + kPaintSlack;
-      part = part.substr(0, static_cast<std::size_t>(text.toU16(start + to) - text.toU16(start)));
+      length16 = static_cast<std::size_t>(text.toU16(start + to) - text.toU16(start));
     }
-    const LineState exit = engine.line(part, e.entry, *syntax, e.spans);
+    const LineState exit = engine.line(whole, e.entry, *syntax, e.spans, length16);
     e.painted = true;
     e.paintedTo = to;
     if (to < 0) {

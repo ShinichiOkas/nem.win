@@ -61,7 +61,10 @@ class HighlightEngine {
   }
 
   // 1 行（改行を含まない）を色付けする（コードブロックを含む）。out は重ならない・昇順。戻りは次の行の頭の状態。
-  LineState line(std::wstring_view text, LineState entry, const Syntax& syntax, std::vector<ColorSpan>& out);
+  // paintLength: 行の頭からこの長さ（UTF-16・書記素の境目）だけを塗る。正規表現は行の全部に当てるので、塗った所の色は
+  // 全部を塗るときと同じ。このとき戻り値（次の行の頭の状態）は塗った部分の終わりのもので、使わない
+  LineState line(std::wstring_view text, LineState entry, const Syntax& syntax, std::vector<ColorSpan>& out,
+                 std::size_t paintLength = std::wstring_view::npos);
 
   // line と同じ次の行の頭の状態だけを求める（色の区間は作らない。画面より前の行に使う）。
   LineState state(std::wstring_view text, LineState entry, const Syntax& syntax);
