@@ -88,18 +88,13 @@ class Renderer {
   struct Rgba {
     float r = 0, g = 0, b = 0, a = 1;
   };
-  // Markdown の表（W-31・役 J。実装は ShellTable.cpp）
-  struct TableColumns {
-    std::shared_ptr<const view::TableBlock> keep;
-    std::vector<float> natural;  // 列ごとの中身の幅（DIP）
-    std::uint64_t used = 0;
+  // Markdown の表（W-31。文字の格子で置く。実装は ShellTable.cpp）
+  struct TableText {  // 1 つの並び（ASCII の続きか書記素 1 つ）の整形の覚え
+    ComPtr<IDWriteTextLayout> layout;
+    float width = 0;
   };
-  std::unordered_map<const view::TableBlock*, TableColumns> tables_;
-  std::unordered_map<std::wstring, float> cellWidths_;  // 頭の 1 字は太字かどうか
-  float textWidth(const std::wstring& text, bool bold);
-  std::vector<float> columnWidths(const std::shared_ptr<const view::TableBlock>& block, float available);
-  ComPtr<IDWriteTextLayout> cellLayout(const view::Line& line, const view::TableCellSpan& cell, bool header, view::Line* sub);
-  float cellOffset(view::CellAlign align, float textWidth, float columnWidth) const;
+  std::unordered_map<std::wstring, TableText> tableTexts_;  // 鍵の頭の 1 字は太字・斜体などの組
+  const TableText* tableText(const std::wstring& text, const view::FaceStyle* face);
   void drawTableLine(const view::Line& line, float x, float y, float right);
   Pos tableHit(const view::Line& line, float lx, float available);
   void forgetTables();

@@ -75,7 +75,7 @@ void registerPreview(Editor& ed) {
   table.type = L"boolean";
   table.def = Value::boolean(true);
   table.scope = OptionScope::Buffer;
-  table.doc = L"markdown-mode の編集画面で表の列をそろえて罫線を引いて描く（表示だけで本文は変えない。ポイントのある行は元の文字のまま）";
+  table.doc = L"markdown-mode の編集画面で表の列の位置をそろえて描く（文字の格子。表示だけで本文は変えない。ポイントのある行は元の文字のまま）";
   ed.options().define(std::move(table));
   auto st = std::make_shared<PreviewState>();
   ed.implement(L"preview-buffer", [&ed, st](const CallContext&) -> Value {

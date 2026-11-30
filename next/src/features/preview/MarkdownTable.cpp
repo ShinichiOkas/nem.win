@@ -1,4 +1,4 @@
-// 表の見分け方は同梱の markdown.js の mdBlocks と同じ（| を含む行の次が区切りの行。| を含む空でない行が続く間が表。
+// 列の桁は端末と同じ勘定（全角は 2 桁）で決める。表の見分け方は同梱の markdown.js の mdBlocks と同じ（| を含む行の次が区切りの行。| を含む空でない行が続く間が表。
 // コードのフェンス・HTML のコメント・先頭の YAML の中は表にしない）。`\|` は升の区切りにしない。引用（>）の中の表は元のまま。
 // 本文の版が変わった時だけ全部の行を読み直し、バッファに覚える（描画のたびには引くだけ）。
 #include "MarkdownTable.h"
@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cwctype>
 #include <map>
+
+#include "../terminal/TerminalEmulator.h"
 
 namespace nem::core {
 namespace {
@@ -18,6 +20,7 @@ struct Entry {
   std::shared_ptr<const view::TableBlock> block;
   int row = 0;
   std::vector<Slice> cells;
+  std::shared_ptr<const view::TableRow> drawn;
 };
 
 struct Cache {
@@ -86,6 +89,26 @@ bool isDelimiter(const std::wstring& s) {
   return cells >= 2 && bars >= 1;
 }
 
+// 書記素 1 つの桁の数（端末と同じ勘定: 全角は 2・結合の字は 0。絵文字の表示の指定 U+FE0F は 2・タブは 1）
+std::uint8_t graphemeColumns(const std::wstring& s, std::size_t from, std::size_t to) {
+  if (from >= to || from >= s.size()) return 0;
+  char32_t c = s[from];
+  if (c >= 0xD800 && c <= 0xDBFF && from + 1 < to) c = 0x10000 + ((c - 0xD800) << 10) + (s[from + 1] - 0xDC00);
+  for (std::size_t i = from; i < to && i < s.size(); ++i)
+    if (s[i] == 0xFE0F) return 2;
+  if (c == L'\t') return 1;
+  return static_cast<std::uint8_t>(std::clamp(termCharWidth(c), 0, 2));
+}
+
+// 行の中の UTF-16 の範囲 [from, to) の書記素ごとの桁の数
+std::vector<std::uint8_t> columnsOf(const Buffer& b, LineNo n, const std::wstring& line, Pos from, Pos to) {
+  const U16 u0 = b.text.toU16(b.text.lineStart(n));
+  std::vector<std::uint8_t> r;
+  for (Pos p = from; p < to; ++p)
+    r.push_back(graphemeColumns(line, static_cast<std::size_t>(b.text.toU16(p) - u0), static_cast<std::size_t>(b.text.toU16(p + 1) - u0)));
+  return r;
+}
+
 // 見出し（#〜###### の後に空白）。markdown.js は表より先に見出しと読む
 bool isHeading(const std::wstring& s) {
   std::size_t i = 0;
@@ -150,15 +173,35 @@ void parse(Buffer& b, Cache& c) {
     }
     std::vector<std::vector<Slice>> slices;
     for (std::size_t r = i; r < end; ++r) {
-      std::vector<Slice> cells = r == i + 1 ? std::vector<Slice>() : splitCells(text[r]);
-      std::vector<std::wstring> row;
-      for (const Slice& s : cells) row.push_back(text[r].substr(s.start, s.end - s.start));
-      block->rows.push_back(std::move(row));
-      slices.push_back(std::move(cells));
+      slices.push_back(splitCells(text[r]));
+      const std::size_t k = firstNonSpace(text[r]);
+      if (k < text[r].size() && text[r][k] == L'|') block->leadingBar = true;
+    }
+    // 列の桁の数は表の全部の行の最大。区切りの行は - が 1 つと : が残る分まで
+    std::size_t columns = block->aligns.size();
+    for (const auto& row : slices) columns = std::max(columns, row.size());
+    block->widths.assign(columns, 1);
+    for (std::size_t k = 0; k < block->aligns.size(); ++k) {
+      const view::CellAlign al = block->aligns[k];
+      block->widths[k] = al == view::CellAlign::Center ? 3 : al == view::CellAlign::None ? 1 : 2;
+    }
+    for (std::size_t r = i; r < end; ++r) {
+      if (r == i + 1) continue;
+      const LineNo n = static_cast<LineNo>(r);
+      const Pos ls = b.text.lineStart(n);
+      const U16 u0 = b.text.toU16(ls);
+      const std::vector<Slice>& cells = slices[r - i];
+      for (std::size_t k = 0; k < cells.size(); ++k) {
+        int w = 0;
+        for (std::uint8_t c1 : columnsOf(b, n, text[r], b.text.fromU16(u0 + static_cast<U16>(cells[k].start)),
+                                         b.text.fromU16(u0 + static_cast<U16>(cells[k].end))))
+          w += c1;
+        block->widths[k] = std::max(block->widths[k], w);
+      }
     }
     const std::shared_ptr<const view::TableBlock> shared = block;
     for (std::size_t r = i; r < end; ++r)
-      c.lines[static_cast<LineNo>(r)] = Entry{shared, static_cast<int>(r - i), std::move(slices[r - i])};
+      c.lines[static_cast<LineNo>(r)] = Entry{shared, static_cast<int>(r - i), std::move(slices[r - i]), nullptr};
     i = end;
   }
 }
@@ -182,18 +225,25 @@ std::shared_ptr<const view::TableRow> markdownTableRow(Editor& ed, Buffer& b, Li
   }
   const auto it = c.lines.find(n);
   if (it == c.lines.end()) return nullptr;
-  auto row = std::make_shared<view::TableRow>();
-  row->block = it->second.block;
-  row->row = it->second.row;
-  const Pos ls = b.text.lineStart(n);
-  const U16 u0 = b.text.toU16(ls);
-  for (const Slice& s : it->second.cells) {
-    view::TableCellSpan span;
-    span.start = b.text.fromU16(u0 + static_cast<U16>(s.start)) - ls;
-    span.end = b.text.fromU16(u0 + static_cast<U16>(s.end)) - ls;
-    row->cells.push_back(span);
+  Entry& e = it->second;
+  if (!e.drawn) {  // 行の描き方は初めて見えた時に作り、本文が変わるまで同じものを返す
+    auto row = std::make_shared<view::TableRow>();
+    row->block = e.block;
+    row->row = e.row;
+    const Pos ls = b.text.lineStart(n);
+    const U16 u0 = b.text.toU16(ls);
+    const std::wstring line = b.text.lineText(n);
+    for (const Slice& sl : e.cells) {
+      view::TableCellSpan span;
+      const Pos from = b.text.fromU16(u0 + static_cast<U16>(sl.start)), to = b.text.fromU16(u0 + static_cast<U16>(sl.end));
+      span.start = from - ls;
+      span.end = to - ls;
+      span.columns = columnsOf(b, n, line, from, to);
+      row->cells.push_back(std::move(span));
+    }
+    e.drawn = std::move(row);
   }
-  return row;
+  return e.drawn;
 }
 
 }  // namespace nem::core

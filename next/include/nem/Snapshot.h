@@ -47,19 +47,22 @@ struct Overlay {
   Kind kind = Kind::Region;
   Pos start = 0, end = 0;  // 行の中の書記素の位置。行末を越える領域は end = 書記素の数 + 1（改行の分を塗る）
 };
-// ---- Markdown の表をそろえて描く（decisions.md W-31。表示だけで本文は変えない。役 J が追加）
-// 中核は表の中身と升の位置を渡し、列の幅は Shell が字幅を測って決める。ポイントのある行と重ね（領域・isearch）のある行には付けない。
+// ---- Markdown の表の列をそろえて描く（decisions.md W-31。表示だけで本文は変えない。役 J が追加・役 V が文字の格子の形に直した）
+// 端末と同じ「桁」で置く: 1 桁は 'M' の幅・全角は 2 桁。縦の区切りは本文の | をそのまま、足りない分は空白。
+// 中核が桁を決め（幅の勘定は端末と同じ）、Shell はその桁の位置に字を置くだけ。ポイントのある行と重ね（領域・isearch）のある行には付けない。
 enum class CellAlign : std::uint8_t { None, Left, Center, Right };
 struct TableBlock {  // 表 1 つ分（本文の版が同じ間は同じものを指す）
-  std::vector<std::vector<std::wstring>> rows;  // 行ごとの升の字（前後の空白を除く）。添字 0 は見出し・1 は区切りの行（空）
-  std::vector<CellAlign> aligns;                // 区切りの行の寄せ
+  std::vector<int> widths;        // 列ごとの中身の桁の数（表の全部の行の最大）
+  std::vector<CellAlign> aligns;  // 区切りの行の寄せ
+  bool leadingBar = false;        // どれかの行が行頭の | を持つ（持たない行はそこを空白にする）
 };
 struct TableCellSpan {
-  Pos start = 0, end = 0;  // 行の中の書記素の位置（升の中身）
+  Pos start = 0, end = 0;             // 行の中の書記素の位置（升の中身。前後の空白を除く）
+  std::vector<std::uint8_t> columns;  // 中身の書記素ごとの桁の数（0・1・2）
 };
 struct TableRow {
   std::shared_ptr<const TableBlock> block;
-  int row = 0;  // block->rows の添字
+  int row = 0;  // 表の中の行の番号。0 は見出し・1 は区切りの行
   std::vector<TableCellSpan> cells;
 };
 struct Line {
