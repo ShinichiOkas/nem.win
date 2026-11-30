@@ -11,6 +11,8 @@ struct Register {
   std::wstring text;
   BufferId buffer;
   text::MarkerId marker{};
+  std::wstring bufferName;                    // 位置はバッファを名前で覚える（concepts §11）
+  std::shared_ptr<Pos> last{};                // バッファを閉じた時の目印の位置
 };
 using Registers = std::map<std::wstring, Register>;
 
@@ -62,7 +64,7 @@ void registerRegisterCommands(Editor& ed) {
     if (!r) throw NemError(L"The mark is not set now, so there is no region");
     const std::wstring name = c.string(L"register");
     release(name);
-    (*regs)[name] = Register{true, b.substring(r->first, r->second), {}, {}};
+    (*regs)[name] = Register{true, b.substring(r->first, r->second), {}, {}, {}, {}};
     b.markActive = false;
     e->message(L"Copied to register " + name);
     return Value::null();
@@ -88,7 +90,11 @@ void registerRegisterCommands(Editor& ed) {
     Buffer& b = e->working();
     const std::wstring name = c.string(L"register");
     release(name);
-    (*regs)[name] = Register{false, {}, b.id, b.text.addMarker(b.point())};
+    const text::MarkerId marker = b.text.addMarker(b.point());
+    auto last = std::make_shared<Pos>(b.point());
+    Buffer* kept = &b;
+    b.onKill.push_back([kept, marker, last] { *last = kept->text.markerPos(marker); });
+    (*regs)[name] = Register{false, {}, b.id, marker, b.name, last};
     e->message(L"Saved position in register " + name);
     return Value::null();
   });
@@ -97,9 +103,9 @@ void registerRegisterCommands(Editor& ed) {
   Command& jump = ed.implement(L"jump-to-register", [e, regs](const CallContext& c) {
     auto it = regs->find(c.string(L"register"));
     if (it == regs->end() || it->second.isText) throw NemError(L"Register doesn't contain a buffer position");
-    Buffer* target = e->buffer(it->second.buffer);
+    Buffer* target = e->findBuffer(it->second.bufferName);
     if (!target) throw NemError(L"That register's buffer no longer exists");
-    const Pos p = target->text.markerPos(it->second.marker);
+    const Pos p = target->id == it->second.buffer ? target->text.markerPos(it->second.marker) : target->text.clamp(*it->second.last);
     if (e->working().id != target->id) e->switchToBuffer(*target);
     target->setPoint(p);
     return Value::null();
