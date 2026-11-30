@@ -265,7 +265,10 @@ void Editor::handleMouse(const input::MouseEvent& e) {
     b->ensure<DragAnchor>(L"mouse-drag").pos.reset();
     return;
   }
-  if (minibufferActive()) return;
+  if (minibufferActive()) {  // 開いている間に押した窓は選べる（concepts.md §7）
+    if (e.kind == Kind::Down || e.kind == Kind::DoubleClick) leaveMinibuffer(w->id);
+    else if (minibufferSelected()) return;
+  }
   const LineNo line = w->top + std::max(0, e.lineIndex);
   Pos pos;
   if (e.lineIndex == -1 || line >= b->text.lineCount()) pos = b->size();

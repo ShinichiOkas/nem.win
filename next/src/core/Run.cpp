@@ -324,6 +324,13 @@ void Editor::returnFromMinibuffer() {
   dirty = true;
 }
 
+// ミニバッファの窓からほかの窓へ移る。閉じた時に戻る窓は、移った先になる（concepts.md §7・nem.mac の selectWindow）
+void Editor::leaveMinibuffer(WindowId to) {
+  if (!minibufferSelected()) return;
+  impl_->mbOrigin = to;
+  impl_->mbAway = true;
+}
+
 void Editor::selectMinibuffer() {
   if (impl_->mb) returnFromMinibuffer();
 }
@@ -341,8 +348,8 @@ void Editor::otherWindow(long long count) {
   if (i == windows) {
     returnFromMinibuffer();
   } else {
+    leaveMinibuffer(f.windows[static_cast<std::size_t>(i)]->id);
     selectWindow(f.windows[static_cast<std::size_t>(i)]->id);
-    if (open) impl_->mbAway = true;
   }
   dirty = true;
 }

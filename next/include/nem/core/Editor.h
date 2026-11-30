@@ -303,6 +303,7 @@ class Editor {
   void yOrN(const std::wstring& prompt, std::function<void(bool)> done);     // y/n の 1 打
   bool minibufferActive() const;
   bool minibufferSelected() const;          // 開いていて、ミニバッファの窓を選んでいる
+  void leaveMinibuffer(WindowId to);        // ミニバッファの窓から to へ移る（閉じた時に戻る窓も to になる）
   void selectMinibuffer();                  // ほかの窓からミニバッファの窓へ戻る
   void otherWindow(long long count);        // C-x o（開いていればミニバッファの窓も輪に入る）
   std::wstring minibufferInput() const;
