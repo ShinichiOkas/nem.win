@@ -377,6 +377,7 @@ void registerBuiltins(Editor& ed) {
                  Buffer& b = e.currentBuffer();
                  // M-w 自身は「直前」として数えない。直前が kill 系なら最新へつなぐ（§5.1）。
                  e.kill(b.substring(r.first, r.second));
+                 e.echo(L"Saved text from region"); // nem.mac と同じ
                  return Value::null();
              });
 
@@ -440,6 +441,7 @@ void registerBuiltins(Editor& ed) {
             // 続けて undo するときは直前の区切りを足さない（記録の順を保つ）
         }
         b.markActive = false;
+        e.echo(L"Undo"); // nem.mac と同じ
     });
     reg.setModifying(L"undo", true);
 

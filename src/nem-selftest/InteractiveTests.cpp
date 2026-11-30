@@ -718,6 +718,17 @@ void completionCommands(Check check) {
     check(!ed.currentBuffer().markActive && ed.currentBuffer().text() == L"one two" && ed.killRingEntry(0) == std::wstring(L"one"),
           L"M-x kill-ring-save deactivates the region like the key does");
 
+    // M-w と C-x u のエコー（nem.mac と同じ文言）
+    ed.currentBuffer().setMark(0);
+    ed.currentBuffer().setPoint(3);
+    ed.syncPointToWindow();
+    ed.feedKey(L"M-w");
+    const bool saved = ed.currentMessage() == L"Saved text from region";
+    ed.feedKey(L"C-k");
+    ed.feedKeys(L"C-x u");
+    check(saved && ed.currentMessage() == L"Undo" && ed.currentBuffer().text() == L"one two",
+          L"M-w echoes 'Saved text from region' and C-x u echoes 'Undo'");
+
     // erase-buffer（読み取り専用は拒む）
     setText(ed, L"abc");
     ed.registry.call(L"erase-buffer");
