@@ -97,7 +97,7 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T031 | M-x compile | 済 | 役A: 窓で確認。M-x compile → 「Compile command: 」（既定のコマンドが入力欄に入る。022bcbb で追加）→ 実行中の出力が順に届き、完了行と echo（エラー・警告 2 件）まで出る（b9b4f6f の主窓のタイマーで pump）。一時フォルダの make.bat で確認。grep も同じタイマーで回る（grep は窓では未確認） |
+| T031 | M-x compile | 済 | 役A: 窓で確認。M-x compile → 「Compile command: 」（既定のコマンドが入力欄に入る。022bcbb で追加）→ 実行中の出力が順に届き、完了行と echo（エラー・警告 2 件）まで出る（b9b4f6f の主窓のタイマーで pump）。一時フォルダの make.bat で確認。M-x grep も窓で確認（「Run grep (like this): git grep -n 」→ findstr に打ち替えて 2 件と完了行 → C-x ` で 1 件目へ） |
 | T032 | C-c C-c（compile 出力から行へ） | 済 | 役A: 窓で確認（*compilation* の窓で b.txt:3 の行に移り C-c C-c → b.txt が別の窓に開き 3 行目。echo は誤りの行）。中核はキー列台本でも確認（*grep* の結果行） |
 | T033 | `` C-x ` ``（next-error） | 済 | 役A: 窓で確認（compile の完了後に C-x ` で a.txt の 2 行目、もう 1 回で b.txt の 3 行目が別の窓に開く）。M-g n と grep の結果の next-error は中核のキー列台本で確認 |
 
