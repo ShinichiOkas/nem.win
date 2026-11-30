@@ -54,7 +54,8 @@ try {
 Get-ChildItem -LiteralPath $Dest -File -Filter "nem-*.exe.*.deleteme" | ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
 foreach ($name in $names) { Write-Host ("[deploy] {0} sha256={1} (ビルドの物と一致)" -f $name, $hashes[$name].Substring(0, 16)) }
 
-Copy-Item -Path (Join-Path $repo "external\nem.mac\Resources\modes\*.js") -Destination $modes -Force
+. (Join-Path $root "copy-modes.ps1")
+foreach ($n in @(Copy-NemModes (Join-Path $repo "external\nem.mac") $modes)) { Write-Host "[deploy] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
 # JS の橋の頁と包み（exe に埋め込まれていなければ隣に置く）
 $js = Join-Path $root "js"
 if (Test-Path -LiteralPath $js) {

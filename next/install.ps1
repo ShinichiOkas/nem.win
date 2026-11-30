@@ -103,7 +103,9 @@ if (Test-Path -LiteralPath $manifest) {
     }
 }
 [System.IO.File]::WriteAllLines($manifest, [string[]]@($modeFiles.Name))
-foreach ($f in $modeFiles) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $modesDir $f.Name) -Force }
+. (Join-Path $root "copy-modes.ps1")
+$modifiedModes = @(Copy-NemModes (Join-Path $repo "external\nem.mac") $modesDir)
+foreach ($n in $modifiedModes) { Write-Host "[install] WARN: $n differs from external\nem.mac HEAD; copied as it is" }
 Step "OK: $modesDir ($($modeFiles.Count) files)"
 # 自己検査: 置いた物がビルドの物・submodule の物と同じか（SHA-256）。違えば失敗にする
 # Get-FileHash は使わない（pwsh から起こした Windows PowerShell 5.1 では見つからないことがある）
@@ -113,7 +115,12 @@ foreach ($name in $files.Keys) {
     $source = Join-Path $BuildDir $files[$name]
     if ((Test-Path -LiteralPath $source -PathType Leaf) -and -not (Same $source (Join-Path $InstallDir $name))) { Fail "$name differs from the build" }
 }
-foreach ($f in $modeFiles) { if (-not (Same $f.FullName (Join-Path $modesDir $f.Name))) { Fail "$($f.Name) differs from external\nem.mac" } }
+$modeBlobs = Get-NemModeBlobs (Join-Path $repo "external\nem.mac")
+foreach ($f in $modeFiles) {
+    $placed = Join-Path $modesDir $f.Name
+    $asBlob = $modeBlobs.ContainsKey($f.Name) -and (Get-NemBlobId ([IO.File]::ReadAllBytes($placed))) -eq $modeBlobs[$f.Name]
+    if (-not $asBlob -and -not (Same $f.FullName $placed)) { Fail "$($f.Name) differs from external\nem.mac" }
+}
 Step "OK: installed files match the build (SHA-256)"
 $marker = Join-Path $InstallDir "nem-next.register"
 if ($Register) {
