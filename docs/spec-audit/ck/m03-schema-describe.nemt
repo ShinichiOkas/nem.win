@@ -1,0 +1,25 @@
+# commands §3・§11.4 値の正規形・ツールの宣言・describe-command の文
+js JSON.stringify(nem.call('describe-command',{name:'forward-char'})) => "forward-char\n\nポイントを count 文字進める\n\nキー: <right>\n\n引数:\n  count (integer, 省略可 既定 1) — 繰り返し回数。負なら逆向き（C-u の前置引数）\n\nマクロに記録: する\n\nツール定義:\n{\"description\":\"ポイントを count 文字進める\",\"input_schema\":{\"properties\":{\"count\":{\"default\":1,\"description\":\"繰り返し回数。負なら逆向き（C-u の前置引数）\",\"type\":\"integer\"}},\"required\":[],\"type\":\"object\"},\"name\":\"forward-char\"}\n"
+js nem.call('describe-command',{name:'transpose-chars'}).split('\n')[0] => transpose-chars（未実装）
+fail describe-command {"name":"zz-q"} => zz-q は定義されていません
+# 外の口・JS からは窓を変えない。対話では *Help*
+js String(nem.call('window-list').length) => 1
+keys <f1> x
+type point
+keys RET
+js nem.call('window-list').map(w=>w.buffer).join(',') => *scratch*,*Help*
+keys C-x 1
+js nem.call('describe-command',{name:'insert'}).split('ツール定義:\n')[1].includes('"required":["text"]')+'' => true
+js nem.call('describe-command',{name:'goto-char'}).includes('戻り値: ')+'' => true
+js nem.call('describe-command',{name:'kill-line'}).includes('count (integer, 省略可) — ')+'' => true
+# 型が any の引数は type を省く・default null は省く
+js nem.call('describe-command',{name:'set-option'}).split('ツール定義:\n')[1].includes('"value":{"description"')+'' => true
+# JS のコマンドは args: object
+js (nem.defineCommand('js-one', function(a){return a&&a.x}, '試し'),'ok') => ok
+js nem.call('describe-command',{name:'js-one'}).includes('  args (object, 省略可) — ')+'' => true
+js String(nem.call("js-one",{args:{x:1}})) => 1
+fail js-one {"x":1} => js-one: 知らない引数 x
+# 同じ名前の定義し直しは置き換え
+js (nem.defineCommand('forward-char', function(){nem.message('mine')}),'ok') => ok
+keys C-f
+msg mine

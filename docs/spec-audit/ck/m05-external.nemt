@@ -1,0 +1,57 @@
+# commands §5.4 外の口から来たときの文脈（打ちかけのキー列・前置引数・isearch・ミニバッファに触れない）
+call insert {"text":"hello"}
+keys C-x
+js String(nem.call('point')) => 5
+sleep 100
+keys 2
+js String(nem.call('window-list').length) => 2
+keys C-x 1
+keys C-u 3
+call point
+call buffer-info
+keys x
+text "helloxxx"
+call goto-char {"position":0}
+keys C-s
+type he
+call point
+type ll
+keys RET
+point 4
+keys M-x
+call buffer-name => " *Minibuf*"
+call pwd => "{tmp}"
+call buffer-info
+type buffer-n
+call current-message
+keys TAB
+text "buffer-name"
+keys C-g
+buf *scratch*
+# 5.2 3: 入れ子の call でも区切りが入る（記録するコマンドを呼ぶ本体は 2 回に分かれる）
+call erase-buffer
+js (nem.defineCommand('two-edits', function(){nem.call('insert',{text:'a'});nem.call('insert',{text:'b'})}),'ok') => ok
+call two-edits
+keys C-/
+text "a"
+keys C-/
+text ""
+# call も直前のコマンドを変える（kill の結合）・内側の call は直前のコマンドを変えない
+call insert {"text":"p\nq\n"}
+call goto-char {"position":0}
+js (nem.defineCommand('kill-two', function(){nem.call('kill-line');nem.call('kill-line')}),'ok') => ok
+call kill-two
+call yank
+text "\nq\n"
+# 外側の call を続ければつながる
+call erase-buffer
+call insert {"text":"p\nq\n"}
+call goto-char {"position":0}
+call kill-line
+call kill-line
+call yank
+text "p\nq\n"
+# 5.2 6: 本文が変わると領域は無効
+keys C-SPC
+call insert {"text":"z"}
+js String(nem.call('region').active) => false

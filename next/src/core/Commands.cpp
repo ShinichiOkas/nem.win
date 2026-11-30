@@ -644,7 +644,7 @@ void registerBasicCommands(Editor& ed) {
       return;
     }
     MinibufferRequest r;
-    r.prompt = L"M-x ";
+    r.prompt = prefix ? std::to_wstring(*prefix) + L" M-x " : std::wstring(L"M-x ");  // C-u 5 M-x は「5 M-x 」
     r.history = L"command";
     r.complete = e->commandCompleter();
     r.requireMatch = r.spaceCompletes = r.asciiOnly = true;

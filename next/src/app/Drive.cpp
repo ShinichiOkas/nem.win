@@ -185,6 +185,12 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
       }
     } else if (line.rfind(L"sleep ", 0) == 0) {
       Sleep(static_cast<DWORD>(std::wcstoul(line.c_str() + 6, nullptr, 10)));
+    } else if (line.rfind(L"focus ", 0) == 0) {  // "focus <フレームの番号>"（OS の窓に焦点が移ったのと同じ）
+      input::FocusEvent e;
+      e.seq = ++seq;
+      e.frame = FrameId{static_cast<std::uint32_t>(std::wcstoul(line.c_str() + 6, nullptr, 10))};
+      e.active = true;
+      core.inbox().push(e);
     } else if (line.rfind(L"dump", 0) == 0) {
       auto s = sink.waitFor(seq);
       result += L"##### " + line + L"\n";
