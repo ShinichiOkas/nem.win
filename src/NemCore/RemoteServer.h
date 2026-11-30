@@ -46,6 +46,10 @@ struct RemoteHost {
 // nem 本体の口（待ち受け側）。
 class RemoteServer {
 public:
+    // 整数でない数（1.5）を目印の文字列に置き換えた JSON（Value は整数だけ）。口は許可の後に「args が読めません」と答える。
+    //   台本の実行器も、そういう要求を書いた台本をこれで読む（目印は handle へそのまま通る）。
+    static std::wstring neutralizeNonIntegerNumbers(const std::wstring& json);
+
     // 既定で外から呼べる（読むだけの）コマンド（remote-mcp.md §2.4 の 26 個）
     static const std::set<std::wstring>& readCommands();
     // 書き換えを許しても外からは呼ばせないもの（終了・秘密・検証用の事象の合成）

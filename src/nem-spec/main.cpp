@@ -1,9 +1,11 @@
 // nem-spec: コンソール exe。registry.json（nem-registry/1）の出力と、共通仕様の台本（conformance）の実行器。
 //   --registry                 正規形の JSON を標準出力へ（external/nem.mac/scripts/spec-diff.py で nem.mac と比べる）
 //   --conformance <台本.json…>  台本を順に流し、落ちた段を `FAIL <台本> #<段> : …` で出す。1 本でも落ちれば終了コード 1
-// NemCore に依存する（Win32 の窓・描画は使わない）。--registry は WebView2 SDK があるとき（NEM_HAVE_WEBVIEW2）だけ NemScript で
-//   同梱の JS（Resources/modes/*.js）を読み、electricChars・indent・preview・syntax を宣言から出す（nem.mac の nem-spec と同じ）。
-//   無いときは空・false のまま出し、標準エラーに「WebView2 なしのため JS の宣言は出せない」と書く。
+// NemCore・NemAssist に依存する（Win32 の窓・描画は使わない）。WebView2 SDK があるとき（NEM_HAVE_WEBVIEW2）は NemScript で
+//   同梱の JS（Resources/modes/*.js）を読む。--registry は electricChars・indent・preview・syntax を宣言から出し、
+//   --conformance は台本の eval-expression・nem.* を本物の JS で流す（conformance.md「実行器が守ること」）。
+//   無いときは JS の宣言は空・false のまま出し、標準エラーに「WebView2 なしのため JS の宣言は出せない」と書く。
+#include "NemAssist/Agent.h"
 #include "NemCore/Editor.h"
 #include "NemCore/Persist.h"
 #if NEM_HAVE_WEBVIEW2
@@ -80,6 +82,85 @@ Value mapStrings(const Value& v, const std::function<std::wstring(const std::wst
     if (v.isList()) { Value r = Value::array(); for (const auto& e : v.list) r.list.push_back(mapStrings(e, f)); return r; }
     if (v.isObject()) { Value r = Value::obj(); for (const auto& kv : v.object) r.set(kv.first, mapStrings(kv.second, f)); return r; }
     return v;
+}
+
+// ---- 画面なしの組み立て（nem.mac の nem-spec と同じ: Editor → 同梱の JS → AI のコマンド。init.js は読まない） ----
+
+std::wstring exeDirectory() {
+    wchar_t buf[MAX_PATH * 2] = {};
+    DWORD n = GetModuleFileNameW(nullptr, buf, static_cast<DWORD>(std::size(buf)));
+    if (n == 0 || n >= std::size(buf)) return L"";
+    std::wstring p(buf, n);
+    const size_t i = p.find_last_of(L"\\/");
+    return i == std::wstring::npos ? std::wstring() : p.substr(0, i);
+}
+
+struct Headless {
+    Editor ed;
+#if NEM_HAVE_WEBVIEW2
+    std::unique_ptr<ScriptHost> host;
+    std::unique_ptr<Bindings> bindings;
+#endif
+    assist::LLMSettings settings;
+    assist::Secrets secrets;
+    std::unique_ptr<assist::Http> http;
+    std::unique_ptr<assist::LLMClient> llm;
+    std::unique_ptr<assist::Assistant> assistant;
+
+    Headless() {
+#if NEM_HAVE_WEBVIEW2
+        host = std::make_unique<ScriptHost>(ed.registry, [](const std::wstring&) {});
+        if (host->start(nullptr) && host->waitReady(15000)) {
+            bindings = std::make_unique<Bindings>(ed, *host);
+            const std::wstring dir = Loader::bundledModesDirectory(exeDirectory());
+            if (dir.empty()) {
+                fputs("nem-spec: bundled modes directory not found (Resources\\modes / NEM_RESOURCES / external\\nem.mac); JS declarations are left empty\n", stderr);
+            } else {
+                Loader loader(*host);
+                const Loader::Result r = loader.loadAll(dir, L"");
+                if (r.errorCount() > 0) fputs(("nem-spec: " + wideToUtf8(r.summary) + "\n").c_str(), stderr);
+            }
+        } else {
+            host.reset();
+            fputs("nem-spec: WebView2 runtime not available; JS declarations (electricChars/indent/preview/syntax) are left empty\n", stderr);
+        }
+#else
+        fputs("nem-spec: built without WebView2 (NEM_HAVE_WEBVIEW2); JS declarations (electricChars/indent/preview/syntax) cannot be emitted and are left empty\n", stderr);
+#endif
+        http = std::make_unique<assist::Http>([](std::function<void()> fn) { fn(); });
+        llm = std::make_unique<assist::LLMClient>(settings, secrets, *http);
+        assistant = std::make_unique<assist::Assistant>(ed, &ed.options, *llm, assist::AssistHost{});
+        assistant->install();
+    }
+    ~Headless() {
+        // 呼び戻しを持つ順に壊す（Assistant → Bindings → ScriptHost → Editor）
+        assistant.reset();
+#if NEM_HAVE_WEBVIEW2
+        bindings.reset();
+        host.reset();
+#endif
+    }
+};
+
+// base64 を戻す。読めない文字があれば nullopt。
+std::optional<std::string> fromBase64(const std::wstring& text) {
+    std::string out;
+    unsigned acc = 0;
+    int bits = 0;
+    for (wchar_t c : text) {
+        int v = -1;
+        if (c >= L'A' && c <= L'Z') v = c - L'A';
+        else if (c >= L'a' && c <= L'z') v = c - L'a' + 26;
+        else if (c >= L'0' && c <= L'9') v = c - L'0' + 52;
+        else if (c == L'+') v = 62;
+        else if (c == L'/') v = 63;
+        else if (c == L'=') break;
+        else return std::nullopt;
+        acc = (acc << 6) | static_cast<unsigned>(v);
+        bits += 6;
+        if (bits >= 8) { bits -= 8; out += static_cast<char>((acc >> bits) & 0xFF); }
+    }
+    return out;
 }
 
 // ---- --registry ----
@@ -248,15 +329,18 @@ int runScript(const fs::path& scriptPath, int& failures) {
     auto text = readUtf8File(scriptPath);
     if (!text) { outln(L"FAIL " + scriptPath.wstring() + L" : 読めません"); ++failures; return 1; }
     Value script;
-    try { script = Value::parseJson(*text); } catch (const NemError& e) {
+    // 台本 17 は外の口の要求に整数でない数を書く（口が誤りで答えることを見る）
+    try { script = Value::parseJson(RemoteServer::neutralizeNonIntegerNumbers(*text)); } catch (const NemError& e) {
         outln(L"FAIL " + scriptPath.wstring() + L" : JSON が読めません: " + e.message); ++failures; return 1;
     }
     std::wstring name = scriptPath.stem().wstring();
     if (const Value* n = script.get(L"name")) if (n->isString()) name = n->s;
 
     // 1. 隔離: 新しい Editor（*scratch* 空・ポイント 0）、状態ディレクトリ無し、クリップボードは kill ring だけ、AI の鍵の環境変数を消す。
+    //    同梱の JS を読み、AI のコマンドも載せ、cd で一時ディレクトリへ移る。
     clearAiEnvironment();
-    Editor ed;
+    Headless app;
+    Editor& ed = app.ed;
     Isolation iso = makeIsolation(name);
     if (const Value* setup = script.get(L"setup")) {
         if (const Value* files = setup->get(L"files")) if (files->isObject()) {
@@ -266,12 +350,25 @@ int runScript(const fs::path& scriptPath, int& failures) {
                 fs::create_directories(p.parent_path(), ec);
                 std::ofstream o(p, std::ios::binary);
                 std::string bytes = wideToUtf8(kv.second.isString() ? kv.second.s : kv.second.jsonString());
+                // "base64:" で始まれば残りはバイト列（CP932 などの文字コードの台本）
+                if (kv.second.isString() && kv.second.s.rfind(L"base64:", 0) == 0) {
+                    auto decoded = fromBase64(kv.second.s.substr(7));
+                    if (!decoded) { outln(L"FAIL " + name + L" : setup.files の base64 が読めません: " + kv.first); ++failures; return 1; }
+                    bytes = *decoded;
+                }
                 o.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
             }
         }
     }
     SetCurrentDirectoryW(iso.tmp.c_str());
-    ed.currentBuffer().setDefaultDirectory(iso.tmpStr + L"/");
+    try {
+        Value dir = Value::obj();
+        dir.set(L"directory", Value::string(iso.tmp.wstring()));
+        ed.registry.call(L"cd", dir);
+    } catch (const NemError& e) { outln(L"FAIL " + name + L" : cd: " + e.message); ++failures; return 1; }
+    ed.currentBuffer().setText(L"");
+    ed.currentBuffer().setPoint(0);
+    ed.syncPointToWindow();
 
     auto toTmp = [&](const std::wstring& s) { return replaceAll(s, L"{tmp}", iso.tmpStr); };
     auto fromTmp = [&](const std::wstring& s) {
@@ -385,46 +482,24 @@ int wmain(int argc, wchar_t** argv) {
     if (argc < 2) return usage();
     std::wstring mode = argv[1];
     if (mode == L"--registry") {
-        Editor ed;
+        Headless app;
         ModeDeclLookup declOf;
 #if NEM_HAVE_WEBVIEW2
-        // 同梱の JS を読んで宣言の項（electricChars・indent・preview・syntax）を出す（nem.mac の nem-spec と同じ）。init.js は読まない（機械出力の隔離）。
-        ScriptHost host(ed.registry, [](const std::wstring&) {});
-        std::unique_ptr<Bindings> bindings;
-        if (host.start(nullptr) && host.waitReady(15000)) {
-            bindings = std::make_unique<Bindings>(ed, host);
-            wchar_t buf[MAX_PATH * 2] = {};
-            DWORD n = GetModuleFileNameW(nullptr, buf, static_cast<DWORD>(std::size(buf)));
-            std::wstring exeDir;
-            if (n > 0 && n < std::size(buf)) { std::wstring p(buf, n); size_t i = p.find_last_of(L"\\/"); if (i != std::wstring::npos) exeDir = p.substr(0, i); }
-            std::wstring dir = Loader::bundledModesDirectory(exeDir);
-            if (dir.empty()) {
-                fputs("nem-spec: bundled modes directory not found (Resources\\modes / NEM_RESOURCES / external\\nem.mac); JS declarations are left empty\n", stderr);
-            } else {
-                Loader loader(host);
-                Loader::Result r = loader.loadAll(dir, L"");
-                if (r.errorCount() > 0) fputs(("nem-spec: " + wideToUtf8(r.summary) + "\n").c_str(), stderr);
-                declOf = [&bindings](const std::wstring& mode) -> std::optional<ModeDeclExtras> {
-                    auto info = bindings->modeDeclInfo(mode);
-                    if (!info) return std::nullopt;
-                    ModeDeclExtras x;
-                    x.indent = info->hasIndent;
-                    x.preview = info->hasPreview;
-                    x.syntax = info->hasSyntax;
-                    x.electric = info->electric;
-                    return x;
-                };
-            }
-        } else {
-            fputs("nem-spec: WebView2 runtime not available; JS declarations (electricChars/indent/preview/syntax) are left empty\n", stderr);
+        if (app.bindings) {
+            declOf = [&app](const std::wstring& mode) -> std::optional<ModeDeclExtras> {
+                auto info = app.bindings->modeDeclInfo(mode);
+                if (!info) return std::nullopt;
+                ModeDeclExtras x;
+                x.indent = info->hasIndent;
+                x.preview = info->hasPreview;
+                x.syntax = info->hasSyntax;
+                x.electric = info->electric;
+                return x;
+            };
         }
-        outln(buildRegistry(ed, declOf).jsonString());
-        return 0;
-#else
-        fputs("nem-spec: built without WebView2 (NEM_HAVE_WEBVIEW2); JS declarations (electricChars/indent/preview/syntax) cannot be emitted and are left empty\n", stderr);
-        outln(buildRegistry(ed, declOf).jsonString());
-        return 0;
 #endif
+        outln(buildRegistry(app.ed, declOf).jsonString());
+        return 0;
     }
     if (mode == L"--conformance") {
         if (argc < 3) return usage();

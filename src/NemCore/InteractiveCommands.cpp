@@ -146,19 +146,6 @@ void registerInteractiveCommands(Editor& ed) {
                             Search{L"re-search-backward", L"regexp", L"RE search backward: "}}) {
         attach(reg, s.name, askText(E, s.name, s.param, s.prompt, L"minibuffer", nullptr, L"count"));
     }
-
-    // ---- grep: 「Run grep (like this): 」にコマンドを入れて尋ねる（nem.mac Grep.swift）。対象が無ければ足す ----
-    attach(reg, L"grep", [E](const std::optional<long long>&, Value args, const Proceed& proceed) {
-        // 尋ねる口が無いとき（台本・検査）は本体が「pattern か command が要ります」と答える
-        if (hasText(args, L"pattern") || hasText(args, L"command") || !E->askString) { proceed(args); return; }
-        const std::wstring base = E->grep->grepCommand();
-        AskOptions o;
-        o.initial = base + L" ";
-        E->askString(L"Run grep (like this): ", L"grep", [args, proceed](const std::wstring& input) mutable {
-            args.set(L"command", Value::string(completeInteractiveGrepInput(input)));
-            proceed(args);
-        }, o);
-    });
 }
 
 } // namespace nem

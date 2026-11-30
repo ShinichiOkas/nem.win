@@ -167,7 +167,7 @@ target_link_libraries(nem-mcp PRIVATE NemCore)
 add_executable(nem-spec
   src/nem-spec/main.cpp
 )
-target_link_libraries(nem-spec PRIVATE NemCore)
+target_link_libraries(nem-spec PRIVATE NemAssist NemCore)
 # --registry は SDK があるときだけ NemScript（WebView2）で同梱の JS を読み、electricChars・indent・preview・syntax を宣言から出す（nem.mac の nem-spec と同じ）。
 #   無ければ空のまま出し、標準エラーにその旨を書く（main.cpp の NEM_HAVE_WEBVIEW2）。
 if(NEM_HAVE_WEBVIEW2)

@@ -40,8 +40,6 @@ const std::set<std::wstring> kNoInteractive = {
 };
 // nem.mac の登録簿には無い nem.win のコマンドで、対話なしでよいもの（nem.mac の割り当ては JS の nem.bindKey）。
 const std::set<std::wstring> kNoInteractiveWinOnly = {L"global-set-key", L"local-set-key"};
-// nem.mac で対話あり・nem.win ではまだ未実装のもの（窓の行数が要る）。実装したら collect（前置引数 → lines）が要る。
-const std::set<std::wstring> kNotImplementedYet = {L"scroll-up-command", L"scroll-down-command"};
 
 struct MacCommand {
     bool interactive = false;
@@ -134,12 +132,12 @@ void sweep(Check check) {
     for (const auto& [name, m] : mac) {
         if (!m.interactive || !m.implemented || name == L"eval-expression" || name == L"load-file") continue;
         const nem::Command* c = s.ed.registry.find(name);
-        if ((!c || !c->implemented) && !kNotImplementedYet.count(name)) {
+        if (!c || !c->implemented) {
             allThere = false;
             std::wprintf(L"SWEEP interactive in nem.mac but not implemented here: %ls\n", name.c_str());
         }
     }
-    check(allThere, L"interactive: every interactive command of nem.mac is implemented (scroll-up/down-command: not yet)");
+    check(allThere, L"interactive: every interactive command of nem.mac is implemented");
 }
 
 // ---- 偽のミニバッファ（NemWin と同じく、尋ねている間は currentHistoryName を返し、確定で閉じてから done） ----

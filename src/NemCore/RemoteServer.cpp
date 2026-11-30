@@ -395,6 +395,8 @@ bool RemoteServer::allowed(const std::wstring& name) const { return allowedWith(
 
 std::string RemoteServer::handle(const std::string& lineUtf8) const { return handleLine(host_, lineUtf8); }
 
+std::wstring RemoteServer::neutralizeNonIntegerNumbers(const std::wstring& json) { return neutralizeNonIntegers(json); }
+
 Value RemoteServer::toolsList() const { return toolsListWith(host_); }
 
 void RemoteServer::start() {
