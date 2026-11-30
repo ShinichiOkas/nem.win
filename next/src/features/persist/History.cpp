@@ -57,6 +57,7 @@ void registerHistoryPersistence(Editor& ed) {
   Editor* e = &ed;
   auto broken = std::make_shared<bool>(false);  // 起動で読めなかった（上書きしない）
   ed.onStartupLoad.push_back([e, broken](std::vector<std::wstring>& problems) {
+    if (!e->config.loadUserFiles) return;  // nem-agent は利用者の状態を読まない（ai.md §7）
     const std::optional<Histories> disk = readDisk();
     if (!disk) {
       *broken = true;
@@ -67,7 +68,7 @@ void registerHistoryPersistence(Editor& ed) {
     for (const auto& [name, list] : *disk) memory[name] = merge(list, memory[name]);
   });
   ed.onHistoryAdded = [e, broken] {
-    if (*broken || !e->optionBool(L"savehist-mode", true)) return;
+    if (*broken || !e->config.loadUserFiles || !e->optionBool(L"savehist-mode", true)) return;
     try {
       std::optional<Histories> disk = readDisk();
       if (!disk) return;
@@ -82,7 +83,7 @@ void registerHistoryPersistence(Editor& ed) {
     auto& memory = e->minibufferHistories();
     if (name.empty()) memory.clear();
     else memory.erase(name);
-    if (!*broken) {
+    if (!*broken && e->config.loadUserFiles) {
       std::optional<Histories> disk = readDisk();
       if (disk) {
         if (name.empty()) disk->clear();
