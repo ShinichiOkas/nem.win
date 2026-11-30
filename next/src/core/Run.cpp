@@ -346,6 +346,7 @@ void Editor::exitMinibuffer() {
     std::erase(h, input);
     h.push_back(input);
     if (h.size() > 100) h.erase(h.begin());
+    if (onHistoryAdded) onHistoryAdded();
   }
   auto done = r.done;
   impl_->mb.reset();
@@ -360,6 +361,8 @@ void Editor::exitMinibuffer() {
   }
   dirty = true;
 }
+
+std::map<std::wstring, std::vector<std::wstring>>& Editor::minibufferHistories() { return impl_->history; }
 
 void Editor::minibufferHistory(int delta) {
   if (!impl_->mb || impl_->mb->history.empty()) return;

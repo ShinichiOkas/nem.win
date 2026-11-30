@@ -74,7 +74,7 @@ view::Color faceColor(const std::wstring& face, const Value* v) {
     c.rgb = static_cast<std::uint32_t>(rgb);
   } else if (v->isString() && !v->s.empty()) {
     c.kind = view::Color::Kind::Named;
-    c.name = v->s;
+    c.name = v->s[0] == L'@' ? v->s.substr(1) : v->s;  // 表示側の色の名前は @ なし
   } else if (const Value* i = v->get(L"indexed")) {
     return faceColor(face, i);
   } else if (const Value* n = v->get(L"named")) {

@@ -298,6 +298,11 @@ class Editor {
   void exitMinibuffer();                    // RET の中身
   void minibufferComplete(bool word = false);
   void minibufferHistory(int delta);
+  // 履歴の中身（名前 → 古い順）と、確定した入力が足されたときの知らせ（history.json は features/persist）
+  std::map<std::wstring, std::vector<std::wstring>>& minibufferHistories();
+  std::function<void()> onHistoryAdded;
+  // 起動の順の 2（custom.json より前）で読むもの。読めなかったものは problems に足す
+  std::vector<std::function<void(std::vector<std::wstring>& problems)>> onStartupLoad;
   Completer commandCompleter();
   Completer bufferCompleter();
   Completer fileCompleter();

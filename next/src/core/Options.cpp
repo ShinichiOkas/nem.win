@@ -1,5 +1,7 @@
 // NemCore: 設定項目（options-modes.md §1）の実装。
 #include "nem/core/Options.h"
+#include "nem/core/FileIO.h"
+#include "nem/core/Persist.h"
 
 
 
@@ -47,6 +49,7 @@ void OptionRegistry::define(OptionDecl d) {
         if (it->second.matchesType(decl.type)) {
             global_[name] = it->second;
         } else {
+            saved_.erase(name);
             messages_.push_back(L"型の合わない設定の値を捨てました: " + name + L"（" + it->second.jsonString() + L" は " + decl.type + L" ではない）");
         }
         pendingCustom_.erase(it);
@@ -194,19 +197,42 @@ std::wstring OptionRegistry::describeOption(const std::wstring& name, BufferId b
 // ------------------------------------------------------------
 // custom.json（§1.6）
 // ------------------------------------------------------------
-std::wstring OptionRegistry::customJsonText() const {
+namespace {
+
+// UTF-8（BOM は読み飛ばす W-20）の JSON のオブジェクトとして読む。空白だけは空のオブジェクト。それ以外で読めなければ nullopt。
+std::optional<Value> parseCustom(const std::vector<unsigned char>& raw) {
+    std::string bytes(raw.begin(), raw.end());
+    if (bytes.size() >= 3 && static_cast<unsigned char>(bytes[0]) == 0xEF && static_cast<unsigned char>(bytes[1]) == 0xBB &&
+        static_cast<unsigned char>(bytes[2]) == 0xBF) bytes.erase(0, 3);
+    if (bytes.find_first_not_of(" \t\r\n") == std::string::npos) return Value::obj();
+    try {
+        Value v = Value::parseJson(utf8ToWide(bytes));
+        if (v.isObject()) return v;
+    } catch (const NemError&) {
+    }
+    return std::nullopt;
+}
+
+Value customRoot(const std::map<std::wstring, OptionDecl>& decls, const std::map<std::wstring, Value>& global,
+                 const std::map<std::wstring, Value>& pending) {
     Value root = Value::obj();
     // 既定値と違う全体の値
-    for (const auto& [name, v] : global_) {
-        auto di = decls_.find(name);
-        if (di != decls_.end() && v == di->second.def) continue;
+    for (const auto& [name, v] : global) {
+        auto di = decls.find(name);
+        if (di != decls.end() && v == di->second.def) continue;
         root.set(name, v);
     }
     // まだ登録されていない項目の値も残す
-    for (const auto& [name, v] : pendingCustom_) root.set(name, v);
-    // 顔
+    for (const auto& [name, v] : pending) root.set(name, v);
+    return root;
+}
+
+} // namespace
+
+std::wstring OptionRegistry::customJsonText() const {
+    Value root = customRoot(decls_, global_, pendingCustom_);
     if (facesForSave) {
-        Value faces = facesForSave();
+        Value faces = facesForSave(Value::obj());
         if (faces.isObject() && !faces.object.empty()) root.set(L"@faces", std::move(faces));
     }
     return root.jsonString();
@@ -223,14 +249,20 @@ std::vector<std::wstring> OptionRegistry::loadCustomJsonText(const std::wstring&
     if (!root.isObject()) return out;
     std::vector<std::wstring> skipped;
     for (const auto& [k, v] : root.object) {
-        if (!k.empty() && k.front() == L'@') continue; // @faces は顔の仕組みが読む
+        if (!k.empty() && k.front() == L'@') {
+            if (k == L"@faces" && loadFaces)
+                for (auto& bad : loadFaces(v)) skipped.push_back(std::move(bad));
+            continue;
+        }
         auto di = decls_.find(k);
         if (di == decls_.end()) {
             pendingCustom_[k] = v; // 後で宣言された時点で型を検める
+            saved_[k] = v;
             continue;
         }
         if (!v.matchesType(di->second.type)) { skipped.push_back(k); continue; }
         global_[k] = v;
+        saved_[k] = v;
     }
     if (!skipped.empty()) {
         std::wstring m = L"custom.json: 型の合わない値を飛ばしました: ";
@@ -242,24 +274,65 @@ std::vector<std::wstring> OptionRegistry::loadCustomJsonText(const std::wstring&
 }
 
 std::vector<std::wstring> OptionRegistry::loadCustomJsonFile() {
-    if (!customFilePath) return {};
-    std::ifstream in(std::filesystem::path(*customFilePath), std::ios::binary);
-    if (!in) return {}; // ファイルが無ければ何もしない
-    std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    if (bytes.size() >= 3 && static_cast<unsigned char>(bytes[0]) == 0xEF && static_cast<unsigned char>(bytes[1]) == 0xBB &&
-        static_cast<unsigned char>(bytes[2]) == 0xBF) bytes.erase(0, 3); // BOM は読み飛ばす（W-20）
-    return loadCustomJsonText(utf8ToWide(bytes));
+    if (!customFilePath || isSnapshotLaunch()) return {};
+    std::optional<std::vector<unsigned char>> raw;
+    try {
+        raw = readFileBytes(*customFilePath);
+    } catch (const NemError&) {
+        customBroken_ = true;
+        return {L"読めなかったもの: custom.json"};
+    }
+    if (!raw) return {}; // ファイルが無ければ何もしない
+    const std::optional<Value> root = parseCustom(*raw);
+    if (!root) {
+        customBroken_ = true;
+        return {L"読めなかったもの: custom.json"};
+    }
+    return loadCustomJsonText(root->jsonString());
 }
 
-std::wstring OptionRegistry::saveOptions() const {
+std::wstring OptionRegistry::saveOptions() {
     if (!customFilePath) throw NemError(L"custom ファイルの場所が決まっていません");
-    std::filesystem::path p(*customFilePath);
-    std::error_code ec;
-    if (p.has_parent_path()) std::filesystem::create_directories(p.parent_path(), ec);
-    std::ofstream outFile(p, std::ios::binary | std::ios::trunc);
-    if (!outFile) throw NemError(L"custom.json を書けません: " + *customFilePath);
-    const std::string bytes = wideToUtf8(customJsonText());
-    outFile.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    if (isSnapshotLaunch()) return *customFilePath;
+    if (customBroken_) throw NemError(L"custom.json に書けません: 起動のときに読めなかったので上書きしません（直して nem を起動し直す）");
+    Value disk = Value::obj();
+    if (const auto raw = readFileBytes(*customFilePath)) {
+        const std::optional<Value> v = parseCustom(*raw);
+        if (!v) throw NemError(L"custom.json に書けません: いまのファイルが読めないので上書きしません");
+        disk = *v;
+    }
+    Value root = customRoot(decls_, global_, pendingCustom_);
+    // ディスクにあって、この nem が知らない物は残す（~/.nem は入れてある nem と同じ場所）
+    Value diskFaces = Value::obj();
+    for (const auto& [k, v] : disk.object) {
+        if (k == L"@faces") {
+            diskFaces = v;
+            continue;
+        }
+        if (root.get(k)) continue;
+        if (!k.empty() && k.front() == L'@') {
+            root.set(k, v);
+            continue;
+        }
+        auto di = decls_.find(k);
+        if (di == decls_.end() || (!v.matchesType(di->second.type) && !global_.count(k))) root.set(k, v);
+    }
+    if (facesForSave) {
+        Value faces = facesForSave(diskFaces);
+        if (!faces.isObject() || !faces.object.empty()) root.set(L"@faces", std::move(faces));
+    } else if (disk.get(L"@faces")) {
+        root.set(L"@faces", std::move(diskFaces));
+    }
+    const std::string bytes = wideToUtf8(root.jsonString());
+    try {
+        if (*customFilePath == stateFilePath(StateFile::CustomJson)) ensureNemDirectory();
+        writeFileAtomic(*customFilePath, std::vector<unsigned char>(bytes.begin(), bytes.end()));
+    } catch (const NemError& e) {
+        throw NemError(L"custom.json に書けません: " + e.message);
+    }
+    saved_.clear();
+    for (const auto& [k, v] : root.object)
+        if (k.empty() || k.front() != L'@') saved_[k] = v;
     return *customFilePath;
 }
 

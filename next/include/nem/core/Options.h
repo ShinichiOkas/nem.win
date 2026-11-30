@@ -67,14 +67,21 @@ public:
 
     // ---- custom.json（§1.6） ----
     std::optional<std::wstring> customFilePath;      // 無ければ save-options は誤り「custom ファイルの場所が決まっていません」
-    std::function<Value()> facesForSave;             // 既定と違う顔（@faces）。無ければ @faces は書かない（顔の仕組みは別の役）
+    // @faces の読み書きは顔の仕組み（features/customize）が差し込む。
+    //   facesForSave: いまディスクにある @faces（無ければ空の object）を土台に、書く @faces を返す（知らない顔・読めない顔は残す）。
+    //   loadFaces: 読んだ @faces を当てる。読めなかった物の名前（"@faces.<名前>"）を返す。
+    std::function<Value(const Value& onDisk)> facesForSave;
+    std::function<std::vector<std::wstring>(const Value& faces)> loadFaces;
+    // 読んだ／書いた全体の値（customize の [保存済み] の判定）
+    const std::map<std::wstring, Value>& savedValues() const { return saved_; }
     // 書く中身の JSON（正規形）。既定と違う全体の値＋未登録の値（＋@faces）。
     std::wstring customJsonText() const;
     // 読む。読めた/飛ばした結果の文言（起動のまとめに出す）。ファイルが無い・JSON でない・オブジェクトでなければ何もしない。
     std::vector<std::wstring> loadCustomJsonText(const std::wstring& text);
     std::vector<std::wstring> loadCustomJsonFile();  // customFilePath から読む
     // save-options: 書いてパスを返す。誤りは NemError。
-    std::wstring saveOptions() const;
+    // ディスクの custom.json の知らない項目と @ の鍵は残す。起動で読めなかった・いま読めないファイルは上書きしない。
+    std::wstring saveOptions();
 
     // 項目が変わったときの通知（§1.3）。
     std::function<void(const std::wstring& name)> onChanged;
@@ -92,6 +99,8 @@ private:
     std::map<BufferId, std::map<std::wstring, Value>> local_;
     std::map<std::wstring, Value> pendingCustom_; // custom.json から読んだ未登録の値
     std::vector<std::wstring> messages_;
+    std::map<std::wstring, Value> saved_;
+    bool customBroken_ = false;                   // 起動で読めなかった（上書きしない）
 };
 
 // コアが宣言する設定項目（registry.json の options のうち c-basic-offset を除く 13 件）。
