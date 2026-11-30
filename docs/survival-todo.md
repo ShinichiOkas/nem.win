@@ -1,6 +1,6 @@
 # Survival Card の TODO（抜けの確かめ。作り直しの版）
 
-**起動版で確かめた: 12 / 211**（12-01 00:29 作成）
+**起動版で確かめた: 15 / 211**（12-01 00:32 作成）
 
 - **旧いコードで付けたチェックは全部外した。** 項目は旧い一覧の全部（確かめた記録の備考は外した。`docs/archive/survival-todo-oldcode.md`）と、Survival Card にあって旧い一覧に無いコマンド。
 - 「起動版で確かめた」に ☑ が付くのは、起動版で確かめた記録（`docs/survival-todo-checked.json`）があるものだけ。
@@ -195,7 +195,7 @@
 | ☐ | C05 | `query-replace-regexp` 正規表現で確かめながら置き換える | 未実装 |
 | ☑ 00:28 自動の打鍵 | C06 | `minibuffer-complete` コマンド名・ファイル名・バッファ名を補完（M-x では SPC で語ごと、? で一覧） | 実装あり |
 | ☐ | C07 | `previous-history-element` 前に入力したもの（M-n で戻る） | 実装あり |
-| ☐ | C08 | `indent-for-tab-command` モードの規則で字下げ（RET・} でも） | 実装あり |
+| ☑ 00:31 自動の打鍵（RET の字下げ） | C08 | `indent-for-tab-command` モードの規則で字下げ（RET・} でも） | 実装あり |
 | ☐ | C09 | `describe-kbd-macro` 中身を見る | 未実装 |
 | ☐ | C10 | `terminal` バッファの中に端末（claude なども動く） | 未実装 |
 | ☐ | C11 | `terminal-copy-mode` 端末でエディタ操作に（移動・検索・コピー） | 未実装 |
@@ -205,10 +205,10 @@
 | ☐ | C15 | `previous-error` 前のエラーの場所へ | 未実装 |
 | ☐ | C16 | `recompile` *compilation* で g: もう一度 | 未実装 |
 | ☐ | C17 | `set-option` 設定項目を一つ変える（C-u でこのバッファだけ） | 実装あり |
-| ☐ | C18 | `eval-expression` JavaScript を評価する（拡張は ~/.nem/init.js） | 未実装 |
+| ☑ 00:31 自動の打鍵と撮影 | C18 | `eval-expression` JavaScript を評価する（拡張は ~/.nem/init.js） | 実装あり |
 | ☐ | C19 | `llm` 領域を LLM に渡して応答で置き換える | 未実装 |
 | ☐ | C20 | `llm-select-provider` LLM を選ぶ（Ollama・Anthropic・OpenAI・Gemini・Grok） | 未実装 |
-| ☐ | C21 | `siri` 領域を端末内の Apple Intelligence に渡す | 未実装 |
+| ☐ | C21 | `siri` 領域を端末内の Apple Intelligence に渡す | 実装あり |
 | ☐ | C22 | `help-for-help` ヘルプの一覧 | 未実装 |
 
 ## Markdown の見せ方
@@ -244,7 +244,7 @@
 | ☐ | N27 | リンクは既定のブラウザで開き、窓の中では移らない |  |
 | ☐ | N28 | バッファを閉じたら窓も閉じる |  |
 | ☐ | N29 | preview の誤りは `<pre>` で窓に出す |  |
-| ☐ | N30 | 拡張子 md・markdown・mdown・mkd・mdx で markdown-mode（モードラインは Markdown） |  |
+| ☑ 00:31 自動の打鍵 | N30 | 拡張子 md・markdown・mdown・mkd・mdx で markdown-mode（モードラインは Markdown） |  |
 | ☐ | N31 | `RET` でリスト・引用の続き。空の項目で終える |  |
 | ☐ | N32 | `C-c C-x` チェックボックスの切り替え |  |
 | ☐ | N33 | `C-c C-s b/i/c/s` 太字・斜体・コード・打ち消し |  |
