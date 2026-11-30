@@ -16,7 +16,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 
 - **共通仕様の正は nem.mac**（`../nem.mac/docs/spec/`・`docs/architecture.md` AD-1〜AD-6・`docs/survival.md`・同梱の JS `Resources/modes/*.js`）。nem.win はこれを読んで作る。食い違いがバグなら nem.mac を直す提案を出す（片方だけ変えない）
 - 揃っていることの確かめは `generated/registry.json` との突き合わせ（`scripts/spec-diff.py`）と、台本 `conformance/*.json` を nem.win の実行器で通すこと（conformance.md）
-- Windows 固有の決定は本リポジトリの `docs/decisions.md`（W-1〜W-29。platform.md §4 の番号を引き継ぐ）
+- Windows 固有の決定は本リポジトリの `docs/decisions.md`（W-1〜W-30。platform.md §4 の番号を引き継ぐ）
 
 ## 方針（2026-11-30 師匠の決定）
 

@@ -7,7 +7,7 @@
 
 - 全 86 件 + 利用者報告 2 件（R01・R02）
 - 済（撮影または selftest で確認済み）: 86 件 + 報告 2 件
-- 不具合: 0 件（上の表の項目の中。表の外で見つけた未着手の票は下の「残り・見つけた不具合」に 25 件。【解消】の行は数えない。2026-11-30 役I で数え直し）
+- 不具合: 0 件（上の表の項目の中。表の外で見つけた未着手の票は下の「残り・見つけた不具合」に 26 件。【解消】の行は数えない。2026-11-30 役J で数え直し）
 - 未実装（登録簿にコマンドが無い・implemented:false）: 0 件
 - 着手中（裏の役）: 0 件
 - 未確認（nem.win での実装状況をまだ確かめていない）: 0 件
@@ -241,7 +241,7 @@
 | IME で変換中の文字列（未確定）がある間のミニバッファの横送りは、実機の IME で未確認 | 幅の計算だけ nem-selftest で確認。撮影の打鍵は IME を通らない |
 | git が無い（起こせない）PC の grep は findstr になり、UTF-8 の日本語を見つけられず「Grep: 見つかりません」になる。空白を含む語は語ごとの OR になる（状態の画面は「一部使えない」と直し方を出す） | git の外で cmd から実測（役H。W-5 の行に値） |
 | nem は長い行を折り返さず、右で切れる（エコー欄の長い文言、*Customize* の説明の行）。状態の画面は自分で 92 桁に折っている | 撮影（役H） |
-| 【仕様どおり・判断待ち（役J）】`*Customize External Tools*` を SPC で末尾より先まで送ると、本文の無い真っ白な画面になる。この画面に限らず、末尾が改行のバッファはどれも同じ（先頭の行が、末尾の改行の後ろの空の行になる。M-v で戻れる）。concepts.md §7.2 の必須（表示の先頭行を `0…行数−1` に丸め、端でも誤りにしない。nem.mac の現状を仕様とする）のとおりで、nem.mac の `Window.scroll(byLines:)` と nem.win の `Window::scrollByLines` は同じ規則（マウスのホイールも同じ関数）。nem.win だけは変えない（W-16: 直すまでは nem.mac の現状が仕様）。推奨: 両版とも、末尾の行が見えている窓の C-v は送らずに誤り `End of buffer`（Emacs と同じ。W-16 の向き） | 撮影（役H: SPC 3 回／役J: 状態の画面は SPC 3 回で末尾の内容が出て 4 回目で白、41 行目が空のテキストファイルは C-v で白、末尾に改行の無いファイルは最後の行が先頭に残る）。nem.mac はコードと仕様を読んで確認（起こしての確認は未確認） |
+| 【仕様どおり。直すなら nem.mac と対で（役J の担当の外）】`*Customize External Tools*` を SPC で末尾より先まで送ると、本文の無い真っ白な画面になる。この画面に限らず、末尾が改行のバッファはどれも同じ（先頭の行が、末尾の改行の後ろの空の行になる。M-v で戻れる）。concepts.md §7.2 の必須（表示の先頭行を `0…行数−1` に丸め、端でも誤りにしない。nem.mac の現状を仕様とする）のとおりで、nem.mac の `Window.scroll(byLines:)` と nem.win の `Window::scrollByLines` は同じ規則（マウスのホイールも同じ関数）。nem.win だけは変えない（W-16: 直すまでは nem.mac の現状が仕様）。残り: W-16 の向き（Emacs に寄せて nem.mac を直す）で、両版とも末尾の行が見えている窓の C-v は送らずに誤り `End of buffer` にする対の直し | 撮影（役H: SPC 3 回／役J: 状態の画面は SPC 3 回で末尾の内容が出て 4 回目で白、41 行目が空のテキストファイルは C-v で白、末尾に改行の無いファイルは最後の行が先頭に残る）。nem.mac はコードと仕様を読んで確認（起こしての確認は未確認） |
 | 明るいテーマの `warning` の顔（黄）が白地で読みにくい（状態の「一部使えない」「使えない」、*Customize* の「変更（未保存）」） | 撮影（役H） |
 | 利用者が打つコマンド（M-x compile・M-!・利用者の grep-command など。cmd 経由）が壊れた exe を起こすと、端末で打ったときと同じく Windows のダイアログが出ると見られる | コードと下の事故からの推定。起こして確かめてはいない |
 | compile・grep・M-! の「見つかりません（PATH）」は先頭の語だけを見る（`cd x && make` の make が無いときは原因を足さない） | コードを読んで確認（`missingProgram`） |
@@ -249,9 +249,10 @@
 | nem-selftest の件数は、ローカルの ollama が 2.5 秒以内に応答するかで 1 件（`assist: ollama /api/tags round trip`）変わる | 同じビルドの続けた実行で 1570 と 1572（直す前。役H） |
 | git の管理下の `git grep -n` は未追跡のファイルを探さないので、新しく作ったファイルの中の語は「Grep: 見つかりません」になる | git の仕様（`git grep` は `--untracked` を付けないと追跡中のファイルだけ）。nem では確かめていない（役H） |
 | 【解消・役J】`build.ps1`・`install.bat` が置き先へ写すのは exe 3 つだけで、同梱の JS を写さず、導入した nem に色付け・プロジェクトの種類・AI の組が入らない。submodule の `Resources\modes` を置き先の `nem-resources\modes` へ置く（置いた物は `nem-install-manifest.txt` に記録し、掃除はそこに載った物だけ。他人のフォルダ・リンク・稼働中の exe は何も書かずに失敗）。置いた後に置き先の nem.exe を窓なしで起こして、読んだ場所と全部読めたことを確かめる | 直す前: 一時フォルダへ入れた nem の状態の画面が「同梱の JS: 見つかりません」。直した後: VsDevCmd を読まない環境の `install.bat`（置き先は `AGENT_INSTALL_DIR` の一時フォルダ）が通り、その nem の撮影で C と Markdown に色が付き、状態の画面が置き先の `nem-resources\modes`（5 本）を示す。失敗の経路も実行して確認: 印の無い `nem-resources`（何も書かない）／置き先の nem が起動中（何も書かず、nem は動いたまま）／古いファイルの掃除（記録に載った物だけ消え、利用者のファイルと外を指す記録は残る）／置き先の資産を消して checkout の下に入れた場合は不合格。利用者の置き先（`%USERPROFILE%\.local\bin`）への配置は未実施。別の場所の nem が起動中のときの自己検査は未確認 |
-| 【解消・役J】開いたファイルに色が付かない（開発ビルドの nem でも同じ）。`find-file` などはモードを ModeRegistry にだけ入れ、色付けが読む `Buffer::majorMode` が `fundamental-mode` のままだった。モードが変わる 1 か所でそろえる（`revert-buffer` が見るモードも同じ値） | 撮影で再現（sample.c・sample.md が白黒で、`nem.highlight` は色の HTML を返す）。直した後は撮影で色を確認。selftest（find-file した .c の色と、モードを変えた後）は直す前に赤、直した後に緑 |
+| 【解消・役J】開いたファイルに色が付かない（置き先に限らず中核の誤り）。`find-file` などはモードを ModeRegistry にだけ入れ、色付けが読む `Buffer::majorMode` が `fundamental-mode` のままだった。モードが変わる 1 か所でそろえる（`revert-buffer` が見るモードも同じ値） | 撮影で再現（sample.c・sample.md が白黒で、`nem.highlight` は色の HTML を返す）。直した後は撮影で色を確認。selftest（find-file した .c の色と、モードを変えた後）は直す前に赤、直した後に緑 |
 | 【解消・役J】nem を起こしたまま `nem-selftest` を走らせると WebView2 の準備の 2 件が落ちる（`install.bat` も失敗する）。selftest と導入の自己検査の DPI の認識を nem.exe と同じにする。置き先の exe が掴まれているときは `build.ps1` がビルドの前に止まる | 自分の一時フォルダの nem を起こしたまま selftest: 直す前 1521/1523、直した後 1573/1573 |
-| `docs/decisions.md` の見出しが「W-1〜W-23」のまま（表には W-29 まである） | 読んで確認（役J の担当の外） |
+| `nem-spec` は selftest と違い DPI の認識を nem.exe にそろえていないので、nem が起動中だと JavaScript が準備できず、`--conformance`・`--registry` が落ちるか JS の宣言が空になると見られる | 未確認。同じ ScriptHost と同じ WebView2 のユーザーデータを使うことをコードで確認。起動中の nem を置いた実行はしていない（役J） |
+| `docs/decisions.md` の見出しが「W-1〜W-23」のまま（表には W-30 まである） | 読んで確認（役J の担当の外） |
 | `spec-diff.py` の必須の食い違い 61 件: 顔 29・コマンドの戻り値の型 12・引数の既定値 6・コマンドの欠け 6（comment-dwim・comment-line・create-file・keyboard-escape-quit・open-line・sleep-for）・メジャーモード 4・外から呼べる集合 2・コマンドの remote の区分 1・設定項目の既定値 1（grep-command は W-5 で固有） | `nem-spec --registry` の出力を `external/nem.mac/scripts/spec-diff.py` で突き合わせた（--allow なし） |
 
 ## 外部ツールの状態表示と失敗の表示（役H。サバイバルの 86 件の外）
