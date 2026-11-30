@@ -14,6 +14,8 @@
 #     'click:桁,行'・'rclick:桁,行'（左・右ボタンの押下と解放）・'wheel:桁,行,delta'（delta は 1 目盛り 120。正は奥へ＝上へ）。
 #     桁は格子の左端からの小数（'click:3.2,0' は 3 桁目の字の左寄り）、行は画面の行（0 始まり。下の 1 行はミニバッファ）。
 #     利用者のマウスは動かさない（実入力は注入せず、nem の窓へメッセージを送る）
+#   撮影の nem は前面もキー入力も取らず、ほかの窓の下に出る（利用者がそのとき打った字が撮影の窓に入らないように。
+#   NEM_SNAPSHOT_PNG を立てた起動の nem の動き）。撮影の後に、撮影の窓が前面になっていたかを出す。
 #   実入力（SendKeys・keybd_event）は前面の別の窓へ漏れるので使わない。PostMessage で nem の窓へだけ送り、
 #   修飾キーは入力状態を nem のスレッドにつないで SetKeyboardState で立てる。
 #   -NoWait は修飾の無いキーと text: に使う（nem が読むのが後になると、修飾キーの入力状態はもう戻している）。
@@ -67,6 +69,7 @@ Add-Type -Namespace NemSnap -Name Native -MemberDefinition @"
 [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string className, string title);
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);
 [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
 public struct POINT { public int X, Y; }
@@ -171,7 +174,7 @@ function Invoke-WindowToken([string]$token) {
             Write-Host "[snapshot] windows: running=$(-not $script:process.HasExited) previews=$((Get-PreviewWindows).Count)"
             return $true
         }
-        'minimize' { [NemSnap.Native]::ShowWindow($script:hwnd, 6) | Out-Null }
+        'minimize' { [NemSnap.Native]::ShowWindow($script:hwnd, 7) | Out-Null }   # SW_SHOWMINNOACTIVE
         'state' { Write-Host "[snapshot] state: minimized=$([NemSnap.Native]::IsIconic($script:hwnd))"; return $true }
         'queryendsession' { Write-Host "[snapshot] $token -> $(Send-Message 0x11 0 0); block reason: $(Get-BlockReason)" }
         'queryendsession:logoff' { Write-Host "[snapshot] $token -> $(Send-Message 0x11 0 0x80000000L); block reason: $(Get-BlockReason)" }
@@ -277,7 +280,7 @@ try {
     if ($script:hwnd -eq [IntPtr]::Zero) { Write-Host "[snapshot] FAIL: window did not appear"; exit 1 }
 
     if (-not $NoWait) {
-        [NemSnap.Native]::ShowWindow($script:hwnd, 9) | Out-Null   # SW_RESTORE
+        if ([NemSnap.Native]::IsIconic($script:hwnd)) { [NemSnap.Native]::ShowWindow($script:hwnd, 4) | Out-Null }   # SW_SHOWNOACTIVATE
         # 起動を終えた印（nem.ready）を待つ（最大 20 秒）。窓が出た時点では JS の読み込み中。
         $ready = $false
         for ($i = 0; $i -lt 200; $i++) {
@@ -324,6 +327,7 @@ try {
     [NemSnap.Native]::AttachThreadInput($me, $targetTid, $false) | Out-Null
     $attached = $false
     Start-Sleep -Milliseconds $SettleMs
+    if ([NemSnap.Native]::GetForegroundWindow() -eq $script:hwnd) { Write-Host "[snapshot] WARN: the nem window is in the foreground (it may receive the user's typing)" }
 
     $p.Refresh()
     if ($p.HasExited) {

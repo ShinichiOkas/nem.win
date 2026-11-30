@@ -534,8 +534,9 @@ void OnCloseButton(App& app, HWND hwnd) {
     app.editor.requestCloseFrame();
     // 閉じないで残るときは、問い（や残った窓）が見えるようにする（最小化したままタスクバーから閉じた場合）
     if (!app.quitConfirmed) {
-        if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
-        SetForegroundWindow(hwnd);
+        const bool snapshot = !app.snapshotPng.empty(); // 撮影の起動は利用者の前面を取らない
+        if (IsIconic(hwnd)) ShowWindow(hwnd, snapshot ? SW_SHOWNOACTIVATE : SW_RESTORE);
+        if (!snapshot) SetForegroundWindow(hwnd);
     }
     SyncMinibufferIme(app);
     InvalidateRect(hwnd, nullptr, FALSE);
@@ -1095,7 +1096,12 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     app.renderer.setDpi(nem::win::dpiForWindow(hwnd));
     app.theme.applyToTitleBar(hwnd);
     uint64_t themeToken = nem::win::Theme::watch(hwnd);
-    ShowWindow(hwnd, nCmdShow);
+    // 撮影の起動（NEM_SNAPSHOT_PNG）は前面もキー入力も取らず、ほかの窓の下に出す（利用者がそのとき打った字が撮影の窓に
+    //   入らないように。打鍵とマウスは撮影の道具がメッセージで送る）。
+    if (!app.snapshotPng.empty())
+        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    else
+        ShowWindow(hwnd, nCmdShow);
 
     // 統合点 2: IME（TSF）。確定文字は insertText、未確定文字列は FrameModel::composition、候補窓の位置は Renderer::caretRect。
     // 起こせなければ IME 無しで動く（isActive が false。WM_CHAR の文字はそのまま入る）。
