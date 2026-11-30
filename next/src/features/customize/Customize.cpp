@@ -512,6 +512,9 @@ class Customize {
   std::set<std::wstring> touched_;  // この起動で利用者が customize で触った顔
 };
 
+// set-option の問いとエコーの値の書き方: 文字列は引用符を付けない（nem.mac の Value.description）
+std::wstring plainText(const Value& v) { return v.isString() ? v.s : valueText(v); }
+
 }  // namespace
 
 void registerCustomizeFeature(Editor& ed) {
@@ -599,7 +602,7 @@ void registerCustomizeFeature(Editor& ed) {
     so->body = [e, set = so->body](const CallContext& x) {
       Value result = set(x);
       const std::wstring n = x.string(L"name");
-      e->message(n + L" = " + valueText(e->option(n)));
+      e->message(n + L" = " + plainText(e->option(n)));
       return result;
     };
     so->collect = [e, optionRequest](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
@@ -613,7 +616,7 @@ void registerCustomizeFeature(Editor& ed) {
         if (!d) throw NemError(L"設定項目がありません: " + (n ? n->s : std::wstring()));
         MinibufferRequest r;
         // 今の値は問いの文に出し、入力は空で始める（options-modes.md §1.7。入っていると打った字が後ろに足される）
-        r.prompt = L"Set " + d->name + L" to (" + d->type + L", now " + valueText(e->option(d->name)) + L"): ";
+        r.prompt = L"Set " + d->name + L" to (" + d->type + L", now " + plainText(e->option(d->name)) + L"): ";
         r.done = [e, a, prefix, proceed, name = d->name](const std::wstring& input) mutable {
           try {
             const OptionDecl* decl = e->options().find(name);
