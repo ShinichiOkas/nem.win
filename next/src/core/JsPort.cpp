@@ -440,6 +440,8 @@ void JsPort::handleOutside(const input::JsInbound& m) {
   }
 }
 
+std::wstring JsPort::unusableReason() const { return impl_->dead; }
+
 Status JsPort::resetRealm() {
   auto r = impl_->host.newRealm();
   if (!r.status.isOk()) return r.status;

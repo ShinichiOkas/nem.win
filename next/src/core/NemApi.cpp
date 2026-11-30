@@ -170,8 +170,8 @@ class NemApiImpl final : public NemApi {
   void registerJsCommands() override {
     Editor* e = &ed_;
     Command& ev = ed_.implement(L"eval-expression", [e](const CallContext& c) {
-      if (!e->js)
-        throw NemError(L"eval-expression: WebView2 ランタイムが使えないので JavaScript を実行できません（M-x customize-external-tools）");
+      if (!e->js || !e->js->unusableReason().empty())
+        throw NemError(L"eval-expression: WebView2 が使えないので JavaScript を実行できません。M-x customize-external-tools");
       js::EntryCall call;
       call.entry = js::Entry::EvalExpression;
       call.source = c.string(L"code");
@@ -187,8 +187,8 @@ class NemApiImpl final : public NemApi {
       return r;
     });
     Command& lf = ed_.implement(L"load-file", [this, e](const CallContext& c) {
-      if (!e->js)
-        throw NemError(L"load-file: WebView2 ランタイムが使えないので JavaScript を実行できません（M-x customize-external-tools）");
+      if (!e->js || !e->js->unusableReason().empty())
+        throw NemError(L"load-file: WebView2 が使えないので JavaScript を実行できません。M-x customize-external-tools");
       const std::wstring given = c.string(L"path");
       const std::wstring abs = resolvePath(substituteTypedPath(given));
       std::optional<std::vector<unsigned char>> bytes;

@@ -159,6 +159,8 @@ class JsPort {
   std::vector<std::wstring> loadStartup(const std::wstring& modesDir, const std::wstring& initFile);
   // realm を作り直す（関数の札とタイマーは無効になる。台本ごと・時間切れの後）。JsHost::newRealm を直に呼ばずにこれを使う。
   Status resetRealm();
+  // JS の場が使えないならその理由（立ち上げの失敗・時間切れ）。使えるなら空。状態の画面と eval-expression の誤りが使う（役 N が追加）
+  std::wstring unusableReason() const;
   // 入口の外（JS の非同期の源）から来た nem.* を中核の列で処理する（その中で JS を要しても同じ折り返し）。
   void handleOutside(const input::JsInbound& m);
   // 中核のタイマー（nem.setTimeout。番号は 1 から増え、読み直しでも戻らない）。期限は clock で判定する。

@@ -247,9 +247,12 @@ ToolReport probeCompile(Editor& ed, const std::wstring& directory) {
 ToolReport probeWebView2(Editor& ed, const std::wstring&) {
   ToolReport r;
   const std::wstring version = ed.platform.webView2Version ? ed.platform.webView2Version() : std::wstring();
-  const bool running = ed.js != nullptr;
+  const std::wstring dead = ed.js ? ed.js->unusableReason() : std::wstring();
+  const bool running = ed.js != nullptr && dead.empty();
   r.add(L"ランタイム", version.empty() ? std::wstring(L"見つかりません") : L"版 " + version);
-  r.add(L"JavaScript", running ? L"動いている" : L"起こせていない（色付け・字下げ・init.js・eval-expression・preview-buffer が使えない）");
+  r.add(L"JavaScript", running ? std::wstring(L"動いている")
+                                : L"起こせていない（色付け・字下げ・init.js・eval-expression・preview-buffer が使えない）" +
+                                      (dead.empty() ? std::wstring() : L": " + dead));
   const std::wstring modes = ed.config.resourceDirectory + L"\\modes";
   int files = 0;
   if (isDirectory(modes))
