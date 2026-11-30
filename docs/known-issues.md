@@ -17,7 +17,7 @@
 | K-SH-2 | （解消）プレビューの窓は Shell とは別のスレッドの窓（NemPreview）が出す | next/src/features/preview/window |
 | K-SH-3 | 行は行ごとの IDWriteTextLayout（DrawGlyphRun のキャッシュではない）。端末の格子は 1 字ずつ組むので遅い。性能は未測定 | next/src/shell/ShellRender.cpp |
 | K-SH-4 | メニューの帯は暗い表示でも明るいまま | next/src/shell/Shell.cpp buildMenu |
-| K-SH-5 | scripts/snapshot.ps1・perf.ps1 は古い src の exe 向けのまま。nem-next は NEM_SHELL_OFFSCREEN=1・NEM_SNAPSHOT=<bmp> で絵を撮れる | next/src/shell/Shell.cpp 冒頭 |
+| K-SH-5 | scripts/snapshot.ps1・perf.ps1 は古い src の exe 向けのまま（nem-next の測定は next/perf.ps1）。nem-next は NEM_SHELL_OFFSCREEN=1・NEM_SNAPSHOT=<bmp> で絵を撮れる | next/src/shell/Shell.cpp 冒頭 |
 | K-SH-6 | 本物のキーボードの道（WH_KEYBOARD フック）は実行して確かめていない（積んだメッセージはフックを通らない。確かめたのは輪の側の同じ関数 takeKey）。OS のクリップボードの読み書きと、英字だけの問いで IME を閉じる書き込み（keys §7.2）も未確認 | next/src/shell/Shell.cpp |
 | K-SH-7 | 窓に WS_EX_NOREDIRECTIONBITMAP を付けていない（architecture-win.md の案と違う）。Win32 のメニューの帯は GDI で描かれるので、付けると帯が出ない見込み（未確認） | next/src/shell/Shell.cpp createFrame |
 | K-ED-2 | upcase-word・downcase-word・capitalize-word・redo は nem.mac でも未実装（registry.json implemented:false・台本 13）なので未実装のまま。矩形は nem.mac で保留で、コマンドが無い | external/nem.mac/docs/spec/commands.md §8 |
@@ -60,3 +60,6 @@
 | K-PV-8 | プレビューの窓の普通の道は、窓を覆った状態（NEM_PREVIEW_CLOAK=1）で、置き場が作業領域の内側・焦点と前面を取らないことまで確認。nem が前面の時に前へ出す手順・右隣に並ぶ見え方・拡大率の違うモニタへの移動は未確認 | next/src/features/preview/window/PreviewWindow.cpp |
 | K-SH-8 | 窓の撮影で 1 回だけ、メニューの帯が「ファイル」「編集」の 2 つしか写らなかった（0e8d355。同じ版の撮り直しと前の版は 4 つ。撮る時機の問題かは未調査） | next/launch-check.ps1 の撮影（役 A） |
 | K-M-4 | 【役 K】打鍵の道をコードで読んだ結果の未確認（本物のキーボードが要る）: 英語配列で日本語入力の入り切りに使う Alt+` が VK_KANJI でなく Alt＋VK_OEM_3 で届くと、nem が M-` として取り IME に渡らない見込み。日本語配列はいまの配列の字を使うので記号と「ろ」(VK_OEM_102) は通る見込み。Shift+0 だけは配列に字が無く、前置きの後・Ctrl/Alt つきでは英語配列の ) になる | next/src/boundary/ShellRules.cpp routeRawKey・next/src/shell/ShellKeys.cpp asciiBase |
+| K-PERF-1 | 起動の測定で時々、打鍵が効くまで約 6 秒（起動版 02:00 の写し。2 回目以降の 7 回の中。中央値は 506ms）。測定は前の nem-next を強制終了して 0.7 秒後に同じ WebView2 の利用者データで起こすので、強制終了が原因かは未確認。普通に閉じてすぐ起こした場合も未確認 | docs/performance-next.md・next/perf.ps1 -Select startup・next/src/jshost/WebView2Host.cpp |
+| K-PERF-2 | 起動 → 打鍵が効くまでが旧版より 100ms 以上遅い（中央値 495〜562ms。旧 397ms。最初の描画は 267〜294ms で旧 315ms より速い）。中核は JS の場の立ち上げを待ってから打鍵を処理する。段ごとの内訳は未測定 | next/src/core/Core.cpp run・next/src/jshost/WebView2Host.cpp |
+| K-PERF-3 | 速さは画面の外の窓で測った。画面に出した状態の打鍵 → 描き終わり（合成と垂直同期を含む）は未確認 | docs/performance-next.md |
