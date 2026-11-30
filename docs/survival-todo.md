@@ -6,8 +6,8 @@
 ## 進捗（更新するたびに数え直す）
 
 - 全 86 件 + 利用者報告 2 件（R01・R02）
-- 済（撮影または selftest で確認済み）: 83 件 + 報告 2 件
-- 不具合: 2 件（T050〜T051）
+- 済（撮影または selftest で確認済み）: 84 件 + 報告 2 件
+- 不具合: 1 件（T050）
 - 未実装（登録簿にコマンドが無い・implemented:false）: 0 件
 - 着手中（裏の役）: 1 件（T077）
 - 未確認（nem.win での実装状況をまだ確かめていない）: 0 件
@@ -132,7 +132,7 @@
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
 | T050 | M-%（query-replace） | 不具合 | 役C: 票: 窓がいまの一致を強調しない（撮影で確認。nem.mac は searchHighlight で強調。中核の値は extras->queryReplace.state()->match で取れる。描画は src/NemWin の持ち場なので未修正）。ほかは窓で確認: M-% → 「Query replace: 」→ 「Query replace foo with: 」→「Query replacing foo with BAR: (? for help)」、応答キーも効く（T052〜T057）。対話中のキーでカーソルが窓で動かない不具合は直した。答えは履歴 replace に入り、C-x u 1 回で全部戻る（中核の検査） |
-| T051 | M-C-%（正規表現の query-replace） | 不具合 | 票: 窓で C-M-% を押すと「C-M-5 is undefined」になる（撮影で確認）。src/NemWin/KeyTranslate.cpp の keepShiftInChar が Ctrl を含む組で偽になり、記号の Shift が落ちる（keys.md は C-M-%）。窓側の持ち場なので未修正。置換そのものは M-x query-replace-regexp を窓で撮って確認（問い・エコー・$1 $2 で one → eno）。C-M-% の経路と $1 は中核の検査で確認 |
+| T051 | M-C-%（正規表現の query-replace） | 済 | 役A: 窓側を修正（b9b4f6f。Ctrl を含む組でも記号は Shift 後の字にする。C-_ も同じ原因で直った）し、窓で確認（C-M-% → 「Query replace regexp: 」→ [a-z]+([0-9]) → n$1 → ! で 3 件を置換）。M-x query-replace-regexp の窓の確認と、$1 の中核の検査は役C |
 | T052 | 応答 SPC（置換して次へ） | 済 | 窓で確認（撮影）: SPC で置換して次へ |
 | T053 | 応答 `,`（置換して留まる） | 済 | 窓で確認（撮影）: , で置換して「(replaced — SPC for next)」、カーソルは置換した所の後ろ |
 | T054 | 応答 DEL（飛ばす） | 済 | 窓で確認（撮影）: DEL で飛ばして次へ |
