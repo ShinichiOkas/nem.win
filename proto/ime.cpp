@@ -18,7 +18,10 @@
 #include <wrl/client.h>
 #include <wrl/implements.h>
 
+#include <share.h>
+
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -303,7 +306,29 @@ ComPtr<ITextStoreACP2> g_storeIface;
 TfClientId g_cid = TF_CLIENTID_NULL;
 HHOOK g_hook = nullptr;
 
-struct RawKey { UINT vk; LPARAM lp; bool down; bool ctrl, shift; double t; const wchar_t* src; };
+// ks: 打鍵を受けた時点のキーボードの状態（256 バイト）。TSF へ渡すとき（再生も即時も）はこれを丸ごと使う。
+struct RawKey { UINT vk; LPARAM lp; bool down; bool ctrl, shift; double t; const wchar_t* src; std::array<BYTE, 256> ks{}; bool ksValid = false; };
+bool g_downToTsf[256] = {};          // その仮想キーの down を TSF へ渡したか（up は down を渡したときだけ渡す）
+
+// 打鍵を受けた時点の状態を記録する。その打鍵自身のキーのビットは down/up に合わせて立てる／落とす
+// （フックの時点でスレッドの状態に反映済みかを決めつけない）。トグルのビット（下位）は読んだまま。
+void captureState(RawKey& k) {
+    if (!GetKeyboardState(k.ks.data())) return;
+    if (k.vk < 256) k.ks[k.vk] = static_cast<BYTE>(k.down ? (k.ks[k.vk] | 0x80) : (k.ks[k.vk] & ~0x80));
+    k.ksValid = true;
+}
+std::wstring downList(const BYTE* s) {
+    std::wstring r;
+    wchar_t b[8];
+    for (int i = 1; i < 255; ++i) if (s[i] & 0x80) { swprintf_s(b, L"%s%02X", r.empty() ? L"" : L",", i); r += b; }
+    return r.empty() ? L"-" : r;
+}
+std::wstring asyncDownList() {
+    std::wstring r;
+    wchar_t b[8];
+    for (int i = 1; i < 255; ++i) if (GetAsyncKeyState(i) & 0x8000) { swprintf_s(b, L"%s%02X", r.empty() ? L"" : L",", i); r += b; }
+    return r.empty() ? L"-" : r;
+}
 std::deque<RawKey> g_hold;
 int g_posted = 0, g_acked = 0;       // 中核へ渡した数・中核から返った数（UI だけが触る）
 CoreSnapshot g_snap;                 // UI の写し
@@ -450,10 +475,10 @@ bool tsfKey(const RawKey& k) {
     if (!g_ksm) return false;
     BYTE cur[256]{}, mod[256]{};
     GetKeyboardState(cur);
-    memcpy(mod, cur, 256);
-    auto setk = [&](int vk, bool on) { mod[vk] = on ? 0x80 : 0; };
-    setk(VK_CONTROL, k.ctrl); setk(VK_LCONTROL, k.ctrl); setk(VK_RCONTROL, false);
-    setk(VK_SHIFT, k.shift); setk(VK_LSHIFT, k.shift); setk(VK_RSHIFT, false);
+    if (k.ksValid) memcpy(mod, k.ks.data(), 256); else memcpy(mod, cur, 256);
+    if (k.vk < 256) mod[k.vk] = static_cast<BYTE>(k.down ? (mod[k.vk] | 0x80) : (mod[k.vk] & ~0x80));
+    logf(L"TSFSTATE %s vk=%02X lp=%08llX 記録=%d 渡す押下=[%s] 差し替え前=[%s] 物理=[%s]", k.down ? L"down" : L"up", k.vk,
+         static_cast<unsigned long long>(k.lp), k.ksValid ? 1 : 0, downList(mod).c_str(), downList(cur).c_str(), asyncDownList().c_str());
     SetKeyboardState(mod);
     BOOL eaten = FALSE, eaten2 = FALSE;
     HRESULT h1, h2 = S_FALSE;
@@ -471,7 +496,13 @@ void dispatchKey(const RawKey& k, bool held) {
     UINT scan = (k.lp >> 16) & 0xFF;
     wchar_t a = usAscii(scan, k.shift);
     bool composing = g_selftest ? g_fakeComposing : (g_store && g_store->composing);
-    if (!k.down) { if (!g_selftest) tsfKey(k); return; }
+    if (!k.down) {
+        if (g_selftest) return;
+        if (k.vk < 256 && g_downToTsf[k.vk]) { g_downToTsf[k.vk] = false; tsfKey(k); }
+        else logf(L"KeyUp vk=%02X は TSF に渡さない（down を TSF へ渡していない）", k.vk);
+        return;
+    }
+    if (k.vk < 256) g_downToTsf[k.vk] = false;
     std::wstring name;
     if (a == L' ') name = L"SPC"; else if (k.vk == VK_RETURN) name = L"RET"; else if (a) name = std::wstring(1, a);
     if (!composing && !k.ctrl && a && a != L' ' && (g_snap.prefix || (g_snap.argPending && ((a >= L'0' && a <= L'9') || a == L'-')))) {
@@ -486,6 +517,7 @@ void dispatchKey(const RawKey& k, bool held) {
         postCore({CoreEvent::Key, n, L"", L"Ctrl", held, 0});
         return;
     }
+    if (k.vk < 256) g_downToTsf[k.vk] = true;
     bool eaten = tsfKey(k);
     if (eaten) {
         if (held) g_heldReplayedSinceCommit++;
@@ -585,7 +617,9 @@ LRESULT CALLBACK keyboardHook(int code, WPARAM wp, LPARAM lp) {
         if (vk == VK_PROCESSKEY) { if (down) g_processKeyCount++; logf(L"HOOK VK_PROCESSKEY（IME が先に処理した）scan=%02X", (UINT)((lp >> 16) & 0xFF)); }
         trackModifier(vk, down);
         if (swallowable(vk, lp)) {
-            onRawKey({vk, lp, down, g_ctrl, g_shift, nowMs(), L"hook"});
+            RawKey rk{vk, lp, down, g_ctrl, g_shift, nowMs(), L"hook"};
+            captureState(rk);
+            onRawKey(rk);
             return 1;  // 捨てる（TSF にもループにも行かない）
         }
     }
@@ -721,6 +755,7 @@ void paint(HWND hwnd) {
     }
     line(big, g_fmtBig.Get(), b, 64);
     if (!g_verdictLine.empty()) line(g_verdictLine, g_fmt.Get(), b, 52);
+    if (g_verdict != Verdict::Running) line(L"記録は %TEMP%\\nem-proto-ime.log。結果は貼らなくてよい（アシスタントが記録を読む）。", g_fmt.Get(), dim.Get(), 26);
     HRESULT ehr = g_rt->EndDraw();
     if (g_selftest || g_smoke) logf(L"PAINT EndDraw 0x%08X size %.0fx%.0f", ehr, sz.width, sz.height);
     if (ehr == D2DERR_RECREATE_TARGET) g_rt.Reset();
@@ -794,7 +829,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
     bool smoke = args.find(L"--smoke") != std::wstring::npos;
     g_smoke = smoke;
     std::wstring logPath = std::wstring(tmp) + (g_selftest || smoke ? L"nem-proto-ime-selftest.log" : L"nem-proto-ime.log");
-    _wfopen_s(&g_log, logPath.c_str(), L"w, ccs=UTF-8");
+    // 前の記録は時刻つきの名前に退避してから新しく作る。窓を開いたままでもほかのプロセスが読めるように開く。
+    if (GetFileAttributesW(logPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        SYSTEMTIME st; GetLocalTime(&st);
+        wchar_t stamp[32];
+        swprintf_s(stamp, L"-%04d%02d%02d-%02d%02d%02d.log", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+        std::wstring moved = logPath.substr(0, logPath.size() - 4) + stamp;
+        MoveFileExW(logPath.c_str(), moved.c_str(), MOVEFILE_REPLACE_EXISTING);
+    }
+    g_log = _wfsopen(logPath.c_str(), L"w, ccs=UTF-8", _SH_DENYWR);
     logf(L"proto-ime 開始 mode=%s 中核の遅れ %d ms", g_selftest ? (g_noHold ? L"selftest-nohold" : L"selftest") : (g_loopOnly ? L"loop-only" : L"hook+loop"), CORE_DELAY_MS);
 
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -850,6 +893,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
         DestroyWindow(g_hwnd);
     } else if (g_selftest) {
         // 窓は出さない。TSF は立ち上げの結果だけを記録し、打鍵は偽の IME へ。
+        {   // 記録する状態: その打鍵自身のビットが down で立ち、up で落ちる
+            RawKey d{'A', 0x001E0001, true, false, false, 0, L"selftest"}, u{'A', static_cast<LPARAM>(0xC01E0001), false, false, false, 0, L"selftest"};
+            captureState(d); captureState(u);
+            bool ok = d.ksValid && u.ksValid && (d.ks['A'] & 0x80) && !(u.ks['A'] & 0x80);
+            logf(L"STATECHECK %s down=[%s] up=[%s]", ok ? L"ok" : L"NG", downList(d.ks.data()).c_str(), downList(u.ks.data()).c_str());
+            if (!ok) { logf(L"VERDICT FAIL 記録する状態の自己検査"); PostQuitMessage(3); }
+        }
         buildScript();
         SetTimer(g_hwnd, 1, 40, nullptr);
         SetTimer(g_hwnd, 2, 30000, nullptr);
@@ -872,7 +922,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
             trackModifier(vk, down);
             if (swallowable(vk, m.lParam)) {
                 // フックが外れている（--loop-only）か、フックを通らずに届いた
-                onRawKey({vk, m.lParam, down, g_ctrl, g_shift, nowMs(), L"loop"});
+                RawKey rk{vk, m.lParam, down, g_ctrl, g_shift, nowMs(), L"loop"};
+                captureState(rk);
+                onRawKey(rk);
                 continue;
             }
             // 修飾・IME の切り替えのキー・Alt つき: システムの供給を止めているので、TSF へはアプリが渡す

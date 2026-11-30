@@ -17,7 +17,7 @@
 | B4 | **合格** | タイマーの await 5 回 → 描き直し、戻る時点で失敗は `JS error（async）: Error: boom`。入れ子の中の async のコマンドは null を返し、失敗は後でエコー `JS error（async）: Error: inner-boom`（docs/mac-behavior.md:33 の nem.mac の見立てと同じ形にした。mac は未測定） |
 | B5 | **合格（確かめた範囲）** | トップレベルの let が後のファイルから見える、2 度目の const は SyntaxError、nem.* の誤り `Error: forward-char: 引数 count の 1.5（数は整数だけ）`、入れ子の JS コマンドの誤りは外で `Error: JS error: Error: boom`（mac-behavior.md:45 と同じ）。実行時の誤りの行は stack の `blob:…:3:7` から取れる。**構文の誤りの行は importScripts の例外に無い**ので、同じ文字列の末尾に決して構文が通らない 1 行（`@@@`）を足して頁の script 要素で構文だけ見ると、window の error の lineno で取れた（3 行目）。末尾の行で止まったら構文の誤りではない（2 度目の const など）として行を出さない。`const __cc = 2; globalThis.__leak = 1` で頁に何も走らないこと（leak=undefined）を確かめた。値の変換は nem.mac の Scripting.unconvertible（Scripting.swift:166-181・197-208）と同じ文言を包みで作り、`count の 1.5`・`count の nan`・`count の inf`・`a.b[1] の 2.5`・`引数はオブジェクトで渡す` が出る（nan・inf は NSNumber の書き方の見立て。mac で未測定）。台本 18 の全段は未実行。文言の後ろに `Failed to execute 'importScripts' on 'WorkerGlobalScope': ` が付く（§2.2 で後ろは固有。取り除くのは nem.win の側） |
 | B6 | **一部合格** | 中核のスレッドを最初に起こし、装置を裏のスレッドで作った。**打鍵の受け付け: 合格**（起動直後に送った打鍵を中核が 32.4 ms で受けた・≤ 300 ms）。**最初の描画: 未確認**（表示しない窓に GDI のクラスの背景色を塗る処理は 21.7 ms に済むが、画面に出た時刻ではない。しかも試作は GDI で塗るために `WS_EX_NOREDIRECTIONBITMAP` を外しており、設計の Shell〈DirectComposition だけ〉と違う）。flip model の最初の 1 コマは 283 ms（装置の作成 248 ms は裏に出しても縮まない）。頁＋worker の準備 572 ms（それまでの打鍵は中核の列に残る） |
-| B7 | 未確認 | 下の「B7」 |
+| B7 | **実機 1 回目: FAIL**（手順 ③。原因は未確定） | 下の「B7」。記録は `docs/proto-logs/b7-real-ime-1.log` |
 
 調べ: WebView2 の `CreateSharedBuffer`（ICoreWebView2Environment12）＋`PostSharedBufferToScript` は、頁では普通の `ArrayBuffer`（SharedArrayBuffer ではない）として届き、worker へは写しになる。Atomics.wait に使えないので、中核と worker が直接共有する口にはならない（今の作りは頁が取り次ぐ）。
 
@@ -26,6 +26,14 @@
 - **(b) の proto-ime.exe を作った（第 3 回・`proto/ime.cpp`・判定は利用者の 1 分の打鍵待ち）**: 中核は別スレッドで 1 件 500 ms 遅らせる。打鍵の取り口は 2 層（スレッドの WH_KEYBOARD フックで IME より先に取って捨てる／`ITfConfigureSystemKeystrokeFeed::DisableSystemKeystrokeFeed` の後のメッセージループ。`--loop-only` でフックを外す）。中核に未処理の入力がある間は保留し、追いついたら前置きの途中・C-u の途中の数字は英字配列（スキャンコードの表。`LoadKeyboardLayout` は使わない）で中核へ、それ以外は `ITfKeystrokeMgr::TestKeyDown／KeyDown`（保留した時の Ctrl・Shift の状態をスレッドのキーの状態に入れて渡す）で IME へ。修飾・IME の切り替えのキー・Alt つきは保留も横取りもしない。窓が手順 ①〜④（にほんご 確定 → C-x b → C-u 4 a Enter → C-x b の直後に にほん 確定）を中核の処理の順で突き合わせ、PASS／FAIL（手順と期待と実際の 1 行）／未判定（保留が起きなかった）を出す。記録は `%TEMP%\nem-proto-ime.log`。
   - 自分で確かめた範囲: ビルド（MSVC・x64・静的 CRT・依存は OS の DLL だけ）。`--selftest`（窓を出さず、フックも KeyDown も使わず、偽の IME）で保留・振り分け・判定の論理が PASS、`--selftest-nohold`（保留を外す）が「C-x の後の b が IME の未確定に入った」で FAIL。TSF の立ち上げ（ThreadMgr の Activate・DisableSystemKeystrokeFeed・CreateContext・AssociateFocus・ITfKeystrokeMgr）はどれも S_OK。描画は画面の外に前面も入力も取らずに出して撮った。
   - 未確認: 本物の日本語 IME の経路全部（フックが IME より先か〈記録の `VK_PROCESSKEY` の数〉・保留した打鍵を後で KeyDown で渡して合成になるか・確定が text store に来るか）。IME の開閉の区画は前面でない窓からは読めなかった（窓に「読めない」と出る）。
+- **実機 1 回目: FAIL（手順 ③: 期待 確定〈日本語・4 回〉、実際 キー a〈IME が食べず〉）。原因は未確定。** 記録は `docs/proto-logs/b7-real-ime-1.log`（利用者が打った列。`VK_PROCESSKEY` は 0）。記録から分かった事実:
+  - 通った物: 保留していない打鍵の変換と確定（「日本語」「日本」）、Ctrl のキー、保留していない英字の迂回。
+  - 保留してから IME へ渡した打鍵は 1 つも `eaten=1` にならなかった（COMMIT はすべて「保留から IME へ渡した打鍵 0」）。
+  - 放す時点で次の打鍵がまだ押されたまま（down だけ保留。記録の 106・134・196・373 行）の 4 回は、すべて、直前の打鍵の **KeyUp** の呼び出しの中で次の打鍵の字の未確定が始まった（その KeyUp が `eaten=1`。111・138・200・377 行）。続く KeyDown の再生は `eaten=0` で中核にも届き、同じ打鍵が IME と中核の 2 か所に入った（「b日本」「ｂ日本」が確定した）。
+  - 次の打鍵の up も保留済み（274・282・298 行）の回は、未確定は始まらず、英字の迂回は通ったが、IME 行きの a は `eaten=0` で中核へ ASCII で届いた。
+  - MATCH 0〜4 は保留の合格の証拠ではない（b と 4 は中核の返事の後に打たれ、保留されていない）。
+  - 仮説（未検証）: 再生のときに Ctrl・Shift だけを記録の値に差し替え、ほかのキーの押下は放す時点のスレッドの状態のままだった。まだ押されている次のキーが押下に見え（未確定が勝手に始まる）、もう離したキーは離れて見える（KeyDown を食べない）なら全部と合う。
+- **直し（第 4 回・実機 2 回目待ち）**: 打鍵を受けた時点の 256 バイトのキーボードの状態を打鍵ごとに記録し、TSF へ渡すとき（再生も即時も）は丸ごと使う。その打鍵自身のキーのビットは down／up に合わせて立てる／落とす（トグルの下位ビットは読んだまま）。down を TSF に渡していない打鍵（英字で迂回・Ctrl で中核へ）の up は TSF に渡さない（1 回目は `4` の down を中核へ渡したのに up を TSF に渡し、その KeyUp の中で「あ」が始まった）。TSF へ渡すたびに「渡す押下・差し替え前の押下・物理（GetAsyncKeyState）」の一覧を 1 行で記録する（IME が物理の状態を見ているなら、2 回目の記録で分かる）。記録は窓を開いたままでも読めるように開き、前の記録は時刻つきの名前に退避する。
 
 ## 賭けごとの結果（第 1 回: 頁の realm）
 
