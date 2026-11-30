@@ -58,3 +58,4 @@
 | K-PV-6 | 編集画面の表（W-31）の速さは未測定。本文が変わるたびに全部の行を読み直し（行の数に比例）、見えている表の升は描くたびに組み直す | next/src/features/preview/MarkdownTable.cpp・next/src/shell/ShellTable.cpp |
 | K-PV-7 | 編集画面の表で確かめていないもの: 暗い表示・窓の分割・領域と isearch が表に重なる時の見え方・日本語の変換中・実物のマウス（升のクリックは画面の外の窓へ送ったメッセージで確認）。上下の移動は元の文字の桁で数えるので、表の行の間では横の位置が飛びうる | docs/proposal-markdown-table.md §8・§9 |
 | K-PV-8 | プレビューの窓の普通の道は、窓を覆った状態（NEM_PREVIEW_CLOAK=1）で、置き場が作業領域の内側・焦点と前面を取らないことまで確認。nem が前面の時に前へ出す手順・右隣に並ぶ見え方・拡大率の違うモニタへの移動は未確認 | next/src/features/preview/window/PreviewWindow.cpp |
+| K-SH-8 | 窓の撮影で 1 回だけ、メニューの帯が「ファイル」「編集」の 2 つしか写らなかった（0e8d355。同じ版の撮り直しと前の版は 4 つ。撮る時機の問題かは未調査） | next/launch-check.ps1 の撮影（役 A） |
