@@ -30,6 +30,7 @@
 #include "ShellIme.h"
 #include "ShellKeys.h"
 #include "ShellLaunch.h"
+#include "ShellPerf.h"
 #include "ShellPlacement.h"
 #include "ShellRender.h"
 
@@ -187,6 +188,7 @@ struct Shell::Impl {
   std::function<void(const std::string&)> launchHandler;
   std::wstring capturePath;
   FILE* log = nullptr;
+  ShellPerf perf;  // 速さの測定の口（NEM_PERF_LOG・試験の形だけ）
 
   static Impl* instance;
 
@@ -232,6 +234,7 @@ struct Shell::Impl {
     const Composition empty;
     const Composition& comp = (&f == focused || frames.size() == 1) ? composition : empty;
     const wchar_t* capture = (!capturePath.empty() && v) ? capturePath.c_str() : nullptr;
+    const unsigned long long drawBegin = perf.on() ? ShellPerf::now() : 0;
     if (!renderer.draw(f.surface, f.hwnd, v, comp, &caret, capture)) {
       // 装置を失った: 作り直して 1 回だけ描き直す
       for (auto& w : frames) w->surface = Surface{};
@@ -239,6 +242,7 @@ struct Shell::Impl {
       if (!renderer.createDevice()) return;
       renderer.draw(f.surface, f.hwnd, v, comp, &caret, capture);
     }
+    if (perf.on() && v) perf.drawn(current->input.processedSeq, drawBegin, f.title);
     const bool moved = caret.left != f.caret.left || caret.top != f.caret.top;
     f.caret = caret;
     if (moved && ime.composing()) ime.layoutChanged();
@@ -673,8 +677,22 @@ struct Shell::Impl {
         if (c >= 0xDC00 && c <= 0xDFFF && f.highSurrogate) text = {f.highSurrogate, c};
         else if (c >= 0x20 && c != 0x7F) text = {c};
         f.highSurrogate = 0;
-        if (!text.empty()) inbox.push(input::TextEvent{nextSeq(), f.id, text});
+        if (!text.empty()) {
+          const input::Seq n = nextSeq();
+          perf.pushed(n);
+          inbox.push(input::TextEvent{n, f.id, text});
+        }
         return 0;
+      }
+      case WM_COPYDATA: {  // 速さの測定の差し込み（測定の口が開いている時だけ・ShellPerf.h）
+        const auto* c = reinterpret_cast<const COPYDATASTRUCT*>(lp);
+        if (!perf.on() || !c || (c->dwData != ShellPerf::kKey && c->dwData != ShellPerf::kText)) break;
+        const std::wstring text(static_cast<const wchar_t*>(c->lpData), c->cbData / sizeof(wchar_t));
+        const input::Seq n = nextSeq();
+        perf.pushed(n);
+        if (c->dwData == ShellPerf::kKey) inbox.push(input::KeyEvent{n, f.id, text});
+        else inbox.push(input::TextEvent{n, f.id, text});
+        return TRUE;
       }
       case WM_SYSCHAR:
         if (wp == L' ') break;  // Alt+Space は OS
@@ -882,6 +900,7 @@ Status Shell::start() {
     Impl::FrameWindow* f = p.focused ? p.focused : (p.frames.empty() ? nullptr : p.frames.front().get());
     return f ? f->hwnd : nullptr;
   };
+  if (p.offscreen) p.perf.open(envValue(L"NEM_PERF_LOG"));
   const std::wstring logPath = envValue(L"NEM_SHELL_LOG");
   if (!logPath.empty() && _wfopen_s(&p.log, logPath.c_str(), L"w, ccs=UTF-8") != 0) p.log = nullptr;
   const bool imeOk = p.ime.start(std::move(cb));  // 失敗しても素の字は通る
