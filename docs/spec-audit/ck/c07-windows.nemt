@@ -90,3 +90,14 @@ keys M-x
 call make-frame
 msg Quit
 js String(nem.call('buffer-name') === ' *Minibuf*') => false
+# 対話の C-x 5 f・C-x 5 d（問いに答えると新しいフレームで開く。問いは中止されない）
+keys C-x 5 1
+keys C-x 5 f
+type ff2.txt
+keys RET
+buf ff2.txt
+js String(nem.call("frame-list").length) => 2
+keys C-x 5 0
+keys C-x 5 d RET
+js nem.call("mode-info").major+","+nem.call("frame-list").length => dired-mode,2
+keys C-x 5 0
