@@ -9,6 +9,14 @@
 - **未着手**: まだ作っていない
 
 状態の列は作り直しの版（`next/`・nem-next）のもの。登録の名前は nem-next（入れてある nem とは別）。インストールは `next\install.ps1`（`-Register` を付けた時だけ、次の起動から登録する）。
+
+リポジトリの根の `install.bat` は作り直しの版を組んで nem-next の名前で置く（引数は `next\install.ps1` へ。置き先は -InstallDir → AGENT_INSTALL_DIR → %USERPROFILE%\.local\bin。入れてある nem・nem-resources には触れない）。
+
+## nem.mac との突き合わせ（external/nem.mac 083963f のコードを読んだ）
+
+- **通知**: nem.mac は OS の通知を出さない（`Sources/` に UserNotifications・Dock の跳ねの呼び出しは無く、あるのは `NSSound.beep` だけ。nem.mac の `docs/os-integration.md` の通知は未着手）。nem.win の通知は nem.mac に手本の無い Windows 側の追加。
+- **共有・ドラッグ＆ドロップ**: nem.mac のコードに窓へのドロップ（NSDraggingDestination）・共有（NSSharingServicePicker）の実装は無い（同じ表で未着手）。
+- **メニュー**: nem.mac の `AppDelegate.buildMenu` の項目は、「nem を隠す」（Windows に当たる操作が無い）を除いて nem-next にある。「nem について」「設定…」「終了」は mac の nem メニューの代わりにヘルプとファイルに置いている。nem.mac に無い項目が 4 つある:「コマンドを実行…」「新しいフレーム」「ヘルプの一覧」「キーの説明」。
 - **対象外**: 作らない。理由を添える
 
 層: **コア** = Visual Studio Build Tools だけでビルドでき、`nem.exe` 本体に入る。**プラグイン** = MSIX のパッケージ拡張・パッケージ ID が要るもので、別にビルドして後から入れる。プラグインが無くてもコアは完全に動き、プラグインは外部操作の口（W-4）か URL スキーム（W-6）を呼ぶだけの薄いつなぎにとどめる（nem.mac の「コアとプラグインの分離」と同じ）。

@@ -79,6 +79,16 @@ if (Test-Path -LiteralPath $manifest) {
 [System.IO.File]::WriteAllLines($manifest, [string[]]@($modeFiles.Name))
 foreach ($f in $modeFiles) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $modesDir $f.Name) -Force }
 Step "OK: $modesDir ($($modeFiles.Count) files)"
+# 自己検査: 置いた物がビルドの物・submodule の物と同じか（SHA-256）。違えば失敗にする
+# Get-FileHash は使わない（pwsh から起こした Windows PowerShell 5.1 では見つからないことがある）
+function Hash([string]$p) { [Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($p))) }
+function Same([string]$a, [string]$b) { (Hash $a) -eq (Hash $b) }
+foreach ($name in $files.Keys) {
+    $source = Join-Path $BuildDir $files[$name]
+    if ((Test-Path -LiteralPath $source -PathType Leaf) -and -not (Same $source (Join-Path $InstallDir $name))) { Fail "$name differs from the build" }
+}
+foreach ($f in $modeFiles) { if (-not (Same $f.FullName (Join-Path $modesDir $f.Name))) { Fail "$($f.Name) differs from external\nem.mac" } }
+Step "OK: installed files match the build (SHA-256)"
 $marker = Join-Path $InstallDir "nem-next.register"
 if ($Register) {
     [System.IO.File]::WriteAllText($marker, "nem-next registers itself in Explorer at startup while this file exists.`r`n")
