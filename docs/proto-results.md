@@ -10,11 +10,11 @@
 |---|---|---|---|
 | B1 | 合格（頁） | 1 万回の nem.* の入口: 打鍵 50 個は入口の後に key0〜key49 の順、タイマーは入口の後で走り描き直し、マイクロタスクは入口の中。窓の遅れの最大 1.75 ms、UI がホスト呼び出しで待った最大 0.146 ms。worker からの非同期の nem.* も固まらずに処理 | — |
 | B1 の事実 | — | 中核の処理が 100 ms の nem.* を 1 回呼ぶと、UI も 101 ms 止まる（UI が Invoke の中で答えを待つ作り）。中核の処理の本体が 1 コマを超える nem.* は窓を止める | — |
-| B2 | 一部合格 | 入口（中核 → UI → V8 → UI → 中核）n=1000: p50 0.341・p95 0.551・p99 0.776 ms。同期の呼び出し n=3000: p50 0.100・p95 0.200 ms（頁の performance.now の分解能は 0.1 ms） | cIndent 1 回、markdown の見出し探し 1 万行 |
+| B2 | 一部合格 | 細かい時計（cross-origin isolated の頁・`--https`）で: 入口（中核 → UI → V8 → UI → 中核）n=1000 p50 0.294・p95 0.404・p99 0.569 ms、同期の呼び出し n=3000 p50 0.135・p95 0.185 ms（≤ 0.2 ms 合格）。窓の遅れの最大 0.40 ms。粗い時計（NavigateToString の頁・0.1 ms 刻み）では入口 p95 0.551・同期 p95 0.200 | cIndent 1 回、markdown の見出し探し 1 万行 |
 | B3 | 一部合格 | 無改変の c-family.js を ExecuteScript で読み、`int main()` の行末で c-insert-block: 固まらない。nem.* の順は insert { → newline → indent(1)〈getOption・lineText…〉→ newline → indent(2) → insert } → indent(2)（electric）→ indent-for-tab-command → indent(2) → previous-line → indent-for-tab-command → indent(1)。窓の遅れの最大 1.27 ms。本文 `"int main(){\n    \n}"`・point 16 | 本文と順の nem.mac との照合（仮の Editor の newline・字下げは仮。mac の記録なし）、findFile とフック、c-mode のまま load-file し直し、preview の highlight、入れ子の途中の B1 の ①〜③ |
 | B4 | 合格（入れ子でない） | タイマーの async 関数: `timer-begin → await-done → timer-end → redraw`。戻る時点で失敗: `JS error（async）: Error: boom` | 入れ子の中の async、hanoi そのもの |
 | B5 | 合格（確かめた範囲） | `let __lx = 1` の後の script で `__lx + 1` = 2、2 度目の `const` は `SyntaxError: Identifier '__cc' has already been declared`、3 行目の throw は line 3、nem.* の誤りは `Error: forward-char: 引数 count の 1.5（数は整数だけ）` | NaN・Infinity の変換、台本 18 の全段、load-file の `JS error（N 行目）` の文言 |
-| B6 | 不合格（この測り方で） | 窓 18〜25 ms、D3D11＋flip model＋DirectComposition＋D2D の装置の作成 239〜256 ms、最初の 1 コマ 270〜289 ms（条件 ≤ 100 ms）。WebView2 の環境 6 ms、頁と包みの準備 346〜412 ms | 装置の作成を別スレッドで並べる形、打鍵の受け付けの時刻（試作は中核を装置の後に起こした） |
+| B6 | 不合格（この測り方で） | 試作は装置を UI スレッドで同期に作った（設計の「裏で並べて始める」形ではない）。窓 18〜38 ms、D3D11＋flip model＋DirectComposition＋D2D の装置の作成 239〜256 ms、最初の 1 コマ 270〜289 ms（条件 ≤ 100 ms）。WebView2 の環境 6 ms、頁と包みの準備 346〜412 ms | 装置の作成を別スレッドで並べる形、打鍵の受け付けの時刻（試作は中核を装置の後に起こした） |
 | B7 | 未確認 | B8 が外れたので止めた。proto-ime.exe は作っていない | (a)(b) とも |
 | B8 | **不合格（頁の realm）** | 下 | — |
 
@@ -36,9 +36,16 @@
 | 案 | 名前の衝突 | classic script（§1.1） | 同期のホスト呼び出し | 判定 |
 |---|---|---|---|---|
 | ShadowRealm | （`--js-flags=--harmony-shadow-realm` を付けた時だけ在る） | **満たさない**: evaluate ごとにトップレベルの let が見えない（`__a is not defined`） | 包んだ関数で同期に呼べる | 不可 |
-| 専用の worker（同じ WebView2 の中） | **0**（自分の名前 258 個は全部消せる。候補 227 個で 3 つの形とも同じ） | 満たす（`importScripts(blob)` で let が後から見える・2 度目の const は SyntaxError） | worker に `chrome.webview` は無い。① 同期の XHR → WebResourceRequested（`http://nem.invalid/`）: p50 1.3・p95 1.7 ms ② SharedArrayBuffer＋Atomics.wait、頁が hostObjects.sync で取り次ぐ（頁は `https://nem.invalid/` を WebResourceRequested が COOP/COEP つきで返し cross-origin isolated）: **p50 0.180・p95 0.265 ms** | 名前と classic script は満たす。同期の p95 は頁の 0.200 ms より遅く B2 の ≤ 0.2 ms を超える。B1〜B5 をこの場で通したかは**未確認** |
+| 専用の worker（同じ WebView2 の中） | **0**。1 つの形（`--https` の cross-origin isolated の頁・worker の包みは即時関数で要る物を閉包に取ってから名前を消す・同じ worker で続けて同期の呼び出し）で: 自分の名前 351 個は全部消せ、候補 320 個で 3 つの形とも同じ（`proto/t-sab.js`） | 満たす（`importScripts(blob)` で let が後から見える・2 度目の const は SyntaxError）。throw の `String(e)` に行は入らない（行の取り方は未確認） | worker に `chrome.webview` は無い。SharedArrayBuffer＋Atomics.wait で、頁が hostObjects.sync で中核へ取り次ぐ（頁は `https://nem.invalid/` を WebResourceRequested が COOP/COEP つきで返す）: 上と同じ 1 回で n=2000 **p50 0.160・p95 0.215・最大 0.995 ms**。別の口の同期の XHR → WebResourceRequested は p50 1.3・p95 1.7 ms（遅い） | 名前と classic script は満たし、同期は頁の hostObjects（p95 0.185 ms）とほぼ同じ。入口・折り返し・タイマー・打鍵（B1〜B5）をこの場で通したかは**未確認** |
 
 worker の案は JsHost の作り（JS は worker、頁は取り次ぎだけ）と W-2 の使い方を変えるので、試作では採らず、ここで止めた。決めるのは利用者。
+
+## nem.mac の振る舞い（docs/mac-behavior.md と突き合わせ）
+
+- B8 の基準: mac は素の `JSContext()` 1 つで Web の名前は 1 つも無い（mac-behavior.md:15-17、Scripting.swift:52）。試作の期待値（素の大域の ECMAScript の意味）と一致。
+- 入れ子: mac は同じスタックの直の呼び出し（mac-behavior.md:29、Scripting.swift:197-219・:423-437）。試作の折り返しも同じ順に呼ぶ（B3 の順の記録）。入れ子の中ではマイクロタスクを流さない（mac-behavior.md:32-33 の見立て）点も試作の折り返しは同じ（入れ子の関数は同期に呼んで MessageChannel の 1 手を挟まない）。どちらも未測定。
+- 入れ子の JS コマンドの失敗の文言 `JS error: Error: boom`・外で `Error: JS error: Error: boom`（mac-behavior.md:45）は試作の包みの形で同じになる作りだが、走らせていない。どの深さでもエコーに `JS error: …` を出す（mac-behavior.md:34）は試作に無い。
+- c-insert-block の本文と point の期待値は mac-behavior.md にも台本にも無い。B3 の本文は**未照合**のまま。
 
 ## 安全
 
