@@ -83,6 +83,7 @@ std::wstring lastErrorMessage(DWORD code) {
 // ---- 子を起こす（共通） ----
 
 struct Spawned {
+    HANDLE job = nullptr;      // 子と孫をまとめて止める（閉じると残りも止まる。KILL_ON_JOB_CLOSE は付けない）
     HANDLE process = nullptr;
     HANDLE outRead = nullptr;  // 子の stdout+stderr を読む側
     HANDLE inWrite = nullptr;  // 子の stdin に書く側（要らなければ nullptr）
@@ -107,29 +108,53 @@ Spawned spawn(const std::wstring& command, const std::wstring& directory, const 
     }
     SetHandleInformation(inWrite, HANDLE_FLAG_INHERIT, 0);
 
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_USESTDHANDLES;
-    si.hStdInput = inRead;
-    si.hStdOutput = outWrite;
-    si.hStdError = outWrite; // 標準出力と標準エラーは混ぜる（features.md §4）
+    STARTUPINFOEXW si{};
+    si.StartupInfo.cb = sizeof(si);
+    si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    si.StartupInfo.hStdInput = inRead;
+    si.StartupInfo.hStdOutput = outWrite;
+    si.StartupInfo.hStdError = outWrite; // 標準出力と標準エラーは混ぜる（features.md §4）
+
+    // 子は起こした時点からジョブの中に置く（PROC_THREAD_ATTRIBUTE_JOB_LIST）。時間切れ・中止で孫まで止める
+    //   （cmd.exe だけを止めると、孫が出力の端を握り続けて読みが終わらない）。
+    //   継がせる口は子の 2 つだけ（PROC_THREAD_ATTRIBUTE_HANDLE_LIST。同時に起こした別の子へ端が漏れない）。
+    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    HANDLE inherit[2] = {inRead, outWrite};
+    SIZE_T attrSize = 0;
+    InitializeProcThreadAttributeList(nullptr, 2, 0, &attrSize);
+    std::vector<unsigned char> attrBuf(attrSize);
+    auto attrs = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrBuf.data());
+    const bool attrInit = job && InitializeProcThreadAttributeList(attrs, 2, 0, &attrSize);
+    if (!attrInit ||
+        !UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST, &job, sizeof(job), nullptr, nullptr) ||
+        !UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit, sizeof(inherit), nullptr, nullptr)) {
+        sp.error = L"Job: " + lastErrorMessage(GetLastError());
+        if (attrInit) DeleteProcThreadAttributeList(attrs);
+        if (job) CloseHandle(job);
+        CloseHandle(outRead); CloseHandle(outWrite); CloseHandle(inRead); CloseHandle(inWrite);
+        return sp;
+    }
+    si.lpAttributeList = attrs;
 
     std::wstring cmdLine = buildCmdLine(command);
     std::vector<wchar_t> env = buildEnvBlock(extraEnv);
     PROCESS_INFORMATION pi{};
     const wchar_t* dir = directory.empty() ? nullptr : directory.c_str();
     BOOL ok = CreateProcessW(nullptr, cmdLine.data(), nullptr, nullptr, TRUE,
-                             CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT, env.data(), dir, &si, &pi);
+                             CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT, env.data(), dir,
+                             &si.StartupInfo, &pi);
     DWORD err = ok ? 0 : GetLastError();
+    DeleteProcThreadAttributeList(attrs);
     // 親側は子に渡した端を閉じる（閉じないと EOF が来ない）
     CloseHandle(outWrite);
     CloseHandle(inRead);
     if (!ok) {
-        CloseHandle(outRead); CloseHandle(inWrite);
+        CloseHandle(outRead); CloseHandle(inWrite); CloseHandle(job);
         sp.error = L"CreateProcess: " + lastErrorMessage(err);
         return sp;
     }
     CloseHandle(pi.hThread);
+    sp.job = job;
     sp.process = pi.hProcess;
     sp.pid = pi.dwProcessId;
     sp.outRead = outRead;
@@ -218,18 +243,19 @@ ProcessResult runProcess(const std::wstring& command, const std::wstring& direct
         while (ReadFile(h, buf, sizeof(buf), &n, nullptr) && n > 0) bytes.append(buf, n);
     });
 
-    DWORD w = WaitForSingleObject(sp.process, static_cast<DWORD>(timeoutSeconds) * 1000u);
-    if (w == WAIT_TIMEOUT) {
+    // 待つのは「出力を読み切るまで」（nem.mac と同じ）。子（と孫）が書く端を全部閉じるまで読みは終わらないので、
+    //   時間切れならジョブごと止める。
+    if (WaitForSingleObject(reader.native_handle(), static_cast<DWORD>(timeoutSeconds) * 1000u) == WAIT_TIMEOUT) {
         res.timedOut = true;
-        TerminateProcess(sp.process, 1);
-        WaitForSingleObject(sp.process, 5000);
+        TerminateJobObject(sp.job, 1);
     }
-    // 子（と孫）が書く端を全部閉じるまで読みは EOF にならない。孫が握り続けるときは少し待って読みを切る。
     reader.join();
+    WaitForSingleObject(sp.process, 5000);
     writer.join();
     CloseHandle(sp.outRead);
     res.status = exitCodeOf(sp.process);
     CloseHandle(sp.process);
+    CloseHandle(sp.job);
     res.output = decodeProcessOutput(bytes).first;
     return res;
 }
@@ -237,6 +263,7 @@ ProcessResult runProcess(const std::wstring& command, const std::wstring& direct
 // ---- 非同期 ----
 
 struct AsyncProcess::Impl {
+    HANDLE job = nullptr;
     HANDLE process = nullptr;
     HANDLE outRead = nullptr;
 };
@@ -244,18 +271,20 @@ struct AsyncProcess::Impl {
 AsyncProcess::AsyncProcess() : impl_(std::make_unique<Impl>()) {}
 
 AsyncProcess::~AsyncProcess() {
-    if (started_ && impl_->process && !exited_) {
-        TerminateProcess(impl_->process, 1);
+    if (started_ && impl_->job && !exited_) {
+        TerminateJobObject(impl_->job, 1);
     }
     if (reader_.joinable()) reader_.join();
     if (impl_->outRead) CloseHandle(impl_->outRead);
     if (impl_->process) CloseHandle(impl_->process);
+    if (impl_->job) CloseHandle(impl_->job);
 }
 
 bool AsyncProcess::start(const std::wstring& command, const std::wstring& directory, const EnvPairs& extraEnv) {
     if (started_) { error_ = L"already started"; return false; }
     Spawned sp = spawn(command, directory, extraEnv, false);
     if (!sp.error.empty()) { error_ = sp.error; return false; }
+    impl_->job = sp.job;
     impl_->process = sp.process;
     impl_->outRead = sp.outRead;
     pid_ = sp.pid;
@@ -296,9 +325,9 @@ bool AsyncProcess::running() const {
 }
 
 void AsyncProcess::kill() {
-    if (!started_ || !impl_->process) return;
+    if (!started_ || !impl_->job) return;
     killed_ = true;
-    TerminateProcess(impl_->process, 1);
+    TerminateJobObject(impl_->job, 1);
 }
 
 int AsyncProcess::pump(const LineHandler& onLine, const ExitHandler& onExit) {

@@ -537,6 +537,7 @@ void testQueryReplaceAndRegisterKeys(void (*check)(bool, const wchar_t*)) {
             if (!answers.empty()) answers.erase(answers.begin());
             done(a);
         };
+        ed.options.setOption(L"savehist-mode", Value::boolean(false), false, nullptr); // 利用者の ~/.nem/history.json に書かない
         ed.currentBuffer().setText(text);
         ed.currentBuffer().setPoint(0);
     };
@@ -552,6 +553,56 @@ void testQueryReplaceAndRegisterKeys(void (*check)(bool, const wchar_t*)) {
     check(qr(L"foo foo", L"M-%", {L"foo", L"X"}, L", RET") == L"X foo", L"T053/T057: M-% , replaces and stays, RET ends");
     check(qr(L"foo foo", L"M-%", {L"foo", L"X"}, L"DEL ^ SPC RET") == L"X foo", L"T056: M-% DEL ^ SPC goes back to the previous match");
     check(qr(L"ab12 cd34", L"C-M-%", {L"[a-z]+([0-9]+)", L"$1"}, L"!") == L"12 34", L"T051: C-M-% regexp with $1");
+
+    // 窓では SPC , ! ^ は文字の経路（WM_CHAR → insertText）で届く
+    {
+        nem::Editor ed;
+        std::vector<std::wstring> ans = {L"foo", L"X"};
+        makeEd(ed, L"foo foo foo foo", ans);
+        ed.feedKeys(L"M-%");
+        ed.insertText(L" ");
+        ed.feedKey(L"DEL");
+        ed.insertText(L"^");
+        ed.insertText(L",");
+        ed.insertText(L"!");
+        check(ed.currentBuffer().text() == L"X X X X", L"T052-T056: query-replace answers arriving as typed text (insertText)");
+    }
+    // 問いの文言・履歴・エコー・1 回の undo
+    {
+        nem::Editor ed;
+        std::vector<std::wstring> prompts, histories, ans = {L"fo+", L"X"};
+        makeEd(ed, L"foo foo", ans);
+        ed.askString = [&](const std::wstring& p, const std::wstring& h, std::function<void(const std::wstring&)> done) {
+            prompts.push_back(p);
+            histories.push_back(h);
+            std::wstring a = ans.empty() ? L"" : ans.front();
+            if (!ans.empty()) ans.erase(ans.begin());
+            done(a);
+        };
+        ed.feedKeys(L"C-M-%");
+        check(prompts == std::vector<std::wstring>{L"Query replace regexp: ", L"Query replace regexp fo+ with: "} &&
+                  histories == std::vector<std::wstring>{L"replace-regexp", L"replace-regexp"} &&
+                  ed.currentMessage() == L"Query replacing regexp fo+ with X: (? for help)",
+              L"T051: C-M-% prompts, history name and echo");
+        ed.feedKeys(L"!");
+        check(ed.currentMessage() == L"Replaced 2 occurrences", L"T055: echo 'Replaced 2 occurrences'");
+        Value q = Value::obj(); q.set(L"name", Value::string(L"replace-regexp"));
+        Value h = ed.registry.call(L"minibuffer-history", q);
+        bool hasFrom = false, hasTo = false;
+        for (const Value& e : h.list) { if (e.s == L"fo+") hasFrom = true; if (e.s == L"X") hasTo = true; }
+        check(hasFrom && hasTo, L"T051: both answers go into history replace-regexp");
+        ed.feedKeys(L"C-x u");
+        check(ed.currentBuffer().text() == L"foo foo", L"T051: one C-x u undoes the whole query-replace");
+    }
+    // 読み取り専用のモード（special-mode）では尋ねる前に拒む
+    {
+        nem::Editor ed;
+        std::vector<std::wstring> ans = {L"a", L"b"};
+        makeEd(ed, L"aaa", ans);
+        ed.modes.setMajorMode(ed.currentBufferId(), L"special-mode");
+        ed.feedKeys(L"M-%");
+        check(ans.size() == 2 && ed.currentMessage().rfind(L"Buffer is read-only: ", 0) == 0, L"T050: M-% refuses a read-only mode before asking");
+    }
 
     // レジスタ: C-x r s / C-x r i / C-x r SPC / C-x r j（1 文字は readChar で読む）
     {
@@ -573,11 +624,142 @@ void testQueryReplaceAndRegisterKeys(void (*check)(bool, const wchar_t*)) {
     }
 }
 
+// ---- サバイバル T063〜T066: M-!・M-|（C-u で挿入・置き換え）。走らせるのは echo と sort だけ ----
+void testShellCommandKeys(void (*check)(bool, const wchar_t*)) {
+    std::vector<std::wstring> prompts, histories, answers;
+    nem::Editor ed;
+    ed.options.setOption(L"savehist-mode", Value::boolean(false), false, nullptr);
+    ed.askString = [&](const std::wstring& p, const std::wstring& h, std::function<void(const std::wstring&)> done) {
+        prompts.push_back(p);
+        histories.push_back(h);
+        std::wstring a = answers.empty() ? L"" : answers.front();
+        if (!answers.empty()) answers.erase(answers.begin());
+        done(a);
+    };
+    auto reset = [&](const wchar_t* text, const wchar_t* answer) {
+        prompts.clear();
+        histories.clear();
+        answers = {answer};
+        ed.switchToBuffer(L"*scratch*");
+        ed.currentBuffer().setText(text);
+        ed.currentBuffer().setPoint(0);
+        ed.echo(L"");
+    };
+
+    reset(L"", L"echo hi");
+    ed.feedKeys(L"M-!");
+    check(prompts == std::vector<std::wstring>{L"Shell command: "} && histories == std::vector<std::wstring>{L"shell-command"} &&
+              ed.currentMessage() == L"hi" && ed.currentBuffer().text().empty(),
+          L"T063: M-! asks 'Shell command: ' (history shell-command) and echoes one line of output");
+    {
+        Value q = Value::obj(); q.set(L"name", Value::string(L"shell-command"));
+        Value h = ed.registry.call(L"minibuffer-history", q);
+        int n = 0;
+        for (const Value& e : h.list) if (e.s == L"echo hi") ++n;
+        check(n == 1, L"T063: the command is in history shell-command once");
+    }
+
+    reset(L"[]", L"echo hi");
+    ed.currentBuffer().setPoint(1);
+    ed.feedKeys(L"C-u M-!");
+    check(ed.currentBuffer().text() == L"[hi\n]" && ed.currentBuffer().point() == 1 && ed.currentBuffer().mark() &&
+              *ed.currentBuffer().mark() == 4,
+          L"T066: C-u M-! inserts the output at point, point before it and mark after it");
+
+    // 注: Windows の sort.exe は短い LF だけの入力を UTF-16 と誤って読むことがある（OS の道具の癖）。2 語を長めにする
+    reset(L"pear\napple\n", L"sort");
+    ed.feedKeys(L"C-x h M-|");
+    {
+        nem::Buffer* out = ed.findBuffer(L"*Shell Command Output*");
+        check(prompts == std::vector<std::wstring>{L"Shell command on region: "} && histories == std::vector<std::wstring>{L"shell-command"} &&
+                  out && out->text() == L"apple\npear\n" && ed.findBuffer(L"*scratch*")->text() == L"pear\napple\n",
+              L"T064: M-| pipes the region and shows several lines in *Shell Command Output*, region untouched");
+    }
+
+    ed.feedKeys(L"C-x 1");
+    reset(L"pear\napple\nz", L"sort");
+    ed.currentBuffer().setMark(11);
+    ed.feedKeys(L"C-u M-|");
+    check(ed.currentBuffer().text() == L"apple\npear\nz" && ed.currentBuffer().point() == 11 && ed.currentBuffer().mark() &&
+              *ed.currentBuffer().mark() == 0 && !ed.currentBuffer().markActive,
+          L"T065: C-u M-| replaces the region with the output");
+}
+
+// ---- サバイバル T067・T068: C-x RET f／C-x RET r。保存したバイト列で確かめる ----
+void testCodingKeys(void (*check)(bool, const wchar_t*)) {
+    wchar_t tmp[MAX_PATH] = {};
+    GetTempPathW(MAX_PATH, tmp);
+    const std::filesystem::path dir = std::filesystem::path(tmp) / (L"nem-selftest-coding-" + std::to_wstring(GetCurrentProcessId()));
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    const std::wstring file = (dir / L"c.txt").wstring();
+
+    std::vector<std::wstring> prompts, histories, answers;
+    std::vector<nem::AskOptions> options;
+    {
+        nem::Editor ed;
+        ed.options.setOption(L"savehist-mode", Value::boolean(false), false, nullptr);
+        ed.askString = [&](const std::wstring& p, const std::wstring& h, std::function<void(const std::wstring&)> done, const nem::AskOptions& o) {
+            prompts.push_back(p);
+            histories.push_back(h);
+            options.push_back(o);
+            std::wstring a = answers.empty() ? L"" : answers.front();
+            if (!answers.empty()) answers.erase(answers.begin());
+            done(a);
+        };
+        Value open = Value::obj(); open.set(L"path", Value::string(file));
+        ed.registry.call(L"find-file", open);
+        ed.currentBuffer().setText(L"\u65e5\u672c\n2\n"); // 「日本」
+
+        auto savedBytes = [&]() {
+            ed.feedKeys(L"C-x C-s");
+            auto b = nem::readFileBytes(file);
+            return b ? std::string(b->begin(), b->end()) : std::string("(unreadable)");
+        };
+        auto ask = [&](const wchar_t* keys, const wchar_t* answer) {
+            prompts.clear(); histories.clear(); options.clear();
+            answers = {answer};
+            ed.feedKeys(keys);
+        };
+
+        ask(L"C-x RET f", L"cp932-dos");
+        check(prompts == std::vector<std::wstring>{L"Coding system for saving file (utf-8, utf-8-with-signature, cp932, -unix/-dos): "} &&
+                  histories == std::vector<std::wstring>{L"minibuffer"} && options.size() == 1 && !options[0].requireMatch &&
+                  options[0].candidates == nem::codingNameCandidates() && ed.currentMessage() == L"Coding system: cp932-dos",
+              L"T067: C-x RET f asks nem.mac's prompt with coding-name completion");
+        check(savedBytes() == "\x93\xfa\x96\x7b\r\n2\r\n", L"T067: saved bytes are CP932 with CR LF");
+
+        ask(L"C-x RET f", L"utf-8-with-signature-unix");
+        check(savedBytes() == "\xef\xbb\xbf\xe6\x97\xa5\xe6\x9c\xac\n2\n", L"T067: utf-8-with-signature-unix saves BOM and LF");
+
+        ask(L"C-x RET f", L"-DOS"); // eol だけ（大小を区別しない）。文字コードと BOM は変えない
+        check(savedBytes() == "\xef\xbb\xbf\xe6\x97\xa5\xe6\x9c\xac\r\n2\r\n", L"T068: '-dos' alone changes only the line ending to CR LF");
+
+        ask(L"C-x RET f", L"utf-8-unix");
+        check(savedBytes() == "\xe6\x97\xa5\xe6\x9c\xac\n2\n", L"T068: utf-8-unix saves LF without BOM");
+
+        // C-x RET r: ファイルを外で CP932・CR LF に書き換えて読み直す
+        { const std::string raw = "\x93\xfa\x96\x7b\r\n3\r\n"; nem::writeFileAtomic(file, std::vector<unsigned char>(raw.begin(), raw.end())); }
+        ask(L"C-x RET r", L"cp932-unix"); // eol は捨てる（改行は読み直しで判定し直す）
+        check(prompts == std::vector<std::wstring>{L"Coding system for visited file (utf-8, cp932): "} &&
+                  ed.currentBuffer().text() == L"\u65e5\u672c\n3\n" && ed.currentMessage() == L"Reverted c.txt (cp932-dos)",
+              L"T068: C-x RET r asks nem.mac's prompt and re-reads as cp932, line ending re-detected");
+        ask(L"C-x RET r", L"");
+        check(ed.currentBuffer().text() == L"\u65e5\u672c\n3\n" && ed.currentMessage() == L"Reverted c.txt (cp932-dos)",
+              L"T068: C-x RET r with empty input re-detects");
+        ask(L"C-x RET r", L"latin-1");
+        check(ed.currentMessage().find(L"latin-1") != std::wstring::npos, L"T068: unknown coding name is reported in the echo area");
+    }
+    std::filesystem::remove_all(dir, ec);
+}
+
 } // namespace
 
 void runEditorIntegrationTests(void (*check)(bool, const wchar_t*)) {
     try {
         testQueryReplaceAndRegisterKeys(check);
+        testShellCommandKeys(check);
+        testCodingKeys(check);
         test10(check);
         test08(check);
         test15(check);

@@ -10,6 +10,9 @@
 #include "NemCore/ShellCommand.h"
 
 #include <optional>
+#include <windows.h>
+
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -45,8 +48,12 @@ void testProcessRunner(void (*check)(bool, const wchar_t*)) {
     check(in.status == 0 && contains(in.output, L"x1") && contains(in.output, L"x3") && !contains(in.output, L"y2"), L"runProcess passes stdin");
 
     // タイムアウトで止める（timedOut）
+    // 孫（ping）が出力の端を握り続けても、時間切れで戻る（ジョブごと止める）
+    const auto before = std::chrono::steady_clock::now();
     nem::ProcessResult t = nem::runProcess(L"ping -n 30 127.0.0.1 >nul", L"", "", 1);
+    const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - before).count();
     check(t.timedOut, L"runProcess sets timedOut");
+    check(took < 8000, L"runProcess returns soon after the timeout even when a grandchild holds the pipe");
 
     // 非同期: 行ごとに届く
     nem::AsyncProcess ap;
@@ -56,6 +63,21 @@ void testProcessRunner(void (*check)(bool, const wchar_t*)) {
     bool killed = true;
     if (started) ap.waitAndPump([&](const std::wstring& l) { lines.push_back(l); }, [&](int s, bool k) { status = s; killed = k; }, 10000);
     check(started && lines.size() == 2 && lines[0] == L"one" && lines[1] == L"two" && status == 0 && !killed, L"AsyncProcess delivers lines and exit");
+
+    // kill は孫まで止める（M-x kill-compilation）
+    {
+        nem::AsyncProcess k;
+        const bool ok = k.start(L"ping -n 30 127.0.0.1 >nul", L"");
+        const auto from = std::chrono::steady_clock::now();
+        bool wasKilled = false;
+        if (ok) {
+            Sleep(500);
+            k.kill();
+            k.waitAndPump([](const std::wstring&) {}, [&](int, bool kd) { wasKilled = kd; }, 10000);
+        }
+        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - from).count();
+        check(ok && wasKilled && ms < 8000, L"AsyncProcess::kill stops grandchildren too");
+    }
 
     // 子の環境（TERM=dumb・NO_COLOR=1・CLICOLOR=0）
     nem::ProcessResult env = nem::runProcess(L"echo %TERM%/%NO_COLOR%/%CLICOLOR%", L"", "", 10);

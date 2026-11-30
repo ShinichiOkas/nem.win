@@ -173,7 +173,7 @@ std::optional<search::Range> SearchMacroExtras::activeRegion() {
 }
 
 void SearchMacroExtras::deactivateMark() { ed_.currentBuffer().markActive = false; }
-bool SearchMacroExtras::readOnly() { return ed_.currentBuffer().readOnly(); }
+bool SearchMacroExtras::readOnly() { return ed_.currentBuffer().readOnly() || ed_.modes.isReadOnly(ed_.currentBufferId()); }
 std::wstring SearchMacroExtras::bufferName() { return ed_.currentBuffer().name(); }
 
 void SearchMacroExtras::replaceRange(search::Range r, const std::wstring& t) {
@@ -404,9 +404,11 @@ void SearchMacroExtras::registerCommands() {
                  const std::wstring label = re ? L"Query replace regexp" : L"Query replace";
                  const std::wstring history = re ? L"replace-regexp" : L"replace";
                  E->askString(label + L": ", history, [E, args, proceed, label, history](const std::wstring& from) mutable {
+                     if (E->host.addHistory) E->host.addHistory(history, from); // 履歴 replace・replace-regexp（空は足さない）
                      if (from.empty()) return;
                      args.set(L"from", Value::string(from));
-                     E->askString(label + L" " + from + L" with: ", history, [args, proceed](const std::wstring& to) mutable {
+                     E->askString(label + L" " + from + L" with: ", history, [E, args, proceed, history](const std::wstring& to) mutable {
+                         if (E->host.addHistory) E->host.addHistory(history, to);
                          args.set(L"to", Value::string(to));
                          proceed(args);
                      }, AskOptions{});

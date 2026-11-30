@@ -59,6 +59,21 @@ askOneString(Editor* E, const wchar_t* param, std::wstring prompt, std::wstring 
     };
 }
 
+// M-!・M-| の対話（nem.mac ShellCommand.swift の askCmd）: 前置引数（C-u）があれば flag（insert・replace）を真にして、
+//   command を履歴 shell-command で尋ねる。履歴に足すのは本体（shellCommand／shellCommandOnRegion）。
+std::function<void(const std::optional<long long>&, Value, const std::function<void(Value)>&)>
+askShellCommand(Editor* E, const wchar_t* prompt, const wchar_t* flag) {
+    return [E, prompt, flag](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
+        if (prefix) args.set(flag, Value::boolean(true));
+        if (const Value* v = args.get(L"command"); v && v->isString()) { proceed(args); return; }
+        if (!E->askString) throw NemError(L"引数 command が要ります（対話では集められません）");
+        E->askString(prompt, L"shell-command", [args, proceed](const std::wstring& input) mutable {
+            args.set(L"command", Value::string(input));
+            proceed(args);
+        }, AskOptions{});
+    };
+}
+
 // nem.mac Options.swift の optionNames: 設定項目の名前の補完〈spaceCompletes・requireMatch・history "option"・asciiOnly〉。
 AskOptions optionNameOptions(Editor* E) {
     AskOptions o;
@@ -121,12 +136,14 @@ void registerFeatureCommands(Editor& ed) {
     def(reg, L"shell-command", L"シェルのコマンドを走らせる（M-!）。& で終われば端末で。戻り値 {status, output, timedOut} か端末のバッファ名",
         {Param::requiredString(L"command", L"コマンド行"), Param::optional(L"insert", L"boolean", L"出力をポイントに挿す（C-u）", Value::boolean(false))},
         L"object|string", true, L"write", true,
-        [E](const CallContext& cc) -> Value { return shellCommand(E->host, cc.string(L"command"), cc.boolean(L"insert", false)); });
+        [E](const CallContext& cc) -> Value { return shellCommand(E->host, cc.string(L"command"), cc.boolean(L"insert", false)); },
+        askShellCommand(E, L"Shell command: ", L"insert"));
 
     def(reg, L"shell-command-on-region", L"領域をシェルのコマンドの標準入力に渡す（M-|）。戻り値 {status, output, timedOut}",
         {Param::requiredString(L"command", L"コマンド行"), Param::optional(L"replace", L"boolean", L"領域を出力で置き換える（C-u）", Value::boolean(false))},
         L"object", true, L"write", true,
-        [E](const CallContext& cc) -> Value { return shellCommandOnRegion(E->host, cc.string(L"command"), cc.boolean(L"replace", false)); });
+        [E](const CallContext& cc) -> Value { return shellCommandOnRegion(E->host, cc.string(L"command"), cc.boolean(L"replace", false)); },
+        askShellCommand(E, L"Shell command on region: ", L"replace"));
 
     // ---- compile（§5） ----
     def(reg, L"compile", L"ビルドする（*compilation*。裏で走る）。command・directory を省けばプロジェクトの既定",

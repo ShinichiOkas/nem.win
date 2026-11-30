@@ -58,6 +58,29 @@ Value codingValue(const FileCoding& c) {
     return v;
 }
 
+// C-x RET f・C-x RET r の対話（nem.mac Coding.swift の askCoding）: 1 つの文字列で尋ね（補完は codingNameCandidates。requireMatch なし・
+//   履歴は既定の minibuffer）、末尾の -dos／-unix を eol に、残りを coding に割る。空なら何も置かない。
+//   takesEol が偽（revert-buffer-with-coding-system は引数 eol を持たない）なら eol は捨てる（改行は読み直しで判定し直す。files-state.md §3.6）。
+std::function<void(const std::optional<long long>&, Value, const std::function<void(Value)>&)>
+askCoding(Editor* E, const wchar_t* prompt, bool takesEol) {
+    return [E, prompt, takesEol](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+        if (args.get(L"coding") || args.get(L"eol")) { proceed(args); return; }
+        if (!E->askString) throw NemError(L"引数 coding が要ります（対話では集められません）");
+        AskOptions opts;
+        opts.candidates = codingNameCandidates();
+        E->askString(prompt, L"minibuffer", [args, proceed, takesEol](const std::wstring& input) mutable {
+            std::wstring n = input;
+            for (wchar_t& c : n) if (c >= L'A' && c <= L'Z') c = static_cast<wchar_t>(c - L'A' + L'a');
+            const wchar_t* eol = nullptr;
+            if (n.size() >= 4 && n.compare(n.size() - 4, 4, L"-dos") == 0) { eol = L"crlf"; n.erase(n.size() - 4); }
+            else if (n.size() >= 5 && n.compare(n.size() - 5, 5, L"-unix") == 0) { eol = L"lf"; n.erase(n.size() - 5); }
+            if (eol && takesEol) args.set(L"eol", Value::string(eol));
+            if (!n.empty()) args.set(L"coding", Value::string(n));
+            proceed(args);
+        }, opts);
+    };
+}
+
 } // namespace
 
 void registerPartialEditCommands(Editor& ed) {
@@ -176,6 +199,11 @@ void registerPartialEditCommands(Editor& ed) {
             E->echo(L"Coding system: " + c.name());
             return Value::null();
         });
+
+    reg.findMutable(L"revert-buffer-with-coding-system")->collect =
+        askCoding(E, L"Coding system for visited file (utf-8, cp932): ", false);
+    reg.findMutable(L"set-buffer-file-coding-system")->collect =
+        askCoding(E, L"Coding system for saving file (utf-8, utf-8-with-signature, cp932, -unix/-dos): ", true);
 
     // ---- set-option の 2 段の対話（options.md §1.4）。本体は OptionRegistry::setOption ----
     {
