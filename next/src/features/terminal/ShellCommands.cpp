@@ -18,21 +18,25 @@ std::wstring trimmed(const std::wstring& s) {
 
 std::wstring failedText(int status) { return L"(Shell command failed with code " + std::to_wstring(status) + L")"; }
 
-// 出力の行き先（どちらでもない = 表示）
-void showOutput(Editor& ed, const std::wstring& output, int status) {
+// 出力の行き先（どちらでもない = 表示）。quiet は時間切れ（エコーは「timed out」のまま。複数行の出力はバッファに出す）
+void showOutput(Editor& ed, const std::wstring& output, int status, bool quiet) {
   std::wstring text = output;
   if (!text.empty() && text.back() == L'\n') text.pop_back();
   const bool failed = status != 0;
+  auto say = [&](const std::wstring& m) {
+    if (!quiet) ed.message(m);
+  };
   if (text.empty()) {
-    ed.message(failed ? failedText(status) + L" and no output" : std::wstring(L"(Shell command succeeded with no output)"));
+    say(failed ? failedText(status) + L" and no output" : std::wstring(L"(Shell command succeeded with no output)"));
     return;
   }
-  if (text.find(L'\n') == std::wstring::npos && text.size() < 200) {
-    ed.message(failed ? text + L"  " + failedText(status) : text);
+  if (text.find(L'\n') == std::wstring::npos && text::graphemeCount(text) < 200) {
+    say(failed ? text + L"  " + failedText(status) : text);
     return;
   }
-  ed.showText(L"*Shell Command Output*", output, L"special-mode");
-  if (failed) ed.message(failedText(status));
+  Buffer& out = ed.showText(L"*Shell Command Output*", text + L"\n", L"special-mode");
+  out.directory = ed.working().directory;
+  say(failed ? failedText(status) : std::wstring());
 }
 
 Value run(Editor& ed, const CallContext& c, bool onRegion) {
@@ -80,12 +84,13 @@ Value run(Editor& ed, const CallContext& c, bool onRegion) {
     }
     b.markActive = false;
     if (r.status != 0) ed.message(failedText(r.status));
-  } else if (!r.timedOut) {
-    showOutput(ed, r.output, r.status);
+  } else {
+    showOutput(ed, r.output, r.status, r.timedOut);
   }
   // 道具が無いときは原因を言う（役 N・H-F5）
   if (r.status != 0 && !r.timedOut)
-    if (const std::wstring note = missingToolNote(command, b.directory); !note.empty()) ed.message(note);
+    if (const std::wstring note = missingToolNote(command, b.directory); !note.empty())
+      ed.message(ed.currentMessage().empty() ? note : ed.currentMessage() + L"  " + note);  // 仕様の文は残して後ろに足す
   return Value::obj({{L"status", Value::integer(r.status)}, {L"output", Value::string(r.output)}, {L"timedOut", Value::boolean(r.timedOut)}});
 }
 

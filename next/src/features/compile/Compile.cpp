@@ -67,9 +67,8 @@ void finished(Editor& ed, Buffer& b, State& st, int status, bool killed) {
     const bool failed = !killed && (status >= 2 || status < 0);
     std::wstring tail;
     if (killed) tail = L"Grep interrupted";
-    else if (!failed && (status == 0 || status == 1))
-      tail = errors == 0 ? std::wstring(L"Grep finished with no matches found")
-                         : L"Grep finished with " + std::to_wstring(errors) + (errors == 1 ? L" match found" : L" matches found");
+    else if (errors > 0) tail = L"Grep finished with " + std::to_wstring(errors) + (errors == 1 ? L" match found" : L" matches found");
+    else if (!failed && (status == 0 || status == 1)) tail = L"Grep finished with no matches found";
     else tail = L"Grep exited abnormally with code " + std::to_wstring(status);
     append(ed, b, tail + L" at " + at + L"\n");
     if (errors > 0)
@@ -86,11 +85,12 @@ void finished(Editor& ed, Buffer& b, State& st, int status, bool killed) {
     else if (status == 0) head = L"Compilation finished at ";
     else head = L"Compilation exited abnormally with code " + std::to_wstring(status) + L" at ";
     append(ed, b, head + at + L", duration " + fmtDuration(ms) + L" s\n");
-    std::wstring e = killed ? L"Compilation interrupt"
-                            : (status == 0 ? std::wstring(L"Compilation finished") : L"Compilation exited abnormally with code " + std::to_wstring(status));
+    // エコーの文言は nem.mac と同じ（終わりの行と違い、終了コードは付けない）。道具が無い時の原因は後ろに足す（W-28）
+    std::wstring e = killed ? L"Compilation interrupted"
+                            : (status == 0 ? std::wstring(L"Compilation finished") : std::wstring(L"Compilation exited abnormally"));
+    if (errors > 0) e += L"（エラー・警告 " + std::to_wstring(errors) + L" 件。C-x ` で次へ）";
     if (!killed && status != 0)
       if (const std::wstring note = missingToolNote(st.command, st.directory); !note.empty()) e += L": " + note;
-    if (errors > 0) e += L"（エラー・警告 " + std::to_wstring(errors) + L" 件。C-x ` で次へ）";
     ed.message(e);
   }
   // 長い処理の終わりの通知（役 R）。出力の中身は載せない。自分で止めた時は出さない
@@ -223,9 +223,10 @@ void start(Editor& ed, const std::shared_ptr<Shared>& sh, Buffer& b) {
   State& st = *stateOf(b);
   st.process = std::make_unique<proc::AsyncProcess>();
   if (!st.process->start(st.command, st.directory)) {
-    append(ed, b, st.process->error() + L"\n");
+    const std::wstring why = st.process->error();
     st.process.reset();
-    return;
+    append(ed, b, why + L"\n");
+    throw NemError(L"シェルを起動できません: " + why);
   }
   if (!sh->polling) {
     sh->polling = true;
@@ -366,8 +367,9 @@ std::wstring regexpOf(Editor& ed, Buffer& b) {
   return v.isString() ? v.s : std::wstring();
 }
 
-// from の次（前）のエラーの行へ count 回
-LineNo seekError(Editor& ed, Buffer& b, const State& st, LineNo from, long long count) {
+// from の次（前）のエラーの行へ count 回。尽きたら past／before の文言の誤り
+LineNo seekError(Editor& ed, Buffer& b, const State& st, LineNo from, long long count, const wchar_t* past = L"Moved past last error",
+                 const wchar_t* before = L"Moved back before first error") {
   const std::wstring re = regexpOf(ed, b);
   const LineNo total = b.text.lineCount();
   const LineNo step = count > 0 ? 1 : -1;
@@ -375,8 +377,8 @@ LineNo seekError(Editor& ed, Buffer& b, const State& st, LineNo from, long long 
   for (long long n = count > 0 ? count : -count; n > 0; --n) {
     cur += step;
     while (cur >= 0 && cur < total && !compilation::parseLine(b.lineText(cur), re, st.directory)) cur += step;
-    if (cur < 0) throw NemError(L"Moved back before first error");
-    if (cur >= total) throw NemError(L"Moved past last error");
+    if (cur < 0) throw NemError(before);
+    if (cur >= total) throw NemError(past);
   }
   return cur;
 }
@@ -534,8 +536,8 @@ void registerCompile(Editor& ed) {
     State* st = stateIn(b);
     if (!st) throw NemError(L"*compilation*・*grep* の中で使います");
     if (count == 0) return;
-    const LineNo line = seekError(*e, b, *st, b.currentLine(), count);
-    st->currentError = line;
+    // バッファの中で移るだけ（next-error の「いまのエラーの行」は変えない）
+    const LineNo line = seekError(*e, b, *st, b.currentLine(), count, L"No more errors", L"No previous error");
     e->setWindowPoint(e->selectedWindow(), b.text.lineStart(line));
   };
   ed.implement(L"compilation-next-error", [move](const CallContext& cc) {

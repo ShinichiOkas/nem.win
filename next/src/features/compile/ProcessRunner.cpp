@@ -1,5 +1,6 @@
 // 子プロセスを起こして出力を集める土台（W-11）。main の src/NemCore/ProcessRunner.cpp の runProcess・AsyncProcess をそのまま載せ替えた物。
 // 子のダイアログは出さない（エラーモードを立てて起こす）。
+#include "nem/FakeProcess.h"
 #include "ProcessRunner.h"
 
 #include <windows.h>
@@ -97,6 +98,10 @@ struct Spawned {
 Spawned spawn(const wchar_t* application, std::wstring cmdLine, const std::wstring& directory, const EnvPairs& extraEnv, bool wantStdin,
               bool quietErrors) {
     Spawned sp;
+    if (nem::fakeproc::active()) {  // 確かめの偽の実行の間は、ここから先へ進まない（子を起こさない）
+        sp.error = L"偽の実行の間は子を起こしません";
+        return sp;
+    }
     SECURITY_ATTRIBUTES sa{};
     sa.nLength = sizeof(sa);
     sa.bInheritHandle = TRUE;
@@ -288,6 +293,15 @@ ProcessResult collect(Spawned sp, const std::string& stdinUtf8, int timeoutSecon
 
 ProcessResult runProcess(const std::wstring& command, const std::wstring& directory, const std::string& stdinUtf8,
                          int timeoutSeconds, const EnvPairs& extraEnv) {
+    if (nem::fakeproc::active()) {
+        const nem::fakeproc::Run f = nem::fakeproc::handler()(command, directory, stdinUtf8);
+        ProcessResult r;
+        r.error = f.error;
+        r.status = f.error.empty() ? f.status : -1;
+        r.timedOut = f.timedOut;
+        r.output = decodeProcessOutput(f.output).first;
+        return r;
+    }
     return collect(spawn(nullptr, buildCmdLine(command), directory, extraEnv, true, true), stdinUtf8, timeoutSeconds);
 }
 
@@ -313,6 +327,22 @@ AsyncProcess::~AsyncProcess() {
 
 bool AsyncProcess::start(const std::wstring& command, const std::wstring& directory, const EnvPairs& extraEnv) {
     if (started_) { error_ = L"already started"; return false; }
+    if (nem::fakeproc::active()) {
+        const nem::fakeproc::Run f = nem::fakeproc::handler()(command, directory, std::string());
+        if (!f.error.empty()) { error_ = f.error; return false; }
+        const std::wstring text = decodeProcessOutput(f.output).first;
+        std::size_t at = 0;
+        while (at < text.size()) {
+            std::size_t nl = text.find(L'\n', at);
+            if (nl == std::wstring::npos) nl = text.size();
+            pendingLines_.push_back(text.substr(at, nl - at));
+            at = nl + 1;
+        }
+        status_ = f.status;
+        exited_ = !f.hold;
+        started_ = true;
+        return true;
+    }
     Spawned sp = spawn(nullptr, buildCmdLine(command), directory, extraEnv, false, true);
     if (!sp.error.empty()) { error_ = sp.error; return false; }
     impl_->job = sp.job;
@@ -356,6 +386,11 @@ bool AsyncProcess::running() const {
 }
 
 void AsyncProcess::kill() {
+    if (nem::fakeproc::active() && started_) {
+        std::lock_guard<std::mutex> lk(mu_);
+        if (!exited_) { killed_ = true; exited_ = true; status_ = 1; }
+        return;
+    }
     if (!started_ || !impl_->job) return;
     killed_ = true;
     TerminateJobObject(impl_->job, 1);

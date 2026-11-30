@@ -1,14 +1,18 @@
 // 窓なしの自動の打鍵（確かめ用）: nem-next --drive <台本> <出力>
 // 台本は UTF-8 で 1 行 1 手: "key C-x" / "type 文字列"（1 字ずつ確定文字列）/ "dump" / "sleep ミリ秒"
+// "fake <終了コード> <ok|timeout|hold|fail> <出力の中身>"（\n と \r と \\ は読み替え）: 次に起こすはずの子の出力を 1 件積む。
+//   fake の行がある台本は全部の子が偽になり、本物は 1 つも起きない（nem/FakeProcess.h）。起こしたはずのコマンドは出力の末尾に出る
 // 出力は dump のたびの画面の文字（窓の行・モードライン・ミニバッファ・エコー）。
 #include "Drive.h"
 
 #include <windows.h>
 
 #include <condition_variable>
+#include <deque>
 #include <mutex>
 
 #include "../core/Core.h"
+#include "nem/FakeProcess.h"
 #include "nem/core/FileIO.h"
 
 namespace nem::app {
@@ -70,6 +74,27 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
   if (!bytes) return 1;
   const std::wstring text = utf8ToWide(std::string(bytes->begin(), bytes->end()));
 
+  // 偽の子（台本に fake の行があるときだけ）。中核のスレッドを起こす前に入れる
+  struct Fakes {
+    std::mutex m;
+    std::deque<fakeproc::Run> queue;
+    std::wstring log;
+  } fakes;
+  if (text.rfind(L"fake ", 0) == 0 || text.find(L"\nfake ") != std::wstring::npos) {
+    fakeproc::handler() = [&fakes](const std::wstring& command, const std::wstring& directory, const std::string& input) {
+      std::lock_guard<std::mutex> g(fakes.m);
+      fakes.log += L"##### fake-run command=[" + command + L"] dir=[" + directory + L"] stdin=[" + utf8ToWide(input) + L"]\n";
+      fakeproc::Run r;
+      if (fakes.queue.empty()) {
+        r.error = L"偽の出力が積まれていません";
+        return r;
+      }
+      r = fakes.queue.front();
+      fakes.queue.pop_front();
+      return r;
+    };
+  }
+
   js::SystemClock clock;
   Capture sink;
   core::Core core(sink, host, clock);
@@ -109,6 +134,27 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
       e.frame = current;
       e.key = line.substr(4);
       core.inbox().push(e);
+    } else if (line.rfind(L"fake ", 0) == 0) {
+      fakeproc::Run r;
+      const std::size_t a = line.find(L' ', 5);
+      const std::size_t b = a == std::wstring::npos ? a : line.find(L' ', a + 1);
+      r.status = static_cast<int>(std::wcstol(line.c_str() + 5, nullptr, 10));
+      const std::wstring kind = a == std::wstring::npos ? L"ok" : line.substr(a + 1, b == std::wstring::npos ? b : b - a - 1);
+      r.timedOut = kind == L"timeout";
+      r.hold = kind == L"hold";
+      if (kind == L"fail") r.error = L"CreateProcess: 偽の失敗";
+      std::wstring out;
+      for (std::size_t i = b == std::wstring::npos ? line.size() : b + 1; i < line.size(); ++i) {
+        if (line[i] == L'\\' && i + 1 < line.size() && (line[i + 1] == L'n' || line[i + 1] == L'r' || line[i + 1] == L'e' || line[i + 1] == L'\\')) {
+          const wchar_t c = line[++i];
+          out += c == L'n' ? L'\n' : c == L'r' ? L'\r' : c == L'e' ? L'\x1b' : L'\\';
+        } else {
+          out += line[i];
+        }
+      }
+      r.output = wideToUtf8(out);
+      std::lock_guard<std::mutex> g(fakes.m);
+      fakes.queue.push_back(std::move(r));
     } else if (line.rfind(L"type ", 0) == 0) {
       for (std::size_t i = 5; i < line.size(); ++i) {
         input::TextEvent e;
@@ -150,6 +196,8 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
   core.inbox().push(input::Quit{});
   core.join();
   host.stop();
+  result += fakes.log;
+  fakeproc::handler() = nullptr;
   const std::string u8 = wideToUtf8(result);
   core::writeFileAtomic(core::absolutePath(out, cwd), std::vector<unsigned char>(u8.begin(), u8.end()));
   return 0;

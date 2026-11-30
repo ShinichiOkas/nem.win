@@ -1,0 +1,27 @@
+// 確かめの差し込み口: 子プロセスを起こさずに、compile・grep・shell-command の出力の扱いを確かめる。
+// 使うのは窓なしの自動の打鍵（nem-next --drive）で、台本に fake の行があるときだけ。
+// 入れている間は、ProcessRunner の spawn と端末の ConPTY は CreateProcess の前に誤りを返す（本物は 1 つも起きない）。
+// 中核のスレッドを起こす前に 1 回だけ入れる。
+#pragma once
+#include <functional>
+#include <string>
+
+namespace nem::fakeproc {
+
+struct Run {
+  std::string output;     // 子が出すバイト列（読み方の判定と CR LF の扱いは本物と同じ関数を通す）
+  int status = 0;
+  bool timedOut = false;  // 同期の実行が時間切れになった扱い
+  bool hold = false;      // 非同期の実行が、止める（kill）まで終わらない扱い
+  std::wstring error;     // 空でなければ起こせなかった扱い
+};
+
+using Handler = std::function<Run(const std::wstring& command, const std::wstring& directory, const std::string& stdinUtf8)>;
+
+inline Handler& handler() {
+  static Handler h;
+  return h;
+}
+inline bool active() { return static_cast<bool>(handler()); }
+
+}  // namespace nem::fakeproc

@@ -1,6 +1,8 @@
 // NemCore: ConPTY（CreatePseudoConsole）で子プロセスを起こす（AD-4・terminal.md §2.4・§2.5・§7.6・§12）。
 #include "ConPtyProcess.h"
 
+#include "nem/FakeProcess.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <iterator>
@@ -116,6 +118,10 @@ void ConPtyProcess::setError(const wchar_t* where, DWORD code) {
 }
 
 bool ConPtyProcess::start(const ConPtyOptions& opts, OutputHandler onOutput, ExitHandler onExit) {
+    if (nem::fakeproc::active()) {  // 確かめの偽の実行の間は端末の子も起こさない
+        lastError_ = L"偽の実行の間は子を起こしません";
+        return false;
+    }
     if (running_.load() || reader_.joinable()) {
         lastError_ = L"start: already started";
         return false;

@@ -119,25 +119,30 @@ void registerGrep(Editor& ed, const std::shared_ptr<Shared>& sh) {
     for (const auto& l : output)
       if (re.isString() && compilation::parseLine(l, re.s, directory)) results.push_back(l);
 
-    if (!r.timedOut && (r.status >= 2 || r.status < 0))
+    // 同じ結果を *grep* にも出す（見出しの 2 行目は無く、終わりの行は時刻なし）。失敗でも出してから誤りにする
+    const long long n = static_cast<long long>(results.size());
+    const bool failed = !r.timedOut && (r.status >= 2 || r.status < 0);
+    std::wstring text = L"-*- grep; directory: " + displayPath(directory) + L" -*-\n\n" + command + L"\n";
+    // 道具の出力はそのまま全部（場所の行でない行も。nem.mac と同じ）
+    const std::wstring shownOutput = proc::stripAnsiColors(r.output);
+    text += shownOutput;
+    if (!shownOutput.empty() && shownOutput.back() != L'\n') text += L"\n";
+    text += L"\n";
+    if (r.timedOut) text += L"Grep interrupted (timed out after " + std::to_wstring(timeout) + L" s)\n";
+    else if (n > 0) text += L"Grep finished with " + std::to_wstring(n) + (n == 1 ? L" match found\n" : L" matches found\n");
+    else if (failed) text += L"Grep exited abnormally with code " + std::to_wstring(r.status) + L"\n";
+    else text += L"Grep finished with no matches found\n";
+    Buffer& b = compilation::prepare(*e, *sh, L"*grep*", command, directory, true);
+    compilation::append(*e, b, text);
+    e->displayBuffer(b);
+
+    if (failed)
       throw NemError(L"grep が失敗しました（終了コード " + std::to_wstring(r.status) + L"）: " + r.output.substr(0, 300) +
                      L"。M-x customize-external-tools");
     // cmd は道具が無いと終了コード 1 で終わる。0 件と言わない
     if (!r.timedOut && r.status != 0 && results.empty())
       if (const std::wstring note = missingToolNote(command, directory); !note.empty())
         throw NemError(L"grep が失敗しました: " + note);
-
-    // 同じ結果を *grep* にも出す（見出しの 2 行目は無く、終わりの行は時刻なし）
-    const long long n = static_cast<long long>(results.size());
-    std::wstring text = L"-*- grep; directory: " + displayPath(directory) + L" -*-\n\n" + command + L"\n";
-    for (const auto& l : results) text += l + L"\n";
-    text += L"\n";
-    if (r.timedOut) text += L"Grep interrupted (timed out after " + std::to_wstring(timeout) + L" s)\n";
-    else if (n == 0) text += L"Grep finished with no matches found\n";
-    else text += L"Grep finished with " + std::to_wstring(n) + (n == 1 ? L" match found\n" : L" matches found\n");
-    Buffer& b = compilation::prepare(*e, *sh, L"*grep*", command, directory, true);
-    compilation::append(*e, b, text);
-    e->displayBuffer(b);
 
     if (r.timedOut) e->message(L"Grep timed out（" + std::to_wstring(timeout) + L" 秒で止めました）");
     else e->message(n > 0 ? L"Grep: " + std::to_wstring(n) + L" 件（C-x ` で次へ）" : std::wstring(L"Grep: 見つかりません"));
