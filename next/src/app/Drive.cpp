@@ -194,6 +194,8 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
         }
       }
       if (fakeproc::ptyFeed()) fakeproc::ptyFeed()(wideToUtf8(text));
+    } else if (line.rfind(L"ptyexit ", 0) == 0) {  // 偽の端末の子が終わった扱い "ptyexit <終了コード>"
+      if (fakeproc::ptyExit()) fakeproc::ptyExit()(static_cast<unsigned>(std::wcstoul(line.c_str() + 8, nullptr, 10)));
     } else if (line == L"undoable") {  // いまのバッファに取り消しの記録があるか（中核のスレッドで調べる）
       std::promise<bool> answer;
       core.editor().post([&] { answer.set_value(core.editor().current().text.canUndo()); });
@@ -286,6 +288,7 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
   fakeproc::handler() = nullptr;
   fakeproc::ptyWrite() = nullptr;
   fakeproc::ptyFeed() = nullptr;
+  fakeproc::ptyExit() = nullptr;
   const std::string u8 = wideToUtf8(result);
   core::writeFileAtomic(core::absolutePath(out, cwd), std::vector<unsigned char>(u8.begin(), u8.end()));
   return 0;

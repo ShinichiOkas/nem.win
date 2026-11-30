@@ -84,7 +84,7 @@ void Editor::installExecuteHooks() {
   };
   commands_.hooks.afterBody = [e](const std::wstring&) {
     if (Buffer* b = e->buffer(BufferId{e->impl_->bufferBeforeBody}))
-      if (b->text.version() != e->impl_->versionBeforeBody) b->markActive = false;
+      if (!b->cells && b->text.version() != e->impl_->versionBeforeBody) b->markActive = false;  // 端末の写しは書き換えに数えない
   };
   commands_.hooks.afterSuccess = [e](const std::wstring& name) {
     for (const wchar_t* edit : {L"self-insert-command", L"newline", L"delete-char", L"delete-backward-char", L"yank", L"insert",

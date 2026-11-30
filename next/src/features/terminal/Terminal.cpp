@@ -40,8 +40,13 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
 
   // 描く直前: 窓の大きさに端末を合わせ（§10）、char モードなら画面の頭を窓の頭に固定する（§4.2）
   void prepare(Editor& ed, Window& w) override {
+    // 選んでいる窓を優先し、なければ窓の並びで最初の窓に合わせる（いまのフレームに無ければ他のフレームの最初の 1 つ。
+    // どの窓にも合わせると、大きさの違う 2 つの窓の間で子の大きさが描くたびに入れ替わる）
     Window* primary = ed.windowShowing(b_.id);
-    if (!exited_ && (!primary || primary->id == w.id)) {
+    if (!primary) {
+      if (const auto ws = windows(); !ws.empty()) primary = ws.front();
+    }
+    if (!exited_ && primary && primary->id == w.id) {
       const int cols = std::max(10, w.rect.cols - 1);
       const int rows = std::max(2, w.bodyRows());
       if (cols != session_->cols() || rows != session_->rows()) {
@@ -49,6 +54,8 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
         session_->pump();
       }
     }
+    // ホイールで画面の頭まで戻ったら、また出力を追う
+    if (scrolled_ && w.id == scrolledWindow_ && w.top >= static_cast<LineNo>(histCount_)) scrolled_ = false;
     if (charMode() && !scrolled_) pin(w);
   }
 
@@ -106,8 +113,16 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
 
   // マウス（§8.3・§8.4）。真なら中核の既定の処理をしない。
   bool mouse(Editor& ed, Window& w, const input::MouseEvent& e) override {
-    if (!charMode() || e.lineIndex == -2) return false;
     using K = input::MouseEvent::Kind;
+    if (selecting_ && e.kind != K::Wheel) {  // char モードで引き始めた選択の続き（copy モードに入った後も、離すまで伸ばす）
+      if (e.kind == K::Drag && w.id == selectingWindow_) {
+        if (e.lineIndex >= 0) b_.setPoint(positionAt(w, e));
+        return true;
+      }
+      selecting_ = false;
+      if (e.kind == K::Up) return true;
+    }
+    if (!charMode() || e.lineIndex == -2) return false;
     TermMouseEvent m;
     m.button = e.button == 1 ? 2 : (e.button == 2 ? 1 : 0);  // 中核: 0 左・1 右・2 中 → 端末: 0 左・1 中・2 右
     m.shift = e.modifiers.find(L"S-") != std::wstring::npos;
@@ -120,39 +135,54 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
       m.type = e.wheelDelta > 0 ? TermMouseEvent::WheelUp : TermMouseEvent::WheelDown;
       if (session_->sendMouse(m)) return true;
       if (session_->snapshot().altScreen) {
-        for (int i = 0; i < 3; ++i) send(ed, L"terminal-send-key", Value::obj({{L"key", Value::string(e.wheelDelta > 0 ? L"<up>" : L"<down>")}}));
+        const wchar_t* arrow = e.wheelDelta > 0 ? L"<up>" : L"<down>";
+        for (int i = 0; i < 3; ++i) {
+          // 選んでいない窓の上で回しても、矢印はその端末へ（選んでいるバッファのコマンドにしない）
+          if (ed.selectedWindow().id == w.id) send(ed, L"terminal-send-key", Value::obj({{L"key", Value::string(arrow)}}));
+          else session_->sendKey(arrow);
+        }
         return true;
       }
-      scrolled_ = true;  // 本画面は窓をスクロールして履歴を読む。次の打鍵で画面の頭へ戻る
+      scrolled_ = true;  // 本画面は窓をスクロールして履歴を読む。画面の頭まで戻るか次の打鍵でまた追う
+      scrolledWindow_ = w.id;
       return false;
     }
-    const Pos ls = b_.text.lineStart(line);
-    const Pos pos = std::min<Pos>(ls + e.grapheme, b_.text.lineEnd(line));
     if (e.kind == K::Down || e.kind == K::DoubleClick) {
       ed.selectWindow(w.id);
       m.type = TermMouseEvent::Press;
       mouseSent_ = session_->sendMouse(m);
-      pressPos_ = pos;
+      sentButton_ = m.button;
+      pressArmed_ = !mouseSent_ && e.button == 0;  // ドラッグで選ぶのは左ボタンだけ
+      pressPos_ = positionAt(w, e);
       return true;
     }
     if (e.kind == K::Drag) {
       if (mouseSent_) {
         m.type = TermMouseEvent::Drag;
+        m.button = sentButton_;  // 押したボタンで送る
         session_->sendMouse(m);
         return true;
       }
-      if (pos != pressPos_) {
+      const Pos pos = positionAt(w, e);
+      if (pressArmed_ && pos != pressPos_) {
         session_->setInputMode(TerminalSession::InputMode::Copy);
         b_.setMark(pressPos_);
         b_.setPoint(pos);
         b_.markActive = true;
+        selecting_ = true;
+        selectingWindow_ = w.id;
+        pressArmed_ = false;
       }
       return true;
     }
-    if (e.kind == K::Up && mouseSent_) {
-      m.type = TermMouseEvent::Release;
-      session_->sendMouse(m);
-      mouseSent_ = false;
+    if (e.kind == K::Up) {
+      if (mouseSent_) {
+        m.type = TermMouseEvent::Release;
+        m.button = sentButton_;
+        session_->sendMouse(m);
+        mouseSent_ = false;
+      }
+      pressArmed_ = false;
     }
     return true;
   }
@@ -175,7 +205,10 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
     cb.onScreen = [self](const std::vector<TerminalLine>& news, const TerminalScreenSnapshot& s) { self->applyScreen(news, s); };
     cb.onTitle = [self](const std::wstring& t) { self->title_ = t; };
     cb.onWorkingDirectory = [self](const std::string& uri) {
-      if (auto d = terminalDirectoryFromUri(uri)) self->b_.directory = *d;
+      if (auto d = terminalDirectoryFromUri(uri)) {
+        self->dir_ = *d;
+        self->b_.directory = *d;
+      }
     };
     cb.onExit = [self](uint32_t code) { self->applyExit(code); };
     // 読み取りスレッドから呼ばれる。中核のスレッドへ回し、8ms まとめて写す（Term* は渡さずバッファの id で引き直す）
@@ -201,6 +234,11 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
       for (auto& w : f->windows)
         if (w->buffer == b_.id) r.push_back(w.get());
     return r;
+  }
+
+  Pos positionAt(const Window& w, const input::MouseEvent& e) const {
+    const LineNo line = std::min<LineNo>(w.top + std::max(0, e.lineIndex), b_.text.lineCount() - 1);
+    return std::min<Pos>(b_.text.lineStart(line) + e.grapheme, b_.text.lineEnd(line));
   }
 
   Pos cursorPos() const {
@@ -248,14 +286,18 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
 
   // §4: 履歴の行＋画面の行を差し替える
   void applyScreen(const std::vector<TerminalLine>& news, const TerminalScreenSnapshot& snap) {
+    if (exited_) return;  // 終了の行を書き足した後は写さない（§2.7）
     const bool copy = session_->inputMode() == TerminalSession::InputMode::Copy;
+    // ポイント・マーク・窓の頭を行と桁で覚えて戻すのは、copy モードと、char モードで領域が有効な間（§4.2）。
+    // ホイールで履歴を読んでいる間も同じにする（古い行が捨てられても同じ所を見せる）
+    const bool keep = copy || b_.markActive || scrolled_;
     const auto ws = windows();
     LineCol savedPoint = capture(b_.point());
     std::optional<LineCol> savedMark;
     const bool markWasActive = b_.markActive;
     std::vector<LineCol> winPoints;
     std::vector<LineNo> winTops;
-    if (copy) {
+    if (keep) {
       if (auto m = b_.mark()) savedMark = capture(*m);
       for (Window* w : ws) {
         winPoints.push_back(capture(ed_.windowPoint(*w)));
@@ -328,7 +370,7 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
     cursorVisible_ = snap.cursorVisible;
     b_.setModified(false);
 
-    if (copy) {
+    if (keep) {
       b_.setPoint(placeAt(savedPoint, removed));
       if (savedMark) {
         b_.setMark(placeAt(*savedMark, removed));
@@ -338,21 +380,25 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
         ed_.setWindowPoint(*ws[i], placeAt(winPoints[i], removed));
         ws[i]->top = std::max<LineNo>(0, winTops[i] - removed);
       }
-    } else if (!scrolled_) {
-      placeCursor();
     }
+    if (!copy && !scrolled_) placeCursor();  // char モードはポイントを端末のカーソルに置く
+    // シェルが知らせたディレクトリ（OSC 7）は、出力を受けるたびに違っていれば入れ直す（§2.6）
+    if (!dir_.empty() && b_.directory != dir_) b_.directory = dir_;
     ed_.rehighlight(b_.id);
     ed_.dirty = true;
   }
 
   // §2.7
   void applyExit(uint32_t code) {
+    const bool wasChar = session_->inputMode() == TerminalSession::InputMode::Char;
     exited_ = true;
+    selecting_ = false;
     b_.appendOutput(terminalExitText(code));
     b_.setModified(false);
     session_->setInputMode(TerminalSession::InputMode::Copy);
-    // 終わりの行が見える所へ（画面の空行の後ろに足すので、そのままでは窓の外になる）
-    for (Window* w : windows()) {
+    // char モードで見ていたら、終わりの行が見える所へ（画面の空行の後ろに足すので、そのままでは窓の外になる）。
+    // copy モードで読んでいる・選んでいる間は、ポイントと領域を動かさない
+    for (Window* w : wasChar ? windows() : std::vector<Window*>()) {
       ed_.setWindowPoint(*w, b_.size());
       w->top = std::max<LineNo>(0, b_.text.lineCount() - w->bodyRows());
     }
@@ -427,8 +473,14 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
   std::unique_ptr<TerminalSession> session_;
   bool exited_ = false;
   bool scrolled_ = false;
+  WindowId scrolledWindow_{};
   bool mouseSent_ = false;
+  int sentButton_ = 0;
+  bool pressArmed_ = false;   // 左を押した（引けば選び始める）
+  bool selecting_ = false;    // char モードで引いて選んでいる（離すまで）
+  WindowId selectingWindow_{};
   Pos pressPos_ = 0;
+  std::wstring dir_;          // OSC 7 で知らせられたディレクトリ
   std::wstring title_;
   uint64_t histStart_ = 0;
   std::size_t histCount_ = 0;
@@ -504,6 +556,9 @@ std::wstring openTerminal(Editor& ed, const std::wstring& baseName, const std::w
     term->session().startDetached(term->callbacks(), [](std::string_view bytes) { nem::fakeproc::ptyWrite()(std::string(bytes)); });
     nem::fakeproc::ptyFeed() = [weak = std::weak_ptr<Term>(term)](const std::string& bytes) {
       if (auto t = weak.lock()) t->session().injectOutput(bytes);
+    };
+    nem::fakeproc::ptyExit() = [weak = std::weak_ptr<Term>(term)](unsigned code) {
+      if (auto t = weak.lock()) t->session().injectExit(code);
     };
   } else if (!term->session().start(opts, term->callbacks(), &error)) {
     const BufferId id = b.id;

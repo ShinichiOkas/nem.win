@@ -31,6 +31,12 @@ inline std::function<void(const std::string&)>& ptyFeed() {
   return h;
 }
 
+// 偽の端末の子を終わらせる口（最後に開いた偽の端末へ。--drive の ptyexit の行）
+inline std::function<void(unsigned)>& ptyExit() {
+  static std::function<void(unsigned)> h;
+  return h;
+}
+
 inline std::function<void(const std::string&)>& ptyWrite() {
   static std::function<void(const std::string&)> h;
   return h;

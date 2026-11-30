@@ -36,7 +36,7 @@ struct MouseEvent {               // 位置は x でなく「窓・見える行�
   std::wstring modifiers;         // "C-"・"M-"・"S-" をつないだ物（keys §1.2 の順）
   int lineIndex = 0;              // その写しの WindowView::lines の添字（行の外は -1・モードラインは -2・
                                   // 出しているミニバッファは -3 で window は 0、grapheme は入力の中の書記素の位置〈役 K が追加・W-30〉）
-  Pos grapheme = 0;               // 行の中の書記素の位置（行末より右は行末）
+  Pos grapheme = 0;               // 行の中の書記素の位置（行末より右は行末。端末の格子だけは行末の後ろを桁の分だけ足す）
   int wheelDelta = 0;
   Version snapshotVersion = 0;    // どの写しを見て直したか（中核は版が古ければ行の番号で引き直す）
 };

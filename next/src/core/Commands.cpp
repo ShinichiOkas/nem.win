@@ -366,6 +366,10 @@ void registerBasicCommands(Editor& ed) {
   auto yanked = std::make_shared<std::pair<Pos, Pos>>(0, 0);
   ed.implement(L"yank", v([e, yanked](const CallContext&) {
                  Buffer& b = e->working();
+                 if (b.cells && b.cells->charMode()) {  // JS・MCP から呼んでも端末へ貼る（キーとメニューは runCommand が替える）
+                   e->call(L"terminal-paste", Value::obj());
+                   return;
+                 }
                  if (b.readOnly()) throw NemError(L"Buffer is read-only: " + b.name);
                  auto s = e->latestKill();  // 貼るのはいつも最新（concepts §5.2）
                  if (!s) throw NemError(L"Kill ring is empty");

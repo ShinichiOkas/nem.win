@@ -130,7 +130,8 @@ Value CommandRegistry::execute(const Command& c, Value checkedArgs, bool interac
     // 自分を呼ぶ JS のコマンドなどがスタックを使い切ると、nem ごと落ちて未保存を失う
     if (depth_ >= 60) throw NemError(L"コマンドの入れ子が深すぎます: " + c.name);
     // 2. 読み取り専用（書き換えるコマンドだけ）
-    if (c.modifying && hooks.readOnlyBufferName) {
+    // yank は本体で調べる（端末の char モードでは読み取り専用でも端末へ貼る。terminal.md §6.2）
+    if (c.modifying && c.name != L"yank" && hooks.readOnlyBufferName) {
         if (auto ro = hooks.readOnlyBufferName()) throw NemError(L"Buffer is read-only: " + *ro);
     }
     // 外（MCP・JS・ツール）から読むだけのコマンドを呼んでも、利用者の操作のつながり

@@ -85,6 +85,13 @@ std::wstring defaultShellPath() {
     return L"cmd.exe";
 }
 
+std::wstring loginShellCommandLine(const std::wstring& shellPath) {
+    std::wstring name = shellPath.substr(shellPath.find_last_of(L"\\/") + 1);
+    for (wchar_t& c : name) if (c >= L'A' && c <= L'Z') c = static_cast<wchar_t>(c - L'A' + L'a');
+    const bool powershell = name == L"pwsh.exe" || name == L"powershell.exe";
+    return quoteIfNeeded(shellPath) + (powershell ? L" -NoLogo" : L"");
+}
+
 std::wstring shellCommandLine(const std::wstring& shellPath, const std::wstring& command) {
     std::wstring name = shellPath.substr(shellPath.find_last_of(L"\\/") + 1);
     for (wchar_t& c : name) if (c >= L'A' && c <= L'Z') c = static_cast<wchar_t>(c - L'A' + L'a');
@@ -189,7 +196,7 @@ bool ConPtyProcess::start(const ConPtyOptions& opts, OutputHandler onOutput, Exi
         return false;
     }
 
-    std::wstring cmdline = opts.command.empty() ? quoteIfNeeded(defaultShellPath()) : opts.command;
+    std::wstring cmdline = opts.command.empty() ? loginShellCommandLine(defaultShellPath()) : opts.command;
     std::wstring env = buildEnvironment(opts.env);
     std::vector<wchar_t> cmdBuf(cmdline.begin(), cmdline.end());
     cmdBuf.push_back(L'\0');
