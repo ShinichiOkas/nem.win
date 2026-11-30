@@ -283,11 +283,27 @@ void registerMacroCommands(Editor& ed) {
                }));
   ed.implement(L"list-kbd-macros", [e, s](const CallContext&) {
     Value r = Value::obj();
-    std::wstring t = L"名前を付けたキーボードマクロ（" + std::to_wstring(s->named.size()) + L" 件）\n";
+    // *Help* の形は nem.mac と同じ（Persist.swift list-kbd-macros）: 保存先・名前（キー）・字下げした呼び出し
+    std::wstring where = L"保存しない";
+    try {
+      where = displayPath(stateFilePath(StateFile::MacrosJson));
+    } catch (const NemError&) {
+    }
+    std::wstring t = L"名前を付けたキーボードマクロ（" + where + L"）\n\n";
     for (const auto& [name, calls] : s->named) {
       r.set(name, toArray(calls));
-      t += L"\n" + name + L"\n" + lines(calls);
+      KeymapStack stack = e->modes().keymapStack(e->working().id, false);
+      stack.global = &e->keymaps().global;
+      const auto key = whereIs(stack, name);
+      t += name + (key ? L"  (" + *key + L")" : std::wstring()) + L"\n";
+      for (const Invocation& c : calls) {
+        t += L"    " + c.name;
+        if (c.args.isObject() && !c.args.object.empty()) t += L" " + c.args.jsonString();
+        t += L"\n";
+      }
+      t += L"\n";
     }
+    if (s->named.empty()) t += L"（まだありません。C-x ( … C-x ) の後に M-x name-last-kbd-macro）\n";
     e->showText(L"*Help*", t);
     return r;
   });

@@ -86,6 +86,7 @@ keys RET
 text "NNNNNN"
 js nem.call('describe-command',{name:'my-n'}).split('\n\n')[1] => キーボードマクロ（1 個のコマンド）: self-insert-command
 call list-kbd-macros => {"my-n":[{"name":"self-insert-command","args":{"text":"N"}}],"transpose-chars":[{"name":"self-insert-command","args":{"text":"N"}}]}
+js (function(){var cur=nem.call("buffer-name");nem.call("switch-to-buffer",{name:"*Help*"});var t=nem.call("buffer-string");nem.call("switch-to-buffer",{name:cur});return String(t.includes("my-n\n    self-insert-command {\"text\":\"N\"}\n"))})() => true
 fail delete-kbd-macro {"name":"nope"} => そのマクロはありません: nope
 call delete-kbd-macro {"name":"my-n"}
 fail my-n => my-n は定義されていません
