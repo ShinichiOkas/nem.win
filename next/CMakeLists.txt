@@ -139,6 +139,11 @@ endif()
 add_executable(nem-term-test EXCLUDE_FROM_ALL tests/term-width/main.cpp src/features/terminal/TerminalEmulator.cpp)
 target_link_libraries(nem-term-test PRIVATE NemBoundary icu)
 
+# 端末の仕様（terminal.md）の必須の単体の確かめ（解析器・キー・セッション。子は起こさない）。build.ps1 -Target nem-term-spec の時だけ作る
+add_executable(nem-term-spec EXCLUDE_FROM_ALL tests/term-spec/main.cpp src/features/terminal/TerminalEmulator.cpp
+  src/features/terminal/TerminalKeys.cpp src/features/terminal/TerminalSession.cpp src/features/terminal/ConPtyProcess.cpp)
+target_link_libraries(nem-term-spec PRIVATE NemBoundary icu)
+
 # ヘッダーの依存が取れない状態（configure と build でコンソールのコードページが違う）でコンパイルしない。cmake/check-deps-prefix.cmake
 if(CMAKE_GENERATOR MATCHES "Ninja")
   add_custom_target(nem-deps-check

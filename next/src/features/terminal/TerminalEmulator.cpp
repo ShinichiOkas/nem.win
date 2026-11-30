@@ -127,22 +127,9 @@ TermCell TerminalEmulator::blankCell(uint32_t style) const {
     return c;
 }
 
-TermRow TerminalEmulator::blankRow() const {
-    TermRow r;
-    fillRow(r);
-    return r;
-}
-
-void TerminalEmulator::fillRow(TermRow& r) const {
-    // const メソッドから eraseStyle（表への登録がある）を呼べないので、背景だけ直接引く。
-    uint32_t st = 0;
-    if (cur_.bg.kind != TermColor::Default) {
-        TermStyle s;
-        s.bg = cur_.bg;
-        auto it = styleIndex_.find(packStyle(s));
-        st = (it != styleIndex_.end()) ? it->second : 0;
-    }
-    r.assign(static_cast<size_t>(cols_), blankCell(st));
+// 空けた行: いまの背景色だけを持つ（IL・DL。太字や前景色と一緒に指定した背景色も）
+TermRow TerminalEmulator::blankRow() {
+    return TermRow(static_cast<size_t>(cols_), blankCell(eraseStyle()));
 }
 
 bool TerminalEmulator::rowUsed(const TermRow& r) const {
@@ -406,7 +393,7 @@ void TerminalEmulator::csiDispatch(uint8_t f) {
         }
         break;
     case 'P': deleteChars(p(0)); break;
-    case 'S': scrollUp(std::min(p(0), regionHeight)); break;
+    case 'S': scrollUp(std::min(p(0), kMaxScrollback + rows_)); break;  // 高さより多くても n 行を押し出す（nem.mac と同じ）
     case 'T': scrollDown(std::min(p(0), regionHeight)); break;
     case 'X': eraseRange(row_, col_, col_ + p(0)); break;
     case 'd': moveTo(p(0) - 1, col_); break;
@@ -430,7 +417,7 @@ void TerminalEmulator::csiDispatch(uint8_t f) {
         break;
     case 'r': {
         int t = p(0, 1);
-        int bt = p(1, rows_);
+        int bt = (params_.size() > 1 && params_[1] > 0) ? params_[1] : rows_;  // 省略も 0 も画面の下端
         if (t >= 1 && bt <= rows_ && t < bt) {
             top_ = t - 1;
             bottom_ = bt - 1;
@@ -535,8 +522,9 @@ void TerminalEmulator::oscByte(uint8_t b) {
 
 void TerminalEmulator::oscDispatch(bool bel) {
     size_t semi = oscBuf_.find(';');
+    if (semi == std::string::npos) return;  // 本文の無い OSC は捨てる（題名を消さない。nem.mac と同じ）
     std::string num = oscBuf_.substr(0, semi);
-    std::string arg = (semi == std::string::npos) ? std::string() : oscBuf_.substr(semi + 1);
+    std::string arg = oscBuf_.substr(semi + 1);
     if (num.empty() || num.size() > 4) return;
     for (char c : num) {
         if (c < '0' || c > '9') return;
@@ -628,7 +616,7 @@ void TerminalEmulator::putChar(char32_t cp) {
         if (!modes_.autoWrap) return;
         TermRow& last = grid_[static_cast<size_t>(row_)];
         breakWide(last, cols_ - 1);
-        last[static_cast<size_t>(cols_ - 1)] = blankCell(0);
+        last[static_cast<size_t>(cols_ - 1)] = blankCell(style_);
         col_ = 0;
         linefeed();
     }
@@ -742,6 +730,7 @@ void TerminalEmulator::eraseRange(int row, int from, int to) {
 }
 
 void TerminalEmulator::eraseDisplay(int mode) {
+    if (mode == 0 || mode == 1) pendingWrap_ = false;  // 行末の折り返し待ちを解く（nem.mac の eraseLine）
     uint32_t st = eraseStyle();
     auto blankAll = [&](int from, int to) { // [from, to) の行を全部
         for (int r = from; r < to; ++r) grid_[static_cast<size_t>(r)].assign(static_cast<size_t>(cols_), blankCell(st));
@@ -769,6 +758,7 @@ void TerminalEmulator::eraseDisplay(int mode) {
 }
 
 void TerminalEmulator::eraseLine(int mode) {
+    pendingWrap_ = false;  // 消した後の次の字は、折り返さず最後の桁に書く
     switch (mode) {
     case 0: eraseRange(row_, col_, cols_); break;
     case 1: eraseRange(row_, 0, col_ + 1); break;
@@ -827,9 +817,20 @@ void TerminalEmulator::resize(int cols, int rows) {
         }
     }
     while (static_cast<int>(grid_.size()) < rows) grid_.push_back(TermRow(static_cast<size_t>(cols_)));
-    // 預かっている本画面は単純に切る・足す
+    // 預かっている本画面: 保存したカーソルより下の空行を下から削り、足りなければ上の行を履歴へ送る。
+    // 下の行（直前の出力と入力の行）を残す（nem.mac は下を残して上を捨てる。ここは捨てずに履歴に残す）
     if (!savedMain_.empty()) {
-        while (static_cast<int>(savedMain_.size()) > rows) savedMain_.pop_back();
+        while (static_cast<int>(savedMain_.size()) > rows) {
+            const int lastIndex = static_cast<int>(savedMain_.size()) - 1;
+            const bool belowCursor = !saved_.valid || saved_.row < lastIndex;
+            if (belowCursor && !rowUsed(savedMain_.back())) {
+                savedMain_.pop_back();
+            } else {
+                pushHistory(std::move(savedMain_.front()));
+                savedMain_.erase(savedMain_.begin());
+                if (saved_.row > 0) --saved_.row;
+            }
+        }
         while (static_cast<int>(savedMain_.size()) < rows) savedMain_.push_back(TermRow(static_cast<size_t>(cols_)));
     }
 
@@ -850,12 +851,13 @@ std::optional<std::string> TerminalEmulator::mouseBytes(const TermMouseEvent& ev
     if (tracking == 0) return std::nullopt;
     int b = 0;
     bool release = false;
+    const int button = std::max(0, std::min(2, ev.button));
     switch (ev.type) {
-    case TermMouseEvent::Press: b = ev.button; break;
-    case TermMouseEvent::Release: b = modes_.mouseSgr ? ev.button : 3; release = true; break;
+    case TermMouseEvent::Press: b = button; break;
+    case TermMouseEvent::Release: b = modes_.mouseSgr ? button : 3; release = true; break;
     case TermMouseEvent::Drag:
         if (tracking < 1002) return std::nullopt;
-        b = ev.button + 32;
+        b = button + 32;
         break;
     case TermMouseEvent::Move:
         if (tracking != 1003) return std::nullopt;

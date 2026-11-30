@@ -48,6 +48,7 @@ TerminalLine makeLine(const TerminalEmulator& emu, const TermRow& row, int keepT
 // 桁（セル）col の手前までの UTF-16 の単位数。
 int textOffsetOfCell(const TerminalEmulator& emu, const TermRow& row, int col) {
     size_t n = 0;
+    if (col > 0 && col < static_cast<int>(row.size()) && row[static_cast<size_t>(col)].width == 0) --col;  // 全角の途中はその字（§4.2）
     int limit = std::min(col, static_cast<int>(row.size()));
     for (int i = 0; i < limit; ++i) {
         const TermCell& c = row[static_cast<size_t>(i)];

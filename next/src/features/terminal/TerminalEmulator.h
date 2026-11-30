@@ -175,8 +175,7 @@ private:
     uint32_t internStyle(const TermStyle& s);
     uint32_t eraseStyle();               // 現在の背景色だけを持つスタイル（BCE）
     TermCell blankCell(uint32_t style) const;
-    TermRow blankRow() const;
-    void fillRow(TermRow& r) const;
+    TermRow blankRow();
     bool rowUsed(const TermRow& r) const;
     void applyStyle() { style_ = internStyle(cur_); }
 
