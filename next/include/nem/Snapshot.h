@@ -10,6 +10,7 @@
 #pragma once
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "nem/Base.h"
 
@@ -46,12 +47,28 @@ struct Overlay {
   Kind kind = Kind::Region;
   Pos start = 0, end = 0;  // 行の中の書記素の位置。行末を越える領域は end = 書記素の数 + 1（改行の分を塗る）
 };
+// ---- Markdown の表をそろえて描く（decisions.md W-31。表示だけで本文は変えない。役 J が追加）
+// 中核は表の中身と升の位置を渡し、列の幅は Shell が字幅を測って決める。ポイントのある行と重ね（領域・isearch）のある行には付けない。
+enum class CellAlign : std::uint8_t { None, Left, Center, Right };
+struct TableBlock {  // 表 1 つ分（本文の版が同じ間は同じものを指す）
+  std::vector<std::vector<std::wstring>> rows;  // 行ごとの升の字（前後の空白を除く）。添字 0 は見出し・1 は区切りの行（空）
+  std::vector<CellAlign> aligns;                // 区切りの行の寄せ
+};
+struct TableCellSpan {
+  Pos start = 0, end = 0;  // 行の中の書記素の位置（升の中身）
+};
+struct TableRow {
+  std::shared_ptr<const TableBlock> block;
+  int row = 0;  // block->rows の添字
+  std::vector<TableCellSpan> cells;
+};
 struct Line {
   LineNo number = 0;                 // バッファの行の番号（0 始まり）
   std::wstring text;                 // 改行を含まない
   std::vector<std::uint32_t> graphemeU16;  // 書記素 i の頭の UTF-16 の位置。大きさは書記素の数 + 1（最後は text.size()）
   std::vector<FaceSpan> faces;       // 書記素の位置で。重ならない・昇順
   std::vector<Overlay> overlays;
+  std::shared_ptr<const TableRow> table;  // あれば表の行としてそろえて描く
 };
 // 行は版をまたいで共有する（変わらない行は同じ shared_ptr）。Shell はポインタを鍵にグリフの並びをキャッシュし、変わった行だけ整形する。
 using LinePtr = std::shared_ptr<const Line>;

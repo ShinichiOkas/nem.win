@@ -69,6 +69,14 @@ void follow(Editor& ed, const std::shared_ptr<PreviewState>& st) {
 }  // namespace
 
 void registerPreview(Editor& ed) {
+  // 編集画面の表（W-31。nem.mac には無い Windows 版の設定項目）
+  OptionDecl table;
+  table.name = L"markdown-table-display";
+  table.type = L"boolean";
+  table.def = Value::boolean(true);
+  table.scope = OptionScope::Buffer;
+  table.doc = L"markdown-mode の編集画面で表の列をそろえて罫線を引いて描く（表示だけで本文は変えない。ポイントのある行は元の文字のまま）";
+  ed.options().define(std::move(table));
   auto st = std::make_shared<PreviewState>();
   ed.implement(L"preview-buffer", [&ed, st](const CallContext&) -> Value {
     Buffer& b = ed.working();

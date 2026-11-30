@@ -176,6 +176,7 @@ bool Renderer::setStyle(const std::wstring& family, int sizePt, const std::vecto
   dark_ = dark;
   if (fontChanged) createFormats();
   if (fontChanged || facesChanged) lines_.clear();
+  if (fontChanged) forgetTables();
   return fontChanged;
 }
 
@@ -394,6 +395,10 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
       if (!w.lines[i]) continue;
       const view::Line& line = *w.lines[i];
       const bool hasCursor = static_cast<int>(i) == w.cursor.lineIndex;
+      if (line.table && !hasCursor) {
+        drawTableLine(line, x, y, r.right - (sideBorder ? 1 : 0));
+        continue;
+      }
       const size_t cursorU16 = hasCursor ? graphemeStart(line, w.cursor.grapheme) : 0;
       ComPtr<IDWriteTextLayout> layout;
       std::wstring text = line.text;
@@ -927,6 +932,10 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
       Pos g = 0;
       while (g < graphemeCount(line) && cols[static_cast<size_t>(g) + 1] <= col) ++g;
       hit.grapheme = g;
+      return hit;
+    }
+    if (line.table && index != w.cursor.lineIndex) {
+      hit.grapheme = tableHit(line, lx, r.right - (r.right < width - 1 ? 1 : 0) - r.left - kLeftMargin);
       return hit;
     }
     auto layout = makeLayout(line.text, false);

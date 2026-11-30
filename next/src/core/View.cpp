@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "EditorImpl.h"
+#include "../features/preview/MarkdownTable.h"
 
 namespace nem::core {
 
@@ -43,6 +44,7 @@ std::vector<std::uint32_t> graphemeOffsets(const Buffer& b, LineNo line) {
 
 bool sameLine(const view::Line& a, const view::Line& b) {
   if (a.number != b.number || a.text != b.text || a.faces.size() != b.faces.size() || a.overlays.size() != b.overlays.size()) return false;
+  if (!a.table != !b.table || (a.table && (a.table->block != b.table->block || a.table->row != b.table->row))) return false;
   for (std::size_t i = 0; i < a.faces.size(); ++i)
     if (a.faces[i].start != b.faces[i].start || a.faces[i].end != b.faces[i].end || a.faces[i].face != b.faces[i].face) return false;
   for (std::size_t i = 0; i < a.overlays.size(); ++i)
@@ -169,6 +171,8 @@ view::SnapshotPtr Editor::buildSnapshot() {
           if (auto r = b->region()) addOverlay(*line, view::Overlay::Kind::Region, r->first, r->second, ls, le);
         }
         if (selected && b->isearchMatch) addOverlay(*line, view::Overlay::Kind::IsearchMatch, b->isearchMatch->first, b->isearchMatch->second, ls, le);
+        // Markdown の表はそろえて描く。ポイントのある行と重ねのある行は元の文字のまま（W-31）
+        if (!cells && n != pline && line->overlays.empty()) line->table = markdownTableRow(*this, *b, n);
         view::LinePtr result;
         auto old = cache.find(n);
         if (old != cache.end() && sameLine(*old->second, *line)) {

@@ -148,6 +148,8 @@ struct Shell::Impl {
     D2D1_RECT_F caret{4, 4, 6, 20};
     int rows = 0, cols = 0;
     int buttonDown = -1;
+    POINT pressPoint{};   // 押した所（これより動くまでドラッグにしない）
+    bool dragging = false;
     WindowId pressWindow{};  // 押した窓（ドラッグはこの中に寄せる）
     int wheelRemainder = 0;  // 1 刻みに満たないホイールの残り（タッチパッド）
     bool primary = false;    // 最初の窓（位置と大きさを覚える）
@@ -736,12 +738,16 @@ struct Shell::Impl {
         const int button = msg == WM_LBUTTONDOWN ? 0 : (msg == WM_RBUTTONDOWN ? 1 : 2);
         ime.commitComposition();
         f.buttonDown = button;
+        f.pressPoint = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+        f.dragging = false;
         if (!offscreen) SetCapture(hwnd);
         sendMouse(f, input::MouseEvent::Kind::Down, button, lp, wp, 0);
         return 0;
       }
       case WM_LBUTTONDBLCLK:
         f.buttonDown = 0;
+        f.pressPoint = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+        f.dragging = false;
         if (!offscreen) SetCapture(hwnd);
         sendMouse(f, input::MouseEvent::Kind::DoubleClick, 0, lp, wp, 0);
         return 0;
@@ -755,7 +761,13 @@ struct Shell::Impl {
         return 0;
       }
       case WM_MOUSEMOVE:
-        if (f.buttonDown == 0 && (wp & MK_LBUTTON)) sendMouse(f, input::MouseEvent::Kind::Drag, 0, lp, wp, 0);
+        // 押した所から少し動くまではドラッグにしない（押すと表の行は元の文字の表示に替わるので、同じ画素が別の字の位置になる）
+        if (f.buttonDown == 0 && (wp & MK_LBUTTON)) {
+          if (!f.dragging && (std::abs(GET_X_LPARAM(lp) - f.pressPoint.x) >= GetSystemMetrics(SM_CXDRAG) ||
+                              std::abs(GET_Y_LPARAM(lp) - f.pressPoint.y) >= GetSystemMetrics(SM_CYDRAG)))
+            f.dragging = true;
+          if (f.dragging) sendMouse(f, input::MouseEvent::Kind::Drag, 0, lp, wp, 0);
+        }
         return 0;
       case WM_MOUSEWHEEL: {
         // 中核はひと送り 3 行。細かい刻み（タッチパッド）は貯めて 1 刻み（120）ごとに送る
