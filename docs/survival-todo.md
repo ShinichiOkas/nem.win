@@ -163,7 +163,7 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T067 | C-x RET f（文字コード。UTF-8・CP932） | 済 | 窓で確認（撮影とディスクのバイト列）: C-x RET f の問いが出て、cp932-dos → C-x C-s で 93 fa 96 7b 0d 0a（CP932・CR LF）。utf-8-with-signature の BOM は中核の検査で確認。尋ねずに何もしなかった不具合を直した（3f24dfd）。残り: モードラインは固定の -UUU:----F1 で、文字コード・改行の印（S\ など）や変更の印が出ない（src/NemWin/Renderer.cpp。窓側） |
+| T067 | C-x RET f（文字コード。UTF-8・CP932） | 済 | 窓で確認（撮影とディスクのバイト列）: C-x RET f の問いが出て、cp932-dos → C-x C-s で 93 fa 96 7b 0d 0a（CP932・CR LF）。utf-8-with-signature の BOM は中核の検査で確認。尋ねずに何もしなかった不具合を直した（3f24dfd）。役A: モードラインを nem.mac の形にした（5fbca3c。文字コード・改行の印 S\ など・変更の ** ・位置・L/C・モード名）。CP932・CR LF のファイルで S\** を撮影で確認 |
 | T068 | C-x RET r（改行。LF・CRLF） | 済 | 窓で確認（撮影とディスクのバイト列）: C-x RET r の問いが出て、cp932 →「Reverted asc.txt (cp932-unix)」。改行の切り替えは C-x RET f の -unix・-dos（CP932・CR LF のファイルを utf-8-unix で保存して UTF-8・LF になる）。C-x RET r は文字コードを指定した読み直しで、改行は判定し直す（-dos・-unix は捨てる。files-state.md §3.6）。尋ねずに判定し直すだけだった不具合を直した（3f24dfd）。空の入力で判定し直すのは中核の検査で確認 |
 
 ## Keyboard Macros
