@@ -101,6 +101,112 @@ perf::mark("webview2.ready");                // 起動の段などの 1 点
 ## 前回との比較
 
 <!-- perf:begin compare -->
+
+今回測った場面を、前に要約へ入れていた値と比べた（commit 4ad48f1、2026-11-30 17:48）。打鍵の「→描き始め」「→描き終わり」と起動の主な印のうち、1 割以上かつ 1 ms 以上変わったものだけを出す。
+
+| 場面 | 指標 | 前（中央値） | 後（中央値） | 差 | 前 p95 | 後 p95 |
+|---|---|---:|---:|---:|---:|---:|
+| P1.empty | again/mark:paint.first | 368 | 315 | -14.3% | 372 | 328 |
+| P1.empty | again/mark:paint.firstAfterStartup | 479 | 399 | -16.8% | 495 | 424 |
+| P1.file | again/mark:paint.first | 371 | 311 | -16.0% | 403 | 318 |
+| P1.file | again/mark:paint.firstAfterStartup | 487 | 404 | -16.9% | 526 | 424 |
+| P1.file | again/open.toFirstDrawn | 46.2 | 7.63 | -83.5% | 51.2 | 8.28 |
+| P2.js | RET/toDraw | 4.50 | 18.4 | +309.9% | 5.87 | 19.7 |
+| P2.js | TAB（JS の字下げ）/toDraw | 2.80 | 17.0 | +508.6% | 3.09 | 17.8 |
+| P2.js | 閉じ波括弧（electric の字下げ）/toDraw | 2.95 | 17.2 | +482.9% | 3.93 | 18.2 |
+| P3.txt.1k | again/mark:paint.first | 355 | 308 | -13.1% | 369 | 312 |
+| P3.txt.1k | again/mark:paint.firstAfterStartup | 516 | 427 | -17.2% | 519 | 432 |
+| P3.txt.1k | again/open.toFirstDrawn | 85.1 | 35.3 | -58.5% | 88.0 | 35.5 |
+| P3.txt.10k | again/mark:paint.first | 367 | 304 | -17.1% | 371 | 307 |
+| P3.txt.10k | again/mark:ready | 465 | 412 | -11.4% | 473 | 416 |
+| P3.txt.10k | again/mark:paint.firstAfterStartup | 545 | 445 | -18.3% | 552 | 448 |
+| P3.txt.10k | again/open.toFirstDrawn | 108 | 55.1 | -49.0% | 113 | 56.9 |
+| P3.txt.100k | again/mark:paint.first | 369 | 311 | -15.8% | 384 | 311 |
+| P3.txt.100k | again/mark:ready | 740 | 610 | -17.6% | 746 | 612 |
+| P3.txt.100k | again/mark:paint.firstAfterStartup | 824 | 647 | -21.4% | 831 | 650 |
+| P3.txt.100k | again/open.toFirstDrawn | 377 | 253 | -32.8% | 383 | 257 |
+| P3.js.1k | again/mark:paint.first | 360 | 304 | -15.5% | 373 | 312 |
+| P3.js.1k | again/mark:ready | 434 | 390 | -10.1% | 440 | 393 |
+| P3.js.1k | again/mark:paint.firstAfterStartup | 484 | 398 | -17.8% | 496 | 401 |
+| P3.js.1k | again/open.toFirstDrawn | 51.4 | 8.62 | -83.2% | 57.7 | 9.26 |
+| P3.js.10k | again/mark:paint.first | 371 | 307 | -17.3% | 373 | 311 |
+| P3.js.10k | again/mark:paint.firstAfterStartup | 504 | 410 | -18.5% | 543 | 417 |
+| P3.js.10k | again/open.toFirstDrawn | 78.3 | 12.6 | -83.9% | 79.3 | 13.1 |
+| P3.js.100k | again/mark:paint.first | 369 | 312 | -15.6% | 384 | 334 |
+| P3.js.100k | again/mark:paint.firstAfterStartup | 750 | 461 | -38.5% | 763 | 491 |
+| P3.js.100k | again/open.toFirstDrawn | 317 | 60.5 | -80.9% | 318 | 61.6 |
+| P3.longline.10k | again/mark:paint.first | 384 | 306 | -20.3% | 385 | 308 |
+| P3.longline.10k | again/mark:ready | 444 | 395 | -11.0% | 455 | 405 |
+| P3.longline.10k | again/mark:paint.firstAfterStartup | 488 | 397 | -18.7% | 492 | 408 |
+| P3.longline.10k | again/open.toFirstDrawn | 47.6 | 2.81 | -94.1% | 49.7 | 2.91 |
+| P3.longline.100k | again/mark:paint.first | 358 | 310 | -13.6% | 364 | 317 |
+| P3.longline.100k | again/mark:paint.firstAfterStartup | 467 | 404 | -13.5% | 469 | 405 |
+| P3.longline.100k | again/open.toFirstDrawn | 43.4 | 5.04 | -88.4% | 44.6 | 5.06 |
+| P3.longline.1m | again/mark:paint.first | 362 | 310 | -14.4% | 370 | 313 |
+| P3.longline.1m | again/mark:paint.firstAfterStartup | 517 | 453 | -12.4% | 523 | 458 |
+| P3.longline.1m | again/open.toFirstDrawn | 77.8 | 27.0 | -65.3% | 78.9 | 27.4 |
+| P4.txt.10k | 挿入@先頭/toDraw | 22.9 | 19.8 | -13.3% | 33.9 | 20.2 |
+| P4.txt.10k | C-f@先頭/toDraw | 1.72 | 0.44 | -74.3% | 1.94 | 0.49 |
+| P4.txt.10k | C-n@先頭/toDraw | 2.67 | 0.47 | -82.4% | 3.20 | 0.56 |
+| P4.txt.10k | C-v/toDraw | 3.13 | 0.57 | -81.7% | 3.60 | 0.72 |
+| P4.txt.10k | M->（初回）/toDraw | 4.49 | 2.66 | -40.8% | 4.49 | 2.66 |
+| P4.txt.10k | M-</toDraw | 2.52 | 1.14 | -54.9% | 2.82 | 2.07 |
+| P4.txt.10k | C-n@中ほど/toDraw | 3.92 | 1.87 | -52.2% | 4.79 | 2.11 |
+| P4.txt.10k | C-x u（挿入の取り消し）/toDraw | 12.5 | 10.8 | -12.9% | 23.8 | 28.2 |
+| P4.txt.10k | C-s（開始）/toDraw | 2.08 | 0.55 | -73.4% | 2.08 | 0.55 |
+| P4.txt.10k | C-s の 1 字（末尾の ZZEND を探す）/toDraw | 26.2 | 32.7 | +24.9% | 34.9 | 35.4 |
+| P4.txt.100k | C-f@先頭/toDraw | 16.8 | 3.52 | -79.0% | 19.6 | 4.28 |
+| P4.txt.100k | C-n@先頭/toDraw | 25.4 | 3.45 | -86.4% | 29.3 | 3.94 |
+| P4.txt.100k | C-v/toDraw | 30.7 | 3.24 | -89.4% | 35.3 | 3.62 |
+| P4.txt.100k | M->（初回）/toDraw | 36.6 | 24.7 | -32.4% | 36.6 | 24.7 |
+| P4.txt.100k | M-</toDraw | 21.4 | 8.27 | -61.3% | 21.4 | 8.31 |
+| P4.txt.100k | 削除@中ほど/toDraw | 224 | 278 | +24.4% | 262 | 306 |
+| P4.txt.100k | C-n@中ほど/toDraw | 40.7 | 17.9 | -56.1% | 53.2 | 20.4 |
+| P4.txt.100k | C-x u（挿入の取り消し）/toDraw | 125 | 109 | -12.5% | 268 | 243 |
+| P4.txt.100k | C-s（開始）/toDraw | 18.9 | 3.27 | -82.7% | 18.9 | 3.27 |
+| P4.js.1k | 挿入@先頭/toDraw | 3.14 | 0.77 | -75.4% | 3.52 | 1.04 |
+| P4.js.1k | 削除@先頭/toDraw | 3.06 | 0.78 | -74.6% | 3.51 | 1.40 |
+| P4.js.1k | C-f@先頭/toDraw | 2.26 | 0.26 | -88.3% | 4.35 | 0.28 |
+| P4.js.1k | C-n@先頭/toDraw | 2.30 | 0.27 | -88.1% | 2.76 | 0.37 |
+| P4.js.1k | C-v/toDraw | 2.57 | 0.40 | -84.3% | 2.93 | 0.43 |
+| P4.js.1k | M-</toDraw | 2.24 | 0.38 | -82.9% | 2.49 | 0.44 |
+| P4.js.1k | 挿入@中ほど/toDraw | 3.23 | 0.73 | -77.4% | 3.55 | 0.84 |
+| P4.js.1k | 削除@中ほど/toDraw | 3.23 | 0.77 | -76.0% | 4.07 | 1.25 |
+| P4.js.1k | C-n@中ほど/toDraw | 2.82 | 0.33 | -88.3% | 3.25 | 0.54 |
+| P4.js.1k | C-x u（挿入の取り消し）/toDraw | 3.03 | 0.55 | -81.8% | 3.85 | 1.07 |
+| P4.js.1k | C-s（開始）/toDraw | 2.28 | 0.28 | -87.5% | 2.28 | 0.28 |
+| P4.js.10k | 挿入@先頭/toDraw | 24.6 | 5.23 | -78.7% | 25.2 | 5.30 |
+| P4.js.10k | 削除@先頭/toDraw | 24.4 | 5.30 | -78.3% | 34.1 | 5.58 |
+| P4.js.10k | C-f@先頭/toDraw | 19.3 | 0.35 | -98.2% | 20.5 | 0.49 |
+| P4.js.10k | C-n@先頭/toDraw | 19.8 | 0.35 | -98.3% | 24.9 | 0.45 |
+| P4.js.10k | C-v/toDraw | 20.3 | 0.44 | -97.8% | 22.9 | 0.47 |
+| P4.js.10k | M-</toDraw | 19.7 | 0.54 | -97.3% | 23.1 | 0.61 |
+| P4.js.10k | 挿入@末尾/toDraw | 8.03 | 5.73 | -28.6% | 8.68 | 6.01 |
+| P4.js.10k | 削除@末尾/toDraw | 10.9 | 5.75 | -47.4% | 11.3 | 5.95 |
+| P4.js.10k | 挿入@中ほど/toDraw | 29.4 | 5.48 | -81.3% | 34.3 | 5.59 |
+| P4.js.10k | 削除@中ほど/toDraw | 29.6 | 5.49 | -81.5% | 40.3 | 5.76 |
+| P4.js.10k | C-n@中ほど/toDraw | 25.3 | 0.72 | -97.2% | 28.5 | 0.90 |
+| P4.js.10k | C-x u（挿入の取り消し）/toDraw | 27.3 | 3.22 | -88.2% | 29.7 | 8.31 |
+| P4.js.10k | C-s（開始）/toDraw | 19.3 | 0.33 | -98.3% | 19.3 | 0.33 |
+| P4.js.10k | C-s の 1 字（末尾の ZZEND を探す）/toDraw | 10.4 | 5.95 | -43.0% | 11.3 | 8.87 |
+| P4.js.100k | 挿入@先頭/toDraw | 247 | 49.4 | -80.0% | 273 | 62.5 |
+| P4.js.100k | 削除@先頭/toDraw | 249 | 61.2 | -75.4% | 273 | 71.8 |
+| P4.js.100k | C-f@先頭/toDraw | 198 | 1.02 | -99.5% | 226 | 1.26 |
+| P4.js.100k | C-n@先頭/toDraw | 206 | 1.03 | -99.5% | 222 | 1.27 |
+| P4.js.100k | C-v/toDraw | 201 | 2.68 | -98.7% | 219 | 6.96 |
+| P4.js.100k | M-</toDraw | 196 | 2.13 | -98.9% | 222 | 2.29 |
+| P4.js.100k | 挿入@末尾/toDraw | 80.7 | 58.8 | -27.2% | 110 | 74.6 |
+| P4.js.100k | 削除@末尾/toDraw | 80.2 | 60.7 | -24.3% | 109 | 71.0 |
+| P4.js.100k | 挿入@中ほど/toDraw | 301 | 55.1 | -81.7% | 339 | 78.9 |
+| P4.js.100k | 削除@中ほど/toDraw | 303 | 53.3 | -82.4% | 351 | 70.4 |
+| P4.js.100k | C-n@中ほど/toDraw | 252 | 4.91 | -98.1% | 269 | 5.55 |
+| P4.js.100k | C-x u（挿入の取り消し）/toDraw | 270 | 27.7 | -89.7% | 305 | 73.6 |
+| P4.js.100k | C-s（開始）/toDraw | 198 | 0.88 | -99.6% | 198 | 0.88 |
+| P4.js.100k | C-s の 1 字（末尾の ZZEND を探す）/toDraw | 93.5 | 60.0 | -35.9% | 115 | 92.0 |
+| P4.longline.1m | C-f@行頭/toDraw | 1.87 | 0.46 | -75.3% | 2.02 | 0.54 |
+| P4.longline.1m | C-e/toDraw | 2.80 | 1.50 | -46.5% | 2.81 | 1.53 |
+| P4.longline.1m | C-b@行末/toDraw | 2.87 | 1.51 | -47.6% | 4.01 | 3.02 |
+
 <!-- perf:end compare -->
 
 ## P1 起動
@@ -109,91 +215,90 @@ perf::mark("webview2.ready");                // 起動の段などの 1 点
 
 #### P1.empty — 空の起動
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 2.7% / 中 9.1% / 後 1.7%、**画面が隠れた描画 30 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.2% / 中 9.2% / 後 1.6%、隠れた描画なし（30 件）
 
 | 指標（ms。印はプロセスの開始からの時刻、区間は起動の最初の描画までの合計） | 初回 中央値 | 初回 n | 2 回目以降 中央値 | p95 | 最大 | n |
 |---|---:|---:|---:|---:|---:|---:|
-| spawnToProcessStart | 25.8 | 5 | 0.67 | 0.85 | 0.85 | 10 |
-| spawnToReadySeenOutside | 517 | 5 | 437 | 457 | 457 | 10 |
-| mark:wWinMain | 19.2 | 5 | 10.8 | 11.5 | 11.5 | 10 |
-| mark:ole | 23.4 | 5 | 14.9 | 16.2 | 16.2 | 10 |
-| mark:appUserModelId | 23.4 | 5 | 14.9 | 16.2 | 16.2 | 10 |
-| mark:editor | 32.9 | 5 | 24.6 | 25.7 | 25.7 | 10 |
-| mark:theme | 43.6 | 5 | 35.2 | 36.7 | 36.7 | 10 |
-| mark:renderer | 45.5 | 5 | 36.8 | 38.6 | 38.6 | 10 |
-| mark:window | 48.5 | 5 | 40.1 | 42.2 | 42.2 | 10 |
-| mark:showWindow | 53.9 | 5 | 45.8 | 48.9 | 48.9 | 10 |
-| mark:tsf | 59.5 | 5 | 51.3 | 53.8 | 53.8 | 10 |
-| mark:beforeWebView2 | 63.7 | 5 | 55.2 | 58.3 | 58.3 | 10 |
-| mark:webview2.environment | 70.2 | 5 | 61.2 | 64.0 | 64.0 | 10 |
-| mark:webview2.startCalled | 74.9 | 5 | 65.4 | 68.9 | 68.9 | 10 |
-| mark:paint.first | 382 | 5 | 368 | 372 | 372 | 10 |
-| mark:webview2.controller | 400 | 5 | 382 | 394 | 394 | 10 |
-| mark:webview2.ready | 447 | 5 | 413 | 437 | 437 | 10 |
-| mark:js.load ai-presets.js | 449 | 5 | 418 | 439 | 439 | 10 |
-| mark:js.load c-family.js | 458 | 5 | 424 | 443 | 443 | 10 |
-| mark:js.load grep.js | 462 | 5 | 425 | 445 | 445 | 10 |
-| mark:js.load markdown.js | 483 | 5 | 430 | 450 | 450 | 10 |
-| mark:js.load project-types.js | 486 | 5 | 432 | 452 | 452 | 10 |
-| mark:js.loaded | 487 | 5 | 432 | 452 | 452 | 10 |
-| mark:assistant | 487 | 5 | 433 | 453 | 453 | 10 |
-| mark:remote | 490 | 5 | 436 | 455 | 455 | 10 |
-| mark:ready | 490 | 5 | 436 | 455 | 455 | 10 |
-| mark:paint.firstAfterStartup | 529 | 5 | 479 | 495 | 495 | 10 |
-| span:draw.createDevice | 275 | 5 | 275 | 279 | 279 | 10 |
-| span:js.eval | 79.6 | 5 | 62.5 | 81.1 | 81.1 | 10 |
-| span:draw.present | 39.6 | 5 | 43.4 | 50.7 | 50.7 | 10 |
-| span:draw.flush | 18.1 | 5 | 18.0 | 19.0 | 19.0 | 10 |
-| span:icu.graphemeBoundaries | 8.01 | 5 | 8.04 | 8.28 | 8.28 | 10 |
-| span:draw.record | 8.54 | 5 | 7.50 | 8.09 | 8.09 | 10 |
-| span:js.host | 3.09 | 5 | 2.78 | 3.40 | 3.40 | 10 |
-| span:init.fonts | 1.65 | 5 | 1.55 | 1.91 | 1.91 | 10 |
+| spawnToProcessStart | 25.7 | 5 | 0.69 | 0.73 | 0.73 | 10 |
+| spawnToReadySeenOutside | 466 | 5 | 398 | 424 | 424 | 10 |
+| mark:wWinMain | 19.8 | 5 | 10.9 | 11.8 | 11.8 | 10 |
+| mark:ole | 23.7 | 5 | 15.0 | 16.4 | 16.4 | 10 |
+| mark:appUserModelId | 23.7 | 5 | 15.0 | 16.4 | 16.4 | 10 |
+| mark:editor | 33.2 | 5 | 24.3 | 25.9 | 25.9 | 10 |
+| mark:theme | 44.0 | 5 | 35.4 | 37.7 | 37.7 | 10 |
+| mark:renderer | 45.9 | 5 | 37.1 | 39.5 | 39.5 | 10 |
+| mark:window | 48.7 | 5 | 40.6 | 44.4 | 44.4 | 10 |
+| mark:showWindow | 55.8 | 5 | 47.4 | 53.2 | 53.2 | 10 |
+| mark:tsf | 60.7 | 5 | 52.3 | 60.1 | 60.1 | 10 |
+| mark:beforeWebView2 | 65.0 | 5 | 56.3 | 64.3 | 64.3 | 10 |
+| mark:webview2.environment | 70.6 | 5 | 61.4 | 70.7 | 70.7 | 10 |
+| mark:webview2.startCalled | 75.5 | 5 | 64.7 | 74.2 | 74.2 | 10 |
+| mark:paint.first | 330 | 5 | 315 | 328 | 328 | 10 |
+| mark:webview2.controller | 343 | 5 | 331 | 348 | 348 | 10 |
+| mark:webview2.ready | 398 | 5 | 377 | 403 | 403 | 10 |
+| mark:js.load ai-presets.js | 403 | 5 | 379 | 405 | 405 | 10 |
+| mark:js.load c-family.js | 409 | 5 | 385 | 412 | 412 | 10 |
+| mark:js.load grep.js | 412 | 5 | 387 | 414 | 414 | 10 |
+| mark:js.load markdown.js | 433 | 5 | 392 | 417 | 417 | 10 |
+| mark:js.load project-types.js | 437 | 5 | 394 | 419 | 419 | 10 |
+| mark:js.loaded | 437 | 5 | 394 | 419 | 419 | 10 |
+| mark:assistant | 437 | 5 | 394 | 419 | 419 | 10 |
+| mark:remote | 440 | 5 | 396 | 422 | 422 | 10 |
+| mark:ready | 440 | 5 | 397 | 422 | 422 | 10 |
+| mark:paint.firstAfterStartup | 442 | 5 | 399 | 424 | 424 | 10 |
+| span:draw.createDevice | 226 | 5 | 223 | 232 | 232 | 10 |
+| span:js.eval | 87.0 | 5 | 82.6 | 91.7 | 91.7 | 10 |
+| span:draw.flush | 16.2 | 5 | 15.4 | 16.4 | 16.4 | 10 |
+| span:icu.graphemeBoundaries | 7.98 | 5 | 8.02 | 8.21 | 8.21 | 10 |
+| span:draw.record | 7.49 | 5 | 7.11 | 7.68 | 7.68 | 10 |
+| span:draw.present | 3.83 | 5 | 3.30 | 5.54 | 5.54 | 10 |
+| span:js.host | 3.01 | 5 | 2.95 | 3.10 | 3.10 | 10 |
+| span:init.fonts | 1.73 | 5 | 1.68 | 1.91 | 1.91 | 10 |
 
 #### P1.file — ファイルを指定した起動（200 行の .js。色付けあり）
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.4% / 中 9.3% / 後 2.6%、**画面が隠れた描画 30 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.9% / 中 7.8% / 後 2%、隠れた描画なし（30 件）
 
 | 指標（ms。印はプロセスの開始からの時刻、区間は起動の最初の描画までの合計） | 初回 中央値 | 初回 n | 2 回目以降 中央値 | p95 | 最大 | n |
 |---|---:|---:|---:|---:|---:|---:|
-| spawnToProcessStart | 25.7 | 5 | 0.71 | 0.81 | 0.81 | 10 |
-| spawnToReadySeenOutside | 508 | 5 | 442 | 485 | 485 | 10 |
-| open.findFile | 0.50 | 5 | 0.52 | 0.58 | 0.58 | 10 |
-| open.toFirstDrawn | 48.4 | 5 | 46.2 | 51.2 | 51.2 | 10 |
-| mark:wWinMain | 20.1 | 5 | 10.9 | 32.3 | 32.3 | 10 |
-| mark:ole | 23.9 | 5 | 15.0 | 46.1 | 46.1 | 10 |
-| mark:appUserModelId | 23.9 | 5 | 15.1 | 46.1 | 46.1 | 10 |
-| mark:editor | 33.4 | 5 | 24.5 | 55.7 | 55.7 | 10 |
-| mark:theme | 44.1 | 5 | 35.8 | 66.2 | 66.2 | 10 |
-| mark:renderer | 45.8 | 5 | 37.5 | 67.9 | 67.9 | 10 |
-| mark:window | 49.3 | 5 | 40.8 | 71.6 | 71.6 | 10 |
-| mark:showWindow | 55.5 | 5 | 47.2 | 77.2 | 77.2 | 10 |
-| mark:tsf | 60.5 | 5 | 52.6 | 82.2 | 82.2 | 10 |
-| mark:beforeWebView2 | 65.5 | 5 | 56.5 | 86.6 | 86.6 | 10 |
-| mark:webview2.environment | 71.6 | 5 | 61.8 | 93.7 | 93.7 | 10 |
-| mark:webview2.startCalled | 75.7 | 5 | 66.0 | 97.4 | 97.4 | 10 |
-| mark:paint.first | 381 | 5 | 371 | 403 | 403 | 10 |
-| mark:webview2.controller | 393 | 5 | 385 | 416 | 416 | 10 |
-| mark:webview2.ready | 441 | 5 | 418 | 463 | 463 | 10 |
-| mark:js.load ai-presets.js | 443 | 5 | 422 | 465 | 465 | 10 |
-| mark:js.load c-family.js | 449 | 5 | 428 | 470 | 470 | 10 |
-| mark:js.load grep.js | 451 | 5 | 430 | 471 | 471 | 10 |
-| mark:js.load markdown.js | 473 | 5 | 435 | 476 | 476 | 10 |
-| mark:js.load project-types.js | 476 | 5 | 437 | 481 | 481 | 10 |
-| mark:js.loaded | 476 | 5 | 437 | 481 | 481 | 10 |
-| mark:assistant | 476 | 5 | 437 | 481 | 481 | 10 |
-| mark:remote | 479 | 5 | 441 | 484 | 484 | 10 |
-| mark:startupFiles | 480 | 5 | 441 | 484 | 484 | 10 |
-| mark:ready | 480 | 5 | 441 | 484 | 484 | 10 |
-| mark:paint.firstAfterStartup | 532 | 5 | 487 | 526 | 526 | 10 |
-| span:draw.createDevice | 274 | 5 | 276 | 298 | 298 | 10 |
-| span:js.eval | 70.9 | 5 | 63.8 | 89.2 | 89.2 | 10 |
-| span:draw.present | 43.2 | 5 | 39.7 | 45.8 | 45.8 | 10 |
-| span:draw.flush | 17.5 | 5 | 17.4 | 19.5 | 19.5 | 10 |
-| span:draw.record | 12.6 | 5 | 12.9 | 15.7 | 15.7 | 10 |
-| span:icu.graphemeBoundaries | 8.16 | 5 | 8.28 | 8.50 | 8.50 | 10 |
-| span:js.host | 3.04 | 5 | 3.33 | 3.72 | 3.72 | 10 |
-| span:init.fonts | 1.58 | 5 | 1.59 | 1.78 | 1.78 | 10 |
-| span:highlight | 0.62 | 5 | 0.63 | 0.68 | 0.68 | 10 |
+| spawnToProcessStart | 25.9 | 5 | 0.68 | 0.76 | 0.76 | 10 |
+| spawnToReadySeenOutside | 479 | 5 | 399 | 419 | 419 | 10 |
+| open.findFile | 0.45 | 5 | 0.39 | 0.40 | 0.40 | 10 |
+| open.toFirstDrawn | 7.77 | 5 | 7.63 | 8.28 | 8.28 | 10 |
+| mark:wWinMain | 21.3 | 5 | 11.1 | 11.7 | 11.7 | 10 |
+| mark:ole | 26.1 | 5 | 14.9 | 16.2 | 16.2 | 10 |
+| mark:appUserModelId | 26.1 | 5 | 14.9 | 16.2 | 16.2 | 10 |
+| mark:editor | 35.9 | 5 | 24.2 | 25.6 | 25.6 | 10 |
+| mark:theme | 46.4 | 5 | 35.0 | 36.4 | 36.4 | 10 |
+| mark:renderer | 48.1 | 5 | 36.8 | 38.3 | 38.3 | 10 |
+| mark:window | 51.7 | 5 | 39.9 | 42.2 | 42.2 | 10 |
+| mark:showWindow | 59.4 | 5 | 45.7 | 50.3 | 50.3 | 10 |
+| mark:tsf | 64.0 | 5 | 51.1 | 55.1 | 55.1 | 10 |
+| mark:beforeWebView2 | 68.5 | 5 | 54.9 | 59.5 | 59.5 | 10 |
+| mark:webview2.environment | 74.0 | 5 | 59.7 | 65.3 | 65.3 | 10 |
+| mark:webview2.startCalled | 77.7 | 5 | 63.1 | 68.8 | 68.8 | 10 |
+| mark:paint.first | 333 | 5 | 311 | 318 | 318 | 10 |
+| mark:webview2.controller | 350 | 5 | 326 | 342 | 342 | 10 |
+| mark:webview2.ready | 415 | 5 | 378 | 395 | 395 | 10 |
+| mark:js.load ai-presets.js | 418 | 5 | 381 | 397 | 397 | 10 |
+| mark:js.load c-family.js | 424 | 5 | 385 | 405 | 405 | 10 |
+| mark:js.load grep.js | 427 | 5 | 386 | 407 | 407 | 10 |
+| mark:js.load markdown.js | 448 | 5 | 392 | 411 | 411 | 10 |
+| mark:js.load project-types.js | 451 | 5 | 394 | 414 | 414 | 10 |
+| mark:js.loaded | 451 | 5 | 394 | 414 | 414 | 10 |
+| mark:assistant | 451 | 5 | 395 | 414 | 414 | 10 |
+| mark:remote | 453 | 5 | 397 | 416 | 416 | 10 |
+| mark:startupFiles | 454 | 5 | 397 | 417 | 417 | 10 |
+| mark:ready | 454 | 5 | 397 | 417 | 417 | 10 |
+| mark:paint.firstAfterStartup | 461 | 5 | 404 | 424 | 424 | 10 |
+| span:draw.createDevice | 225 | 5 | 222 | 228 | 228 | 10 |
+| span:js.eval | 83.1 | 5 | 80.4 | 98.2 | 98.2 | 10 |
+| span:draw.flush | 16.0 | 5 | 15.6 | 16.5 | 16.5 | 10 |
+| span:draw.record | 13.1 | 5 | 11.8 | 12.6 | 12.6 | 10 |
+| span:icu.graphemeBoundaries | 8.11 | 5 | 8.13 | 8.29 | 8.29 | 10 |
+| span:draw.present | 5.24 | 5 | 4.08 | 4.89 | 4.89 | 10 |
+| span:js.host | 2.84 | 5 | 2.80 | 3.11 | 3.11 | 10 |
+| span:init.fonts | 1.72 | 5 | 1.65 | 1.79 | 1.79 | 10 |
 
 <!-- perf:end P1 -->
 
@@ -203,22 +308,22 @@ perf::mark("webview2.ready");                // 起動の段などの 1 点
 
 #### P2.js — 200 行の .js での打鍵
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 3.8% / 中 2.4% / 後 0.9%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 368 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）、1 打で 2 回以上描いた打鍵 55 件、打鍵の処理の途中に配られた打鍵のメッセージ 40 件
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.3% / 中 4% / 後 2.1%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（368 件）、1 打で 2 回以上描いた打鍵 55 件、打鍵の処理の途中に配られた打鍵のメッセージ 40 件
 
 | 手順（ms） | n | 処理 中央値 | →描き始め 中央値 | p95 | 最大 | →描き終わり 中央値 | p95 | 最大 | 主な区間（自分の時間の中央値） |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| type | 60 | 0.17 | 0.89 | 1.11 | 1.19 | - | - | - | buffer.lineCount 0.38、buffer.lineStartOfLine 0.11、icu.graphemeBoundaries 0.10 |
-| DEL | 40 | 0.17 | 0.88 | 1.19 | 1.23 | - | - | - | buffer.lineCount 0.38、buffer.lineStartOfLine 0.12 |
-| C-f | 60 | 0.08 | 0.79 | 0.96 | 1.17 | - | - | - | buffer.lineCount 0.38、buffer.lineStartOfLine 0.12 |
-| C-n | 60 | 0.09 | 0.78 | 0.95 | 1.15 | - | - | - | buffer.lineCount 0.38、buffer.lineStartOfLine 0.12 |
-| C-e | 40 | 0.08 | 0.67 | 0.83 | 1.03 | - | - | - | buffer.lineCount 0.29、buffer.lineStartOfLine 0.11 |
-| RET | 20 | 3.86 | 4.50 | 5.87 | 7.08 | - | - | - | js.eval 2.54、buffer.lineCount 0.69、highlight 0.38、buffer.lineStartOfLine 0.25 |
-| M-x | 20 | 0.20 | 0.85 | 1.03 | 1.11 | - | - | - | buffer.lineCount 0.32、command 0.18、buffer.lineStartOfLine 0.13 |
-| M-x TAB（forw を補完） | 15 | 0.11 | 0.80 | 1.15 | 1.15 | - | - | - | buffer.lineCount 0.33、buffer.lineStartOfLine 0.14 |
-| M-x TAB（空。全部の一覧） | 8 | 0.33 | 0.95 | 1.24 | 1.24 | - | - | - | buffer.lineCount 0.29、command 0.18、buffer.lineStartOfLine 0.12、icu.graphemeBoundaries 0.11 |
-| C-x C-f TAB | 10 | 0.37 | 0.97 | 1.27 | 1.27 | - | - | - | command 0.33、buffer.lineCount 0.28、buffer.lineStartOfLine 0.12 |
-| TAB（JS の字下げ） | 20 | 2.17 | 2.80 | 3.09 | 6.49 | - | - | - | js.eval 1.47、buffer.lineCount 0.63、buffer.lineStartOfLine 0.26、paint.lineStyles 0.11 |
-| 閉じ波括弧（electric の字下げ） | 15 | 2.36 | 2.95 | 3.93 | 3.93 | - | - | - | js.eval 1.60、buffer.lineCount 0.59、buffer.lineStartOfLine 0.25、paint.lineStyles 0.11 |
+| type | 60 | 0.18 | 0.40 | 0.66 | 3.79 | 16.1 | 16.7 | 17.4 | draw.present 11.6、draw.record 3.79、draw.flush 0.33、icu.graphemeBoundaries 0.11 |
+| DEL | 40 | 0.16 | 0.38 | 0.44 | 1.01 | 15.3 | 16.2 | 18.2 | draw.present 10.8、draw.record 3.67、draw.flush 0.33 |
+| C-f | 60 | 0.08 | 0.29 | 0.55 | 5.46 | 15.3 | 16.0 | 17.0 | draw.present 10.9、draw.record 3.75、draw.flush 0.33 |
+| C-n | 60 | 0.09 | 0.30 | 5.22 | 6.99 | 15.1 | 16.2 | 18.5 | draw.present 10.5、draw.record 4.01、draw.flush 0.34 |
+| C-e | 40 | 0.08 | 0.28 | 0.50 | 0.56 | 15.4 | 16.0 | 16.5 | draw.present 10.9、draw.record 3.79、draw.flush 0.33 |
+| RET | 20 | 18.2 | 18.4 | 19.7 | 20.5 | 31.8 | 32.5 | 32.7 | draw.present 21.3、draw.record 3.51、js.eval 2.94、draw.flush 2.42 |
+| M-x | 20 | 0.20 | 0.41 | 0.54 | 0.82 | 15.5 | 15.8 | 16.7 | draw.present 13.0、draw.record 0.97、draw.flush 0.81、command 0.18 |
+| M-x TAB（forw を補完） | 15 | 0.12 | 0.32 | 0.39 | 0.39 | 15.5 | 16.0 | 16.0 | draw.present 13.1、draw.record 0.96、draw.flush 0.82 |
+| M-x TAB（空。全部の一覧） | 8 | 0.38 | 0.58 | 0.73 | 0.73 | 15.4 | 15.8 | 15.8 | draw.present 13.5、draw.flush 0.77、draw.record 0.58、command 0.20 |
+| C-x C-f TAB | 10 | 0.36 | 0.58 | 0.68 | 0.68 | 15.4 | 15.7 | 15.7 | draw.present 13.9、draw.flush 0.54、draw.record 0.43、command 0.32 |
+| TAB（JS の字下げ） | 20 | 16.8 | 17.0 | 17.8 | 19.5 | 32.0 | 32.3 | 32.4 | draw.present 23.5、draw.record 6.30、js.eval 1.55、draw.flush 0.20 |
+| 閉じ波括弧（electric の字下げ） | 15 | 17.0 | 17.2 | 18.2 | 18.2 | 32.1 | 32.9 | 32.9 | draw.present 22.9、draw.record 6.74、js.eval 1.60、draw.flush 0.16 |
 
 | 指標 | n | 中央値 | p95 | 最大 | 単位 |
 |---|---:|---:|---:|---:|---|
@@ -228,20 +333,20 @@ perf::mark("webview2.ready");                // 起動の段などの 1 点
 
 #### P2.txt — 200 行の .txt での打鍵
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.7% / 中 3.3% / 後 5.4%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 333 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 3.2% / 中 4.7% / 後 1.3%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（333 件）
 
 | 手順（ms） | n | 処理 中央値 | →描き始め 中央値 | p95 | 最大 | →描き終わり 中央値 | p95 | 最大 | 主な区間（自分の時間の中央値） |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| type | 60 | 0.43 | 0.59 | 0.79 | 0.91 | - | - | - | icu.graphemeBoundaries 0.36 |
-| DEL | 40 | 0.41 | 0.58 | 0.81 | 0.99 | - | - | - | icu.graphemeBoundaries 0.34 |
-| C-f | 60 | 0.07 | 0.23 | 0.32 | 0.49 | - | - | - |  |
-| C-n | 60 | 0.09 | 0.26 | 0.32 | 0.86 | - | - | - |  |
-| C-e | 40 | 0.08 | 0.26 | 0.38 | 0.43 | - | - | - |  |
-| RET | 20 | 0.41 | 0.58 | 0.84 | 0.87 | - | - | - | icu.graphemeBoundaries 0.34 |
-| M-x | 20 | 0.20 | 0.39 | 0.46 | 0.47 | - | - | - | command 0.18 |
-| M-x TAB（forw を補完） | 15 | 0.11 | 0.28 | 0.35 | 0.35 | - | - | - |  |
-| M-x TAB（空。全部の一覧） | 8 | 0.35 | 0.55 | 0.74 | 0.74 | - | - | - | command 0.21、icu.graphemeBoundaries 0.11 |
-| C-x C-f TAB | 10 | 0.37 | 0.57 | 0.64 | 0.64 | - | - | - | command 0.32 |
+| type | 60 | 0.40 | 0.55 | 0.72 | 0.80 | 29.5 | 30.6 | 31.5 | draw.record 28.3、icu.graphemeBoundaries 0.35、draw.present 0.33、draw.flush 0.25 |
+| DEL | 40 | 0.45 | 0.64 | 1.21 | 6.91 | 31.0 | 45.7 | 48.5 | draw.record 29.8、icu.graphemeBoundaries 0.35、draw.present 0.35、draw.flush 0.25 |
+| C-f | 60 | 0.07 | 0.25 | 0.34 | 0.48 | 29.8 | 47.0 | 50.6 | draw.record 28.9、draw.present 0.32、draw.flush 0.25 |
+| C-n | 60 | 0.07 | 0.24 | 0.39 | 0.50 | 28.4 | 45.7 | 48.9 | draw.record 27.9、draw.present 0.31 |
+| C-e | 40 | 0.07 | 0.25 | 0.30 | 0.31 | 28.6 | 44.8 | 49.3 | draw.record 26.5、draw.flush 1.39、draw.present 0.32 |
+| RET | 20 | 0.48 | 0.65 | 0.85 | 1.13 | 20.9 | 37.1 | 44.7 | draw.record 19.7、draw.flush 0.80、icu.graphemeBoundaries 0.41、draw.present 0.30 |
+| M-x | 20 | 0.18 | 0.38 | 0.54 | 0.56 | 15.4 | 17.0 | 17.7 | draw.record 9.66、draw.present 4.78、command 0.16、draw.flush 0.11 |
+| M-x TAB（forw を補完） | 15 | 0.11 | 0.30 | 0.34 | 0.34 | 15.6 | 16.6 | 16.6 | draw.record 9.80、draw.present 5.15、draw.flush 0.11 |
+| M-x TAB（空。全部の一覧） | 8 | 0.45 | 0.68 | 0.81 | 0.81 | 14.1 | 17.4 | 17.4 | draw.record 9.39、draw.present 2.96、draw.flush 1.24、command 0.22 |
+| C-x C-f TAB | 10 | 0.35 | 0.54 | 0.73 | 0.73 | 15.6 | 16.0 | 16.0 | draw.present 7.89、draw.record 6.29、draw.flush 0.70、command 0.31 |
 
 <!-- perf:end P2 -->
 
@@ -251,427 +356,422 @@ perf::mark("webview2.ready");                // 起動の段などの 1 点
 
 #### P3.js.1k — 1000 行の .js を指定して起動
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.8% / 中 8.1% / 後 1.4%、**画面が隠れた描画 6 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.5% / 中 7.4% / 後 3%、隠れた描画なし（6 件）
 
 | 指標（ms。印はプロセスの開始からの時刻、区間は起動の最初の描画までの合計） | 初回 中央値 | 初回 n | 2 回目以降 中央値 | p95 | 最大 | n |
 |---|---:|---:|---:|---:|---:|---:|
-| spawnToProcessStart | - | - | 0.60 | 0.61 | 0.61 | 3 |
-| spawnToReadySeenOutside | - | - | 436 | 442 | 442 | 3 |
-| open.findFile | - | - | 1.18 | 1.23 | 1.23 | 3 |
-| open.toFirstDrawn | - | - | 51.4 | 57.7 | 57.7 | 3 |
-| mark:wWinMain | - | - | 10.8 | 10.9 | 10.9 | 3 |
-| mark:ole | - | - | 14.6 | 14.9 | 14.9 | 3 |
-| mark:appUserModelId | - | - | 14.7 | 15.0 | 15.0 | 3 |
-| mark:editor | - | - | 24.1 | 24.6 | 24.6 | 3 |
-| mark:theme | - | - | 34.8 | 35.6 | 35.6 | 3 |
-| mark:renderer | - | - | 36.4 | 37.4 | 37.4 | 3 |
-| mark:window | - | - | 40.1 | 40.9 | 40.9 | 3 |
-| mark:showWindow | - | - | 46.7 | 47.1 | 47.1 | 3 |
-| mark:tsf | - | - | 51.9 | 52.5 | 52.5 | 3 |
-| mark:beforeWebView2 | - | - | 56.0 | 57.4 | 57.4 | 3 |
-| mark:webview2.environment | - | - | 61.9 | 63.5 | 63.5 | 3 |
-| mark:webview2.startCalled | - | - | 65.8 | 67.1 | 67.1 | 3 |
-| mark:paint.first | - | - | 360 | 373 | 373 | 3 |
-| mark:webview2.controller | - | - | 373 | 387 | 387 | 3 |
-| mark:webview2.ready | - | - | 413 | 415 | 415 | 3 |
-| mark:js.load ai-presets.js | - | - | 416 | 420 | 420 | 3 |
-| mark:js.load c-family.js | - | - | 422 | 426 | 426 | 3 |
-| mark:js.load grep.js | - | - | 424 | 428 | 428 | 3 |
-| mark:js.load markdown.js | - | - | 428 | 433 | 433 | 3 |
-| mark:js.load project-types.js | - | - | 430 | 435 | 435 | 3 |
-| mark:js.loaded | - | - | 430 | 435 | 435 | 3 |
-| mark:assistant | - | - | 430 | 435 | 435 | 3 |
-| mark:remote | - | - | 433 | 438 | 438 | 3 |
-| mark:startupFiles | - | - | 434 | 440 | 440 | 3 |
-| mark:ready | - | - | 434 | 440 | 440 | 3 |
-| mark:paint.firstAfterStartup | - | - | 484 | 496 | 496 | 3 |
-| span:draw.createDevice | - | - | 266 | 279 | 279 | 3 |
-| span:js.eval | - | - | 68.5 | 70.9 | 70.9 | 3 |
-| span:draw.present | - | - | 42.7 | 48.9 | 48.9 | 3 |
-| span:draw.flush | - | - | 18.7 | 19.1 | 19.1 | 3 |
-| span:draw.record | - | - | 13.3 | 13.6 | 13.6 | 3 |
-| span:icu.graphemeBoundaries | - | - | 8.91 | 8.99 | 8.99 | 3 |
-| span:js.host | - | - | 3.14 | 3.65 | 3.65 | 3 |
-| span:buffer.lineCount | - | - | 2.29 | 2.51 | 2.51 | 3 |
-| span:init.fonts | - | - | 1.68 | 1.73 | 1.73 | 3 |
-| span:highlight | - | - | 0.67 | 0.68 | 0.68 | 3 |
+| spawnToProcessStart | - | - | 0.61 | 0.63 | 0.63 | 3 |
+| spawnToReadySeenOutside | - | - | 392 | 394 | 394 | 3 |
+| open.findFile | - | - | 0.82 | 0.87 | 0.87 | 3 |
+| open.toFirstDrawn | - | - | 8.62 | 9.26 | 9.26 | 3 |
+| mark:wWinMain | - | - | 10.7 | 10.8 | 10.8 | 3 |
+| mark:ole | - | - | 14.4 | 14.4 | 14.4 | 3 |
+| mark:appUserModelId | - | - | 14.4 | 14.5 | 14.5 | 3 |
+| mark:editor | - | - | 23.8 | 25.1 | 25.1 | 3 |
+| mark:theme | - | - | 34.6 | 36.3 | 36.3 | 3 |
+| mark:renderer | - | - | 36.3 | 38.0 | 38.0 | 3 |
+| mark:window | - | - | 39.4 | 42.1 | 42.1 | 3 |
+| mark:showWindow | - | - | 45.4 | 49.9 | 49.9 | 3 |
+| mark:tsf | - | - | 50.5 | 56.1 | 56.1 | 3 |
+| mark:beforeWebView2 | - | - | 54.4 | 59.9 | 59.9 | 3 |
+| mark:webview2.environment | - | - | 59.0 | 64.9 | 64.9 | 3 |
+| mark:webview2.startCalled | - | - | 62.0 | 69.1 | 69.1 | 3 |
+| mark:paint.first | - | - | 304 | 312 | 312 | 3 |
+| mark:webview2.controller | - | - | 316 | 332 | 332 | 3 |
+| mark:webview2.ready | - | - | 370 | 376 | 376 | 3 |
+| mark:js.load ai-presets.js | - | - | 372 | 378 | 378 | 3 |
+| mark:js.load c-family.js | - | - | 376 | 383 | 383 | 3 |
+| mark:js.load grep.js | - | - | 377 | 384 | 384 | 3 |
+| mark:js.load markdown.js | - | - | 384 | 388 | 388 | 3 |
+| mark:js.load project-types.js | - | - | 386 | 389 | 389 | 3 |
+| mark:js.loaded | - | - | 386 | 389 | 389 | 3 |
+| mark:assistant | - | - | 387 | 389 | 389 | 3 |
+| mark:remote | - | - | 389 | 392 | 392 | 3 |
+| mark:startupFiles | - | - | 390 | 393 | 393 | 3 |
+| mark:ready | - | - | 390 | 393 | 393 | 3 |
+| mark:paint.firstAfterStartup | - | - | 398 | 401 | 401 | 3 |
+| span:draw.createDevice | - | - | 217 | 218 | 218 | 3 |
+| span:js.eval | - | - | 75.0 | 81.3 | 81.3 | 3 |
+| span:draw.flush | - | - | 15.2 | 15.4 | 15.4 | 3 |
+| span:draw.record | - | - | 11.9 | 12.5 | 12.5 | 3 |
+| span:icu.graphemeBoundaries | - | - | 8.53 | 8.78 | 8.78 | 3 |
+| span:draw.present | - | - | 3.58 | 3.74 | 3.74 | 3 |
+| span:js.host | - | - | 2.73 | 2.95 | 2.95 | 3 |
+| span:init.fonts | - | - | 1.58 | 1.59 | 1.59 | 3 |
 
 #### P3.js.10k — 10000 行の .js を指定して起動
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 3.3% / 中 7.6% / 後 1.5%、**画面が隠れた描画 6 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.3% / 中 8.1% / 後 1.3%、隠れた描画なし（6 件）
 
 | 指標（ms。印はプロセスの開始からの時刻、区間は起動の最初の描画までの合計） | 初回 中央値 | 初回 n | 2 回目以降 中央値 | p95 | 最大 | n |
 |---|---:|---:|---:|---:|---:|---:|
-| spawnToProcessStart | - | - | 0.62 | 0.63 | 0.63 | 3 |
-| spawnToReadySeenOutside | - | - | 441 | 471 | 471 | 3 |
-| open.findFile | - | - | 7.39 | 8.10 | 8.10 | 3 |
-| open.toFirstDrawn | - | - | 78.3 | 79.3 | 79.3 | 3 |
-| mark:wWinMain | - | - | 10.7 | 11.4 | 11.4 | 3 |
-| mark:ole | - | - | 14.5 | 15.7 | 15.7 | 3 |
-| mark:appUserModelId | - | - | 14.5 | 15.8 | 15.8 | 3 |
-| mark:editor | - | - | 24.0 | 26.0 | 26.0 | 3 |
-| mark:theme | - | - | 35.1 | 36.7 | 36.7 | 3 |
-| mark:renderer | - | - | 37.0 | 38.6 | 38.6 | 3 |
-| mark:window | - | - | 40.3 | 42.0 | 42.0 | 3 |
-| mark:showWindow | - | - | 47.0 | 48.0 | 48.0 | 3 |
-| mark:tsf | - | - | 52.0 | 53.9 | 53.9 | 3 |
-| mark:beforeWebView2 | - | - | 56.2 | 58.6 | 58.6 | 3 |
-| mark:webview2.environment | - | - | 62.1 | 66.1 | 66.1 | 3 |
-| mark:webview2.startCalled | - | - | 66.2 | 70.2 | 70.2 | 3 |
-| mark:paint.first | - | - | 371 | 373 | 373 | 3 |
-| mark:webview2.controller | - | - | 386 | 386 | 386 | 3 |
-| mark:webview2.ready | - | - | 412 | 443 | 443 | 3 |
-| mark:js.load ai-presets.js | - | - | 414 | 445 | 445 | 3 |
-| mark:js.load c-family.js | - | - | 418 | 453 | 453 | 3 |
-| mark:js.load grep.js | - | - | 420 | 455 | 455 | 3 |
-| mark:js.load markdown.js | - | - | 427 | 459 | 459 | 3 |
-| mark:js.load project-types.js | - | - | 428 | 461 | 461 | 3 |
-| mark:js.loaded | - | - | 428 | 461 | 461 | 3 |
-| mark:assistant | - | - | 429 | 462 | 462 | 3 |
-| mark:remote | - | - | 431 | 464 | 464 | 3 |
-| mark:startupFiles | - | - | 439 | 470 | 470 | 3 |
-| mark:ready | - | - | 439 | 470 | 470 | 3 |
-| mark:paint.firstAfterStartup | - | - | 504 | 543 | 543 | 3 |
-| span:draw.createDevice | - | - | 273 | 278 | 278 | 3 |
-| span:js.eval | - | - | 70.0 | 85.0 | 85.0 | 3 |
-| span:draw.present | - | - | 45.5 | 49.3 | 49.3 | 3 |
-| span:buffer.lineCount | - | - | 21.4 | 21.5 | 21.5 | 3 |
-| span:draw.flush | - | - | 18.0 | 18.3 | 18.3 | 3 |
-| span:icu.graphemeBoundaries | - | - | 14.8 | 15.1 | 15.1 | 3 |
-| span:draw.record | - | - | 12.1 | 13.2 | 13.2 | 3 |
-| span:js.host | - | - | 2.97 | 2.99 | 2.99 | 3 |
-| span:init.fonts | - | - | 1.82 | 1.88 | 1.88 | 3 |
+| spawnToProcessStart | - | - | 0.58 | 0.59 | 0.59 | 3 |
+| spawnToReadySeenOutside | - | - | 404 | 412 | 412 | 3 |
+| open.findFile | - | - | 5.21 | 5.27 | 5.27 | 3 |
+| open.toFirstDrawn | - | - | 12.6 | 13.1 | 13.1 | 3 |
+| mark:wWinMain | - | - | 11.0 | 11.2 | 11.2 | 3 |
+| mark:ole | - | - | 15.3 | 16.3 | 16.3 | 3 |
+| mark:appUserModelId | - | - | 15.3 | 16.4 | 16.4 | 3 |
+| mark:editor | - | - | 24.9 | 26.1 | 26.1 | 3 |
+| mark:theme | - | - | 35.7 | 36.8 | 36.8 | 3 |
+| mark:renderer | - | - | 37.3 | 38.7 | 38.7 | 3 |
+| mark:window | - | - | 40.7 | 42.5 | 42.5 | 3 |
+| mark:showWindow | - | - | 46.7 | 49.6 | 49.6 | 3 |
+| mark:tsf | - | - | 52.4 | 54.3 | 54.3 | 3 |
+| mark:beforeWebView2 | - | - | 56.7 | 58.2 | 58.2 | 3 |
+| mark:webview2.environment | - | - | 61.6 | 62.8 | 62.8 | 3 |
+| mark:webview2.startCalled | - | - | 65.2 | 66.6 | 66.6 | 3 |
+| mark:paint.first | - | - | 307 | 311 | 311 | 3 |
+| mark:webview2.controller | - | - | 322 | 325 | 325 | 3 |
+| mark:webview2.ready | - | - | 378 | 388 | 388 | 3 |
+| mark:js.load ai-presets.js | - | - | 383 | 390 | 390 | 3 |
+| mark:js.load c-family.js | - | - | 387 | 394 | 394 | 3 |
+| mark:js.load grep.js | - | - | 389 | 396 | 396 | 3 |
+| mark:js.load markdown.js | - | - | 393 | 400 | 400 | 3 |
+| mark:js.load project-types.js | - | - | 394 | 402 | 402 | 3 |
+| mark:js.loaded | - | - | 394 | 402 | 402 | 3 |
+| mark:assistant | - | - | 394 | 402 | 402 | 3 |
+| mark:remote | - | - | 397 | 404 | 404 | 3 |
+| mark:startupFiles | - | - | 402 | 410 | 410 | 3 |
+| mark:ready | - | - | 402 | 410 | 410 | 3 |
+| mark:paint.firstAfterStartup | - | - | 410 | 417 | 417 | 3 |
+| span:draw.createDevice | - | - | 216 | 221 | 221 | 3 |
+| span:js.eval | - | - | 84.1 | 87.3 | 87.3 | 3 |
+| span:draw.flush | - | - | 14.8 | 16.4 | 16.4 | 3 |
+| span:icu.graphemeBoundaries | - | - | 12.5 | 12.5 | 12.5 | 3 |
+| span:draw.record | - | - | 11.9 | 12.7 | 12.7 | 3 |
+| span:draw.present | - | - | 3.70 | 4.85 | 4.85 | 3 |
+| span:js.host | - | - | 2.86 | 2.87 | 2.87 | 3 |
+| span:init.fonts | - | - | 1.53 | 1.74 | 1.74 | 3 |
 
 #### P3.js.100k — 100000 行の .js を指定して起動
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 0.9% / 中 5.4% / 後 3.2%、**画面が隠れた描画 6 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.5% / 中 5.3% / 後 2.8%、隠れた描画なし（6 件）
 
 | 指標（ms。印はプロセスの開始からの時刻、区間は起動の最初の描画までの合計） | 初回 中央値 | 初回 n | 2 回目以降 中央値 | p95 | 最大 | n |
 |---|---:|---:|---:|---:|---:|---:|
-| spawnToProcessStart | - | - | 0.59 | 0.73 | 0.73 | 3 |
-| spawnToReadySeenOutside | - | - | 496 | 501 | 501 | 3 |
-| open.findFile | - | - | 53.2 | 53.2 | 53.2 | 3 |
-| open.toFirstDrawn | - | - | 317 | 318 | 318 | 3 |
-| mark:wWinMain | - | - | 10.7 | 11.5 | 11.5 | 3 |
-| mark:ole | - | - | 14.7 | 15.5 | 15.5 | 3 |
-| mark:appUserModelId | - | - | 14.7 | 15.5 | 15.5 | 3 |
-| mark:editor | - | - | 24.1 | 25.5 | 25.5 | 3 |
-| mark:theme | - | - | 34.7 | 36.2 | 36.2 | 3 |
-| mark:renderer | - | - | 36.5 | 37.8 | 37.8 | 3 |
-| mark:window | - | - | 40.2 | 41.2 | 41.2 | 3 |
-| mark:showWindow | - | - | 46.4 | 46.7 | 46.7 | 3 |
-| mark:tsf | - | - | 51.3 | 52.2 | 52.2 | 3 |
-| mark:beforeWebView2 | - | - | 55.4 | 56.3 | 56.3 | 3 |
-| mark:webview2.environment | - | - | 61.0 | 62.4 | 62.4 | 3 |
-| mark:webview2.startCalled | - | - | 64.7 | 66.1 | 66.1 | 3 |
-| mark:paint.first | - | - | 369 | 384 | 384 | 3 |
-| mark:webview2.controller | - | - | 383 | 397 | 397 | 3 |
-| mark:webview2.ready | - | - | 425 | 427 | 427 | 3 |
-| mark:js.load ai-presets.js | - | - | 427 | 429 | 429 | 3 |
-| mark:js.load c-family.js | - | - | 432 | 436 | 436 | 3 |
-| mark:js.load grep.js | - | - | 433 | 437 | 437 | 3 |
-| mark:js.load markdown.js | - | - | 437 | 441 | 441 | 3 |
-| mark:js.load project-types.js | - | - | 438 | 443 | 443 | 3 |
-| mark:js.loaded | - | - | 438 | 443 | 443 | 3 |
-| mark:assistant | - | - | 439 | 443 | 443 | 3 |
-| mark:remote | - | - | 441 | 446 | 446 | 3 |
-| mark:startupFiles | - | - | 494 | 499 | 499 | 3 |
-| mark:ready | - | - | 494 | 499 | 499 | 3 |
-| mark:paint.firstAfterStartup | - | - | 750 | 763 | 763 | 3 |
-| span:draw.createDevice | - | - | 280 | 292 | 292 | 3 |
-| span:buffer.lineCount | - | - | 212 | 220 | 220 | 3 |
-| span:js.eval | - | - | 55.5 | 65.9 | 65.9 | 3 |
-| span:icu.graphemeBoundaries | - | - | 53.8 | 54.7 | 54.7 | 3 |
-| span:draw.present | - | - | 39.2 | 48.4 | 48.4 | 3 |
-| span:draw.flush | - | - | 17.6 | 18.0 | 18.0 | 3 |
-| span:draw.record | - | - | 11.6 | 11.8 | 11.8 | 3 |
-| span:file.decode | - | - | 3.93 | 4.25 | 4.25 | 3 |
-| span:js.host | - | - | 2.78 | 3.22 | 3.22 | 3 |
-| span:startup.findFile | - | - | 2.03 | 2.11 | 2.11 | 3 |
-| span:init.fonts | - | - | 1.69 | 1.72 | 1.72 | 3 |
-| span:file.read | - | - | 1.11 | 1.16 | 1.16 | 3 |
+| spawnToProcessStart | - | - | 0.57 | 0.63 | 0.63 | 3 |
+| spawnToReadySeenOutside | - | - | 452 | 483 | 483 | 3 |
+| open.findFile | - | - | 51.1 | 51.5 | 51.5 | 3 |
+| open.toFirstDrawn | - | - | 60.5 | 61.6 | 61.6 | 3 |
+| mark:wWinMain | - | - | 10.6 | 10.7 | 10.7 | 3 |
+| mark:ole | - | - | 14.5 | 14.7 | 14.7 | 3 |
+| mark:appUserModelId | - | - | 14.5 | 14.8 | 14.8 | 3 |
+| mark:editor | - | - | 24.2 | 24.3 | 24.3 | 3 |
+| mark:theme | - | - | 34.9 | 35.4 | 35.4 | 3 |
+| mark:renderer | - | - | 36.9 | 37.1 | 37.1 | 3 |
+| mark:window | - | - | 40.3 | 40.5 | 40.5 | 3 |
+| mark:showWindow | - | - | 47.1 | 47.3 | 47.3 | 3 |
+| mark:tsf | - | - | 52.0 | 52.8 | 52.8 | 3 |
+| mark:beforeWebView2 | - | - | 56.0 | 56.4 | 56.4 | 3 |
+| mark:webview2.environment | - | - | 60.7 | 61.0 | 61.0 | 3 |
+| mark:webview2.startCalled | - | - | 64.2 | 65.0 | 65.0 | 3 |
+| mark:paint.first | - | - | 312 | 334 | 334 | 3 |
+| mark:webview2.controller | - | - | 324 | 354 | 354 | 3 |
+| mark:webview2.ready | - | - | 380 | 395 | 395 | 3 |
+| mark:js.load ai-presets.js | - | - | 382 | 399 | 399 | 3 |
+| mark:js.load c-family.js | - | - | 386 | 414 | 414 | 3 |
+| mark:js.load grep.js | - | - | 390 | 418 | 418 | 3 |
+| mark:js.load markdown.js | - | - | 395 | 426 | 426 | 3 |
+| mark:js.load project-types.js | - | - | 396 | 428 | 428 | 3 |
+| mark:js.loaded | - | - | 396 | 428 | 428 | 3 |
+| mark:assistant | - | - | 397 | 428 | 428 | 3 |
+| mark:remote | - | - | 399 | 431 | 431 | 3 |
+| mark:startupFiles | - | - | 451 | 482 | 482 | 3 |
+| mark:ready | - | - | 451 | 482 | 482 | 3 |
+| mark:paint.firstAfterStartup | - | - | 461 | 491 | 491 | 3 |
+| span:draw.createDevice | - | - | 222 | 246 | 246 | 3 |
+| span:js.eval | - | - | 81.8 | 114 | 114 | 3 |
+| span:icu.graphemeBoundaries | - | - | 53.1 | 53.7 | 53.7 | 3 |
+| span:draw.flush | - | - | 15.0 | 15.5 | 15.5 | 3 |
+| span:draw.record | - | - | 12.5 | 13.1 | 13.1 | 3 |
+| span:draw.present | - | - | 4.09 | 4.65 | 4.65 | 3 |
+| span:file.decode | - | - | 3.14 | 3.19 | 3.19 | 3 |
+| span:js.host | - | - | 2.96 | 3.37 | 3.37 | 3 |
+| span:startup.findFile | - | - | 1.90 | 2.07 | 2.07 | 3 |
+| span:init.fonts | - | - | 1.66 | 1.87 | 1.87 | 3 |
+| span:buffer.lineCount | - | - | 1.15 | 1.17 | 1.17 | 3 |
+| span:file.read | - | - | 0.96 | 0.97 | 0.97 | 3 |
 
 #### P3.longline.10k — 長い 1 行（10000 字の .txt）を指定して起動
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 2.1% / 中 8.2% / 後 0.7%、**画面が隠れた描画 6 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.9% / 中 8.4% / 後 1%、隠れた描画なし（6 件）
 
 | 指標（ms。印はプロセスの開始からの時刻、区間は起動の最初の描画までの合計） | 初回 中央値 | 初回 n | 2 回目以降 中央値 | p95 | 最大 | n |
 |---|---:|---:|---:|---:|---:|---:|
-| spawnToProcessStart | - | - | 0.61 | 0.62 | 0.62 | 3 |
-| spawnToReadySeenOutside | - | - | 446 | 457 | 457 | 3 |
-| open.findFile | - | - | 0.75 | 0.80 | 0.80 | 3 |
-| open.toFirstDrawn | - | - | 47.6 | 49.7 | 49.7 | 3 |
-| mark:wWinMain | - | - | 10.3 | 11.1 | 11.1 | 3 |
-| mark:ole | - | - | 14.1 | 15.1 | 15.1 | 3 |
-| mark:appUserModelId | - | - | 14.1 | 15.1 | 15.1 | 3 |
-| mark:editor | - | - | 23.6 | 25.1 | 25.1 | 3 |
-| mark:theme | - | - | 34.4 | 36.1 | 36.1 | 3 |
-| mark:renderer | - | - | 36.1 | 37.9 | 37.9 | 3 |
-| mark:window | - | - | 39.6 | 41.1 | 41.1 | 3 |
-| mark:showWindow | - | - | 45.9 | 46.9 | 46.9 | 3 |
-| mark:tsf | - | - | 52.3 | 52.9 | 52.9 | 3 |
-| mark:beforeWebView2 | - | - | 56.7 | 56.8 | 56.8 | 3 |
-| mark:webview2.environment | - | - | 62.1 | 63.2 | 63.2 | 3 |
-| mark:webview2.startCalled | - | - | 66.2 | 67.5 | 67.5 | 3 |
-| mark:paint.first | - | - | 384 | 385 | 385 | 3 |
-| mark:webview2.controller | - | - | 398 | 402 | 402 | 3 |
-| mark:webview2.ready | - | - | 424 | 434 | 434 | 3 |
-| mark:js.load ai-presets.js | - | - | 427 | 436 | 436 | 3 |
-| mark:js.load c-family.js | - | - | 433 | 441 | 441 | 3 |
-| mark:js.load grep.js | - | - | 434 | 445 | 445 | 3 |
-| mark:js.load markdown.js | - | - | 438 | 449 | 449 | 3 |
-| mark:js.load project-types.js | - | - | 440 | 451 | 451 | 3 |
-| mark:js.loaded | - | - | 440 | 451 | 451 | 3 |
-| mark:assistant | - | - | 440 | 451 | 451 | 3 |
-| mark:remote | - | - | 443 | 454 | 454 | 3 |
-| mark:startupFiles | - | - | 443 | 455 | 455 | 3 |
-| mark:ready | - | - | 444 | 455 | 455 | 3 |
-| mark:paint.firstAfterStartup | - | - | 488 | 492 | 492 | 3 |
-| span:draw.createDevice | - | - | 284 | 295 | 295 | 3 |
-| span:js.eval | - | - | 61.9 | 77.2 | 77.2 | 3 |
-| span:draw.present | - | - | 46.7 | 49.7 | 49.7 | 3 |
-| span:draw.flush | - | - | 18.0 | 20.1 | 20.1 | 3 |
-| span:icu.graphemeBoundaries | - | - | 8.33 | 8.45 | 8.45 | 3 |
-| span:draw.record | - | - | 8.01 | 9.11 | 9.11 | 3 |
-| span:js.host | - | - | 2.94 | 3.12 | 3.12 | 3 |
-| span:init.fonts | - | - | 1.53 | 1.71 | 1.71 | 3 |
+| spawnToProcessStart | - | - | 0.58 | 0.60 | 0.60 | 3 |
+| spawnToReadySeenOutside | - | - | 396 | 408 | 408 | 3 |
+| open.findFile | - | - | 0.55 | 0.56 | 0.56 | 3 |
+| open.toFirstDrawn | - | - | 2.81 | 2.91 | 2.91 | 3 |
+| mark:wWinMain | - | - | 10.9 | 11.3 | 11.3 | 3 |
+| mark:ole | - | - | 15.1 | 15.4 | 15.4 | 3 |
+| mark:appUserModelId | - | - | 15.2 | 15.5 | 15.5 | 3 |
+| mark:editor | - | - | 24.5 | 24.9 | 24.9 | 3 |
+| mark:theme | - | - | 35.0 | 35.4 | 35.4 | 3 |
+| mark:renderer | - | - | 37.1 | 37.2 | 37.2 | 3 |
+| mark:window | - | - | 40.2 | 41.1 | 41.1 | 3 |
+| mark:showWindow | - | - | 46.8 | 47.2 | 47.2 | 3 |
+| mark:tsf | - | - | 51.8 | 52.7 | 52.7 | 3 |
+| mark:beforeWebView2 | - | - | 55.8 | 56.6 | 56.6 | 3 |
+| mark:webview2.environment | - | - | 61.0 | 61.2 | 61.2 | 3 |
+| mark:webview2.startCalled | - | - | 64.2 | 64.5 | 64.5 | 3 |
+| mark:paint.first | - | - | 306 | 308 | 308 | 3 |
+| mark:webview2.controller | - | - | 320 | 322 | 322 | 3 |
+| mark:webview2.ready | - | - | 373 | 384 | 384 | 3 |
+| mark:js.load ai-presets.js | - | - | 377 | 387 | 387 | 3 |
+| mark:js.load c-family.js | - | - | 381 | 394 | 394 | 3 |
+| mark:js.load grep.js | - | - | 383 | 396 | 396 | 3 |
+| mark:js.load markdown.js | - | - | 389 | 400 | 400 | 3 |
+| mark:js.load project-types.js | - | - | 391 | 402 | 402 | 3 |
+| mark:js.loaded | - | - | 392 | 402 | 402 | 3 |
+| mark:assistant | - | - | 392 | 402 | 402 | 3 |
+| mark:remote | - | - | 394 | 405 | 405 | 3 |
+| mark:startupFiles | - | - | 395 | 405 | 405 | 3 |
+| mark:ready | - | - | 395 | 405 | 405 | 3 |
+| mark:paint.firstAfterStartup | - | - | 397 | 408 | 408 | 3 |
+| span:draw.createDevice | - | - | 217 | 218 | 218 | 3 |
+| span:js.eval | - | - | 82.1 | 90.9 | 90.9 | 3 |
+| span:draw.flush | - | - | 15.5 | 16.2 | 16.2 | 3 |
+| span:icu.graphemeBoundaries | - | - | 8.09 | 8.14 | 8.14 | 3 |
+| span:draw.record | - | - | 7.46 | 7.68 | 7.68 | 3 |
+| span:draw.present | - | - | 3.34 | 3.73 | 3.73 | 3 |
+| span:js.host | - | - | 2.88 | 2.93 | 2.93 | 3 |
+| span:init.fonts | - | - | 1.77 | 1.96 | 1.96 | 3 |
 
 #### P3.longline.100k — 長い 1 行（100000 字の .txt）を指定して起動
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.1% / 中 7% / 後 0.8%、**画面が隠れた描画 6 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.8% / 中 8.6% / 後 1.2%、隠れた描画なし（6 件）
 
 | 指標（ms。印はプロセスの開始からの時刻、区間は起動の最初の描画までの合計） | 初回 中央値 | 初回 n | 2 回目以降 中央値 | p95 | 最大 | n |
 |---|---:|---:|---:|---:|---:|---:|
 | spawnToProcessStart | - | - | 0.61 | 0.62 | 0.62 | 3 |
-| spawnToReadySeenOutside | - | - | 431 | 431 | 431 | 3 |
-| open.findFile | - | - | 2.91 | 3.97 | 3.97 | 3 |
-| open.toFirstDrawn | - | - | 43.4 | 44.6 | 44.6 | 3 |
-| mark:wWinMain | - | - | 10.7 | 11.1 | 11.1 | 3 |
-| mark:ole | - | - | 14.6 | 15.3 | 15.3 | 3 |
-| mark:appUserModelId | - | - | 14.6 | 15.3 | 15.3 | 3 |
-| mark:editor | - | - | 23.9 | 25.0 | 25.0 | 3 |
-| mark:theme | - | - | 34.7 | 35.4 | 35.4 | 3 |
-| mark:renderer | - | - | 36.3 | 37.1 | 37.1 | 3 |
-| mark:window | - | - | 39.2 | 40.2 | 40.2 | 3 |
-| mark:showWindow | - | - | 45.3 | 46.3 | 46.3 | 3 |
-| mark:tsf | - | - | 50.2 | 51.5 | 51.5 | 3 |
-| mark:beforeWebView2 | - | - | 54.1 | 55.6 | 55.6 | 3 |
-| mark:webview2.environment | - | - | 59.4 | 62.1 | 62.1 | 3 |
-| mark:webview2.startCalled | - | - | 63.3 | 65.9 | 65.9 | 3 |
-| mark:paint.first | - | - | 358 | 364 | 364 | 3 |
-| mark:webview2.controller | - | - | 371 | 376 | 376 | 3 |
-| mark:webview2.ready | - | - | 406 | 409 | 409 | 3 |
-| mark:js.load ai-presets.js | - | - | 409 | 411 | 411 | 3 |
-| mark:js.load c-family.js | - | - | 413 | 415 | 415 | 3 |
-| mark:js.load grep.js | - | - | 415 | 417 | 417 | 3 |
-| mark:js.load markdown.js | - | - | 421 | 422 | 422 | 3 |
-| mark:js.load project-types.js | - | - | 422 | 423 | 423 | 3 |
-| mark:js.loaded | - | - | 423 | 423 | 423 | 3 |
-| mark:assistant | - | - | 423 | 424 | 424 | 3 |
-| mark:remote | - | - | 426 | 427 | 427 | 3 |
-| mark:startupFiles | - | - | 428 | 429 | 429 | 3 |
-| mark:ready | - | - | 428 | 429 | 429 | 3 |
-| mark:paint.firstAfterStartup | - | - | 467 | 469 | 469 | 3 |
-| span:draw.createDevice | - | - | 269 | 272 | 272 | 3 |
-| span:js.eval | - | - | 56.8 | 62.0 | 62.0 | 3 |
-| span:draw.present | - | - | 40.7 | 41.7 | 41.7 | 3 |
-| span:draw.flush | - | - | 16.9 | 17.5 | 17.5 | 3 |
-| span:icu.graphemeBoundaries | - | - | 10.1 | 11.4 | 11.4 | 3 |
-| span:draw.record | - | - | 7.40 | 7.50 | 7.50 | 3 |
-| span:js.host | - | - | 3.21 | 3.42 | 3.42 | 3 |
-| span:init.fonts | - | - | 1.51 | 1.58 | 1.58 | 3 |
+| spawnToReadySeenOutside | - | - | 403 | 404 | 404 | 3 |
+| open.findFile | - | - | 2.70 | 2.72 | 2.72 | 3 |
+| open.toFirstDrawn | - | - | 5.04 | 5.06 | 5.06 | 3 |
+| mark:wWinMain | - | - | 10.6 | 11.6 | 11.6 | 3 |
+| mark:ole | - | - | 14.3 | 15.7 | 15.7 | 3 |
+| mark:appUserModelId | - | - | 14.4 | 15.8 | 15.8 | 3 |
+| mark:editor | - | - | 23.5 | 25.7 | 25.7 | 3 |
+| mark:theme | - | - | 34.1 | 36.8 | 36.8 | 3 |
+| mark:renderer | - | - | 35.9 | 38.5 | 38.5 | 3 |
+| mark:window | - | - | 39.6 | 41.6 | 41.6 | 3 |
+| mark:showWindow | - | - | 45.8 | 47.6 | 47.6 | 3 |
+| mark:tsf | - | - | 51.3 | 53.7 | 53.7 | 3 |
+| mark:beforeWebView2 | - | - | 55.3 | 58.0 | 58.0 | 3 |
+| mark:webview2.environment | - | - | 60.2 | 62.8 | 62.8 | 3 |
+| mark:webview2.startCalled | - | - | 65.4 | 66.0 | 66.0 | 3 |
+| mark:paint.first | - | - | 310 | 317 | 317 | 3 |
+| mark:webview2.controller | - | - | 329 | 329 | 329 | 3 |
+| mark:webview2.ready | - | - | 381 | 382 | 382 | 3 |
+| mark:js.load ai-presets.js | - | - | 383 | 384 | 384 | 3 |
+| mark:js.load c-family.js | - | - | 388 | 389 | 389 | 3 |
+| mark:js.load grep.js | - | - | 390 | 392 | 392 | 3 |
+| mark:js.load markdown.js | - | - | 394 | 396 | 396 | 3 |
+| mark:js.load project-types.js | - | - | 396 | 398 | 398 | 3 |
+| mark:js.loaded | - | - | 396 | 398 | 398 | 3 |
+| mark:assistant | - | - | 396 | 398 | 398 | 3 |
+| mark:remote | - | - | 399 | 401 | 401 | 3 |
+| mark:startupFiles | - | - | 402 | 403 | 403 | 3 |
+| mark:ready | - | - | 402 | 403 | 403 | 3 |
+| mark:paint.firstAfterStartup | - | - | 404 | 405 | 405 | 3 |
+| span:draw.createDevice | - | - | 220 | 226 | 226 | 3 |
+| span:js.eval | - | - | 84.6 | 84.8 | 84.8 | 3 |
+| span:draw.flush | - | - | 15.5 | 15.5 | 15.5 | 3 |
+| span:icu.graphemeBoundaries | - | - | 10.2 | 10.4 | 10.4 | 3 |
+| span:draw.record | - | - | 7.72 | 8.11 | 8.11 | 3 |
+| span:draw.present | - | - | 4.04 | 4.39 | 4.39 | 3 |
+| span:js.host | - | - | 2.99 | 2.99 | 2.99 | 3 |
+| span:init.fonts | - | - | 1.58 | 1.68 | 1.68 | 3 |
 
 #### P3.longline.1m — 長い 1 行（1000000 字の .txt）を指定して起動
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.4% / 中 9% / 後 1.4%、**画面が隠れた描画 6 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.9% / 中 9.5% / 後 1.2%、隠れた描画なし（6 件）
 
 | 指標（ms。印はプロセスの開始からの時刻、区間は起動の最初の描画までの合計） | 初回 中央値 | 初回 n | 2 回目以降 中央値 | p95 | 最大 | n |
 |---|---:|---:|---:|---:|---:|---:|
-| spawnToProcessStart | - | - | 0.57 | 0.57 | 0.57 | 3 |
-| spawnToReadySeenOutside | - | - | 475 | 480 | 480 | 3 |
-| open.findFile | - | - | 33.8 | 35.4 | 35.4 | 3 |
-| open.toFirstDrawn | - | - | 77.8 | 78.9 | 78.9 | 3 |
-| mark:wWinMain | - | - | 10.4 | 11.0 | 11.0 | 3 |
-| mark:ole | - | - | 14.6 | 15.1 | 15.1 | 3 |
-| mark:appUserModelId | - | - | 14.7 | 15.1 | 15.1 | 3 |
-| mark:editor | - | - | 24.4 | 24.5 | 24.5 | 3 |
-| mark:theme | - | - | 35.1 | 35.2 | 35.2 | 3 |
-| mark:renderer | - | - | 36.8 | 37.1 | 37.1 | 3 |
-| mark:window | - | - | 39.7 | 40.5 | 40.5 | 3 |
-| mark:showWindow | - | - | 46.6 | 46.7 | 46.7 | 3 |
-| mark:tsf | - | - | 51.6 | 52.4 | 52.4 | 3 |
-| mark:beforeWebView2 | - | - | 56.2 | 56.5 | 56.5 | 3 |
-| mark:webview2.environment | - | - | 62.4 | 62.9 | 62.9 | 3 |
-| mark:webview2.startCalled | - | - | 66.3 | 68.3 | 68.3 | 3 |
-| mark:paint.first | - | - | 362 | 370 | 370 | 3 |
-| mark:webview2.controller | - | - | 375 | 383 | 383 | 3 |
-| mark:webview2.ready | - | - | 416 | 423 | 423 | 3 |
-| mark:js.load ai-presets.js | - | - | 418 | 425 | 425 | 3 |
-| mark:js.load c-family.js | - | - | 426 | 433 | 433 | 3 |
-| mark:js.load grep.js | - | - | 428 | 435 | 435 | 3 |
-| mark:js.load markdown.js | - | - | 433 | 439 | 439 | 3 |
-| mark:js.load project-types.js | - | - | 435 | 441 | 441 | 3 |
-| mark:js.loaded | - | - | 435 | 442 | 442 | 3 |
-| mark:assistant | - | - | 435 | 442 | 442 | 3 |
-| mark:remote | - | - | 438 | 445 | 445 | 3 |
-| mark:startupFiles | - | - | 473 | 479 | 479 | 3 |
-| mark:ready | - | - | 473 | 479 | 479 | 3 |
-| mark:paint.firstAfterStartup | - | - | 517 | 523 | 523 | 3 |
-| span:draw.createDevice | - | - | 269 | 274 | 274 | 3 |
-| span:js.eval | - | - | 68.1 | 69.7 | 69.7 | 3 |
-| span:draw.present | - | - | 42.7 | 45.4 | 45.4 | 3 |
-| span:icu.graphemeBoundaries | - | - | 38.2 | 38.7 | 38.7 | 3 |
-| span:draw.flush | - | - | 17.4 | 17.9 | 17.9 | 3 |
-| span:draw.record | - | - | 7.72 | 7.99 | 7.99 | 3 |
-| span:file.decode | - | - | 2.89 | 3.20 | 3.20 | 3 |
-| span:js.host | - | - | 2.83 | 3.32 | 3.32 | 3 |
-| span:init.fonts | - | - | 1.65 | 1.78 | 1.78 | 3 |
-| span:buffer.lineCount | - | - | 1.46 | 1.56 | 1.56 | 3 |
-| span:startup.findFile | - | - | 1.02 | 1.15 | 1.15 | 3 |
-| span:file.read | - | - | 0.61 | 0.75 | 0.75 | 3 |
+| spawnToProcessStart | - | - | 0.58 | 0.58 | 0.58 | 3 |
+| spawnToReadySeenOutside | - | - | 452 | 456 | 456 | 3 |
+| open.findFile | - | - | 24.0 | 24.2 | 24.2 | 3 |
+| open.toFirstDrawn | - | - | 27.0 | 27.4 | 27.4 | 3 |
+| mark:wWinMain | - | - | 10.7 | 11.0 | 11.0 | 3 |
+| mark:ole | - | - | 14.7 | 15.0 | 15.0 | 3 |
+| mark:appUserModelId | - | - | 14.7 | 15.0 | 15.0 | 3 |
+| mark:editor | - | - | 24.0 | 25.3 | 25.3 | 3 |
+| mark:theme | - | - | 34.5 | 36.1 | 36.1 | 3 |
+| mark:renderer | - | - | 36.1 | 37.8 | 37.8 | 3 |
+| mark:window | - | - | 39.6 | 42.2 | 42.2 | 3 |
+| mark:showWindow | - | - | 45.6 | 48.5 | 48.5 | 3 |
+| mark:tsf | - | - | 50.8 | 53.7 | 53.7 | 3 |
+| mark:beforeWebView2 | - | - | 54.9 | 57.5 | 57.5 | 3 |
+| mark:webview2.environment | - | - | 60.0 | 62.5 | 62.5 | 3 |
+| mark:webview2.startCalled | - | - | 64.5 | 66.8 | 66.8 | 3 |
+| mark:paint.first | - | - | 310 | 313 | 313 | 3 |
+| mark:webview2.controller | - | - | 327 | 336 | 336 | 3 |
+| mark:webview2.ready | - | - | 382 | 408 | 408 | 3 |
+| mark:js.load ai-presets.js | - | - | 385 | 409 | 409 | 3 |
+| mark:js.load c-family.js | - | - | 393 | 414 | 414 | 3 |
+| mark:js.load grep.js | - | - | 396 | 418 | 418 | 3 |
+| mark:js.load markdown.js | - | - | 411 | 422 | 422 | 3 |
+| mark:js.load project-types.js | - | - | 424 | 427 | 427 | 3 |
+| mark:js.loaded | - | - | 424 | 427 | 427 | 3 |
+| mark:assistant | - | - | 424 | 428 | 428 | 3 |
+| mark:remote | - | - | 426 | 430 | 430 | 3 |
+| mark:startupFiles | - | - | 450 | 455 | 455 | 3 |
+| mark:ready | - | - | 450 | 455 | 455 | 3 |
+| mark:paint.firstAfterStartup | - | - | 453 | 458 | 458 | 3 |
+| span:draw.createDevice | - | - | 216 | 222 | 222 | 3 |
+| span:js.eval | - | - | 113 | 119 | 119 | 3 |
+| span:icu.graphemeBoundaries | - | - | 28.1 | 28.4 | 28.4 | 3 |
+| span:draw.flush | - | - | 16.3 | 16.3 | 16.3 | 3 |
+| span:draw.record | - | - | 7.88 | 7.97 | 7.97 | 3 |
+| span:draw.present | - | - | 3.71 | 4.33 | 4.33 | 3 |
+| span:js.host | - | - | 2.97 | 3.14 | 3.14 | 3 |
+| span:file.decode | - | - | 2.14 | 2.20 | 2.20 | 3 |
+| span:init.fonts | - | - | 1.53 | 1.66 | 1.66 | 3 |
+| span:startup.findFile | - | - | 1.01 | 1.05 | 1.05 | 3 |
+| span:file.read | - | - | 0.64 | 0.68 | 0.68 | 3 |
 
 #### P3.txt.1k — 1000 行の .txt を指定して起動
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 0.7% / 中 9.3% / 後 3.5%、**画面が隠れた描画 6 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.9% / 中 7.5% / 後 1.4%、隠れた描画なし（6 件）
 
 | 指標（ms。印はプロセスの開始からの時刻、区間は起動の最初の描画までの合計） | 初回 中央値 | 初回 n | 2 回目以降 中央値 | p95 | 最大 | n |
 |---|---:|---:|---:|---:|---:|---:|
-| spawnToProcessStart | - | - | 0.61 | 0.62 | 0.62 | 3 |
-| spawnToReadySeenOutside | - | - | 436 | 437 | 437 | 3 |
-| open.findFile | - | - | 2.55 | 3.78 | 3.78 | 3 |
-| open.toFirstDrawn | - | - | 85.1 | 88.0 | 88.0 | 3 |
-| mark:wWinMain | - | - | 10.5 | 10.9 | 10.9 | 3 |
-| mark:ole | - | - | 14.2 | 14.9 | 14.9 | 3 |
-| mark:appUserModelId | - | - | 14.2 | 14.9 | 14.9 | 3 |
-| mark:editor | - | - | 23.6 | 24.5 | 24.5 | 3 |
-| mark:theme | - | - | 34.6 | 35.3 | 35.3 | 3 |
-| mark:renderer | - | - | 36.5 | 36.9 | 36.9 | 3 |
-| mark:window | - | - | 40.2 | 40.4 | 40.4 | 3 |
-| mark:showWindow | - | - | 46.4 | 47.8 | 47.8 | 3 |
-| mark:tsf | - | - | 51.6 | 52.8 | 52.8 | 3 |
-| mark:beforeWebView2 | - | - | 55.6 | 56.6 | 56.6 | 3 |
-| mark:webview2.environment | - | - | 60.8 | 62.3 | 62.3 | 3 |
-| mark:webview2.startCalled | - | - | 64.6 | 66.7 | 66.7 | 3 |
-| mark:paint.first | - | - | 355 | 369 | 369 | 3 |
-| mark:webview2.controller | - | - | 371 | 382 | 382 | 3 |
-| mark:webview2.ready | - | - | 412 | 413 | 413 | 3 |
-| mark:js.load ai-presets.js | - | - | 414 | 416 | 416 | 3 |
-| mark:js.load c-family.js | - | - | 419 | 420 | 420 | 3 |
-| mark:js.load grep.js | - | - | 420 | 421 | 421 | 3 |
-| mark:js.load markdown.js | - | - | 425 | 427 | 427 | 3 |
-| mark:js.load project-types.js | - | - | 428 | 429 | 429 | 3 |
-| mark:js.loaded | - | - | 428 | 429 | 429 | 3 |
-| mark:assistant | - | - | 428 | 429 | 429 | 3 |
-| mark:remote | - | - | 431 | 431 | 431 | 3 |
-| mark:startupFiles | - | - | 434 | 435 | 435 | 3 |
-| mark:ready | - | - | 434 | 435 | 435 | 3 |
-| mark:paint.firstAfterStartup | - | - | 516 | 519 | 519 | 3 |
-| span:draw.createDevice | - | - | 264 | 275 | 275 | 3 |
-| span:js.eval | - | - | 62.8 | 70.7 | 70.7 | 3 |
-| span:draw.present | - | - | 46.1 | 46.2 | 46.2 | 3 |
-| span:draw.record | - | - | 44.8 | 46.9 | 46.9 | 3 |
-| span:draw.flush | - | - | 16.9 | 17.4 | 17.4 | 3 |
-| span:icu.graphemeBoundaries | - | - | 10.1 | 10.9 | 10.9 | 3 |
-| span:js.host | - | - | 2.70 | 2.77 | 2.77 | 3 |
-| span:init.fonts | - | - | 1.53 | 1.73 | 1.73 | 3 |
+| spawnToProcessStart | - | - | 0.58 | 0.58 | 0.58 | 3 |
+| spawnToReadySeenOutside | - | - | 396 | 401 | 401 | 3 |
+| open.findFile | - | - | 2.42 | 2.45 | 2.45 | 3 |
+| open.toFirstDrawn | - | - | 35.3 | 35.5 | 35.5 | 3 |
+| mark:wWinMain | - | - | 10.9 | 10.9 | 10.9 | 3 |
+| mark:ole | - | - | 15.0 | 15.0 | 15.0 | 3 |
+| mark:appUserModelId | - | - | 15.0 | 15.1 | 15.1 | 3 |
+| mark:editor | - | - | 24.4 | 24.5 | 24.5 | 3 |
+| mark:theme | - | - | 35.0 | 35.3 | 35.3 | 3 |
+| mark:renderer | - | - | 36.7 | 37.2 | 37.2 | 3 |
+| mark:window | - | - | 39.8 | 40.4 | 40.4 | 3 |
+| mark:showWindow | - | - | 45.8 | 48.2 | 48.2 | 3 |
+| mark:tsf | - | - | 51.3 | 53.6 | 53.6 | 3 |
+| mark:beforeWebView2 | - | - | 55.3 | 57.4 | 57.4 | 3 |
+| mark:webview2.environment | - | - | 61.1 | 61.9 | 61.9 | 3 |
+| mark:webview2.startCalled | - | - | 65.1 | 65.7 | 65.7 | 3 |
+| mark:paint.first | - | - | 308 | 312 | 312 | 3 |
+| mark:webview2.controller | - | - | 320 | 323 | 323 | 3 |
+| mark:webview2.ready | - | - | 373 | 375 | 375 | 3 |
+| mark:js.load ai-presets.js | - | - | 377 | 378 | 378 | 3 |
+| mark:js.load c-family.js | - | - | 382 | 382 | 382 | 3 |
+| mark:js.load grep.js | - | - | 383 | 384 | 384 | 3 |
+| mark:js.load markdown.js | - | - | 387 | 392 | 392 | 3 |
+| mark:js.load project-types.js | - | - | 389 | 394 | 394 | 3 |
+| mark:js.loaded | - | - | 389 | 394 | 394 | 3 |
+| mark:assistant | - | - | 390 | 394 | 394 | 3 |
+| mark:remote | - | - | 392 | 397 | 397 | 3 |
+| mark:startupFiles | - | - | 394 | 399 | 399 | 3 |
+| mark:ready | - | - | 394 | 399 | 399 | 3 |
+| mark:paint.firstAfterStartup | - | - | 427 | 432 | 432 | 3 |
+| span:draw.createDevice | - | - | 217 | 220 | 220 | 3 |
+| span:js.eval | - | - | 78.9 | 79.2 | 79.2 | 3 |
+| span:draw.record | - | - | 37.8 | 38.3 | 38.3 | 3 |
+| span:draw.flush | - | - | 15.6 | 15.9 | 15.9 | 3 |
+| span:icu.graphemeBoundaries | - | - | 9.83 | 9.87 | 9.87 | 3 |
+| span:draw.present | - | - | 3.57 | 4.05 | 4.05 | 3 |
+| span:js.host | - | - | 2.83 | 3.03 | 3.03 | 3 |
+| span:init.fonts | - | - | 1.65 | 1.74 | 1.74 | 3 |
 
 #### P3.txt.10k — 10000 行の .txt を指定して起動
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.1% / 中 7.9% / 後 2.1%、**画面が隠れた描画 6 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.1% / 中 7.5% / 後 1.8%、隠れた描画なし（6 件）
 
 | 指標（ms。印はプロセスの開始からの時刻、区間は起動の最初の描画までの合計） | 初回 中央値 | 初回 n | 2 回目以降 中央値 | p95 | 最大 | n |
 |---|---:|---:|---:|---:|---:|---:|
-| spawnToProcessStart | - | - | 0.59 | 0.60 | 0.60 | 3 |
-| spawnToReadySeenOutside | - | - | 468 | 474 | 474 | 3 |
-| open.findFile | - | - | 32.3 | 33.9 | 33.9 | 3 |
-| open.toFirstDrawn | - | - | 108 | 113 | 113 | 3 |
-| mark:wWinMain | - | - | 10.4 | 11.1 | 11.1 | 3 |
-| mark:ole | - | - | 14.7 | 14.9 | 14.9 | 3 |
-| mark:appUserModelId | - | - | 14.7 | 14.9 | 14.9 | 3 |
-| mark:editor | - | - | 24.1 | 24.4 | 24.4 | 3 |
-| mark:theme | - | - | 34.7 | 35.1 | 35.1 | 3 |
-| mark:renderer | - | - | 36.3 | 36.9 | 36.9 | 3 |
-| mark:window | - | - | 39.7 | 41.1 | 41.1 | 3 |
-| mark:showWindow | - | - | 46.0 | 47.9 | 47.9 | 3 |
-| mark:tsf | - | - | 51.1 | 53.9 | 53.9 | 3 |
-| mark:beforeWebView2 | - | - | 54.8 | 58.0 | 58.0 | 3 |
-| mark:webview2.environment | - | - | 60.4 | 64.4 | 64.4 | 3 |
-| mark:webview2.startCalled | - | - | 64.3 | 67.6 | 67.6 | 3 |
-| mark:paint.first | - | - | 367 | 371 | 371 | 3 |
-| mark:webview2.controller | - | - | 383 | 384 | 384 | 3 |
-| mark:webview2.ready | - | - | 417 | 422 | 422 | 3 |
-| mark:js.load ai-presets.js | - | - | 419 | 424 | 424 | 3 |
-| mark:js.load c-family.js | - | - | 425 | 428 | 428 | 3 |
-| mark:js.load grep.js | - | - | 429 | 430 | 430 | 3 |
-| mark:js.load markdown.js | - | - | 433 | 434 | 434 | 3 |
-| mark:js.load project-types.js | - | - | 435 | 436 | 436 | 3 |
-| mark:js.loaded | - | - | 435 | 436 | 436 | 3 |
-| mark:assistant | - | - | 436 | 437 | 437 | 3 |
-| mark:remote | - | - | 438 | 439 | 439 | 3 |
-| mark:startupFiles | - | - | 465 | 473 | 473 | 3 |
-| mark:ready | - | - | 465 | 473 | 473 | 3 |
-| mark:paint.firstAfterStartup | - | - | 545 | 552 | 552 | 3 |
-| span:draw.createDevice | - | - | 275 | 276 | 276 | 3 |
-| span:js.eval | - | - | 60.8 | 70.0 | 70.0 | 3 |
-| span:draw.record | - | - | 45.2 | 45.3 | 45.3 | 3 |
-| span:draw.present | - | - | 41.5 | 46.4 | 46.4 | 3 |
-| span:icu.graphemeBoundaries | - | - | 36.6 | 36.8 | 36.8 | 3 |
-| span:draw.flush | - | - | 17.4 | 19.0 | 19.0 | 3 |
-| span:js.host | - | - | 2.91 | 3.41 | 3.41 | 3 |
-| span:file.decode | - | - | 2.89 | 3.18 | 3.18 | 3 |
-| span:init.fonts | - | - | 1.74 | 1.75 | 1.75 | 3 |
-| span:buffer.lineCount | - | - | 1.45 | 1.46 | 1.46 | 3 |
-| span:startup.findFile | - | - | 1.03 | 1.18 | 1.18 | 3 |
-| span:file.read | - | - | 0.66 | 0.75 | 0.75 | 3 |
+| spawnToProcessStart | - | - | 0.58 | 0.61 | 0.61 | 3 |
+| spawnToReadySeenOutside | - | - | 414 | 417 | 417 | 3 |
+| open.findFile | - | - | 21.6 | 21.8 | 21.8 | 3 |
+| open.toFirstDrawn | - | - | 55.1 | 56.9 | 56.9 | 3 |
+| mark:wWinMain | - | - | 10.8 | 10.9 | 10.9 | 3 |
+| mark:ole | - | - | 14.5 | 14.9 | 14.9 | 3 |
+| mark:appUserModelId | - | - | 14.5 | 14.9 | 14.9 | 3 |
+| mark:editor | - | - | 23.7 | 24.6 | 24.6 | 3 |
+| mark:theme | - | - | 34.4 | 35.4 | 35.4 | 3 |
+| mark:renderer | - | - | 36.0 | 37.3 | 37.3 | 3 |
+| mark:window | - | - | 39.4 | 41.7 | 41.7 | 3 |
+| mark:showWindow | - | - | 45.5 | 47.7 | 47.7 | 3 |
+| mark:tsf | - | - | 50.2 | 52.3 | 52.3 | 3 |
+| mark:beforeWebView2 | - | - | 54.0 | 56.6 | 56.6 | 3 |
+| mark:webview2.environment | - | - | 58.5 | 62.3 | 62.3 | 3 |
+| mark:webview2.startCalled | - | - | 61.4 | 65.9 | 65.9 | 3 |
+| mark:paint.first | - | - | 304 | 307 | 307 | 3 |
+| mark:webview2.controller | - | - | 314 | 321 | 321 | 3 |
+| mark:webview2.ready | - | - | 370 | 375 | 375 | 3 |
+| mark:js.load ai-presets.js | - | - | 372 | 377 | 377 | 3 |
+| mark:js.load c-family.js | - | - | 377 | 385 | 385 | 3 |
+| mark:js.load grep.js | - | - | 378 | 386 | 386 | 3 |
+| mark:js.load markdown.js | - | - | 385 | 390 | 390 | 3 |
+| mark:js.load project-types.js | - | - | 387 | 391 | 391 | 3 |
+| mark:js.loaded | - | - | 387 | 391 | 391 | 3 |
+| mark:assistant | - | - | 388 | 392 | 392 | 3 |
+| mark:remote | - | - | 390 | 394 | 394 | 3 |
+| mark:startupFiles | - | - | 412 | 416 | 416 | 3 |
+| mark:ready | - | - | 412 | 416 | 416 | 3 |
+| mark:paint.firstAfterStartup | - | - | 445 | 448 | 448 | 3 |
+| span:draw.createDevice | - | - | 216 | 217 | 217 | 3 |
+| span:js.eval | - | - | 80.0 | 81.2 | 81.2 | 3 |
+| span:draw.record | - | - | 37.6 | 39.1 | 39.1 | 3 |
+| span:icu.graphemeBoundaries | - | - | 26.3 | 26.3 | 26.3 | 3 |
+| span:draw.flush | - | - | 15.2 | 15.5 | 15.5 | 3 |
+| span:draw.present | - | - | 4.23 | 4.25 | 4.25 | 3 |
+| span:js.host | - | - | 2.95 | 3.00 | 3.00 | 3 |
+| span:file.decode | - | - | 1.83 | 1.85 | 1.85 | 3 |
+| span:init.fonts | - | - | 1.75 | 1.79 | 1.79 | 3 |
+| span:startup.findFile | - | - | 0.97 | 1.04 | 1.04 | 3 |
+| span:file.read | - | - | 0.58 | 0.59 | 0.59 | 3 |
 
 #### P3.txt.100k — 100000 行の .txt を指定して起動
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.4% / 中 6.8% / 後 2%、**画面が隠れた描画 6 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.4% / 中 5.6% / 後 2.4%、隠れた描画なし（6 件）
 
 | 指標（ms。印はプロセスの開始からの時刻、区間は起動の最初の描画までの合計） | 初回 中央値 | 初回 n | 2 回目以降 中央値 | p95 | 最大 | n |
 |---|---:|---:|---:|---:|---:|---:|
-| spawnToProcessStart | - | - | 0.60 | 0.62 | 0.62 | 3 |
-| spawnToReadySeenOutside | - | - | 741 | 748 | 748 | 3 |
-| open.findFile | - | - | 291 | 299 | 299 | 3 |
-| open.toFirstDrawn | - | - | 377 | 383 | 383 | 3 |
-| mark:wWinMain | - | - | 10.7 | 12.7 | 12.7 | 3 |
-| mark:ole | - | - | 15.2 | 16.8 | 16.8 | 3 |
-| mark:appUserModelId | - | - | 15.3 | 16.9 | 16.9 | 3 |
-| mark:editor | - | - | 25.0 | 26.7 | 26.7 | 3 |
-| mark:theme | - | - | 35.9 | 38.2 | 38.2 | 3 |
-| mark:renderer | - | - | 37.7 | 40.0 | 40.0 | 3 |
-| mark:window | - | - | 41.4 | 44.5 | 44.5 | 3 |
-| mark:showWindow | - | - | 50.1 | 51.4 | 51.4 | 3 |
-| mark:tsf | - | - | 55.8 | 57.6 | 57.6 | 3 |
-| mark:beforeWebView2 | - | - | 60.3 | 61.5 | 61.5 | 3 |
-| mark:webview2.environment | - | - | 68.1 | 68.5 | 68.5 | 3 |
-| mark:webview2.startCalled | - | - | 72.5 | 72.8 | 72.8 | 3 |
-| mark:paint.first | - | - | 369 | 384 | 384 | 3 |
-| mark:webview2.controller | - | - | 382 | 399 | 399 | 3 |
-| mark:webview2.ready | - | - | 421 | 433 | 433 | 3 |
-| mark:js.load ai-presets.js | - | - | 424 | 439 | 439 | 3 |
-| mark:js.load c-family.js | - | - | 428 | 445 | 445 | 3 |
-| mark:js.load grep.js | - | - | 430 | 447 | 447 | 3 |
-| mark:js.load markdown.js | - | - | 436 | 452 | 452 | 3 |
-| mark:js.load project-types.js | - | - | 438 | 454 | 454 | 3 |
-| mark:js.loaded | - | - | 438 | 454 | 454 | 3 |
-| mark:assistant | - | - | 439 | 454 | 454 | 3 |
-| mark:remote | - | - | 441 | 457 | 457 | 3 |
-| mark:startupFiles | - | - | 740 | 746 | 746 | 3 |
-| mark:ready | - | - | 740 | 746 | 746 | 3 |
-| mark:paint.firstAfterStartup | - | - | 824 | 831 | 831 | 3 |
-| span:draw.createDevice | - | - | 276 | 284 | 284 | 3 |
-| span:icu.graphemeBoundaries | - | - | 265 | 268 | 268 | 3 |
-| span:js.eval | - | - | 65.7 | 70.8 | 70.8 | 3 |
-| span:draw.present | - | - | 41.0 | 42.3 | 42.3 | 3 |
-| span:draw.record | - | - | 38.0 | 38.8 | 38.8 | 3 |
-| span:file.decode | - | - | 22.7 | 25.3 | 25.3 | 3 |
-| span:draw.flush | - | - | 16.8 | 17.6 | 17.6 | 3 |
-| span:buffer.lineCount | - | - | 14.4 | 14.8 | 14.8 | 3 |
-| span:startup.findFile | - | - | 8.24 | 8.39 | 8.39 | 3 |
-| span:file.read | - | - | 5.51 | 6.83 | 6.83 | 3 |
-| span:js.host | - | - | 3.15 | 3.79 | 3.79 | 3 |
-| span:init.fonts | - | - | 1.69 | 1.73 | 1.73 | 3 |
+| spawnToProcessStart | - | - | 0.58 | 0.58 | 0.58 | 3 |
+| spawnToReadySeenOutside | - | - | 613 | 614 | 614 | 3 |
+| open.findFile | - | - | 216 | 218 | 218 | 3 |
+| open.toFirstDrawn | - | - | 253 | 257 | 257 | 3 |
+| mark:wWinMain | - | - | 10.5 | 10.8 | 10.8 | 3 |
+| mark:ole | - | - | 14.4 | 14.6 | 14.6 | 3 |
+| mark:appUserModelId | - | - | 14.4 | 14.7 | 14.7 | 3 |
+| mark:editor | - | - | 23.9 | 24.0 | 24.0 | 3 |
+| mark:theme | - | - | 34.4 | 34.8 | 34.8 | 3 |
+| mark:renderer | - | - | 36.1 | 36.4 | 36.4 | 3 |
+| mark:window | - | - | 39.7 | 39.7 | 39.7 | 3 |
+| mark:showWindow | - | - | 45.7 | 45.9 | 45.9 | 3 |
+| mark:tsf | - | - | 50.3 | 51.2 | 51.2 | 3 |
+| mark:beforeWebView2 | - | - | 54.7 | 55.3 | 55.3 | 3 |
+| mark:webview2.environment | - | - | 59.1 | 60.2 | 60.2 | 3 |
+| mark:webview2.startCalled | - | - | 62.5 | 63.5 | 63.5 | 3 |
+| mark:paint.first | - | - | 311 | 311 | 311 | 3 |
+| mark:webview2.controller | - | - | 323 | 323 | 323 | 3 |
+| mark:webview2.ready | - | - | 374 | 375 | 375 | 3 |
+| mark:js.load ai-presets.js | - | - | 378 | 380 | 380 | 3 |
+| mark:js.load c-family.js | - | - | 383 | 385 | 385 | 3 |
+| mark:js.load grep.js | - | - | 385 | 386 | 386 | 3 |
+| mark:js.load markdown.js | - | - | 389 | 390 | 390 | 3 |
+| mark:js.load project-types.js | - | - | 391 | 391 | 391 | 3 |
+| mark:js.loaded | - | - | 391 | 391 | 391 | 3 |
+| mark:assistant | - | - | 391 | 392 | 392 | 3 |
+| mark:remote | - | - | 394 | 394 | 394 | 3 |
+| mark:startupFiles | - | - | 610 | 612 | 612 | 3 |
+| mark:ready | - | - | 610 | 612 | 612 | 3 |
+| mark:paint.firstAfterStartup | - | - | 647 | 650 | 650 | 3 |
+| span:draw.createDevice | - | - | 222 | 222 | 222 | 3 |
+| span:icu.graphemeBoundaries | - | - | 193 | 195 | 195 | 3 |
+| span:js.eval | - | - | 76.8 | 83.9 | 83.9 | 3 |
+| span:draw.record | - | - | 37.9 | 38.7 | 38.7 | 3 |
+| span:file.decode | - | - | 18.4 | 18.5 | 18.5 | 3 |
+| span:draw.flush | - | - | 15.8 | 16.4 | 16.4 | 3 |
+| span:startup.findFile | - | - | 7.44 | 7.50 | 7.50 | 3 |
+| span:file.read | - | - | 5.41 | 5.47 | 5.47 | 3 |
+| span:buffer.lineCount | - | - | 4.65 | 4.72 | 4.72 | 3 |
+| span:draw.present | - | - | 3.62 | 3.64 | 3.64 | 3 |
+| span:js.host | - | - | 2.92 | 2.97 | 2.97 | 3 |
+| span:init.fonts | - | - | 1.53 | 1.64 | 1.64 | 3 |
 
 <!-- perf:end P3 -->
 
@@ -683,79 +783,79 @@ perf::mark("webview2.ready");                // 起動の段などの 1 点
 
 | 操作（打鍵→描き始めの中央値 ms。括弧は自分の時間が最も大きい区間） | P4.js.1k | P4.js.10k | P4.js.100k |
 |---|---:|---:|---:|
-| 挿入@先頭 | 3.14（buffer.lineCount 2.07） | 24.6（buffer.lineCount 19.4） | 247（buffer.lineCount 198） |
-| 削除@先頭 | 3.06（buffer.lineCount 2.03） | 24.4（buffer.lineCount 19.4） | 249（buffer.lineCount 201） |
-| C-f@先頭 | 2.26（buffer.lineCount 1.89） | 19.3（buffer.lineCount 18.9） | 198（buffer.lineCount 197） |
-| C-n@先頭 | 2.30（buffer.lineCount 1.89） | 19.8（buffer.lineCount 19.3） | 206（buffer.lineCount 205） |
-| C-v | 2.57（buffer.lineCount 1.90） | 20.3（buffer.lineCount 19.5） | 201（buffer.lineCount 200） |
-| M->（初回） | 1.61（highlight 1.01） | 22.9（highlight 18.0） | 240（highlight 191） |
-| M-< | 2.24（buffer.lineCount 1.86） | 19.7（buffer.lineCount 19.1） | 196（buffer.lineCount 194） |
-| 挿入@末尾 | 0.95 | 8.03（icu.graphemeBoundaries 4.36） | 80.7（icu.graphemeBoundaries 45.2） |
-| 削除@末尾 | 0.95 | 10.9（icu.graphemeBoundaries 6.42） | 80.2（icu.graphemeBoundaries 44.9） |
-| 挿入@中ほど | 3.23（buffer.lineCount 1.88） | 29.4（buffer.lineCount 19.1） | 301（buffer.lineCount 201） |
-| 削除@中ほど | 3.23（buffer.lineCount 1.88） | 29.6（buffer.lineCount 19.3） | 303（buffer.lineCount 202） |
-| C-n@中ほど | 2.82（buffer.lineCount 1.91） | 25.3（buffer.lineCount 19.6） | 252（buffer.lineCount 198） |
-| C-x u（挿入の取り消し） | 3.03（buffer.lineCount 1.88） | 27.3（buffer.lineCount 18.9） | 270（buffer.lineCount 195） |
-| C-s（開始） | 2.28（buffer.lineCount 1.92） | 19.3（buffer.lineCount 18.9） | 198（buffer.lineCount 197） |
-| C-s の 1 字（末尾の ZZEND を探す） | 1.01 | 10.4（search.graphemes 4.94） | 93.5（search.graphemes 53.3） |
+| 挿入@先頭 | 0.77（draw.present 10.4） | 5.23（draw.present 5.80） | 49.4（icu.graphemeBoundaries 45.2） |
+| 削除@先頭 | 0.78（draw.present 10.3） | 5.30（draw.present 5.46） | 61.2（icu.graphemeBoundaries 58.1） |
+| C-f@先頭 | 0.26（draw.present 11.3） | 0.35（draw.present 11.1） | 1.02（draw.present 9.08） |
+| C-n@先頭 | 0.27（draw.present 11.1） | 0.35（draw.present 11.1） | 1.03（draw.present 9.51） |
+| C-v | 0.40（draw.present 10.9） | 0.44（draw.present 10.7） | 2.68（draw.record 5.69） |
+| M->（初回） | 1.37（draw.present 12.1） | 21.2（highlight 18.7） | 249（highlight 220） |
+| M-< | 0.38（draw.present 10.4） | 0.54（draw.present 10.2） | 2.13（draw.record 5.41） |
+| 挿入@末尾 | 0.72（draw.present 13.2） | 5.73（draw.present 8.34） | 58.8（icu.graphemeBoundaries 47.1） |
+| 削除@末尾 | 0.72（draw.present 13.1） | 5.75（draw.present 7.99） | 60.7（icu.graphemeBoundaries 49.1） |
+| 挿入@中ほど | 0.73（draw.present 10.7） | 5.48（draw.present 5.95） | 55.1（icu.graphemeBoundaries 47.9） |
+| 削除@中ほど | 0.77（draw.present 10.5） | 5.49（draw.present 5.43） | 53.3（icu.graphemeBoundaries 46.3） |
+| C-n@中ほど | 0.33（draw.present 10.8） | 0.72（draw.present 10.3） | 4.91（draw.present 5.63） |
+| C-x u（挿入の取り消し） | 0.55（draw.present 9.89） | 3.22（draw.present 7.46） | 27.7（icu.graphemeBoundaries 22.1） |
+| C-s（開始） | 0.28（draw.present 11.0） | 0.33（draw.present 11.1） | 0.88（draw.present 9.04） |
+| C-s の 1 字（末尾の ZZEND を探す） | 0.72（draw.present 13.8） | 5.95（draw.present 8.44） | 60.0（search.graphemes 51.0） |
 
-- P4.js.1k 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.8% / 中 3% / 後 1.9%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 134 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
-- P4.js.10k 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 2.7% / 中 3% / 後 2.3%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 134 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
-- P4.js.100k 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1% / 中 3.7% / 後 1.7%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 108 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+- P4.js.1k 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.5% / 中 5% / 後 1.4%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（134 件）
+- P4.js.10k 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.1% / 中 4.4% / 後 2.7%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（134 件）
+- P4.js.100k 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 0.9% / 中 5.5% / 後 4.2%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（134 件）
 
 #### P4.longline（長い）
 
 | 操作（打鍵→描き始めの中央値 ms。括弧は自分の時間が最も大きい区間） | P4.longline.10k | P4.longline.100k | P4.longline.1m |
 |---|---:|---:|---:|
-| 挿入@行頭 | 0.57 | 2.50（icu.graphemeBoundaries 2.04） | 22.6（icu.graphemeBoundaries 19.9） |
-| 削除@行頭 | 0.42 | 2.47（icu.graphemeBoundaries 1.93） | 22.8（icu.graphemeBoundaries 20.3） |
-| C-f@行頭 | 0.21 | 0.36 | 1.87（buffer.lineCount 1.41） |
-| C-e | 0.20 | 0.49 | 2.80（buffer.lineCount 1.38） |
-| 挿入@行末 | 0.41 | 2.58（icu.graphemeBoundaries 2.00） | 23.3（icu.graphemeBoundaries 19.8） |
-| 削除@行末 | 0.42 | 2.62（icu.graphemeBoundaries 2.00） | 23.2（icu.graphemeBoundaries 19.6） |
-| C-b@行末 | 0.22 | 0.53 | 2.87（buffer.lineCount 1.41） |
+| 挿入@行頭 | 0.37（draw.present 13.5） | 2.53（draw.present 11.9） | 21.4（icu.graphemeBoundaries 19.9） |
+| 削除@行頭 | 0.43（draw.present 13.4） | 2.45（draw.present 11.6） | 21.1（icu.graphemeBoundaries 19.6） |
+| C-f@行頭 | 0.21（draw.present 13.6） | 0.24（draw.present 13.8） | 0.46（draw.present 13.5） |
+| C-e | 0.22（draw.present 14.3） | 0.31（draw.present 11.9） | 1.50（draw.record 22.5） |
+| 挿入@行末 | 0.41（draw.present 14.3） | 2.25（draw.present 10.6） | 22.0（draw.record 22.5） |
+| 削除@行末 | 0.39（draw.present 14.3） | 2.45（draw.present 9.85） | 22.1（draw.record 22.4） |
+| C-b@行末 | 0.22（draw.present 14.1） | 0.34（draw.present 11.8） | 1.51（draw.record 23.0） |
 
-- P4.longline.10k 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 2.7% / 中 4.9% / 後 1.6%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 47 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
-- P4.longline.100k 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 0.9% / 中 4% / 後 0.9%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 47 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
-- P4.longline.1m 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.1% / 中 4.4% / 後 1.7%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 47 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+- P4.longline.10k 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.7% / 中 5.1% / 後 3.1%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（47 件）
+- P4.longline.100k 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.2% / 中 6% / 後 1.7%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（47 件）
+- P4.longline.1m 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 0.9% / 中 6.3% / 後 1.2%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（47 件）
 
 #### P4.replace（全置換:）
 
 | 操作（打鍵→描き始めの中央値 ms。括弧は自分の時間が最も大きい区間） | P4.replace.1k-100 | P4.replace.10k-10 | P4.replace.10k-100 | P4.replace.10k-1000 | P4.replace.100k-10 | P4.replace.100k-100 |
 |---|---:|---:|---:|---:|---:|---:|
-| 全置換（!） | 574（icu.graphemeBoundaries 367） | 684（icu.graphemeBoundaries 404） | 6116（icu.graphemeBoundaries 3834） | 57925（icu.graphemeBoundaries 36448） | 6809（icu.graphemeBoundaries 3966） | 60265（icu.graphemeBoundaries 37151） |
-| C-x u（全置換の取り消し） | 382（icu.graphemeBoundaries 377） | 378（icu.graphemeBoundaries 367） | 4153（icu.graphemeBoundaries 4069） | 37709（icu.graphemeBoundaries 36943） | 4025（icu.graphemeBoundaries 3926） | 38026（icu.graphemeBoundaries 37230） |
+| 全置換（!） | 559（icu.graphemeBoundaries 352） | 622（icu.graphemeBoundaries 363） | 6264（icu.graphemeBoundaries 3876） | 58869（icu.graphemeBoundaries 36719） | 6926（icu.graphemeBoundaries 3984） | 60114（icu.graphemeBoundaries 36973） |
+| C-x u（全置換の取り消し） | 350（icu.graphemeBoundaries 345） | 378（icu.graphemeBoundaries 368） | 4070（icu.graphemeBoundaries 3989） | 37473（icu.graphemeBoundaries 36704） | 4169（icu.graphemeBoundaries 4081） | 37983（icu.graphemeBoundaries 37180） |
 
-- P4.replace.1k-100 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.5% / 中 4.9% / 後 0.9%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 2 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
-- P4.replace.10k-10 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 2.2% / 中 4.7% / 後 1.1%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 2 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
-- P4.replace.10k-100 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.8% / 中 4.4% / 後 1.5%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 2 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
-- P4.replace.10k-1000 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.9% / 中 3.9% / 後 3.6%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 2 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
-- P4.replace.100k-10 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 3.8% / 中 4.1% / 後 0.7%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 2 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
-- P4.replace.100k-100 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.4% / 中 3.9% / 後 1.8%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 2 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+- P4.replace.1k-100 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 4.5% / 中 6.3% / 後 2.6%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（2 件）
+- P4.replace.10k-10 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.2% / 中 5.3% / 後 1.8%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（2 件）
+- P4.replace.10k-100 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.5% / 中 4.6% / 後 2.4%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（2 件）
+- P4.replace.10k-1000 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.3% / 中 4.1% / 後 4.3%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（2 件）
+- P4.replace.100k-10 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.8% / 中 5% / 後 4.6%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（2 件）
+- P4.replace.100k-100 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 6.2% / 中 4.8% / 後 3.1%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（2 件）
 
 #### P4.txt（.txt の操作）
 
 | 操作（打鍵→描き始めの中央値 ms。括弧は自分の時間が最も大きい区間） | P4.txt.1k | P4.txt.10k | P4.txt.100k |
 |---|---:|---:|---:|
-| 挿入@先頭 | 2.29（icu.graphemeBoundaries 1.81） | 22.9（icu.graphemeBoundaries 20.4） | 209（icu.graphemeBoundaries 188） |
-| 削除@先頭 | 2.28（icu.graphemeBoundaries 1.79） | 20.3（icu.graphemeBoundaries 17.9） | 213（icu.graphemeBoundaries 193） |
-| C-f@先頭 | 0.37 | 1.72（buffer.lineCount 1.28） | 16.8（buffer.lineCount 13.5） |
-| C-n@先頭 | 0.43 | 2.67（buffer.lineCount 2.18） | 25.4（buffer.lineCount 22.3） |
-| C-v | 0.51 | 3.13（buffer.lineCount 2.58） | 30.7（buffer.lineCount 27.1） |
-| M->（初回） | 0.52 | 4.49（buffer.lineOf 2.53） | 36.6（buffer.lineOf 18.0） |
-| M-< | 0.38 | 2.52（buffer.lineCount 1.37） | 21.4（buffer.lineCount 13.4） |
-| 挿入@末尾 | 2.17（icu.graphemeBoundaries 1.65） | 22.5（icu.graphemeBoundaries 18.1） | 243（icu.graphemeBoundaries 200） |
-| 削除@末尾 | 2.31（icu.graphemeBoundaries 1.67） | 23.0（icu.graphemeBoundaries 18.5） | 256（icu.graphemeBoundaries 213） |
-| 挿入@中ほど | 2.13（icu.graphemeBoundaries 1.66） | 21.6（icu.graphemeBoundaries 18.3） | 225（icu.graphemeBoundaries 193） |
-| 削除@中ほど | 2.18（icu.graphemeBoundaries 1.65） | 21.9（icu.graphemeBoundaries 18.4） | 224（icu.graphemeBoundaries 189） |
-| C-n@中ほど | 0.56 | 3.92（buffer.lineCount 2.13） | 40.7（buffer.lineCount 22.4） |
-| C-x u（挿入の取り消し） | 1.40（icu.graphemeBoundaries 0.84） | 12.5（icu.graphemeBoundaries 9.12） | 125（icu.graphemeBoundaries 93.1） |
-| C-s（開始） | 0.44 | 2.08（buffer.lineCount 1.40） | 18.9（buffer.lineCount 15.2） |
-| C-s の 1 字（末尾の ZZEND を探す） | 2.65（search.graphemes 1.87） | 26.2（search.graphemes 19.9） | 267（search.graphemes 210） |
+| 挿入@先頭 | 2.23（draw.record 29.0） | 19.8（draw.record 29.6） | 196（icu.graphemeBoundaries 185） |
+| 削除@先頭 | 2.11（draw.record 28.8） | 20.4（draw.record 29.5） | 206（icu.graphemeBoundaries 196） |
+| C-f@先頭 | 0.25（draw.record 29.1） | 0.44（draw.record 29.1） | 3.52（draw.record 31.8） |
+| C-n@先頭 | 0.27（draw.record 28.9） | 0.47（draw.record 29.4） | 3.45（draw.record 28.6） |
+| C-v | 0.30（draw.record 29.3） | 0.57（draw.record 33.5） | 3.24（draw.record 28.7） |
+| M->（初回） | 0.64（draw.record 21.4） | 2.66（draw.record 13.1） | 24.7（buffer.lineOf 18.6） |
+| M-< | 0.27（draw.record 29.4） | 1.14（draw.record 42.3） | 8.27（draw.record 28.5） |
+| 挿入@末尾 | 2.40（draw.record 12.5） | 21.4（icu.graphemeBoundaries 17.9） | 240（icu.graphemeBoundaries 203） |
+| 削除@末尾 | 2.48（draw.record 12.6） | 22.3（icu.graphemeBoundaries 18.7） | 242（icu.graphemeBoundaries 205） |
+| 挿入@中ほど | 2.30（draw.record 28.7） | 20.8（draw.record 29.8） | 218（icu.graphemeBoundaries 194） |
+| 削除@中ほど | 2.59（draw.record 32.3） | 21.5（draw.record 29.4） | 278（icu.graphemeBoundaries 254） |
+| C-n@中ほど | 0.39（draw.record 29.5） | 1.87（draw.record 30.0） | 17.9（draw.record 28.9） |
+| C-x u（挿入の取り消し） | 1.37（draw.record 29.9） | 10.8（draw.record 29.3） | 109（icu.graphemeBoundaries 90.8） |
+| C-s（開始） | 0.31（draw.record 36.4） | 0.55（draw.record 36.0） | 3.27（draw.record 29.2） |
+| C-s の 1 字（末尾の ZZEND を探す） | 2.20（draw.record 14.4） | 32.7（search.graphemes 20.7） | 275（search.graphemes 242） |
 
-- P4.txt.1k 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 2.8% / 中 3.1% / 後 2.4%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 134 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
-- P4.txt.10k 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.1% / 中 3.2% / 後 2%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 134 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
-- P4.txt.100k 測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.6% / 中 3.4% / 後 1.6%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 134 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+- P4.txt.1k 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2% / 中 5.2% / 後 3.7%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（134 件）
+- P4.txt.10k 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.5% / 中 4.5% / 後 1%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（134 件）
+- P4.txt.100k 測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.6% / 中 4.4% / 後 3.6%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（134 件）
 
 <!-- perf:end P4 -->
 
@@ -765,106 +865,104 @@ perf::mark("webview2.ready");                // 起動の段などの 1 点
 
 #### P5.empty — 空の起動の後のメモリ・待機中の CPU・JS の往復
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 2.5% / 中 1.8% / 後 0.9%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（0 件）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2% / 中 2.7% / 後 2.8%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（0 件）
 
 | 指標 | n | 中央値 | p95 | 最大 | 単位 |
 |---|---:|---:|---:|---:|---|
-| memory/nem.privateWorkingSet | 1 | 14.0 | 14.0 | 14.0 | MB |
-| memory/webview2.privateWorkingSet | 1 | 61.3 | 61.3 | 61.3 | MB |
-| memory/total.privateWorkingSet | 1 | 75.3 | 75.3 | 75.3 | MB |
-| memory/nem.commit | 1 | 65.1 | 65.1 | 65.1 | MB |
-| memory/webview2.commit | 1 | 131 | 131 | 131 | MB |
-| memory/total.commit | 1 | 196 | 196 | 196 | MB |
-| memory/nem.workingSet | 1 | 61.2 | 61.2 | 61.2 | MB |
-| memory/webview2.workingSet | 1 | 279 | 279 | 279 | MB |
-| memory/total.workingSet | 1 | 340 | 340 | 340 | MB |
+| memory/nem.privateWorkingSet | 1 | 14.2 | 14.2 | 14.2 | MB |
+| memory/webview2.privateWorkingSet | 1 | 63.6 | 63.6 | 63.6 | MB |
+| memory/total.privateWorkingSet | 1 | 77.8 | 77.8 | 77.8 | MB |
+| memory/nem.commit | 1 | 67.0 | 67.0 | 67.0 | MB |
+| memory/webview2.commit | 1 | 133 | 133 | 133 | MB |
+| memory/total.commit | 1 | 200 | 200 | 200 | MB |
+| memory/nem.workingSet | 1 | 61.3 | 61.3 | 61.3 | MB |
+| memory/webview2.workingSet | 1 | 280 | 280 | 280 | MB |
+| memory/total.workingSet | 1 | 341 | 341 | 341 | MB |
 | memory/webview2.processes | 1 | 6.00 | 6.00 | 6.00 | count |
 | idle/nem.cpuMsPer10s | 1 | 0.00 | 0.00 | 0.00 | ms |
-| idle/webview2.cpuMsPer10s | 1 | 15.6 | 15.6 | 15.6 | ms |
-| idle/nem.megaCyclesPer10s | 1 | 21.6 | 21.6 | 21.6 | Mcycles |
-| idle/webview2.megaCyclesPer10s | 1 | 44.7 | 44.7 | 44.7 | Mcycles |
+| idle/webview2.cpuMsPer10s | 1 | 46.9 | 46.9 | 46.9 | ms |
+| idle/nem.megaCyclesPer10s | 1 | 22.5 | 22.5 | 22.5 | Mcycles |
+| idle/webview2.megaCyclesPer10s | 1 | 73.6 | 73.6 | 73.6 | Mcycles |
 | idle/count:msg.0xC39F | 1 | 1.00 | 1.00 | 1.00 | count |
-| jsbench/js.hostToV8 | 200 | 0.31 | 0.40 | 2.34 | ms |
-| jsbench/js.v8ToHost | 5 | 0.13 | 0.14 | 0.14 | ms |
+| jsbench/js.hostToV8 | 200 | 0.25 | 0.32 | 0.61 | ms |
+| jsbench/js.v8ToHost | 5 | 0.12 | 0.18 | 0.18 | ms |
 
 #### P5.js1k — 1000 行の .js を開いた後（末尾まで送って戻る）のメモリ・待機中の CPU
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.5% / 中 3.7% / 後 3.7%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（0 件）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.5% / 中 2.8% / 後 3.1%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（0 件）
 
 | 指標 | n | 中央値 | p95 | 最大 | 単位 |
 |---|---:|---:|---:|---:|---|
 | memory/nem.privateWorkingSet | 1 | 14.9 | 14.9 | 14.9 | MB |
-| memory/webview2.privateWorkingSet | 1 | 60.7 | 60.7 | 60.7 | MB |
+| memory/webview2.privateWorkingSet | 1 | 60.8 | 60.8 | 60.8 | MB |
 | memory/total.privateWorkingSet | 1 | 75.6 | 75.6 | 75.6 | MB |
-| memory/nem.commit | 1 | 66.0 | 66.0 | 66.0 | MB |
-| memory/webview2.commit | 1 | 130 | 130 | 130 | MB |
-| memory/total.commit | 1 | 196 | 196 | 196 | MB |
-| memory/nem.workingSet | 1 | 62.5 | 62.5 | 62.5 | MB |
-| memory/webview2.workingSet | 1 | 276 | 276 | 276 | MB |
+| memory/nem.commit | 1 | 65.4 | 65.4 | 65.4 | MB |
+| memory/webview2.commit | 1 | 129 | 129 | 129 | MB |
+| memory/total.commit | 1 | 194 | 194 | 194 | MB |
+| memory/nem.workingSet | 1 | 62.3 | 62.3 | 62.3 | MB |
+| memory/webview2.workingSet | 1 | 277 | 277 | 277 | MB |
 | memory/total.workingSet | 1 | 339 | 339 | 339 | MB |
 | memory/webview2.processes | 1 | 6.00 | 6.00 | 6.00 | count |
-| idle/nem.cpuMsPer10s | 1 | 7.81 | 7.81 | 7.81 | ms |
+| idle/nem.cpuMsPer10s | 1 | 15.6 | 15.6 | 15.6 | ms |
 | idle/webview2.cpuMsPer10s | 1 | 0.00 | 0.00 | 0.00 | ms |
-| idle/nem.megaCyclesPer10s | 1 | 22.5 | 22.5 | 22.5 | Mcycles |
-| idle/webview2.megaCyclesPer10s | 1 | 52.3 | 52.3 | 52.3 | Mcycles |
-| idle/count:msg.0x0219 | 1 | 2.00 | 2.00 | 2.00 | count |
+| idle/nem.megaCyclesPer10s | 1 | 21.0 | 21.0 | 21.0 | Mcycles |
+| idle/webview2.megaCyclesPer10s | 1 | 46.9 | 46.9 | 46.9 | Mcycles |
 | idle/count:msg.0xC39F | 1 | 1.00 | 1.00 | 1.00 | count |
 
 #### P5.js100k — 10 万行の .js を開いた後（末尾まで送って戻る）のメモリ・待機中の CPU
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1% / 中 2.3% / 後 2.6%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（0 件）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.6% / 中 3.4% / 後 3.1%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（0 件）
 
 | 指標 | n | 中央値 | p95 | 最大 | 単位 |
 |---|---:|---:|---:|---:|---|
-| memory/nem.privateWorkingSet | 1 | 52.9 | 52.9 | 52.9 | MB |
-| memory/webview2.privateWorkingSet | 1 | 59.9 | 59.9 | 59.9 | MB |
-| memory/total.privateWorkingSet | 1 | 113 | 113 | 113 | MB |
-| memory/nem.commit | 1 | 104 | 104 | 104 | MB |
-| memory/webview2.commit | 1 | 129 | 129 | 129 | MB |
-| memory/total.commit | 1 | 234 | 234 | 234 | MB |
-| memory/nem.workingSet | 1 | 100 | 100 | 100 | MB |
-| memory/webview2.workingSet | 1 | 276 | 276 | 276 | MB |
-| memory/total.workingSet | 1 | 376 | 376 | 376 | MB |
+| memory/nem.privateWorkingSet | 1 | 53.3 | 53.3 | 53.3 | MB |
+| memory/webview2.privateWorkingSet | 1 | 60.9 | 60.9 | 60.9 | MB |
+| memory/total.privateWorkingSet | 1 | 114 | 114 | 114 | MB |
+| memory/nem.commit | 1 | 105 | 105 | 105 | MB |
+| memory/webview2.commit | 1 | 130 | 130 | 130 | MB |
+| memory/total.commit | 1 | 235 | 235 | 235 | MB |
+| memory/nem.workingSet | 1 | 101 | 101 | 101 | MB |
+| memory/webview2.workingSet | 1 | 277 | 277 | 277 | MB |
+| memory/total.workingSet | 1 | 378 | 378 | 378 | MB |
 | memory/webview2.processes | 1 | 6.00 | 6.00 | 6.00 | count |
 | idle/nem.cpuMsPer10s | 1 | 0.00 | 0.00 | 0.00 | ms |
 | idle/webview2.cpuMsPer10s | 1 | 7.81 | 7.81 | 7.81 | ms |
-| idle/nem.megaCyclesPer10s | 1 | 21.0 | 21.0 | 21.0 | Mcycles |
-| idle/webview2.megaCyclesPer10s | 1 | 87.6 | 87.6 | 87.6 | Mcycles |
+| idle/nem.megaCyclesPer10s | 1 | 22.9 | 22.9 | 22.9 | Mcycles |
+| idle/webview2.megaCyclesPer10s | 1 | 91.5 | 91.5 | 91.5 | Mcycles |
 | idle/count:msg.0xC39F | 1 | 1.00 | 1.00 | 1.00 | count |
 
 #### P5.size — exe と配置物の大きさ
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.5% / 中 40% / 後 1.2%、隠れた描画なし（0 件）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 3.7% / 中 6.2% / 後 5%、隠れた描画なし（0 件）
 
 | 指標 | n | 中央値 | p95 | 最大 | 最小 | 単位 |
 |---|---:|---:|---:|---:|---:|---|
-| size/nem.exe | 1 | 2726 | 2726 | 2726 | 2726 | KB |
+| size/nem.exe | 1 | 2727 | 2727 | 2727 | 2727 | KB |
 | size/nem-mcp.exe | 1 | 91.5 | 91.5 | 91.5 | 91.5 | KB |
 | size/nem-agent.exe | 1 | 2053 | 2053 | 2053 | 2053 | KB |
 | size/nem-resources(modes) | 1 | 36.5 | 36.5 | 36.5 | 36.5 | KB |
-| size/installedTotal | 1 | 4906 | 4906 | 4906 | 4906 | KB |
+| size/installedTotal | 1 | 4908 | 4908 | 4908 | 4908 | KB |
 
 #### P5.txt100k — 10 万行の .txt を開いた後（末尾まで送って戻る）のメモリ・待機中の CPU
 
-測定: 2026-11-30 17:30、commit 9878311、Release、CPU 前 1.3% / 中 2.5% / 後 2.8%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（0 件）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.1% / 中 2.6% / 後 1%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（0 件）
 
 | 指標 | n | 中央値 | p95 | 最大 | 単位 |
 |---|---:|---:|---:|---:|---|
-| memory/nem.privateWorkingSet | 1 | 123 | 123 | 123 | MB |
-| memory/webview2.privateWorkingSet | 1 | 61.0 | 61.0 | 61.0 | MB |
-| memory/total.privateWorkingSet | 1 | 184 | 184 | 184 | MB |
-| memory/nem.commit | 1 | 173 | 173 | 173 | MB |
-| memory/webview2.commit | 1 | 129 | 129 | 129 | MB |
-| memory/total.commit | 1 | 303 | 303 | 303 | MB |
-| memory/nem.workingSet | 1 | 170 | 170 | 170 | MB |
-| memory/webview2.workingSet | 1 | 277 | 277 | 277 | MB |
-| memory/total.workingSet | 1 | 447 | 447 | 447 | MB |
+| memory/nem.privateWorkingSet | 1 | 122 | 122 | 122 | MB |
+| memory/webview2.privateWorkingSet | 1 | 60.6 | 60.6 | 60.6 | MB |
+| memory/total.privateWorkingSet | 1 | 183 | 183 | 183 | MB |
+| memory/nem.commit | 1 | 174 | 174 | 174 | MB |
+| memory/webview2.commit | 1 | 130 | 130 | 130 | MB |
+| memory/total.commit | 1 | 304 | 304 | 304 | MB |
+| memory/nem.workingSet | 1 | 169 | 169 | 169 | MB |
+| memory/webview2.workingSet | 1 | 276 | 276 | 276 | MB |
+| memory/total.workingSet | 1 | 446 | 446 | 446 | MB |
 | memory/webview2.processes | 1 | 6.00 | 6.00 | 6.00 | count |
-| idle/nem.cpuMsPer10s | 1 | 7.81 | 7.81 | 7.81 | ms |
-| idle/webview2.cpuMsPer10s | 1 | 15.6 | 15.6 | 15.6 | ms |
-| idle/nem.megaCyclesPer10s | 1 | 21.9 | 21.9 | 21.9 | Mcycles |
-| idle/webview2.megaCyclesPer10s | 1 | 52.5 | 52.5 | 52.5 | Mcycles |
-| idle/count:msg.0x0219 | 1 | 3.00 | 3.00 | 3.00 | count |
+| idle/nem.cpuMsPer10s | 1 | 0.00 | 0.00 | 0.00 | ms |
+| idle/webview2.cpuMsPer10s | 1 | 7.81 | 7.81 | 7.81 | ms |
+| idle/nem.megaCyclesPer10s | 1 | 21.3 | 21.3 | 21.3 | Mcycles |
+| idle/webview2.megaCyclesPer10s | 1 | 48.9 | 48.9 | 48.9 | Mcycles |
 | idle/count:msg.0xC39F | 1 | 1.00 | 1.00 | 1.00 | count |
 
 <!-- perf:end P5 -->
@@ -886,53 +984,53 @@ perf::mark("webview2.ready");                // 起動の段などの 1 点
 
 #### P6.delay50 — 描き始めの前に既知の待ち 50 ms を入れる（NEM_PERF_TEST_DELAY_MS=50）
 
-測定: 2026-11-30 17:17、commit 20c2958、Release、CPU 前 3.2% / 中 3.2% / 後 1%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 180 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.5% / 中 4.8% / 後 2.9%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（180 件）
 
 | 手順（ms） | n | 処理 中央値 | →描き始め 中央値 | p95 | 最大 | →描き終わり 中央値 | p95 | 最大 | 主な区間（自分の時間の中央値） |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| C-f | 60 | 0.08 | 50.3 | 50.3 | 50.4 | - | - | - | perf.testDelay 50.0 |
-| type | 60 | 0.48 | 50.6 | 50.9 | 50.9 | - | - | - | perf.testDelay 50.0、icu.graphemeBoundaries 0.42 |
-| C-n | 60 | 0.09 | 50.3 | 50.4 | 50.5 | - | - | - | perf.testDelay 50.0 |
+| C-f | 60 | 0.07 | 50.2 | 50.4 | 51.6 | 79.4 | 97.6 | 102 | perf.testDelay 50.0、draw.record 28.5、draw.present 0.33、draw.flush 0.25 |
+| type | 60 | 0.40 | 50.5 | 50.9 | 50.9 | 79.8 | 92.2 | 97.7 | perf.testDelay 50.0、draw.record 28.3、draw.flush 1.38、icu.graphemeBoundaries 0.35 |
+| C-n | 60 | 0.08 | 50.3 | 50.3 | 50.8 | 79.8 | 94.7 | 101 | perf.testDelay 50.0、draw.record 27.4、draw.flush 1.44、draw.present 0.37 |
 
 #### P6.noflush — 計測のときだけ足している Flush を外す（NEM_PERF_NO_FLUSH=1。描き終わりの時間が変わらないかを見る）
 
-測定: 2026-11-30 17:17、commit 20c2958、Release、CPU 前 1.5% / 中 3.1% / 後 1.5%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 180 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.6% / 中 5.2% / 後 2%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（180 件）
 
 | 手順（ms） | n | 処理 中央値 | →描き始め 中央値 | p95 | 最大 | →描き終わり 中央値 | p95 | 最大 | 主な区間（自分の時間の中央値） |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| C-f | 60 | 0.07 | 0.22 | 0.30 | 0.38 | - | - | - |  |
-| type | 60 | 0.40 | 0.56 | 0.82 | 0.87 | - | - | - | icu.graphemeBoundaries 0.34 |
-| C-n | 60 | 0.09 | 0.25 | 0.33 | 0.34 | - | - | - |  |
+| C-f | 60 | 0.07 | 0.23 | 0.38 | 0.50 | 29.6 | 45.5 | 49.8 | draw.record 28.8、draw.present 0.59 |
+| type | 60 | 0.56 | 0.74 | 0.98 | 3.11 | 36.5 | 45.0 | 49.2 | draw.record 34.0、draw.present 1.75、icu.graphemeBoundaries 0.50 |
+| C-n | 60 | 0.07 | 0.24 | 0.28 | 0.30 | 28.7 | 40.3 | 45.7 | draw.record 26.7、draw.present 1.68 |
 
 #### P6.overhead — 計測の有効（on）と無効（off）を外の時計で比べる（2000 行の .js、C-f 1000 打の束）
 
-測定: 2026-11-30 17:17、commit 20c2958、Release、CPU 前 0.9% / 中 7.1% / 後 1.5%、隠れた描画なし（0 件）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 3.8% / 中 6.7% / 後 3.1%、隠れた描画なし（0 件）
 
 | 指標 | n | 中央値 | p95 | 最大 | 最小 | 単位 |
 |---|---:|---:|---:|---:|---:|---|
-| off/spawnToReadySeenOutside | 7 | 446 | 459 | 459 | 435 | ms |
-| off/burstToWindowClosed | 7 | 134 | 147 | 147 | 123 | ms |
-| on/spawnToReadySeenOutside | 7 | 445 | 462 | 462 | 437 | ms |
-| on/burstToWindowClosed | 7 | 132 | 163 | 163 | 126 | ms |
+| off/spawnToReadySeenOutside | 7 | 398 | 595 | 595 | 382 | ms |
+| off/burstToWindowClosed | 7 | 77.6 | 118 | 118 | 73.6 | ms |
+| on/spawnToReadySeenOutside | 7 | 400 | 408 | 408 | 390 | ms |
+| on/burstToWindowClosed | 7 | 94.7 | 119 | 119 | 75.4 | ms |
 
 #### P6.repeatA — 同じ場面の 1 回目（200 行の .txt）
 
-測定: 2026-11-30 17:17、commit 20c2958、Release、CPU 前 1.1% / 中 3.1% / 後 3%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 180 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 2.7% / 中 4.7% / 後 2.7%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（180 件）
 
 | 手順（ms） | n | 処理 中央値 | →描き始め 中央値 | p95 | 最大 | →描き終わり 中央値 | p95 | 最大 | 主な区間（自分の時間の中央値） |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| C-f | 60 | 0.08 | 0.26 | 0.32 | 0.51 | - | - | - |  |
-| type | 60 | 0.40 | 0.57 | 0.83 | 0.93 | - | - | - | icu.graphemeBoundaries 0.34 |
-| C-n | 60 | 0.10 | 0.26 | 0.34 | 0.35 | - | - | - |  |
+| C-f | 60 | 0.07 | 0.24 | 0.44 | 0.66 | 29.8 | 36.8 | 45.5 | draw.record 29.0、draw.present 0.33、draw.flush 0.26 |
+| type | 60 | 0.41 | 0.58 | 1.15 | 2.58 | 30.2 | 45.1 | 46.0 | draw.record 28.9、draw.flush 1.41、icu.graphemeBoundaries 0.35、draw.present 0.32 |
+| C-n | 60 | 0.08 | 0.24 | 0.45 | 0.88 | 29.0 | 42.7 | 50.8 | draw.record 27.0、draw.flush 1.38、draw.present 0.30 |
 
 #### P6.repeatB — 同じ場面の 2 回目（ばらつきを見る）
 
-測定: 2026-11-30 17:17、commit 20c2958、Release、CPU 前 1.9% / 中 3.5% / 後 1.6%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、**画面が隠れた描画 180 件**（見えた描画 0 件。隠れた分は描き終わりの時間と draw.* に入れない）
+測定: 2026-11-30 17:48、commit 4ad48f1、Release、CPU 前 1.5% / 中 5.2% / 後 0.8%、窓 100x32 cells, 944x601px, dpi 96, monitor 1080x1920 60Hz、隠れた描画なし（180 件）
 
 | 手順（ms） | n | 処理 中央値 | →描き始め 中央値 | p95 | 最大 | →描き終わり 中央値 | p95 | 最大 | 主な区間（自分の時間の中央値） |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| C-f | 60 | 0.08 | 0.25 | 0.35 | 0.67 | - | - | - |  |
-| type | 60 | 0.41 | 0.58 | 0.85 | 0.88 | - | - | - | icu.graphemeBoundaries 0.34 |
-| C-n | 60 | 0.09 | 0.24 | 0.35 | 0.43 | - | - | - |  |
+| C-f | 60 | 0.07 | 0.25 | 0.41 | 0.52 | 29.7 | 43.9 | 50.7 | draw.record 28.9、draw.present 0.33、draw.flush 0.26 |
+| type | 60 | 0.43 | 0.58 | 0.96 | 2.91 | 30.3 | 48.8 | 50.0 | draw.record 28.9、draw.flush 1.39、icu.graphemeBoundaries 0.39、draw.present 0.32 |
+| C-n | 60 | 0.09 | 0.28 | 0.35 | 1.14 | 30.0 | 46.6 | 50.1 | draw.record 27.9、draw.flush 1.42、draw.present 0.32 |
 
 <!-- perf:end P6 -->
