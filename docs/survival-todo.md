@@ -1,6 +1,6 @@
 # Survival Card の TODO（抜けの確かめ。作り直しの版）
 
-**確かめた: 149 / 211**（12-01 01:33 作成）
+**確かめた: 150 / 211**（12-01 01:47 作成）
 
 - **旧いコードで付けたチェックは全部外した。** 項目は旧い一覧の全部（確かめた記録の備考は外した。`docs/archive/survival-todo-oldcode.md`）と、Survival Card にあって旧い一覧に無いコマンド。
 - ☑ は、確かめた記録（`docs/survival-todo-checked.json`）があるものだけ。起動版そのものではなく、**役が自分でビルドした版で確かめたものは、欄に「役のビルド」と書く**（その変更が起動版に入る前は ☑ を付けない）。自動の打鍵と画面の外の撮影による確認で、実際のキーボードと日本語入力の道は通っていない。
@@ -322,7 +322,7 @@
 | ☑ 役のビルド（240cdc3。自分の窓へのメッセージと撮影。実機のマウス・キーボードではない） | B32 | 開いたファイルに色が付かない（置き先に限らず中核の誤り）。`find-file` などはモードを ModeRegistry にだけ入れ、色付けが読む `Buffer::majorMode` が `fundamental-mode` のままだった。モードが変わる 1 か所でそろえる（`revert-buffer` が見るモードも同じ値） |  |
 | ☐ | B33 | nem を起こしたまま `nem-selftest` を走らせると WebView2 の準備の 2 件が落ちる（`install.bat` も失敗する）。selftest と導入の自己検査の DPI の認識を nem.exe と同じにする。置き先の exe が掴まれているときは `build.ps1` がビルドの前に止まる |  |
 | ☐ | B34 | `nem-spec` は selftest と違い DPI の認識を nem.exe にそろえていないので、nem が起動中だと JavaScript が準備できず、`--conformance`・`--registry` が落ちるか JS の宣言が空になると見られる |  |
-| ☐ | B35 | `docs/decisions.md` の見出しが「W-1〜W-23」のまま（表には W-30 まである） |  |
+| ☑ 文書の見出しの直し（読んで確認） | B35 | `docs/decisions.md` の見出しが「W-1〜W-23」のまま（表には W-30 まである） |  |
 | ☐ | B36 | `spec-diff.py` の必須の食い違い 61 件: 顔 29・コマンドの戻り値の型 12・引数の既定値 6・コマンドの欠け 6（comment-dwim・comment-line・create-file・keyboard-escape-quit・open-line・sleep-for）・メジャーモード 4・外から呼べる集合 2・コマンドの remote の区分 1・設定項目の既定値 1（grep-command は W-5 で固有） |  |
 | ☐ | B37 | JS を呼ぶ打鍵（`.js` の RET・TAB・electric の `}`）の処理中に、WebView2 の完了を待つメッセージの輪（`ScriptHost` の `pumpUntil`）が `WM_PAINT` と打鍵のメッセージも配る。コマンドの途中の画面が 1 回描かれて 1 打が 2 コマになり、打鍵の処理の途中に別の打鍵のメッセージが配られうる |  |
 | ☐ | B38 | `scripts/snapshot.ps1` は `NEM_HOME` だけを一時フォルダに向け、`USERPROFILE` と `LOCALAPPDATA` は利用者のもののまま。呼ぶ側が差し替えないと、撮影の nem は利用者の `%LOCALAPPDATA%\nem\webview2` を使い、利用者の nem が起動中なら WebView2 のブラウザのプロセスを共有する |  |
