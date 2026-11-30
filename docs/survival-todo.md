@@ -79,7 +79,7 @@
 |---|---|---|---|
 | T020 | C-w（kill-region） | 済 | キー列台本: 領域が消え、buffer-string が期待どおり。役F: 窓で確認（撮影と保存したバイト列: C-SPC M-f C-w → C-x C-s で「 two three」）。撮影の nem は OS のクリップボードにつながない（NEM_NO_CLIPBOARD）ので、OS との受け渡しは窓では未確認 |
 | T021 | M-w（copy-region） | 済 | キー列台本: M-w の後 C-y で末尾に複製。役F: 窓で確認（撮影と保存したバイト列: C-SPC M-f M-w で領域の強調が消え、M-> C-y で末尾に複製）。エコー Saved text from region が出ていなかったので直し、撮影で確認。OS のクリップボードとの受け渡しは窓では未確認（NEM_NO_CLIPBOARD） |
-| T022 | C-k（kill-line） | 済 | キー列台本: 行の中身が消え、C-y で戻る |
+| T022 | C-k（kill-line） | 済 | キー列台本: 行の中身が消え、C-y で戻る。役F: 窓で確認（撮影と保存したバイト列: C-k で行の中身が消えてモードラインが **、C-k C-k で行ごと消える）。OS のクリップボードとの受け渡しは窓では未確認（NEM_NO_CLIPBOARD） |
 | T023 | M-DEL（kill-word 後ろ） | 済 | キー列台本: 末尾で M-DEL → 「one two 」 |
 | T024 | C-y（yank） | 済 | キー列台本: C-k → C-y で元の文字列 |
 | T025 | M-y（yank-pop） | 済 | キー列台本: C-k C-n C-k → C-y M-y で 1 つ前の kill に替わる |
