@@ -22,59 +22,59 @@
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T001 | C-x C-c（終了） | 実装あり |
-| ☐ | T002 | C-x C-f（find-file） | 実装あり |
-| ☐ | T003 | C-x C-s（save-buffer） | 実装あり |
-| ☐ | T004 | C-x k（kill-buffer） | 実装あり |
-| ☐ | T005 | C-g（keyboard-quit） | 実装あり |
-| ☐ | T006 | C-x u（undo） | 実装あり |
+| ☐ | T001 | C-x C-c（終了） | 未実装 |
+| ☐ | T002 | C-x C-f（find-file） | 未実装 |
+| ☐ | T003 | C-x C-s（save-buffer） | 未実装 |
+| ☐ | T004 | C-x k（kill-buffer） | 未実装 |
+| ☐ | T005 | C-g（keyboard-quit） | 未実装 |
+| ☐ | T006 | C-x u（undo） | 未実装 |
 
 ## 操作: Moving About
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T007 | C-l（recenter） | 実装あり |
-| ☐ | T008 | C-x b（switch-to-buffer） | 実装あり |
-| ☐ | T009 | M-<（バッファ先頭） | 実装あり |
-| ☐ | T010 | M->（バッファ末尾） | 実装あり |
-| ☐ | T011 | M-g M-g（goto-line） | 実装あり |
+| ☐ | T007 | C-l（recenter） | 未実装 |
+| ☐ | T008 | C-x b（switch-to-buffer） | 未実装 |
+| ☐ | T009 | M-<（バッファ先頭） | 未実装 |
+| ☐ | T010 | M->（バッファ末尾） | 未実装 |
+| ☐ | T011 | M-g M-g（goto-line） | 未実装 |
 
 ## 操作: Multiple Windows
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T012 | C-x 0（delete-window） | 実装あり |
-| ☐ | T013 | C-x 1（delete-other-windows） | 実装あり |
-| ☐ | T014 | C-x 2（split-window-below） | 実装あり |
-| ☐ | T015 | C-x 3（split-window-right） | 実装あり |
-| ☐ | T016 | C-x o（other-window） | 実装あり |
+| ☐ | T012 | C-x 0（delete-window） | 未実装 |
+| ☐ | T013 | C-x 1（delete-other-windows） | 未実装 |
+| ☐ | T014 | C-x 2（split-window-below） | 未実装 |
+| ☐ | T015 | C-x 3（split-window-right） | 未実装 |
+| ☐ | T016 | C-x o（other-window） | 未実装 |
 
 ## 操作: Regions
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T017 | C-SPC（set-mark） | 実装あり |
-| ☐ | T018 | C-x h（バッファ全体を選ぶ） | 実装あり |
-| ☐ | T019 | M-h（段落を選ぶ） | 実装あり |
+| ☐ | T017 | C-SPC（set-mark） | 未実装 |
+| ☐ | T018 | C-x h（バッファ全体を選ぶ） | 未実装 |
+| ☐ | T019 | M-h（段落を選ぶ） | 未実装 |
 
 ## 操作: Killing and Copying
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T020 | C-w（kill-region） | 実装あり |
-| ☐ | T021 | M-w（copy-region） | 実装あり |
-| ☐ | T022 | C-k（kill-line） | 実装あり |
-| ☐ | T023 | M-DEL（kill-word 後ろ） | 実装あり |
-| ☐ | T024 | C-y（yank） | 実装あり |
-| ☐ | T025 | M-y（yank-pop） | 実装あり |
+| ☐ | T020 | C-w（kill-region） | 未実装 |
+| ☐ | T021 | M-w（copy-region） | 未実装 |
+| ☐ | T022 | C-k（kill-line） | 未実装 |
+| ☐ | T023 | M-DEL（kill-word 後ろ） | 未実装 |
+| ☐ | T024 | C-y（yank） | 未実装 |
+| ☐ | T025 | M-y（yank-pop） | 未実装 |
 
 ## 操作: Searching
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T026 | C-s（isearch-forward） | 実装あり |
-| ☐ | T027 | C-r（isearch-backward） | 実装あり |
-| ☐ | T028 | RET（isearch の確定） | 実装あり |
+| ☐ | T026 | C-s（isearch-forward） | 未実装 |
+| ☐ | T027 | C-r（isearch-backward） | 未実装 |
+| ☐ | T028 | RET（isearch の確定） | 未実装 |
 | ☐ | T029 | M-C-s（正規表現の isearch。ICU の書き方） |  |
 | ☐ | T030 | M-C-r（正規表現の逆向き isearch） |  |
 
@@ -82,7 +82,7 @@
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T031 | M-x compile | 実装あり |
+| ☐ | T031 | M-x compile | 未実装 |
 | ☐ | T032 | C-c C-c（compile 出力から行へ） |  |
 | ☐ | T033 | `` C-x ` ``（next-error） |  |
 
@@ -90,7 +90,7 @@
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T034 | C-x d（dired） | 実装あり |
+| ☐ | T034 | C-x d（dired） | 未実装 |
 | ☐ | T035 | d（削除の印） |  |
 | ☐ | T036 | u（印を外す） |  |
 | ☐ | T037 | x（印を実行。ごみ箱へ移す） |  |
@@ -98,7 +98,7 @@
 | ☐ | T039 | g（再読み込み） |  |
 | ☐ | T040 | f（ファイルを開く） |  |
 | ☐ | T041 | s（並び替え） |  |
-| ☐ | T042 | RET（開く） | 実装あり |
+| ☐ | T042 | RET（開く） | 未実装 |
 | ☐ | T043 | n（次の行） |  |
 | ☐ | T044 | p（前の行） |  |
 | ☐ | T045 | ^（親ディレクトリ） |  |
@@ -108,15 +108,15 @@
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T047 | M-q（fill-paragraph） | 実装あり |
-| ☐ | T048 | M-x revert-buffer | 実装あり |
-| ☐ | T049 | M-/（dabbrev。前 → 後ろ → ほかのバッファ） | 実装あり |
+| ☐ | T047 | M-q（fill-paragraph） | 未実装 |
+| ☐ | T048 | M-x revert-buffer | 未実装 |
+| ☐ | T049 | M-/（dabbrev。前 → 後ろ → ほかのバッファ） | 未実装 |
 
 ## 操作: Query Replace
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T050 | M-%（query-replace） | 実装あり |
+| ☐ | T050 | M-%（query-replace） | 未実装 |
 | ☐ | T051 | M-C-%（正規表現の query-replace） |  |
 | ☐ | T052 | 応答 SPC（置換して次へ） |  |
 | ☐ | T053 | 応答 `,`（置換して留まる） |  |
@@ -129,18 +129,18 @@
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T058 | C-x r s（領域をレジスタへ） | 実装あり |
-| ☐ | T059 | C-x r i（レジスタを挿入） | 実装あり |
-| ☐ | T060 | C-x r SPC（位置を記録） | 実装あり |
-| ☐ | T061 | C-x r j（位置へ飛ぶ） | 実装あり |
+| ☐ | T058 | C-x r s（領域をレジスタへ） | 未実装 |
+| ☐ | T059 | C-x r i（レジスタを挿入） | 未実装 |
+| ☐ | T060 | C-x r SPC（位置を記録） | 未実装 |
+| ☐ | T061 | C-x r j（位置へ飛ぶ） | 未実装 |
 
 ## 操作: Shells
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T062 | M-x shell（= M-x terminal。ConPTY） | 実装あり |
-| ☐ | T063 | M-!（shell-command） | 実装あり |
-| ☐ | T064 | M-\|（shell-command-on-region） | 実装あり |
+| ☐ | T062 | M-x shell（= M-x terminal。ConPTY） | 未実装 |
+| ☐ | T063 | M-!（shell-command） | 未実装 |
+| ☐ | T064 | M-\|（shell-command-on-region） | 未実装 |
 | ☐ | T065 | C-u M-\|（結果で領域を置換） |  |
 | ☐ | T066 | C-u M-!（結果を挿入） |  |
 
@@ -148,18 +148,18 @@
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T067 | C-x RET f（文字コード。UTF-8・CP932） | 実装あり |
-| ☐ | T068 | C-x RET r（改行。LF・CRLF） | 実装あり |
+| ☐ | T067 | C-x RET f（文字コード。UTF-8・CP932） | 未実装 |
+| ☐ | T068 | C-x RET r（改行。LF・CRLF） | 未実装 |
 
 ## 操作: Keyboard Macros
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T069 | C-x (（記録開始） | 実装あり |
-| ☐ | T070 | C-x )（記録終了） | 実装あり |
-| ☐ | T071 | C-x e（実行。e で繰り返し） | 実装あり |
+| ☐ | T069 | C-x (（記録開始） | 未実装 |
+| ☐ | T070 | C-x )（記録終了） | 未実装 |
+| ☐ | T071 | C-x e（実行。e で繰り返し） | 未実装 |
 | ☐ | T072 | C-u C-x (（追記） |  |
-| ☐ | T073 | M-x name-last-kbd-macro | 実装あり |
+| ☐ | T073 | M-x name-last-kbd-macro | 未実装 |
 | ☐ | T074 | F3（記録開始） |  |
 | ☐ | T075 | F4（記録終了・実行） |  |
 
@@ -167,49 +167,49 @@
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T076 | M-x customize | 実装あり |
+| ☐ | T076 | M-x customize | 未実装 |
 
 ## 操作: Getting Help
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
 | ☐ | T077 | M-x の TAB・SPC 補完 |  |
-| ☐ | T078 | `<f1>` k（describe-key） | 実装あり |
-| ☐ | T079 | `<f1>` c（describe-key-briefly） | 実装あり |
-| ☐ | T080 | `<f1>` w（where-is） | 実装あり |
-| ☐ | T081 | `<f1>` x（describe-command） | 実装あり |
-| ☐ | T082 | `<f1>` o（describe-symbol） | 実装あり |
-| ☐ | T083 | `<f1>` a（apropos） | 実装あり |
-| ☐ | T084 | `<f1>` m（describe-mode） | 実装あり |
-| ☐ | T085 | `<f1>` b（describe-bindings） | 実装あり |
-| ☐ | T086 | `<f1>` t（nem の基本の操作の一覧） | 実装あり |
+| ☐ | T078 | `<f1>` k（describe-key） | 未実装 |
+| ☐ | T079 | `<f1>` c（describe-key-briefly） | 未実装 |
+| ☐ | T080 | `<f1>` w（where-is） | 未実装 |
+| ☐ | T081 | `<f1>` x（describe-command） | 未実装 |
+| ☐ | T082 | `<f1>` o（describe-symbol） | 未実装 |
+| ☐ | T083 | `<f1>` a（apropos） | 未実装 |
+| ☐ | T084 | `<f1>` m（describe-mode） | 未実装 |
+| ☐ | T085 | `<f1>` b（describe-bindings） | 未実装 |
+| ☐ | T086 | `<f1>` t（nem の基本の操作の一覧） | 未実装 |
 
 ## Survival Card にあって上の操作の表に無いコマンド（仕様 083963f の survival-card.js）
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | C01 | `write-file` 名前を付けて保存する | 実装あり |
-| ☐ | C02 | `cd` カレントディレクトリを変える | 実装あり |
-| ☐ | C03 | `isearch-forward-regexp` 正規表現で前へ探す | 実装あり |
-| ☐ | C04 | `isearch-backward-regexp` 正規表現で後ろへ探す | 実装あり |
-| ☐ | C05 | `query-replace-regexp` 正規表現で確かめながら置き換える | 実装あり |
-| ☐ | C06 | `minibuffer-complete` コマンド名・ファイル名・バッファ名を補完（M-x では SPC で語ごと、? で一覧） | 実装あり |
-| ☐ | C07 | `previous-history-element` 前に入力したもの（M-n で戻る） | 実装あり |
-| ☐ | C08 | `indent-for-tab-command` モードの規則で字下げ（RET・} でも） | 実装あり |
-| ☐ | C09 | `describe-kbd-macro` 中身を見る | 実装あり |
-| ☐ | C10 | `terminal` バッファの中に端末（claude なども動く） | 実装あり |
-| ☐ | C11 | `terminal-copy-mode` 端末でエディタ操作に（移動・検索・コピー） | 実装あり |
-| ☐ | C12 | `terminal-char-mode` 端末へ戻る | 実装あり |
-| ☐ | C13 | `terminal-interrupt` 端末へ C-c を送る | 実装あり |
-| ☐ | C14 | `next-error` 次のエラーの場所へ | 実装あり |
-| ☐ | C15 | `previous-error` 前のエラーの場所へ | 実装あり |
-| ☐ | C16 | `recompile` *compilation* で g: もう一度 | 実装あり |
-| ☐ | C17 | `set-option` 設定項目を一つ変える（C-u でこのバッファだけ） | 実装あり |
-| ☐ | C18 | `eval-expression` JavaScript を評価する（拡張は ~/.nem/init.js） | 実装あり |
-| ☐ | C19 | `llm` 領域を LLM に渡して応答で置き換える | 実装あり |
-| ☐ | C20 | `llm-select-provider` LLM を選ぶ（Ollama・Anthropic・OpenAI・Gemini・Grok） | 実装あり |
-| ☐ | C21 | `siri` 領域を端末内の Apple Intelligence に渡す | 実装あり |
-| ☐ | C22 | `help-for-help` ヘルプの一覧 | 実装あり |
+| ☐ | C01 | `write-file` 名前を付けて保存する | 未実装 |
+| ☐ | C02 | `cd` カレントディレクトリを変える | 未実装 |
+| ☐ | C03 | `isearch-forward-regexp` 正規表現で前へ探す | 未実装 |
+| ☐ | C04 | `isearch-backward-regexp` 正規表現で後ろへ探す | 未実装 |
+| ☐ | C05 | `query-replace-regexp` 正規表現で確かめながら置き換える | 未実装 |
+| ☐ | C06 | `minibuffer-complete` コマンド名・ファイル名・バッファ名を補完（M-x では SPC で語ごと、? で一覧） | 未実装 |
+| ☐ | C07 | `previous-history-element` 前に入力したもの（M-n で戻る） | 未実装 |
+| ☐ | C08 | `indent-for-tab-command` モードの規則で字下げ（RET・} でも） | 未実装 |
+| ☐ | C09 | `describe-kbd-macro` 中身を見る | 未実装 |
+| ☐ | C10 | `terminal` バッファの中に端末（claude なども動く） | 未実装 |
+| ☐ | C11 | `terminal-copy-mode` 端末でエディタ操作に（移動・検索・コピー） | 未実装 |
+| ☐ | C12 | `terminal-char-mode` 端末へ戻る | 未実装 |
+| ☐ | C13 | `terminal-interrupt` 端末へ C-c を送る | 未実装 |
+| ☐ | C14 | `next-error` 次のエラーの場所へ | 未実装 |
+| ☐ | C15 | `previous-error` 前のエラーの場所へ | 未実装 |
+| ☐ | C16 | `recompile` *compilation* で g: もう一度 | 未実装 |
+| ☐ | C17 | `set-option` 設定項目を一つ変える（C-u でこのバッファだけ） | 未実装 |
+| ☐ | C18 | `eval-expression` JavaScript を評価する（拡張は ~/.nem/init.js） | 未実装 |
+| ☐ | C19 | `llm` 領域を LLM に渡して応答で置き換える | 未実装 |
+| ☐ | C20 | `llm-select-provider` LLM を選ぶ（Ollama・Anthropic・OpenAI・Gemini・Grok） | 未実装 |
+| ☐ | C21 | `siri` 領域を端末内の Apple Intelligence に渡す | 未実装 |
+| ☐ | C22 | `help-for-help` ヘルプの一覧 | 未実装 |
 
 ## Markdown の見せ方
 
