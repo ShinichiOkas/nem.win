@@ -42,11 +42,15 @@ struct Result {
 };
 
 // nem の値（JSON と同じ 6 種: null・真偽・整数・文字列・配列・オブジェクト。js-api §3.0.1）。小数は無い。
+// Function は JsPort の境目だけで使う 7 つ目の種類: JS が nem.* に渡した関数（defineCommand・defineMajorMode の indent／preview・
+// defineMinorMode の toggled・addHook・setTimeout・defineProjectType の command・defineAIPreset の system）の札（js::FnRef の番号）。
+// コマンドの引数・戻り値・設定の値・外部の口・マクロの記録には出ない（出そうとしたら JS → nem の変換で「関数 → {}」・js-api §3.0.1）。
 struct Value {
-  enum class Kind : std::uint8_t { Null, Bool, Int, String, List, Object };
+  enum class Kind : std::uint8_t { Null, Bool, Int, String, List, Object, Function };
   Kind kind = Kind::Null;
   bool b = false;
-  std::int64_t i = 0;
+  std::int64_t i = 0;       // Int の値。Function では関数の札の番号
+
   std::wstring s;
   std::vector<Value> list;
   std::vector<std::pair<std::wstring, Value>> object;  // 鍵の順は問わない（台本の比べ方）

@@ -120,7 +120,9 @@ std::unique_ptr<JsHost> createWebView2Host();
 class NemApi {
  public:
   virtual ~NemApi() = default;
-  // JS から来た nem.* 1 回。答えは値か、nem の誤りの文言（JS で new Error(文言) になる）。
+  // JS から来た nem.* 1 回。op は js-api §3 の関数の名前そのもの（"insert"・"call"・"lineText"・"defineCommand" …）。
+  // args は JS の引数の順。JS の関数は Value::Kind::Function（札）で来る。値の変換（§3.0.1。nem.call の引数の小数は誤り）は包みで済んでいる。
+  // 答えは値か、nem の誤りの文言（JS で new Error(文言) になる）。
   // 処理の途中で JS を要したら JsPort::enter を呼ぶ（線の上では折り返しになる）。
   virtual Result<Value> call(std::wstring_view op, const std::vector<Value>& args) = 0;
   virtual StateStamp stamp() const = 0;
