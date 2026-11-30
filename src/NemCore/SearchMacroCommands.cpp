@@ -105,6 +105,15 @@ std::vector<std::wstring> SearchMacroExtras::loadState() {
 
 // ---- 対話中のキー ----
 bool SearchMacroExtras::handleKey(const std::wstring& key) {
+    // C-x e の直後の e は、もう一度流す（nem.mac Editor.handleKey の macroRepeatArmed。次の 1 打で必ず解く）
+    if (macroRepeatArmed_) {
+        macroRepeatArmed_ = false;
+        if (key == L"e") {
+            try { ed_.registry.run(L"call-last-kbd-macro"); }
+            catch (const NemError& e) { ed_.echo(e.message); }
+            return true;
+        }
+    }
     try {
         if (isearch.active()) return isearch.handleKey(key);
         if (queryReplace.active()) return queryReplace.handleKey(key);
@@ -119,6 +128,15 @@ bool SearchMacroExtras::handleKey(const std::wstring& key) {
 }
 
 bool SearchMacroExtras::handleText(const std::wstring& text) {
+    // C-x e の直後の e（文字入力の経路）。handleKey と同じく次の 1 打で必ず解く
+    if (macroRepeatArmed_) {
+        macroRepeatArmed_ = false;
+        if (text == L"e") {
+            try { ed_.registry.run(L"call-last-kbd-macro"); }
+            catch (const NemError& e) { ed_.echo(e.message); }
+            return true;
+        }
+    }
     try {
         if (isearch.active()) {
             isearch.append(text);
@@ -374,6 +392,25 @@ void SearchMacroExtras::registerCommands() {
                      long long n = queryReplace.run(ctx.string(L"from"), ctx.string(L"to"), re, answers);
                      return Value::integer(n);
                  });
+             },
+             // nem.mac QueryReplace.swift の interactive: 「Query replace: 」で探す語（空ならやめる）→「Query replace <from> with: 」で置き換える語。
+             //   読み取り専用は尋ねる前に拒む。置き換える語は空でもよい（一致を消す）。
+             [E, re](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+                 if (args.get(L"from") && args.get(L"to")) { proceed(args); return; }
+                 if (!E->askString) throw NemError(L"引数 from が要ります（対話では集められません）");
+                 Buffer& b = E->currentBuffer();
+                 if (b.readOnly() || E->modes.isReadOnly(E->currentBufferId()))
+                     throw NemError(L"Buffer is read-only: " + b.name());
+                 const std::wstring label = re ? L"Query replace regexp" : L"Query replace";
+                 const std::wstring history = re ? L"replace-regexp" : L"replace";
+                 E->askString(label + L": ", history, [E, args, proceed, label, history](const std::wstring& from) mutable {
+                     if (from.empty()) return;
+                     args.set(L"from", Value::string(from));
+                     E->askString(label + L" " + from + L" with: ", history, [args, proceed](const std::wstring& to) mutable {
+                         args.set(L"to", Value::string(to));
+                         proceed(args);
+                     }, AskOptions{});
+                 }, AskOptions{});
              }});
     }
 
@@ -386,6 +423,11 @@ void SearchMacroExtras::registerCommands() {
                  macros.startKbdMacro(ctx.boolean(L"append", false));
                  return Value::null();
              });
+         },
+         // nem.mac Macros.swift の interactive: 前置引数（C-u）があれば append を真にする
+         [](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
+             if (prefix) args.set(L"append", Value::boolean(true));
+             proceed(args);
          }});
     add({L"end-kbd-macro", L"キーボードマクロの記録を終える（C-x )）", {}, L"integer", false, false, L"write",
          [this](const CallContext&) -> Value {
@@ -396,6 +438,11 @@ void SearchMacroExtras::registerCommands() {
          [this](const CallContext& ctx) -> Value {
              return guarded([&]() -> Value {
                  macros.callLastKbdMacro(ctx.integer(L"count", 1));
+                 // 「e で繰り返す」待ちは対話（キー・M-x）で呼んだときだけ（nem.mac Macros.swift）。外の口・JS・call は次の e を奪わない
+                 if (ctx.calledInteractively) {
+                     macroRepeatArmed_ = true;
+                     ed_.echo(L"(Type e to repeat macro)");
+                 }
                  return Value::null();
              });
          }});
