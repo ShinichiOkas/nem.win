@@ -1148,6 +1148,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     app.script = std::make_unique<nem::ScriptHost>(app.registry, [&app](const std::wstring& text) {
         app.editor.echo(text);
     });
+    // 起動の要求のファイルを開き終えるまで、打鍵は処理せずキューに残す。JS の読み込みは内側でメッセージを回すので、
+    //   残さないと起動の直後の打鍵が *scratch* に入る。残した打鍵は下の本体の輪が打った順に受ける。
+    app.script->setHoldKeyboardInput(true);
     if (!app.script->start(nullptr)) {
         app.script.reset();
         app.editor.echo(L"JS error: WebView2 を起こせません（ランタイムの有無を確かめる）");
@@ -1258,8 +1261,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         catch (const nem::NemError& e) { app.editor.echo(e.message); }
     }
     InvalidateRect(hwnd, nullptr, FALSE);
-    // 起動を終えた印。撮影（scripts/snapshot.ps1）はこれを待ってから打鍵を送る。JS の読み込みは内側でメッセージを回すので、
-    //   印より前に届いた打鍵は、起動の要求のファイルが開く前の *scratch* で処理される。
+    if (app.script) app.script->setHoldKeyboardInput(false);
+    // 起動を終えた印。撮影（scripts/snapshot.ps1）はこれを待ってから打鍵を送る（-NoWait は待たずに送る）。
     SetPropW(hwnd, L"nem.ready", reinterpret_cast<HANDLE>(1));
 
     MSG m{};

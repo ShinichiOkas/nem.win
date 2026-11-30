@@ -39,6 +39,25 @@ void runScriptTests(void (*check)(bool, const wchar_t*)) {
     check(host.evalDisplay(L"({x:1})") == L"{\"x\":1}", L"evalDisplay object -> JSON");
     check(host.evalDisplay(L"undefined") == L"undefined", L"evalDisplay(undefined) -> undefined");
 
+    // 起動の間は打鍵をキューに残す: eval が回すメッセージの輪はキーのメッセージを取り出さない（起動の要求のファイルが開く前に打たせない）
+    {
+        MSG m{};
+        auto queued = [&m] { return PeekMessageW(&m, nullptr, WM_KEYFIRST, WM_KEYLAST, PM_NOREMOVE) != FALSE; };
+        while (PeekMessageW(&m, nullptr, WM_KEYFIRST, WM_KEYLAST, PM_REMOVE)) {}
+        host.setHoldKeyboardInput(true);
+        PostThreadMessageW(GetCurrentThreadId(), WM_CHAR, L'Z', 1);
+        PostThreadMessageW(GetCurrentThreadId(), WM_CHAR, L'Y', 1);
+        const bool evaluated = host.eval(L"40+2") == L"42";
+        check(evaluated && queued() && m.wParam == L'Z', L"hold keyboard: eval completes and leaves key messages queued");
+        const bool first = PeekMessageW(&m, nullptr, WM_KEYFIRST, WM_KEYLAST, PM_REMOVE) && m.wParam == L'Z';
+        const bool second = PeekMessageW(&m, nullptr, WM_KEYFIRST, WM_KEYLAST, PM_REMOVE) && m.wParam == L'Y';
+        check(first && second, L"hold keyboard: the held keys come out later in the order they were typed");
+        host.setHoldKeyboardInput(false);
+        PostThreadMessageW(GetCurrentThreadId(), WM_CHAR, L'Z', 1);
+        host.eval(L"1");
+        check(!queued(), L"hold keyboard: after startup the pump takes key messages as before");
+    }
+
     // 2. 例外は "JS error: <String(e)>"（js-api.md 2.2）
     std::wstring err = host.evalDisplay(L"throw new Error('boom')");
     check(err == L"JS error: Error: boom", L"evalDisplay(throw) -> JS error: Error: boom");

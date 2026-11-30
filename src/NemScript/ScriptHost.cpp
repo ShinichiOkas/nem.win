@@ -28,18 +28,25 @@ const wchar_t* kHiddenClass = L"NemScriptHostWnd";
 constexpr DISPID kDispInvoke = 1;
 
 // UI スレッドでメッセージを回しながら done() になるのを待つ。
-bool pumpUntil(const std::function<bool()>& done, DWORD timeoutMs) {
+//   holdKeyboard が真なら、キーのメッセージは取り出さない（キューに残す）。
+bool pumpUntil(const std::function<bool()>& done, DWORD timeoutMs, bool holdKeyboard) {
     ULONGLONG t0 = GetTickCount64();
+    auto next = [holdKeyboard](MSG& m) {
+        if (!holdKeyboard) return PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE) != FALSE;
+        return PeekMessageW(&m, nullptr, 0, WM_KEYFIRST - 1, PM_REMOVE) != FALSE ||
+               PeekMessageW(&m, nullptr, WM_KEYLAST + 1, 0xFFFFFFFF, PM_REMOVE) != FALSE;
+    };
     while (!done()) {
         if (GetTickCount64() - t0 > timeoutMs) return false;
         MSG m;
-        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
+        while (next(m)) {
             if (m.message == WM_QUIT) { PostQuitMessage(static_cast<int>(m.wParam)); return false; }
             TranslateMessage(&m);
             DispatchMessageW(&m);
         }
         if (done()) break;
-        MsgWaitForMultipleObjectsEx(0, nullptr, 20, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        // 残した打鍵がキューにある間は「入力がある」で待ちがすぐ返るので、そのときは新しい到着だけを待つ
+        MsgWaitForMultipleObjectsEx(0, nullptr, 20, QS_ALLINPUT, holdKeyboard ? 0 : MWMO_INPUTAVAILABLE);
     }
     return true;
 }
@@ -260,7 +267,7 @@ void ScriptHost::onControllerCreated(ICoreWebView2Controller* ctl) {
 bool ScriptHost::waitReady(DWORD timeoutMs) {
     if (ready_) return true;
     if (failed_) return false;
-    pumpUntil([this] { return ready_ || failed_; }, timeoutMs);
+    pumpUntil([this] { return ready_ || failed_; }, timeoutMs, holdKeyboard_);
     return ready_;
 }
 
@@ -279,7 +286,7 @@ std::wstring ScriptHost::eval(const std::wstring& code) {
                 return S_OK;
             }).Get());
     if (FAILED(hr)) return jsonQuote(L"JS error: ExecuteScript を呼べません");
-    if (!pumpUntil([&] { return done; }, 30000)) return jsonQuote(L"JS error: 評価が 30 秒で終わりません");
+    if (!pumpUntil([&] { return done; }, 30000, holdKeyboard_)) return jsonQuote(L"JS error: 評価が 30 秒で終わりません");
     if (FAILED(resultHr)) {
         wchar_t b[64];
         swprintf(b, 64, L"JS error: HRESULT 0x%08X", static_cast<unsigned>(resultHr));

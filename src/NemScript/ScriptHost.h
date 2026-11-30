@@ -34,6 +34,11 @@ public:
     // parent: 非表示の子窓の親。nullptr なら自前の非表示のトップレベル窓を作る。
     bool start(HWND parent = nullptr);
 
+    // 真の間、eval・waitReady が回すメッセージの輪はキーのメッセージ（WM_KEYFIRST…WM_KEYLAST）を取り出さずキューに残す。
+    //   起動の間に使う: 起動の要求のファイルが開く前に打鍵を処理しない。残した打鍵は、偽に戻した後に本体の輪が打った順に受ける
+    //   （修飾キーの状態は Windows がキューと一緒に進めるので変わらない）。
+    void setHoldKeyboardInput(bool hold) { holdKeyboard_ = hold; }
+
     // 初期化が済んで JS を評価できるか。
     bool ready() const { return ready_; }
 
@@ -76,6 +81,7 @@ private:
     bool comInited_ = false;
     bool ready_ = false;
     bool failed_ = false;
+    bool holdKeyboard_ = false;
     double initMillis_ = -1.0;
     double startMillis_ = 0.0;
 

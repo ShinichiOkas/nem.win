@@ -7,6 +7,7 @@
 #   'text:abc' の要素は文字としてそのまま打つ（空白も文字になる）。'sleep:2000' はその間（ミリ秒）待つ（子の出力を待つとき）。
 #   実入力（SendKeys・keybd_event）は前面の別の窓へ漏れるので使わない。PostMessage で nem の窓へだけ送り、
 #   修飾キーは入力状態を nem のスレッドにつないで SetKeyboardState で立てる。
+#   -NoWait は修飾の無いキーと text: に使う（nem が読むのが後になると、修飾キーの入力状態はもう戻している）。
 #   画面が消えている・窓が隠れていると窓の面は更新されず、写しは白くなる。そのときは nem にいまのコマを画面外の PNG へ描かせる
 #   （NEM_SNAPSHOT_PNG とメッセージ "nem.snapshot"。タイトルバーは写らない）。
 param(
@@ -15,7 +16,8 @@ param(
     [string]$File = "",
     [string[]]$Keys = @(),
     [string]$Command = "find-file",
-    [int]$SettleMs = 1500
+    [int]$SettleMs = 1500,
+    [switch]$NoWait   # 起動の完了を待たず、窓が出たらすぐ打鍵を送る（起動の直後に打つ利用者の再現）
 )
 
 $ErrorActionPreference = "Stop"
@@ -151,23 +153,26 @@ $attached = $false
 try {
     # 窓が出るまで待つ（最大 10 秒）
     $script:hwnd = [IntPtr]::Zero
-    for ($i = 0; $i -lt 100; $i++) {
-        Start-Sleep -Milliseconds 100
+    $pollMs = if ($NoWait) { 2 } else { 100 }
+    $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        Start-Sleep -Milliseconds $pollMs
         $p.Refresh()
         if ($p.MainWindowHandle -ne [IntPtr]::Zero) { $script:hwnd = $p.MainWindowHandle; break }
     }
     if ($script:hwnd -eq [IntPtr]::Zero) { Write-Host "[snapshot] FAIL: window did not appear"; exit 1 }
 
-    [NemSnap.Native]::ShowWindow($script:hwnd, 9) | Out-Null   # SW_RESTORE
-    # 起動を終えた印（nem.ready）を待つ（最大 20 秒）。窓が出た時点では JS の読み込み中で、
-    # そこへ送った打鍵は開くファイルより前の *scratch* で処理される。
-    $ready = $false
-    for ($i = 0; $i -lt 200; $i++) {
-        if ([NemSnap.Native]::GetPropW($script:hwnd, "nem.ready") -ne [IntPtr]::Zero) { $ready = $true; break }
-        Start-Sleep -Milliseconds 100
+    if (-not $NoWait) {
+        [NemSnap.Native]::ShowWindow($script:hwnd, 9) | Out-Null   # SW_RESTORE
+        # 起動を終えた印（nem.ready）を待つ（最大 20 秒）。窓が出た時点では JS の読み込み中。
+        $ready = $false
+        for ($i = 0; $i -lt 200; $i++) {
+            if ([NemSnap.Native]::GetPropW($script:hwnd, "nem.ready") -ne [IntPtr]::Zero) { $ready = $true; break }
+            Start-Sleep -Milliseconds 100
+        }
+        if (-not $ready) { Write-Host "[snapshot] WARN: nem.ready not set (older nem.exe?); sending keys anyway" }
+        Start-Sleep -Milliseconds 300
     }
-    if (-not $ready) { Write-Host "[snapshot] WARN: nem.ready not set (older nem.exe?); sending keys anyway" }
-    Start-Sleep -Milliseconds 300
 
     # このスレッドにメッセージキューを作ってから、入力状態を nem のスレッドにつなぐ
     $msg = New-Object NemSnap.Native+MSG
@@ -177,6 +182,10 @@ try {
     $me = [NemSnap.Native]::GetCurrentThreadId()
     $attached = [NemSnap.Native]::AttachThreadInput($me, $targetTid, $true)
     if (-not $attached) { Write-Host "[snapshot] FAIL: AttachThreadInput"; exit 1 }
+    if ($NoWait) {
+        $early = [NemSnap.Native]::GetPropW($script:hwnd, "nem.ready") -eq [IntPtr]::Zero
+        Write-Host "[snapshot] NoWait: sending before nem.ready = $early"
+    }
 
     if ($Keys.Count -eq 0) {
         # M-x は ESC x で打つ（ESC は Meta の前置き）
