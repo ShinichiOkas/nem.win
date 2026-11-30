@@ -266,6 +266,21 @@ struct JsPort::Impl {
 
   void echo(const std::wstring& text) { api.call(L"message", {stringValue(text)}); }
 
+  static Value blockValue(const LineBlock& b) {
+    Value texts, starts;
+    texts.kind = starts.kind = Value::Kind::List;
+    for (const auto& t : b.texts) texts.list.push_back(stringValue(t));
+    for (Pos p : b.starts) starts.list.push_back(intValue(p));
+    if (texts.list.size() != starts.list.size()) texts.list.clear();  // 形が合わなければ写しを使わせない
+    Value o;
+    o.kind = Value::Kind::Object;
+    o.object.emplace_back(L"first", intValue(b.first));
+    o.object.emplace_back(L"lineCount", intValue(b.lineCount));
+    o.object.emplace_back(L"texts", std::move(texts));
+    o.object.emplace_back(L"starts", std::move(starts));
+    return o;
+  }
+
   std::uint64_t addTimer(FnRef fn, std::int64_t ms) {
     std::uint64_t id = ++timerSeq;
     ms = std::clamp<std::int64_t>(ms, 0, std::int64_t{1} << 40);
@@ -293,6 +308,8 @@ struct JsPort::Impl {
       if (!args.list.empty()) timers.erase(static_cast<std::uint64_t>(args.list[0].i));
     } else if (op == L"clearAllTimers") {
       timers.clear();
+    } else if (op == L"__lineBlock") {  // 包みの読み取りの写し（JS の公開の口ではない）
+      r.value = blockValue(api.lineBlock(args.list.empty() ? 0 : args.list[0].i));
     } else {
       r = api.call(op, args.list);
     }

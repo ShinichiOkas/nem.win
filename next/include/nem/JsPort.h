@@ -62,6 +62,9 @@ struct EntryOutcome {
 };
 
 // ---- 読み取りの写し（docs/architecture-win.md「段 1 の外れ 2 つの解き方」）
+// 実装（next/js/worker.js）: 写しを捨てる時機は包みが決める（読むだけでない nem.* と折り返しの前後・入口の終わり）ので、
+// StateStamp は線に載せていない。中核が書くのは lineBlock(around) だけ: around を含む行の塊（数千行まで。texts と starts は同じ数）。
+// 空の LineBlock を返せば写しは使われず、全部 lineText・lineStart・lineCount で聞く。
 // 中核から JS への答え（戻り値・誤り・折り返し・入口の始まり）には、必ずこの印を載せる。
 // worker は印が変わったら読み取りの写しを捨てる。印が変わらない間は、lineText・lineStart・lineCount を写しから答える。
 struct StateStamp {

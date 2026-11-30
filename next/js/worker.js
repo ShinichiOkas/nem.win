@@ -112,18 +112,51 @@
   function S(x) { return String(x); }
   function I(x) { const n = Number(x); return isFin(n) ? Math.max(-9e15, Math.min(9e15, Math.trunc(n))) + 0 : 0; }
 
+  // ---- 読み取りの写し（architecture-win.md「段 1 の外れ 2 つの解き方」）
+  // 一番外の入口の間、本文と状態は JS 自身の nem.* でしか変わらない。行を続けて読んだら行の塊を 1 回で取り、
+  // lineText・lineStart・lineCount を写しから答える。読むだけでない nem.* と折り返しの前後で必ず捨てる。入口の外では使わない。
+  const READS = new Set(["lineText", "lineStart", "lineCount", "currentLine", "point", "charCount", "getOption",
+    "bufferString", "bufferName", "fileExists", "readFile", "__lineBlock"]);
+  const AFTER = 8;   // これだけ中核に聞いたら塊を取る
+  let block = null, asked = 0, lastLine = 0, inEntry = false;
+  function drop() { block = null; asked = 0; }
+  function fetchBlock(n) {
+    const b = inv("__lineBlock", [n]);
+    block = b && b.texts && b.texts.length > 0 ? b : null;
+    if (block === null) asked = -1000000;   // 中核が塊を出さない
+  }
+  function useBlock() {
+    if (!inEntry) return false;
+    if (block !== null) return true;
+    if (++asked < AFTER) return false;
+    fetchBlock(lastLine);
+    return block !== null;
+  }
+  // 行 n が写しにあれば、その添字。無ければ -1（範囲の外は写しを使わず中核へ回す）
+  function inBlock(n) {
+    lastLine = n;
+    if (!useBlock() || n < 0 || n >= block.lineCount) return -1;
+    if (n < block.first || n >= block.first + block.texts.length) fetchBlock(n);
+    if (block === null || n < block.first || n >= block.first + block.texts.length) return -1;
+    return n - block.first;
+  }
+
   // ---- nem.* 1 回（折り返しはここで回す）
   function inv(op, args) {
+    const read = READS.has(op);
+    if (!read) drop();
     let r = sync("Q" + op + "\x1f" + jstr(args));
     for (;;) {
       const k = r.charCodeAt(1);
-      if (k === 82) return jparse(r.slice(2));                // AR
-      if (k === 69) throw new Error(r.slice(2));              // AE
+      if (k === 82) { if (!read) drop(); return jparse(r.slice(2)); }     // AR
+      if (k === 69) { if (!read) drop(); throw new Error(r.slice(2)); }   // AE
       let out;
+      drop();
       if (k === 67) out = runFn(r.slice(2));                  // AC: 入れ子の関数を同期に呼ぶ（マイクロタスクは流さない）
       else if (k === 83) out = loadSource(r.slice(2));        // AS: 入れ子の load-file
       else if (k === 86) out = evalSource(r.slice(2));        // AV: 入れ子の eval-expression
       else throw new Error("nem: 線の誤り");
+      drop();
       r = sync(typeof out === "string" ? "T" + out : {w: "T" + out.w, parse: out.parse});
     }
   }
@@ -167,6 +200,8 @@
     const e = parseEntry(s);
     const f = takeFn(e);
     let out, done = false, failed = false, why;
+    drop();
+    inEntry = true;
     try {
       const v = f.apply(undefined, e.args);
       if ((e.kind === "c" || e.kind === "t") && isThenable(v)) {
@@ -179,6 +214,8 @@
     } catch (x) { out = "EJS error: " + String(x); }
     hop(function () {
       done = true;
+      inEntry = false;
+      drop();
       if (failed) out = "XJS error（async）: " + String(why);
       post("T" + out);
     });
@@ -266,11 +303,17 @@
     gotoChar: function (n) { inv("gotoChar", [I(n)]); },
     bufferString: call0("bufferString"),
     bufferName: call0("bufferName"),
-    lineText: function (n) { return inv("lineText", [I(n)]); },
-    lineCount: call0("lineCount"),
+    lineText: function (n) {
+      const l = I(n), i = inBlock(l);
+      return i >= 0 ? block.texts[i] : inv("lineText", [l]);
+    },
+    lineCount: function () { return useBlock() ? block.lineCount : inv("lineCount", []); },
     currentLine: call0("currentLine"),
     charCount: function (t) { return inv("charCount", [S(t)]); },
-    lineStart: function (n) { return inv("lineStart", [I(n)]); },
+    lineStart: function (n) {
+      const l = I(n), i = inBlock(l);
+      return i >= 0 ? block.starts[i] : inv("lineStart", [l]);
+    },
     setBufferText: voidSS("setBufferText"),
     findFile: voidS("findFile"),
     call: function (name, args) {
