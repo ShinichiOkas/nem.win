@@ -92,6 +92,21 @@ void registerRemoteServer(Editor& ed) {
     st->server.reset();
   });
   ed.post([e, st] { openSocket(*e, st); });
+
+  // sleep-for の本体（キー・M-x・JS・call-command から呼ぶとき）は、タイマーを回しながら待つ（remote-mcp.md §2.5）。
+  // 外の口と M-x ai はここを通らず、中核を止めずに待つ。本体が無いと外の口の一覧に sleep-for が出ない。
+  ed.implement(L"sleep-for", [e](const CallContext& c) {
+    long long seconds = c.integer(L"seconds", 1);
+    seconds = seconds < 0 ? 0 : (seconds > 10 ? 10 : seconds);
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+    while (std::chrono::steady_clock::now() < until) {
+      e->runDueTimers(std::chrono::steady_clock::now());
+      if (e->js) e->js->runDueTimers();
+      Sleep(10);
+    }
+    e->dirty = true;
+    return Value::null();
+  });
 }
 
 }  // namespace nem::core
