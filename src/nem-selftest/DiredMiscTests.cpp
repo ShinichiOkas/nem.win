@@ -413,6 +413,58 @@ void testDiredKeys(Check check) {
     }
 }
 
+// ---- 窓の打鍵の経路 ----
+//   実際の窓では、修飾の無い 1 文字は feedKey でなく Editor::insertText に届く（WM_CHAR）。Dired の 1 文字キーがこの経路で効くことを確かめる。
+void testDiredTypedCharacters(Check check) {
+    TempDir tmp;
+    for (const wchar_t* n : {L"a.txt", L"b.txt", L"c.txt", L"d.txt", L"e.txt"}) writeBytes(tmp.root / n, "x");
+    nem::Editor ed;
+    FakeMinibuffer mb;
+    mb.attach(ed);
+    ed.options.setOption(L"delete-by-moving-to-trash", Value::boolean(false), false, nullptr);
+    Value args = Value::obj();
+    args.set(L"directory", Value::string(tmp.root.wstring()));
+    ed.registry.call(L"dired", args);
+    const std::wstring listing = ed.currentBuffer().name();
+    auto type = [&](const wchar_t* s) { ed.insertText(s); };
+    type(L"n");
+    const bool n = atPoint(ed) == L"b.txt";
+    type(L"p");
+    check(n && atPoint(ed) == L"a.txt", L"T043/T044: typed n and p (window path) move");
+    type(L"d");
+    type(L"d");
+    type(L"p");
+    type(L"u");
+    check(flagOf(ed, L"a.txt") == L'D' && flagOf(ed, L"b.txt") == L' ', L"T035/T036: typed d and u flag and unflag");
+    ed.feedKeys(L"M-< n n");
+    ed.feedKeys(L"C-u");
+    type(L"3");
+    type(L"n");
+    check(atPoint(ed) == L"d.txt", L"T043: C-u 3 n typed in the window moves three entries");
+    writeBytes(tmp.root / L"z.txt", "z");
+    type(L"g");
+    check(flagOf(ed, L"z.txt") == L' ', L"T039: typed g re-reads");
+    type(L"s");
+    check(ed.modes.modeLineName(ed.currentBufferId()) == L"Dired by date", L"T041: typed s sorts");
+    type(L"s");
+    mb.reset({L"yes"});
+    type(L"x");
+    check(mb.prompts.size() == 1 && !fs::exists(tmp.root / L"a.txt"), L"T037: typed x asks and deletes");
+    mb.reset();
+    type(L"C");
+    check(mb.prompts.size() == 1 && startsWith(mb.prompts[0], L"Copy "), L"T038: typed C asks the destination");
+    type(L"f");
+    check(ed.currentBuffer().majorMode != L"dired-mode", L"T040: typed f opens the file");
+    type(L"d");
+    check(contains(ed.currentBuffer().text(), L"d"), L"typed d in a file buffer is inserted");
+    ed.switchToBuffer(listing);
+    type(L"^");
+    check(ed.currentBuffer().name() != listing && ed.currentBuffer().majorMode == L"dired-mode", L"T045: typed ^ goes up");
+    const std::wstring parent = ed.currentBuffer().name();
+    type(L"q");
+    check(ed.currentBuffer().name() != parent, L"T046: typed q quits the window");
+}
+
 // ---- T047: fill-paragraph ----
 void testFill(Check check) {
     auto filled = [](const std::wstring& text, long long column, long long point = 0) {
@@ -561,6 +613,7 @@ void testDabbrev(Check check) {
 
 void runDiredMiscTests(Check check) {
     testDiredKeys(check);
+    testDiredTypedCharacters(check);
     testFill(check);
     testRevert(check);
     testDabbrev(check);
