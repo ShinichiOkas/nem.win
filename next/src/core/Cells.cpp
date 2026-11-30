@@ -42,14 +42,15 @@ bool contains(const Range (&table)[N], char32_t v) {
 
 }  // namespace
 
+bool wideScalar(char32_t v) { return v >= 0x1100 && (contains(kWide, v) || contains(kEmoji, v)); }
+
 int cellWidth(std::wstring_view g) {
   if (g.empty()) return 1;
   if (g.size() == 1 && g[0] < 0x80) return 1;
   if (g.find(static_cast<wchar_t>(0xFE0F)) != std::wstring_view::npos) return 2;
   char32_t v = g[0];
   if (v >= 0xD800 && v <= 0xDBFF && g.size() > 1) v = 0x10000 + ((v - 0xD800) << 10) + (g[1] - 0xDC00);
-  if (v < 0x1100) return 1;
-  return contains(kWide, v) || contains(kEmoji, v) ? 2 : 1;
+  return wideScalar(v) ? 2 : 1;
 }
 
 int LineLayout::rowOf(Pos i) const {

@@ -1,6 +1,8 @@
 // 描画の写しを描く。寸法・色・重ねの順は mac-behavior.md §4（nem.mac の FrameView.swift）。
 #include "ShellRender.h"
 
+#include "../core/Cells.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -11,15 +13,6 @@ namespace {
 
 constexpr float kLeftMargin = 4.0f;
 constexpr float kHuge = 1.0e6f;
-
-// 全角（2 桁）の字か（端末の格子だけで使う）
-bool isWide(char32_t c) {
-  return (c >= 0x1100 && c <= 0x115F) || (c >= 0x2E80 && c <= 0x303E) || (c >= 0x3041 && c <= 0x33FF) ||
-         (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0xA000 && c <= 0xA4CF) ||
-         (c >= 0xAC00 && c <= 0xD7A3) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFE30 && c <= 0xFE4F) ||
-         (c >= 0xFF00 && c <= 0xFF60) || (c >= 0xFFE0 && c <= 0xFFE6) || (c >= 0x1F300 && c <= 0x1F64F) ||
-         (c >= 0x1F900 && c <= 0x1F9FF) || (c >= 0x20000 && c <= 0x3FFFD);
-}
 
 size_t graphemeStart(const view::Line& line, Pos g) {
   if (g < 0) return 0;
@@ -50,7 +43,7 @@ std::vector<int> cellColumns(const view::Line& line) {
     char32_t c = u < line.text.size() ? line.text[u] : L' ';
     if (c >= 0xD800 && c <= 0xDBFF && u + 1 < line.text.size())
       c = 0x10000 + ((c - 0xD800) << 10) + (line.text[u + 1] - 0xDC00);
-    col += isWide(c) ? 2 : 1;
+    col += core::wideScalar(c) ? 2 : 1;
   }
   cols.push_back(col);
   return cols;
@@ -158,7 +151,7 @@ bool Renderer::createFormats() {
     auto layout = makeLayout(probe, false);
     DWRITE_TEXT_METRICS tm{};
     if (layout && SUCCEEDED(layout->GetMetrics(&tm)) &&
-        std::abs(tm.widthIncludingTrailingWhitespace - metrics_.charWidth * 10) > 0.5f)
+        std::abs(tm.widthIncludingTrailingWhitespace - metrics_.charWidth * 10) > 0.1f)
       metrics_.monospace = false;
   }
   format_->SetIncrementalTabStop(metrics_.charWidth * 8);
@@ -662,8 +655,9 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
       hit.lineIndex = -2;
       return hit;
     }
-    const int row = static_cast<int>((y - r.top) / metrics_.lineHeight);
+    int row = static_cast<int>((y - r.top) / metrics_.lineHeight);
     if (w.lines.empty()) return hit;
+    if (w.layout != view::Layout::Cells) row = std::clamp(row, 0, static_cast<int>(w.lines.size()) - 1);
     if (row < 0 || row >= static_cast<int>(w.lines.size())) return hit;  // 行の外は -1（nem/Input.h）
     const int index = row;
     hit.lineIndex = index;

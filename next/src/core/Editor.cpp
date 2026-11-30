@@ -313,7 +313,10 @@ Window* Editor::windowShowing(BufferId id) {
 
 static void layoutNode(Frame& f, const Frame::Split& s, view::Rect r) {
   if (s.leaf) {
-    if (Window* w = findIn(f, s.window)) w->rect = r;
+    if (Window* w = findIn(f, s.window)) {
+      w->rect = r;
+      w->partialWidth = r.cols < std::max(10, f.cols);
+    }
     return;
   }
   view::Rect a = r, b = r;

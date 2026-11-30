@@ -61,6 +61,7 @@ struct Line {
   std::vector<int> cellW;            // 書記素 i の桁数（詰め物を含まない）
   std::vector<std::pair<int, int>> fills;  // 空けた桁を - で埋めて見せる範囲 [from, to)（表の区切りの行・§6.3）
   int hscroll = 0;                   // この行を横にずらす桁数 H（§3）
+  bool table = false;                // 表の行（折り返さない・§6.4）
 };
 // 行は版をまたいで共有する（変わらない行は同じ shared_ptr）。Shell はポインタを鍵にグリフの並びをキャッシュし、変わった行だけ整形する。
 using LinePtr = std::shared_ptr<const Line>;
@@ -95,6 +96,7 @@ struct WindowView {
   bool modeLineSelected = false;  // 選んでいる窓は semibold・文字色、他は副の文字色
   int tabWidth = 8;               // そのバッファの tab-width（'M' の幅の何個分か。役 B が追加）
   int textColumns = 80;           // 本文の幅 C（桁。display.md §2）
+  bool wrapLines = false;         // 折り返しの表示（未確定の文字も折り返す・§7）
   int lineNumberColumns = 0;      // 行番号の欄の桁数（出さないときは 0。番号は右寄せで、欄の右に 1 桁の空き・§5）
 };
 

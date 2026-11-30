@@ -119,6 +119,7 @@ struct Window {
   text::MarkerId point;     // 選んでいない間のポイント（選んでいる窓のポイントは Buffer::point()）
   LineNo top = 0;           // 先頭に見える行
   view::Rect rect;          // モードラインの行を含む。Editor が分け方から計算する
+  bool partialWidth = false;  // フレームの幅より狭い（左右に分けた窓。余白の分、本文が 1 桁狭い）
   bool followCursor = true; // 次の描画でポイントが見える位置へ top を直す
   // ---- 画面の表示行（display.md）
   int topSub = 0;           // 先頭の行の何番目の表示行から見せるか（topSubLine == top の時だけ）

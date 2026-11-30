@@ -32,7 +32,7 @@ bool truncatesLines(Editor& ed, const Buffer& b) { return b.cells != nullptr || 
 ScreenLines::ScreenLines(Editor& ed, const Window& w, Buffer& b, bool noWrap) : ed_(ed), b_(b), noWrap_(noWrap) {
   terminal_ = b.cells != nullptr;
   numbers_ = lineNumberColumns(ed, b);
-  columns_ = std::max(2, w.rect.cols - numbers_);
+  columns_ = std::max(2, w.rect.cols - (w.partialWidth ? 1 : 0) - numbers_);
   truncated_ = truncatesLines(ed, b);
   const Value tw = ed.options().value(L"tab-width", b.id);
   tab_ = tw.isInt() && tw.i > 0 && tw.i <= 64 ? static_cast<int>(tw.i) : 8;
@@ -170,8 +170,7 @@ void registerDisplayCommands(Editor& ed) {
   auto sideways = [e](const CallContext& c, int sign) -> Value {
     Window& w = e->selectedWindow();
     Buffer& b = *e->buffer(w.buffer);
-    const long long columns = c.has(L"columns") ? c.integer(L"columns")
-                                                : std::max(1, std::max(2, w.rect.cols - lineNumberColumns(*e, b)) - 2);
+    const long long columns = c.has(L"columns") ? c.integer(L"columns") : std::max(1, ScreenLines(*e, w, b).columns() - 2);
     if (!scrollColumns(*e, w, b, b.point(), sign * columns)) e->message(L"折り返しの表示です（C-x x t で横スクロールの表示にする）");
     return Value::null();
   };

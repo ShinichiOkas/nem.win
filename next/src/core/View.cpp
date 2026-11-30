@@ -31,7 +31,7 @@ std::wstring modeLine(Editor& ed, Buffer& b, const Window& w, Pos point) {
   if (atTop && atBottom) where = L"All";
   else if (atTop) where = L"Top";
   else if (atBottom) where = L"Bot";
-  else where = percent(w.top * 100 / std::max<LineNo>(1, total - rows));
+  else where = percent(std::min<LineNo>(99, w.top * 100 / std::max<LineNo>(1, total - rows)));
   const LineNo line = b.text.lineOf(point);
   s += where + L"  L" + std::to_wstring(line + 1) + L"  C" + std::to_wstring(point - b.text.lineStart(line));
   s += L"    (" + (b.cells ? b.cells->modeName() : ed.modes().modeLineName(b.id)) + L")";
@@ -40,7 +40,7 @@ std::wstring modeLine(Editor& ed, Buffer& b, const Window& w, Pos point) {
 
 bool sameLine(const view::Line& a, const view::Line& b) {
   if (a.number != b.number || a.offset != b.offset || a.wrapped != b.wrapped || a.text != b.text || a.faces.size() != b.faces.size() || a.overlays.size() != b.overlays.size()) return false;
-  if (a.hscroll != b.hscroll || a.cellX != b.cellX || a.cellW != b.cellW || a.fills != b.fills) return false;
+  if (a.hscroll != b.hscroll || a.table != b.table || a.cellX != b.cellX || a.cellW != b.cellW || a.fills != b.fills) return false;
   for (std::size_t i = 0; i < a.faces.size(); ++i)
     if (a.faces[i].start != b.faces[i].start || a.faces[i].end != b.faces[i].end || a.faces[i].face != b.faces[i].face) return false;
   for (std::size_t i = 0; i < a.overlays.size(); ++i)
@@ -152,6 +152,7 @@ view::SnapshotPtr Editor::buildSnapshot() {
       wv.rect = w.rect;
       wv.tabWidth = screen.tabWidth();
       wv.textColumns = screen.columns();
+      wv.wrapLines = !cells && !screen.truncated();
       wv.lineNumberColumns = screen.numberColumns();
       // ミニバッファを開いている今のフレームでは、打つ所はミニバッファ（偽にすると UI はミニバッファに塗りのカーソルと IME の未確定を出す）
       wv.selected = selected && !(fv.current && minibufferSelected());
@@ -191,6 +192,7 @@ view::SnapshotPtr Editor::buildSnapshot() {
           line->offset = from;
           line->wrapped = !last;
           line->hscroll = shift;
+          line->table = placed.table != nullptr;
           if (parts == 1) {
             line->text = full;
             if (!cells) line->graphemeU16 = placed.offsets;

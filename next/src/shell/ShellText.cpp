@@ -123,6 +123,80 @@ view::Line composeRow(const view::Line& line, Pos at, const std::wstring& text, 
   return r;
 }
 
+// 折り返しの表示の未確定の文字（§7）: 論理行の見えている表示行（[from, to)）をつないで差し込み、layoutLine で置き直す。
+// lines の [from, to) を置き直した表示行に差し替え、未確定の中のカーソルのある表示行と位置を返す
+void composeWrapped(std::vector<view::LinePtr>& lines, size_t from, size_t to, size_t cursorRow, Pos cursor,
+                    const std::wstring& text, int caretU16, int tabWidth, int columns, size_t* caretRow, Pos* caretGrapheme,
+                    size_t* startRow, Pos* startGrapheme) {
+  view::Line all = *lines[from];
+  for (size_t i = from + 1; i < to; ++i) {
+    const view::Line& next = *lines[i];
+    const Pos base = static_cast<Pos>(all.cellW.size());
+    const std::uint32_t u = static_cast<std::uint32_t>(all.text.size());
+    all.text += next.text;
+    all.graphemeU16.pop_back();
+    for (const std::uint32_t v : next.graphemeU16) all.graphemeU16.push_back(u + v);
+    all.cellW.insert(all.cellW.end(), next.cellW.begin(), next.cellW.end());
+    for (auto f : next.faces) {
+      f.start += base;
+      f.end += base;
+      all.faces.push_back(f);
+    }
+    for (auto o : next.overlays) {
+      o.start += base;
+      o.end += base;
+      all.overlays.push_back(o);
+    }
+  }
+  // カーソルの位置（つないだ行の中）
+  Pos at = cursor;
+  for (size_t i = from; i < cursorRow; ++i) at += static_cast<Pos>(lines[i]->cellW.size());
+  all.cellX.assign(all.cellW.size() + 1, 0);  // 桁はこの後 layoutLine が決め直す
+  Pos count = 0;
+  view::Line composed = composeRow(all, at, text, &count);
+  const core::LineLayout layout = core::layoutLine(composed.text, composed.graphemeU16, tabWidth, std::max(1, columns - 1));
+  const size_t caretAt = composed.graphemeU16[static_cast<size_t>(at)] + static_cast<size_t>(std::clamp<int>(caretU16, 0, static_cast<int>(text.size())));
+  const Pos caret = caretAt >= composed.text.size() ? layout.size() : graphemeOfU16(composed, caretAt);
+  std::vector<view::LinePtr> rows;
+  const bool lineContinues = lines[to - 1]->wrapped;
+  for (int r = 0; r < layout.rowCount(); ++r) {
+    const Pos a = layout.rowBegin(r), b = layout.rowEnd(r);
+    auto row = std::make_shared<view::Line>();
+    row->number = composed.number;
+    row->offset = lines[from]->offset + a;
+    row->wrapped = r + 1 < layout.rowCount() || lineContinues;
+    const std::uint32_t u0 = composed.graphemeU16[static_cast<size_t>(a)];
+    row->text = composed.text.substr(u0, composed.graphemeU16[static_cast<size_t>(b)] - u0);
+    for (Pos g = a; g <= b; ++g) row->graphemeU16.push_back(composed.graphemeU16[static_cast<size_t>(g)] - u0);
+    for (Pos g = a; g < b; ++g) {
+      row->cellX.push_back(layout.x[static_cast<size_t>(g)]);
+      row->cellW.push_back(layout.widths[static_cast<size_t>(g)]);
+    }
+    row->cellX.push_back(b == layout.size() ? layout.x[static_cast<size_t>(b)]
+                         : b > a ? layout.x[static_cast<size_t>(b) - 1] + layout.widths[static_cast<size_t>(b) - 1] : 0);
+    auto slice = [&](Pos s, Pos e, Pos* outS, Pos* outE) {
+      *outS = std::clamp<Pos>(s - a, 0, b - a);
+      *outE = std::clamp<Pos>(e - a, 0, b - a);
+      return *outE > *outS;
+    };
+    for (auto f : composed.faces)
+      if (slice(f.start, f.end, &f.start, &f.end)) row->faces.push_back(f);
+    for (auto o : composed.overlays)
+      if (slice(o.start, o.end, &o.start, &o.end)) row->overlays.push_back(o);
+    if (caret >= a && (caret < b || r + 1 == layout.rowCount())) {
+      *caretRow = from + static_cast<size_t>(r);
+      *caretGrapheme = caret - a;
+    }
+    if (at >= a && (at < b || r + 1 == layout.rowCount())) {
+      *startRow = from + static_cast<size_t>(r);
+      *startGrapheme = at - a;
+    }
+    rows.push_back(std::move(row));
+  }
+  lines.erase(lines.begin() + static_cast<std::ptrdiff_t>(from), lines.begin() + static_cast<std::ptrdiff_t>(to));
+  lines.insert(lines.begin() + static_cast<std::ptrdiff_t>(from), rows.begin(), rows.end());
+}
+
 }  // namespace
 
 void Renderer::forgetGlyphs() { glyphs_.clear(); }
@@ -156,7 +230,8 @@ D2D1_RECT_F Renderer::drawRow(const view::Line& line, float x0, float y, const R
   if (line.cellX.size() != static_cast<size_t>(n) + 1) return {x0, y, x0 + cw, y + lh};
   // 印（§3）: 横にずらした行の左端の「$」・はみ出す行の右端の「$」・折り返しの「\」。印の桁に掛かる字は描かない
   const bool markLeft = H > 0 && n > 0;
-  const bool markRight = st.rightMark && !line.wrapped && line.cellX.back() - H > C;
+  const int lastRight = n > 0 ? line.cellX[static_cast<size_t>(n) - 1] + line.cellW[static_cast<size_t>(n) - 1] : 0;
+  const bool markRight = st.rightMark && !line.wrapped && n > 0 && lastRight - H > C - 1;
   const int lo = H + (markLeft ? 1 : 0), hi = H + C - (markRight ? 1 : 0);
   auto fillColumns = [&](int a, int b, Rgba color) {
     a = std::max(a, lo);
@@ -181,7 +256,8 @@ D2D1_RECT_F Renderer::drawRow(const view::Line& line, float x0, float y, const R
   const int cx = xOf(cg);
   const int cells = cg < n && line.text[u16At(line, cg)] != L'\t' ? std::max(1, line.cellW[static_cast<size_t>(cg)]) : 1;
   const D2D1_RECT_F cursorRect{colX(cx), y, colX(cx + cells), y + lh};
-  const bool box = st.cursorStyle == view::Cursor::Style::Box;
+  const bool cursorShown = cx >= H && cx - H < C;  // 手で横にずらして窓の外へ出たカーソルは描かない
+  const bool box = cursorShown && st.cursorStyle == view::Cursor::Style::Box;
   if (box) fill(cursorRect, themeColor(L"cursor"));
 
   size_t spanAt = 0;  // 顔の区間は昇順
@@ -212,7 +288,7 @@ D2D1_RECT_F Renderer::drawRow(const view::Line& line, float x0, float y, const R
     const view::FaceStyle* f = faceAt(first);
     const size_t a = u16At(line, first);
     size_t b = u16At(line, first + 1);
-    if (b <= a || line.text[a] < 0x20) continue;  // タブと制御文字は空白
+    if (b <= a || line.text[a] < 0x20 || (line.text[a] >= 0x7F && line.text[a] <= 0x9F)) continue;  // タブと制御文字は空白
     const bool underCursor = box && first == cg;
     const bool tinted = first < st.tintEnd;
     int columns = width;
@@ -271,7 +347,7 @@ D2D1_RECT_F Renderer::drawRow(const view::Line& line, float x0, float y, const R
     for (int c = std::max(from, lo); dash && c < std::min(to, hi); ++c)
       dc_->DrawTextLayout({colX(c), y}, dash->layout.Get(), brush(colorOf(tableFace, foreground())));
   }
-  if (st.cursorStyle == view::Cursor::Style::Hollow)
+  if (cursorShown && st.cursorStyle == view::Cursor::Style::Hollow)
     dc_->DrawRectangle(D2D1::RectF(cursorRect.left + 0.5f, cursorRect.top + 0.5f, cursorRect.right - 0.5f, cursorRect.bottom - 0.5f),
                        brush(themeColor(L"cursor")), 1.0f);
   if (markLeft) drawMark(L'$', x0, y);
@@ -288,11 +364,32 @@ void Renderer::drawTextWindow(const view::WindowView& w, const D2D1_RECT_F& r, f
   LineNo current = -1;  // ポイントのある論理行の番号は濃く
   if (w.cursor.lineIndex >= 0 && w.cursor.lineIndex < static_cast<int>(w.lines.size()) && w.lines[static_cast<size_t>(w.cursor.lineIndex)])
     current = w.lines[static_cast<size_t>(w.cursor.lineIndex)]->number;
-  for (size_t i = 0; i < w.lines.size(); ++i) {
-    const float y = r.top + lh * static_cast<float>(i);
+  const bool composing = comp && !comp->text.empty() && w.cursor.lineIndex >= 0 &&
+                         w.cursor.lineIndex < static_cast<int>(w.lines.size());
+  // 折り返しの表示の未確定は、置き直した表示行の並びにする
+  std::vector<view::LinePtr> composed;
+  const std::vector<view::LinePtr>* lines = &w.lines;
+  size_t caretRow = 0, startRow = 0, skip = 0;
+  Pos caretGrapheme = 0, startGrapheme = 0;
+  const bool rewrap = composing && w.wrapLines && !w.lines[static_cast<size_t>(w.cursor.lineIndex)]->table;
+  if (rewrap) {
+    composed = w.lines;
+    const size_t cursorRow = static_cast<size_t>(w.cursor.lineIndex);
+    size_t from = cursorRow, to = cursorRow + 1;
+    while (from > 0 && w.lines[from - 1]->number == w.lines[cursorRow]->number) --from;
+    while (to < w.lines.size() && w.lines[to]->number == w.lines[cursorRow]->number) ++to;
+    composeWrapped(composed, from, to, cursorRow, w.cursor.grapheme, comp->text, comp->caret, w.tabWidth, w.textColumns,
+                   &caretRow, &caretGrapheme, &startRow, &startGrapheme);
+    lines = &composed;
+    // 未確定のカーソルが窓の下へ出るなら、上の行を詰めて見せる
+    const size_t visible = static_cast<size_t>(std::max(1.0f, std::floor((bottom - r.top) / lh)));
+    if (caretRow >= visible) skip = caretRow - visible + 1;
+  }
+  for (size_t i = skip; i < lines->size(); ++i) {
+    const float y = r.top + lh * static_cast<float>(i - skip);
     if (y >= bottom) break;
-    if (!w.lines[i]) continue;
-    const view::Line& line = *w.lines[i];
+    if (!(*lines)[i]) continue;
+    const view::Line& line = *(*lines)[i];
     if (w.lineNumberColumns > 0 && line.offset == 0) {  // 右寄せ・欄の右に 1 桁の空き。折り返した続きは空欄
       const std::wstring number = std::to_wstring(line.number + 1);
       const Glyph* t = glyph(number, 0);
@@ -300,7 +397,7 @@ void Renderer::drawTextWindow(const view::WindowView& w, const D2D1_RECT_F& r, f
         dc_->DrawTextLayout({left + cw * static_cast<float>(w.lineNumberColumns - 1) - t->width, y}, t->layout.Get(),
                             brush(line.number == current ? foreground() : themeColor(L"tertiary")));
     }
-    const bool hasCursor = static_cast<int>(i) == w.cursor.lineIndex;
+    const bool hasCursor = !rewrap && static_cast<int>(i) == w.cursor.lineIndex;
     RowStyle st;
     st.columns = w.textColumns;
     st.rightMark = true;
@@ -309,23 +406,40 @@ void Renderer::drawTextWindow(const view::WindowView& w, const D2D1_RECT_F& r, f
       st.cursorStyle = w.cursor.style;
     }
     dc_->PushAxisAlignedClip(D2D1::RectF(r.left, y, right, y + lh), D2D1_ANTIALIAS_MODE_ALIASED);
-    if (hasCursor && comp && !comp->text.empty()) {
+    if (rewrap) {
+      // 下線は差し込んだ文字の範囲（表示行をまたぐ）
+      if (line.number == (*lines)[startRow]->number) {
+        const Pos begin = (*lines)[startRow]->offset + startGrapheme;
+        Pos pieces = 0;
+        for (size_t u = 0; u < comp->text.size(); u += clusterLength(comp->text, u)) ++pieces;
+        st.underlineFrom = std::clamp<Pos>(begin - line.offset, 0, static_cast<Pos>(line.cellW.size()));
+        st.underlineTo = std::clamp<Pos>(begin + pieces - line.offset, 0, static_cast<Pos>(line.cellW.size()));
+      }
+      drawRow(line, x0, y, st);
+      if (i == caretRow) {
+        const float bar = x0 + cw * static_cast<float>(line.cellX[static_cast<size_t>(caretGrapheme)]);
+        fill({bar, y, bar + 2, y + lh}, themeColor(L"cursor"));
+      }
+      if (i == startRow && caret && w.selected) {
+        const float start = x0 + cw * static_cast<float>(line.cellX[static_cast<size_t>(startGrapheme)]);
+        *caret = {start, y, start + 2, y + lh};
+      }
+    } else if (hasCursor && composing) {  // 横にずらす表示・表の行
       Pos count = 0;
-      view::Line composed = composeRow(line, w.cursor.grapheme, comp->text, &count);
-      const size_t base = u16At(composed, w.cursor.grapheme);
+      view::Line row = composeRow(line, w.cursor.grapheme, comp->text, &count);
+      const size_t base = u16At(row, w.cursor.grapheme);
       const size_t at = base + static_cast<size_t>(std::clamp<int>(comp->caret, 0, static_cast<int>(comp->text.size())));
-      const Pos inner = at >= composed.text.size() ? static_cast<Pos>(composed.cellW.size()) : graphemeOfU16(composed, at);
-      const int column = composed.cellX[static_cast<size_t>(inner)];
-      // 未確定の中のカーソルが窓の外へ出るなら、この行だけ横にずらして見せる
-      if (column > composed.hscroll + w.textColumns - 2) composed.hscroll = std::max(0, column - w.textColumns / 2);
+      const Pos inner = at >= row.text.size() ? static_cast<Pos>(row.cellW.size()) : graphemeOfU16(row, at);
+      const int column = row.cellX[static_cast<size_t>(inner)];
+      if (column > row.hscroll + w.textColumns - 2) row.hscroll = std::max(0, column - w.textColumns / 2);
       st.cursorStyle = view::Cursor::Style::Hidden;
       st.underlineFrom = w.cursor.grapheme;
       st.underlineTo = w.cursor.grapheme + count;
-      drawRow(composed, x0, y, st);
-      const float bar = x0 + cw * static_cast<float>(column - composed.hscroll);
+      drawRow(row, x0, y, st);
+      const float bar = x0 + cw * static_cast<float>(column - row.hscroll);
       fill({bar, y, bar + 2, y + lh}, themeColor(L"cursor"));
       if (caret && w.selected) {
-        const float start = x0 + cw * static_cast<float>(composed.cellX[static_cast<size_t>(w.cursor.grapheme)] - composed.hscroll);
+        const float start = x0 + cw * static_cast<float>(row.cellX[static_cast<size_t>(w.cursor.grapheme)] - row.hscroll);
         *caret = {start, y, start + 2, y + lh};
       }
     } else {
@@ -359,7 +473,7 @@ view::Line Renderer::minibufferRow(const view::MinibufferView& m, float width, P
 Pos Renderer::minibufferHit(const view::MinibufferView& m, float x, float width) const {
   Pos cursor = 0;
   int columns = 0;
-  const view::Line row = minibufferRow(m, width - kLeftMargin, &cursor, &columns);
+  const view::Line row = minibufferRow(m, width - 8, &cursor, &columns);
   const Pos g = nearestInRow(row, std::max(0.0f, x - kLeftMargin) / metrics_.charWidth + row.hscroll);
   const size_t u = u16At(row, g);
   const size_t inInput = u > m.prompt.size() ? std::min(u - m.prompt.size(), m.input.size()) : 0;
@@ -379,13 +493,15 @@ void Renderer::drawMinibuffer(const view::FrameView& f, const D2D1_RECT_F& r, bo
     std::wstring echo = f.echo;
     std::replace(echo.begin(), echo.end(), L'\n', L' ');
     if (echo.size() > 2000) echo.resize(2000);
-    st.columns = std::max(2, static_cast<int>((r.right - x) / metrics_.charWidth));
+    st.columns = std::max(2, static_cast<int>((r.right - r.left - 8) / metrics_.charWidth));
+    st.rightMark = true;
     st.cursorStyle = view::Cursor::Style::Hidden;
     drawRow(makeRow(echo), x, y, st);
     return;
   }
   Pos cursor = 0;
-  view::Line row = minibufferRow(m, r.right - x, &cursor, &st.columns);
+  view::Line row = minibufferRow(m, r.right - r.left - 8, &cursor, &st.columns);
+  st.rightMark = true;
   st.tintEnd = static_cast<Pos>(std::lower_bound(row.graphemeU16.begin(), row.graphemeU16.end(),
                                                  static_cast<std::uint32_t>(m.prompt.size())) -
                                 row.graphemeU16.begin());

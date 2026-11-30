@@ -58,7 +58,7 @@ struct LineMove {
 void moveLine(Editor& ed, LineMove& st, long long n) {
   Buffer& b = ed.working();
   Window& w = ed.selectedWindow();
-  const bool visual = bufferBool(ed, b, L"line-move-visual") && !truncatesLines(ed, b) && !ed.minibufferActive();
+  const bool visual = bufferBool(ed, b, L"line-move-visual") && !truncatesLines(ed, b) && !ed.minibufferSelected();
   ScreenLines lines(ed, w, b, !visual);
   VisualRow at = lines.rowOf(b.point());
   const std::wstring& last = ed.lastCommand();

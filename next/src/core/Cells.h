@@ -14,6 +14,8 @@
 
 namespace nem::core {
 
+// 2 桁で見せるスカラーか（§1.1 の範囲と Emoji_Presentation。端末のエミュレータと同じ）
+bool wideScalar(char32_t v);
 // 文章のバッファの 1 書記素の桁数（§1.1。タブは別に数える）
 int cellWidth(std::wstring_view grapheme);
 
