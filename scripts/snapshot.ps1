@@ -39,7 +39,8 @@ Add-Type -Namespace NemSnap -Name Native -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdcBlt, uint nFlags);
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+[DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "PostMessageW")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetPropW(IntPtr hWnd, string name);
 [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
 [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
@@ -148,7 +149,15 @@ try {
     if ($script:hwnd -eq [IntPtr]::Zero) { Write-Host "[snapshot] FAIL: window did not appear"; exit 1 }
 
     [NemSnap.Native]::ShowWindow($script:hwnd, 9) | Out-Null   # SW_RESTORE
-    Start-Sleep -Milliseconds 800
+    # 起動を終えた印（nem.ready）を待つ（最大 20 秒）。窓が出た時点では JS の読み込み中で、
+    # そこへ送った打鍵は開くファイルより前の *scratch* で処理される。
+    $ready = $false
+    for ($i = 0; $i -lt 200; $i++) {
+        if ([NemSnap.Native]::GetPropW($script:hwnd, "nem.ready") -ne [IntPtr]::Zero) { $ready = $true; break }
+        Start-Sleep -Milliseconds 100
+    }
+    if (-not $ready) { Write-Host "[snapshot] WARN: nem.ready not set (older nem.exe?); sending keys anyway" }
+    Start-Sleep -Milliseconds 300
 
     # このスレッドにメッセージキューを作ってから、入力状態を nem のスレッドにつなぐ
     $msg = New-Object NemSnap.Native+MSG

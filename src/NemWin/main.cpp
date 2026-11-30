@@ -1009,6 +1009,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         return 0;
     }
     case WM_DESTROY:
+        RemovePropW(hwnd, L"nem.ready");
         // 統合点 9: D&D を外す（RevokeDragDrop）。窓が消える前に。
         if (app && app->dropTarget) { nem::drop::detach(hwnd, app->dropTarget); app->dropTarget = nullptr; }
         // 統合点 10: 開いているプレビューの窓を全部閉じる（PreviewWndProc の WM_DESTROY が WebView2 を片付け、map から消す）。
@@ -1370,6 +1371,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         catch (const nem::NemError& e) { app.editor.echo(e.message); }
     }
     InvalidateRect(hwnd, nullptr, FALSE);
+    // 起動を終えた印。撮影（scripts/snapshot.ps1）はこれを待ってから打鍵を送る。JS の読み込みは内側でメッセージを回すので、
+    //   印より前に届いた打鍵は、起動の要求のファイルが開く前の *scratch* で処理される。
+    SetPropW(hwnd, L"nem.ready", reinterpret_cast<HANDLE>(1));
 
     MSG m{};
     while (GetMessageW(&m, nullptr, 0, 0)) {
