@@ -419,6 +419,29 @@ struct Shell::Impl {
     }
   }
 
+  // 字と名前のキーの打鍵 1 つ（フックと、フックを通らなかった時の輪の両方がここを通る）。取ったら true。
+  bool takeKey(FrameWindow& f, UINT vk, LPARAM lp, bool down) {
+    if (down) {
+      const input::RawKey k = makeRawKey(vk, lp);
+      const bool win = GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0;
+      if (isOsReservedKey(k, win)) {
+        if (vk == VK_F10) f10Pressed = true;
+        downSwallowed[vk] = false;
+        return false;
+      }
+      downSwallowed[vk] = true;
+      onKeyDown(f, k, lp);
+      return true;
+    }
+    if (!downSwallowed[vk]) return false;
+    downSwallowed[vk] = false;
+    if (downToIme[vk]) {  // down を TSF に渡していないキーは up も渡さない
+      downToIme[vk] = false;
+      ime.keyUp(vk, lp);
+    }
+    return true;
+  }
+
   static LRESULT CALLBACK keyboardHook(int code, WPARAM wp, LPARAM lp) {
     Impl* p = instance;
     if (code == HC_ACTION && p && !p->inMenu && !p->exiting) {
@@ -426,26 +449,8 @@ struct Shell::Impl {
       if (!f && p->offscreen && !p->frames.empty()) f = p->frames.front().get();
       const UINT vk = static_cast<UINT>(wp) & 0xFF;
       const bool down = ((lp >> 31) & 1) == 0;
-      if (f && !isModifierKeyVk(vk) && !isImeModeKeyVk(vk)) {
-        if (down) {
-          const input::RawKey k = makeRawKey(vk, lp);
-          const bool win = GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0;
-          if (!isOsReservedKey(k, win)) {
-            p->downSwallowed[vk] = true;
-            p->onKeyDown(*f, k, lp);
-            return 1;  // 捨てる（輪にも TranslateMessage にも行かない）
-          }
-          if (vk == VK_F10) p->f10Pressed = true;
-          p->downSwallowed[vk] = false;
-        } else if (p->downSwallowed[vk]) {
-          p->downSwallowed[vk] = false;
-          if (p->downToIme[vk]) {
-            p->downToIme[vk] = false;
-            p->ime.keyUp(vk, lp);
-          }
-          return 1;
-        }
-      }
+      if (f && !isModifierKeyVk(vk) && !isImeModeKeyVk(vk) && p->takeKey(*f, vk, lp, down))
+        return 1;  // 捨てる（輪にも TranslateMessage にも行かない）
     }
     return CallNextHookEx(p ? p->hook : nullptr, code, wp, lp);
   }
@@ -660,23 +665,7 @@ struct Shell::Impl {
     if (vk == VK_PACKET || vk == VK_PROCESSKEY || vk == VK_LWIN || vk == VK_RWIN) return false;
     if (isModifierKeyVk(vk) || isImeModeKeyVk(vk))
       return down ? ime.keyDown(m.wParam, m.lParam) : ime.keyUp(m.wParam, m.lParam);
-    if (down) {
-      const input::RawKey k = makeRawKey(vk, m.lParam);
-      if (isOsReservedKey(k, false)) {
-        if (vk == VK_F10) f10Pressed = true;
-        return false;
-      }
-      downSwallowed[vk] = true;
-      onKeyDown(*f, k, m.lParam);
-      return true;
-    }
-    if (!downSwallowed[vk]) return false;
-    downSwallowed[vk] = false;
-    if (downToIme[vk]) {
-      downToIme[vk] = false;
-      ime.keyUp(m.wParam, m.lParam);
-    }
-    return true;
+    return takeKey(*f, vk, m.lParam, down);
   }
 };
 

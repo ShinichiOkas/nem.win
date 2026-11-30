@@ -700,7 +700,8 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
     }
     const int row = static_cast<int>((y - r.top) / metrics_.lineHeight);
     if (w.lines.empty()) return hit;
-    const int index = std::clamp(row, 0, static_cast<int>(w.lines.size()) - 1);
+    if (row < 0 || row >= static_cast<int>(w.lines.size())) return hit;  // 行の外は -1（nem/Input.h）
+    const int index = row;
     hit.lineIndex = index;
     if (!w.lines[static_cast<size_t>(index)]) return hit;
     const view::Line& line = *w.lines[static_cast<size_t>(index)];
