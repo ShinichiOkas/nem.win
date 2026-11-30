@@ -73,6 +73,7 @@ class Renderer {
     view::LinePtr keep;
     ComPtr<IDWriteTextLayout> layout;
     std::uint64_t used = 0;
+    int tabWidth = 8;
   };
   struct Rgba {
     float r = 0, g = 0, b = 0, a = 1;
@@ -104,14 +105,16 @@ class Renderer {
   Rgba background() const { return themeColor(L"bg"); }
   Rgba resolve(const view::Color& c, bool bold, Rgba fallback) const;
   void applyFaces(IDWriteTextLayout* layout, const view::Line& line, size_t insertAt, size_t insertLen);
-  ComPtr<IDWriteTextLayout> cachedLayout(const view::LinePtr& line);
+  ComPtr<IDWriteTextLayout> cachedLayout(const view::LinePtr& line, int tabWidth);
+  void setTabWidth(IDWriteTextLayout* layout, int tabWidth) const;
 
   struct DrawnCursor {
     view::Cursor::Style style = view::Cursor::Style::Hidden;
     size_t u16 = 0;
   };
   // 1 行（普通のバッファ・ミニバッファ）。カーソルの矩形を返す
-  D2D1_RECT_F drawTextLine(IDWriteTextLayout* layout, const std::wstring& text, float x, float y, const DrawnCursor& cursor);
+  D2D1_RECT_F drawTextLine(IDWriteTextLayout* layout, const std::wstring& text, float x, float y, const DrawnCursor& cursor,
+                           int tabWidth = 8);
   void drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float frameWidth, const Composition* comp, D2D1_RECT_F* caret);
   void drawCells(const view::WindowView& w, const D2D1_RECT_F& r, const Composition* comp, D2D1_RECT_F* caret);
   void drawMinibuffer(const view::FrameView& f, const D2D1_RECT_F& r, bool selected, const Composition* comp, D2D1_RECT_F* caret);

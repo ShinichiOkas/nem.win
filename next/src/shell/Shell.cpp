@@ -9,6 +9,7 @@
 // 環境変数（試験・撮影）:
 //   NEM_SHELL_OFFSCREEN=1  画面の外に、前面もキー入力も取らずに出す
 //   NEM_SNAPSHOT=<path>    描くたびに絵を BMP で書く（IME の開閉には触れない）
+//   NEM_SHELL_LOG=<path>   打鍵の振り分けと IME の出来事を書く（打った字が残るので、調べる時だけ）
 #include "Shell.h"
 
 #include <dwmapi.h>
@@ -19,6 +20,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdarg>
+#include <cstdio>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -163,8 +166,20 @@ struct Shell::Impl {
   bool dark = false;
   bool exiting = false;
   std::wstring capturePath;
+  FILE* log = nullptr;
 
   static Impl* instance;
+
+  void trace(const wchar_t* fmt, ...) {
+    if (!log) return;
+    wchar_t buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    _vsnwprintf_s(buf, _TRUNCATE, fmt, ap);
+    va_end(ap);
+    fwprintf(log, L"%10llu %s\n", GetTickCount64(), buf);
+    fflush(log);
+  }
 
   input::Seq nextSeq() { return lastPushed = ++seq; }
 
@@ -384,15 +399,21 @@ struct Shell::Impl {
     if (input::routeRawKey(k, view, lastPushed, composing) == input::Route::KeyToCore) {
       const std::wstring name = keyNameFor(k, view);
       if (!name.empty()) {
+        trace(L"down vk=%02X -> 中核へキー %s", vk, name.c_str());
         inbox.push(input::KeyEvent{nextSeq(), f.id, name});
         return;
       }
     }
     downToIme[vk] = true;
-    if (ime.keyDown(k.vk, lp)) return;
+    const bool eaten = ime.keyDown(k.vk, lp);
+    trace(L"down vk=%02X -> IME へ eaten=%d composing=%d→%d", vk, eaten, composing, ime.composing());
+    if (eaten) return;
     if (composing) return;  // 変換中の打鍵はエディタに渡さない（keys §2.1 の 1）
     const std::wstring text = typedText(k.vk, k.scanCode);
-    if (!text.empty()) inbox.push(input::TextEvent{nextSeq(), f.id, text});
+    if (!text.empty()) {
+      trace(L"  IME が食べず中核へ字 %s", text.c_str());
+      inbox.push(input::TextEvent{nextSeq(), f.id, text});
+    }
   }
 
   static LRESULT CALLBACK keyboardHook(int code, WPARAM wp, LPARAM lp) {
@@ -668,6 +689,7 @@ Shell::~Shell() {
   p.ime.stop();
   if (p.deviceThread.joinable()) p.deviceThread.join();
   if (HWND w = p.wake.exchange(nullptr)) DestroyWindow(w);
+  if (p.log) fclose(p.log);
   Impl::instance = nullptr;
 }
 
@@ -703,10 +725,12 @@ Status Shell::start() {
 
   Ime::Callbacks cb;
   cb.commit = [&p](const std::wstring& text) {
+    p.trace(L"IME 確定 %s", text.c_str());
     Impl::FrameWindow* f = p.focused ? p.focused : (p.frames.empty() ? nullptr : p.frames.front().get());
     if (f) p.inbox.push(input::TextEvent{p.nextSeq(), f->id, text});
   };
   cb.composition = [&p](const std::wstring& text, int caret) {
+    p.trace(L"IME 未確定 %s (%d)", text.c_str(), caret);
     p.composition = {text, caret};
     if (p.focused) InvalidateRect(p.focused->hwnd, nullptr, FALSE);
     else if (!p.frames.empty()) InvalidateRect(p.frames.front()->hwnd, nullptr, FALSE);
@@ -725,7 +749,10 @@ Status Shell::start() {
     Impl::FrameWindow* f = p.focused ? p.focused : (p.frames.empty() ? nullptr : p.frames.front().get());
     return f ? f->hwnd : nullptr;
   };
-  p.ime.start(std::move(cb));  // 失敗しても素の字は通る
+  const std::wstring logPath = envValue(L"NEM_SHELL_LOG");
+  if (!logPath.empty() && _wfopen_s(&p.log, logPath.c_str(), L"w, ccs=UTF-8") != 0) p.log = nullptr;
+  const bool imeOk = p.ime.start(std::move(cb));  // 失敗しても素の字は通る
+  p.trace(L"TSF の立ち上げ %s", imeOk ? L"成功" : L"失敗");
 
   p.renderer.setStyle(L"", 0, {}, p.dark);  // 寸法だけ先に決める
   p.inbox.push(input::ThemeEvent{p.nextSeq(), p.dark});

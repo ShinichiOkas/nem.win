@@ -278,19 +278,27 @@ void Renderer::applyFaces(IDWriteTextLayout* layout, const view::Line& line, siz
   }
 }
 
-ComPtr<IDWriteTextLayout> Renderer::cachedLayout(const view::LinePtr& line) {
+void Renderer::setTabWidth(IDWriteTextLayout* layout, int tabWidth) const {
+  if (layout && tabWidth != 8) layout->SetIncrementalTabStop(metrics_.charWidth * static_cast<float>(std::max(1, tabWidth)));
+}
+
+ComPtr<IDWriteTextLayout> Renderer::cachedLayout(const view::LinePtr& line, int tabWidth) {
   CachedLine& c = lines_[line.get()];
-  if (!c.layout) {
+  if (!c.layout || c.tabWidth != tabWidth) {
     c.keep = line;
+    c.tabWidth = tabWidth;
     c.layout = makeLayout(line->text, false);
-    if (c.layout) applyFaces(c.layout.Get(), *line, 0, 0);
+    if (c.layout) {
+      applyFaces(c.layout.Get(), *line, 0, 0);
+      setTabWidth(c.layout.Get(), tabWidth);
+    }
   }
   c.used = drawCount_;
   return c.layout;
 }
 
 D2D1_RECT_F Renderer::drawTextLine(IDWriteTextLayout* layout, const std::wstring& text, float x, float y,
-                                   const DrawnCursor& cursor) {
+                                   const DrawnCursor& cursor, int tabWidth) {
   if (!layout) return {x, y, x + metrics_.charWidth, y + metrics_.lineHeight};
   D2D1_RECT_F rect{x, y, x + metrics_.charWidth, y + metrics_.lineHeight};
   if (cursor.style != view::Cursor::Style::Hidden) {
@@ -308,6 +316,7 @@ D2D1_RECT_F Renderer::drawTextLine(IDWriteTextLayout* layout, const std::wstring
     // 箱の下の字は白（同じ並びを白で、箱の中だけ描き直す）
     auto plain = makeLayout(text, false);
     if (plain) {
+      setTabWidth(plain.Get(), tabWidth);
       dc_->PushAxisAlignedClip(rect, D2D1_ANTIALIAS_MODE_ALIASED);
       dc_->DrawTextLayout({x, y}, plain.Get(), brush({1, 1, 1, 1}), options);
       dc_->PopAxisAlignedClip();
@@ -367,11 +376,12 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
         if (layout) {
           applyFaces(layout.Get(), line, cursorU16, comp->text.size());
           layout->SetUnderline(TRUE, {static_cast<UINT32>(cursorU16), static_cast<UINT32>(comp->text.size())});
+          setTabWidth(layout.Get(), w.tabWidth);
         }
         dcur.u16 = cursorU16 + static_cast<size_t>(std::clamp<int>(comp->caret, 0, static_cast<int>(comp->text.size())));
         dcur.style = view::Cursor::Style::Hidden;
       } else {
-        layout = cachedLayout(w.lines[i]);
+        layout = cachedLayout(w.lines[i], w.tabWidth);
       }
       if (!layout) continue;
 
@@ -402,7 +412,7 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
                     themeColor(kind == view::Overlay::Kind::Region ? L"region" : L"match"));
         }
       }
-      const D2D1_RECT_F cr = drawTextLine(layout.Get(), text, x, y, dcur);
+      const D2D1_RECT_F cr = drawTextLine(layout.Get(), text, x, y, dcur, w.tabWidth);
       if (hasCursor && caret && w.selected) {
         D2D1_RECT_F at = cr;
         if (composing) {
@@ -705,6 +715,7 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
     }
     auto layout = makeLayout(line.text, false);
     if (!layout) return hit;
+    setTabWidth(layout.Get(), w.tabWidth);
     BOOL trailing = FALSE, inside = FALSE;
     DWRITE_HIT_TEST_METRICS hm{};
     layout->HitTestPoint(std::max(0.0f, lx), metrics_.lineHeight / 2, &trailing, &inside, &hm);

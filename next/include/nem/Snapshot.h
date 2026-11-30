@@ -79,6 +79,7 @@ struct WindowView {
   bool selected = false;
   Layout layout = Layout::Proportional;
   std::vector<LinePtr> lines;   // 見える行（上から）
+  int tabWidth = 8;             // そのバッファの tab-width（'M' の幅の何個分か。役 B が追加）
   Cursor cursor;
   std::wstring modeLine;        // 文字列そのもの（形は mac-behavior.md §4。組み立ては中核）
   bool modeLineSelected = false;  // 選んでいる窓は semibold・文字色、他は副の文字色
