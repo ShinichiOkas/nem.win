@@ -12,7 +12,9 @@ endif()
 
 # 共通のコンパイル設定（UNICODE・UTF-8 のソース・警告レベル）
 add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-add_compile_options(/utf-8 /W4 /EHsc /permissive-)
+add_compile_options(/utf-8 /W4 /EHsc /permissive- /Zi)
+# 落ちた位置を関数名に引けるように PDB と MAP を出す（Release でも最適化は保つ: /OPT:REF /OPT:ICF）
+add_link_options(/DEBUG /MAP /OPT:REF /OPT:ICF)
 
 # ---- NemCore: UI 非依存の中核（Win32 の窓・描画に依存させない） ----
 add_library(NemCore STATIC

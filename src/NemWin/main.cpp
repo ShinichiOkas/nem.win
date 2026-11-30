@@ -974,7 +974,13 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         if (!app) return DefWindowProc(hwnd, msg, wParam, lParam);
         // 統合点 2（keys.md §7.1 ①）: 前置きの途中でなければ IME（TIP）に先に見せる。食べたら何もしない。
         if (!app->editor.dispatcher.pending() && app->tsf.isActive() && app->tsf.handleKeyDown(wParam, lParam)) return 0;
-        if (OnKeyDown(*app, hwnd, wParam, lParam, false)) return 0;
+        if (OnKeyDown(*app, hwnd, wParam, lParam, false)) {
+            // Key として処理した打鍵（ESC x → M-x など）は、TranslateMessage が続けて積む WM_CHAR を捨てる。
+            // 捨てないと、開いたばかりのミニバッファに 'x' が入る。
+            MSG chr;
+            while (PeekMessageW(&chr, hwnd, WM_CHAR, WM_DEADCHAR, PM_REMOVE)) {}
+            return 0;
+        }
         return DefWindowProc(hwnd, msg, wParam, lParam);
     case WM_KEYUP:
         if (app && app->tsf.isActive() && app->tsf.handleKeyUp(wParam, lParam)) return 0;
@@ -1029,9 +1035,60 @@ void PostToMain(HWND hwnd, std::function<void()> fn) {
     if (!PostMessageW(hwnd, WM_NEM_RUN_ON_MAIN, reinterpret_cast<WPARAM>(heap), 0)) delete heap;
 }
 
+// 落ちた原因を %TEMP%\nem-crash.txt に残す（terminate と未捕捉の SEH。モジュール内の RVA は nem.map で関数名に引く）。
+void WriteCrashLog(const std::wstring& text) {
+    wchar_t tmp[MAX_PATH] = {};
+    DWORD n = GetTempPathW(MAX_PATH, tmp);
+    if (n == 0 || n >= MAX_PATH) return;
+    std::wstring path = std::wstring(tmp) + L"nem-crash.txt";
+    HANDLE h = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return;
+    std::wstring line = text + L"\r\n";
+    int bytes = WideCharToMultiByte(CP_UTF8, 0, line.c_str(), static_cast<int>(line.size()), nullptr, 0, nullptr, nullptr);
+    if (bytes > 0) {
+        std::string u8(static_cast<size_t>(bytes), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, line.c_str(), static_cast<int>(line.size()), u8.data(), bytes, nullptr, nullptr);
+        DWORD written = 0;
+        WriteFile(h, u8.data(), static_cast<DWORD>(u8.size()), &written, nullptr);
+    }
+    CloseHandle(h);
+}
+
+LONG WINAPI CrashFilter(EXCEPTION_POINTERS* ep) {
+    const auto base = reinterpret_cast<ULONG_PTR>(GetModuleHandleW(nullptr));
+    const auto addr = reinterpret_cast<ULONG_PTR>(ep->ExceptionRecord->ExceptionAddress);
+    wchar_t buf[256];
+    swprintf(buf, 256, L"SEH code=0x%08lX rva=0x%llX (nem.exe base) access=%llu addr=0x%llX",
+             static_cast<unsigned long>(ep->ExceptionRecord->ExceptionCode),
+             static_cast<unsigned long long>(addr - base),
+             ep->ExceptionRecord->NumberParameters > 0 ? static_cast<unsigned long long>(ep->ExceptionRecord->ExceptionInformation[0]) : 0ULL,
+             ep->ExceptionRecord->NumberParameters > 1 ? static_cast<unsigned long long>(ep->ExceptionRecord->ExceptionInformation[1]) : 0ULL);
+    WriteCrashLog(buf);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
+    SetUnhandledExceptionFilter(CrashFilter);
+    std::set_terminate([] {
+        std::wstring msg = L"terminate";
+        try {
+            if (auto e = std::current_exception()) std::rethrow_exception(e);
+        } catch (const nem::NemError& ex) {
+            msg = L"terminate NemError: " + ex.message;
+        } catch (const std::exception& ex) {
+            const char* w = ex.what();
+            int n = MultiByteToWideChar(CP_ACP, 0, w, -1, nullptr, 0);
+            std::wstring ws(n > 0 ? static_cast<size_t>(n - 1) : 0, L'\0');
+            if (n > 1) MultiByteToWideChar(CP_ACP, 0, w, -1, ws.data(), n);
+            msg = L"terminate std::exception: " + ws;
+        } catch (...) {
+            msg = L"terminate unknown exception";
+        }
+        WriteCrashLog(msg);
+        std::abort();
+    });
     // 統合点 1: 起動の口（Launch）。+行・nemac: URL・単一インスタンス。2 つ目なら起動中の nem へ渡して終わる。
     nem::launch::SingleInstance inst;
     auto reqs = nem::launch::parseCommandLine(GetCommandLineW());

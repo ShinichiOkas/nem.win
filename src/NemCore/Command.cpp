@@ -1,6 +1,8 @@
 // NemCore: Command の登録簿の実装（commands.md §2〜§8）。
 #include "NemCore/Command.h"
 
+#include <memory>
+
 namespace nem {
 
 // ---- 定義 ----
@@ -205,17 +207,20 @@ Value CommandRegistry::run(const std::wstring& name, const std::optional<long lo
     if (!pfx && hooks.prefixArgument) pfx = hooks.prefixArgument();
 
     // 対話の処理を持つコマンド（§6.1）: 集め終えたら続きで検査→execute。
+    // 続きはミニバッファの確定（RET）など、run が戻った後に呼ばれる。ローカルへの参照は持たず、共有の値で持つ。
     if (copy.collect) {
-        Value result;
-        bool done = false;
+        struct Shared { Value result; bool done = false; };
+        auto st = std::make_shared<Shared>();
+        auto cmd = std::make_shared<Command>(copy);
+        auto onDoneCopy = onDone;
         Value seed = Value::obj();
-        copy.collect(pfx, seed, [&](Value collected) {
-            Value checked = checkArguments(copy, collected);
-            result = execute(copy, std::move(checked), true);
-            done = true;
-            if (onDone) onDone(result);
+        copy.collect(pfx, seed, [this, st, cmd, onDoneCopy](Value collected) {
+            Value checked = checkArguments(*cmd, collected);
+            st->result = execute(*cmd, std::move(checked), true);
+            st->done = true;
+            if (onDoneCopy) onDoneCopy(st->result);
         });
-        return done ? result : Value::null();
+        return st->done ? st->result : Value::null();
     }
 
     // 対話の処理を持たない（§6.2）
