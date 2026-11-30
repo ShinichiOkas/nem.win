@@ -26,7 +26,7 @@
 | K-AI-6 | （解消・役 票の掃除・beaeed1）要求の handle を送る前に覚えるので、応答の頭を待つ間の ai-stop・C-g でも接続を閉じる。測り: 頭を返さない 127.0.0.1 の偽の相手で、直し前は要求の 11.1 秒後（nem の終了の時）まで開いたまま、直し後は 2.0 秒（C-g を打った時）で閉じる。ai-fake は失敗 0 | next/src/features/ai/Http.cpp openAndSend |
 | K-AI-2 | （解消・役 A）next/deploy.ps1 は nem-next.exe だけを置く。nem-mcp.exe と nem-agent.exe は next/build にあるだけで out/next に届かない（役 A の持ち場） | next/deploy.ps1 |
 | K-AI-3 | nem-next は普通に起動すると ~/.nem/nem.sock を開く（仕様どおり・入れてある nem と同じ場所）。先に開いた方が持ち、後の方は「外からの口を開けません: ほかの nem が … で受けています」。nem-next が持っている間は、登録済みの nem-mcp は nem-next につながる | next/src/features/remote/RemoteCommands.cpp |
-| K-AI-4 | M-x ai の同期でないツール（grep・shell-command の待ち）の結果の扱いは未確認。sleep-for だけは止めずに待つ。AI のツールは呼んだ時の作業のバッファに働く（ai.md §8 の W-17 の後半は未決） | next/src/features/ai/AiCommands.cpp executeTools |
+| K-AI-4 | M-x ai の grep・shell-command の結果は、偽の相手と偽の子で、終わってからモデルへ返ることを確かめた（役 票の掃除。shell-command は {output, status, timedOut}、grep は実在しないファイルの行を結果に数えず「（見つかりません）」。当たりの行が返る形と、本物の子は未確認）。その間は中核のスレッドが待つ（K-FEAT-2）。sleep-for だけは止めずに待つ。AI のツールは呼んだ時の作業のバッファに働く（ai.md §8 の W-17 の後半は未決） | next/src/features/ai/AiCommands.cpp executeTools |
 | K-PV-1 | （解消・役 V）編集画面の表は Mac の仕様 display.md §6（nem.mac 0bd73ac）で両版とも桁をそろえて見せる。プレビュー（C-c C-c p）は別の物で変えていない | next/src/core/Tables.cpp・external/nem.mac/docs/spec/display.md |
 | K-PV-2 | プレビューのリンクで開くのは http・https・mailto と、実行されない種類のローカルのファイルだけ（Mac は何でも OS の既定で開く）。相対の参照で返すのは画像と CSS だけ。リンクを押して実際に開くところは未確認（試験の形では何も起こさない） | next/src/features/preview/window/PreviewWindow.cpp openExternally |
 | K-PV-3 | 追従は 250 ms ごとに本文の版を見る形。大きい Markdown は作り直しのたびに全文を JS に渡し、写しにも HTML が載る（性能は未測定）。作り直しは頁の読み直しなので、ちらつきが出うる（画面に出した状態では未確認） | next/src/features/preview/Preview.cpp |
@@ -125,5 +125,5 @@
 | K-AI-1・K-OS-1・K-OS-3・K-OS-6・K-OS-7・K-OS-9・K-PV-2・K-PV-8・K-X-1 | 本物の鍵と通信・レジストリへの登録・実の画面や機器が要る |
 | K-AI-3・K-CUST-4・K-ED-2・K-TEXT-1 | 仕様どおり・Mac と同じ、または内容を守るために違えてある |
 | K-SPEC-1・K-SPEC-4・K-SPEC-5・K-SPEC-6・K-X-2 | nem.mac の側の文書・道具の直しの提案（submodule は変えない） |
-| K-AI-4 | M-x ai に grep・shell-command を呼ばせる確かめは未実施 |
+| K-AI-4 | 偽の子で結果が返ることは確かめた。当たりの行が返る形と本物の子は未確認（本物の子は利用者の判断待ち・K-FEAT-1） |
 | K-SH-5・K-SH-7・K-SPEC-2・K-OS-4・K-OS-5・K-PV-3・K-PV-5・K-PV-7・K-N-4・K-TERM-3・K-ED-3 | 古い道具・未測定・未再現・実機の確かめで、利用者の操作に出た違いは見つかっていない |
