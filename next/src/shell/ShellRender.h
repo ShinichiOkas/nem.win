@@ -46,6 +46,7 @@ struct Hit {
   WindowId window{};
   int lineIndex = -1;  // 行の外は -1・モードラインは -2
   Pos grapheme = 0;
+  int column = -1;     // 端末の格子だけ: 押したマスの桁
   bool inWindow = false;
 };
 

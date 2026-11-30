@@ -551,6 +551,7 @@ struct Shell::Impl {
     if (horizontal || (wp & MK_SHIFT) || GetKeyState(VK_SHIFT) < 0) e.modifiers += L"S-";  // 横ホイールは Shift+ホイールと同じ
     e.lineIndex = hit.lineIndex;
     e.grapheme = hit.grapheme;
+    e.column = hit.column;
     e.wheelDelta = wheel;
     e.snapshotVersion = current ? current->version : 0;
     inbox.push(e);

@@ -690,9 +690,8 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
       const int col = static_cast<int>(std::max(0.0f, lx) / metrics_.charWidth);
       Pos g = 0;
       while (g < graphemeCount(line) && cols[static_cast<size_t>(g) + 1] <= col) ++g;
-      // 行末（落とした空白）より右は、桁の分だけ先の位置を返す（端末の中のアプリへ押した桁をそのまま送る。terminal.md §8）
-      if (g == graphemeCount(line) && !cols.empty() && col > cols.back()) g += col - cols.back();
       hit.grapheme = g;
+      hit.column = col;
       return hit;
     }
     hit.grapheme = textHit(w, line, x - r.left);

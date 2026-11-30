@@ -47,6 +47,7 @@
 | K-TERM-4 | kill-buffer と終了で子を終わらせる順が terminal.md §2.8 の案と逆（先に TerminateProcess してから ClosePseudoConsole）。子は後始末の知らせ（CTRL_CLOSE_EVENT）を受ける前に止まる。直し方の案: 先に ClosePseudoConsole し、少し待って残っていれば TerminateProcess。本物の子を起こせないので確かめられず、直していない（役「端末の監査」） | next/src/features/terminal/ConPtyProcess.cpp |
 | K-TERM-5 | （解消・役「端末の監査」・コードだけ）端末のアプリへ右ボタンのドラッグを送る。本物のマウスでは未確認 | next/src/shell/Shell.cpp |
 | K-TERM-6 | （解消・役「端末の監査」。単体の確かめと偽の端末の撮影）端末で 2 セル以上が 1 つの書記素になる字の後ろの桁のずれ。桁はエミュレータが使ったマスの数で数える（nem/Cells.h gridCells。nem.mac は先頭の字の幅で数える） | next/src/boundary/Cells.cpp |
+| K-SPEC-7 | 端末の 2 つを nem.mac と違えて直した（内容と表示を守るため）。nem.mac にも同じ直しを提案する: ①代替画面の間に行を減らす時、本画面は下を残し、上の行は捨てずに履歴へ（mac の `mainScreen.suffix` は上を捨てる）②2 セル以上が 1 つの書記素になる字の桁は、使ったマスの数で数える（mac は先頭の字の幅）（役「端末の監査」） | external/nem.mac/Sources/NemCore/TerminalEmulator.swift |
 | K-SPEC-1 | external/nem.mac の scripts/spec-diff.py は `--allow <ファイル>` を渡すと使い方を出すだけ（引数の数を数えるのが allow のパスを除く前）。nem.mac への直しの提案。next/conformance.ps1 は固有の分を自分で除く | external/nem.mac/scripts/spec-diff.py main |
 | K-OS-6 | 最初の窓の位置と大きさは %LOCALAPPDATA%\nem-next\window.txt に覚える。画面の外の試験の形で大きさの保存と復元だけを確かめた（実際の画面の位置・最大化・複数の画面・拡大率の違う画面は未確認） | next/src/shell/ShellPlacement.cpp |
 | K-CUST-4 | 起動の知らせの順と「読めなかったもの:」を 1 つにまとめるのは仕様どおりにした（役 Z）。違いは、読めない custom.json もこの知らせに入れること（options-modes §1.6 と nem.mac は黙る。K-CUST-3 の上書きしない決まりを利用者に知らせるため） | next/src/core/Startup.cpp |

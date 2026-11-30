@@ -131,7 +131,8 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
     m.control = e.modifiers.find(L"C-") != std::wstring::npos;
     const LineNo line = w.top + std::max(0, e.lineIndex);
     m.row = static_cast<int>(std::max<LineNo>(0, line - static_cast<LineNo>(histCount_)));
-    m.col = cellColumn(line, e.grapheme);
+    // アプリへは押したマスの桁を送る（行末より右の空白や全角の右半分もそのまま。terminal.md §8）
+    m.col = e.column >= 0 ? e.column : cellColumn(line, e.grapheme);
     if (e.kind == K::Wheel) {
       m.type = e.wheelDelta > 0 ? TermMouseEvent::WheelUp : TermMouseEvent::WheelDown;
       if (session_->sendMouse(m)) return true;

@@ -244,11 +244,14 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
         e.text = line.substr(i, 1);
         core.inbox().push(e);
       }
-    } else if (line.rfind(L"mouse ", 0) == 0) {  // "mouse down|drag|double|up <見える行> <書記素>"（選んでいる窓へ）
+    } else if (line.rfind(L"mouse ", 0) == 0) {  // "mouse down|drag|double|up <見える行> <書記素> [窓の番号|-1 [桁 [ボタン]]]"（既定は選んでいる窓へ）
       wchar_t kind[16] = {};
-      int row = 0, column = 0, windowIndex = -1;
-      if (snap && swscanf_s(line.c_str() + 6, L"%15s %d %d %d", kind, static_cast<unsigned>(_countof(kind)), &row, &column, &windowIndex) >= 3) {
+      int row = 0, column = 0, windowIndex = -1, cell = -1, button = 0;
+      if (snap && swscanf_s(line.c_str() + 6, L"%15s %d %d %d %d %d", kind, static_cast<unsigned>(_countof(kind)), &row, &column, &windowIndex, &cell,
+                            &button) >= 3) {
         input::MouseEvent e;
+        e.column = cell;
+        e.button = button;
         e.seq = ++seq;
         e.frame = current;
         for (const auto& f : snap->frames)
