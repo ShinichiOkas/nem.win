@@ -1,6 +1,6 @@
 # nem.win 作り直しの TODO（大きい機能の単位）
 
-**起動版:** 02:10 の版（ミニバッファを開いたままほかの窓と行き来できる）。02:06 の版:Markdown の表が編集画面でそろう。set-option の値の問いを直した。**新しい版を試す前に、開いている nem-next をすべて閉じる。** kill-buffer は確かめずに閉じる。場所: `S:\work\develop\nem.win\out\next\nem-next.exe`
+**起動版:** 02:11 の版（ミニバッファを開いたままほかの窓と行き来できる）。02:06 の版:Markdown の表が編集画面でそろう。set-option の値の問いを直した。**新しい版を試す前に、開いている nem-next をすべて閉じる。** kill-buffer は確かめずに閉じる。場所: `S:\work\develop\nem.win\out\next\nem-next.exe`
 
 **起動版で使える（確かめ済み）: 19 / 28**　入った（未確認）: 7
 
