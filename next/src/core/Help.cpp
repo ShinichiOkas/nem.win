@@ -99,6 +99,7 @@ void registerHelpBasics(Editor& ed) {
   dc.collect = askName(L"Describe command: ");
   Command& wi = ed.implement(L"where-is", [e](const CallContext& c) {
     const std::wstring name = c.string(L"name");
+    if (!e->commands().find(name)) throw NemError(name + L" は定義されていません");
     KeymapStack stack = e->modes().keymapStack(e->working().id, false);
     stack.global = &e->keymaps().global;
     const auto k = whereIs(stack, name);

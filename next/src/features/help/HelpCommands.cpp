@@ -136,9 +136,10 @@ const wchar_t* const kHelpForHelp =
 // describe-key の読み取り（打鍵の引き方は handleKey と同じ）。*Help* には describe-command の文を出す。
 class DescribeKeyReader final : public KeyReader {
  public:
-  DescribeKeyReader() { wantsASCII = true; }
+  explicit DescribeKeyReader(bool brief) : brief_(brief) { wantsASCII = true; }
   std::wstring prompt() const override {
-    return keys_.empty() ? std::wstring(L"Describe key: ") : L"Describe key: " + key::joinSequence(keys_) + L"-";
+    const std::wstring head = brief_ ? L"Describe key briefly: " : L"Describe key: ";
+    return keys_.empty() ? head : head + key::joinSequence(keys_) + L"-";
   }
   bool onKey(Editor& ed, const std::wstring& k) override {
     if (k == L"C-g") {
@@ -157,7 +158,7 @@ class DescribeKeyReader final : public KeyReader {
         folded.push_back(keys_[i]);
       }
     }
-    KeymapStack stack = ed.modes().keymapStack(ed.current().id, false);
+    KeymapStack stack = ed.modes().keymapStack(ed.current().id, ed.minibufferSelected());
     stack.global = &ed.keymaps().global;
     const Keymap::Lookup l = resolveKey(stack, folded);
     if (l.kind == Keymap::Kind::Prefix) return true;
@@ -170,13 +171,41 @@ class DescribeKeyReader final : public KeyReader {
       return true;
     }
     ed.message(seq + L" runs the command " + command);
-    if (const Command* c = ed.commands().find(command)) ed.showText(L"*Help*", describeCommandText(ed, *c));
+    if (!brief_)
+      if (const Command* c = ed.commands().find(command)) ed.showText(L"*Help*", describeCommandText(ed, *c));
     return true;
   }
 
  private:
+  bool brief_;
   std::vector<std::wstring> keys_;
 };
+
+// describe-bindings（features §15）: マイナーモード → メジャーモードの連なり（子 → 親）→ 全体の順で、キーとコマンド
+std::wstring bindingsText(Editor& ed) {
+  const BufferId id = ed.working().id;
+  std::wstring out;
+  auto section = [&out](const std::wstring& title, const Keymap& map) {
+    const auto rows = map.bindings();
+    if (rows.empty()) return;
+    if (!out.empty()) out += L"\n";
+    out += title + L":\n";
+    for (const auto& [sequence, command] : rows) {
+      out += L"  " + sequence;
+      out.append(sequence.size() < 16 ? 16 - sequence.size() : 0, L' ');
+      out += L" " + command + L"\n";
+    }
+  };
+  const BufferModeState* state = ed.modes().findState(id);
+  if (state && state->terminal) section(L"端末", ed.keymaps().terminal);
+  for (const std::wstring& name : ed.modes().enabledMinorModes(id))
+    if (const Keymap* map = ed.modes().minorKeymap(name)) section(L"マイナーモード " + name, *map);
+  std::vector<std::wstring> chain = ed.modes().chain(state ? state->major : L"fundamental-mode");  // 根 → 自分
+  for (auto it = chain.rbegin(); it != chain.rend(); ++it)
+    if (const Keymap* map = ed.modes().majorKeymap(*it)) section(*it, *map);
+  section(L"全体", ed.keymaps().global);
+  return out;
+}
 
 }  // namespace
 
@@ -203,10 +232,20 @@ void registerHelpFeature(Editor& ed) {
   });
 
   Command& dk = *plain(L"describe-key", [e](const CallContext&) {
-    e->pushReader(std::make_shared<DescribeKeyReader>());
+    e->pushReader(std::make_shared<DescribeKeyReader>(false));
     return Value::null();
   });
   dk.params.clear();
+  Command& dkb = *plain(L"describe-key-briefly", [e](const CallContext&) {
+    e->pushReader(std::make_shared<DescribeKeyReader>(true));
+    return Value::null();
+  });
+  dkb.params.clear();
+  plain(L"describe-bindings", [e](const CallContext&) {
+    const std::wstring text = bindingsText(*e);
+    e->showText(L"*Help*", text);
+    return Value::string(text);
+  });
 
   Command& dc = ed.implement(L"describe-command", [e](const CallContext& c) {
     const std::wstring name = c.string(L"name");
