@@ -25,6 +25,16 @@ $target = Join-Path $Dest "nem-next.exe"
 Get-ChildItem -LiteralPath $Dest -File -Filter "nem-next.exe.*.deleteme" | ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
 if (Test-Path -LiteralPath $target) { [System.IO.File]::Move($target, "$target.$stamp.deleteme") }
 Copy-Item -LiteralPath $exe -Destination $target
+# 外の口の道具（ビルドしてあれば隣に置く）。使用中なら名前を変えて退ける
+foreach ($name in @("nem-mcp.exe", "nem-agent.exe")) {
+    $src = Join-Path $BuildDir $name
+    if (-not (Test-Path -LiteralPath $src)) { continue }
+    $to = Join-Path $Dest $name
+    Get-ChildItem -LiteralPath $Dest -File -Filter "$name.*.deleteme" | ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
+    if (Test-Path -LiteralPath $to) { [System.IO.File]::Move($to, "$to.$stamp.deleteme") }
+    Copy-Item -LiteralPath $src -Destination $to
+}
+Get-ChildItem -LiteralPath $Dest -File -Filter "nem-*.exe.*.deleteme" | ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
 Copy-Item -Path (Join-Path $repo "external\nem.mac\Resources\modes\*.js") -Destination $modes -Force
 # JS の橋の頁と包み（exe に埋め込まれていなければ隣に置く）
 $js = Join-Path $root "js"
