@@ -191,7 +191,7 @@
 | T077 | M-x の TAB・SPC 補完 | 着手中 | 役D: 中核の検査で確認: M-x の候補は実装済みの全コマンドで、SPC 補完・一致必須。TAB・SPC の動き自体は窓の側（main.cpp CompleteMinibuffer）なので窓で確認中 |
 | T078 | `<f1>` k（describe-key） | 済 | 役D: 窓で確認（撮影: <f1> k C-x C-f → エコーと、別の窓の *Help* にキー・引数・戻り値・ツール定義）。C-h は DEL のまま。直した: *Help* が登録簿の古い写しを引き、引数・記録の欄が出ず、後から登録するコマンドが無いか「未実装」になった。<f1> <f1> は中核の検査 |
 | T079 | `<f1>` c（describe-key-briefly） | 済 | 役D: 窓で確認（撮影: <f1> c C-x C-s → エコー C-x C-s runs the command save-buffer）。未定義の列と、前置きでなくなった所で読むのを止めることは中核の検査 |
-| T080 | `<f1>` w（where-is） | 済 | 役D: 中核の検査で確認。いま効くキーをキーマップの引き順で選ぶ（commands.md §11.5。途中の段が前置きかも確かめる）。窓は確認中 |
+| T080 | `<f1>` w（where-is） | 済 | 役D: 窓で確認（撮影: <f1> w call-last-kbd-macro RET → call-last-kbd-macro is on C-x e）。いま効くキーをキーマップの引き順で選ぶように直した（commands.md §11.5）。無いコマンド・キーの無いコマンドは中核の検査 |
 | T081 | `<f1>` x（describe-command） | 済 | 役D: 中核の検査で確認（commands.md §11.4 の文法。戻り値はツール定義の説明にも足す）。call では窓を変えない。窓は確認中 |
 | T082 | `<f1>` o（describe-symbol） | 済 | 役D: 中核の検査で確認。nem.mac に describe-symbol は無く、<f1> o・<f1> v は describe-option（Help.swift・features.md §15）なのでキーの割り当てはそのまま。この行の操作名は Emacs の C-h o の名前。窓は確認中 |
 | T083 | `<f1>` a（apropos） | 済 | 役D: 中核の検査で確認。正規表現を std::wregex から OS の ICU に替え、書式を nem.mac に揃えた。窓は確認中 |
