@@ -425,7 +425,7 @@ void ConfirmMinibuffer(App& app, HWND hwnd) {
     app.minibufferInput.clear();
     app.minibufferPrompt.clear();
     app.minibufferDone = nullptr;
-    app.minibufferHistory.clear(); // 履歴は中核の尋ねる口が done を包んで足す
+    app.minibufferHistory.clear(); // 窓は履歴に足さない（尋ねる口は done を包んで中核が足す。AI の問いは NemAssist が askString.answered を呼ぶ）
     app.minibufferFlash.clear();
     app.minibufferCancel = nullptr;
     app.minibufferSecret = false;
@@ -1219,10 +1219,12 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         BeginMinibuffer(app, hwnd, prompt, std::move(done), opts, history);
     };
     app.editor.askNumber = [&app, hwnd](const std::wstring& prompt, std::function<void(long long)> done) {
+        // 数の問いは尋ねる口を通らないので、履歴（nem.mac の指定の無い読み込みと同じ minibuffer）はここで足す
         BeginMinibuffer(app, hwnd, prompt, [&app, done](const std::wstring& s) {
+            if (app.editor.askString.answered) app.editor.askString.answered(L"minibuffer", s);
             try { done(std::stoll(s)); }
             catch (const std::exception&) { app.editor.echo(L"数ではありません: " + s); }
-        });
+        }, {}, L"minibuffer");
     };
     // 確定の口（exit-minibuffer。中核が一致を確かめてから呼ぶ）。
     app.editor.confirmMinibuffer = [&app, hwnd]() { if (app.minibufferActive) ConfirmMinibuffer(app, hwnd); };
