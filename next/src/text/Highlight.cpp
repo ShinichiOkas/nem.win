@@ -483,6 +483,39 @@ LineState HighlightEngine::line(std::wstring_view text, LineState entry, const S
   return exit ? 1 : 0;
 }
 
+LineState HighlightEngine::state(std::wstring_view text, LineState entry, const Syntax& r) {
+  // 状態を変えうるのはブロックコメントの開き・閉じとコードブロックの境だけ。開き（閉じ）の字が無い行は走査しない。
+  const auto commentExit = [&](bool inComment, const Syntax& rules) {
+    if (!rules.blockComment) return false;
+    const std::wstring& mark = inComment ? rules.blockComment->second : rules.blockComment->first;
+    if (mark.empty() || text.find(mark) == std::wstring_view::npos) return inComment;
+    std::vector<ColorSpan> unused;
+    const ClusterMap cm(text);
+    Paint ids;
+    return paintLine(cm, inComment, rules, ids);
+  };
+  if (r.codeBlock) {
+    const CodeBlock& cb = *r.codeBlock;
+    if (entry >= 2) {
+      const int v = entry - 2, li = v >> 1;
+      if (cb.end->bind(text) && cb.end->findNext()) return 0;
+      const std::wstring lang = li < static_cast<int>(languages_.size()) ? languages_[static_cast<std::size_t>(li)] : std::wstring();
+      const auto inner = embedded(lang, &cb.aliases);
+      if (!inner) return entry;
+      return static_cast<LineState>(2 + li * 2 + (commentExit((v & 1) != 0, *inner) ? 1 : 0));
+    }
+    if (cb.begin->bind(text) && cb.begin->findNext()) {
+      std::wstring lang;
+      if (cb.languageGroup > 0) {
+        const auto g = cb.begin->group(cb.languageGroup);
+        if (g.first >= 0) lang = lowered(text.substr(static_cast<std::size_t>(g.first), static_cast<std::size_t>(g.second - g.first)));
+      }
+      return static_cast<LineState>(2 + languageIndex(lang) * 2);
+    }
+  }
+  return commentExit(entry == 1, r) ? 1 : 0;
+}
+
 std::wstring HighlightEngine::toHtml(std::wstring_view code, std::wstring_view lang,
                                      const std::function<std::wstring(const std::wstring&)>& classNameOf) {
   const auto rules = embedded(lowered(lang), nullptr);
@@ -588,13 +621,26 @@ void HighlightCache::lines(HighlightEngine& engine, const Text& text, const std:
     Entry& e = entries_[valid_];
     if (e.dirty || e.entry != state) {
       e.entry = state;
-      e.exit = engine.line(text.lineText(static_cast<LineNo>(valid_)), state, *syntax, e.spans);
+      if (static_cast<LineNo>(valid_) >= first) {
+        e.exit = engine.line(text.lineText(static_cast<LineNo>(valid_)), state, *syntax, e.spans);
+        e.painted = true;
+      } else {
+        e.exit = engine.state(text.lineText(static_cast<LineNo>(valid_)), state, *syntax);
+        e.spans = {};
+        e.painted = false;
+      }
       e.dirty = false;
     }
     state = e.exit;
   }
-  for (LineNo l = std::max<LineNo>(first, 0); l < end; ++l)
-    out[static_cast<std::size_t>(l - first)] = entries_[static_cast<std::size_t>(l)].spans;
+  for (LineNo l = std::max<LineNo>(first, 0); l < end; ++l) {
+    Entry& e = entries_[static_cast<std::size_t>(l)];
+    if (!e.painted) {
+      engine.line(text.lineText(l), e.entry, *syntax, e.spans);
+      e.painted = true;
+    }
+    out[static_cast<std::size_t>(l - first)] = e.spans;
+  }
 }
 
 // ---- 表

@@ -8,10 +8,13 @@ param(
     [string]$Exe = "",
     [string[]]$Select = @("startup", "keys", "big", "replace", "memory", "size"),
     [string]$Label = "run",
-    [string]$OutDir = ""
+    [string]$OutDir = "",
+    [string[]]$BigCases = @(),     # big の場面を絞る（例 js.100000,c.100000）
+    [switch]$OpenOnly            # big は開くところまで
 )
 $ErrorActionPreference = "Stop"
 $Select = @($Select | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+$BigCases = @($BigCases | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $Exe) { $Exe = Join-Path $PSScriptRoot "build\nem-next.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
@@ -357,6 +360,7 @@ function Invoke-Big {
         $sizes = @(100000)
         if ($kind -eq "txt" -or $kind -eq "js") { $sizes = @(1000, 10000, 100000) }
         foreach ($lines in $sizes) {
+            if ($BigCases.Count -and $BigCases -notcontains "$kind.$lines") { continue }
             $leaf = "big$lines.$kind"
             [void](New-PerfFile $leaf $fk $lines)
             $n = Start-Nem @() "warm"
@@ -366,7 +370,7 @@ function Invoke-Big {
                 $p = "big.$kind.$lines"
                 Open-File $n "$p.open" "$lines 行の .$kind を C-x C-f で開いて描く" $leaf
                 Start-Sleep -Milliseconds 300
-                if ($lines -ne 100000) { continue }
+                if ($lines -ne 100000 -or $OpenOnly) { continue }
                 Measure-Keys $n "$p.ins" ".$kind 10 万行 挿入@先頭" @("text:a") 8
                 Measure-Keys $n "$p.del" ".$kind 10 万行 削除@先頭" @("DEL") 8
                 Measure-Keys $n "$p.cf" ".$kind 10 万行 C-f" @("C-f") 10
