@@ -158,10 +158,12 @@ void Frames::deleteFrame(Frame& f) {
     for (size_t i = 0; i < frames_.size(); ++i) {
         if (frames_[i].get() == &f) { idx = i; break; }
     }
-    if (frameDeleted) frameDeleted(f);
     const bool wasCurrent = (current_ == &f);
+    // 一覧から外し、いまのフレームを決めてから表示側へ知らせる（nem.mac の deleteFrame の順）。f は知らせ終わるまで生かす
+    const std::unique_ptr<Frame> removed = std::move(frames_[idx]);
     frames_.erase(frames_.begin() + static_cast<std::ptrdiff_t>(idx));
     if (wasCurrent) current_ = frames_[std::min(idx, frames_.size() - 1)].get();
+    if (frameDeleted) frameDeleted(*removed);
     if (frameRaised) frameRaised(*current_);
 }
 

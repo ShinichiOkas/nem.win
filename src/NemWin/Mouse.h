@@ -18,8 +18,9 @@ class MouseInput {
 public:
     // マウスのメッセージなら扱って true（呼ぶ側は IME の状態を合わせて描き直す）。それ以外は false。
     //   composition は IME の未確定文字列（ミニバッファの 1 行の形が替わるため）。
-    bool handle(nem::Editor& editor, const Renderer& renderer, HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam,
-                const std::wstring& composition);
+    //   frame はメッセージの届いた OS の窓のフレーム（ホイールは選んでいないフレームにも届く）。
+    bool handle(nem::Editor& editor, nem::Frame& frame, const Renderer& renderer, HWND hwnd, UINT message, WPARAM wParam,
+                LPARAM lParam, const std::wstring& composition);
 
 private:
     void wheel(nem::Editor& editor, const Renderer& renderer, HWND hwnd, WPARAM wParam, LPARAM lParam);
@@ -28,6 +29,7 @@ private:
     void release(nem::Editor& editor, const Renderer& renderer, HWND hwnd, int button, WPARAM wParam, LPARAM lParam);
 
     WheelAccumulator wheel_;
+    nem::Frame* frame_ = nullptr; // handle の間だけ
     // 端末のアプリへ押下を送った窓（中核の窓の id。0 なら無し）とボタン。離したら送る。
     int forwardedWindow_ = 0;
     int forwardedButton_ = 0;

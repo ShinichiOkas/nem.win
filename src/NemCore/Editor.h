@@ -166,6 +166,9 @@ public:
     void syncPointFromWindow();
     // 窓を選ぶ（ポイントの同期つき）。
     void selectWindow(Window& w);
+    // OS の窓の焦点・入力が別のフレームに移ったとき（表示側が呼ぶ。concepts.md §8）: 別のフレームのミニバッファは中止し、
+    //   検索・置換の対話と打ちかけのキー列を捨てる。同じフレームなら何もしない。
+    void selectFrame(Frame& f);
     // マウスで窓を選ぶ: 替わるなら先に検索・置換の対話と前置きを終える。
     void selectWindowByMouse(Window& w);
     // b を「他の窓」に出す（窓が 1 つなら上下に分けてから。選んでいる窓は変えない）。features.md §20・nem.mac の showInOtherWindow。
@@ -325,7 +328,8 @@ public:
     //   最後の 1 つなら save-buffers-kill-terminal を対話で呼ぶ（終了するときは quitHandler が呼ばれる）。
     //   打鍵を先に取る対話（isearch・query-replace）と前置きは終えてから尋ねる。ミニバッファで別の問いの最中なら、
     //   尋ねられない誤りを出してその問いを残す（nem.mac の readString と同じ）。
-    void requestCloseFrame();
+    //   frame は閉じるボタンを押された窓のフレーム（省略はいまのフレーム）。
+    void requestCloseFrame(Frame* frame = nullptr);
     // 対話中の isearch・query-replace を、いまの位置のまま終える（打鍵でない操作で問いや窓が替わる前）。
     void endSearchInteraction();
     // Windows のシャットダウン・サインアウト（W-29）を止める理由の文。未保存のファイルが無ければ空（止めない）。

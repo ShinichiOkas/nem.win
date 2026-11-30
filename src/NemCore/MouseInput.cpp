@@ -96,7 +96,7 @@ void Editor::mouseClickMinibuffer(size_t inputOffset) {
 }
 
 void Editor::mouseWheel(Window& w, const MousePoint& at, long long lines, const MouseModifiers& mods) {
-    if (lines == 0 || !frames_->current().contains(&w)) return;
+    if (lines == 0 || !frames_->frameOf(&w)) return; // 選んでいないフレームの窓も、指していれば送る
     if (terminalHost_) {
         if (TerminalBuffer* t = charModeTerminal(*terminalHost_, w)) {
             const bool up = lines < 0;

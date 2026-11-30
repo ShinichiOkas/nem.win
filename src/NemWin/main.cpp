@@ -62,10 +62,29 @@ const wchar_t* kTitle = L"nem";
 // wParam は new した std::function<void()>*（受け側が delete する）。
 constexpr UINT WM_NEM_RUN_ON_MAIN = WM_APP + 0x52; // 'R'
 
+// フレーム 1 つ = OS の窓 1 つ（concepts.md §8）。窓ごとに持つのは IME の文書・未確定文字列・D&D の受け口だけ。
+//   書体・色（Renderer・Theme）はすべての窓で共有する。
+struct FrameWindow {
+    HWND hwnd = nullptr;
+    int frameId = 0;                       // 中核の nem::Frame の id
+    nem::win::TsfInput tsf;
+    std::wstring composition;              // 未確定文字列（描画に写す）
+    size_t compositionCaret = 0;
+    nem::drop::DropTarget* dropTarget = nullptr;
+    std::wstring title;                    // いまのタイトル（変わったときだけ SetWindowTextW）
+};
+
 struct App {
     // 中核（統合点 1）。custom.json は Editor の構築（installEditorHost）で読まれる。registry は editor.registry。
     nem::Editor editor;
+    // アプリの窓（画面に出ないメッセージ専用の窓）。タイマー・別スレッドからの渡し口・クリップボード・テーマの通知はここ。
+    //   フレームの窓は閉じられるので、これらを持たせない。
     HWND hwnd = nullptr;
+    std::vector<std::unique_ptr<FrameWindow>> windows; // 作った順
+    std::vector<std::unique_ptr<FrameWindow>> dying;   // 閉じると決まり、次のメッセージで壊す窓
+    int frameOp = 0;                       // 中核の指示で窓を作る・消す・前に出す間（OS の焦点の通知でフレームを選び替えない）
+    HINSTANCE instance = nullptr;
+    UINT currentFrameMessage = 0;          // "nem.currentFrame"（撮影の道具がいまのフレームの窓を尋ねる）
     nem::CommandRegistry& registry = editor.registry;
 
     // nem.* の受け皿・同梱 JS の読み込み（ScriptHost の後に作る）
@@ -119,17 +138,10 @@ struct App {
     // 統合点 6: OS のクリップボード（CF_UNICODETEXT・LF⇄CRLF・W-20）
     nem::win::ClipboardBridge clipboard;
 
-    // 統合点 9: エクスプローラーからの D&D（RegisterDragDrop）。attach の戻り。WM_DESTROY で detach。
-    nem::drop::DropTarget* dropTarget = nullptr;
-
     // マウス（ホイール・クリック）。メッセージの座標を指している窓・位置にして中核の操作を呼ぶ。
     nem::win::MouseInput mouse;
 
-    // 統合点 2: IME（TSF だけ。IMM32 は使わない）。確定文字は insertText、未確定文字列は FrameModel::composition へ。
-    nem::win::TsfInput tsf;
-    std::wstring composition;        // 未確定文字列（描画に写す）
-    size_t compositionCaret = 0;
-    bool imeClosedForMinibuffer = false; // 英字だけの読み込みのために IME を閉じた（SyncMinibufferIme が戻す）
+    FrameWindow* imeClosedBy = nullptr;   // 英字だけの読み込みのために IME を閉じた窓（SyncMinibufferIme が戻す）
 
     // JS（W-2: 非表示の WebView2）。起こせなければ nullptr のまま（eval-expression が理由を出す）
     std::unique_ptr<nem::ScriptHost> script;
@@ -150,6 +162,43 @@ struct App {
 App* g_app = nullptr;
 
 void PostToMain(HWND hwnd, std::function<void()> fn); // 定義は WndProc の後
+
+FrameWindow* FindFrameWindow(App& app, HWND hwnd) {
+    for (auto& w : app.windows) if (w->hwnd == hwnd) return w.get();
+    return nullptr;
+}
+
+nem::Frame* FrameOf(App& app, const FrameWindow& fw) {
+    for (const auto& f : app.editor.frames().all()) if (f->id() == fw.frameId) return f.get();
+    return nullptr;
+}
+
+// いまのフレームの窓（無ければ nullptr）
+FrameWindow* CurrentFrameWindow(App& app) {
+    const int id = app.editor.frames().current().id();
+    for (auto& w : app.windows) if (w->frameId == id) return w.get();
+    return nullptr;
+}
+
+// タイトルはフレームの作業の窓のバッファ名（nem.mac の updateTitle）。ファイルの未保存は後ろに * を付ける。
+void UpdateTitle(App& app, FrameWindow& fw) {
+    nem::Frame* f = FrameOf(app, fw);
+    if (!f) return;
+    nem::Buffer& b = f->workingWindow().buffer();
+    std::wstring title = b.name();
+    if (b.modified() && !b.filePath().empty()) title += L" *";
+    if (title == fw.title) return;
+    fw.title = title;
+    SetWindowTextW(fw.hwnd, title.c_str());
+}
+
+// すべてのフレームの窓を描き直す（バッファは全部のフレームで共有する。nem.mac の refreshAll）
+void InvalidateAll(App& app) {
+    for (auto& w : app.windows) {
+        UpdateTitle(app, *w);
+        InvalidateRect(w->hwnd, nullptr, FALSE);
+    }
+}
 
 // 統合点 3（lineStyles）: 中核の Color → 描画の ColorRef、FaceStyle → Face の写し。
 nem::win::ColorRef ToColorRef(const nem::Color& c) {
@@ -287,11 +336,12 @@ std::vector<std::vector<nem::win::StyleRun>> BuildTerminalLineStyles(App& app, n
 }
 
 // 統合点 3: editor.frames() の写しを FrameModel に組む（窓ごとのポイントは Editor が同期済み）。columns は窓の幅（桁）。
-nem::win::FrameModel BuildFrameModel(App& app, int columns) {
+//   カーソル・領域・太いモードラインはいまのフレームだけ（nem.mac の FrameView.drawWindow）。
+nem::win::FrameModel BuildFrameModel(App& app, FrameWindow& fw, nem::Frame& frame, int columns) {
     nem::win::FrameModel m;
-    nem::Frame& frame = app.editor.frames().current();
+    const bool isCurrent = &frame == &app.editor.frames().current();
     std::vector<nem::Window*> order = frame.windows();
-    const nem::Window* selected = &frame.selectedWindow();
+    const nem::Window* selected = isCurrent ? &frame.selectedWindow() : nullptr;
     // isearch・query-replace のいまの一致（nem.mac の searchHighlight）
     std::optional<nem::win::GraphemeRange> match;
     if (app.editor.extras) {
@@ -327,9 +377,11 @@ nem::win::FrameModel BuildFrameModel(App& app, int columns) {
         m.windows.push_back(std::move(v));
     }
     m.root = nem::win::toLayoutNode(frame.layout(), order);
+    // ミニバッファは開いたフレームに、エコーとキーの読み取りの問いはいまのフレームに出す（nem.mac の drawMinibuffer）
     const nem::MinibufferRead* read = app.editor.minibufferState();
-    const bool inMinibuffer = read && app.editor.minibufferSelected();
-    if (app.keyReadActive || app.charReadActive) {
+    const bool readHere = read && read->frame == &frame;
+    const bool inMinibuffer = readHere && isCurrent && app.editor.minibufferSelected();
+    if (isCurrent && (app.keyReadActive || app.charReadActive)) {
         // 統合点 11: readKeySequence／readChar の問い。前置きの途中は "C-x-" のような途中表示を続ける（keys.md §5）。
         std::wstring pend = app.keyReadDispatcher.echoText();
         if (pend.empty() && !app.keyReadKeys.empty()) { for (size_t i = 0; i < app.keyReadKeys.size(); ++i) { if (i) pend += L' '; pend += app.keyReadKeys[i]; } pend += L'-'; }
@@ -337,24 +389,24 @@ nem::win::FrameModel BuildFrameModel(App& app, int columns) {
         m.minibuffer = line.text;
         m.minibufferActive = true;
         m.minibufferCursor = line.cursor;
-    } else if (read) {
-        const nem::win::MinibufferLine line = nem::win::coreMinibufferLine(app.editor, app.composition, columns);
+    } else if (readHere) {
+        const nem::win::MinibufferLine line = nem::win::coreMinibufferLine(app.editor, fw.composition, columns);
         m.minibuffer = line.text;
         m.minibufferActive = inMinibuffer;
         m.minibufferCursor = line.cursor; // 注記の前にカーソル
-    } else {
+    } else if (isCurrent) {
         m.minibuffer = app.echo; // エコー領域は nem.mac と同じく 1 行で、はみ出す右は切る
     }
     // 統合点 2: IME の未確定文字列（TSF の onCompositionChanged で写したもの。カーソル位置に下線で出す）
     //   ミニバッファの窓を選んでいればそこへ、そうでなければ選んでいる窓のポイントへ。
     if (inMinibuffer) {
-        m.composition = app.composition;
-        m.compositionCaret = app.compositionCaret;
+        m.composition = fw.composition;
+        m.compositionCaret = fw.compositionCaret;
     } else {
         for (auto& v : m.windows) {
             if (!v.selected) continue;
-            v.composition = app.composition;
-            v.compositionCaret = app.compositionCaret;
+            v.composition = fw.composition;
+            v.compositionCaret = fw.compositionCaret;
         }
     }
     m.faces = &app.faces;
@@ -377,33 +429,37 @@ void OnCompileTimer(App& app, HWND hwnd) {
     try { app.editor.withWorkingWindow([&] { changed = app.editor.compile->pump(); }); }
     catch (const nem::NemError& e) { app.editor.echo(e.message); }
     if (!app.editor.compile->running()) { KillTimer(hwnd, kCompileTimerId); app.compileTimerActive = false; }
-    if (changed) InvalidateRect(hwnd, nullptr, FALSE);
+    if (changed) InvalidateAll(app);
 }
 
 // 描画の前: 各窓の行数・桁数を格子から決めてポイントが見えるようにする（ViewModel の syncWindowGeometry）。
 //   窓の大きさが替わったら、端末の大きさを追従させる pumpAll を描画の外（次のメッセージ）で回す。
-void SyncWindowGeometry(App& app, HWND hwnd) {
+void SyncWindowGeometry(App& app, nem::Frame& frame, HWND hwnd) {
     RECT client{};
     if (IsIconic(hwnd) || !GetClientRect(hwnd, &client) || client.right <= client.left || client.bottom <= client.top) return; // 最小化中は触らない
     nem::win::applyFontOptions(app.renderer, app.editor.options); // 格子を決める前に、設定の文字の大きさ・名前を当てる
-    if (nem::win::syncWindowGeometry(app.editor.frames().current(), app.renderer.gridSize(hwnd))) {
-        PostToMain(hwnd, []() {
-            if (g_app && g_app->editor.terminalHost().pumpAll()) InvalidateRect(g_app->hwnd, nullptr, FALSE);
+    if (nem::win::syncWindowGeometry(frame, app.renderer.gridSize(hwnd))) {
+        PostToMain(app.hwnd, []() {
+            if (g_app && g_app->editor.terminalHost().pumpAll()) InvalidateAll(*g_app);
         });
     }
 }
 
-void Paint(App& app, HWND hwnd) {
+void Paint(App& app, FrameWindow& fw) {
+    nem::Frame* frame = FrameOf(app, fw);
+    if (!frame) return;
+    const HWND hwnd = fw.hwnd;
     nem::perf::paintBegin();
     {
         const nem::perf::Span span("paint.geometry");
         EnsureCompileTimer(app); // compile・grep を起こした打鍵は必ず再描画を呼ぶ（外の口からの起動は afterBody も見る）
-        SyncWindowGeometry(app, hwnd);
+        SyncWindowGeometry(app, *frame, hwnd);
     }
+    UpdateTitle(app, fw);
     nem::win::FrameModel model;
     {
         const nem::perf::Span span("paint.model");
-        model = BuildFrameModel(app, app.renderer.gridSize(hwnd).cols);
+        model = BuildFrameModel(app, fw, *frame, app.renderer.gridSize(hwnd).cols);
     }
     nem::perf::testDelay(); // 測定器の確かめ用（NEM_PERF_TEST_DELAY_MS があるときだけ待つ）
     app.renderer.paint(hwnd, model);
@@ -415,12 +471,14 @@ void Paint(App& app, HWND hwnd) {
 //   （配列は替えない）。離れたら戻す。ミニバッファの開閉と打鍵の後に呼ぶ（C-x o で出入りするため）。
 void SyncMinibufferIme(App& app) {
     const bool close = app.editor.wantsAsciiInput() || app.keyReadActive || app.charReadActive;
-    if (close && !app.imeClosedForMinibuffer && app.tsf.isActive()) {
-        app.tsf.setImeOpen(false);
-        app.imeClosedForMinibuffer = true;
-    } else if (!close && app.imeClosedForMinibuffer) {
-        app.imeClosedForMinibuffer = false;
-        if (app.tsf.isActive()) app.tsf.restoreImeOpen();
+    FrameWindow* current = CurrentFrameWindow(app);
+    if (close && !app.imeClosedBy && current && current->tsf.isActive()) {
+        current->tsf.setImeOpen(false);
+        app.imeClosedBy = current;
+    } else if (!close && app.imeClosedBy) {
+        FrameWindow* by = app.imeClosedBy;
+        app.imeClosedBy = nullptr;
+        if (by->tsf.isActive()) by->tsf.restoreImeOpen();
     }
 }
 
@@ -434,7 +492,7 @@ void BeginKeyRead(App& app, HWND hwnd, const std::wstring& prompt, std::function
     app.keyReadDone = std::move(done);
     app.echo.clear();
     SyncMinibufferIme(app);
-    InvalidateRect(hwnd, nullptr, FALSE);
+    InvalidateAll(app);
 }
 
 // 統合点 11: 読み取りを終える（確定・C-g の両方から）。done を返して呼ぶ側が呼ぶ。
@@ -454,24 +512,24 @@ std::function<void(const std::wstring&)> EndKeyRead(App& app) {
 void FeedKeyRead(App& app, HWND hwnd, const std::wstring& keyName) {
     app.keyReadKeys.push_back(keyName);
     nem::KeyDispatcher::Outcome o = app.keyReadDispatcher.feed(keyName, app.editor.keymaps.stack());
-    if (o.kind == nem::KeyDispatcher::Kind::Prefix) { InvalidateRect(hwnd, nullptr, FALSE); return; }
+    if (o.kind == nem::KeyDispatcher::Kind::Prefix) { InvalidateAll(app); return; }
     const std::vector<std::wstring>& keys = o.sequence.empty() ? app.keyReadKeys : o.sequence; // ESC を Meta に畳んだ列があればそれ
     std::wstring seq;
     for (size_t i = 0; i < keys.size(); ++i) { if (i) seq += L' '; seq += keys[i]; }
     auto done = EndKeyRead(app);
-    if (o.kind == nem::KeyDispatcher::Kind::Quit) { app.editor.echo(L"Quit"); InvalidateRect(hwnd, nullptr, FALSE); return; }
+    if (o.kind == nem::KeyDispatcher::Kind::Quit) { app.editor.echo(L"Quit"); InvalidateAll(app); return; }
     if (done) {
         try { done(seq); }
         catch (const nem::NemError& e) { app.editor.echo(e.message); }
     }
-    InvalidateRect(hwnd, nullptr, FALSE);
+    InvalidateAll(app);
 }
 
 // 統合点 11: C-g で読み取りを取り消す。
 void QuitKeyRead(App& app, HWND hwnd) {
     EndKeyRead(app);
     app.editor.echo(L"Quit");
-    InvalidateRect(hwnd, nullptr, FALSE);
+    InvalidateAll(app);
 }
 
 // 統合点 2: WM_CHAR。KeyTranslate を通して editor.insertText／feedKey（ミニバッファに居れば中核がそこへ入れる）。
@@ -485,7 +543,7 @@ void OnChar(App& app, HWND hwnd, WPARAM wParam, LPARAM lParam) {
             try { done(std::wstring(1, ch)); }
             catch (const nem::NemError& e) { app.editor.echo(e.message); }
         }
-        InvalidateRect(hwnd, nullptr, FALSE);
+        InvalidateAll(app);
         return;
     }
     // 統合点 11: readKeySequence。WM_KEYDOWN で既にキー名にした打鍵は Ignore。修飾の無い文字はその文字をキー名にする。
@@ -502,7 +560,7 @@ void OnChar(App& app, HWND hwnd, WPARAM wParam, LPARAM lParam) {
     if (r.kind == K::Text && !r.text.empty()) app.editor.insertText(r.text);
     else if (r.kind == K::Key && !r.keyName.empty()) app.editor.feedKey(r.keyName);
     else return;
-    InvalidateRect(hwnd, nullptr, FALSE);
+    InvalidateAll(app);
 }
 
 // 統合点 2: WM_KEYDOWN / WM_SYSKEYDOWN。Alt=Meta。処理したら true、OS に残すなら false（Alt+F4・Alt+Space・F10・W-15）。
@@ -522,7 +580,7 @@ bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
                 try { done(key.keyName); }
                 catch (const nem::NemError& e) { app.editor.echo(e.message); }
             }
-            InvalidateRect(hwnd, nullptr, FALSE);
+            InvalidateAll(app);
             return true;
         }
         auto r = nem::win::translateKeyDown(vk, lParam, app.keyReadDispatcher.pending());
@@ -541,26 +599,51 @@ bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
     case K::Key:
         // M-x は中核の keymap（execute-extended-command）が受ける。中核の対話は editor.askString（統合点 5）で UI に戻る。
         app.editor.feedKey(r.keyName);
-        InvalidateRect(hwnd, nullptr, FALSE);
+        InvalidateAll(app);
         return true;
     }
     return false;
 }
 
-// 主窓の閉じるボタン（WM_CLOSE。Alt+F4・タスクバーの「閉じる」も SC_CLOSE を経てここ）。何をするかは中核（requestCloseFrame）:
+bool IsSnapshotRun(const App& app) { return !app.snapshotPng.empty(); }
+
+// 窓を前に出す口はここだけ。撮影の起動は前面もキー入力も取らない（最小化から戻すだけ）。
+void RaiseFrameWindow(App& app, HWND hwnd) {
+    ++app.frameOp;
+    if (IsSnapshotRun(app)) {
+        if (IsIconic(hwnd)) ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    } else {
+        ShowWindow(hwnd, IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
+        SetForegroundWindow(hwnd);
+    }
+    --app.frameOp;
+}
+
+// OS の焦点・打鍵・クリックが来た窓のフレームを選ぶ（nem.mac の windowDidBecomeKey・keyDown・mouseDown）
+void SelectFrameOfWindow(App& app, FrameWindow& fw) {
+    if (app.frameOp > 0) return;
+    nem::Frame* f = FrameOf(app, fw);
+    if (!f || f == &app.editor.frames().current()) return;
+    try { app.editor.selectFrame(*f); }
+    catch (const nem::NemError& e) { app.editor.echo(e.message); }
+    SyncMinibufferIme(app);
+    InvalidateAll(app);
+}
+
+// 閉じるボタン（WM_CLOSE。Alt+F4・タスクバーの「閉じる」も SC_CLOSE を経てここ）。何をするかは中核（requestCloseFrame）:
 //   最後のフレームなら save-buffers-kill-terminal（未保存があれば尋ねる）、2 つ以上なら delete-frame。
-void OnCloseButton(App& app, HWND hwnd) {
+void OnCloseButton(App& app, FrameWindow& fw) {
     // キー・1 文字の読み取りは打鍵をミニバッファより先に取るので、やめてから尋ねる
     if (app.keyReadActive || app.charReadActive) EndKeyRead(app);
-    app.editor.requestCloseFrame();
-    // 閉じないで残るときは、問い（や残った窓）が見えるようにする（最小化したままタスクバーから閉じた場合）
-    if (!app.quitConfirmed) {
-        const bool snapshot = !app.snapshotPng.empty(); // 撮影の起動は利用者の前面を取らない
-        if (IsIconic(hwnd)) ShowWindow(hwnd, snapshot ? SW_SHOWNOACTIVATE : SW_RESTORE);
-        if (!snapshot) SetForegroundWindow(hwnd);
+    const size_t before = app.editor.frames().count();
+    try { app.editor.requestCloseFrame(FrameOf(app, fw)); }
+    catch (const nem::NemError& e) { app.editor.echo(e.message); }
+    // 閉じないで残るときは、問いが見えるようにする（最小化したままタスクバーから閉じた場合）
+    if (!app.quitConfirmed && app.editor.frames().count() == before) {
+        if (FrameWindow* current = CurrentFrameWindow(app)) RaiseFrameWindow(app, current->hwnd);
     }
     SyncMinibufferIme(app);
-    InvalidateRect(hwnd, nullptr, FALSE);
+    InvalidateAll(app);
 }
 
 // Windows のシャットダウン・サインアウト・再起動マネージャー（WM_QUERYENDSESSION。W-29）。
@@ -575,7 +658,7 @@ BOOL OnQueryEndSession(App& app, HWND hwnd) {
         app.editor.echo(L"Windows に終了を止める理由を登録できません（エラー " + std::to_wstring(GetLastError()) + L"）。" + reason);
     else
         app.editor.echo(L"Windows の終了を止めました。" + reason);
-    InvalidateRect(hwnd, nullptr, FALSE);
+    InvalidateAll(app);
     return FALSE;
 }
 
@@ -731,7 +814,8 @@ PreviewWindow* CreatePreviewWindow(App& app, nem::Buffer& b, HINSTANCE hInstance
         if (!RegisterClassW(&wc)) return nullptr;
         registered = true;
     }
-    const RECT r = PreviewInitialRect(app.hwnd);
+    FrameWindow* beside = CurrentFrameWindow(app);
+    const RECT r = PreviewInitialRect(beside ? beside->hwnd : nullptr);
     const std::wstring title = L"Preview: " + b.name();
     HWND hwnd = CreateWindowExW(0, kPreviewClassName, title.c_str(), WS_OVERLAPPEDWINDOW,
                                 r.left, r.top, r.right - r.left, r.bottom - r.top, nullptr, nullptr, hInstance, nullptr);
@@ -793,7 +877,8 @@ PreviewWindow* CreatePreviewWindow(App& app, nem::Buffer& b, HINSTANCE hInstance
                 return S_OK;
             }).Get());
     if (FAILED(hr)) { DestroyWindow(hwnd); return nullptr; } // WM_DESTROY が map から消す
-    ShowWindow(hwnd, SW_SHOWNOACTIVATE); // 焦点は主窓に残す（打ち続けられる）
+    if (IsSnapshotRun(app)) SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    else ShowWindow(hwnd, SW_SHOWNOACTIVATE); // 焦点は主窓に残す（打ち続けられる）
     return raw;
 }
 
@@ -808,7 +893,7 @@ void ShowPreview(App& app, nem::Buffer& b, const std::wstring& html) {
     } else {
         // 既にあれば前に出して作り直すだけ（features.md §18）。題はバッファ名の変更（rename）に追従させる。
         SetWindowTextW(pw->hwnd, (L"Preview: " + b.name()).c_str());
-        SetWindowPos(pw->hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        SetWindowPos(pw->hwnd, IsSnapshotRun(app) ? HWND_BOTTOM : HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
     pw->bufferName = b.name();
     pw->lastText = b.text();
@@ -836,50 +921,185 @@ void OnPreviewTimer(App& app) {
     for (HWND h : gone) DestroyWindow(h); // 反復の外で（WM_DESTROY が map から消す）
 }
 
-LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-    App* app = g_app;
-    // 速度の計測（NEM_PERF_LOG があるときだけ働く）: 打鍵のメッセージの受信から処理の終わりまで
-    const nem::perf::KeyScope perfKey(msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN || msg == WM_CHAR);
-    if (nem::perf::enabled()) nem::win::perfCountMessage(msg);
-    if (app && app->perfMessage != 0 && msg == app->perfMessage)
-        return nem::win::perfMessage(hwnd, wParam, lParam, app->script.get(), app->renderer);
-    // 撮影の道具がマウスのメッセージを送るための格子の大きさ（1 桁の幅・1 行の高さの物理画素の 1000 倍を上下に詰める）
-    if (app && app->snapshotCellMessage != 0 && msg == app->snapshotCellMessage) {
-        const auto [cellWidth, cellHeight] = app->renderer.cellPixels();
-        return (static_cast<LRESULT>(cellWidth * 1000.0) << 32) | static_cast<LRESULT>(cellHeight * 1000.0);
+constexpr UINT WM_NEM_QUIT = WM_APP + 0x51;          // 終了が決まった（全部の窓を閉じる）
+constexpr UINT WM_NEM_DESTROY_DEAD = WM_APP + 0x53;  // 閉じると決まった窓を壊す（その窓の処理の外で）
+const wchar_t* kAppClassName = L"NemWinApp";
+
+void HideFrameWindow(App& app, HWND hwnd);
+
+// フレームの窓を 1 つ片付けて壊す
+void DestroyFrameWindow(App& app, FrameWindow& fw) {
+    if (app.imeClosedBy == &fw) {
+        app.imeClosedBy = nullptr;
+        if (fw.tsf.isActive()) fw.tsf.restoreImeOpen();
     }
-    if (app && app->snapshotMessage != 0 && msg == app->snapshotMessage) {
-        SyncWindowGeometry(*app, hwnd);
-        const nem::win::FrameModel model = BuildFrameModel(*app, app->renderer.gridSize(hwnd).cols);
-        return app->renderer.renderToPng(hwnd, model, app->snapshotPng) ? 1 : 0;
+    if (fw.dropTarget) { nem::drop::detach(fw.hwnd, fw.dropTarget); fw.dropTarget = nullptr; }
+    fw.tsf.shutdown();
+    RemovePropW(fw.hwnd, L"nem.ready");
+    app.renderer.release(fw.hwnd);
+    DestroyWindow(fw.hwnd);
+}
+
+void DestroyDeadWindows(App& app) {
+    std::vector<std::unique_ptr<FrameWindow>> dead;
+    dead.swap(app.dying);
+    ++app.frameOp;
+    for (auto& w : dead) {
+        if (IsWindowVisible(w->hwnd)) HideFrameWindow(app, w->hwnd); // 見えたまま壊すと次の窓が活性になる
+        DestroyFrameWindow(app, *w);
     }
-    switch (msg) {
-    case WM_CLOSE:
-        if (app && !app->quitConfirmed) { OnCloseButton(*app, hwnd); return 0; }
-        DestroyWindow(hwnd);
-        return 0;
-    case WM_QUERYENDSESSION:
-        if (app) return OnQueryEndSession(*app, hwnd);
-        break;
-    case WM_ENDSESSION:
-        OnEndSession(hwnd, wParam != 0);
-        return 0;
-    case WM_PAINT: {
-        PAINTSTRUCT ps;
-        BeginPaint(hwnd, &ps);
-        if (app) Paint(*app, hwnd);
-        EndPaint(hwnd, &ps);
-        return 0;
+    --app.frameOp;
+}
+
+// 終了: プレビューと全部のフレームの窓を閉じて、本体の輪を抜ける
+void QuitApp(App& app) {
+    nem::perf::flush();
+    if (!app.previews.empty()) {
+        KillTimer(app.hwnd, kPreviewTimerId);
+        std::vector<HWND> hs;
+        for (auto& [b, pw] : app.previews) if (pw && pw->hwnd) hs.push_back(pw->hwnd);
+        for (HWND h : hs) DestroyWindow(h); // 反復の外で（WM_DESTROY が map を変える）
     }
-    case WM_SIZE:
-        if (app) app->renderer.resize(LOWORD(lParam), HIWORD(lParam));
+    for (auto& w : app.windows) app.dying.push_back(std::move(w));
+    app.windows.clear();
+    DestroyDeadWindows(app);
+    PostQuitMessage(0);
+}
+
+// 2 枚目からの窓の置き場: 基準の窓と同じ大きさで、タイトルバーの高さぶんずらす。作業領域に収まらなければ左上へ戻す。
+RECT NextFrameRect(HWND base) {
+    RECT r{ CW_USEDEFAULT, CW_USEDEFAULT, 960, 640 };
+    if (!base) return r;
+    WINDOWPLACEMENT place{};
+    place.length = sizeof(place);
+    RECT b{};
+    if (!GetWindowRect(base, &b)) return r;
+    if ((IsIconic(base) || IsZoomed(base)) && GetWindowPlacement(base, &place)) b = place.rcNormalPosition;
+    const LONG width = b.right - b.left, height = b.bottom - b.top;
+    const LONG step = static_cast<LONG>(32 * GetDpiForWindow(base) / 96);
+    LONG x = b.left + step, y = b.top + step;
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (GetMonitorInfoW(MonitorFromWindow(base, MONITOR_DEFAULTTONEAREST), &mi)) {
+        if (x + width > mi.rcWork.right) x = mi.rcWork.left;
+        if (y + height > mi.rcWork.bottom) y = mi.rcWork.top;
+    }
+    return RECT{ x, y, width, height }; // right・bottom は幅と高さ
+}
+
+// フレーム f の OS の窓を作る（まだ画面に出さない。出し方は呼ぶ側）
+FrameWindow* CreateFrameWindow(App& app, nem::Frame& f) {
+    const RECT r = NextFrameRect(app.windows.empty() ? nullptr : app.windows.back()->hwnd);
+    ++app.frameOp;
+    HWND hwnd = CreateWindowExW(0, nem::launch::mainWindowClassName(), kTitle, WS_OVERLAPPEDWINDOW,
+                                r.left, r.top, r.right, r.bottom, nullptr, nullptr, app.instance, nullptr);
+    --app.frameOp;
+    if (!hwnd) return nullptr;
+    auto owned = std::make_unique<FrameWindow>();
+    FrameWindow* fw = owned.get();
+    fw->hwnd = hwnd;
+    fw->frameId = f.id();
+    app.windows.push_back(std::move(owned));
+    app.renderer.bind(hwnd);
+    app.renderer.setDpi(nem::win::dpiForWindow(hwnd));
+    app.theme.applyToTitleBar(hwnd);
+    return fw;
+}
+
+// 撮影の起動（NEM_SNAPSHOT_PNG）は、何枚目の窓も前面もキー入力も取らず、ほかの窓の下に出す（利用者がそのとき打った字が
+//   撮影の窓に入らないように。打鍵とマウスは撮影の道具がメッセージで送る）。
+void ShowUnderOthers(HWND hwnd) {
+    SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
+// 窓に IME（TSF）と D&D を結ぶ（窓ごと）。TSF を起こせなければ IME 無しで動く（WM_CHAR の文字はそのまま入る）。
+void AttachFrameInput(App& app, FrameWindow& fw) {
+    const HWND hwnd = fw.hwnd;
+    nem::win::TsfCallbacks cb;
+    cb.onCommit = [hwnd](const std::wstring& text) {
+        if (!g_app || text.empty()) return;
+        FrameWindow* w = FindFrameWindow(*g_app, hwnd);
+        if (!w) return;
+        SelectFrameOfWindow(*g_app, *w);
+        try { g_app->editor.insertText(text); } // ミニバッファに居れば中核がそこへ入れる
+        catch (const nem::NemError& e) { g_app->editor.echo(e.message); }
+        InvalidateAll(*g_app);
+    };
+    cb.onCompositionChanged = [hwnd](const std::wstring& composition, size_t caret) {
+        if (!g_app) return;
+        FrameWindow* w = FindFrameWindow(*g_app, hwnd);
+        if (!w) return;
+        w->composition = composition;
+        w->compositionCaret = caret;
         InvalidateRect(hwnd, nullptr, FALSE);
-        return 0;
-    case WM_ERASEBKGND:
-        return 1; // Direct2D が全部塗る
+    };
+    cb.caretRectProvider = [hwnd](RECT& out) {
+        if (!g_app) return false;
+        g_app->renderer.bind(hwnd);
+        auto r = g_app->renderer.caretRect();
+        if (!r) return false;
+        out = *r;
+        return true;
+    };
+    fw.tsf.init(hwnd, std::move(cb));
+    if (GetFocus() == hwnd) fw.tsf.onFocus(true);
+    // 統合点 9: エクスプローラーからの D&D。落とした窓のフレームで find-file（ディレクトリも同じ口）。
+    fw.dropTarget = nem::drop::attach(hwnd, [hwnd](const nem::launch::OpenRequest& r) {
+        if (!g_app) return;
+        if (FrameWindow* w = FindFrameWindow(*g_app, hwnd)) SelectFrameOfWindow(*g_app, *w);
+        try { g_app->editor.withWorkingWindow([&] { g_app->registry.call(L"find-file", r.toArgs()); }); }
+        catch (const nem::NemError& e) { g_app->editor.echo(e.message); }
+        InvalidateAll(*g_app);
+    });
+}
+
+// 窓を隠す。撮影の起動では活性を動かさない（ShowWindow(SW_HIDE) は次の窓を活性にし、前面になることがある）。
+void HideFrameWindow(App& app, HWND hwnd) {
+    ++app.frameOp;
+    if (IsSnapshotRun(app))
+        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
+    else
+        ShowWindow(hwnd, SW_HIDE);
+    --app.frameOp;
+}
+
+// 中核のフレームの開閉を OS の窓にする（nem.mac の frameCreated・frameDeleted・frameRaised）
+void InstallFrameHooks(App& app) {
+    auto& frames = app.editor.frames();
+    frames.frameCreated = [&app](nem::Frame& f) {
+        FrameWindow* fw = CreateFrameWindow(app, f);
+        if (!fw) { app.editor.echo(L"フレームの窓を作れません（エラー " + std::to_wstring(GetLastError()) + L"）"); return; }
+        if (IsSnapshotRun(app)) ShowUnderOthers(fw->hwnd);
+        AttachFrameInput(app, *fw);
+        RaiseFrameWindow(app, fw->hwnd);
+        SetPropW(fw->hwnd, L"nem.ready", reinterpret_cast<HANDLE>(1));
+        InvalidateAll(app);
+    };
+    frames.frameDeleted = [&app](nem::Frame& f) {
+        for (auto it = app.windows.begin(); it != app.windows.end(); ++it) {
+            if ((*it)->frameId != f.id()) continue;
+            app.dying.push_back(std::move(*it));
+            app.windows.erase(it);
+            // 前面のうちに残る窓を前に出してから隠す（先に隠すと、別のアプリが前面になる）。壊すのは後で。
+            if (FrameWindow* current = CurrentFrameWindow(app)) RaiseFrameWindow(app, current->hwnd);
+            HideFrameWindow(app, app.dying.back()->hwnd);
+            PostMessageW(app.hwnd, WM_NEM_DESTROY_DEAD, 0, 0);
+            break;
+        }
+    };
+    frames.frameRaised = [&app](nem::Frame&) {
+        if (FrameWindow* current = CurrentFrameWindow(app)) RaiseFrameWindow(app, current->hwnd);
+        SyncMinibufferIme(app);
+        InvalidateAll(app);
+    };
+}
+
+// アプリの窓（メッセージ専用）: タイマー・別スレッドからの処理・テーマの通知・終了。
+LRESULT CALLBACK AppWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    App* app = g_app;
+    if (nem::perf::enabled()) nem::win::perfCountMessage(msg);
+    switch (msg) {
     case WM_TIMER:
-        // 統合点 3: 再描画の束ね（Renderer::requestRedraw が 16 ms に 1 回の InvalidateRect にする）。
-        if (app && wParam == nem::win::kRedrawTimerId) { app->renderer.onRedrawTimer(hwnd); return 0; }
         if (app && wParam == kCompileTimerId) { OnCompileTimer(*app, hwnd); return 0; }
         // 統合点 10: プレビューの 250 ms の追従。
         if (app && wParam == kPreviewTimerId) { OnPreviewTimer(*app); return 0; }
@@ -894,41 +1114,121 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     try { app->editor.withWorkingWindow(fn); }
                     catch (const nem::NemError& e) { app->editor.echo(e.message); }
                 }
-                InvalidateRect(hwnd, nullptr, FALSE);
+                InvalidateAll(*app);
                 return 0;
             }
         }
-        return DefWindowProc(hwnd, msg, wParam, lParam);
-    case WM_DPICHANGED:
-        // 統合点 3: Per-Monitor V2。OS の勧める矩形に動かし Renderer に DPI を伝える。
-        if (app) return nem::win::onDpiChanged(hwnd, wParam, lParam, app->renderer);
-        return 0;
+        break;
     case nem::win::WM_NEM_THEME_CHANGED:
         // 統合点 9: OS の明暗・アクセント色の変化（Theme::watch）。
         if (app) {
             app->theme = nem::win::Theme::fromSystem();
             app->renderer.setTheme(app->theme);
-            app->theme.applyToTitleBar(hwnd);
-            InvalidateRect(hwnd, nullptr, FALSE);
+            for (auto& w : app->windows) app->theme.applyToTitleBar(w->hwnd);
+            InvalidateAll(*app);
         }
         return 0;
+    case WM_NEM_RUN_ON_MAIN: {
+        // 統合点 4: runOnMain／redisplay／Dispatcher／端末の wake が別スレッドから PostMessage した処理を UI スレッドで走らせる。
+        auto* fn = reinterpret_cast<std::function<void()>*>(wParam);
+        if (fn) {
+            try {
+                if (app) app->editor.withWorkingWindow(*fn); // 外の口・AI・端末の仕事は打ちかけのミニバッファに書かない
+                else (*fn)();
+            }
+            catch (const nem::NemError& e) { if (app) app->editor.echo(e.message); }
+            catch (...) {}
+            delete fn;
+        }
+        return 0;
+    }
+    case WM_NEM_QUIT:
+        if (app) QuitApp(*app);
+        return 0;
+    case WM_NEM_DESTROY_DEAD:
+        if (app) DestroyDeadWindows(*app);
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+// フレームの窓
+LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    App* app = g_app;
+    FrameWindow* fw = app ? FindFrameWindow(*app, hwnd) : nullptr;
+    if (!fw) return DefWindowProc(hwnd, msg, wParam, lParam); // 作っている途中・閉じると決まった窓
+    // 速度の計測（NEM_PERF_LOG があるときだけ働く）: 打鍵のメッセージの受信から処理の終わりまで
+    const nem::perf::KeyScope perfKey(msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN || msg == WM_CHAR);
+    if (nem::perf::enabled()) nem::win::perfCountMessage(msg);
+    app->renderer.bind(hwnd);
+    if (app->perfMessage != 0 && msg == app->perfMessage)
+        return nem::win::perfMessage(hwnd, wParam, lParam, app->script.get(), app->renderer);
+    // 撮影の道具がいまのフレームの窓を尋ねる（実機の打鍵は焦点の窓＝いまのフレームの窓に届く）
+    if (app->currentFrameMessage != 0 && msg == app->currentFrameMessage) {
+        FrameWindow* current = CurrentFrameWindow(*app);
+        return reinterpret_cast<LRESULT>(current ? current->hwnd : nullptr);
+    }
+    // 撮影の道具がマウスのメッセージを送るための格子の大きさ（1 桁の幅・1 行の高さの物理画素の 1000 倍を上下に詰める）
+    if (app->snapshotCellMessage != 0 && msg == app->snapshotCellMessage) {
+        const auto [cellWidth, cellHeight] = app->renderer.cellPixels();
+        return (static_cast<LRESULT>(cellWidth * 1000.0) << 32) | static_cast<LRESULT>(cellHeight * 1000.0);
+    }
+    if (app->snapshotMessage != 0 && msg == app->snapshotMessage) {
+        nem::Frame* frame = FrameOf(*app, *fw);
+        if (!frame) return 0;
+        SyncWindowGeometry(*app, *frame, hwnd);
+        const nem::win::FrameModel model = BuildFrameModel(*app, *fw, *frame, app->renderer.gridSize(hwnd).cols);
+        return app->renderer.renderToPng(hwnd, model, app->snapshotPng) ? 1 : 0;
+    }
+    switch (msg) {
+    case WM_CLOSE:
+        if (!app->quitConfirmed) { OnCloseButton(*app, *fw); return 0; }
+        PostMessageW(app->hwnd, WM_NEM_QUIT, 0, 0);
+        return 0;
+    case WM_QUERYENDSESSION:
+        return OnQueryEndSession(*app, hwnd);
+    case WM_ENDSESSION:
+        OnEndSession(hwnd, wParam != 0);
+        return 0;
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        BeginPaint(hwnd, &ps);
+        Paint(*app, *fw);
+        EndPaint(hwnd, &ps);
+        return 0;
+    }
+    case WM_SIZE:
+        app->renderer.resize(LOWORD(lParam), HIWORD(lParam));
+        InvalidateRect(hwnd, nullptr, FALSE);
+        return 0;
+    case WM_ERASEBKGND:
+        return 1; // Direct2D が全部塗る
+    case WM_TIMER:
+        // 統合点 3: 再描画の束ね（Renderer::requestRedraw が 16 ms に 1 回の InvalidateRect にする）。
+        if (wParam == nem::win::kRedrawTimerId) { app->renderer.onRedrawTimer(hwnd); return 0; }
+        return DefWindowProc(hwnd, msg, wParam, lParam);
+    case WM_DPICHANGED:
+        // 統合点 3: Per-Monitor V2。OS の勧める矩形に動かし Renderer に DPI を伝える。
+        return nem::win::onDpiChanged(hwnd, wParam, lParam, app->renderer);
     case WM_SETFOCUS:
-        if (app) app->tsf.onFocus(true);   // 統合点 2: TSF に焦点を伝える
+        SelectFrameOfWindow(*app, *fw);    // 焦点の追従（concepts.md §8）
+        fw->tsf.onFocus(true);             // 統合点 2: TSF に焦点を伝える
         return 0;
     case WM_KILLFOCUS:
-        if (app) app->tsf.onFocus(false);
+        fw->tsf.onFocus(false);
         return 0;
     case WM_SYSKEYDOWN:
-        if (app && OnKeyDown(*app, hwnd, wParam, lParam, true)) return 0;
+        SelectFrameOfWindow(*app, *fw);
+        if (OnKeyDown(*app, hwnd, wParam, lParam, true)) return 0;
         return DefWindowProc(hwnd, msg, wParam, lParam);
     case WM_KEYDOWN:
-        if (!app) return DefWindowProc(hwnd, msg, wParam, lParam);
+        SelectFrameOfWindow(*app, *fw);
         // 統合点 2（keys.md §7.1 ①）: 前置きの途中でなければ IME（TIP）に先に見せる。食べたら何もしない。
         //   ただし Ctrl／Alt を押した組（C-e など）は、未確定文字列が無ければ IME に見せない（IME が食うと C-e が効かない）。
         {
             const bool chord = (GetKeyState(VK_CONTROL) & 0x8000) != 0 || (GetKeyState(VK_MENU) & 0x8000) != 0;
-            if (!app->editor.dispatcher.pending() && app->tsf.isActive() && (!chord || app->tsf.isComposing()) &&
-                app->tsf.handleKeyDown(wParam, lParam)) return 0;
+            if (!app->editor.dispatcher.pending() && fw->tsf.isActive() && (!chord || fw->tsf.isComposing()) &&
+                fw->tsf.handleKeyDown(wParam, lParam)) return 0;
         }
         if (OnKeyDown(*app, hwnd, wParam, lParam, false)) {
             SyncMinibufferIme(*app); // C-x o でミニバッファを出入りする
@@ -945,61 +1245,37 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         }
         return DefWindowProc(hwnd, msg, wParam, lParam);
     case WM_KEYUP:
-        if (app && app->tsf.isActive() && app->tsf.handleKeyUp(wParam, lParam)) return 0;
+        if (fw->tsf.isActive() && fw->tsf.handleKeyUp(wParam, lParam)) return 0;
         return DefWindowProc(hwnd, msg, wParam, lParam);
     case WM_SYSCHAR:
         // Alt の組の WM_SYSCHAR をメニューのニーモニックとして鳴らさせない（Alt+Space は WM_SYSKEYDOWN で OS に残している）。
         return 0;
     case WM_CHAR:
-        if (app) { OnChar(*app, hwnd, wParam, lParam); SyncMinibufferIme(*app); }
+        SelectFrameOfWindow(*app, *fw);
+        OnChar(*app, hwnd, wParam, lParam);
+        SyncMinibufferIme(*app);
         return 0;
-    case WM_MOUSEWHEEL:
     case WM_LBUTTONDOWN: case WM_MBUTTONDOWN: case WM_RBUTTONDOWN:
+        SelectFrameOfWindow(*app, *fw); // クリックはその窓のフレームを選ぶ
+        [[fallthrough]];
+    case WM_MOUSEWHEEL:                 // ホイールは選ばずに、指している窓を送る
     case WM_LBUTTONUP: case WM_MBUTTONUP: case WM_RBUTTONUP:
-        if (app && app->mouse.handle(app->editor, app->renderer, hwnd, msg, wParam, lParam, app->composition)) {
+        if (nem::Frame* frame = FrameOf(*app, *fw);
+            frame && app->mouse.handle(app->editor, *frame, app->renderer, hwnd, msg, wParam, lParam, fw->composition)) {
             SyncMinibufferIme(*app); // クリックでミニバッファを出入りする
-            InvalidateRect(hwnd, nullptr, FALSE);
+            InvalidateAll(*app);
             return 0;
         }
         return DefWindowProc(hwnd, msg, wParam, lParam);
     case WM_COPYDATA:
-        // 統合点 1: 2 つ目の nem（Launch::sendToRunningInstance）からの find-file。要求が空なら前に出すだけ。
-        if (!app) return 0;
+        // 統合点 1: 2 つ目の nem（Launch::sendToRunningInstance）からの find-file。いまのフレームに開いて前に出す。
         return static_cast<LRESULT>(nem::launch::onCopyData(static_cast<std::intptr_t>(lParam),
             [app](const nem::launch::OpenRequest& r) {
                 try { app->editor.withWorkingWindow([&] { app->registry.call(L"find-file", r.toArgs()); }); }
                 catch (const nem::NemError& e) { app->editor.echo(e.message); }
-                InvalidateRect(app->hwnd, nullptr, FALSE);
+                InvalidateAll(*app);
             },
-            [hwnd]() { SetForegroundWindow(hwnd); }));
-    case WM_NEM_RUN_ON_MAIN: {
-        // 統合点 4: runOnMain／redisplay／Dispatcher／端末の wake が別スレッドから PostMessage した処理を UI スレッドで走らせる。
-        auto* fn = reinterpret_cast<std::function<void()>*>(wParam);
-        if (fn) {
-            try {
-                if (app) app->editor.withWorkingWindow(*fn); // 外の口・AI・端末の仕事は打ちかけのミニバッファに書かない
-                else (*fn)();
-            }
-            catch (const nem::NemError& e) { if (app) app->editor.echo(e.message); }
-            catch (...) {}
-            delete fn;
-        }
-        return 0;
-    }
-    case WM_DESTROY:
-        nem::perf::flush();
-        RemovePropW(hwnd, L"nem.ready");
-        // 統合点 9: D&D を外す（RevokeDragDrop）。窓が消える前に。
-        if (app && app->dropTarget) { nem::drop::detach(hwnd, app->dropTarget); app->dropTarget = nullptr; }
-        // 統合点 10: 開いているプレビューの窓を全部閉じる（PreviewWndProc の WM_DESTROY が WebView2 を片付け、map から消す）。
-        if (app && !app->previews.empty()) {
-            KillTimer(hwnd, kPreviewTimerId);
-            std::vector<HWND> hs;
-            for (auto& [b, pw] : app->previews) if (pw && pw->hwnd) hs.push_back(pw->hwnd);
-            for (HWND h : hs) DestroyWindow(h); // 反復の外で（WM_DESTROY が map を変える）
-        }
-        PostQuitMessage(0);
-        return 0;
+            [app]() { if (FrameWindow* current = CurrentFrameWindow(*app)) RaiseFrameWindow(*app, current->hwnd); }));
     }
     return DefWindowProc(hwnd, msg, wParam, lParam);
 }
@@ -1087,10 +1363,11 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     App app;
     g_app = &app;
     nem::perf::mark("editor");
+    app.instance = hInstance;
     // Editor の構築子が survival・builtins・file・frame・partial-edit・feature の登録と custom.json の読み込みを済ませる。
     app.editor.echoCallback = [&app](const std::wstring& text) {
         app.echo = text;
-        if (app.hwnd) InvalidateRect(app.hwnd, nullptr, FALSE);
+        InvalidateAll(app);
     };
     app.editor.currentBuffer().setText(L"nem.win\nM-x でコマンド名を打ち RET で呼ぶ。C-g でやめる。\n");
     app.echo = L"nem.win: M-x find-file を試す";
@@ -1114,11 +1391,18 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     wc.hbrBackground = nullptr;
     if (!RegisterClassW(&wc)) return 1;
 
-    HWND hwnd = CreateWindowExW(0, nem::launch::mainWindowClassName(), kTitle, WS_OVERLAPPEDWINDOW,
-                                CW_USEDEFAULT, CW_USEDEFAULT, 960, 640,
-                                nullptr, nullptr, hInstance, nullptr);
+    WNDCLASSW appClass{};
+    appClass.lpfnWndProc = AppWndProc;
+    appClass.hInstance = hInstance;
+    appClass.lpszClassName = kAppClassName;
+    if (!RegisterClassW(&appClass)) return 1;
+    const HWND hwnd = CreateWindowExW(0, kAppClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, hInstance, nullptr);
     if (!hwnd) return 1;
     app.hwnd = hwnd;
+
+    FrameWindow* first = CreateFrameWindow(app, app.editor.frames().current());
+    if (!first) return 1;
+    const HWND firstWindow = first->hwnd;
     nem::perf::mark("window");
     if (nem::perf::enabled()) app.perfMessage = RegisterWindowMessageW(L"nem.perf");
     {
@@ -1128,51 +1412,20 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
             app.snapshotPng.assign(buf, n);
             app.snapshotMessage = RegisterWindowMessageW(L"nem.snapshot");
             app.snapshotCellMessage = RegisterWindowMessageW(L"nem.cell");
+            app.currentFrameMessage = RegisterWindowMessageW(L"nem.currentFrame");
         }
     }
-    // 統合点 3・9: 窓の DPI を Renderer に伝え、タイトルバーを明暗に合わせ、テーマの変化（WM_NEM_THEME_CHANGED）を見る。
-    app.renderer.setDpi(nem::win::dpiForWindow(hwnd));
-    app.theme.applyToTitleBar(hwnd);
+    // 統合点 9: テーマの変化（WM_NEM_THEME_CHANGED）を見る。
     uint64_t themeToken = nem::win::Theme::watch(hwnd);
-    // 撮影の起動（NEM_SNAPSHOT_PNG）は前面もキー入力も取らず、ほかの窓の下に出す（利用者がそのとき打った字が撮影の窓に
-    //   入らないように。打鍵とマウスは撮影の道具がメッセージで送る）。
-    if (!app.snapshotPng.empty())
-        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-    else
-        ShowWindow(hwnd, nCmdShow);
+    if (IsSnapshotRun(app)) ShowUnderOthers(firstWindow);
+    else ShowWindow(firstWindow, nCmdShow);
     nem::perf::mark("showWindow");
 
-    // 統合点 2: IME（TSF）。確定文字は insertText、未確定文字列は FrameModel::composition、候補窓の位置は Renderer::caretRect。
-    // 起こせなければ IME 無しで動く（isActive が false。WM_CHAR の文字はそのまま入る）。
-    {
-        nem::win::TsfCallbacks cb;
-        cb.onCommit = [&app](const std::wstring& text) {
-            if (text.empty()) return;
-            try { app.editor.insertText(text); } // ミニバッファに居れば中核がそこへ入れる
-            catch (const nem::NemError& e) { app.editor.echo(e.message); }
-            if (app.hwnd) InvalidateRect(app.hwnd, nullptr, FALSE);
-        };
-        cb.onCompositionChanged = [&app](const std::wstring& composition, size_t caret) {
-            app.composition = composition;
-            app.compositionCaret = caret;
-            if (app.hwnd) InvalidateRect(app.hwnd, nullptr, FALSE);
-        };
-        cb.caretRectProvider = [&app](RECT& out) {
-            auto r = app.renderer.caretRect();
-            if (!r) return false;
-            out = *r;
-            return true;
-        };
-        app.tsf.init(hwnd, std::move(cb)); // 失敗しても続ける（IME 無し）
-    }
+    // 統合点 2・9: IME（TSF）と D&D は窓ごと。
+    AttachFrameInput(app, *first);
     nem::perf::mark("tsf");
-
-    // 統合点 9: エクスプローラーからの D&D。落とされた物は find-file で開く（ディレクトリも同じ口）。失敗なら nullptr（D&D 無しで続ける）。
-    app.dropTarget = nem::drop::attach(hwnd, [&app](const nem::launch::OpenRequest& r) {
-        try { app.editor.withWorkingWindow([&] { app.registry.call(L"find-file", r.toArgs()); }); }
-        catch (const nem::NemError& e) { app.editor.echo(e.message); }
-        if (app.hwnd) InvalidateRect(app.hwnd, nullptr, FALSE);
-    });
+    // これより後のフレームの開閉は OS の窓になる（init.js の make-frame も）
+    InstallFrameHooks(app);
 
     // 統合点 9: ファイルの関連付け・nemac: の登録（HKCU・W-24。最初の nem のときだけ＝ここは isFirst の後なので常に最初）。
     // 既に同じ値なら書かない。失敗しても起動は続ける（結果は起動のまとめの echo に）。
@@ -1214,30 +1467,30 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
     // 統合点 4: 主スレッドへの渡し口（別スレッドから PostMessage）。remoteHost の runOnMain は editor.runOnMain を使う。
     app.editor.runOnMain = [hwnd](std::function<void()> fn) { PostToMain(hwnd, std::move(fn)); };
-    app.editor.redisplay = [hwnd]() { InvalidateRect(hwnd, nullptr, FALSE); };
+    app.editor.redisplay = [&app]() { InvalidateAll(app); };
     // 設定が変わったら描き直す（値は描画の前に読む）
     app.editor.options.onChanged = [&app](const std::wstring&) { if (app.editor.redisplay) app.editor.redisplay(); };
     // save-buffers-kill-terminal（C-x C-c）の終了の口。未保存の確かめは中核が済ませている（quitConfirmed で二重に尋ねない）。
     //   WM_CLOSE → DestroyWindow → WM_DESTROY の既存の終了処理へ流す（問いの続きの中では窓を壊さない）。
-    app.editor.quitHandler = [&app, hwnd]() { app.quitConfirmed = true; PostMessageW(hwnd, WM_CLOSE, 0, 0); };
+    app.editor.quitHandler = [&app, hwnd]() { app.quitConfirmed = true; PostMessageW(hwnd, WM_NEM_QUIT, 0, 0); };
 
     // 統合点 5: ミニバッファは中核のもの（尋ねる口・履歴・補完の口を中核のバッファにつなぐ）。窓は開閉と中身の変化を受けて
     //   IME を切り替え、描き直すだけ。
     app.editor.useCoreMinibuffer();
-    app.editor.minibufferStateChanged = [&app, hwnd]() {
+    app.editor.minibufferStateChanged = [&app]() {
         SyncMinibufferIme(app);
-        InvalidateRect(hwnd, nullptr, FALSE);
+        InvalidateAll(app);
     };
 
     // 統合点 7: 端末のバッファ（TerminalHost）。wake は読み取りスレッドから来る → PostMessage → UI で pumpAll → 再描画。
     {
         auto& th = app.editor.terminalHost();
-        th.hooks.windows = [&app]() { return app.editor.frames().allWindows(); };
-        th.hooks.redraw = [hwnd]() { InvalidateRect(hwnd, nullptr, FALSE); };
+        // 窓の一覧は中核の既定（選んでいる窓が先頭の、全部のフレームの窓）を使う
+        th.hooks.redraw = [&app]() { InvalidateAll(app); };
         th.hooks.wake = [hwnd]() {
             PostToMain(hwnd, []() {
                 if (!g_app) return;
-                if (g_app->editor.terminalHost().pumpAll()) InvalidateRect(g_app->hwnd, nullptr, FALSE);
+                if (g_app->editor.terminalHost().pumpAll()) InvalidateAll(*g_app);
             });
         };
         th.hooks.defaultColors = [&app]() -> std::pair<uint32_t, uint32_t> {
@@ -1337,9 +1590,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
                 PostToMain(hwnd, std::move(fn));
             }
         };
-        host.displayBuffer = [appPtr, hwnd](const std::wstring& bufferName) {
+        host.displayBuffer = [appPtr](const std::wstring& bufferName) {
             if (auto* b = appPtr->editor.findBuffer(bufferName)) appPtr->editor.showInOtherWindow(*b);
-            InvalidateRect(hwnd, nullptr, FALSE);
+            InvalidateAll(*appPtr);
         };
         // clock は未設定（NemAssist の既定の時計を使う）
         app.assistant = std::make_unique<nem::assist::Assistant>(app.editor, &app.editor.options, *app.llm, std::move(host));
@@ -1383,10 +1636,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     }
     if (!reqs.empty()) nem::perf::mark("startupFiles");
     app.startupDone = true;
-    InvalidateRect(hwnd, nullptr, FALSE);
+    InvalidateAll(app);
     if (app.script) app.script->setHoldKeyboardInput(false);
     // 起動を終えた印。撮影（scripts/snapshot.ps1）はこれを待ってから打鍵を送る（-NoWait は待たずに送る）。
-    SetPropW(hwnd, L"nem.ready", reinterpret_cast<HANDLE>(1));
+    for (auto& w : app.windows) SetPropW(w->hwnd, L"nem.ready", reinterpret_cast<HANDLE>(1));
     nem::perf::mark("ready");
 
     MSG m{};
@@ -1396,7 +1649,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     }
     nem::perf::flush();
     nem::win::Theme::unwatch(themeToken);
-    app.tsf.shutdown(); // 統合点 2: OleUninitialize の前に TSF を畳む
+    for (auto& w : app.windows) w->tsf.shutdown(); // 統合点 2: OleUninitialize の前に TSF を畳む（ふつうは QuitApp で済み）
     app.assistant.reset();
     app.bindings.reset();
     app.script.reset();

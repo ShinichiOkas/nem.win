@@ -360,6 +360,34 @@ void Renderer::discardDeviceResources() {
     hwndTarget_.Reset();
 }
 
+void Renderer::bind(HWND hwnd) {
+    if (hwnd == bound_) return;
+    if (bound_) parked_[bound_] = Surface{ hwndTarget_, solid_, dpi_, caretRect_ };
+    if (auto it = parked_.find(hwnd); it != parked_.end()) {
+        hwndTarget_ = it->second.hwndTarget;
+        solid_ = it->second.solid;
+        dpi_ = it->second.dpi;
+        caretRect_ = it->second.caret;
+        parked_.erase(it);
+    } else {
+        hwndTarget_.Reset();
+        solid_.Reset();
+        const UINT dpi = GetDpiForWindow(hwnd);
+        dpi_ = dpi ? static_cast<float>(dpi) : 96.0f;
+        caretRect_.reset();
+    }
+    target_ = hwndTarget_;
+    bound_ = hwnd;
+}
+
+void Renderer::release(HWND hwnd) {
+    parked_.erase(hwnd);
+    if (hwnd != bound_) return;
+    discardDeviceResources();
+    caretRect_.reset();
+    bound_ = nullptr;
+}
+
 void Renderer::resize(UINT width, UINT height) {
     width_ = width; height_ = height;
     if (hwndTarget_) hwndTarget_->Resize(D2D1::SizeU(width, height));
@@ -368,7 +396,9 @@ void Renderer::resize(UINT width, UINT height) {
 GridSize Renderer::gridSize(HWND hwnd) const {
     RECT rc{};
     GetClientRect(hwnd, &rc);
-    const float toDip = 96.0f / dpi_;
+    float dpi = dpi_;
+    if (auto it = parked_.find(hwnd); it != parked_.end()) dpi = it->second.dpi;
+    const float toDip = 96.0f / dpi;
     GridSize g;
     g.cols = std::max(1, grid_.colsFor(static_cast<float>(rc.right - rc.left) * toDip));
     g.rows = std::max(2, grid_.rowsFor(static_cast<float>(rc.bottom - rc.top) * toDip));
@@ -643,6 +673,7 @@ void Renderer::drawComposition(const std::wstring& composition, size_t caret, in
 
 void Renderer::paint(HWND hwnd, const FrameModel& model) {
     if (!d2d_ || !dwrite_ || !formatNormal_) return;
+    bind(hwnd);
     if (!createDeviceResources(hwnd)) return;
     caretRect_.reset();
     perf::drawBegin();
@@ -689,6 +720,7 @@ void Renderer::drawFrame(const FrameModel& model, const GridSize& size) {
 
 bool Renderer::renderToPng(HWND hwnd, const FrameModel& model, const std::wstring& path) {
     if (!d2d_ || !dwrite_ || !formatNormal_) return false;
+    bind(hwnd);
     RECT rc{};
     GetClientRect(hwnd, &rc);
     const UINT w = static_cast<UINT>(std::max<LONG>(1, rc.right - rc.left));

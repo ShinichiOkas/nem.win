@@ -17,8 +17,7 @@ struct Pointed {
 };
 
 // クライアント座標の点が指す所。格子と窓の配置は描画と同じもの。
-Pointed pointAt(nem::Editor& editor, const Renderer& renderer, HWND hwnd, int x, int y) {
-    nem::Frame& frame = editor.frames().current();
+Pointed pointAt(nem::Frame& frame, const Renderer& renderer, HWND hwnd, int x, int y) {
     const std::vector<nem::Window*> order = frame.windows();
     const auto [cellWidth, cellHeight] = renderer.cellPixels();
     Pointed p;
@@ -48,8 +47,9 @@ nem::MouseModifiers modifiers(WPARAM keys) {
 
 } // namespace
 
-bool MouseInput::handle(nem::Editor& editor, const Renderer& renderer, HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam,
-                        const std::wstring& composition) {
+bool MouseInput::handle(nem::Editor& editor, nem::Frame& frame, const Renderer& renderer, HWND hwnd, UINT message,
+                        WPARAM wParam, LPARAM lParam, const std::wstring& composition) {
+    frame_ = &frame;
     try {
         switch (message) {
         case WM_MOUSEWHEEL: wheel(editor, renderer, hwnd, wParam, lParam); return true;
@@ -74,7 +74,7 @@ void MouseInput::wheel(nem::Editor& editor, const Renderer& renderer, HWND hwnd,
     // 焦点の窓には、ポインタが外にあってもホイールが届くことがある。指していない窓は送らない
     RECT client{};
     if (!GetClientRect(hwnd, &client) || !PtInRect(&client, point)) return;
-    const Pointed p = pointAt(editor, renderer, hwnd, point.x, point.y);
+    const Pointed p = pointAt(*frame_, renderer, hwnd, point.x, point.y);
     if (!p.window) return; // ミニバッファの行・区切り・窓の外
     UINT linesPerNotch = 3;
     SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &linesPerNotch, 0);
@@ -87,7 +87,7 @@ void MouseInput::wheel(nem::Editor& editor, const Renderer& renderer, HWND hwnd,
 
 void MouseInput::press(nem::Editor& editor, const Renderer& renderer, HWND hwnd, int button, WPARAM wParam, LPARAM lParam,
                        const std::wstring& composition) {
-    const Pointed p = pointAt(editor, renderer, hwnd, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+    const Pointed p = pointAt(*frame_, renderer, hwnd, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
     if (p.hit.area == PointerHit::Area::Minibuffer) {
         // 開いているミニバッファの左ボタンだけ（エコー領域は何もしない）
         if (button != 0 || !editor.minibufferOpen()) return;
@@ -112,7 +112,7 @@ void MouseInput::release(nem::Editor& editor, const Renderer& renderer, HWND hwn
     const int id = forwardedWindow_;
     forwardedWindow_ = 0;
     if (GetCapture() == hwnd) ReleaseCapture();
-    nem::Frame& frame = editor.frames().current();
+    nem::Frame& frame = *frame_;
     const std::vector<nem::Window*> order = frame.windows();
     const auto [cellWidth, cellHeight] = renderer.cellPixels();
     for (const WindowRect& r : layoutWindows(toLayoutNode(frame.layout(), order), renderer.gridSize(hwnd).cols,

@@ -174,6 +174,10 @@ public:
     bool setFont(float fontSize, const std::wstring& fontFamily); // 文字の大きさ（DIP）と名前を替える（変わったら格子を再計算して true）
     void setDpi(float dpi);                       // Direct2D の DPI（Per-Monitor V2。既定 96）
 
+    // 窓（フレーム）ごとの面・DPI・カーソルの矩形を切り替える。書体・色・格子はすべての窓で共有する。
+    //   resize・setDpi・cellPixels・caretRect は直前に bind した窓のもの（paint・renderToPng は自分で bind する）。
+    void bind(HWND hwnd);
+    void release(HWND hwnd);                      // 窓を壊すとき
     void resize(UINT width, UINT height);         // WM_SIZE
     void paint(HWND hwnd, const FrameModel& model); // WM_PAINT の中で呼ぶ（BeginPaint/EndPaint は呼ぶ側）
     // 撮影（scripts/snapshot.ps1）用: 同じコマを画面に依らず窓の大きさの PNG に描く。画面が消えている・窓が隠れていると
@@ -233,6 +237,15 @@ private:
     bool redrawPending_ = false;
     bool lastPaintOccluded_ = false;
     std::optional<RECT> caretRect_;
+    // bind していない窓の面の控え
+    struct Surface {
+        Microsoft::WRL::ComPtr<ID2D1HwndRenderTarget> hwndTarget;
+        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> solid;
+        float dpi = 96.0f;
+        std::optional<RECT> caret;
+    };
+    std::map<HWND, Surface> parked_;
+    HWND bound_ = nullptr;
 };
 
 } // namespace nem::win

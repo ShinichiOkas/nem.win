@@ -87,7 +87,27 @@ void Editor::endSearchInteraction() {
     syncPointToWindow();
 }
 
-void Editor::requestCloseFrame() {
+void Editor::selectFrame(Frame& f) {
+    if (&f == &frames_->current()) return;
+    if (minibufferOpen() && minibufferState()->frame != &f) abortMinibuffer();
+    endSearchInteraction();
+    dispatcher.reset();
+    prefix.clear();
+    lastCommand.clear();
+    syncPointToWindow();
+    frames_->selectFrame(f);
+    syncPointFromWindow();
+}
+
+void Editor::requestCloseFrame(Frame* frame) {
+    // いまでないフレームを閉じるだけなら、いまのフレームの対話と問いには触れない（nem.mac の windowShouldClose）
+    if (frames_->count() > 1 && frame && frame != &frames_->current()) {
+        if (minibufferOpen() && minibufferState()->frame == frame) abortMinibuffer();
+        syncPointToWindow();
+        frames_->deleteFrame(*frame);
+        syncPointFromWindow();
+        return;
+    }
     // 対話は打鍵をミニバッファより先に取るので、残したままだと終了の問いに答えられない。
     endSearchInteraction();
     dispatcher.reset();
@@ -183,10 +203,13 @@ void registerFrameCommands(Editor& ed) {
 
     // ---- フレーム（C-x 5） ----
 
-    def(reg, L"make-frame", L"新しいフレームを作って選ぶ（C-x 5 2）。戻り値はフレームの id", {}, L"integer", true, L"write", false,
+    def(reg, L"make-frame", L"新しいフレームを作って選ぶ（C-x 5 2）。戻り値はフレームの数", {}, L"integer", true, L"write", false,
         [E](const CallContext&) -> Value {
             quitMinibufferForFrame(*E);
-            return withSync(*E, [&] { Frame& f = E->frames().makeFrame(E->currentBuffer()); return Value::integer(f.id()); });
+            return withSync(*E, [&] {
+                E->frames().makeFrame(E->currentBuffer());
+                return Value::integer(static_cast<long long>(E->frames().count())); // 仕様: 戻り値はフレームの数
+            });
         });
 
     def(reg, L"delete-frame", L"いまのフレームを閉じる（C-x 5 0）。最後の 1 つは閉じられない", {}, L"null", true, L"write", false,

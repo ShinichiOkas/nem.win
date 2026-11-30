@@ -14,6 +14,10 @@
 #     'click:桁,行'・'rclick:桁,行'（左・右ボタンの押下と解放）・'wheel:桁,行,delta'（delta は 1 目盛り 120。正は奥へ＝上へ）。
 #     桁は格子の左端からの小数（'click:3.2,0' は 3 桁目の字の左寄り）、行は画面の行（0 始まり。下の 1 行はミニバッファ）。
 #     利用者のマウスは動かさない（実入力は注入せず、nem の窓へメッセージを送る）
+#     フレーム（OS の窓）が複数のとき: 打鍵はいまのフレームの窓へ送る（実機の打鍵は焦点の窓に届く）。
+#     'frames'（フレームの窓の一覧: 番号は見つけた順・タイトル・いまのフレームか・前面か）
+#     'frame:N'（N 番の窓に WM_SETFOCUS を送る＝利用者がその窓へ移った）・'close:N'（N 番の窓の閉じるボタン）
+#     撮影はいまのフレームを -Out に、2 枚以上なら各フレームを <Out>.fN.png にも撮る。
 #   撮影の nem は前面もキー入力も取らず、ほかの窓の下に出る（利用者がそのとき打った字が撮影の窓に入らないように。
 #   NEM_SNAPSHOT_PNG を立てた起動の nem の動き）。撮影の後に、撮影の窓が前面になっていたかを出す。
 #   実入力（SendKeys・keybd_event）は前面の別の窓へ漏れるので使わない。PostMessage で nem の窓へだけ送り、
@@ -69,6 +73,9 @@ Add-Type -Namespace NemSnap -Name Native -MemberDefinition @"
 [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string className, string title);
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr hWnd, System.Text.StringBuilder name, int count);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr hWnd, System.Text.StringBuilder text, int count);
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);
 [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
@@ -104,6 +111,72 @@ function Get-PreviewWindows {
         if ($owner -eq $script:process.Id) { $found += $after }
     }
     return ,$found
+}
+
+# この nem のフレームの窓（見えているもの）。番号は見つけた順で、閉じた窓の番号は使い回さない
+function Get-FrameWindows {
+    $after = [IntPtr]::Zero
+    while ($true) {
+        $after = [NemSnap.Native]::FindWindowExW([IntPtr]::Zero, $after, $script:frameClass, [NullString]::Value)
+        if ($after -eq [IntPtr]::Zero) { break }
+        $owner = [uint32]0
+        [NemSnap.Native]::GetWindowThreadProcessId($after, [ref]$owner) | Out-Null
+        if ($owner -eq $script:process.Id -and [NemSnap.Native]::IsWindowVisible($after) -and -not $script:knownFrames.Contains($after)) {
+            $script:knownFrames.Add($after)
+        }
+    }
+    return @($script:knownFrames | Where-Object { [NemSnap.Native]::IsWindowVisible($_) })
+}
+
+# 打鍵の宛て先をいまのフレームの窓にする
+function Select-CurrentFrame {
+    $message = [NemSnap.Native]::RegisterWindowMessageW("nem.currentFrame")
+    foreach ($w in @(@($script:hwnd) + (Get-FrameWindows))) {
+        $result = [IntPtr]::Zero
+        $sent = [NemSnap.Native]::SendMessageTimeoutW($w, $message, [IntPtr]::Zero, [IntPtr]::Zero, [uint32]0, [uint32]5000, [ref]$result)
+        if ($sent -ne [IntPtr]::Zero -and $result -ne [IntPtr]::Zero) { $script:hwnd = $result; break }
+    }
+    Get-FrameWindows | Out-Null
+}
+
+# 撮影の窓が前面になっていないか（どのフレームもプレビューも）
+function Test-Foreground {
+    $front = [NemSnap.Native]::GetForegroundWindow()
+    $owner = [uint32]0
+    [NemSnap.Native]::GetWindowThreadProcessId($front, [ref]$owner) | Out-Null
+    if ($owner -eq $script:process.Id -and -not $script:tookForeground) {
+        $script:tookForeground = $true
+        Write-Host "[snapshot] FOREGROUND: a nem window ('$(Get-Title $front)') became foreground; last element: $script:lastElement"
+    }
+}
+
+function Get-Title([IntPtr]$w) {
+    $text = New-Object System.Text.StringBuilder 512
+    [NemSnap.Native]::GetWindowTextW($w, $text, 512) | Out-Null
+    return $text.ToString()
+}
+
+function Invoke-FrameToken([string]$token) {
+    if ($token -eq 'frames') {
+        $visible = Get-FrameWindows
+        $list = foreach ($w in $visible) {
+            $n = $script:knownFrames.IndexOf($w) + 1
+            "#$n '$(Get-Title $w)'$(if ($w -eq $script:hwnd) { ' current' })$(if ([NemSnap.Native]::GetForegroundWindow() -eq $w) { ' FOREGROUND' })"
+        }
+        Write-Host "[snapshot] frames: $($visible.Count) [$($list -join '; ')]"
+        return $true
+    }
+    if ($token -notmatch '^(frame|close):(\d+)$') { return $false }
+    $kind = $Matches[1]; $target = $script:knownFrames[[int]$Matches[2] - 1]
+    if ($kind -eq 'frame') { Send-MessageTo $target 0x7 0 0 }   # WM_SETFOCUS
+    else { [NemSnap.Native]::PostMessage($target, [uint32]0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
+    Start-Sleep -Milliseconds 300
+    return $true
+}
+
+function Send-MessageTo([IntPtr]$w, [uint32]$message, [long]$wParam, [long]$lParam) {
+    $result = [IntPtr]::Zero
+    [NemSnap.Native]::SendMessageTimeoutW($w, $message, [IntPtr]$wParam, [IntPtr]$lParam, [uint32]0, [uint32]5000, [ref]$result) | Out-Null
 }
 
 # メッセージを送って返り値を返す（nem が応えなければ例外）
@@ -278,6 +351,14 @@ try {
         if ($p.MainWindowHandle -ne [IntPtr]::Zero) { $script:hwnd = $p.MainWindowHandle; break }
     }
     if ($script:hwnd -eq [IntPtr]::Zero) { Write-Host "[snapshot] FAIL: window did not appear"; exit 1 }
+    $className = New-Object System.Text.StringBuilder 256
+    [NemSnap.Native]::GetClassNameW($script:hwnd, $className, 256) | Out-Null
+    $script:frameClass = $className.ToString()
+    $script:knownFrames = New-Object 'System.Collections.Generic.List[IntPtr]'
+    $script:knownFrames.Add($script:hwnd)
+    $script:tookForeground = $false
+    $script:lastElement = '(start)'
+    Test-Foreground
 
     if (-not $NoWait) {
         if ([NemSnap.Native]::IsIconic($script:hwnd)) { [NemSnap.Native]::ShowWindow($script:hwnd, 4) | Out-Null }   # SW_SHOWNOACTIVATE
@@ -314,12 +395,18 @@ try {
     } else {
         foreach ($item in $Keys) {
             if ($p.HasExited) { Write-Host "[snapshot] nem はここで終了している。残りの要素は送らない: $item"; break }
+            Select-CurrentFrame
+            Test-Foreground
+            $script:lastElement = $item
+            if (Invoke-FrameToken $item) { continue }
             if (Invoke-WindowToken $item) { continue }
             if (Invoke-MouseToken $item) { continue }
             if ($item.StartsWith('text:')) { Send-Text $item.Substring(5); continue }
             if ($item.StartsWith('sleep:')) { Start-Sleep -Milliseconds ([int]$item.Substring(6)); continue }
             foreach ($tok in ($item -split ' ' | Where-Object { $_ })) {
                 if ($p.HasExited) { break }
+                Select-CurrentFrame
+                Test-Foreground
                 Send-Key $tok
             }
         }
@@ -327,12 +414,28 @@ try {
     [NemSnap.Native]::AttachThreadInput($me, $targetTid, $false) | Out-Null
     $attached = $false
     Start-Sleep -Milliseconds $SettleMs
-    if ([NemSnap.Native]::GetForegroundWindow() -eq $script:hwnd) { Write-Host "[snapshot] WARN: the nem window is in the foreground (it may receive the user's typing)" }
+    Test-Foreground
 
     $p.Refresh()
     if ($p.HasExited) {
         Write-Host "[snapshot] EXITED: nem はキー列の後に終了した（exit=$($p.ExitCode)）。撮影なし"
         exit 0
+    }
+
+    Select-CurrentFrame
+    Test-Foreground
+    if ($script:tookForeground) { Write-Host "[snapshot] WARN: a nem window was in the foreground (it may receive the user's typing)" }
+    $visibleFrames = Get-FrameWindows
+    if ($visibleFrames.Count -gt 1) {
+        $snapMessage = [NemSnap.Native]::RegisterWindowMessageW("nem.snapshot")
+        foreach ($w in $visibleFrames) {
+            Send-MessageTo $w $snapMessage 0 0
+            if (Test-Path -LiteralPath $offscreen) {
+                $each = "$Out.f$($script:knownFrames.IndexOf($w) + 1).png"
+                Move-Item -LiteralPath $offscreen -Destination $each -Force
+                Write-Host "[snapshot] frame: $each ('$(Get-Title $w)'$(if ($w -eq $script:hwnd) { ' current' }))"
+            }
+        }
     }
 
     # 窓を撮る（PrintWindow。PW_RENDERFULLCONTENT=2 で Direct2D の面も写す）

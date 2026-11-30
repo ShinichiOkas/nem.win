@@ -36,8 +36,9 @@ LRESULT onDpiChanged(HWND hwnd, WPARAM wParam, LPARAM lParam, Renderer& renderer
     }
 
     // Direct2D は DIP で描くので、文字の大きさ（設定の値）はそのまま、SetDpi で拡大する。
+    renderer.bind(hwnd);
     renderer.setDpi(newDpi);
-    renderer.requestRedraw(hwnd);
+    InvalidateRect(hwnd, nullptr, FALSE); // 窓が複数あるので、1 つしか無い束ねの旗は使わない
     return 0;
 }
 
