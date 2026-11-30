@@ -6,11 +6,11 @@
 ## 進捗（更新するたびに数え直す）
 
 - 全 86 件 + 利用者報告 2 件（R01・R02）
-- 済（撮影または selftest で確認済み）: 19 件
-- 不具合: 1 件（T031）
-- 未実装（登録簿にコマンドが無い・implemented:false）: 6 件
-- 着手中（裏の役）: 11 件（T001〜T005・T008・T012〜T016）+ 報告 2 件
-- 未確認（nem.win での実装状況をまだ確かめていない）: 49 件（T034〜T086 は別の役が担当）
+- 済（撮影または selftest で確認済み）: 31 件
+- 不具合: 2 件（T031・T051）
+- 未実装（登録簿にコマンドが無い・implemented:false）: 6 件（T007・T019・T046〜T047・T049・T086）
+- 着手中（裏の役）: 17 件（T001〜T005・T008・T012〜T016・T062・T064〜T068） + 報告 2 件
+- 未確認（nem.win での実装状況をまだ確かめていない）: 30 件（T034〜T045・T048・T069〜T085）
 
 確かめの土台（2026-11-30）: `nem-selftest` 1024/1024 通過。`nem-spec --registry` の出力（コマンド 196 件・未実装 3 件: save-buffers-kill-terminal・scroll-down-command・scroll-up-command）と全体キーマップ（136 件）を表と突き合わせた。`spec-diff.py` は nem.mac との食い違いを 85 件出す（顔の style の形・戻り値の型・未登録コマンドなど。個別は各項目の備考）。
 
@@ -153,18 +153,18 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T062 | M-x shell（= M-x terminal。ConPTY） | 未確認 | |
-| T063 | M-!（shell-command） | 未確認 | C-u M-! で挿入 |
-| T064 | M-\|（shell-command-on-region） | 未確認 | |
-| T065 | C-u M-\|（結果で領域を置換） | 未確認 | |
-| T066 | C-u M-!（結果を挿入） | 未確認 | |
+| T062 | M-x shell（= M-x terminal。ConPTY） | 着手中 | 役C: 窓で M-x shell（ConPTY の端末）を確認中 |
+| T063 | M-!（shell-command） | 済 | 窓で確認（撮影）: M-! → 「Shell command: 」→ echo の 1 行の出力がエコーに出る。必須の引数に collect が無くキーから呼べなかった不具合を直した（3f24dfd）。履歴 shell-command。時間切れが孫プロセスに効かず戻らない不具合も直した（中核の検査）。C-u M-! は T066 |
+| T064 | M-\|（shell-command-on-region） | 着手中 | 役C: collect を足した（3f24dfd）。中核の検査で確認（問い・*Shell Command Output*・領域はそのまま）。窓は確認中。注意: Windows の sort.exe は短い LF だけの入力で ?? を返す（OS の道具の癖。nem を通さず cmd で流しても同じ） |
+| T065 | C-u M-\|（結果で領域を置換） | 着手中 | 役C: collect を足した（3f24dfd）。中核の検査で確認（領域を出力で置換・マークは頭・ポイントは末尾）。窓は確認中 |
+| T066 | C-u M-!（結果を挿入） | 着手中 | 役C: collect を足した（3f24dfd）。中核の検査で確認（出力を挿入・ポイントは頭・マークは末尾）。窓は確認中 |
 
 ## International（文字コード・改行）
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T067 | C-x RET f（文字コード。UTF-8・CP932） | 未確認 | |
-| T068 | C-x RET r（改行。LF・CRLF） | 未確認 | |
+| T067 | C-x RET f（文字コード。UTF-8・CP932） | 着手中 | 役C: 尋ねずに何もしなかった不具合を直した（3f24dfd。nem.mac の askCoding と同じ問いと補完）。中核の検査で保存したバイト列を確認（cp932 + CR LF、utf-8 の BOM + LF）。窓は確認中 |
+| T068 | C-x RET r（改行。LF・CRLF） | 着手中 | 役C: 尋ねずに判定し直すだけだった不具合を直した（3f24dfd）。C-x RET r は文字コードを指定した読み直しで、改行は判定し直す（-dos・-unix は捨てる）。改行の指定は C-x RET f の -dos・-unix。中核の検査で確認。窓は確認中 |
 
 ## Keyboard Macros
 
