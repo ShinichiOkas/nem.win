@@ -44,6 +44,21 @@ class KeySequenceReader final : public KeyReader {
 
 }  // namespace
 
+// いまのバッファで実際に効くキー（commands §11.5）: ミニバッファに居ればその引き順。端末の char モードは C-x・M-x・C-c で始まる列だけ
+std::vector<std::wstring> Editor::effectiveKeys(const std::wstring& command) {
+  const bool inMinibuffer = minibufferSelected();
+  KeymapStack stack = modes().keymapStack(inMinibuffer ? current().id : working().id, inMinibuffer);
+  stack.global = &keymaps().global;
+  stack.minibuffer = &keymaps().minibuffer;
+  std::vector<std::wstring> all = whereIsAll(stack, command);
+  if (!inMinibuffer && working().cells && working().cells->charMode())
+    std::erase_if(all, [](const std::wstring& s) {
+      const std::wstring head = s.substr(0, s.find(L' '));
+      return head != L"C-x" && head != L"M-x" && head != L"C-c";
+    });
+  return all;
+}
+
 std::shared_ptr<KeyReader> makeKeySequenceReader(std::wstring prompt, KeySequenceDone done) {
   return std::make_shared<KeySequenceReader>(std::move(prompt), std::move(done));
 }
@@ -97,9 +112,7 @@ void registerHelpBasics(Editor& ed) {
       text += L"\n引数:\n";
       for (const Param& p : cmd->params) text += L"  " + p.name + L" (" + p.type + (p.required() ? L"" : L"・省略可") + L") " + p.doc + L"\n";
     }
-    KeymapStack stack = e->modes().keymapStack(e->working().id, false);
-    stack.global = &e->keymaps().global;
-    const auto keys = whereIsAll(stack, name);
+    const auto keys = e->effectiveKeys(name);
     if (!keys.empty()) {
       text += L"\nキー:";
       for (const auto& k : keys) text += L" " + k;
@@ -112,9 +125,8 @@ void registerHelpBasics(Editor& ed) {
   Command& wi = ed.implement(L"where-is", [e](const CallContext& c) {
     const std::wstring name = c.string(L"name");
     if (!e->commands().find(name)) throw NemError(name + L" は定義されていません");
-    KeymapStack stack = e->modes().keymapStack(e->working().id, false);
-    stack.global = &e->keymaps().global;
-    const auto k = whereIs(stack, name);
+    const auto all = e->effectiveKeys(name);
+    const std::optional<std::wstring> k = all.empty() ? std::nullopt : std::optional<std::wstring>(all.front());
     if (c.calledInteractively) e->message(k ? name + L" is on " + *k : name + L" is not on any key");
     return k ? Value::string(*k) : Value::null();
   });

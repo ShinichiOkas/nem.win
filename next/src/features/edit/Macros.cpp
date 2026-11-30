@@ -292,10 +292,8 @@ void registerMacroCommands(Editor& ed) {
     std::wstring t = L"名前を付けたキーボードマクロ（" + where + L"）\n\n";
     for (const auto& [name, calls] : s->named) {
       r.set(name, toArray(calls));
-      KeymapStack stack = e->modes().keymapStack(e->working().id, false);
-      stack.global = &e->keymaps().global;
-      const auto key = whereIs(stack, name);
-      t += name + (key ? L"  (" + *key + L")" : std::wstring()) + L"\n";
+      const auto keys = e->effectiveKeys(name);
+      t += name + (keys.empty() ? std::wstring() : L"  (" + keys.front() + L")") + L"\n";
       for (const Invocation& c : calls) {
         t += L"    " + c.name;
         if (c.args.isObject() && !c.args.object.empty()) t += L" " + c.args.jsonString();

@@ -1,0 +1,19 @@
+# commands §11.5 where-is: いまのバッファで実際に効くキー（ミニバッファの中・列の途中を隠す割り当て・マイナーモード）
+call where-is {"name":"exit-minibuffer"} => null
+keys M-x
+call where-is {"name":"exit-minibuffer"} => "C-j"
+call where-is {"name":"keyboard-quit"} => "C-g"
+call where-is {"name":"forward-char"} => "<right>"
+keys C-g
+js (nem.defineMinorMode({name:'steal-mode',keys:{'<right>':'end-of-buffer','C-f':'end-of-buffer'}}),'ok') => ok
+call steal-mode
+call where-is {"name":"forward-char"} => null
+call where-is {"name":"end-of-buffer"} => "<right>"
+js nem.call('describe-command',{name:'forward-char'}).includes('キー:')+'' => false
+call steal-mode
+# ミニバッファの中ではモードのキーマップを見ない
+call dired {"directory":"{tmp}"}
+call where-is {"name":"dired-next-line"} => "<down>"
+keys M-x
+call where-is {"name":"dired-next-line"} => null
+keys C-g

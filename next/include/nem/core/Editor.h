@@ -340,6 +340,7 @@ class Editor {
   void minibufferComplete(bool word = false);
   void minibufferCompletionHelp();                     // ?（候補の一覧を出す）
   bool minibufferInFrame(FrameId id) const;            // 開いたミニバッファの元の窓がそのフレームか
+  std::vector<std::wstring> effectiveKeys(const std::wstring& command);  // いまのバッファで効くキー（where-is の並び）
   void leaveTransientInput();                          // 打ちかけのキー列・読み取り・ミニバッファをやめる（フレームを移る時）
   void showCompletions(const std::vector<std::wstring>& candidates);
   bool completionKey(const std::wstring& text);        // 空白で補完する問いの SPC・? を受けたら真

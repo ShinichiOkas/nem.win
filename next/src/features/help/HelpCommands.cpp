@@ -15,10 +15,9 @@ std::wstring defaultValueText(const Value& v) {
 }
 
 std::optional<std::wstring> effectiveKey(Editor& ed, const std::wstring& command) {
-  KeymapStack stack = ed.modes().keymapStack(ed.working().id, false);
-  stack.global = &ed.keymaps().global;
-  stack.minibuffer = &ed.keymaps().minibuffer;
-  return whereIs(stack, command);
+  const auto all = ed.effectiveKeys(command);
+  if (all.empty()) return std::nullopt;
+  return all.front();
 }
 
 // commands.md §11.4 の文法（AI が読む面。一字一句）

@@ -484,6 +484,31 @@ dump names
         "names" = @("*shell*", "*htop*", "*Async Shell Command*", "*Customize Group: editing*", "*Customize Option: tab-width*")
     })
 
+    # commands §11.5 端末の char モードでは C-x・M-x・C-c で始まる列だけが効く（偽の端末）
+    Run-Case "whereis-terminal" @"
+fake 0 ok unused
+sleep 1800
+key M-x
+type terminal
+key RET
+key RET
+sleep 500
+key M-x
+type where-is
+key RET
+type forward-char
+key RET
+sleep 200
+dump no
+key M-x
+type where-is
+key RET
+type find-file
+key RET
+sleep 200
+dump yes
+"@ ([ordered]@{ "no" = @("echo: forward-char is not on any key"); "yes" = @("echo: find-file is on C-x C-f") })
+
     # concepts §2.8 起動のディレクトリがシステムの場所・ドライブのルートならホーム
     foreach ($d in @($env:SystemRoot, "$env:SystemDrive\")) {
         Run-Case ("startdir-" + ($d -replace '[:\\]', '_')) @"
