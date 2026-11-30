@@ -745,6 +745,27 @@ void Renderer::capture(Surface& s, const wchar_t* path) {
 
 Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float width, float height) {
   Hit hit;
+  const view::MinibufferView& m = frame.minibuffer;
+  if (y >= height - metrics_.minibufferHeight() && m.active) {  // ミニバッファの入力（描くのと同じ並びと横送りで数える・W-30）
+    const std::wstring text = m.prompt + m.input + m.notice;
+    auto layout = makeLayout(text, false);
+    if (!layout) return hit;
+    size_t cursorU16 = m.input.size();
+    if (m.cursor >= 0 && static_cast<size_t>(m.cursor) < m.inputGraphemeU16.size())
+      cursorU16 = std::min<size_t>(m.inputGraphemeU16[static_cast<size_t>(m.cursor)], m.input.size());
+    const float shift = lineShift(layout.Get(), text, m.prompt.size() + cursorU16, width - kLeftMargin);
+    BOOL trailing = FALSE, inside = FALSE;
+    DWRITE_HIT_TEST_METRICS hm{};
+    layout->HitTestPoint(std::max(0.0f, x - kLeftMargin) + shift, metrics_.lineHeight / 2, &trailing, &inside, &hm);
+    const size_t u16 = hm.textPosition + (trailing ? hm.length : 0);
+    const size_t inInput = u16 > m.prompt.size() ? std::min(u16 - m.prompt.size(), m.input.size()) : 0;
+    Pos g = 0;
+    while (static_cast<size_t>(g) + 1 < m.inputGraphemeU16.size() && m.inputGraphemeU16[static_cast<size_t>(g) + 1] <= inInput) ++g;
+    hit.lineIndex = -3;
+    hit.grapheme = g;
+    hit.inWindow = true;
+    return hit;
+  }
   const auto rects = windowRects(frame, width, height);
   for (size_t i = 0; i < frame.windows.size(); ++i) {
     const auto& r = rects[i];

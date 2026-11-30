@@ -97,7 +97,7 @@ const std::vector<MenuGroup>& menuGroups() {
         {L"この窓を閉じる\tC-x 0", L"delete-window"},
         {L"他の窓を閉じる\tC-x 1", L"delete-other-windows"},
         {nullptr, nullptr},
-        {L"新しいフレーム\tC-x 5 2", L"make-frame-command"},
+        {L"新しいフレーム\tC-x 5 2", L"make-frame"},
         {L"最小化", kMenuMinimize}}},
       {L"ヘルプ(&H)",
        {{L"ヘルプの一覧\t<f1> ?", L"help-for-help"},

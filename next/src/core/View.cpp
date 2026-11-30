@@ -220,6 +220,17 @@ view::SnapshotPtr Editor::buildSnapshot() {
 }
 
 void Editor::handleMouse(const input::MouseEvent& e) {
+  if (e.lineIndex == -3) {  // ミニバッファの入力を押した: ポイントを置く（W-30。nem.mac には無い）
+    const bool press = e.kind == input::MouseEvent::Kind::Down || e.kind == input::MouseEvent::Kind::DoubleClick;
+    if (press && e.button == 0 && minibufferActive()) {
+      if (Buffer* m = buffer(BufferId{impl_->minibufferId})) {
+        m->setPoint(e.grapheme);
+        m->markActive = false;
+        dirty = true;
+      }
+    }
+    return;
+  }
   Window* w = window(e.window);
   if (!w) return;
   Buffer* b = buffer(w->buffer);

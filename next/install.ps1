@@ -88,6 +88,9 @@ if ($Register) {
 Step "[4/4] start menu"
 if ($NoShortcut) {
     Step "skipped (-NoShortcut)"
+} elseif ($env:NEM_NO_SHELL_REGISTER -and -not $StartMenuDir) {
+    # 本物のスタートメニューは USERPROFILE を差し替えても利用者の物になる。守りの印がある時は書く中身を出すだけ
+    Step "NEM_NO_SHELL_REGISTER: not written: $(Join-Path ([Environment]::GetFolderPath('Programs')) 'nem-next.lnk') -> $(Join-Path $InstallDir 'nem-next.exe')"
 } else {
     if (-not $StartMenuDir) { $StartMenuDir = [Environment]::GetFolderPath("Programs") }
     $StartMenuDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($StartMenuDir)
