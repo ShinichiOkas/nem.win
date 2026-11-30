@@ -164,6 +164,7 @@ Value CommandRegistry::execute(const Command& c, Value checkedArgs, bool interac
     if (!quiet) {
         // 6. 本体の後
         if (hooks.afterBody) hooks.afterBody(c.name);
+        if (hooks.afterSuccess) hooks.afterSuccess(c.name);
         // 7. 直前のコマンド（いちばん外側だけ）
         if (depth_ == 0 && hooks.setLastCommand && !keepsLastCommand(c.name)) hooks.setLastCommand(c.name);
     }

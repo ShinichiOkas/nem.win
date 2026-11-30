@@ -239,13 +239,25 @@ void registerCoreCommands(Editor& ed) {
     e->switchToBuffer(b);
     return Value::string(b.name);
   });
-  sbo.collect = ed.askString(L"name", [e] {
+  // 空の RET は C-x b と同じ既定（Frames.swift switch-to-buffer-other-frame）
+  sbo.collect = [e](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+    if (args.get(L"name")) {
+      proceed(std::move(args));
+      return;
+    }
+    Buffer* other = e->otherBuffer();
+    const std::wstring fallback = other ? other->name : std::wstring(L"*scratch*");
     MinibufferRequest r;
-    r.prompt = L"Switch to buffer in other frame: ";
+    r.prompt = L"Switch to buffer in other frame (default " + fallback + L"): ";
     r.history = L"buffer";
     r.complete = e->bufferCompleter();
-    return r;
-  });
+    auto cont = proceed;
+    r.done = [args, cont, fallback](const std::wstring& in) mutable {
+      args.set(L"name", Value::string(in.empty() ? fallback : in));
+      cont(args);
+    };
+    e->read(std::move(r));
+  };
   ed.implement(L"buffer-menu-this-window", [e](const CallContext&) {
     Buffer& b = e->working();
     const auto* rows = b.get<std::vector<BufferId>>(L"buffer-menu-rows");

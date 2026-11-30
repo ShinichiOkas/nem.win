@@ -88,6 +88,8 @@ struct ExecuteHooks {
     std::function<void(const std::wstring& name)> undoBoundary;
     // 6: 本体の後（本文が変わっていれば領域を無効にする など）。
     std::function<void(const std::wstring& name)> afterBody;
+    // 6: 本体が誤りなく終わった後だけ（名前の並んだ編集のコマンドは、本文が変わらなくても領域を無効にする。concepts §4.3 の 2）
+    std::function<void(const std::wstring& name)> afterSuccess;
     // 7: いちばん外側なら「直前のコマンド」を更新する。
     std::function<void(const std::wstring& name)> setLastCommand;
     // 6.2 の 1・2: run で引数を補う（前置引数を count に、self-insert-command の text）。

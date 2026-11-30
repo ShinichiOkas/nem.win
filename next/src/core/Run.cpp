@@ -86,6 +86,11 @@ void Editor::installExecuteHooks() {
     if (Buffer* b = e->buffer(BufferId{e->impl_->bufferBeforeBody}))
       if (b->text.version() != e->impl_->versionBeforeBody) b->markActive = false;
   };
+  commands_.hooks.afterSuccess = [e](const std::wstring& name) {
+    for (const wchar_t* edit : {L"self-insert-command", L"newline", L"delete-char", L"delete-backward-char", L"yank", L"insert",
+                                L"kill-line", L"kill-word", L"backward-kill-word", L"undo", L"open-line", L"delete-region"})
+      if (name == edit) e->working().markActive = false;
+  };
   commands_.hooks.setLastCommand = [e](const std::wstring& name) {
     e->lastCommand_ = e->thisCommand_.empty() ? name : e->thisCommand_;
     e->thisCommand_.clear();

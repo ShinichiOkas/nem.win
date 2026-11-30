@@ -433,6 +433,57 @@ dump load
         } finally { [Environment]::SetEnvironmentVariable("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", $savedWv) }
     }
 
+    # concepts §2.2 特別なバッファの名前（端末・非同期のシェル・customize。偽の子・偽の端末）
+    Run-Case "special-names" @"
+fake 0 ok async-out
+sleep 1800
+key M-x
+type shell
+key RET
+sleep 300
+dump shell
+key C-x
+key b
+type *scratch*
+key RET
+key M-:
+type nem.call("terminal",{command:"htop"})
+key RET
+sleep 500
+dump command-terminal
+key C-x
+key b
+type *scratch*
+key RET
+key M-!
+type dir &
+key RET
+sleep 800
+dump async
+key M-x
+type customize-group
+key RET
+type editing
+key RET
+sleep 300
+dump group
+key M-x
+type customize-option
+key RET
+type tab-width
+key RET
+sleep 300
+dump option
+key M-:
+type nem.call("buffer-list").map(b=>b.name).filter(n=>n.startsWith("*")).join("|")
+key RET
+sleep 300
+dump names
+"@ ([ordered]@{
+        "shell" = @("title=*shell*"); "command-terminal" = @("title=*htop*")
+        "names" = @("*shell*", "*htop*", "*Async Shell Command*", "*Customize Group: editing*", "*Customize Option: tab-width*")
+    })
+
     # concepts §2.8 起動のディレクトリがシステムの場所・ドライブのルートならホーム
     foreach ($d in @($env:SystemRoot, "$env:SystemDrive\")) {
         Run-Case ("startdir-" + ($d -replace '[:\\]', '_')) @"
