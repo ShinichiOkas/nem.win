@@ -1,5 +1,6 @@
 ﻿# keys_os_check.cpp を一時フォルダで組んで走らせる（打鍵の合成はしない。純粋な関数の確かめ）。
-#   powershell -File docs\spec-audit\ck\keys-os.ps1
+#   powershell -File docs\spec-audit\ck\keys-os.ps1            （-Observer は記録の観測者の確かめ observer_check.cpp）
+param([switch]$Observer)
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $repo = Split-Path (Split-Path (Split-Path $here -Parent) -Parent) -Parent
@@ -20,6 +21,7 @@ $code = 1
 try {
     $src = @((Join-Path $here "keys_os_check.cpp"), (Join-Path $repo "next\src\shell\ShellKeys.cpp"),
              (Join-Path $repo "next\src\boundary\ShellRules.cpp"), (Join-Path $repo "next\src\features\terminal\TerminalKeys.cpp"))
+    if ($Observer) { $src = @((Join-Path $here "observer_check.cpp"), (Join-Path $repo "next\src\core\Command.cpp"), (Join-Path $repo "next\src\boundary\Value.cpp")) }
     & cl /nologo /std:c++20 /utf-8 /EHsc /W3 /DUNICODE /D_UNICODE "/I$(Join-Path $repo 'next\include')" "/Fo$out\\" "/Fe$out\keys.exe" @src user32.lib
     if ($LASTEXITCODE -eq 0) {
         [Console]::OutputEncoding = [System.Text.Encoding]::UTF8

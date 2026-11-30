@@ -10,6 +10,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <deque>
+#include <future>
 #include <mutex>
 
 #include "../core/Core.h"
@@ -180,6 +181,21 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
         r.cols = cols;
         core.inbox().push(r);
       }
+    } else if (line.rfind(L"ptyout ", 0) == 0) {  // 偽の端末の子の出力（\n \r \\ は読み替え）
+      std::wstring text;
+      for (std::size_t i = 7; i < line.size(); ++i) {
+        if (line[i] == L'\\' && i + 1 < line.size() && (line[i + 1] == L'n' || line[i + 1] == L'r' || line[i + 1] == L'\\')) {
+          const wchar_t c = line[++i];
+          text += c == L'n' ? L'\n' : c == L'r' ? L'\r' : L'\\';
+        } else {
+          text += line[i];
+        }
+      }
+      if (fakeproc::ptyFeed()) fakeproc::ptyFeed()(wideToUtf8(text));
+    } else if (line == L"undoable") {  // いまのバッファに取り消しの記録があるか（中核のスレッドで調べる）
+      std::promise<bool> answer;
+      core.editor().post([&] { answer.set_value(core.editor().current().text.canUndo()); });
+      result += std::wstring(L"##### undoable\nundoable: ") + (answer.get_future().get() ? L"yes" : L"no") + L"\n";
     } else if (line.rfind(L"fake ", 0) == 0) {
       fakeproc::Run r;
       const std::size_t a = line.find(L' ', 5);
@@ -267,6 +283,7 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
   result += fakes.log;
   fakeproc::handler() = nullptr;
   fakeproc::ptyWrite() = nullptr;
+  fakeproc::ptyFeed() = nullptr;
   const std::string u8 = wideToUtf8(result);
   core::writeFileAtomic(core::absolutePath(out, cwd), std::vector<unsigned char>(u8.begin(), u8.end()));
   return 0;

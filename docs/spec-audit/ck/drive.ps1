@@ -509,6 +509,25 @@ sleep 200
 dump yes
 "@ ([ordered]@{ "no" = @("echo: forward-char is not on any key"); "yes" = @("echo: find-file is on C-x C-f") })
 
+    # concepts §6.1 端末のバッファの書き換え（画面の写し）は取り消しに記録しない（偽の端末の出力）
+    Run-Case "terminal-no-undo" @"
+fake 0 ok unused
+sleep 1800
+type abc
+undoable
+key M-x
+type terminal
+key RET
+key RET
+sleep 500
+ptyout first line\r\nsecond line\r\n
+sleep 500
+ptyout \rrewritten\r\n
+sleep 500
+dump screen
+undoable
+"@ ([ordered]@{ "screen" = @("| first line", "| second line", "| rewritten"); "*" = @("undoable: yes", "undoable: no") })
+
     # concepts §2.8 起動のディレクトリがシステムの場所・ドライブのルートならホーム
     foreach ($d in @($env:SystemRoot, "$env:SystemDrive\")) {
         Run-Case ("startdir-" + ($d -replace '[:\\]', '_')) @"

@@ -25,6 +25,12 @@ inline Handler& handler() {
 inline bool active() { return static_cast<bool>(handler()); }
 
 // 偽の端末: 偽の間は M-x terminal・shell が ConPTY を起こさず、子へ書くはずのバイト列をここへ渡す（keys §6 の確かめ）
+// 偽の端末の子の出力を入れる口（最後に開いた偽の端末へ。--drive の ptyout の行）
+inline std::function<void(const std::string&)>& ptyFeed() {
+  static std::function<void(const std::string&)> h;
+  return h;
+}
+
 inline std::function<void(const std::string&)>& ptyWrite() {
   static std::function<void(const std::string&)> h;
   return h;

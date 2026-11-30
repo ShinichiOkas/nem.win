@@ -83,7 +83,7 @@
 | K-DATA-4 | 保存は一時ファイルとの置き換えなので、ファイルに個別に付けた権限（ACL）・代替データストリームは引き継がない（隠し・システムの属性は引き継ぐ）。シンボリックリンクは指す先へ書くようにしたが、リンクを作る試験はしていない（未確認）。長いパス（240 字以上）は開く・保存を確かめた。Dired・一覧など他の道の長いパスは未確認 | next/src/core/FileIO.cpp writeFileAtomic・osPath（役 S） |
 | K-DATA-5 | nem.setBufferText をファイルのバッファに当てると、仕様どおり（js-api §3.4「書いた後は変更なし」）変更の印が下りる。打った分は C-/ で戻せるが、戻さないままだと終了もシャットダウンも確かめない。変えるなら nem.mac と仕様への提案 | external/nem.mac/docs/spec/js-api.md setBufferText・next/src/core/Editor.cpp setTextKeepingUndo（役 S） |
 | K-DATA-6 | 正規表現の打ち切りの上限は本文の長さに比べて広げる（小さい本文は数秒で止まる。大きい本文で戻り読みが爆発すると分の単位で待ちうる。未測定）。色付けの正規表現（Highlight.cpp）には上限が無い。llm の置き換えの後の取り消し・ディスク一杯・2 つ目の起動の受け渡しは実行して確かめていない（受け渡しはコードを読んだだけ） | next/src/text/Search.cpp attach（役 S） |
-| K-X-1 | 概念・コマンド・キーの必須で、動かして確かめていない物が 7 行（実プロセス・本物の IME・AltGr で字が出る配列・OS のクリップボード・端末の書き換えが取り消しに残らないこと・記録の観測者）。合格に数えていない | docs/spec-audit/concepts-commands-keys.md（役 X） |
+| K-X-1 | 概念・コマンド・キーの必須で、動かして確かめていない物が 5 行（端末の実プロセスの終了・OS の本物のクリップボード・本物の IME（keys §2.1・§7.2）・AltGr で字が出る配列）。この作業の守りの内では確かめられず、合格に数えていない | docs/spec-audit/concepts-commands-keys.md（役 X） |
 | K-X-2 | JS で定義したコマンドは宣言の戻り値の型が null だが、JS の関数の戻り値を返す（nem.mac の Scripting.swift も同じ）。共通の台本の実行器は call の段で型の違いとして落とす。仕様（commands §11.0）か nem.mac への直しの提案 | external/nem.mac/Sources/NemScript/Scripting.swift defineCommand（役 X） |
 | K-SPEC-5 | js-api §2.2 の表は「マイナーモードの toggled の誤りはエコーに出し、入り切りは済んでいる」、options-modes §2.7 と Mac のソース（Modes.swift setMinorMode）は「入り切りを戻してコマンドの誤り」。nem.win はソースに合わせた。nem.mac への文書の直しの提案（役 Z） | external/nem.mac/docs/spec/js-api.md §2.2 |
 | K-SPEC-6 | js-api §2.2 は preview の誤りを「呼んだコマンドの誤り」とするが、Mac の表示側（Preview.swift render）は誤りをプレビューの頁の <pre> に出し、コマンドは成功する。nem.win は表示側があれば Mac と同じ。nem.mac への文書の直しの提案（役 Z） | external/nem.mac/Sources/nem/Preview.swift |

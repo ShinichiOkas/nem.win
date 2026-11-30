@@ -498,6 +498,9 @@ std::wstring openTerminal(Editor& ed, const std::wstring& baseName, const std::w
   std::wstring error;
   if (nem::fakeproc::active() && nem::fakeproc::ptyWrite()) {  // 確かめの偽の端末（子は起こさない）
     term->session().startDetached(term->callbacks(), [](std::string_view bytes) { nem::fakeproc::ptyWrite()(std::string(bytes)); });
+    nem::fakeproc::ptyFeed() = [weak = std::weak_ptr<Term>(term)](const std::string& bytes) {
+      if (auto t = weak.lock()) t->session().injectOutput(bytes);
+    };
   } else if (!term->session().start(opts, term->callbacks(), &error)) {
     const BufferId id = b.id;
     b.cells.reset();
