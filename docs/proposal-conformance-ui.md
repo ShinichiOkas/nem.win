@@ -19,18 +19,18 @@
 2. 入れ子の内側の失敗を外の JS が catch したとき、エコーに `JS error: …` が残るか（見立て: 残る）。
 3. 型付きの引数の橋の端の値（`nem.gotoChar("x")`・`nem.gotoChar(1.7)`・`nem.message(undefined)`）と、大域に Web の名前が無いこと。
 
-**中身（今の実行器の `call` 段だけで書ける。誤りの文言は `error: true` でしか比べられないので、JS の中で `String(e)` にして返す）:**
+**中身（今の実行器の `call` 段だけで書ける見込み。誤りの文言は `error: true` でしか比べられないので、JS の中で `String(e)` にして返す。JS のコマンドは returns が空で returnType が `null` になり、文字列を返すと実行器の戻り値の検査〈Conformance.swift:97〉に落ちるので、returnType が `any` の `call-command` を通して呼ぶ〈CommandSystem.swift:309・:329〉。`call-command` から呼んでも JS の入口は一番外のまま〈selftest :1785 と同じ〉）:**
 
 ```json
 {"name": "24-js-engine", "doc": "JavaScriptCore に依る振る舞い（入れ子のマイクロタスク・エコー・橋の端の値・大域の名前）",
  "steps": [
   {"call": "eval-expression", "args": {"code": "nem.defineCommand('t-async-boom', async function(){ throw new Error('async bad'); }); nem.defineCommand('t-boom', function(){ throw new Error('bad'); }); nem.defineCommand('t-outer-async', function(){ try { var r = nem.call('t-async-boom'); return 'returned ' + JSON.stringify(r); } catch (e) { return String(e); } }); nem.defineCommand('t-outer-sync', function(){ try { nem.call('t-boom'); return 'returned'; } catch (e) { return String(e); } }); nem.defineCommand('t-frac', function(){ return 1.5; }); nem.defineCommand('t-msg', function(){ nem.message(undefined); }); 'ok'"}, "expect": null},
-  {"call": "t-outer-async", "expect": null},
+  {"call": "call-command", "args": {"name": "t-outer-async"}, "expect": null},
   {"call": "current-message", "expect": null},
-  {"call": "t-outer-sync", "expect": null},
+  {"call": "call-command", "args": {"name": "t-outer-sync"}, "expect": null},
   {"call": "current-message", "expect": null},
-  {"call": "t-frac", "expect": null},
-  {"call": "t-msg"},
+  {"call": "call-command", "args": {"name": "t-frac"}, "expect": null},
+  {"call": "call-command", "args": {"name": "t-msg"}},
   {"call": "current-message", "expect": null},
   {"call": "eval-expression", "args": {"code": "nem.insert('abcdef'); nem.gotoChar('x'); var a = nem.point(); nem.gotoChar(1.7); [a, nem.point()].join(',')"}, "expect": null},
   {"call": "eval-expression", "args": {"code": "['window','document','location','name','top','self','setTimeout','queueMicrotask'].map(function(n){ return n + ':' + typeof globalThis[n]; }).join(' ')"}, "expect": null}]}
@@ -41,4 +41,5 @@
 ## 3. これが入るまで
 
 - nem.win は mac-behavior.md の見立てで作り、上の 3 つは「未確認」と書く（architecture-win.md の B4）。
+- 色付けの顔の名前は、手で規則から決めた期待値のほかに、同じ台本に `eval-expression` で `nem.highlight(code, lang)` の段を足せば mac で独立に記録できる（コードの変更なし。クラス名 `f-<顔>` で顔が分かる。同じ見た目の顔は名前の順で最初の名前になる点だけ注意）。
 - それ以外の見た目（顔・色の規則・色付けの区間・モードライン・ミニバッファ・補完・エコー・カーソル・領域・isearch・プレビューの扱い）は、mac-behavior.md の事実を期待値にして nem.win だけで比べられる。画素とシステムの色の実際の値は比べない（OS の描画・platform §1 で固有）。
