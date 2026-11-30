@@ -227,6 +227,8 @@ add_executable(nem-selftest
   src/nem-selftest/ExternalToolsTests.cpp
   # 中核のミニバッファ（専用のバッファと窓。編集キー・補完の窓・入れ子・伏せ字）
   src/nem-selftest/MinibufferTests.cpp
+  # 窓の閉じるボタンと終了の確かめ（Editor::requestCloseFrame）
+  src/nem-selftest/CloseTests.cpp
   # 対話の引数収集と履歴（全コマンドの洗い出し・nem.mac の interactive との突き合わせ・M-p の履歴。役E）
   src/nem-selftest/InteractiveTests.cpp
   src/nem-mcp/McpBridge.cpp

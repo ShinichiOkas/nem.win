@@ -89,6 +89,9 @@ struct App {
 
     bool compileTimerActive = false; // compile・grep の pump のタイマー（EnsureCompileTimer）
 
+    // 終了が決まった（quitHandler が立てる）。立っていれば WM_CLOSE は確かめずに窓を壊す。
+    bool quitConfirmed = false;
+
     // 統合点 8: AssistHost::setTimer（SetTimer）。id → 呼ぶ処理。WM_TIMER で 1 回呼んで消す。
     std::map<UINT_PTR, std::function<void()>> timers;
     UINT_PTR nextTimerId = 0x5000;
@@ -523,6 +526,21 @@ bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
     return false;
 }
 
+// 主窓の閉じるボタン（WM_CLOSE。Alt+F4・タスクバーの「閉じる」も SC_CLOSE を経てここ）。何をするかは中核（requestCloseFrame）:
+//   最後のフレームなら save-buffers-kill-terminal（未保存があれば尋ねる）、2 つ以上なら delete-frame。
+void OnCloseButton(App& app, HWND hwnd) {
+    // キー・1 文字の読み取りは打鍵をミニバッファより先に取るので、やめてから尋ねる
+    if (app.keyReadActive || app.charReadActive) EndKeyRead(app);
+    app.editor.requestCloseFrame();
+    // 閉じないで残るときは、問い（や残った窓）が見えるようにする（最小化したままタスクバーから閉じた場合）
+    if (!app.quitConfirmed) {
+        if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
+        SetForegroundWindow(hwnd);
+    }
+    SyncMinibufferIme(app);
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
 // ---- 統合点 10: プレビューの窓（features.md §18） ----
 //   バッファごとに 1 つの Win32 窓（NemWinPreview。題 "Preview: <バッファ名>"）に表示用の WebView2 を作り、モードの preview が返した HTML を
 //   NavigateToString で出す。初めて出すときは nem の主窓の右隣（8 px あけて）に同じ大きさ（画面外ならモニタの作業領域に収める）。
@@ -782,6 +800,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         return app->renderer.renderToPng(hwnd, model, app->snapshotPng) ? 1 : 0;
     }
     switch (msg) {
+    case WM_CLOSE:
+        if (app && !app->quitConfirmed) { OnCloseButton(*app, hwnd); return 0; }
+        DestroyWindow(hwnd);
+        return 0;
     case WM_PAINT: {
         PAINTSTRUCT ps;
         BeginPaint(hwnd, &ps);
@@ -1103,8 +1125,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     // 統合点 4: 主スレッドへの渡し口（別スレッドから PostMessage）。remoteHost の runOnMain は editor.runOnMain を使う。
     app.editor.runOnMain = [hwnd](std::function<void()> fn) { PostToMain(hwnd, std::move(fn)); };
     app.editor.redisplay = [hwnd]() { InvalidateRect(hwnd, nullptr, FALSE); };
-    // save-buffers-kill-terminal（C-x C-c）の終了の口。未保存の確かめは中核が済ませている。WM_CLOSE → DestroyWindow → WM_DESTROY の既存の終了処理へ流す。
-    app.editor.quitHandler = [hwnd]() { PostMessageW(hwnd, WM_CLOSE, 0, 0); };
+    // save-buffers-kill-terminal（C-x C-c）の終了の口。未保存の確かめは中核が済ませている（quitConfirmed で二重に尋ねない）。
+    //   WM_CLOSE → DestroyWindow → WM_DESTROY の既存の終了処理へ流す（問いの続きの中では窓を壊さない）。
+    app.editor.quitHandler = [&app, hwnd]() { app.quitConfirmed = true; PostMessageW(hwnd, WM_CLOSE, 0, 0); };
 
     // 統合点 5: ミニバッファは中核のもの（尋ねる口・履歴・補完の口を中核のバッファにつなぐ）。窓は開閉と中身の変化を受けて
     //   IME を切り替え、描き直すだけ。

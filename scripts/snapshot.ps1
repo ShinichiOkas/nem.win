@@ -5,6 +5,10 @@
 #   -Keys は空白区切りのキー（C- M- S- の前置き、SPC RET TAB ESC DEL <f1> <f3> <f4> <up> <down> <left> <right> <home> <end>
 #   <prior> <next> <deletechar>、1 文字）。
 #   'text:abc' の要素は文字としてそのまま打つ（空白も文字になる）。'sleep:2000' はその間（ミリ秒）待つ（子の出力を待つとき）。
+#   窓の操作の要素（どれも nem の窓へメッセージを送るだけで、利用者のマウスや前面の窓には触れない）:
+#     'close'（閉じるボタン＝WM_CLOSE）・'sysclose'（Alt+F4・タスクバーの「閉じる」＝WM_SYSCOMMAND SC_CLOSE）
+#     'close-preview'（プレビューの窓の閉じるボタン）・'windows'（この nem の主窓とプレビューの窓の数と、生きているかを出す）
+#     'minimize'（主窓を最小化する）・'state'（主窓が最小化されているかを出す）
 #   実入力（SendKeys・keybd_event）は前面の別の窓へ漏れるので使わない。PostMessage で nem の窓へだけ送り、
 #   修飾キーは入力状態を nem のスレッドにつないで SetKeyboardState で立てる。
 #   -NoWait は修飾の無いキーと text: に使う（nem が読むのが後になると、修飾キーの入力状態はもう戻している）。
@@ -56,6 +60,8 @@ Add-Type -Namespace NemSnap -Name Native -MemberDefinition @"
 [DllImport("user32.dll")] public static extern uint MapVirtualKeyW(uint code, uint mapType);
 [DllImport("user32.dll")] public static extern bool PeekMessage(out MSG msg, IntPtr hWnd, uint min, uint max, uint remove);
 [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string className, string title);
+[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
 public struct RECT { public int Left, Top, Right, Bottom; }
 public struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam; public IntPtr lParam; public uint time; public int x; public int y; }
 "@
@@ -72,6 +78,46 @@ function Send-Text([string]$text) {
 function Wait-Processed {
     $result = [IntPtr]::Zero
     [NemSnap.Native]::SendMessageTimeoutW($script:hwnd, [uint32]0, [IntPtr]::Zero, [IntPtr]::Zero, [uint32]0, [uint32]5000, [ref]$result) | Out-Null
+}
+
+# この nem のプロセスのプレビューの窓（クラス NemWinPreview）。他のプロセス（利用者の nem）の窓は数えない。
+function Get-PreviewWindows {
+    $found = @()
+    $after = [IntPtr]::Zero
+    while ($true) {
+        $after = [NemSnap.Native]::FindWindowExW([IntPtr]::Zero, $after, "NemWinPreview", [NullString]::Value)
+        if ($after -eq [IntPtr]::Zero) { break }
+        $owner = [uint32]0
+        [NemSnap.Native]::GetWindowThreadProcessId($after, [ref]$owner) | Out-Null
+        if ($owner -eq $script:process.Id) { $found += $after }
+    }
+    return ,$found
+}
+
+# 窓の操作の要素。扱ったら $true
+function Invoke-WindowToken([string]$token) {
+    switch -Exact ($token) {
+        'close'    { [NemSnap.Native]::PostMessage($script:hwnd, [uint32]0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
+        'sysclose' { [NemSnap.Native]::PostMessage($script:hwnd, [uint32]0x112, [IntPtr]0xF060, [IntPtr]::Zero) | Out-Null }
+        'close-preview' {
+            $pv = Get-PreviewWindows
+            if ($pv.Count -eq 0) { Write-Host "[snapshot] close-preview: no preview window" }
+            else { [NemSnap.Native]::PostMessage($pv[0], [uint32]0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
+        }
+        'windows' {
+            $script:process.Refresh()
+            Write-Host "[snapshot] windows: running=$(-not $script:process.HasExited) previews=$((Get-PreviewWindows).Count)"
+            return $true
+        }
+        'minimize' { [NemSnap.Native]::ShowWindow($script:hwnd, 6) | Out-Null }
+        'state' { Write-Host "[snapshot] state: minimized=$([NemSnap.Native]::IsIconic($script:hwnd))"; return $true }
+        default { return $false }
+    }
+    # 処理を終えるまで待つ（閉じて終わる場合は、プロセスが消えるのを少し待つ）
+    Start-Sleep -Milliseconds 150
+    Wait-Processed
+    Start-Sleep -Milliseconds 250
+    return $true
 }
 
 function Send-Key([string]$token) {
@@ -149,6 +195,7 @@ Write-Host "[snapshot] start $Exe"
 $startArgs = @{ FilePath = $Exe; PassThru = $true }
 if (-not [string]::IsNullOrEmpty($File)) { $startArgs.ArgumentList = "`"$File`"" }
 $p = Start-Process @startArgs
+$script:process = $p
 $attached = $false
 try {
     # 窓が出るまで待つ（最大 10 秒）
@@ -196,6 +243,8 @@ try {
         Send-Key 'RET'
     } else {
         foreach ($item in $Keys) {
+            if ($p.HasExited) { Write-Host "[snapshot] nem はここで終了している。残りの要素は送らない: $item"; break }
+            if (Invoke-WindowToken $item) { continue }
             if ($item.StartsWith('text:')) { Send-Text $item.Substring(5); continue }
             if ($item.StartsWith('sleep:')) { Start-Sleep -Milliseconds ([int]$item.Substring(6)); continue }
             foreach ($tok in ($item -split ' ' | Where-Object { $_ })) {

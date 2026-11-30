@@ -305,6 +305,15 @@ public:
     std::function<void()> redisplay;
     // 終了の口（save-buffers-kill-terminal が確かめの後に呼ぶ。nem.mac の quitHandler）。NemWin が差し込む（窓を閉じて PostQuitMessage）。無ければ何もしない。
     std::function<void()> quitHandler;
+    // ファイルを持つ未保存のバッファの名前（buffers() の順）。終了の確かめ（C-x C-c・閉じるボタン・OS の終了）が引く。
+    std::vector<std::wstring> unsavedFileBuffers();
+    // OS の窓の閉じるボタン（concepts.md §8 の必須。nem.mac の windowShouldClose）。フレームが 2 つ以上なら delete-frame、
+    //   最後の 1 つなら save-buffers-kill-terminal を対話で呼ぶ（終了するときは quitHandler が呼ばれる）。
+    //   打鍵を先に取る対話（isearch・query-replace）と前置きは終えてから尋ねる。ミニバッファで別の問いの最中なら、
+    //   尋ねられない誤りを出してその問いを残す（nem.mac の readString と同じ）。
+    void requestCloseFrame();
+    // 対話中の isearch・query-replace を、いまの位置のまま終える（打鍵でない操作で問いや窓が替わる前）。
+    void endSearchInteraction();
     // プレビューの窓（features.md §18）。NemWin（WebView2）が差し込む。無ければ preview-buffer は「未実装: preview-buffer（表示側が無い）」。
     //   html はモードの preview が返した完全な HTML 文書。基準の場所（baseURL）はバッファのディレクトリ。
     std::function<void(Buffer& buffer, const std::wstring& html)> showPreview;

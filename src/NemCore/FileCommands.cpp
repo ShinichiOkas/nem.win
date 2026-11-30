@@ -230,11 +230,9 @@ void registerFileCommands(Editor& ed) {
         c.interactive = true;
         c.body = [E](const CallContext&) -> Value {
             std::wstring dirty;
-            for (Buffer* b : E->buffers()) {
-                auto it = E->fileStates.find(b);
-                if (it == E->fileStates.end() || !it->second.path || !b->modified()) continue;
+            for (const std::wstring& name : E->unsavedFileBuffers()) {
                 if (!dirty.empty()) dirty += L", ";
-                dirty += b->name();
+                dirty += name;
             }
             if (dirty.empty()) { if (E->quitHandler) E->quitHandler(); return Value::null(); }
             if (!E->askString) throw NemError(L"save-buffers-kill-terminal: 未保存のバッファがあり、確かめを尋ねられません（対話でだけ呼べます）");

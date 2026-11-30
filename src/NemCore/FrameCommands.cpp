@@ -3,6 +3,7 @@
 //   delete-other-windows・other-window・make-frame・delete-frame・delete-other-frames・other-frame・
 //   find-file-other-frame・switch-to-buffer-other-frame・dired-other-frame。Win32 の窓・描画に依存しない。
 #include "NemCore/Editor.h"
+#include "NemCore/SearchMacroCommands.h" // 閉じるボタンの前に対話（isearch・query-replace）を終える
 
 namespace nem {
 
@@ -48,6 +49,44 @@ void newFrame(Editor& ed) {
 }
 
 } // namespace
+
+std::vector<std::wstring> Editor::unsavedFileBuffers() {
+    std::vector<std::wstring> out;
+    for (Buffer* b : buffers()) {
+        auto it = fileStates.find(b);
+        if (it != fileStates.end() && it->second.path && b->modified()) out.push_back(b->name());
+    }
+    return out;
+}
+
+void Editor::endSearchInteraction() {
+    if (!extras || (!extras->isearch.active() && !extras->queryReplace.active())) return;
+    try {
+        if (extras->isearch.active()) extras->isearch.exit();
+        if (extras->queryReplace.active()) extras->queryReplace.finish();
+    } catch (const NemError& e) {
+        echo(e.message);
+    }
+    syncPointToWindow();
+}
+
+void Editor::requestCloseFrame() {
+    // 対話は打鍵をミニバッファより先に取るので、残したままだと終了の問いに答えられない。
+    endSearchInteraction();
+    dispatcher.reset();
+    prefix.clear();
+    try {
+        registry.run(frames_->count() > 1 ? L"delete-frame" : L"save-buffers-kill-terminal");
+    } catch (const NemError& e) {
+        // 別の問いの最中は尋ねられない。その問いを選び直して、文言を問いの後ろに見せる（C-x o で離れていても見える）
+        if (minibufferOpen() && !minibufferSelected() && minibufferState()->frame == &frames_->current()) {
+            syncPointToWindow();
+            frames_->current().reselectMinibuffer();
+            syncPointFromWindow();
+        }
+        echo(e.message);
+    }
+}
 
 void registerFrameCommands(Editor& ed) {
     CommandRegistry& reg = ed.registry;

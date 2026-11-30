@@ -54,6 +54,8 @@ namespace nemtest { void runInteractiveTests(void (*check)(bool, const wchar_t*)
 // ExternalToolsTests.cpp（外部ツールの状態の画面と、依存が足りないときの失敗の表示。W-28）
 namespace nemtest { void runExternalToolsTests(void (*check)(bool, const wchar_t*)); }
 namespace nemtest { void runMinibufferTests(void (*check)(bool, const wchar_t*)); }
+// CloseTests.cpp（窓の閉じるボタン: 未保存の確かめ・複数のフレーム・別の問いの最中・検索の最中）
+namespace nemtest { void runCloseTests(void (*check)(bool, const wchar_t*)); }
 
 namespace {
 
@@ -221,6 +223,7 @@ int wmain() {
     // 20d. 外部ツールの状態の画面と、依存が足りないときの失敗の表示（ExternalToolsTests.cpp。W-28）
     nemtest::runExternalToolsTests(check);
     nemtest::runMinibufferTests(check);
+    nemtest::runCloseTests(check);
 
     // 21. nem.*（JsApiTests.cpp）: Bindings・Bootstrap.js.h・Loader。WebView2 ランタイムが無ければ失敗（skip にしない・W-2）
 #ifdef NEM_HAVE_WEBVIEW2
