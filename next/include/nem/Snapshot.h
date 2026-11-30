@@ -27,6 +27,7 @@ struct FaceStyle {
   std::wstring name;        // 顔の名前（comment・string …）
   Color fg, bg;
   bool bold = false, italic = false, underline = false, inverse = false, dim = false;
+  bool strike = false;      // 打ち消し線
 };
 using FaceId = std::uint16_t;  // 写しの faces 表の添字
 

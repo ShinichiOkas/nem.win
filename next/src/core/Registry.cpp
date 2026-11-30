@@ -134,6 +134,7 @@ void setupRegistry(Editor& ed) {
         s.underline = flag(*st, L"underline");
         s.inverse = flag(*st, L"inverse");
         s.dim = flag(*st, L"dim");
+        s.strike = flag(*st, L"strike");
       }
       ed.setFace(s);
     }

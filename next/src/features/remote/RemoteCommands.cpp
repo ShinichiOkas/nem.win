@@ -72,6 +72,13 @@ void openSocket(Editor& ed, const std::shared_ptr<RemoteState>& st) {
 
 }  // namespace
 
+// 台本の実行器（app/Conformance.cpp・conformance.md の remote の段）: ソケットを通さず口の処理へ 1 行を渡す。中核のスレッドで呼ぶ。
+std::string handleRemoteLine(Editor& ed, const std::string& lineUtf8) {
+  auto gate = std::make_shared<Gate>();
+  nem::RemoteServer server(makeHost(ed, gate), L"");
+  return server.handle(lineUtf8);
+}
+
 void registerRemoteServer(Editor& ed) {
   auto st = std::make_shared<RemoteState>();
   st->gate->editor = &ed;

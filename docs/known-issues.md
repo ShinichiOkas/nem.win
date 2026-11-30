@@ -45,3 +45,14 @@
 | K-TERM-2 | 端末の顔は「term:…」という名前で顔の表に足す。顔の一覧・customize に出うる。真色を大量に使う出力では顔が増え続ける（引くのは順に比べるので遅くなる・番号は 16 ビット）。打ち消し線は描かない | next/src/features/terminal/Terminal.cpp faceName |
 | K-TERM-3 | 端末の日本語の変換中の表示・マウス・色の見え方は実の窓で確かめていない（確かめたのは窓なしの --drive） | next/src/features/terminal/Terminal.cpp |
 | K-TERM-4 | M-!・M-\| の失敗の文言に、原因（先頭のコマンドが見つからない）を足していない（main の ExternalPrograms を載せ替えていない） | next/src/features/terminal/ShellCommands.cpp |
+| K-SPEC-1 | external/nem.mac の scripts/spec-diff.py は `--allow <ファイル>` を渡すと使い方を出すだけ（引数の数を数えるのが allow のパスを除く前）。nem.mac への直しの提案。next/conformance.ps1 は固有の分を自分で除く | external/nem.mac/scripts/spec-diff.py main |
+| K-SPEC-A1 | 【役 A】`insert` が null を返す。仕様は挿入した後のポイント（integer）。台本 21 本中 12 本がこれで落ちる | 台本 03・06〜09・11・13・15・17・18・20・21 |
+| K-SPEC-A2 | 【役 A】戻り値が宣言（null）と違う: save-buffer がパス・set-mark が 0・kill-buffer が true・auto-fill-mode と read-only-mode が文字列 | 台本 05・09・10・11・16 |
+| K-SPEC-A3 | 【役 A】buffer-list が名前だけの配列。仕様は {name, file, size, modified} の配列（並びも違う） | 台本 09 #13・10 #3 #12 |
+| K-SPEC-A4 | 【役 A】isearch の結果がキーボードマクロに記録されない（K-ED-1 と同じ） | 台本 20 #8 #24 |
+| K-SPEC-A5 | 【役 A】call-command の入れ子が誤りにならない | 台本 06 #10 |
+| K-SPEC-A6 | 【役 A】transpose-chars が本文を書き換える。仕様の台本では誤り（未実装） | 台本 13 #12 |
+| K-SPEC-A7 | 【役 A】completing-read-candidates が未実装 | 台本 14 #5 |
+| K-SPEC-E1 | 【役 E】kill-compilation が未実装（apropos-command の一覧に出ない） | 台本 14 #4 |
+| K-SPEC-E2 | 【役 E】compilation-mode・grep-mode・dired-mode の色付け（syntax）が登録簿に無い | next/conformance.ps1 の MUST |
+| K-SPEC-H1 | 【役 H】save-options の recordable が仕様（true）と違う | next/conformance.ps1 の MUST |

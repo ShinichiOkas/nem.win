@@ -168,7 +168,7 @@ bool Renderer::setStyle(const std::wstring& family, int sizePt, const std::vecto
       return x.kind == y.kind && x.index == y.index && x.rgb == y.rgb && x.name == y.name;
     };
     facesChanged = !(same(a.fg, b.fg) && same(a.bg, b.bg) && a.bold == b.bold && a.italic == b.italic &&
-                     a.underline == b.underline && a.inverse == b.inverse && a.dim == b.dim);
+                     a.underline == b.underline && a.inverse == b.inverse && a.dim == b.dim && a.strike == b.strike);
   }
   family_ = family;
   sizePt_ = sizePt;
@@ -275,6 +275,7 @@ void Renderer::applyFaces(IDWriteTextLayout* layout, const view::Line& line, siz
     if (f.bold) layout->SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, range);
     if (f.italic) layout->SetFontStyle(DWRITE_FONT_STYLE_ITALIC, range);
     if (f.underline) layout->SetUnderline(TRUE, range);
+    if (f.strike) layout->SetStrikethrough(TRUE, range);
   }
 }
 
@@ -506,6 +507,7 @@ void Renderer::drawCells(const view::WindowView& w, const D2D1_RECT_F& r, const 
         if (f->bold) layout->SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, all);
         if (f->italic) layout->SetFontStyle(DWRITE_FONT_STYLE_ITALIC, all);
         if (f->underline) layout->SetUnderline(TRUE, all);
+        if (f->strike) layout->SetStrikethrough(TRUE, all);
       }
       if (cursorCell(first) && w.cursor.style == view::Cursor::Style::Box) fg = {1, 1, 1, 1};
       dc_->DrawTextLayout({colX(first), y}, layout.Get(), brush(fg), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);

@@ -40,6 +40,7 @@ add_library(NemCore STATIC src/core/Core.cpp src/core/JsPort.cpp
   src/core/Command.cpp src/core/KeyName.cpp src/core/Keymap.cpp src/core/Options.cpp src/core/Hooks.cpp src/core/Modes.cpp
   src/core/Coding.cpp src/core/FileIO.cpp src/core/Persist.cpp
   src/core/Editor.cpp src/core/Run.cpp src/core/View.cpp src/core/Commands.cpp src/core/Registry.cpp src/core/Features.cpp src/core/Startup.cpp
+  src/core/RegistryDump.cpp
   src/core/Help.cpp src/core/NemApi.cpp src/core/SearchCommands.cpp src/core/CoreCommands.cpp src/core/PartialEdit.cpp
   src/text/CoreHighlighter.cpp)  # 色付けの本体を中核の口につなぐ（役 C）
 target_link_libraries(NemCore PUBLIC NemText NemBoundary PRIVATE shell32 ole32 uuid advapi32 user32 shlwapi)
@@ -109,7 +110,7 @@ if(EXISTS "${NEM_WEBVIEW2_SDK}/build/native/include/WebView2.h")
   target_link_libraries(NemPreview PRIVATE "${NEM_WEBVIEW2_SDK}/build/native/x64/WebView2LoaderStatic.lib" version advapi32)
 endif()
 
-add_executable(nem-next WIN32 src/app/main.cpp src/app/Drive.cpp)
+add_executable(nem-next WIN32 src/app/main.cpp src/app/Drive.cpp src/app/Conformance.cpp)
 target_link_libraries(nem-next PRIVATE NemCore NemJsHost NemShell NemPreview)
 
 # アプリのアイコン（役 B）。静的ライブラリの .rc は exe に入らないので exe に直接足す。.ico は scripts/make-ico.ps1 で作る。

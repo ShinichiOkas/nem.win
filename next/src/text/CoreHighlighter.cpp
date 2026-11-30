@@ -14,7 +14,7 @@ bool sameColor(const view::Color& a, const view::Color& b) {
 }
 bool sameLook(const view::FaceStyle& a, const view::FaceStyle& b) {
   return sameColor(a.fg, b.fg) && sameColor(a.bg, b.bg) && a.bold == b.bold && a.italic == b.italic && a.underline == b.underline &&
-         a.inverse == b.inverse && a.dim == b.dim;
+         a.inverse == b.inverse && a.dim == b.dim && a.strike == b.strike;
 }
 
 class SyntaxHighlighterImpl final : public SyntaxHighlighter {

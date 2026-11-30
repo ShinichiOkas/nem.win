@@ -1,0 +1,6 @@
+{
+  "options": ["grep-command"],
+  "_why": {
+    "grep-command": "既定値が OS で違う（conformance.md の allow の例・platform.md の W-5）。Windows には grep が無いので git grep を使う"
+  }
+}

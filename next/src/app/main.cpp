@@ -1,5 +1,6 @@
 // nem-next の入口: 部品をつなぐだけ（窓 = Shell・中核 = Core・JS = JsHost）。
 //   nem-next [ファイル…]
+//   nem-next --conformance <出力> <台本.json…>  共通仕様の振る舞いの台本を流す（窓を出さない。next/conformance.ps1）
 //   nem-next --dump-registry <パス>   登録簿（commands[] の name・implemented など）を JSON で書いて終わる（窓を出さない）
 #include <windows.h>
 #include <shellapi.h>
@@ -15,8 +16,10 @@
 #include "../features/os/ShellIntegration.h"
 #include "../shell/Shell.h"
 #include "../shell/ShellLaunch.h"
+#include "Conformance.h"
 #include "Drive.h"
 #include "nem/core/FileIO.h"
+#include "nem/core/RegistryDump.h"
 
 namespace {
 
@@ -67,18 +70,14 @@ int dumpRegistry(const std::wstring& path) {
   config.resourceDirectory = resourceDirectory();
   core.configure(config);
   // 同梱の JS が定義するコマンドも実装に数えるので、中核を起こして読み込みの後に書き出す
-  nem::Value commands;
+  nem::Value root;
   core.start();
   core.editor().post([&] {
-    commands = core.editor().commands().registryCommands();
+    root = nem::core::fullRegistry(core.editor());
     core.editor().requestExit();
   });
   core.join();
   host->stop();
-  nem::Value root = nem::Value::obj();
-  root.set(L"format", nem::Value::string(L"nem-registry/1"));
-  root.set(L"implementation", nem::Value::string(L"nem.win-next"));
-  root.set(L"commands", commands);
   try {
     const std::string u8 = nem::wideToUtf8(root.jsonString());
     nem::core::writeFileAtomic(nem::core::absolutePath(path, nem::core::startupDirectory()), std::vector<unsigned char>(u8.begin(), u8.end()));
@@ -96,9 +95,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   std::vector<std::wstring> args(argv + 1, argv + argc);
   LocalFree(argv);
   // 試験の起動（窓なし・画面の外）は誤りのダイアログを出さない（利用者の作業の邪魔をしない）
-  const bool testRun = hasEnv(L"NEM_SHELL_OFFSCREEN") || (!args.empty() && (args[0] == L"--drive" || args[0] == L"--dump-registry"));
+  const bool testRun = hasEnv(L"NEM_SHELL_OFFSCREEN") || (!args.empty() && (args[0] == L"--drive" || args[0] == L"--dump-registry" || args[0] == L"--conformance"));
   if (testRun) SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
   if (args.size() >= 2 && args[0] == L"--dump-registry") return dumpRegistry(args[1]);
+  if (args.size() >= 3 && args[0] == L"--conformance")
+    return nem::app::conformance(args[1], std::vector<std::wstring>(args.begin() + 2, args.end()), resourceDirectory());
   if (args.size() >= 3 && args[0] == L"--drive") {
     auto driven = nem::js::createWebView2Host();
     nem::core::EditorConfig c;

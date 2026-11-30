@@ -179,6 +179,7 @@ class NemApiImpl final : public NemApi {
   struct ModeExtra {
     std::optional<js::FnRef> indent, preview;
     std::wstring electric;
+    bool syntax = false;
   };
 
   // JS の関数を呼ぶ。誤りは NemError（接頭辞つき）。
@@ -206,6 +207,16 @@ class NemApiImpl final : public NemApi {
   }
 
   void installModeResolvers() {
+    ed_.modeDeclInfo = [this](const std::wstring& mode) -> Value {
+      auto it = extras_.find(mode);
+      if (it == extras_.end()) return Value::null();
+      Value v = Value::obj();
+      v.set(L"indent", Value::boolean(it->second.indent.has_value()));
+      v.set(L"syntax", Value::boolean(it->second.syntax));
+      v.set(L"preview", Value::boolean(it->second.preview.has_value()));
+      v.set(L"electric", Value::string(it->second.electric));
+      return v;
+    };
     ed_.modes().setIndentResolver([this](const std::wstring& mode, long long line) -> std::optional<long long> {
       const ModeExtra* x = extraOf(mode, [](const ModeExtra& m) { return m.indent.has_value(); });
       if (!x) return std::nullopt;
@@ -318,6 +329,7 @@ class NemApiImpl final : public NemApi {
     if (isFn(spec.get(L"indent"))) x.indent = ref(*spec.get(L"indent"));
     if (isFn(preview)) x.preview = ref(*preview);
     x.electric = strOf(spec.get(L"electric"));
+    x.syntax = rules.isObject();
     std::optional<ModeExtra> old;
     if (auto it = extras_.find(name); it != extras_.end()) old = it->second;
     extras_[name] = x;
@@ -366,6 +378,7 @@ class NemApiImpl final : public NemApi {
     s.underline = flag(L"underline");
     s.inverse = flag(L"inverse");
     s.dim = flag(L"dim");
+    s.strike = flag(L"strike");
     ed_.setFace(s);
     rehighlightAll();
   }
