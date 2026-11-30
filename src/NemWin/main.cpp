@@ -1256,9 +1256,13 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     }
 
     // 統合点 6: OS のクリップボード（CF_UNICODETEXT・LF⇄CRLF・W-20）。kill → 書く、yank の前 → 読む。
-    app.clipboard.init(hwnd);
-    app.editor.clipboardWrite = [&app](const std::wstring& s) { app.clipboard.writeText(s); };
-    app.editor.clipboardRead = [&app]() -> std::optional<std::wstring> { return app.clipboard.readText(); };
+    //   環境変数 NEM_NO_CLIPBOARD が立っていたらつながない（撮影・確かめで利用者のクリップボードを読まない・書かない。
+    //   切り取りと貼り付けは nem の中の kill ring だけで動く）。
+    if (GetEnvironmentVariableW(L"NEM_NO_CLIPBOARD", nullptr, 0) <= 1) {
+        app.clipboard.init(hwnd);
+        app.editor.clipboardWrite = [&app](const std::wstring& s) { app.clipboard.writeText(s); };
+        app.editor.clipboardRead = [&app]() -> std::optional<std::wstring> { return app.clipboard.readText(); };
+    }
 
     // JS エンジン（W-2）: 非表示の WebView2 を起こす。親は ScriptHost 自前の非表示窓（メイン窓のフォーカスに触らせない）。
     // 初期化は非同期。最初の eval が準備を待つ（ScriptHost::eval）。

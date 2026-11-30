@@ -119,9 +119,12 @@ function Send-Key([string]$token) {
 
 # 利用者の状態に触れない: NEM_HOME の指定が無ければ一時フォルダを状態の置き場にする（撮影の後に消す）。
 # シェルへの登録（関連付け・ジャンプリストなど HKCU への書き込み）はいつも止める。
+# 利用者のクリップボードも読まない・書かない（nem の中の kill ring だけで切り取りと貼り付けを確かめる）。
 $ownHome = $null
 $previousHome = $env:NEM_HOME
 $previousNoShell = $env:NEM_NO_SHELL_REGISTER
+$previousNoClipboard = $env:NEM_NO_CLIPBOARD
+$env:NEM_NO_CLIPBOARD = "1"
 if ([string]::IsNullOrEmpty($env:NEM_HOME)) {
     $ownHome = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-snapshot-home-" + $PID + "-" + [System.Guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Force -Path $ownHome | Out-Null
@@ -205,6 +208,7 @@ try {
     if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
     $env:NEM_HOME = $previousHome
     $env:NEM_NO_SHELL_REGISTER = $previousNoShell
+    $env:NEM_NO_CLIPBOARD = $previousNoClipboard
     if ($ownHome) {
         if ($p) { $p.WaitForExit(5000) | Out-Null }
         Remove-Item -LiteralPath $ownHome -Recurse -Force -ErrorAction SilentlyContinue
