@@ -1,6 +1,6 @@
 ﻿# この PC の順番待ち: ビルドもアプリを起こす試験も、これを取ってから走らせる。コミットの残り（CommitLimit − CommittedBytes）に応じる。
 #   空き 9 GB 以上 … 同時に 3〜4 本（並列 12）。7〜9 GB … 2 本（並列 8）。7 GB 未満 … 1 本（並列 4）
-#   1.5〜3 GB … 1 本（並列 1）。1.5 GB 未満なら放して待つ（Windows はページファイルを自動で広げる）
+#   1.2〜3 GB … 1 本（並列 1）。1.2 GB 未満なら放して待つ（Windows はページファイルを自動で広げる）
 # 残りは変わるので、取るたびに測る。枠は名前付きミューテックス 4 つ（セマフォと違い、持ち主が落ちても返る）。
 # 枠を取るのは入口の Global\nem-win-build を持つ 1 人だけ（4 つ要る人どうしで取り合って止まらない）。
 #   . (Join-Path $PSScriptRoot "lock.ps1")
@@ -12,7 +12,7 @@ function Get-NemFreeCommitGB {
 function Wait-NemMutex($mutex, [int]$ms) {
     try { return $mutex.WaitOne($ms) } catch [System.Threading.AbandonedMutexException] { return $true }
 }
-function Enter-NemLock([double]$MinFreeGB = 1.5, [int]$TimeoutSec = 1800) {
+function Enter-NemLock([double]$MinFreeGB = 1.2, [int]$TimeoutSec = 1800) {
     $start = Get-Date
     $said = $false
     $gate = New-Object System.Threading.Mutex($false, "Global\nem-win-build")
