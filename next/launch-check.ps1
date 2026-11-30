@@ -7,6 +7,7 @@ param(
     [string]$Type = "",
     [string[]]$Files = @(),
     [int[]]$Keys = @(),
+    [switch]$McpCheck,
     [int]$WaitMs = 2500
 )
 $ErrorActionPreference = "Stop"
@@ -63,6 +64,22 @@ try {
             Start-Sleep -Milliseconds 60
         }
         Start-Sleep -Milliseconds 700
+    }
+    if ($McpCheck) {
+        # 既定の場所の口（NEM_SOCKET なしで <NEM_HOME>\nem.sock）と nem-mcp の往復
+        $sock = Join-Path $envs["NEM_HOME"] "nem.sock"
+        Write-Host "[check] socket exists=$(Test-Path -LiteralPath $sock) ($sock)"
+        $mcp = Join-Path (Split-Path (Resolve-Path $Exe).Path -Parent) "nem-mcp.exe"
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $mcp; $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.CreateNoWindow = $true
+        $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+        $m = [System.Diagnostics.Process]::Start($psi)
+        $m.StandardInput.WriteLine('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}')
+        $m.StandardInput.WriteLine('{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"buffer-info","arguments":{}}}')
+        $m.StandardInput.Close()
+        $read = $m.StandardOutput.ReadToEndAsync()
+        if (-not $m.WaitForExit(20000)) { $m.Kill() }
+        foreach ($line in ($read.Result -split "`n")) { if ($line.Trim()) { Write-Host ("[mcp] " + $line.Substring(0, [Math]::Min(300, $line.Length))) } }
     }
     $sb = New-Object System.Text.StringBuilder 256
     [NemWinProbe]::GetWindowText($h, $sb, 256) | Out-Null
