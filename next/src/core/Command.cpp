@@ -127,6 +127,8 @@ Invocation CommandRegistry::recordedInvocation(const Command& c, const Value& ch
 Value CommandRegistry::execute(const Command& c, Value checkedArgs, bool interactive, bool replaying) {
     // 1. 未実装
     if (!c.implemented) throw NemError(L"未実装: " + c.name);
+    // 自分を呼ぶ JS のコマンドなどがスタックを使い切ると、nem ごと落ちて未保存を失う
+    if (depth_ >= 60) throw NemError(L"コマンドの入れ子が深すぎます: " + c.name);
     // 2. 読み取り専用（書き換えるコマンドだけ）
     if (c.modifying && hooks.readOnlyBufferName) {
         if (auto ro = hooks.readOnlyBufferName()) throw NemError(L"Buffer is read-only: " + *ro);
