@@ -27,7 +27,7 @@
 | §1.4 コマンド | 直した | options（echo・表示の文字・対話の読み方・一致必須と SPC の補完・C-u で local・describe-option の本文） | 整数などの誤りの文言は前後の空白を除いた入力にした。補完の問いが英字入力に切り替わることは未確認（IME。役 X の keys §7.2） |
 | §1.5 JS の口 | 直した | options | `type` が文字列でなければ既定値から推定・変換できない既定値は null |
 | §1.6 custom.json | 直した | state・共通 11 | 型の合わない値・読めない顔は保存で消える（Mac と同じ）。**残り**: 起動の時に読めなかった custom.json は知らせて上書きしない（Mac は黙って読み飛ばし、保存で上書きする。K-CUST-3/4。中身を失わないための違い） |
-| §1.7 customize | 合格 | customize・state（見本と状態の顔） | **残り**: Ctrl+, の口が無い（K-CUST-2） |
+| §1.7 customize | 合格 | customize・state（見本と状態の顔） | **残り**: Ctrl+, のキーの割り当てが無い（メニューの「設定…」は `customize` を呼ぶ形でコードにある。メニューを押すことは未確認。K-CUST-2） |
 | §2.1 階層 | 合格 | registry・modes | |
 | §2.2 親をたどる | 合格 | modes・customize・highlight・state（preview の受け継ぎ） | |
 | §2.3 モードを変える | 直した | modes・共通 11 | フックの中の「いまのバッファ」を勝手に変えない |
@@ -67,7 +67,7 @@
 | §3.5 フック | 直した | hooks・modes | |
 | §3.6 見た目・setModeSyntax・setSurvivalCard | 直した | jsapi・jsapi2・bundled | items の無い区分は空・title と preferredKeys の null は誤り |
 | §3.7 プロジェクト・ファイル | 直した | jsapi・jsapi2・bundled | markers は全部文字列・compile の既定は問いの文字で見た（走らせていない）。`readFile` の BOM を落とすのは **Mac の実物で未確認**（Foundation の UTF-8 の読みの振る舞いの見込みで合わせた） |
-| §3.8 タイマー | 合格 | jsapi・jsapi2（sleep-for の間）・hanoi | |
+| §3.8 タイマー | 合格 | jsapi・jsapi2（sleep-for の間）・hanoi・state（コールバックの後、打鍵なしで画面の写しが描き直る） | 実の窓での描き直しは未確認 |
 | §3.9 AI の組 | 直した | jsapi・state（ctx と誤り。LLM には送っていない） | 無い組の一覧は名前の順 |
 | §3.10 platform | 合格 | jsapi | |
 | §4 一覧 | 合格 | jsapi（37 個と platform の他に名前が無い） | |
@@ -111,6 +111,8 @@
 
 ## 直した所の外で触ったファイル
 
+- `next/src/app/Drive.cpp`: `NEM_DRIVE_FULL_HTML` を立てた時だけプレビューの頁の全部を出す（確かめ用）
+- 境目（`next/include/nem/core`）: `Editor::workingBuffer`・`consumePendingPrefix`、`Window::recenterOnFirstSize`・`Frame::sized`、`ModeRegistry::echoText`・`setEcho` を足した。`OptionRegistry::startupMessages()` は `droppedValues()`・`onDropped` に置き換えた。`setMajorMode`・`findFile`・`saveBuffer` は作業のバッファを切り替えない
 - `next/build.ps1`: ヘッダーの依存が 0 件で古い .obj が残る不具合を見つけて直した（1 回目の直しはまっさらな configure を壊し、役 T が戻した。いまは別の役の 24def04 の形）
 - `next/conformance.ps1`・`next/drive-check.ps1`・`next/src/app/main.cpp`: 台本 0 本・引数不足の確かめが普通の起動に落ちないようにした
 - 機能の部品の小さな直し: `features/os/OpenRequest.cpp`・`features/compile/Compile.cpp`（読めない compile-commands.json の知らせ）・`features/customize/Customize.cpp`・`features/ai/AiCommands.cpp`・`features/edit/Macros.cpp`・`features/edit/Goto.cpp`

@@ -338,6 +338,13 @@ nem.defineAIPreset({name: "aa-throw", tools: ["pwd"], system: function () { thro
     Check "default preset system text is the Windows branch with the directory" ($system.Contains("text editor for Windows") -and $system.Contains("NOT Node.js") -and -not $system.Contains("macOS") -and $system.Contains("nem-next-state-")) ($system.Substring(0, [Math]::Min(300, $system.Length)) + " | " + $body.Substring(0, [Math]::Min(200, $body.Length)))
     $toolNames = if ($json -and $json["tools"]) { @($json["tools"] | ForEach-Object { $_["function"]["name"] }) } else { @() }
     Check "default preset sends its 24 tools" ($toolNames.Count -eq 24 -and ($toolNames -contains "create-file") -and ($toolNames -contains "current-message")) ($toolNames -join ",")
+
+    # ---- 13) タイマーのコールバックの後は、打鍵が無くても画面が描き直る（js-api §3.8）。写しは打鍵なしで撮る
+    Remove-Item -LiteralPath (Join-Path $home_ "init.js") -ErrorAction SilentlyContinue
+    $o = Run-Nem ("sleep 2500`n" +
+        (Eval-Step "nem.setTimeout(function () { nem.setBufferText(nem.bufferName(), 'redrawn-by-timer'); }, 800); 'armed'" "before") +
+        "sleep 1800`ndump after`n")
+    Check "the screen is redrawn after a timer callback without any key" (-not (Section $o "before").Contains("| redrawn-by-timer") -and (Section $o "after").Contains("| redrawn-by-timer")) ((Section $o "before") + (Section $o "after"))
 } finally {
     Exit-NemLock $lock
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }

@@ -31,7 +31,7 @@
 | K-PV-2 | プレビューのリンクで開くのは http・https・mailto と、実行されない種類のローカルのファイルだけ（Mac は何でも OS の既定で開く）。相対の参照で返すのは画像と CSS だけ。リンクを押して実際に開くところは未確認（試験の形では何も起こさない） | next/src/features/preview/window/PreviewWindow.cpp openExternally |
 | K-PV-3 | 追従は 250 ms ごとに本文の版を見る形。大きい Markdown は作り直しのたびに全文を JS に渡し、写しにも HTML が載る（性能は未測定）。作り直しは頁の読み直しなので、ちらつきが出うる（画面に出した状態では未確認） | next/src/features/preview/Preview.cpp |
 | K-PV-4 | （解消・役 Y）表示側の無い実行（--drive・外の口だけ）の preview-buffer は「未実装: preview-buffer（表示側が無い）」。--drive は preview-windows の行で表示側があることにできる | next/src/features/preview/Preview.cpp |
-| K-CUST-2 | Ctrl+, で customize を開く口（メニュー「設定」・features §17 の固有の案）が無い。M-x customize で開く | next/src/shell/Shell.cpp |
+| K-CUST-2 | Ctrl+, で customize を開くキーの割り当てが無い（features §17 の固有の案）。メニューの「設定…」は customize を呼ぶ（押すことは未確認）。M-x customize でも開く | next/src/shell/Shell.cpp |
 | K-CUST-3 | custom.json が起動のときに読めなかった起動では、直しても保存しない（nem の起動し直しが要る。nem.mac は上書きする）。型の合わない値・読めない顔を保存で落とすのは nem.mac に合わせた（役 Z） | next/src/core/Options.cpp saveOptions |
 | K-OS-1 | エクスプローラーの連携（プログラムから開く・右クリックの「nem-next で開く」・nemac:・最近使ったファイル）は実機のレジストリでは未確認。試作の間は利用者が選んだ時だけ働く（next\install.ps1 -Register が置く印 nem-next.register か NEM_SHELL_REGISTER=1）。書く中身は NEM_SHELL_REGISTER_DUMP=<file> で見られる。登録を消す口は next\install.ps1 -Unregister（nem-next --unregister-shell）。確かめは消すはずの中身の書き出しと NEM_NO_SHELL_REGISTER で何もしないことまでで、実際のレジストリでは消していない | next/src/features/os/ShellIntegration.cpp |
 | K-OS-2 | ジャンプリストは OS の自動の「最近」だけ。W-25 の固定タスク「新しい窓」は付けていない（引数なしの 2 つ目の起動は spec files-state §4.2 では「前に出すだけ」で、新しい窓にならないため） | next/src/features/os/ShellIntegration.cpp |
