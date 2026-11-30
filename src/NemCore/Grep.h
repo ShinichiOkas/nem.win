@@ -21,6 +21,24 @@ std::wstring defaultGrepCommand();
 // git.exe が PATH にあるか（W-5 の判定。測定の手掛かりとして公開）。
 bool gitAvailable();
 
+// いま使う grep のコマンドと、その選ばれ方（W-5）。
+enum class GrepCommandSource {
+    UserValue,       // 利用者が入れた値（そのまま使う）
+    ReplacedDefault, // 同梱の grep.js などが置き換えた既定値（そのまま使う）
+    AutoGit,         // 既定のまま: git の管理下なので git grep -n
+    AutoOutsideGit,  // 既定のまま: git の管理外なので findstr
+    AutoNoGit        // 既定のまま: git が無いので findstr
+};
+struct GrepChoice {
+    std::wstring command;
+    GrepCommandSource source = GrepCommandSource::ReplacedDefault;
+};
+
+// grep が失敗したか: 終了コードが 2 以上、または 0 でなく先頭のコマンドが無い（cmd は終了コード 1 を返し、0 件と見分けがつかない）。
+bool grepFailed(const std::wstring& command, const std::wstring& directory, int status);
+// 失敗の原因の文言。firstOutput は出力の最初の空でない行。
+std::wstring grepFailureCause(const std::wstring& command, const std::wstring& directory, const std::wstring& firstOutput);
+
 // W-11 の引用で `<grep-command> "<pattern>" .` を組む（pattern は cmdQuote）。
 std::wstring buildGrepCommandLine(const std::wstring& grepCommand, const std::wstring& pattern);
 
@@ -38,7 +56,10 @@ public:
                const std::optional<std::wstring>& command,
                long long limit);
 
-    // 設定項目 grep-command（host に無ければ W-5 の既定）。
+    // directory で使うコマンド（W-5）: 利用者の値・置き換えた既定値はそのまま。コアの既定のままなら、
+    //   git があって directory が git の管理下なら git grep -n、ほかは findstr /s /n。
+    GrepChoice chooseGrepCommand(const std::wstring& directory) const;
+    // いまのバッファのディレクトリで使うコマンド（M-x grep の問いの初期値）。
     std::wstring grepCommand() const;
 
     // pattern を渡した呼び出しの戻り値の文字列を組む（出力の行の一覧・limit・時間切れ）。selftest から直接叩ける。

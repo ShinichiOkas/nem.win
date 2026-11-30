@@ -1,5 +1,7 @@
 // NemCore: M-x compile と next-error。features.md §2。Win32 の窓・描画には依存しない（kernel32 だけ）。
 #include "NemCore/Compile.h"
+#include "NemCore/ExternalPrograms.h"
+#include "NemCore/Grep.h"
 #include "NemCore/Persist.h"
 
 #include <windows.h>
@@ -397,16 +399,29 @@ void CompileEngine::finished(CompilationState& st, int status, bool killed) {
     const long long ms = static_cast<long long>(GetTickCount64()) - st.startTick;
     const std::wstring at = compileTimestamp();
     const long long errors = countErrors(st);
+    // 出力の最初の空でない行（見出しの 4 行の後。失敗の原因に使う）
+    std::wstring firstOutput;
+    for (size_t i = 4; i < st.lines.size() && firstOutput.empty(); ++i)
+        if (st.lines[i].find_first_not_of(L" \t\r") != std::wstring::npos) firstOutput = st.lines[i];
     appendLine(st, L"");
     if (st.isGrep) {
+        const bool failed = !killed && grepFailed(st.command, st.directory, status);
         std::wstring tail;
         if (killed) tail = L"Grep interrupted";
-        else if (status == 0 || status == 1) {
+        else if (!failed && (status == 0 || status == 1)) {
             if (errors == 0) tail = L"Grep finished with no matches found";
             else tail = L"Grep finished with " + std::to_wstring(errors) + (errors == 1 ? L" match found" : L" matches found");
         } else tail = L"Grep exited abnormally with code " + std::to_wstring(status);
         appendLine(st, tail + L" at " + at);
-        if (host_.echo) host_.echo(errors > 0 ? L"Grep: " + std::to_wstring(errors) + L" 件（C-x ` で次へ）" : L"Grep: 見つかりません");
+        if (host_.echo) {
+            // 失敗は「見つかりません」と言わず、原因を言う
+            if (errors > 0) host_.echo(L"Grep: " + std::to_wstring(errors) + L" 件（C-x ` で次へ）" +
+                                       (failed ? L"。終了コード " + std::to_wstring(status) : std::wstring()));
+            else if (failed)
+                host_.echo(L"Grep: 失敗しました（終了コード " + std::to_wstring(status) + L"）: " +
+                           grepFailureCause(st.command, st.directory, firstOutput) + L"（状態は M-x customize-external-tools）");
+            else host_.echo(L"Grep: 見つかりません");
+        }
     } else {
         std::wstring head;
         if (killed) head = L"Compilation interrupt at ";
@@ -414,6 +429,10 @@ void CompileEngine::finished(CompilationState& st, int status, bool killed) {
         else head = L"Compilation exited abnormally with code " + std::to_wstring(status) + L" at ";
         appendLine(st, head + at + L", duration " + fmtDuration(ms) + L" s");
         std::wstring e = killed ? L"Compilation interrupt" : (status == 0 ? L"Compilation finished" : L"Compilation exited abnormally with code " + std::to_wstring(status));
+        if (!killed && status != 0) {
+            if (const auto missing = missingProgram(st.command, st.directory))
+                e += L": " + missingProgramText(*missing) + L"（状態は M-x customize-external-tools）";
+        }
         if (errors > 0) e += L"（エラー・警告 " + std::to_wstring(errors) + L" 件。C-x ` で次へ）";
         if (host_.echo) host_.echo(e);
     }

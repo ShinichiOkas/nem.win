@@ -91,7 +91,10 @@ struct Spawned {
     std::wstring error;
 };
 
-Spawned spawn(const std::wstring& command, const std::wstring& directory, const EnvPairs& extraEnv, bool wantStdin) {
+// application が nullptr でなければ、そのファイルを直接起こす（commandLine はその引数まで含むコマンドライン）。
+//   quietErrors: 起こせないとき・子が起動で失敗するときに、画面へダイアログを出さない（子はエラーモードを受け継ぐ）。
+Spawned spawn(const wchar_t* application, std::wstring cmdLine, const std::wstring& directory, const EnvPairs& extraEnv, bool wantStdin,
+              bool quietErrors) {
     Spawned sp;
     SECURITY_ATTRIBUTES sa{};
     sa.nLength = sizeof(sa);
@@ -136,14 +139,33 @@ Spawned spawn(const std::wstring& command, const std::wstring& directory, const 
     }
     si.lpAttributeList = attrs;
 
-    std::wstring cmdLine = buildCmdLine(command);
     std::vector<wchar_t> env = buildEnvBlock(extraEnv);
     PROCESS_INFORMATION pi{};
     const wchar_t* dir = directory.empty() ? nullptr : directory.c_str();
-    BOOL ok = CreateProcessW(nullptr, cmdLine.data(), nullptr, nullptr, TRUE,
-                             CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT, env.data(), dir,
-                             &si.StartupInfo, &pi);
-    DWORD err = ok ? 0 : GetLastError();
+    BOOL ok = FALSE;
+    DWORD err = 0;
+    {
+        // エラーモードはプロセス全体の値（子が受け継ぐ）なので、立てて起こして戻すまでを 1 つずつにする
+        static std::mutex errorModeMutex;
+        std::unique_lock<std::mutex> lock(errorModeMutex, std::defer_lock);
+        constexpr UINT kQuiet = SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX;
+        UINT previousProcess = 0;
+        DWORD previousThread = 0;
+        if (quietErrors) {
+            lock.lock();
+            previousProcess = SetErrorMode(kQuiet);
+            SetErrorMode(previousProcess | kQuiet);
+            SetThreadErrorMode(kQuiet, &previousThread);
+        }
+        ok = CreateProcessW(application, cmdLine.data(), nullptr, nullptr, TRUE,
+                            CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT, env.data(), dir,
+                            &si.StartupInfo, &pi);
+        err = ok ? 0 : GetLastError();
+        if (quietErrors) {
+            SetThreadErrorMode(previousThread, nullptr);
+            SetErrorMode(previousProcess);
+        }
+    }
     DeleteProcThreadAttributeList(attrs);
     // 親側は子に渡した端を閉じる（閉じないと EOF が来ない）
     CloseHandle(outWrite);
@@ -218,11 +240,12 @@ EnvPairs toolEnv() {
     return {{L"TERM", L"dumb"}, {L"NO_COLOR", L"1"}, {L"CLICOLOR", L"0"}};
 }
 
-ProcessResult runProcess(const std::wstring& command, const std::wstring& directory, const std::string& stdinUtf8,
-                         int timeoutSeconds, const EnvPairs& extraEnv) {
+namespace {
+
+// 起こした子の標準入力を書き、出力を読み切って（timeoutSeconds まで）片付ける。
+ProcessResult collect(Spawned sp, const std::string& stdinUtf8, int timeoutSeconds) {
     ProcessResult res;
     if (timeoutSeconds < 1) timeoutSeconds = 1;
-    Spawned sp = spawn(command, directory, extraEnv, true);
     if (!sp.error.empty()) { res.status = -1; res.error = sp.error; return res; }
 
     // 標準入力は別スレッドで書く（大きいと読みと詰まり合うため）
@@ -260,6 +283,99 @@ ProcessResult runProcess(const std::wstring& command, const std::wstring& direct
     return res;
 }
 
+} // namespace
+
+ProcessResult runProcess(const std::wstring& command, const std::wstring& directory, const std::string& stdinUtf8,
+                         int timeoutSeconds, const EnvPairs& extraEnv) {
+    return collect(spawn(nullptr, buildCmdLine(command), directory, extraEnv, true, false), stdinUtf8, timeoutSeconds);
+}
+
+bool isAppExecutionAlias(const std::wstring& path) {
+    constexpr DWORD kTagAppExecLink = 0x8000001B; // IO_REPARSE_TAG_APPEXECLINK
+    WIN32_FIND_DATAW data{};
+    const HANDLE h = FindFirstFileExW(path.c_str(), FindExInfoBasic, &data, FindExSearchNameMatch, nullptr, 0);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    FindClose(h);
+    return (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && data.dwReserved0 == kTagAppExecLink;
+}
+
+std::wstring executableProblem(const std::wstring& path) {
+    const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return L"読めない: " + lastErrorMessage(GetLastError());
+    struct Closer {
+        HANDLE h;
+        ~Closer() { CloseHandle(h); }
+    } closer{file};
+    LARGE_INTEGER size{};
+    if (!GetFileSizeEx(file, &size)) return L"読めない: " + lastErrorMessage(GetLastError());
+    const unsigned long long length = static_cast<unsigned long long>(size.QuadPart);
+    // offset から bytes を読めたら true（ファイルの外は読まない）
+    auto readAt = [&](unsigned long long offset, void* out, DWORD bytes) {
+        if (offset > length || bytes > length - offset) return false;
+        LARGE_INTEGER at{};
+        at.QuadPart = static_cast<LONGLONG>(offset);
+        DWORD got = 0;
+        return SetFilePointerEx(file, at, nullptr, FILE_BEGIN) && ReadFile(file, out, bytes, &got, nullptr) && got == bytes;
+    };
+
+    IMAGE_DOS_HEADER dos{};
+    if (!readAt(0, &dos, sizeof(dos))) return length == 0 ? L"中身が空" : L"実行ファイルではない（小さすぎる）";
+    if (dos.e_magic != IMAGE_DOS_SIGNATURE) return L"実行ファイルではない（MZ で始まらない）";
+    DWORD signature = 0;
+    IMAGE_FILE_HEADER header{};
+    const unsigned long long pe = dos.e_lfanew > 0 ? static_cast<unsigned long long>(dos.e_lfanew) : 0;
+    if (pe == 0 || !readAt(pe, &signature, sizeof(signature)) || signature != IMAGE_NT_SIGNATURE ||
+        !readAt(pe + sizeof(signature), &header, sizeof(header)))
+        return L"実行ファイルではない（PE の頭が無い。16 ビットの形か、壊れている）";
+    if (header.Machine != IMAGE_FILE_MACHINE_AMD64 && header.Machine != IMAGE_FILE_MACHINE_I386) {
+        wchar_t machine[16];
+        swprintf(machine, 16, L"0x%04X", header.Machine);
+        return std::wstring(L"x64 の PC で動かない形式（machine ") + machine + (header.Machine == IMAGE_FILE_MACHINE_ARM64 ? L"・ARM64）" : L"）");
+    }
+    if (!(header.Characteristics & IMAGE_FILE_EXECUTABLE_IMAGE) || (header.Characteristics & IMAGE_FILE_DLL))
+        return L"起こせる実行ファイルではない（DLL か、作りかけ）";
+    WORD magic = 0;
+    const unsigned long long optional = pe + sizeof(signature) + sizeof(header);
+    if (!readAt(optional, &magic, sizeof(magic)) || (magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC && magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC))
+        return L"壊れている（PE の任意の頭が読めない）";
+    const unsigned long long sections = optional + header.SizeOfOptionalHeader;
+    if (header.NumberOfSections == 0 || header.NumberOfSections > 96) return L"壊れている（節の数がおかしい）";
+    for (WORD i = 0; i < header.NumberOfSections; ++i) {
+        IMAGE_SECTION_HEADER section{};
+        if (!readAt(sections + i * sizeof(section), &section, sizeof(section))) return L"壊れている（節の表が欠けている）";
+        DWORD stored = section.SizeOfRawData;
+        if (section.Misc.VirtualSize != 0 && section.Misc.VirtualSize < stored) stored = section.Misc.VirtualSize;
+        if (stored != 0 && static_cast<unsigned long long>(section.PointerToRawData) + stored > length)
+            return L"壊れている（ファイルが途中で切れている）";
+    }
+    return L"";
+}
+
+ProcessResult runProgram(const std::wstring& path, const std::wstring& arguments, const std::wstring& directory, int timeoutSeconds,
+                         const EnvPairs& extraEnv) {
+    ProcessResult refused;
+    refused.status = -1;
+    // .bat・.cmd を直接起こすと Windows が cmd を挟むので、.exe の他は起こさない
+    const size_t dot = path.find_last_of(L'.');
+    if (dot == std::wstring::npos || _wcsicmp(path.c_str() + dot, L".exe") != 0) {
+        refused.error = L"起こさない: .exe ではない";
+        return refused;
+    }
+    if (path.find(L'"') != std::wstring::npos) {
+        refused.error = L"起こさない: 名前に引用符がある";
+        return refused;
+    }
+    const std::wstring problem = executableProblem(path);
+    if (!problem.empty()) {
+        refused.error = L"起こさない: " + problem;
+        return refused;
+    }
+    std::wstring commandLine = L"\"" + path + L"\"";
+    if (!arguments.empty()) commandLine += L" " + arguments;
+    return collect(spawn(path.c_str(), commandLine, directory, extraEnv, false, true), std::string(), timeoutSeconds);
+}
+
 // ---- 非同期 ----
 
 struct AsyncProcess::Impl {
@@ -282,7 +398,7 @@ AsyncProcess::~AsyncProcess() {
 
 bool AsyncProcess::start(const std::wstring& command, const std::wstring& directory, const EnvPairs& extraEnv) {
     if (started_) { error_ = L"already started"; return false; }
-    Spawned sp = spawn(command, directory, extraEnv, false);
+    Spawned sp = spawn(nullptr, buildCmdLine(command), directory, extraEnv, false, false);
     if (!sp.error.empty()) { error_ = sp.error; return false; }
     impl_->job = sp.job;
     impl_->process = sp.process;

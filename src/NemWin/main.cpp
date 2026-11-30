@@ -14,6 +14,7 @@
 #include "NemCore/TerminalSession.h"
 #include "NemScript/Bindings.h"
 #include "NemScript/Loader.h"
+#include "NemScript/RuntimeStatus.h"
 #include "NemScript/ScriptHost.h"
 #include "NemWin/Clipboard.h"
 #include "NemWin/Dpi.h"
@@ -352,6 +353,7 @@ nem::win::FrameModel BuildFrameModel(App& app, int columns) {
     return m;
 }
 
+// 外部ツールの状態の裏の調べは runOnMain で結果が届く（ここのタイマーは要らない）。
 // compile・grep は子の出力を別スレッドで読み、バッファへ移すのは UI スレッドの pump（CompileEngine）。
 //   走っている間だけ主窓のタイマーで回し、全部終わったら止める。Renderer の kRedrawTimerId・kPreviewTimerId・0x5000〜 と重ねない。
 constexpr UINT_PTR kCompileTimerId = 0x4F43; // 'OC'
@@ -1301,12 +1303,25 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         size_t slash = exeDir.find_last_of(L"\\/");
         if (slash != std::wstring::npos) exeDir.erase(slash);
     }
+    std::wstring jsLoadSummary;
     if (app.script) {
         app.bindings = std::make_unique<nem::Bindings>(app.editor, *app.script);
         nem::Loader loader(*app.script);
         auto r = loader.loadAll(nem::Loader::bundledModesDirectory(exeDir), nem::Loader::initJsPath());
+        jsLoadSummary = r.summary;
         if (!r.summary.empty()) app.editor.echo(r.summary);
+    } else {
+        // JavaScript を起こせないときは、eval-expression・load-file が原因を言う（W-28）
+        nem::registerUnavailableScriptCommands(app.registry);
     }
+    // 外部ツールの状態の画面の WebView2 の行（W-28）。起こせなかったときも調べられるように、いつも差す
+    nem::registerWebView2ToolProbe(app.editor, [&app, jsLoadSummary, modes = nem::Loader::bundledModesDirectory(exeDir)]() {
+        nem::ScriptRuntimeStatus status;
+        status.running = app.script && app.script->ready();
+        status.loadSummary = jsLoadSummary;
+        status.modesDirectory = modes;
+        return status;
+    });
 
     // 統合点 1・8: LLM の仕組み（NemAssist）。Dispatcher は PostMessage で UI スレッドへ（統合点 4 と同じ作法）。
     app.llmSettings = std::make_unique<nem::assist::LLMSettings>();

@@ -81,6 +81,8 @@ struct EditorHost {
     std::function<std::wstring()> stateDirectory;
     // 設定項目を全体の値として変える（customize）。
     std::function<void(const std::wstring& name, const Value& v)> setOption;
+    // 利用者が値を入れたか（set-option・customize・custom.json・init.js の全体の値がある）。grep の既定を場所で選ぶかの判定。
+    std::function<bool(const std::wstring& name)> optionHasUserValue;
 };
 
 // shell-command の本体（構造化の呼び出し）。戻り値 {status, output, timedOut} か、`&` のときは端末のバッファ名（string）。
@@ -95,7 +97,8 @@ int shellCommandTimeoutSeconds(EditorHost& host);
 
 // 出力の表示の規則（§4「出力の行き先」の「どちらでもない（表示）」）: 末尾の改行を 1 つ除いた文字列を、
 // エコーに出すか *Shell Command Output* に出すかを決めて行う。失敗の文言も付ける。
-void showShellOutput(EditorHost& host, const std::wstring& output, int status);
+//   cause は失敗の原因（コマンドが無いなど）。あれば失敗の文言の後ろに足す。
+void showShellOutput(EditorHost& host, const std::wstring& output, int status, const std::wstring& cause = std::wstring());
 
 // 登録簿に shell-command・shell-command-on-region を載せる（引数の無い最小の登録簿なので、
 // 構造化の呼び出しの口は shellCommand()/shellCommandOnRegion() を直接使う）。

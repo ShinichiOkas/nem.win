@@ -524,12 +524,13 @@ Value CustomizeEngine::customizeExternalTools() {
     if (!tools_) throw NemError(L"外部ツールの状態は調べられません");
     rememberOrigin();
     if (origin_.empty() && host_.currentDirectory) origin_ = host_.currentDirectory();
+    // 先に調べる（その場で調べる経路は途中で画面の作り直しを呼ぶので、画面の記録を持つ前に済ませる）
+    tools_->refresh(origin_);
     View& v = views_[kToolsBufferName];
     v.bufferName = kToolsBufferName;
     v.group.clear();
     v.option.clear();
     v.tools = true;
-    tools_->refresh(origin_);
     show(v, std::nullopt);
     if (host_.switchToBuffer) host_.switchToBuffer(v.bufferName);
     return Value::null();

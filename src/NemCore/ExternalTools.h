@@ -30,6 +30,7 @@ struct ToolLine {
     std::wstring value;
     std::wstring option;                  // 設定項目の名前（無ければ空）
     std::function<ToolLater()> deferred;  // あれば value は仮の表示。裏で走らせて置き換える。参照を持たず値だけを捕まえる
+    bool unusable = false;                // 見つかったが起こせないファイル（壊れている・この PC で動かない形式）
 };
 
 struct ToolReport {

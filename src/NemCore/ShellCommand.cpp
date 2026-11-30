@@ -1,6 +1,7 @@
 // NemCore: shell-command（M-!）・shell-command-on-region（M-|）。features.md §4。
 #include "NemCore/ShellCommand.h"
 
+#include "NemCore/ExternalPrograms.h"
 #include "NemCore/ProcessRunner.h"
 
 namespace nem {
@@ -34,6 +35,17 @@ std::wstring failedText(int status) {
     return L"(Shell command failed with code " + std::to_wstring(status) + L")";
 }
 
+// 失敗の原因（分かるときだけ）: 先頭のコマンドがどこにも無い。
+std::wstring failureCause(EditorHost& host, const std::wstring& command, int status) {
+    if (status == 0) return L"";
+    const auto missing = missingProgram(command, dirOf(host));
+    return missing ? missingProgramText(*missing) : std::wstring();
+}
+
+std::wstring withCause(const std::wstring& text, const std::wstring& cause) {
+    return cause.empty() ? text : text + L" " + cause;
+}
+
 } // namespace
 
 int shellCommandTimeoutSeconds(EditorHost& host) {
@@ -45,21 +57,21 @@ int shellCommandTimeoutSeconds(EditorHost& host) {
     return t < 1 ? 1 : t;
 }
 
-void showShellOutput(EditorHost& host, const std::wstring& output, int status) {
+void showShellOutput(EditorHost& host, const std::wstring& output, int status, const std::wstring& cause) {
     std::wstring text = output;
     if (!text.empty() && text.back() == L'\n') text.pop_back(); // 末尾の改行を 1 つ除く
     const bool failed = status != 0;
     if (text.empty()) {
-        echo(host, failed ? failedText(status) + L" and no output" : L"(Shell command succeeded with no output)");
+        echo(host, failed ? withCause(failedText(status) + L" and no output", cause) : L"(Shell command succeeded with no output)");
         return;
     }
     const bool oneLine = text.find(L'\n') == std::wstring::npos;
     if (oneLine && text.size() < 200) {
-        echo(host, failed ? text + L"  " + failedText(status) : text);
+        echo(host, failed ? text + L"  " + withCause(failedText(status), cause) : text);
         return;
     }
     if (host.showSpecialBuffer) host.showSpecialBuffer(L"*Shell Command Output*", output, L"special-mode");
-    if (failed) echo(host, failedText(status));
+    if (failed) echo(host, withCause(failedText(status), cause));
 }
 
 Value shellCommand(EditorHost& host, const std::wstring& commandIn, bool insert) {
@@ -84,9 +96,9 @@ Value shellCommand(EditorHost& host, const std::wstring& commandIn, bool insert)
 
     if (insert) {
         if (host.insertAtPointMarkEnd) host.insertAtPointMarkEnd(r.output);
-        if (r.status != 0) echo(host, failedText(r.status));
+        if (r.status != 0) echo(host, withCause(failedText(r.status), failureCause(host, command, r.status)));
     } else if (!r.timedOut) {
-        showShellOutput(host, r.output, r.status);
+        showShellOutput(host, r.output, r.status, failureCause(host, command, r.status));
     }
     return resultValue(r);
 }
@@ -108,9 +120,9 @@ Value shellCommandOnRegion(EditorHost& host, const std::wstring& commandIn, bool
 
     if (replace) {
         if (host.replaceRegion) host.replaceRegion(r.output);
-        if (r.status != 0) echo(host, failedText(r.status));
+        if (r.status != 0) echo(host, withCause(failedText(r.status), failureCause(host, command, r.status)));
     } else if (!r.timedOut) {
-        showShellOutput(host, r.output, r.status);
+        showShellOutput(host, r.output, r.status, failureCause(host, command, r.status));
     }
     return resultValue(r);
 }

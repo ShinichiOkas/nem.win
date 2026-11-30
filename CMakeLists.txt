@@ -58,6 +58,7 @@ add_library(NemCore STATIC
   # 外部ツールの状態（W-28）: 行の登録簿と、中核が知る依存の調べ方
   src/NemCore/ExternalTools.cpp
   src/NemCore/ExternalToolProbes.cpp
+  src/NemCore/ExternalPrograms.cpp
   src/NemCore/Help.cpp
   # <f1> t の操作一覧（features.md §16）
   src/NemCore/SurvivalCard.cpp
@@ -85,7 +86,8 @@ target_include_directories(NemCore PUBLIC src)
 # RemoteServer の AF_UNIX ソケット（Winsock2: ws2_32）とソケットファイルの ACL（advapi32）
 # TerminalEmulator の文字種（OS の ICU・icu.dll・W-13: icu.lib）
 # Dired の自然順（shlwapi: StrCmpLogicalW・W-19）とごみ箱（IFileOperation: ole32・shell32・uuid）
-target_link_libraries(NemCore PUBLIC ole32 shell32 advapi32 ws2_32 icu shlwapi uuid)
+# ExternalPrograms の実行ファイルの版（version: GetFileVersionInfoW）
+target_link_libraries(NemCore PUBLIC ole32 shell32 advapi32 ws2_32 icu shlwapi uuid version)
 
 # ---- WebView2 SDK（W-2: JS エンジンは Windows 標準の WebView2 ランタイム。同梱・自前のエンジンは置かない） ----
 # ヘッダ WebView2.h と静的 loader WebView2LoaderStatic.lib は Microsoft が NuGet で配る（Microsoft.Web.WebView2）。
@@ -112,6 +114,8 @@ add_library(NemScript STATIC
   src/NemScript/Bindings.cpp
   # 起動時の JS の読み込み（同梱 Resources/modes/*.js → ~/.nem/init.js。js-api.md §5・W-9）
   src/NemScript/Loader.cpp
+  # 外部ツールの状態の WebView2 の行と、JavaScript を起こせないときのコマンドの応答（W-28）
+  src/NemScript/RuntimeStatus.cpp
 )
 target_include_directories(NemScript PUBLIC src)
 target_include_directories(NemScript SYSTEM PUBLIC "${NEM_WEBVIEW2_INCLUDE}")
@@ -127,6 +131,8 @@ add_library(NemAssist STATIC
   src/NemAssist/Http.cpp
   src/NemAssist/LLM.cpp
   src/NemAssist/Agent.cpp
+  # 外部ツールの状態の AI の 3 行（W-28）と、提供元の誤りに足す直し方
+  src/NemAssist/ExternalAI.cpp
 )
 target_include_directories(NemAssist PUBLIC src)
 # Http は WinHTTP（winhttp）、Secrets は資格情報マネージャー（advapi32: CredReadW/CredWriteW/CredDeleteW）

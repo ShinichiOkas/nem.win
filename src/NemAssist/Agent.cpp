@@ -1,6 +1,7 @@
 // NemAssist: M-x llm・siri・llm-*・ai・ai-stop・ai-status（ai.md §4〜§7）。
 //   Win32 の窓・描画に依存しない。時刻だけ OS の GetLocalTime を使う。
 #include "NemAssist/Agent.h"
+#include "NemAssist/ExternalAI.h"
 
 #include <algorithm>
 #include <set>
@@ -263,7 +264,7 @@ void Assistant::stepAgent(const std::shared_ptr<Run>& run) {
         auto a = alive.lock();
         if (!a || !*a) return;
         if (!run->running || run != run_) return; // 止めたあとの応答は捨てる
-        if (!r.ok) { finishAgent(run, false, u2w(r.error)); return; }
+        if (!r.ok) { finishAgent(run, false, explainProviderError(run->provider, u2w(r.error), llm_.settings().ollamaHost())); return; }
         AgentTurn t = parseAgentResponse(run->provider, r.value, run->steps);
         if (t.refused) { finishAgent(run, false, L"応答が拒否されました"); return; }
         std::wstring text = trimW(t.text);
@@ -388,10 +389,10 @@ void Assistant::replaceRegionWithLLM(Provider p) {
     ++llmGeneration_;
 
     std::weak_ptr<bool> alive = alive_;
-    llm_.complete(p, model, kLlmSystem, text, [this, alive, bufName, label, startMarker, endMarker](TextResult r) {
+    llm_.complete(p, model, kLlmSystem, text, [this, alive, p, bufName, label, startMarker, endMarker](TextResult r) {
         auto a = alive.lock();
         if (!a || !*a) return;
-        if (!r.ok) { ed_.echo(label + L": " + r.error); return; }
+        if (!r.ok) { ed_.echo(label + L": " + explainProviderError(p, r.error, llm_.settings().ollamaHost())); return; }
         nem::Buffer* tb = ed_.findBuffer(bufName);
         if (!tb) { ed_.echo(label + L": バッファが閉じられました（" + bufName + L"）"); return; }
         if (tb->readOnly()) { ed_.echo(label + L": Buffer is read-only: " + bufName); return; }
@@ -440,7 +441,7 @@ void Assistant::listModelsToBuffer() {
     llm_.listModels(p, [this, alive, p, pn](bool ok, std::vector<std::wstring> models, std::wstring error) {
         auto a = alive.lock();
         if (!a || !*a) return;
-        if (!ok) { ed_.echo(pn + L": " + error); return; }
+        if (!ok) { ed_.echo(pn + L": " + explainProviderError(p, error, llm_.settings().ollamaHost())); return; }
         nem::Buffer& b = ed_.getOrCreateBuffer(L"*LLM Models*");
         std::wstring body = L"# " + pn + L" のモデル（M-x llm-set-model で選ぶ）\n";
         for (const auto& m : models) body += m + L"\n";
@@ -707,6 +708,9 @@ void Assistant::install() {
         c.body = [this](const nem::CallContext&) { return agentStatus(); };
         reg.define(std::move(c));
     }
+
+    // 外部ツールの状態の画面（W-28）の AI の行
+    registerAssistantToolProbes(ed_, llm_, alive_);
 
     // C-g（keyboard-quit）が実装済みなら、本体を包んで走っている ai も止める（§5.1）。
     //   未実装のあいだは触らない（中核が keyboard-quit を実装したあとに install を呼ぶ）。

@@ -1,6 +1,7 @@
 // NemCore: M-x grep。features.md §3。Win32 の窓・描画には依存しない（kernel32 だけ）。
 #include "NemCore/Grep.h"
 
+#include "NemCore/ExternalPrograms.h"
 #include "NemCore/ProcessRunner.h"
 
 #include <windows.h>
@@ -35,9 +36,22 @@ std::vector<std::wstring> splitLines(const std::wstring& text) {
 } // namespace
 
 bool gitAvailable() {
-    wchar_t buf[MAX_PATH * 2];
-    DWORD n = SearchPathW(nullptr, L"git", L".exe", MAX_PATH * 2, buf, nullptr);
-    return n > 0 && n < MAX_PATH * 2;
+    // 壊れた git.exe は無いものとする（既定で選ぶと cmd が起こして、画面にダイアログが出る）
+    const auto git = findProgram(L"git");
+    return git && runnableProgram(*git);
+}
+
+bool grepFailed(const std::wstring& command, const std::wstring& directory, int status) {
+    return status >= 2 || status < 0 || (status != 0 && missingProgram(command, directory).has_value());
+}
+
+std::wstring grepFailureCause(const std::wstring& command, const std::wstring& directory, const std::wstring& firstOutput) {
+    if (const auto missing = missingProgram(command, directory))
+        return missingProgramText(*missing) + L"。grep-command は M-x customize-option で変えられる";
+    if (firstOutput.find(L"not a git repository") != std::wstring::npos)
+        return L"git の管理外です（git grep は使えない。grep-command が既定のままなら findstr に切り替わる）: " + firstOutput;
+    if (firstOutput.empty()) return L"出力はありません";
+    return firstOutput.size() > 200 ? firstOutput.substr(0, 200) + L"…" : firstOutput;
 }
 
 std::wstring defaultGrepCommand() {
@@ -63,12 +77,22 @@ std::wstring completeInteractiveGrepInput(const std::wstring& inputIn) {
 
 GrepEngine::GrepEngine(EditorHost& host, CompileEngine& compile) : host_(host), compile_(compile) {}
 
-std::wstring GrepEngine::grepCommand() const {
+GrepChoice GrepEngine::chooseGrepCommand(const std::wstring& directory) const {
+    std::wstring value;
     if (host_.getOption) {
         auto v = host_.getOption(L"grep-command");
-        if (v && v->isString() && !v->s.empty()) return v->s;
+        if (v && v->isString()) value = v->s;
     }
-    return defaultGrepCommand();
+    const bool user = host_.optionHasUserValue && host_.optionHasUserValue(L"grep-command");
+    if (!value.empty() && user) return {value, GrepCommandSource::UserValue};
+    if (!value.empty() && value != defaultGrepCommand()) return {value, GrepCommandSource::ReplacedDefault};
+    if (!gitAvailable()) return {L"findstr /s /n", GrepCommandSource::AutoNoGit};
+    if (insideGitWorkTree(directory)) return {L"git grep -n", GrepCommandSource::AutoGit};
+    return {L"findstr /s /n", GrepCommandSource::AutoOutsideGit};
+}
+
+std::wstring GrepEngine::grepCommand() const {
+    return chooseGrepCommand(host_.currentDirectory ? host_.currentDirectory() : std::wstring()).command;
 }
 
 std::wstring GrepEngine::formatResult(const std::vector<std::wstring>& resultLines, long long limit,
@@ -112,7 +136,7 @@ Value GrepEngine::grep(const std::optional<std::wstring>& pattern,
     }
 
     // pattern を渡す（AI・MCP 向け）: 終わるまで待つ。
-    const std::wstring command = buildGrepCommandLine(grepCommand(), *pattern);
+    const std::wstring command = buildGrepCommandLine(chooseGrepCommand(directory).command, *pattern);
     const int timeout = shellCommandTimeoutSeconds(host_);
     ProcessResult r = runProcess(command, directory, std::string(), timeout);
     if (!r.error.empty()) throw NemError(r.error);
@@ -125,8 +149,13 @@ Value GrepEngine::grep(const std::optional<std::wstring>& pattern,
         if (loc && resolveErrorFile(directory, loc->file)) results.push_back(l);
     }
 
-    if (!r.timedOut && r.status >= 2) {
+    if (!r.timedOut && grepFailed(command, directory, r.status)) {
         std::wstring head = r.output.substr(0, 300);
+        std::wstring first;
+        for (const auto& l : outLines)
+            if (!trimWs(l).empty()) { first = trimWs(l); break; }
+        if (const auto missing = missingProgram(command, directory))
+            head = grepFailureCause(command, directory, first) + L"\n" + head;
         throw NemError(L"grep が失敗しました（終了コード " + std::to_wstring(r.status) + L"）: " + head);
     }
 

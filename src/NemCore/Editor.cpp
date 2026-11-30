@@ -282,6 +282,7 @@ void Editor::installEditorHost() {
     };
     // 状態の置き場は %USERPROFILE%\.nem（NEM_HOME があればそれ。Persist.h）
     host.stateDirectory = [] { return nemDirectory(); };
+    host.optionHasUserValue = [this](const std::wstring& name) { return options.globalValue(name).has_value(); };
     // startTerminal は端末の役（TerminalSession）が差し込む。addHistory は installExtras（SearchMacroExtras）が埋める。
 
     compile = std::make_unique<CompileEngine>(host);

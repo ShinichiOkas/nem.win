@@ -54,6 +54,26 @@ ProcessResult runProcess(const std::wstring& command,
                          int timeoutSeconds,
                          const EnvPairs& extraEnv = toolEnv());
 
+// ---- 実行ファイルを直接起こす（状態の画面の版の確認。W-28） ----
+//   cmd.exe を経由すると、起こせないファイル（壊れた exe・別の CPU の exe）を cmd がシェルに回し、
+//   「お使いの PC ではこのアプリは実行できません」のダイアログが画面に出る。状態の確認はこの道だけを使う。
+
+// 起こす前の確かめ: ファイルの頭を読み（起こさない）、この PC（x64 の Windows）で起こせる形かを返す。空なら起こせる。
+//   MZ・PE の頭、machine（x64 か x86）、DLL でないこと、節がファイルの中にあること（途中で切れていないこと）を見る。
+std::wstring executableProblem(const std::wstring& path);
+
+// アプリの実行エイリアス（WindowsApps の中身の無い再解析点）か。中身は読めない。
+bool isAppExecutionAlias(const std::wstring& path);
+
+// path（.exe の完全な名前）をシェルを経由せずに直接起こして出力を集める。executableProblem が空でなければ起こさない。
+//   起こせなくても画面にダイアログを出さない（エラーモードを立てて、失敗は戻り値で受ける）。起こさない・起こせないときは error に理由
+//   （起こさなかったときは「起こさない: 」で始まる）。
+ProcessResult runProgram(const std::wstring& path,
+                         const std::wstring& arguments,
+                         const std::wstring& directory,
+                         int timeoutSeconds,
+                         const EnvPairs& extraEnv = toolEnv());
+
 // 非同期実行。別スレッドで読み、行がそろった分だけ溜める。メインスレッドは pump() を周期的に呼ぶ。
 class AsyncProcess {
 public:
