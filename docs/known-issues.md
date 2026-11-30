@@ -5,6 +5,10 @@
 | 番号 | 内容 | 根拠 |
 |---|---|---|
 | K-1 | B7（IME の保留）は未解決。利用者の指示で、保留を作らずに進む（2026-12-01）。中核が前置きのキーに返事をする前に次の字を打つと、IME に入りうる。本物の中核は速いので起きにくい見込みだが、確かめていない | `docs/proto-logs/b7-real-ime-1.log`〜`3.log` |
+| K-FEAT-1 | compile・recompile・kill-compilation・next-error・previous-error・compile-goto-error・grep（役 E）は実行を伴う確かめが未実施（子プロセスを走らせる --drive の試験が作業環境の自動の権限判定で拒否された）。確かめたのはビルドと --dump-registry（実装あり）だけ。試す手: M-x compile・C-x の次に `・M-x grep | next/src/features/compile・grep |
+| K-FEAT-2 | pattern を渡した grep（AI・MCP 向け）は中核のスレッドで終わるまで待つ（最大 shell-command-timeout 秒、その間は打鍵に応じない） | next/src/features/grep/Grep.cpp |
+| K-FEAT-3 | コマンドが見つからないときの原因の文言（main の ExternalPrograms の missingProgram・W-28）は載せ替えていない。*compilation*・*grep* に cmd の出力は出る | next/src/features/compile/Compile.cpp finished |
+| K-FEAT-4 | Dired の q（quit-window）は Dired をバッファの一覧の古い側へ回さない（中核に回す口が無い・features.md §1） | next/src/core/Commands.cpp quit-window |
 | K-JS-1 | eval-expression は間接 eval なので、トップレベルの let・const が次の eval や後のファイルから見えない（mac は見える。var・function・globalThis への代入は見える） | next/js/worker.js evalSource |
 | K-JS-2 | JS が 30 秒答えない（暴走）と realm を使えない扱いにし、以後の JS は全部誤りになる（作り直し JsPort::resetRealm は中核が呼ぶ。呼ぶ所はまだ無い）。WebView2 のプロセスが落ちた時も同じ | next/src/core/JsPort.cpp |
 | K-TEXT-1 | 後ろ向きの正規表現の検索は行の頭から区切って走査する。前の行から始まり改行をまたぐ一致は、先頭からの走査と違うことがある。見つからないときは大きいバッファで走査を何度か繰り返す | next/src/text/Search.cpp search |

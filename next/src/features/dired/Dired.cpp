@@ -273,6 +273,13 @@ Buffer& openBuffer(Editor& ed, const std::wstring& directory) {
   b.text.setUndoRecording(false);
   b.setContent(formatText(st));
   ed.setMajorMode(b, L"dired-mode");
+  // g（revert-buffer）の読み直し
+  Editor* e = &ed;
+  const BufferId id = b.id;
+  b.ensure<std::function<void()>>(L"revert") = [e, id] {
+    if (Buffer* x = e->buffer(id))
+      if (DiredState* d = stateOf(*x)) refresh(*e, *x, *d);
+  };
   gotoLine(ed, b, defaultLine(st));
   return b;
 }
@@ -508,27 +515,6 @@ void registerDired(Editor& ed) {
       return r;
     })(prefix, std::move(args), proceed);
   };
-
-  // g（revert-buffer）: Dired のバッファは一覧を読み直す。ほかのバッファは元の本体のまま。
-  Command* rv = ed.commands().findMutable(L"revert-buffer");
-  const bool had = rv && rv->implemented;
-  std::function<Value(const CallContext&)> oldBody = had ? rv->body : nullptr;
-  auto oldCollect = rv ? rv->collect : Editor::Collect{};
-  Command& r = ed.implement(L"revert-buffer", [e, oldBody](const CallContext& c) {
-    Buffer& b = e->working();
-    if (DiredState* st = stateOf(b)) {
-      refresh(*e, b, *st);
-      return Value::null();
-    }
-    if (!oldBody) throw NemError(L"未実装: revert-buffer");
-    return oldBody(c);
-  });
-  if (oldCollect) {
-    r.collect = [e, oldCollect](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
-      if (stateOf(e->working())) proceed(std::move(args));
-      else oldCollect(prefix, std::move(args), proceed);
-    };
-  }
 }
 
 }  // namespace nem::core

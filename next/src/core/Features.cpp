@@ -8,6 +8,7 @@ void registerHelpBasics(Editor& ed);
 void registerSearchCommands(Editor& ed);
 void registerCoreCommands(Editor& ed);
 void registerDired(Editor& ed);
+void registerCompile(Editor& ed);  // compile・next-error・grep（features/compile・grep）
 void registerHelpFeature(Editor& ed);
 void registerEditFeatures(Editor& ed);
 void registerTerminal(Editor& ed);
@@ -23,6 +24,7 @@ void registerAllFeatures(Editor& ed) {
   registerSearchCommands(ed);
   registerCoreCommands(ed);
   registerDired(ed);
+  registerCompile(ed);
   registerHelpFeature(ed);
   registerEditFeatures(ed);
   registerTerminal(ed);
