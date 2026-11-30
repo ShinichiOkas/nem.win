@@ -223,6 +223,24 @@ nem.defineAIPreset({name: "aa-throw", tools: ["pwd"], system: function () { thro
     Check "markdown preview page highlights code with nem.highlight" ($pv.Contains('<code class="language-javascript"><span class="f-keyword">const</span>')) ($pv.Substring(0, [Math]::Min(600, $pv.Length)))
     Check "undecodable file is an error" ((Echo-Of (Section $o "bad")) -match '^Cannot read .*bad\.bin: 文字コードが読めません（utf-8・cp932 のどれでもない）$') (Echo-Of (Section $o "bad"))
 
+    $o = Run-Nem ("sleep 2500`nkey C-x`nkey C-f`ntype hl.md`nkey RET`ndump md2`nkey M-x`ntype save-options`nkey RET`n" +
+        "key M-x`ntype customize-group`nkey RET`ntype faces`nkey RET`n" +
+        (Eval-Step "nem.bufferString().split('\n').filter(function (l) { return /^  [^ ]*[+:][^ ]*: /.test(l); }).length + ' internal faces'" "faces"))
+    Check "layered code-block faces are not listed or saved" ((Echo-Of (Section $o "faces")) -eq "0 internal faces" -and -not (Get-State "custom.json").Contains("+")) ((Echo-Of (Section $o "faces")) + " " + (Get-State "custom.json"))
+    Remove-Item -LiteralPath (Join-Path $home_ "custom.json") -ErrorAction SilentlyContinue
+
+    # 利用者のモードの alignTables は markdown-mode と同じに表の桁を揃えて見せる（本文は変えない。js-api §3.4・display.md §6）
+    Put "init.js" 'nem.defineMajorMode({name: "tbl-mode", extensions: ["tbl"], syntax: {alignTables: true}});'
+    $table = "| a | bbbb |`n|---|---|`n| cccccc | d |`nz`n"
+    foreach ($n in "t.tbl", "t.md", "t.txt") { [System.IO.File]::WriteAllText((Join-Path $tmp $n), $table, $utf8) }
+    $o = Run-Nem ("sleep 2500`nkey C-x`nkey C-f`ntype t.tbl`nkey RET`nkey M->`ndump cells tbl`nkey C-x`nkey C-f`ntype t.md`nkey RET`nkey M->`ndump cells md`n" +
+        "key C-x`nkey C-f`ntype t.txt`nkey RET`nkey M->`ndump cells txt`n" + (Eval-Step "nem.bufferString().length" "len"))
+    function Cells-Of([string]$name) { return ((Section $o "cells $name") -split "`n" | Where-Object { $_ -notmatch '^(#####|=|---|font:|echo:)' } | ForEach-Object { $_ -replace '\{[^}]*\}\s*', '' }) -join "`n" }
+    Check "alignTables of a user mode lays out like markdown-mode" ((Cells-Of "tbl") -eq (Cells-Of "md") -and (Cells-Of "tbl") -ne (Cells-Of "txt")) ((Section $o "cells tbl") + (Section $o "cells md") + (Section $o "cells txt"))
+    Check "alignTables does not change the text" ((Echo-Of (Section $o "len")) -eq [string]$table.Length) (Echo-Of (Section $o "len"))
+    Remove-Item -LiteralPath (Join-Path $home_ "init.js")
+
+
     # ---- 10) NEM_HOME が無ければ %USERPROFILE%\.nem（§1.1）。履歴の名前は nem.mac の綴り（§1.7）
     [Environment]::SetEnvironmentVariable("NEM_HOME", $null)
     try {
