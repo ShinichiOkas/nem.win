@@ -30,10 +30,25 @@ inline std::optional<text::SyntaxInfo> syntaxInfoOf(Editor& ed, const Buffer& b)
 // 書記素の並び
 inline std::vector<std::wstring> graphemes(const std::wstring& s) {
   std::vector<std::wstring> out;
-  text::Text t(s);
-  const Pos n = t.size();
-  out.reserve(static_cast<std::size_t>(n));
-  for (Pos i = 0; i < n; ++i) out.push_back(t.substring(i, i + 1));
+  out.reserve(s.size());
+  // 改行は必ず書記素の切れ目。ASCII だけ（CR なし）の行は 1 字が 1 書記素なので写すだけにする（大きい本文で速い。K-ED-3）
+  for (std::size_t begin = 0; begin < s.size();) {
+    std::size_t end = begin;
+    bool plain = true;
+    while (end < s.size()) {
+      const wchar_t c = s[end++];
+      if (c >= 0x80 || c == L'\r') plain = false;
+      if (c == L'\n') break;
+    }
+    if (plain) {
+      for (std::size_t i = begin; i < end; ++i) out.emplace_back(1, s[i]);
+    } else {
+      text::Text t(s.substr(begin, end - begin));
+      const Pos n = t.size();
+      for (Pos i = 0; i < n; ++i) out.push_back(t.substring(i, i + 1));
+    }
+    begin = end;
+  }
   return out;
 }
 
@@ -41,6 +56,7 @@ inline std::vector<std::wstring> graphemes(const std::wstring& s) {
 inline bool letterOrDigit(const std::wstring& g) {
   if (g.empty()) return false;
   const wchar_t ch = g[0];
+  if (ch < 0x80) return (ch >= L'0' && ch <= L'9') || (ch >= L'a' && ch <= L'z') || (ch >= L'A' && ch <= L'Z');
   if (IS_HIGH_SURROGATE(ch)) return true;
   WORD type = 0;
   if (!GetStringTypeW(CT_CTYPE1, &ch, 1, &type)) return false;
