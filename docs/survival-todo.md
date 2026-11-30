@@ -7,9 +7,9 @@
 
 - 全 86 件 + 利用者報告 2 件（R01・R02）
 - 済（撮影または selftest で確認済み）: 84 件 + 報告 2 件
-- 不具合: 1 件（T050）
+- 不具合: 0 件
 - 未実装（登録簿にコマンドが無い・implemented:false）: 0 件
-- 着手中（裏の役）: 1 件（T077）
+- 着手中（裏の役）: 2 件（T050・T077）
 - 未確認（nem.win での実装状況をまだ確かめていない）: 0 件
 
 確かめの土台（2026-11-30）: `nem-selftest` は 47fd1f8 で 1044/1044 通過。`nem-spec --registry` の出力は、コマンド 198 件・未実装 2 件（scroll-down-command・scroll-up-command）・全体キーマップ 136 件。備考の「キー列台本」「selftest」は中核の検査で確認したことを指し、「窓で確認」は nem.exe を起こしてキー列を窓へ送り、撮影（`scripts/snapshot.ps1`）やファイルの中身で確かめたことを指す。`spec-diff.py` の nem.mac との食い違いは初回の測定で 85 件（その後は測り直していない。個別は各項目の備考）。
@@ -131,7 +131,7 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T050 | M-%（query-replace） | 不具合 | 役C: 票: 窓がいまの一致を強調しない（撮影で確認。nem.mac は searchHighlight で強調。中核の値は extras->queryReplace.state()->match で取れる。描画は src/NemWin の持ち場なので未修正）。ほかは窓で確認: M-% → 「Query replace: 」→ 「Query replace foo with: 」→「Query replacing foo with BAR: (? for help)」、応答キーも効く（T052〜T057）。対話中のキーでカーソルが窓で動かない不具合は直した。答えは履歴 replace に入り、C-x u 1 回で全部戻る（中核の検査） |
+| T050 | M-%（query-replace） | 着手中 | 役A: 引き継ぎ。窓でいまの一致を強調する修正中。これまでの記録: 役C: 票: 窓がいまの一致を強調しない（撮影で確認。nem.mac は searchHighlight で強調。中核の値は extras->queryReplace.state()->match で取れる。描画は src/NemWin の持ち場なので未修正）。ほかは窓で確認: M-% → 「Query replace: 」→ 「Query replace foo with: 」→「Query replacing foo with BAR: (? for help)」、応答キーも効く（T052〜T057）。対話中のキーでカーソルが窓で動かない不具合は直した。答えは履歴 replace に入り、C-x u 1 回で全部戻る（中核の検査） |
 | T051 | M-C-%（正規表現の query-replace） | 済 | 役A: 窓側を修正（b9b4f6f。Ctrl を含む組でも記号は Shift 後の字にする。C-_ も同じ原因で直った）し、窓で確認（C-M-% → 「Query replace regexp: 」→ [a-z]+([0-9]) → n$1 → ! で 3 件を置換）。M-x query-replace-regexp の窓の確認と、$1 の中核の検査は役C |
 | T052 | 応答 SPC（置換して次へ） | 済 | 窓で確認（撮影）: SPC で置換して次へ |
 | T053 | 応答 `,`（置換して留まる） | 済 | 窓で確認（撮影）: , で置換して「(replaced — SPC for next)」、カーソルは置換した所の後ろ |
