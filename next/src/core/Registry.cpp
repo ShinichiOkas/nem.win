@@ -76,7 +76,10 @@ void setupRegistry(Editor& ed) {
   if (const Value* opts = reg.get(L"options")) {
     for (const Value& o : opts->list) {
       const std::wstring name = str(o, L"name");
-      if (ed.options().find(name) || name == L"c-basic-offset") continue;  // c-basic-offset は同梱の JS が宣言する
+      // 同梱の JS が宣言する設定はコアで宣言しない（AD-5・README の変更の記録: 指示・既定モデル・エラーの行の正規表現をコアに書かない）
+      if (ed.options().find(name) || name == L"c-basic-offset" || name == L"llm-instructions" || name == L"llm-default-models" ||
+          name == L"compilation-error-regexp" || name == L"grep-result-regexp")
+        continue;
       const Value* d = o.get(L"default");
       OptionDecl decl{name, str(o, L"type", L"any"), d ? *d : Value::null(), str(o, L"doc"),
                       str(o, L"scope") == L"buffer" ? OptionScope::Buffer : OptionScope::Global, str(o, L"group", L"editing")};
