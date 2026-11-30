@@ -93,7 +93,10 @@ void registerRegisterCommands(Editor& ed) {
     const text::MarkerId marker = b.text.addMarker(b.point());
     auto last = std::make_shared<Pos>(b.point());
     Buffer* kept = &b;
-    b.onKill.push_back([kept, marker, last] { *last = kept->text.markerPos(marker); });
+    // レジスタを上書きしたら目印は外れる。その時は last も捨てられるので、閉じる時に何もしない
+    b.onKill.push_back([kept, marker, weak = std::weak_ptr<Pos>(last)] {
+      if (auto p = weak.lock()) *p = kept->text.markerPos(marker);
+    });
     (*regs)[name] = Register{false, {}, b.id, marker, b.name, last};
     e->message(L"Saved position in register " + name);
     return Value::null();
