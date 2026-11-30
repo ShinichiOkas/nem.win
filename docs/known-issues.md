@@ -36,7 +36,7 @@
 | K-OS-2 | ジャンプリストは OS の自動の「最近」だけ。W-25 の固定タスク「新しい窓」は付けていない（引数なしの 2 つ目の起動は spec files-state §4.2 では「前に出すだけ」で、新しい窓にならないため） | next/src/features/os/ShellIntegration.cpp |
 | K-OS-3 | テキストのドラッグ＆ドロップ・共有・トースト通知・Windows の検索は未着手（docs/os-integration.md） | next/src/shell/Shell.cpp onDrop |
 | K-OS-4 | 起動の後に引数のファイルが開くまで、まっさらな LOCALAPPDATA の試験では数秒かかった（JS の場の立ち上げの後に開く。仕様の順どおり。性能は未測定） | next/src/core/Core.cpp run |
-| K-OS-5 | マウス: 2 回押しの語の判定は IsCharAlphaNumericW（サロゲートの字は全部語とみなす）。最後の行より下を押すとバッファの末尾（nem.mac は最後の行のその桁）。実際のマウスでの確かめは未実施（中核は --drive の mouse の手で確かめた） | next/src/core/View.cpp handleMouse |
+| K-OS-5 | マウス: 2 回押しの語の判定は IsCharAlphaNumericW（サロゲートの字は全部語とみなす）。最後の行より下を押すとバッファの末尾（nem.mac は最後の行のその桁）。確かめは --drive の mouse の手と、自分の画面の外の窓へのマウスのメッセージ（2 回押し・ドラッグ・窓の外へのドラッグ・横送りの行・ミニバッファ）。実物のマウス・拡大率の違う画面・IME の変換中のクリックは未確認 | next/src/core/View.cpp handleMouse |
 | K-PV-5 | 窓の試験で 1 回だけ（00:54・メモリが逼迫した時間）、プレビューの窓が出なかった。打った字を足す回だったのにバッファは未変更のまま終了しており、積んだ打鍵が届いていない見込み（プレビューの窓の側とは限らない）。原因は未調査。同じ版のその後の起動では出た。再発したら NEM_SNAPSHOT で主窓を撮ると切り分けられる | next/src/shell/Shell.cpp |
 | K-TERM-1 | 端末の全角の判定が中身（termCharWidth・terminal.md §3.7）と窓の格子（ShellRender の isWide）で別の表。絵文字・一部の記号で桁がずれうる | next/src/shell/ShellRender.cpp isWide |
 | K-TERM-2 | 端末の顔は「term:…」という名前で顔の表に足す。顔の一覧・customize に出うる。真色を大量に使う出力では顔が増え続ける（引くのは順に比べるので遅くなる・番号は 16 ビット）。打ち消し線は描かない | next/src/features/terminal/Terminal.cpp faceName |
@@ -51,5 +51,4 @@
 | K-SPEC-4 | js-api §3.4 の nem.highlight の例は f-type だが、見た目が同じ顔は名前の順で先の物になる（Mac の Highlight.swift highlightHTML を読むと f-builtin になりうる。nem.win も同じ。Mac では実行して確かめていない）。nem.mac への文書の直しの提案 | external/nem.mac/docs/spec/js-api.md §3.4 |
 | K-M-1 | 【役 H】M-x set-option の値の問いに今の値が初期入力で入り、打った字が後ろに足される（fill-column で 20 を打つと 7020）。mac の問いは `Set <名> to (<型>, now <今の値>): ` で入力は空 | next/src/features/customize/Customize.cpp set-option の collect・external/nem.mac/Sources/NemCore/Options.swift |
 | K-M-2 | 【役 H】旧版にあった M-x customize-external-tools（外部の道具の状態と失敗の表示。survival の H-S・H-D1〜D9）が無い（「定義されていません」） | 役 M の打鍵の確かめ（rewrite 9bfd6c9） |
-| K-M-3 | 【役 K】ミニバッファの中をクリックしても点が移らない（旧 nem.win は移った。W-30。mac は扱わない） | next/src/shell/ShellRender.cpp hitTest |
 | K-OS-8 | 横に送っている長い行は、押した字へカーソルが移ると送り量が変わり、字がポインターの下から動く。そのため押してから引くと範囲が飛び、2 回押しの 2 打目が別の字になりうる（押した 1 回の位置は合う）。R02 の送り方（カーソルのある行だけ送る）との組み合わせ | next/src/shell/ShellRender.cpp hitTest・lineShift |
