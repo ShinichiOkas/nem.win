@@ -64,6 +64,7 @@ public:
     Rgba modelineBackground() const;   // 選んでいる窓のモードライン
     Rgba modelineInactiveBackground() const;
     Rgba cursor() const { return fg_; }
+    Rgba region() const;               // リージョン（ポイントとマークの間）の背景。アクセント色を背景に重ねる
 
     // ColorRef → 実際の色。None と知らない名前は defaultFor（既定の前景色か背景色）を返す。
     Rgba resolve(const ColorRef& ref, const Rgba& defaultFor) const;

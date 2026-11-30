@@ -295,6 +295,18 @@ nem::win::FrameModel BuildFrameModel(App& app) {
         v.point = static_cast<size_t>(w->point());
         v.topLine = static_cast<size_t>(w->startLine());
         v.selected = (w == selected);
+        // リージョン（ポイントとマークの間）。マークが有効（markActive）なバッファだけ。位置は書記素 → UTF-16 のオフセットに直す。
+        if (w->buffer().markActive) {
+            if (auto mk = w->buffer().mark()) {
+                const long long a = std::min<long long>(*mk, w->point());
+                const long long b = std::max<long long>(*mk, w->point());
+                if (b > a) {
+                    v.regionActive = true;
+                    v.regionStart = w->buffer().utf16Offset(a);
+                    v.regionEnd = w->buffer().utf16Offset(b);
+                }
+            }
+        }
         // 統合点 7: 端末のバッファはモードラインに Term:char／Term:copy／Term:exited を出す（端末でなければ空のまま）。
         std::wstring term = app.editor.terminalHost().modeLineName(w->buffer());
         if (!term.empty()) v.modeline = L"-UUU:----F1  " + w->buffer().name() + L"   (" + term + L")";
@@ -973,12 +985,22 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_KEYDOWN:
         if (!app) return DefWindowProc(hwnd, msg, wParam, lParam);
         // 統合点 2（keys.md §7.1 ①）: 前置きの途中でなければ IME（TIP）に先に見せる。食べたら何もしない。
-        if (!app->editor.dispatcher.pending() && app->tsf.isActive() && app->tsf.handleKeyDown(wParam, lParam)) return 0;
+        //   ただし Ctrl／Alt を押した組（C-e など）は、未確定文字列が無ければ IME に見せない（IME が食うと C-e が効かない）。
+        {
+            const bool chord = (GetKeyState(VK_CONTROL) & 0x8000) != 0 || (GetKeyState(VK_MENU) & 0x8000) != 0;
+            if (!app->editor.dispatcher.pending() && app->tsf.isActive() && (!chord || app->tsf.isComposing()) &&
+                app->tsf.handleKeyDown(wParam, lParam)) return 0;
+        }
         if (OnKeyDown(*app, hwnd, wParam, lParam, false)) {
             // Key として処理した打鍵（ESC x → M-x など）は、TranslateMessage が続けて積む WM_CHAR を捨てる。
             // 捨てないと、開いたばかりのミニバッファに 'x' が入る。
+            // 捨てるのは同じキー（同じスキャンコード）の WM_CHAR だけ。次の打鍵の文字まで巻き込まない。
             MSG chr;
-            while (PeekMessageW(&chr, hwnd, WM_CHAR, WM_DEADCHAR, PM_REMOVE)) {}
+            const UINT scan = static_cast<UINT>((lParam >> 16) & 0xFF);
+            while (PeekMessageW(&chr, hwnd, WM_CHAR, WM_DEADCHAR, PM_NOREMOVE) &&
+                   static_cast<UINT>((chr.lParam >> 16) & 0xFF) == scan) {
+                PeekMessageW(&chr, hwnd, WM_CHAR, WM_DEADCHAR, PM_REMOVE);
+            }
             return 0;
         }
         return DefWindowProc(hwnd, msg, wParam, lParam);
@@ -1203,6 +1225,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     // 統合点 4: 主スレッドへの渡し口（別スレッドから PostMessage）。remoteHost の runOnMain は editor.runOnMain を使う。
     app.editor.runOnMain = [hwnd](std::function<void()> fn) { PostToMain(hwnd, std::move(fn)); };
     app.editor.redisplay = [hwnd]() { InvalidateRect(hwnd, nullptr, FALSE); };
+    // save-buffers-kill-terminal（C-x C-c）の終了の口。未保存の確かめは中核が済ませている。WM_CLOSE → DestroyWindow → WM_DESTROY の既存の終了処理へ流す。
+    app.editor.quitHandler = [hwnd]() { PostMessageW(hwnd, WM_CLOSE, 0, 0); };
 
     // 統合点 5: ミニバッファで尋ねる口。askString は 4 引数（AskOptions つき）で差し込む（3 引数だと補完が落ちる）。
     app.editor.askString = [&app, hwnd](const std::wstring& prompt, const std::wstring& history,

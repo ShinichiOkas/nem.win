@@ -221,6 +221,36 @@ void registerFileCommands(Editor& ed) {
         reg.define(std::move(c));
     }
 
+    // save-buffers-kill-terminal（C-x C-c）: nem.mac Builtins.swift と同じ。ファイルを持つ未保存のバッファが無ければそのまま終了、
+    //   あれば "Modified buffers exist (a, b); exit anyway? (yes or no) " と尋ね、y で始まる答えなら終了、それ以外はエコーを消す。
+    //   終了そのものは quitHandler（NemWin が差し込む）。外の口・AI からは呼べない（remote の never）。マクロには記録しない。
+    {
+        Command c;
+        c.name = L"save-buffers-kill-terminal";
+        c.doc = L"終了する（未保存があれば確かめる）";
+        c.returnType = L"null";
+        c.recordable = false;
+        c.interactive = true;
+        c.body = [E](const CallContext&) -> Value {
+            std::wstring dirty;
+            for (Buffer* b : E->buffers()) {
+                auto it = E->fileStates.find(b);
+                if (it == E->fileStates.end() || !it->second.path || !b->modified()) continue;
+                if (!dirty.empty()) dirty += L", ";
+                dirty += b->name();
+            }
+            if (dirty.empty()) { if (E->quitHandler) E->quitHandler(); return Value::null(); }
+            if (!E->askString) throw NemError(L"save-buffers-kill-terminal: 未保存のバッファがあり、確かめを尋ねられません（対話でだけ呼べます）");
+            E->askString(L"Modified buffers exist (" + dirty + L"); exit anyway? (yes or no) ", L"",
+                         [E](const std::wstring& ans) {
+                             if (!ans.empty() && (ans[0] == L'y' || ans[0] == L'Y')) { if (E->quitHandler) E->quitHandler(); }
+                             else E->echo(L"");
+                         });
+            return Value::null();
+        };
+        reg.define(std::move(c));
+    }
+
     // buffer-list は FrameCommands.cpp（Frames の bufferListValue。最近使っていない順・いまが末尾。台本 10）。
 }
 

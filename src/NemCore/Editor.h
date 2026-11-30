@@ -221,6 +221,8 @@ public:
     // 主スレッドへの渡し口（NemWin が入れる。無ければ受けたスレッドで処理する）。
     std::function<void(std::function<void()>)> runOnMain;
     std::function<void()> redisplay;
+    // 終了の口（save-buffers-kill-terminal が確かめの後に呼ぶ。nem.mac の quitHandler）。NemWin が差し込む（窓を閉じて PostQuitMessage）。無ければ何もしない。
+    std::function<void()> quitHandler;
     // プレビューの窓（features.md §18）。NemWin（WebView2）が差し込む。無ければ preview-buffer は「未実装: preview-buffer（表示側が無い）」。
     //   html はモードの preview が返した完全な HTML 文書。基準の場所（baseURL）はバッファのディレクトリ。
     std::function<void(Buffer& buffer, const std::wstring& html)> showPreview;
