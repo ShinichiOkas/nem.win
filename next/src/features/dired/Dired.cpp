@@ -57,15 +57,15 @@ std::optional<std::wstring> parentDir(const std::wstring& d) {
   return d.substr(0, pos);
 }
 
-bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
+bool exists(const std::wstring& p) { return GetFileAttributesW(osPath(p).c_str()) != INVALID_FILE_ATTRIBUTES; }
 bool samePath(const std::wstring& a, const std::wstring& b) { return _wcsicmp(a.c_str(), b.c_str()) == 0; }
 
 bool deleteRecursive(const std::wstring& path) {
-  const DWORD a = GetFileAttributesW(path.c_str());
+  const DWORD a = GetFileAttributesW(osPath(path).c_str());
   if (a == INVALID_FILE_ATTRIBUTES) return false;
   if ((a & FILE_ATTRIBUTE_DIRECTORY) && !(a & FILE_ATTRIBUTE_REPARSE_POINT)) {
     WIN32_FIND_DATAW fd{};
-    HANDLE h = FindFirstFileW(joinPath(path, L"*").c_str(), &fd);
+    HANDLE h = FindFirstFileW(osPath(joinPath(path, L"*")).c_str(), &fd);
     if (h != INVALID_HANDLE_VALUE) {
       do {
         const std::wstring n = fd.cFileName;
@@ -74,18 +74,18 @@ bool deleteRecursive(const std::wstring& path) {
       } while (FindNextFileW(h, &fd));
       FindClose(h);
     }
-    return RemoveDirectoryW(path.c_str()) != 0;
+    return RemoveDirectoryW(osPath(path).c_str()) != 0;
   }
-  if (a & FILE_ATTRIBUTE_READONLY) SetFileAttributesW(path.c_str(), a & ~FILE_ATTRIBUTE_READONLY);
-  if (a & FILE_ATTRIBUTE_DIRECTORY) return RemoveDirectoryW(path.c_str()) != 0;
-  return DeleteFileW(path.c_str()) != 0;
+  if (a & FILE_ATTRIBUTE_READONLY) SetFileAttributesW(osPath(path).c_str(), a & ~FILE_ATTRIBUTE_READONLY);
+  if (a & FILE_ATTRIBUTE_DIRECTORY) return RemoveDirectoryW(osPath(path).c_str()) != 0;
+  return DeleteFileW(osPath(path).c_str()) != 0;
 }
 
 bool copyRecursive(const std::wstring& from, const std::wstring& to) {
   if (isDirectory(from)) {
-    if (!CreateDirectoryW(to.c_str(), nullptr)) return false;
+    if (!CreateDirectoryW(osPath(to).c_str(), nullptr)) return false;
     WIN32_FIND_DATAW fd{};
-    HANDLE h = FindFirstFileW(joinPath(from, L"*").c_str(), &fd);
+    HANDLE h = FindFirstFileW(osPath(joinPath(from, L"*")).c_str(), &fd);
     bool ok = true;
     if (h != INVALID_HANDLE_VALUE) {
       do {
@@ -97,7 +97,7 @@ bool copyRecursive(const std::wstring& from, const std::wstring& to) {
     }
     return ok;
   }
-  return CopyFileW(from.c_str(), to.c_str(), TRUE) != 0;
+  return CopyFileW(osPath(from).c_str(), osPath(to).c_str(), TRUE) != 0;
 }
 
 // ---------------------------------------------------------------- 書式
@@ -168,14 +168,14 @@ std::vector<DiredEntry> readEntries(const std::wstring& directory) {
     const std::optional<std::wstring> parent = parentDir(directory);
     const std::wstring target = parent ? *parent : directory;
     WIN32_FILE_ATTRIBUTE_DATA ad{};
-    if (GetFileAttributesExW(target.c_str(), GetFileExInfoStandard, &ad)) {
+    if (GetFileAttributesExW(osPath(target).c_str(), GetFileExInfoStandard, &ad)) {
       up.modifiedUnix = fileTimeToUnix(ad.ftLastWriteTime);
       up.readOnly = (ad.dwFileAttributes & FILE_ATTRIBUTE_READONLY) != 0;
     }
   }
   out.push_back(up);
   WIN32_FIND_DATAW fd{};
-  HANDLE h = FindFirstFileExW(joinPath(directory, L"*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0);
+  HANDLE h = FindFirstFileExW(osPath(joinPath(directory, L"*")).c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0);
   if (h == INVALID_HANDLE_VALUE) return out;
   do {
     const std::wstring n = fd.cFileName;

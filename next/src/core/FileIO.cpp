@@ -36,14 +36,6 @@ bool isRootPath(const std::wstring& p) {
     return false;
 }
 
-// OS に渡す形。長いパス（MAX_PATH の手前から）は \\?\ を付ける（付けないと「無いファイル」に見え、開くと空になる）。
-std::wstring osPath(const std::wstring& p) {
-    if (p.size() < 240 || p.compare(0, 4, L"\\\\?\\") == 0) return p;
-    if (p.size() >= 3 && p[1] == L':' && isSep(p[2])) return L"\\\\?\\" + p;
-    if (p.size() >= 2 && isSep(p[0]) && isSep(p[1])) return L"\\\\?\\UNC\\" + p.substr(2);
-    return p;
-}
-
 // シンボリックリンクなら指す先（置き換えでリンクが普通のファイルに化けて、指す先が古いまま残らないように）。
 std::wstring linkTarget(const std::wstring& absPath) {
     WIN32_FIND_DATAW fd;
@@ -74,6 +66,14 @@ void ensureDirectory(const std::wstring& dir) {
 } // namespace
 
 // ---- パス ----
+
+// OS に渡す形。長いパス（MAX_PATH の手前から）は \\?\ を付ける（付けないと「無いファイル」に見え、開くと空になる）。
+std::wstring osPath(const std::wstring& p) {
+    if (p.size() < 240 || p.compare(0, 4, L"\\\\?\\") == 0) return p;
+    if (p.size() >= 3 && p[1] == L':' && isSep(p[2])) return L"\\\\?\\" + p;
+    if (p.size() >= 2 && isSep(p[0]) && isSep(p[1])) return L"\\\\?\\UNC\\" + p.substr(2);
+    return p;
+}
 
 std::wstring homeDirectory() {
     wchar_t buf[MAX_PATH * 4];

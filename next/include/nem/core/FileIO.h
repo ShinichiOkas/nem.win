@@ -50,6 +50,9 @@ std::wstring toSlashes(const std::wstring& path);
 
 // ---- OS のファイル ----
 
+// OS に渡す形（MAX_PATH の手前からの長いパスは先頭に長いパスの印を付ける）。
+std::wstring osPath(const std::wstring& absPath);
+
 bool fileExists(const std::wstring& absPath);
 bool isDirectory(const std::wstring& absPath);
 
