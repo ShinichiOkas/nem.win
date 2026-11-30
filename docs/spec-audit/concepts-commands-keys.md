@@ -151,7 +151,7 @@
 | 2.2 | 同じファイルを二度開くと同じバッファ | 合格 | c02 |
 | 2.2 | save-buffer {path}・write-file は名前を変える | 直した | c02（重なると改名しなかった） |
 | 2.2 | switch-to-buffer はその名前で作る | 合格 | c02 |
-| 2.2 | *…* の特別なバッファはファイルと結び付かない | 合格 | c13b |
+| 2.2 | *…* の特別なバッファはファイルと結び付かない | 合格 | c08b |
 | 2.2 | *Minibuf* は一覧に出ない | 合格 | c09 |
 | 2.2 | 特別なバッファの名前（*Help* ほか） | 合格 | c13b, c09, drive:shell-prefix・terminal-keys, next/audit-features（*compilation*・*grep*） |
 | 2.2 | 同上のうち *AI*・*LLM Models* の名前 | 合格 | ai-fake（偽の Ollama） |
@@ -190,7 +190,7 @@
 | 3.2 | goto-char・set-mark は丸める | 合格 | c03 |
 | 3.2 | 範囲の外は誤り（文言）・start>end は入れ替え | 直した | c03 |
 | 3.2 | forward-char は端まで動いてから誤り | 合格 | c03 |
-| 3.3 | 改行は LF（CRLF のファイルは読み書きで変換） | 合格 | next/regress の保存のバイト一致 |
+| 3.3 | 改行は LF（CRLF のファイルは読み書きで変換） | 合格 | c08b, next/regress の保存のバイト一致 |
 | 3.3 | 行の数え方 | 合格 | c03 |
 | 3.3 | CR LF は 1 位置・改行 1 つ | 合格 | c03 |
 | 3.3 | 行番号は 1 始まり | 合格 | c03, c13 |
@@ -200,7 +200,7 @@
 | 3.4 | 語の文字は L*・N*・_ | 直した | c03（_ が語でなく、絵文字が語だった） |
 | 3.4 | forward-word・backward-word の動き | 合格 | c03 |
 | 3.5 | 目印は編集に追従 | 合格 | c03 |
-| 4.1 | マークはバッファに 1 つ | 合格 | c04 |
+| 4.1 | マークはバッファに 1 つ | 合格 | c04, c08b |
 | 4.1 | 領域は point と mark の間 | 合格 | c04 |
 | 4.1 | markActive を別に持つ（常に transient） | 合格 | c04 |
 | 4.2 | マークを置くものの表（beginning-of-buffer はいつも置く） | 直した | c04 |
@@ -242,7 +242,7 @@
 | 7.2 | scroll と recenter（C-l は中央だけ・C-u 3 C-v は 3 行） | 直した | c07, drive:recenter |
 | 7.3 | other-window（ミニバッファも輪に） | 合格 | c07, c11 |
 | 7.3 | ミニバッファの間に選んだ窓へ戻る | 合格 | drive:mouse-return |
-| 8 | フレームは OS の窓・共有する物 | 合格 | c07, drive:frames（中核。OS の窓の撮影は役 T の launch-check） |
+| 8 | フレームは OS の窓・共有する物 | 合格 | c07, c08b, drive:frames（中核。OS の窓の撮影は役 T の launch-check） |
 | 8 | 番号は通し番号 | 合格 | c07 |
 | 8 | 焦点が移るとミニバッファ中止・isearch を抜ける・キー列を捨てる | 直した | drive:frames |
 | 8 | 新しいフレームはミニバッファを中止 | 直した | c07 |
