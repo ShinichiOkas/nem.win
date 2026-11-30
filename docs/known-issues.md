@@ -63,3 +63,4 @@
 | K-PERF-1 | 起動の測定で時々、打鍵が効くまで約 6 秒（起動版 02:00 の写し。2 回目以降の 7 回の中。中央値は 506ms）。測定は前の nem-next を強制終了して 0.7 秒後に同じ WebView2 の利用者データで起こすので、強制終了が原因かは未確認。普通に閉じてすぐ起こした場合も未確認 | docs/performance-next.md・next/perf.ps1 -Select startup・next/src/jshost/WebView2Host.cpp |
 | K-PERF-2 | 起動 → 打鍵が効くまでが旧版より 100ms 以上遅い（中央値 495〜562ms。旧 397ms。最初の描画は 267〜294ms で旧 315ms より速い）。中核は JS の場の立ち上げを待ってから打鍵を処理する。段ごとの内訳は未測定 | next/src/core/Core.cpp run・next/src/jshost/WebView2Host.cpp |
 | K-PERF-3 | 速さは画面の外の窓で測った。画面に出した状態の打鍵 → 描き終わり（合成と垂直同期を含む）は未確認 | docs/performance-next.md |
+| K-PERF-4 | 色付けの速さの直し（d37c14d。画面より前の行は状態だけ求める。起動版 02:00 に入った）は、飛んだ先の色の見え方を確かめていない（確かめたのは本文・検索・保存）。確かめ方: 複数行のブロックコメントとコードブロックのあるファイルで、M-> で直に飛んだ絵と、C-v で全部通ってから M-> した絵を NEM_SNAPSHOT で比べる | next/src/text/Highlight.cpp HighlightEngine::state・HighlightCache::lines |
