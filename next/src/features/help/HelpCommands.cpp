@@ -201,18 +201,6 @@ void registerHelpFeature(Editor& ed) {
     e->setWindowPoint(e->selectedWindow(), 0);
     return Value::null();
   });
-  plain(L"list-commands", [e](const CallContext&) {
-    std::vector<Value> out;
-    std::wstring text;
-    for (const std::wstring& name : e->commands().names()) {
-      const Command* c = e->commands().find(name);
-      if (!c || !c->implemented) continue;
-      text += name + L"\n";
-      out.push_back(Value::string(name));
-    }
-    e->showText(L"*Help*", text);
-    return Value::array(std::move(out));
-  });
 
   Command& dk = *plain(L"describe-key", [e](const CallContext&) {
     e->pushReader(std::make_shared<DescribeKeyReader>());

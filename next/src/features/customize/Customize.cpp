@@ -377,6 +377,8 @@ class Customize {
     Buffer& b = ed_.getOrCreate(name);
     b.setContent(body);
     b.data[L"fixed-faces"] = faces;
+    // g（special-mode の revert-buffer）はこの画面では読み直し。呼ばれている最中に置き換えないよう、無い時だけ置く
+    if (!b.get<std::function<void()>>(L"revert")) b.ensure<std::function<void()>>(L"revert") = [this] { refreshAll(); };
     const BufferModeState* state = ed_.modes().findState(b.id);
     if (!state || state->major != L"customize-mode") ed_.setMajorMode(b, L"customize-mode");
     const LineNo line = keep ? *keep : (v.items.empty() ? 0 : v.items.front().line);
@@ -591,10 +593,6 @@ void registerCustomizeFeature(Editor& ed) {
     c->refreshAll();
     return Value::null();
   });
-  if (Keymap* map = ed.modes().majorKeymap(L"customize-mode")) {
-    map->bind(L"g", L"customize-refresh");  // special-mode の g（revert-buffer）はこの画面では読み直し
-    map->bind(L"q", L"quit-window");
-  }
 
   // M-x set-option: 名前 → 値の順に尋ねる（C-u ならこのバッファだけ）
   if (Command* so = ed.commands().findMutable(L"set-option")) {

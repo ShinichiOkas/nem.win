@@ -36,10 +36,6 @@ std::wstring render(const view::Snapshot& s) {
   std::wstring o;
   if (s.exit) o += L"[exit]\n";
   o += L"font: " + s.fontFamily + L" " + std::to_wstring(s.fontSizePt) + L"pt\n";
-  for (const auto& f : s.faces)
-    if (f.name == L"keyword")
-      o += L"face keyword: kind=" + std::to_wstring(static_cast<int>(f.fg.kind)) + L" index=" + std::to_wstring(f.fg.index) + L" rgb=" +
-           std::to_wstring(f.fg.rgb) + (f.bold ? L" bold" : L"") + L"\n";
   for (const auto& f : s.frames) {
     o += L"--- frame " + std::to_wstring(f.id.v) + (f.current ? L" *" : L"") + L" title=" + f.title + L"\n";
     for (const auto& w : f.windows) {

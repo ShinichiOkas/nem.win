@@ -94,7 +94,31 @@ void registerHistoryPersistence(Editor& ed) {
     if (c.calledInteractively) e->message(name.empty() ? std::wstring(L"履歴をすべて消しました") : L"履歴 " + name + L" を消しました");
     return Value::null();
   });
-  clear.collect = nullptr;
+  // 対話では名前を尋ねる（空で全部）
+  clear.collect = [e](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+    if (args.get(L"name")) {
+      proceed(std::move(args));
+      return;
+    }
+    MinibufferRequest r;
+    r.prompt = L"Clear history (空で全部): ";
+    std::vector<std::wstring> names;
+    for (const auto& [name, list] : e->minibufferHistories()) names.push_back(name);
+    r.complete = Editor::listCompleter(std::move(names));
+    r.done = [args, proceed](const std::wstring& input) mutable {
+      if (!input.empty()) args.set(L"name", Value::string(input));
+      proceed(args);
+    };
+    e->read(std::move(r));
+  };
+  ed.implement(L"minibuffer-history", [e](const CallContext& c) {
+    std::vector<Value> out;
+    const auto& all = e->minibufferHistories();
+    const auto it = all.find(c.string(L"name", L"minibuffer"));
+    if (it != all.end())
+      for (const auto& s : it->second) out.push_back(Value::string(s));
+    return Value::array(std::move(out));
+  }).collect = nullptr;
 }
 
 }  // namespace nem::core
