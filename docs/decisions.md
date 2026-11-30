@@ -29,7 +29,7 @@
 | W-20 | 細かいもの | 入口で CRLF→LF・クリップボードは CRLF で書き LF で読む・`*Messages*` は作らない・mark ring は作らない・`setBufferText` は取り消しに残さない・BOM は読み飛ばす・AltGr で文字が出るなら文字入力・Insert は `<insert>` | 仮 | AI の 3 つ（anthropic の要求・nem-agent の終了コード・gemini のツールコール）は nem.mac で揃えてから |
 | W-21 | macros.json と JS コマンドの名前のぶつかり | JS が勝つ（後勝ち）。置き換えたら起動のまとめに「マクロ <名前> を JS のコマンドが置き換えました」 | 仮 | — |
 | W-22 | Ctrl+Shift+文字 | Shift を落として `C-a` として扱う（mac と同じ）。char モードの端末だけ `C-S-…` を残す | 仮 | keys.md §2 に従う |
-| W-23 | 状態の置き場と起動の口 | 状態は `%USERPROFILE%\.nem`。起動の口は `nem.exe` 自身が兼ね、起動中の nem へは外部操作の口（W-4）で `find-file` を送る（口が無ければ WM_COPYDATA） | 仮 | W-4 の結果に連動 |
+| W-23 | 状態の置き場と起動の口 | 状態は `%USERPROFILE%\.nem`。起動の口は `nem.exe` 自身が兼ね、起動中の nem へは外部操作の口（W-4）で `find-file` を送る（口が無ければ WM_COPYDATA）。`NEM_HOME` で置き場を既定と違う所にした起動は、起動の口（ミューテックス名・主窓のクラス名）も別にして、利用者の nem へ渡さない（2026-11-30 実機で確認） | 仮 | W-4 の結果に連動 |
 | W-24 | ファイルの関連付けを登録する時期と拡張子の範囲 | 初回起動時に `HKCU\Software\Classes` へ登録（install.bat では触らない）。拡張子は同梱モードが知る物（.c/.h/.cpp/.java/.js/.swift/.md/.txt）＋「プログラムから開く」の候補に `nem` を載せる | 仮 | 2026-11-30 os-integration.md の役が見つけた未決。実機で確かめる |
 | W-25 | ジャンプリストのタスクの引数の文法 | `nem.exe [+行] ファイル…`（W-23）だけを使い、独自の `--…` は作らない。タスクは「新しい窓」のみ | 仮 | 同上 |
 | W-26 | パッケージ ID を持たない exe のトースト通知の方式 | AUMID をレジストリに登録してトースト（WinRT）。要確認。ダメなら `Shell_NotifyIcon` のバルーン | 仮 | 同上。compile 完了の通知で測る |

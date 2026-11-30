@@ -87,8 +87,12 @@ private:
 //   その場合は WM_COPYDATA に落ちる（W-23 の測定の手掛かり）。
 bool sendToRunningInstance(const std::vector<OpenRequest>& requests);
 
-// 窓のクラス名（main.cpp の kClassName と同じ）。
+// 主窓のクラス名（main.cpp はこの名前で窓を作る）。起動の口の名前（ミューテックスと同じ接尾辞）。
 const wchar_t* mainWindowClassName();
+
+// 状態の置き場から起動の口の接尾辞を作る。置き場が既定（%USERPROFILE%\.nem）なら空。違えば "." と 16 桁の 16 進。
+//   NEM_HOME で置き場を分けた nem（撮影・検査）は、利用者の nem とは別の口で独立に起き、利用者の窓へ要求を渡さない。
+std::wstring instanceSuffix(const std::wstring& stateDirectory, const std::wstring& defaultDirectory);
 
 // WM_COPYDATA のペイロード。dwData は kCopyDataMagic、lpData は UTF-8・LF 区切り・1 行 1 JSON（toRemoteRequest の形）。
 constexpr std::uintptr_t kCopyDataMagic = 0x6E656D31; // 'nem1'

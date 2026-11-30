@@ -51,7 +51,6 @@ using Microsoft::WRL::ComPtr;
 
 namespace {
 
-const wchar_t* kClassName = L"NemWinMain";
 const wchar_t* kTitle = L"nem";
 const float kFontSize = 16.0f;
 
@@ -1193,12 +1192,12 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     WNDCLASSW wc{};
     wc.lpfnWndProc = WndProc;
     wc.hInstance = hInstance;
-    wc.lpszClassName = kClassName;
+    wc.lpszClassName = nem::launch::mainWindowClassName(); // NEM_HOME を分けた起動は別の名前（利用者の nem へ渡さない）
     wc.hCursor = LoadCursor(nullptr, IDC_IBEAM);
     wc.hbrBackground = nullptr;
     if (!RegisterClassW(&wc)) return 1;
 
-    HWND hwnd = CreateWindowExW(0, kClassName, kTitle, WS_OVERLAPPEDWINDOW,
+    HWND hwnd = CreateWindowExW(0, nem::launch::mainWindowClassName(), kTitle, WS_OVERLAPPEDWINDOW,
                                 CW_USEDEFAULT, CW_USEDEFAULT, 960, 640,
                                 nullptr, nullptr, hInstance, nullptr);
     if (!hwnd) return 1;

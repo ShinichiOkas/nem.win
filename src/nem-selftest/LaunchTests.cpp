@@ -148,6 +148,15 @@ void runLaunchTests(void (*check)(bool, const wchar_t*)) {
 
     // 12. 単一インスタンスの mutex（同じプロセスで 2 つ目は first でない）
     {
+        // 状態の置き場が違う nem は別の起動の口（利用者の nem へ撮影のファイルを渡さない）
+        check(nem::launch::instanceSuffix(L"C:\\Users\\u\\.nem", L"c:\\users\\U\\.nem\\").empty(), L"launch: the default state directory keeps the plain names");
+        const std::wstring one = nem::launch::instanceSuffix(L"C:\\Temp\\one", L"C:\\Users\\u\\.nem");
+        check(one.size() == 17 && one[0] == L'.' && one == nem::launch::instanceSuffix(L"c:/temp/ONE/", L"C:\\Users\\u\\.nem") &&
+                  one != nem::launch::instanceSuffix(L"C:\\Temp\\two", L"C:\\Users\\u\\.nem"),
+              L"launch: another state directory gets its own stable suffix");
+        check(std::wstring(nem::launch::SingleInstance::mutexName()) != L"Local\\nem.win.instance" &&
+                  std::wstring(nem::launch::mainWindowClassName()) != L"NemWinMain",
+              L"launch: under the test's NEM_HOME the names differ from the user's nem");
         nem::launch::SingleInstance a;
         nem::launch::SingleInstance b;
         // 別の nem が走っていれば a も first でない。その場合は b だけを見る

@@ -2,10 +2,12 @@
 #include "NemWin/Launch.h"
 
 #include "NemCore/FileIO.h"
+#include "NemCore/Persist.h"
 #include "NemCore/RemoteServer.h"
 
 #include <windows.h>
 #include <shellapi.h>
+#include <shlobj.h>
 
 #include <cwctype>
 #include <iterator>
@@ -13,10 +15,40 @@
 
 namespace nem::launch {
 
+std::wstring instanceSuffix(const std::wstring& stateDirectory, const std::wstring& defaultDirectory) {
+    auto normalized = [](std::wstring s) {
+        for (auto& ch : s) ch = ch == L'/' ? L'\\' : static_cast<wchar_t>(std::towlower(ch));
+        while (!s.empty() && s.back() == L'\\') s.pop_back();
+        return s;
+    };
+    const std::wstring dir = normalized(stateDirectory);
+    if (dir.empty() || dir == normalized(defaultDirectory)) return L"";
+    unsigned long long hash = 14695981039346656037ULL; // FNV-1a
+    for (wchar_t ch : dir) { hash ^= static_cast<unsigned long long>(ch); hash *= 1099511628211ULL; }
+    std::wstring out = L".";
+    for (int shift = 60; shift >= 0; shift -= 4) out += L"0123456789abcdef"[(hash >> shift) & 0xF];
+    return out;
+}
+
 namespace {
 
-const wchar_t* kMainWindowClass = L"NemWinMain";   // main.cpp の kClassName と同じ
+const wchar_t* kMainWindowClass = L"NemWinMain";
 const wchar_t* kMutexName = L"Local\\nem.win.instance";
+
+std::wstring defaultStateDirectory() {
+    std::wstring home;
+    PWSTR p = nullptr;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Profile, 0, nullptr, &p)) && p) home = p;
+    if (p) CoTaskMemFree(p);
+    return home.empty() ? home : home + L"\\.nem";
+}
+
+// この起動の接尾辞。NEM_HOME を指定していなければ空（利用者のふだんの nem）。
+std::wstring currentInstanceSuffix() {
+    wchar_t one[2] = {};
+    if (GetEnvironmentVariableW(L"NEM_HOME", one, 2) == 0) return L"";
+    return instanceSuffix(nemDirectory(), defaultStateDirectory());
+}
 
 bool isDecimal(const std::wstring& s) {
     if (s.empty()) return false;
@@ -214,10 +246,13 @@ std::vector<OpenRequest> parseCommandLine(const wchar_t* commandLine) {
 
 // ---- 単一インスタンス ----
 
-const wchar_t* SingleInstance::mutexName() { return kMutexName; }
+const wchar_t* SingleInstance::mutexName() {
+    static const std::wstring name = kMutexName + currentInstanceSuffix();
+    return name.c_str();
+}
 
 SingleInstance::SingleInstance() {
-    HANDLE h = CreateMutexW(nullptr, FALSE, kMutexName);
+    HANDLE h = CreateMutexW(nullptr, FALSE, mutexName());
     handle_ = h;
     // 既にあれば ERROR_ALREADY_EXISTS（ハンドルは取れる。閉じれば十分）
     first_ = (h != nullptr) && (GetLastError() != ERROR_ALREADY_EXISTS);
@@ -265,7 +300,10 @@ std::vector<OpenRequest> decodeCopyData(const std::string& payloadUtf8) {
     return out;
 }
 
-const wchar_t* mainWindowClassName() { return kMainWindowClass; }
+const wchar_t* mainWindowClassName() {
+    static const std::wstring name = kMainWindowClass + currentInstanceSuffix();
+    return name.c_str();
+}
 
 // ---- 起動中の nem へ渡す ----
 
@@ -288,7 +326,7 @@ bool sendToRunningInstance(const std::vector<OpenRequest>& requests) {
         }
     }
     // 2. WM_COPYDATA
-    HWND hwnd = FindWindowW(kMainWindowClass, nullptr);
+    HWND hwnd = FindWindowW(mainWindowClassName(), nullptr);
     if (!hwnd) return false;
     std::string payload = encodeCopyData(requests);
     COPYDATASTRUCT cds{};
