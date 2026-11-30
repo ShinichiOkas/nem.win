@@ -100,7 +100,7 @@ endif()
 
 add_library(NemShell STATIC src/shell/Shell.cpp src/shell/ShellKeys.cpp src/shell/ShellIme.cpp src/shell/ShellRender.cpp src/shell/ShellText.cpp
   src/shell/ShellClipboard.cpp src/shell/ShellLaunch.cpp src/shell/ShellPlacement.cpp
-  src/shell/ShellDrop.cpp src/shell/ShellWinRt.cpp)
+  src/shell/ShellDrop.cpp src/shell/ShellWinRt.cpp src/shell/ShellMenuDark.cpp)
 target_link_libraries(NemShell PUBLIC NemBoundary
   PRIVATE user32 gdi32 ole32 oleaut32 uuid shell32 advapi32 dwmapi d3d11 dxgi dcomp d2d1 dwrite
           runtimeobject)

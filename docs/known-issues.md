@@ -16,7 +16,7 @@
 | K-SH-1 | 日本語入力（TSF）は本物の IME で未確認。組は実機で通った形（フック＋打鍵の供給を止める＋ITfKeystrokeMgr、テキストストアは proto/ime.cpp）。調べる時は NEM_SHELL_LOG に打鍵の振り分けと IME の出来事が出る（打った字が残る） | next/src/shell/Shell.cpp・ShellIme.cpp |
 | K-SH-2 | （解消）プレビューの窓は Shell とは別のスレッドの窓（NemPreview）が出す | next/src/features/preview/window |
 | K-SH-3 | （解消・役 W）文章のバッファは行ごとの整形をやめ、書記素か ASCII の続きごとの整形を覚えて桁に置く。打鍵の描画は画面の外の窓で p95 3ms 前後（`next\perf.ps1 -Select keys`、日本語を含む場面）。端末の格子は 1 字ずつ組むまま（未測定） | next/src/shell/ShellText.cpp |
-| K-SH-4 | メニューの帯は暗い表示でも明るいまま | next/src/shell/Shell.cpp buildMenu |
+| K-SH-4 | （解消・役 D）暗い表示ではメニューの帯も暗くする（W-33）。帯は画面の外の窓の撮影で確かめた。**開いたメニュー・帯の上にマウスを置いた色・前面の窓の字の色は未確認**（試験の形ではメニューを開かず前面にしない） | next/src/shell/ShellMenuDark.cpp |
 | K-SH-5 | scripts/snapshot.ps1・perf.ps1 は古い src の exe 向けのまま（nem-next の測定は next/perf.ps1）。nem-next は NEM_SHELL_OFFSCREEN=1・NEM_SNAPSHOT=<bmp> で絵を撮れる | next/src/shell/Shell.cpp 冒頭 |
 | K-SH-6 | 本物のキーボードの道（WH_KEYBOARD フック）は実行して確かめていない（積んだメッセージはフックを通らない。確かめたのは輪の側の同じ関数 takeKey）。OS のクリップボードの読み書きと、英字だけの問いで IME を閉じる書き込み（keys §7.2）も未確認 | next/src/shell/Shell.cpp |
 | K-SH-7 | 窓に WS_EX_NOREDIRECTIONBITMAP を付けていない（architecture-win.md の案と違う）。Win32 のメニューの帯は GDI で描かれるので、付けると帯が出ない見込み（未確認） | next/src/shell/Shell.cpp createFrame |

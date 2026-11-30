@@ -34,6 +34,7 @@
 #include "ShellIme.h"
 #include "ShellKeys.h"
 #include "ShellLaunch.h"
+#include "ShellMenuDark.h"
 #include "ShellPerf.h"
 #include "ShellPlacement.h"
 #include "ShellRender.h"
@@ -359,6 +360,8 @@ struct Shell::Impl {
   void applyTitleBarTheme(HWND hwnd) {
     BOOL use = (current ? current->dark : dark) ? TRUE : FALSE;
     DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &use, sizeof(use));
+    setMenuTheme(use != FALSE);
+    DrawMenuBar(hwnd);
   }
 
   void quit() {
@@ -791,6 +794,8 @@ struct Shell::Impl {
   }
 
   LRESULT frameProc(FrameWindow& f, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    LRESULT painted = 0;  // 暗い表示のメニューの帯
+    if (paintDarkMenuBar(hwnd, msg, wp, lp, current ? current->dark : dark, &painted)) return painted;
     switch (msg) {
       case WM_PAINT: {
         PAINTSTRUCT ps;

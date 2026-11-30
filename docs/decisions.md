@@ -1,4 +1,4 @@
-# nem.win の固有の決定（W-1〜W-32）
+# nem.win の固有の決定（W-1〜W-33）
 
 番号は nem.mac の `docs/spec/platform.md` §4 を引き継ぐ。**状態**は「確定」か「仮」。
 
@@ -39,6 +39,7 @@
 | W-30 | マウス（ホイール・クリック） | nem.mac の `FrameView.swift` の scrollWheel・mouseDown に合わせる。違い: ① 開いているミニバッファの入力を押すとポイントを置く（nem.mac は扱わない） ② 端末のホイールは指している窓の端末へ直接送る（nem.mac はいまのバッファのコマンドを通す） ③ 窓を替える・ポイントを置く押下は、先に isearch・query-replace と前置きキーを終え、直前のコマンドを忘れる（前後の kill をつながない） ④ 1 目盛りの行数は Windows の設定（`SPI_GETWHEELSCROLLLINES`）。座標はメッセージのものだけを使う。ドラッグと 2 回押しは未対応 | 仮 | 2026-11-30 役I。nem-selftest（MouseTests）と、自分の nem の窓へメッセージを送る撮影で確認。実物のマウス・タッチパッドと拡大率 100% 以外は未確認 |
 | W-31 | 編集画面の Markdown の表 | **Mac の仕様 `external/nem.mac/docs/spec/display.md` §6 に置き換わった（nem.win だけの決定は無い）。** 文法の宣言の鍵 `alignTables` が真のモードで揃える。ポイントの行も揃えたまま・表の行は折り返さない・独自の設定項目 `markdown-table-display` は消した | 確定（共通仕様） | 2026-12-01 利用者の決定（原文は docs/proposal-markdown-table.md）。nem.mac 0bd73ac |
 | W-32 | 画面（桁・折り返し・横スクロール・行番号） | **正は nem.mac の仕様 `external/nem.mac/docs/spec/display.md`。** ① 桁の幅より広い字形（Windows のフォントでは 1 桁と決まる ①※ など）は、**縮めずに桁の頭からそのまま描く**（nem.mac の `FrameView.swift` drawGrid と同じ。右の桁に字があれば重なって見える。2026-12-01 の「縮めて桁に収める」の仮の決めは、利用者の決定「見た目も含めて Mac と完全に同じ」から自明なので取り下げた）。nem.win だけの決め: ② 横のホイールと Shift+ホイールは 1 目盛り 4 桁、縦は 3 表示行 ③ IME の未確定の折り返し直しは Shell が同じ `layoutLine` で行う（窓の下へ出る時は上の行を詰めて見せる）。変換中の文節の太い下線は TSF の表示属性から取る | 確定（①は Mac と同じ・②③は仮） | 2026-12-01 利用者の決定と nem.mac 0bd73ac。`next\conformance.ps1` 22/22（22-display を含む）・画面の外の窓の撮影（役 W） |
+| W-33 | 暗い表示のメニュー | nem.mac のメニューは OS の明暗に従うので同じにする。Win32 には公開の口が無いので、帯は uxtheme が送る WM_UAHDRAWMENU・WM_UAHDRAWMENUITEM を受けて描き、開いたメニューは uxtheme の序数 135（SetPreferredAppMode）・136（FlushMenuThemes）を使う（どれも非公開）。メニューは OS の標準のまま（項目の動き・ニーモニックは変えない）で、口が使えなくなっても明るいメニューに戻るだけ。公開の口だけで済ませる案（帯を MFT_OWNERDRAW にする。開いたメニューは明るいまま・ニーモニックは自前）は採らなかった | 仮 | 2026-12-01 役 D。帯は撮影で確認。開いたメニューは未確認 |
 
 ## 固有の部品の対応（platform.md §1 の Windows 側）
 
