@@ -1,6 +1,7 @@
 // CoreTests.cpp: 中核（Value/JSON・引数の検査の文言・Buffer の書記素の位置・kill ring・取り消し・前置引数・mark/領域・Builtins）の検査。
 //   台本 01〜06 の要点を nem-spec を通さず直接叩く。Win32 の窓・描画・WebView2 は使わない。
 #include "NemCore/Editor.h"
+#include "NemCore/Grep.h"
 
 #include <string>
 
@@ -135,6 +136,37 @@ void runCoreTests(void (*check)(bool, const wchar_t*)) {
         ed.registry.run(L"mark-whole-buffer");
         Value whole = ed.registry.call(L"region");
         check(whole.get(L"start")->i == 0 && whole.get(L"end")->i == 3, L"mark-whole-buffer: whole region");
+    }
+
+    // ---- mark-paragraph（M-h）・recenter-top-bottom（C-l）・grep-command の既定値（T019・T007・W-5） ----
+    {
+        nem::Editor ed;
+        check(ed.registry.find(L"mark-paragraph") != nullptr && ed.registry.find(L"recenter-top-bottom") != nullptr,
+              L"mark-paragraph and recenter-top-bottom are registered");
+        ed.insertText(L"aa\nbb\n\ncc\n");
+        Value z = Value::obj(); z.set(L"position", Value::integer(4));
+        ed.registry.call(L"goto-char", z);
+        ed.registry.run(L"mark-paragraph");
+        Value r1 = ed.registry.call(L"region");
+        check(ed.currentBuffer().point() == 0 && r1.get(L"start") && r1.get(L"start")->i == 0 && r1.get(L"end")->i == 6 && r1.get(L"active")->b,
+              L"mark-paragraph: point at paragraph start, mark after its last newline, region active");
+        z.set(L"position", Value::integer(6));   // 空行の上 -> 次の段落
+        ed.registry.call(L"goto-char", z);
+        ed.registry.run(L"mark-paragraph");
+        Value r2 = ed.registry.call(L"region");
+        check(ed.currentBuffer().point() == 7 && r2.get(L"end")->i == 10, L"mark-paragraph: on a blank line selects the next paragraph");
+
+        nem::Editor blank;
+        blank.insertText(L"\n\n");
+        check(errorOf(blank, L"mark-paragraph") == L"段落がありません", L"mark-paragraph: error when there is no paragraph");
+
+        ed.frames().selectedWindow().recenterRequested = false;
+        ed.registry.run(L"recenter-top-bottom");
+        check(ed.frames().selectedWindow().recenterRequested, L"recenter-top-bottom: requests re-centering of the selected window");
+
+        Value gc = ed.options.value(L"grep-command", ed.currentBufferId());
+        check(gc.isString() && gc.s == nem::defaultGrepCommand() && gc.s.find(L"grep -rnHI") == std::wstring::npos,
+              L"grep-command default follows W-5 (git grep -n / findstr /s /n), not Unix grep");
     }
 
     // ---- 読み取り専用（commands.md §7） ----

@@ -474,6 +474,33 @@ void registerBuiltins(Editor& ed) {
                  b.markActive = true;
                  return Value::null();
              });
+    // nem.mac の paragraphLines / mark-paragraph（M-h）に揃える: 空行にいれば次の段落。領域は段落の頭から最終行の改行の後ろまで。
+    defPlain(L"mark-paragraph", L"段落を領域にする（M-h）", true, L"null",
+             [](Editor& e, const CallContext&) {
+                 Buffer& b = e.currentBuffer();
+                 auto blank = [&](long long line1) {
+                     const long long s = b.lineStartOfLine(line1);
+                     const std::wstring t = b.substring(s, b.lineEnd(s));
+                     return t.find_first_not_of(L" \t　 ") == std::wstring::npos;
+                 };
+                 const long long lc = b.lineCount();
+                 long long l = b.lineOf(b.point());
+                 while (l <= lc && blank(l)) ++l;
+                 if (l > lc) throw NemError(L"段落がありません");
+                 long long s = l, t = l;
+                 while (s > 1 && !blank(s - 1)) --s;
+                 while (t < lc && !blank(t + 1)) ++t;
+                 b.setPoint(b.lineStartOfLine(s));
+                 b.setMark(std::min(b.size(), b.lineEnd(b.lineStartOfLine(t)) + 1));
+                 b.markActive = true;
+                 return Value::null();
+             });
+    // nem.mac: 次の描画でポイントの行を窓の中央にする（Emacs の上・下へ回す動きは無い）。
+    defPlain(L"recenter-top-bottom", L"ポイントの行を窓の中央に", true, L"null",
+             [](Editor& e, const CallContext&) {
+                 e.frames().selectedWindow().recenterRequested = true;
+                 return Value::null();
+             });
     defPlain(L"region", L"領域 {start, end, text, active}。マークが無ければ null", false, L"object|null",
              [](Editor& e, const CallContext&) { return regionValue(e); });
     reg.setRemote(L"region", L"read");
