@@ -113,8 +113,6 @@ Status openRegex(RegexHandle& h, const SearchSpec& spec) {
   UParseError pe{};
   h.re = uregex_open(u16c(spec.pattern), static_cast<int32_t>(spec.pattern.size()), flags, &pe, &st);
   if (U_FAILURE(st) || !h.re) return Status::error(L"正規表現が読めません: " + spec.pattern);
-  // 戻り読みが爆発する式（(a+)+b など）で中核が固まると、未保存を保存できなくなるので打ち切る（単位は ICU の step）
-  if (spec.regex) uregex_setTimeLimit(h.re, 3000, &st);
   return Status::ok();
 }
 
@@ -126,6 +124,9 @@ Status attach(RegexHandle& h, const Text& t) {
   h.ut.pFuncs = &kTextFuncs;
   h.ut.context = &t;
   uregex_setUText(h.re, &h.ut, &st);
+  // 戻り読みが爆発する式（(a+)+b など）で中核が固まると、未保存を保存できなくなるので打ち切る（単位は ICU の step）。
+  // 上限は 1 回の走査の全体に積もるので、普通の式が大きい本文で切れないように長さに比べて広げる
+  uregex_setTimeLimit(h.re, static_cast<int32_t>(std::min<std::int64_t>(5000 + static_cast<std::int64_t>(t.sizeU16()) / 100, 2000000)), &st);
   uregex_useTransparentBounds(h.re, true, &st);  // 後読み・\b は範囲の外も見る
   uregex_useAnchoringBounds(h.re, false, &st);   // ^・$ は行の頭・末尾だけ（範囲の端ではない）
   if (U_FAILURE(st)) return Status::error(L"検索を始められません");

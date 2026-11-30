@@ -70,3 +70,5 @@
 | K-DATA-2 | 保存は確かめずに上書きする: 開いた後に外で書き換わったファイル（FileIO の modifiedOutside はどこからも呼ばれない）・write-file と「File to save in:」の既存のファイル。kill-buffer も未保存を確かめない（W-16）。仕様と nem.mac（Editor.save）も確かめないので変えていない | next/src/core/Commands.cpp・external/nem.mac/Sources/NemCore/Editor.swift save（役 S） |
 | K-DATA-3 | 改行が混ざったファイル（CR LF が 1 つでもあれば）は保存で単独の LF も CR LF になる（files-state §3.2 の仕様どおり）。CP932 として読めてしまうバイナリも同じ形でバイトが変わる | next/src/core/Coding.cpp normalizeLineEndings（役 S） |
 | K-DATA-4 | 保存は一時ファイルとの置き換えなので、ファイルに個別に付けた権限（ACL）・代替データストリームは引き継がない（隠し・システムの属性は引き継ぐ）。シンボリックリンクは指す先へ書くようにしたが、リンクを作る試験はしていない（未確認）。長いパス（240 字以上）は開く・保存を確かめた。Dired・一覧など他の道の長いパスは未確認 | next/src/core/FileIO.cpp writeFileAtomic・osPath（役 S） |
+| K-DATA-5 | nem.setBufferText をファイルのバッファに当てると、仕様どおり（js-api §3.4「書いた後は変更なし」）変更の印が下りる。打った分は C-/ で戻せるが、戻さないままだと終了もシャットダウンも確かめない。変えるなら nem.mac と仕様への提案 | external/nem.mac/docs/spec/js-api.md setBufferText・next/src/core/Editor.cpp setTextKeepingUndo（役 S） |
+| K-DATA-6 | 正規表現の打ち切りの上限は本文の長さに比べて広げる（小さい本文は数秒で止まる。大きい本文で戻り読みが爆発すると分の単位で待ちうる。未測定）。色付けの正規表現（Highlight.cpp）には上限が無い。llm の置き換えの後の取り消し・ディスク一杯・2 つ目の起動の受け渡しは実行して確かめていない（受け渡しはコードを読んだだけ） | next/src/text/Search.cpp attach（役 S） |

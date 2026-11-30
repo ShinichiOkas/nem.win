@@ -152,6 +152,59 @@ key RET
 dump r2
 "@ @("| keepme    <cursor 6>")
 
+    # ---- 内容を失わない（役 S）
+    # setBufferText の後も打った分を取り消しで戻せる・自分を呼ぶ JS のコマンドで落ちない・JS からの終了も未保存を確かめる
+    [System.IO.File]::WriteAllText((Join-Path $work "js.txt"), "original`n", $utf8)
+    Run-Case "keep-content" @"
+sleep 2500
+key C-x
+key C-f
+key C-a
+key C-k
+type {W}\js.txt
+key RET
+type typed 
+key M-:
+type nem.setBufferText("js.txt", "GONE")
+key RET
+sleep 500
+key C-/
+dump undo-set
+key M-:
+type nem.defineCommand("rec",function(){nem.call("rec")})
+key RET
+sleep 300
+key M-x
+type rec
+key RET
+sleep 1000
+key C-g
+type Q
+dump alive
+key M-:
+type nem.call("save-buffers-kill-terminal")
+key RET
+sleep 800
+dump quit-asks
+"@ @("| typed original", "Q", "Save file {W}\js.txt? (y or n)")
+
+    # 240 字の名前のファイルを開いて保存できる
+    $long = ("n" * 240) + ".txt"
+    [System.IO.File]::WriteAllText("\\?\" +(Join-Path $work $long), "keep`n", $utf8)
+    Run-Case "long-path" @"
+sleep 1500
+key C-x
+key C-f
+key C-a
+key C-k
+type {W}\$long
+key RET
+type Z
+key C-x
+key C-s
+dump long
+"@ @("| Zkeep", "echo: Wrote {W}\$long")
+
     # ---- 保存のバイト一致（利用者のファイルを壊さない）
     $enc932 = $null
     try { [System.Text.Encoding]::RegisterProvider([System.Text.CodePagesEncodingProvider]::Instance) } catch { }
