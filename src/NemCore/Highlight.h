@@ -128,6 +128,9 @@ public:
     void noteChange(const Buffer& b, long long position);
     // バッファが消えたとき。
     void forget(const Buffer& b);
+    // 本文に直接付ける見た目（行ごとの書記素ごとの番号。*Customize* の顔の見本など）。付けている間は規則の色付けより優先し、
+    //   fontify は触らない。本文が変われば（noteChange）捨てる。
+    void setOwnStyles(const Buffer& b, std::vector<std::vector<StyleId>> lines);
     // 位置（書記素）の見た目の番号。付いていなければ 0。
     StyleId styleAt(const Buffer& b, long long position) const;
     // 行（0 始まり）の見た目の列。付いていなければ nullptr。
@@ -163,6 +166,7 @@ private:
     std::vector<std::wstring> languages_ = {L""};
     std::unordered_map<std::wstring, StyleId> faceIds_;
     std::unordered_map<const Buffer*, BufferHighlight> buffers_;
+    std::unordered_map<const Buffer*, std::vector<std::vector<StyleId>>> own_; // 直接付けた見た目（setOwnStyles）
 };
 
 // HTML のエスケープ（& < >）。

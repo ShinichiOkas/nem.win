@@ -88,7 +88,9 @@ public:
 
     // ---- 画面 ----
     // 本文を作る。group が空なら全部、"faces" なら顔だけ、option が非空なら 1 項目だけ。
-    std::wstring render(const std::wstring& group, const std::wstring& option, std::vector<CustomizeItem>* items = nullptr) const;
+    //   spans には本文に直接付ける顔（見出し・説明・状態と、顔の見本にはその顔そのもの）を返す。
+    std::wstring render(const std::wstring& group, const std::wstring& option, std::vector<CustomizeItem>* items = nullptr,
+                        std::vector<TextFaceSpan>* spans = nullptr) const;
     CustomizeStatus statusOf(const std::wstring& name) const;
     CustomizeStatus faceStatusOf(const std::wstring& name) const;
 

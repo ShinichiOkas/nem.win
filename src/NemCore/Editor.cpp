@@ -174,6 +174,22 @@ void Editor::installEditorHost() {
             b.majorMode = mode;
         }
     };
+    // 本文に直接付ける顔（*Customize*）。番号に直して Highlighter に持たせる。
+    host.setBufferFaces = [this](const std::wstring& name, const std::vector<TextFaceSpan>& spans) {
+        Buffer* b = findBuffer(name);
+        if (!b) return;
+        std::vector<std::vector<StyleId>> lines;
+        for (const TextFaceSpan& s : spans) {
+            if (s.line < 0 || s.column < 0 || s.length <= 0) continue;
+            if (static_cast<size_t>(s.line) >= lines.size()) lines.resize(static_cast<size_t>(s.line) + 1);
+            std::vector<StyleId>& ids = lines[static_cast<size_t>(s.line)];
+            const size_t end = static_cast<size_t>(s.column + s.length);
+            if (ids.size() < end) ids.resize(end, 0);
+            std::fill(ids.begin() + static_cast<std::ptrdiff_t>(s.column), ids.begin() + static_cast<std::ptrdiff_t>(end),
+                      faces.styles().id(s.style));
+        }
+        highlighter.setOwnStyles(*b, std::move(lines));
+    };
     host.appendToBuffer = [this](const std::wstring& name, const std::wstring& text) { getOrCreateBuffer(name).append(text); };
     // 別の窓に出す（窓が 1 つなら上下に分けてから。選んでいる窓は変えない。features.md §20）。
     host.showSpecialBuffer = [this](const std::wstring& name, const std::wstring& text, const std::wstring& mode) {

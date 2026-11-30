@@ -1,5 +1,6 @@
 // NemCore: customize（*Customize* バッファ）。features.md §17・options-modes.md §1.6/§1.7。
 #include "NemCore/Customize.h"
+#include "NemCore/Buffer.h"
 #include "NemCore/Persist.h"
 
 #include <windows.h>
@@ -283,26 +284,39 @@ CustomizeStatus CustomizeEngine::faceStatusOf(const std::wstring& name) const {
     return specOf(builtinStyle(name)) == cur ? CustomizeStatus::Default : CustomizeStatus::Modified;
 }
 
-std::wstring CustomizeEngine::render(const std::wstring& group, const std::wstring& option, std::vector<CustomizeItem>* items) const {
+std::wstring CustomizeEngine::render(const std::wstring& group, const std::wstring& option, std::vector<CustomizeItem>* items,
+                                     std::vector<TextFaceSpan>* spans) const {
     std::wstring out;
     long long line = 0;
-    auto emit = [&](const std::wstring& s) { out += s + L"\n"; ++line; };
-    emit(L"Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・前・g 読み直し・q 閉じる");
+    long long column = 0; // 行の中の書記素の位置（顔の区間に使う）
+    auto put = [&](const std::wstring& s, const FaceStyle& style) {
+        const long long length = static_cast<long long>(graphemeCount(s));
+        if (spans && length > 0 && style != FaceStyle{}) spans->push_back(TextFaceSpan{line, column, length, style});
+        out += s;
+        column += length;
+    };
+    auto face = [&](const wchar_t* name) { return faceTable_.style(name); };
+    auto plain = [&](const std::wstring& s) { put(s, FaceStyle{}); };
+    auto nl = [&]() { out += L"\n"; ++line; column = 0; };
+    // 状態の列は 48 桁にそろえる。状態の顔は nem.mac と同じ（既定は comment・保存済みは string・未保存は warning）。
+    auto putStatus = [&](long long headWidth, CustomizeStatus status) {
+        plain(headWidth < 48 ? std::wstring(static_cast<size_t>(48 - headWidth), L' ') : std::wstring(L"  "));
+        put(customizeStatusText(status),
+            face(status == CustomizeStatus::Default ? L"comment" : status == CustomizeStatus::Saved ? L"string" : L"warning"));
+    };
+
+    put(L"Customize", face(L"keyword"));
+    put(L"  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・前・g 読み直し・q 閉じる", face(L"comment"));
+    nl();
     {
         std::wstring shown = persist_ ? customJsonPath() : std::wstring(L"（なし）");
         wchar_t buf[MAX_PATH * 2];
         const DWORD n = GetEnvironmentVariableW(L"USERPROFILE", buf, static_cast<DWORD>(std::size(buf)));
         if (n > 0 && n < std::size(buf) && shown.size() > n && shown.compare(0, n, buf, n) == 0 && shown[n] == L'\\') shown = L"~" + shown.substr(n);
-        emit(L"保存先: " + shown);
+        put(L"保存先: " + shown, face(L"comment"));
+        nl();
     }
-    emit(L"");
-
-    auto padStatus = [](const std::wstring& head, const std::wstring& status) {
-        std::wstring s = head;
-        long long w = displayWidth(s);
-        if (w < 48) s += std::wstring(static_cast<size_t>(48 - w), L' '); else s += L"  ";
-        return s + status;
-    };
+    nl();
 
     const bool facesOnly = group == L"faces";
     if (!facesOnly) {
@@ -322,24 +336,40 @@ std::wstring CustomizeEngine::render(const std::wstring& group, const std::wstri
         bool first = true;
         for (const OptionDecl* d : decls) {
             if (d->group != curGroup) {
-                if (!first) emit(L"");
-                emit(L"■ " + d->group);
+                if (!first) nl();
+                put(L"■ " + d->group, face(L"keyword"));
+                nl();
                 curGroup = d->group;
                 first = false;
             }
             if (items) items->push_back(CustomizeItem{false, d->name, line + 1});
-            emit(padStatus(L"  " + d->name + L": " + customizeValueText(optionValue(d->name)), customizeStatusText(statusOf(d->name))));
-            emit(L"      " + d->doc + L"（" + d->type + (d->scope == OptionScope::Buffer ? L"・バッファごとに上書きできる" : L"") + L"）");
+            const std::wstring head = L"  " + d->name + L": ";
+            const std::wstring value = customizeValueText(optionValue(d->name));
+            put(head, face(L"function-name"));
+            plain(value);
+            putStatus(displayWidth(head + value), statusOf(d->name));
+            nl();
+            put(L"      " + d->doc + L"（" + d->type + (d->scope == OptionScope::Buffer ? L"・バッファごとに上書きできる" : L"") + L"）",
+                face(L"comment"));
+            nl();
         }
     }
     if (option.empty() && (group.empty() || facesOnly)) {
         std::vector<std::wstring> names = faceTable_.names(); // 名前の順
         if (!names.empty()) {
-            if (!facesOnly && opts_.size() > 0) emit(L"");
-            emit(L"■ faces（顔: 色付けの色。例: fg=#c03030 bold・4 italic・default）");
+            if (!facesOnly && opts_.size() > 0) nl();
+            put(L"■ faces（顔: 色付けの色。例: fg=#c03030 bold・4 italic・default）", face(L"keyword"));
+            nl();
             for (const auto& n : names) {
                 if (items) items->push_back(CustomizeItem{true, n, line + 1});
-                emit(padStatus(L"  " + n + L": サンプル Sample 123  " + faceValue(n).text(), customizeStatusText(faceStatusOf(n))));
+                const std::wstring head = L"  " + n + L": ";
+                const std::wstring sample = L"サンプル Sample 123";
+                const std::wstring spec = L"  " + faceValue(n).text();
+                put(head, face(L"function-name"));
+                put(sample, faceTable_.style(n)); // 見本はその顔そのもので
+                plain(spec);
+                putStatus(displayWidth(head + sample + spec), faceStatusOf(n));
+                nl();
             }
         }
     }
@@ -363,8 +393,10 @@ const CustomizeItem* CustomizeEngine::itemAtPoint(View& v) const {
 
 void CustomizeEngine::show(View& v, std::optional<long long> keepLine) {
     v.items.clear();
-    std::wstring text = render(v.group, v.option, &v.items);
+    std::vector<TextFaceSpan> spans;
+    std::wstring text = render(v.group, v.option, &v.items, &spans);
     if (host_.setBufferText) host_.setBufferText(v.bufferName, text, L"customize-mode");
+    if (host_.setBufferFaces) host_.setBufferFaces(v.bufferName, spans);
     const long long line = keepLine ? *keepLine : (v.items.empty() ? 1 : v.items.front().line);
     if (host_.moveBufferPoint) host_.moveBufferPoint(v.bufferName, line, 2);
 }

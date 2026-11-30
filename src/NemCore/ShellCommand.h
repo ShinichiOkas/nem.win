@@ -4,13 +4,23 @@
 #pragma once
 
 #include "NemCore/Command.h"
+#include "NemCore/StyleTable.h"
 #include "NemCore/Value.h"
 
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace nem {
+
+// 本文に直接付ける顔の区間（*Customize* の見出しと顔の見本など。nem.mac の Buffer.styles にあたる）。
+struct TextFaceSpan {
+    long long line = 0;    // 行（0 始まり）
+    long long column = 0;  // 行の中の書記素の位置
+    long long length = 0;  // 書記素の数
+    FaceStyle style;
+};
 
 // 機能群（shell-command・compile・grep・Dired・customize・help）がエディタに頼むことの口。
 // 無い物（nullptr のまま）は「未接続」として扱い、機能は落ちずに最小の振る舞いをする。
@@ -40,6 +50,8 @@ struct EditorHost {
     // ---- compile・grep・Dired・customize・help が使う口 ----
     // 名前のバッファ（無ければ作る）の本文を置き換え、モードを付ける。窓には出さない。
     std::function<void(const std::wstring& bufferName, const std::wstring& text, const std::wstring& mode)> setBufferText;
+    // 名前のバッファの本文に顔を直接付ける（setBufferText の後に呼ぶ。本文が変われば消える）。
+    std::function<void(const std::wstring& bufferName, const std::vector<TextFaceSpan>& spans)> setBufferFaces;
     // 名前のバッファの末尾に足す（末尾にポイントがある窓は追う）。
     std::function<void(const std::wstring& bufferName, const std::wstring& text)> appendToBuffer;
     // 名前のバッファを別の窓に出す（既に出ていれば何もしない）。

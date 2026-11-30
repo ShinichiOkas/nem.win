@@ -288,6 +288,24 @@ void customizeKeys(Check check) {
         check(b.name() == L"*Customize*" && b.majorMode == L"customize-mode", L"T076: M-x customize shows *Customize* (customize-mode) in the current window");
         check(has(b.text(), L"保存先: ") && has(b.text(), L"■ editing") && has(b.text(), L"  fill-column: "), L"T076: lists options by group");
         check(has(b.text(), L"■ faces") && has(b.text(), L"  keyword: サンプル Sample 123  "), L"T076: lists faces (the Editor's face registry)");
+        {
+            // 顔の見本はその顔で、見出しは keyword で塗る（nem.mac の customizeRender）。描画と同じく fontify の後に行の見た目を引く
+            auto styleOn = [&ed, &b](const std::wstring& lineHead, long long column) -> nem::StyleId {
+                const size_t at = b.text().find(L"\n" + lineHead);
+                if (at == std::wstring::npos) return 0;
+                long long line = 1; // 0 始まりの行番号（見つけた改行の次の行）
+                line = static_cast<long long>(std::count(b.text().begin(), b.text().begin() + static_cast<std::ptrdiff_t>(at), L'\n')) + 1;
+                ed.highlighter.fontify(b, line + 5);
+                const std::vector<nem::StyleId>* ids = ed.highlighter.lineStyles(b, line);
+                return ids && column < static_cast<long long>(ids->size()) ? (*ids)[static_cast<size_t>(column)] : 0;
+            };
+            const long long sampleColumn = static_cast<long long>(std::wstring(L"  keyword: ").size());
+            const nem::StyleId keyword = ed.faces.id(L"keyword"), str = ed.faces.id(L"string");
+            check(keyword != 0 && styleOn(L"  keyword: ", sampleColumn) == keyword &&
+                      styleOn(L"  string: ", static_cast<long long>(std::wstring(L"  string: ").size())) == str &&
+                      styleOn(L"  keyword: ", 2) == ed.faces.id(L"function-name") && styleOn(L"■ faces", 0) == keyword,
+                  L"T076: each face sample is painted with its own face (and survives fontify)");
+        }
         check(has(lineAtPoint(b), L"  ") && has(lineAtPoint(b), L"["), L"T076: point starts on the first item line");
         const std::wstring firstLine = lineAtPoint(b);
         ed.feedKeys(L"n");

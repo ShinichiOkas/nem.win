@@ -443,13 +443,19 @@ size_t lineOffset(const std::wstring& t, long long l, size_t from = 0, long long
 
 } // namespace
 
+void Highlighter::setOwnStyles(const Buffer& b, std::vector<std::vector<StyleId>> lines) { own_[&b] = std::move(lines); }
+
 void Highlighter::noteChange(const Buffer& b, long long position) {
+    own_.erase(&b); // 直接付けた見た目は、その本文のもの
     auto& h = buffers_[&b];
     if (!h.changedFrom || position < *h.changedFrom) h.changedFrom = position;
     ++h.changeCount;
 }
 
-void Highlighter::forget(const Buffer& b) { buffers_.erase(&b); }
+void Highlighter::forget(const Buffer& b) {
+    buffers_.erase(&b);
+    own_.erase(&b);
+}
 
 const BufferHighlight* Highlighter::state(const Buffer& b) const {
     auto it = buffers_.find(&b);
@@ -457,6 +463,10 @@ const BufferHighlight* Highlighter::state(const Buffer& b) const {
 }
 
 const std::vector<StyleId>* Highlighter::lineStyles(const Buffer& b, long long line) const {
+    if (auto own = own_.find(&b); own != own_.end()) {
+        if (line < 0 || line >= static_cast<long long>(own->second.size())) return nullptr;
+        return &own->second[static_cast<size_t>(line)];
+    }
     const BufferHighlight* h = state(b);
     if (!h || line < 0 || line >= h->validLines || line >= static_cast<long long>(h->lines.size())) return nullptr;
     return &h->lines[static_cast<size_t>(line)];
@@ -471,6 +481,7 @@ StyleId Highlighter::styleAt(const Buffer& b, long long position) const {
 }
 
 long long Highlighter::fontify(Buffer& b, long long lastLine) {
+    if (auto own = own_.find(&b); own != own_.end()) return static_cast<long long>(own->second.size());
     const SyntaxRules* rules = syntaxOf_ ? syntaxOf_(b.majorMode) : nullptr;
     BufferHighlight& h = buffers_[&b];
     if (!rules) {
