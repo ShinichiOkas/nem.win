@@ -4,6 +4,8 @@
 // Win32 の窓・描画には依存しない（MultiByteToWideChar／WideCharToMultiByte だけ使う）。
 #pragma once
 
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -41,6 +43,15 @@ struct DecodeResult {
     std::wstring text;
     FileCoding coding;
 };
+
+// CP932 は同じ字に符号が 2 つ以上ある字（NEC 13 区・NEC 選定 IBM 拡張）があり、Windows の表で符号化し直すとバイトが変わる。
+// 読んだバイトと変わる行だけを覚えて、直していない行は保存で元のバイトのまま書く。
+// 行の本文（改行なし）→ その本文の行の元のバイトを、ファイルに出た順に。
+using Cp932Originals = std::map<std::wstring, std::vector<std::vector<unsigned char>>>;
+// 符号化し直すと変わる行が無ければ空。lineEnding は読んだときの改行。
+std::shared_ptr<const Cp932Originals> cp932Originals(const std::vector<unsigned char>& bytes, LineEnding lineEnding);
+// encodeFileBytes と同じ。cp932 で originals があれば、本文が同じ行は元のバイトを使う。
+std::vector<unsigned char> encodeFileBytesKeeping(const std::wstring& text, const FileCoding& coding, const Cp932Originals* originals);
 
 // §3.2 読むときの判定の順。forced があればその 1 つだけを試す（cp932 を指定したときは BOM を見ない）。
 // どちらでも読めなければ NemError「文字コードが読めません（utf-8・cp932 のどれでもない）」。

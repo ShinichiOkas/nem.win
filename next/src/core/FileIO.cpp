@@ -285,7 +285,18 @@ void writeFileAtomic(const std::wstring& absPath, const std::vector<unsigned cha
     const DWORD old = GetFileAttributesW(dest.c_str());
     if (old != INVALID_FILE_ATTRIBUTES && (old & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)))
         SetFileAttributesW(tmp.c_str(), old & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_ARCHIVE));
-    if (!MoveFileExW(tmp.c_str(), dest.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) fail(GetLastError());
+    // 在るファイルは ReplaceFileW で置き換える（個別の権限・代替データストリーム・属性・作成日時を引き継ぐ）
+    if (old != INVALID_FILE_ATTRIBUTES &&
+        ReplaceFileW(dest.c_str(), tmp.c_str(), nullptr, REPLACEFILE_IGNORE_MERGE_ERRORS | REPLACEFILE_IGNORE_ACL_ERRORS, nullptr, nullptr))
+        return;
+    // 新しいファイルと、ReplaceFileW が使えない置き場（一部のファイルシステム・共有）
+    if (!MoveFileExW(tmp.c_str(), dest.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        const DWORD e = GetLastError();
+        // 元のファイルがその名前に無いときは、書いた中身（一時ファイル）を消さない
+        if (old != INVALID_FILE_ATTRIBUTES && GetFileAttributesW(dest.c_str()) == INVALID_FILE_ATTRIBUTES)
+            throw NemError(absPath + L" に書けません: " + win32ErrorMessage(e) + L"（書いた中身は " + tmp + L" にあります）");
+        fail(e);
+    }
 }
 
 std::optional<unsigned long long> lastWriteTime(const std::wstring& absPath) {
@@ -396,6 +407,7 @@ LoadResult loadFile(const std::wstring& absPath, std::optional<Encoding> forced)
         DecodeResult d = decodeFileBytes(*bytes, forced);
         r.text = std::move(d.text);
         r.coding = d.coding;
+        if (r.coding.encoding == Encoding::Cp932) r.originals = cp932Originals(*bytes, r.coding.lineEnding);
     } catch (const NemError& e) {
         throw NemError(L"Cannot read " + absPath + L": " + e.message);
     }
@@ -410,7 +422,7 @@ bool modifiedOutside(const FileState& st) {
 }
 
 std::vector<unsigned char> encodeForSave(const std::wstring& text, const FileState& st) {
-    return encodeFileBytes(text, st.coding);
+    return encodeFileBytesKeeping(text, st.coding, st.originals.get());
 }
 
 void saveToFile(FileState& st, const std::wstring& text) {
@@ -471,6 +483,7 @@ LoadResult reread(FileState& st, std::optional<Encoding> forced) {
     // 無いファイルは「空の新規」として読めてしまう。読み直しでは誤りにする（本文を空で置き換えない。nem.mac も読めずに誤り）
     if (!r.existed) throw NemError(L"ファイルが無いので読み直せません: " + *st.path);
     st.lastWrite = r.lastWrite;
+    st.originals = r.originals;
     st.coding = st.saveExplicit.has_value() ? *st.saveExplicit : r.coding;
     return r;
 }

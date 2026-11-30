@@ -645,6 +645,7 @@ Buffer& Editor::findFile(const std::wstring& path, bool select) {
   b.file.path = abs;
   b.file.coding = r.coding;
   b.file.lastWrite = r.lastWrite;
+  b.file.originals = r.originals;
   if (select) switchToBuffer(b);
   // 窓に出してからモードと find-file-hook（フックの中の「いまのバッファ」は開いたバッファ）。窓に出さない経路
   // （create-file など）では、いまのバッファは変わらない（options-modes §2.5）

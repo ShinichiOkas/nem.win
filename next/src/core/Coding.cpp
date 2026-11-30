@@ -208,6 +208,70 @@ std::vector<unsigned char> encodeFileBytes(const std::wstring& text, const FileC
     return out;
 }
 
+namespace {
+// 次の行を [begin, end) の本文と、改行の後の位置 next に分ける。crlf なら末尾の CR も改行の側。
+template <class Seq>
+void nextLine(const Seq& s, size_t begin, bool crlf, size_t& end, size_t& next) {
+    size_t i = begin;
+    while (i < s.size() && s[i] != '\n') ++i;
+    next = i < s.size() ? i + 1 : i;
+    end = i;
+    if (crlf && i < s.size() && end > begin && s[end - 1] == '\r') --end;
+}
+} // namespace
+
+std::shared_ptr<const Cp932Originals> cp932Originals(const std::vector<unsigned char>& bytes, LineEnding lineEnding) {
+    const bool crlf = lineEnding == LineEnding::Crlf;
+    auto forEachLine = [&](auto&& f) {
+        for (size_t begin = 0; begin < bytes.size();) {
+            size_t end = 0, next = 0;
+            nextLine(bytes, begin, crlf, end, next);
+            std::vector<unsigned char> raw(bytes.begin() + begin, bytes.begin() + end);
+            if (auto text = strictDecodeCp932(raw.data(), raw.size())) f(*text, raw);
+            begin = next;
+        }
+    };
+    // ファイル全体が同じバイトに戻るなら何も覚えない（普通の CP932 のファイル）
+    auto all = std::make_shared<Cp932Originals>();
+    forEachLine([&](const std::wstring& text, const std::vector<unsigned char>& raw) {
+        auto again = encodeCp932(text, nullptr);
+        if (again && *again != raw) (*all)[text];
+    });
+    if (all->empty()) return nullptr;
+    // 変わる行と同じ本文の行は、元の形が混ざっていても出た順に戻せるように全部覚える
+    forEachLine([&](const std::wstring& text, const std::vector<unsigned char>& raw) {
+        if (auto it = all->find(text); it != all->end()) it->second.push_back(raw);
+    });
+    return all;
+}
+
+std::vector<unsigned char> encodeFileBytesKeeping(const std::wstring& text, const FileCoding& coding, const Cp932Originals* originals) {
+    std::vector<unsigned char> plain = encodeFileBytes(text, coding); // 表せない字の誤りはここで投げる
+    if (coding.encoding != Encoding::Cp932 || !originals || originals->empty()) return plain;
+    std::map<std::wstring, size_t> used;
+    std::vector<unsigned char> out;
+    out.reserve(plain.size());
+    for (size_t begin = 0; begin < text.size();) {
+        const size_t nl = text.find(L'\n', begin);
+        const size_t end = nl == std::wstring::npos ? text.size() : nl;
+        const std::wstring line = text.substr(begin, end - begin);
+        if (auto it = originals->find(line); it != originals->end() && !it->second.empty()) {
+            const size_t n = used[line]++;
+            const auto& raw = it->second[n < it->second.size() ? n : it->second.size() - 1];
+            out.insert(out.end(), raw.begin(), raw.end());
+        } else {
+            auto enc = encodeCp932(line, nullptr);
+            if (!enc) return plain;
+            out.insert(out.end(), enc->begin(), enc->end());
+        }
+        if (nl == std::wstring::npos) break;
+        if (coding.lineEnding == LineEnding::Crlf) out.push_back('\r');
+        out.push_back('\n');
+        begin = nl + 1;
+    }
+    return out;
+}
+
 // ---- 名前（§3.6） ----
 
 ParsedCodingName parseCodingName(const std::wstring& value) {

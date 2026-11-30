@@ -77,6 +77,7 @@ struct FileState {
     std::optional<Encoding> readExplicit;  // revert-buffer-with-coding-system で指定して読んだ文字コード
     std::optional<FileCoding> saveExplicit;// set-buffer-file-coding-system で明示した coding
     unsigned long long lastWrite = 0;      // 読んだ・書いたときのファイルの最終更新時刻（0 は無い）
+    std::shared_ptr<const Cp932Originals> originals; // cp932 で符号化し直すと変わる行の元のバイト（無ければ空）
 };
 
 struct LoadResult {
@@ -84,6 +85,7 @@ struct LoadResult {
     FileCoding coding;    // 読んだ coding
     bool existed = false; // ファイルがあったか（無ければ text は空・coding は既定）
     unsigned long long lastWrite = 0;
+    std::shared_ptr<const Cp932Originals> originals;
 };
 
 // §3.2 でファイルを読む。forced があればその文字コードだけ試す。無いファイルは existed=false・空・既定（§3.4 「(New file)」）。
