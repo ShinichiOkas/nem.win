@@ -39,7 +39,7 @@
 |---|---|---|---|
 | T001 | C-x C-c（終了） | 済 | 役A: 窓で確認（47fd1f8）。未保存なし → 終了（exit 0）。未保存あり → 「Modified buffers exist (quit.txt); exit anyway? (yes or no) 」が出て、yes RET で終了（exit 0・ファイルは書き換わらない）、no RET で残る |
 | T002 | C-x C-f（find-file） | 済 | 役A: 窓で確認（47fd1f8）。C-x C-f → パスを打って RET でファイルが開く |
-| T003 | C-x C-s（save-buffer） | 済 | 役A: 窓で確認（47fd1f8）。C-x C-s の後のファイルの中身をバイト列で確認（編集が書かれ、改行は LF のまま）。echo は Wrote … |
+| T003 | C-x C-s（save-buffer） | 済 | 役A: 窓で確認（47fd1f8）。C-x C-s の後のファイルの中身をバイト列で確認（編集が書かれ、改行は LF のまま）。echo は Wrote …。役E: ファイルの無いバッファの C-x C-s は誤り（path を与える）になっていた。「File to save in: 」と尋ねるように直し、窓で確認（撮影で問い、初期値の後ろに名前を足して RET、書いたファイルのバイト列）。起動直後の *scratch* にディレクトリが無く初期値が空だった点も直した。M-p・M-n は窓でも効くように直した（ミニバッファのキーマップを引いていなかった）。残り（NemWin）: 初期値のパスが長いと打っている所が窓の右へ切れて見えない |
 | T004 | C-x k（kill-buffer） | 済 | 役A: 窓で確認。C-x k → RET で既定（いまのバッファ）が閉じ、*scratch* に替わる（b9b4f6f で NemWin が requireMatch の空の入力を受けるように修正） |
 | T005 | C-g（keyboard-quit） | 済 | 役A: 窓で確認（47fd1f8）。前置き C-x の途中の C-g と、ミニバッファ（Find file:）の C-g で Quit |
 | T006 | C-x u（undo） | 済 | キー列台本: C-k → C-x u で元に戻る |
@@ -188,7 +188,7 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T077 | M-x の TAB・SPC 補完 | 済 | 役D: 窓で確認（撮影: M-x name-la TAB で一意に補完／split-w TAB TAB で共通の頭と候補／desc SPC で describe-／help-with-t RET で一意に確定して実行）。候補が実装済みの全コマンドであることは中核の検査。役A: ? の一覧を撮影（ミニバッファ内に {候補…} が出るが、窓の幅で切れて 3〜4 件しか見えない）。nem.mac との違い: 候補は *Completions* でなくミニバッファ内に 30 件まで出る（NemWin の持ち場）。残り: 補完はキー操作として動くが、コマンド minibuffer-complete・minibuffer-complete-word・minibuffer-completion-help・completing-read-candidates は登録簿に無い（<f1> w や外部の口から引けない。台本 14 の #5 が落ちる） |
+| T077 | M-x の TAB・SPC 補完 | 済 | 役D: 窓で確認（撮影: M-x name-la TAB で一意に補完／split-w TAB TAB で共通の頭と候補／desc SPC で describe-／help-with-t RET で一意に確定して実行）。候補が実装済みの全コマンドであることは中核の検査。役A: ? の一覧を撮影（ミニバッファ内に {候補…} が出るが、窓の幅で切れて 3〜4 件しか見えない）。nem.mac との違い: 候補は *Completions* でなくミニバッファ内に 30 件まで出る（NemWin の持ち場）。残り: 補完はキー操作として動くが、コマンド minibuffer-complete・minibuffer-complete-word・minibuffer-completion-help・completing-read-candidates は登録簿に無い（<f1> w や外部の口から引けない。台本 14 の #5 が落ちる）。役E: minibuffer-complete・minibuffer-complete-word・minibuffer-completion-help・completing-read-candidates・exit-minibuffer を登録簿に載せた（中核の検査と台本 14）。exit-minibuffer の確定の口 confirmMinibuffer は NemWin が未接続 |
 | T078 | `<f1>` k（describe-key） | 済 | 役D: 窓で確認（撮影: <f1> k C-x C-f → エコーと、別の窓の *Help* にキー・引数・戻り値・ツール定義）。C-h は DEL のまま。直した: *Help* が登録簿の古い写しを引き、引数・記録の欄が出ず、後から登録するコマンドが無いか「未実装」になった。<f1> <f1> は中核の検査 |
 | T079 | `<f1>` c（describe-key-briefly） | 済 | 役D: 窓で確認（撮影: <f1> c C-x C-s → エコー C-x C-s runs the command save-buffer）。未定義の列と、前置きでなくなった所で読むのを止めることは中核の検査 |
 | T080 | `<f1>` w（where-is） | 済 | 役D: 窓で確認（撮影: <f1> w call-last-kbd-macro RET → call-last-kbd-macro is on C-x e）。いま効くキーをキーマップの引き順で選ぶように直した（commands.md §11.5）。無いコマンド・キーの無いコマンドは中核の検査 |
@@ -197,7 +197,7 @@
 | T083 | `<f1>` a（apropos） | 済 | 役D: 窓で確認（撮影: <f1> a kbd-macro RET → *Apropos* に 8 件とキー・説明）。直した: 正規表現を std::wregex から OS の ICU に替え、書式を nem.mac に揃えた。後から登録するコマンドも出る |
 | T084 | `<f1>` m（describe-mode） | 済 | 役D: 窓で確認（撮影: <f1> m → *Help* に text-mode と親のモードの説明）。直した: 文字列を返すだけで *Help* に出なかった |
 | T085 | `<f1>` b（describe-bindings） | 済 | 役D: 窓で確認（撮影: <f1> b → *Help* にキーとコマンドの一覧）。直した: *Help* に出なかった。並びはマイナー → メジャー（子→親）→ 全体 |
-| T086 | `<f1>` t（nem の基本の操作の一覧） | 済 | 役D: 窓で確認（撮影: <f1> t でいまの窓に *nem Survival Card*）。help-with-tutorial を実装（読み取り専用・キーは実際の割り当てから・Option は Alt、macOS だけの siri と ⌘, は載せない。（なし）の行の桁ずれも直した。割り当ての変更に追従するのは中核の検査）。残り: cd コマンドが登録簿に無いので「カレントディレクトリを変える」は（なし） |
+| T086 | `<f1>` t（nem の基本の操作の一覧） | 済 | 役D: 窓で確認（撮影: <f1> t でいまの窓に *nem Survival Card*）。help-with-tutorial を実装（読み取り専用・キーは実際の割り当てから・Option は Alt、macOS だけの siri と ⌘, は載せない。（なし）の行の桁ずれも直した。割り当ての変更に追従するのは中核の検査）。残り: cd コマンドが登録簿に無いので「カレントディレクトリを変える」は（なし）。役E: cd・pwd を登録簿に載せた（M-x cd は「Change default directory: 」と尋ねる。中核の検査） |
 
 ## 対象外（保留・除外）
 
