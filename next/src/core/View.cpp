@@ -112,7 +112,8 @@ view::SnapshotPtr Editor::buildSnapshot() {
         const Value tw = options_.value(L"tab-width", b->id);
         if (tw.isInt() && tw.i > 0 && tw.i <= 64) wv.tabWidth = static_cast<int>(tw.i);
       }
-      wv.selected = selected;
+      // ミニバッファを開いている今のフレームでは、打つ所はミニバッファ（偽にすると UI はミニバッファに塗りのカーソルと IME の未確定を出す）
+      wv.selected = selected && !(fv.current && impl_->mb);
       wv.modeLineSelected = selected && fv.current;
       // 窓の題は選んでいる窓のバッファ名（nem.mac の updateTitle）。保存していないファイルは mac の閉じるボタンの点の代わりに ●
       if (selected) fv.title = (b->modified() && b->file.path ? L"● " : L"") + b->name;
