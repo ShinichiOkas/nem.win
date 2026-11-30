@@ -130,6 +130,28 @@ key RET
 dump dired
 "@ @("(Dired)", "a.txt", "sub/")
 
+    # ディスクに無いファイルのバッファの読み直しは誤りで、本文を残す（空にしない）
+    Run-Case "revert-missing" @"
+sleep 1500
+key C-x
+key C-f
+key C-a
+key C-k
+type {W}\nofile.txt
+key RET
+type keepme
+key M-x
+type revert-buffer
+key RET
+dump r1
+key M-x
+type revert-buffer-with-coding-system
+key RET
+type cp932
+key RET
+dump r2
+"@ @("| keepme    <cursor 6>")
+
     # ---- 保存のバイト一致（利用者のファイルを壊さない）
     $enc932 = $null
     try { [System.Text.Encoding]::RegisterProvider([System.Text.CodePagesEncodingProvider]::Instance) } catch { }
