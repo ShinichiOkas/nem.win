@@ -525,6 +525,9 @@ void Renderer::drawWindow(const WindowView& view, const WindowRect& rect, const 
                 } else {
                     target_->DrawRectangle(cr, brush(toD2d(theme_.cursor())), 1.0f);
                 }
+                if (view.selected && !view.composition.empty()) {
+                    drawComposition(view.composition, view.compositionCaret, rect.col + pc, rect.row + r);
+                }
             }
             caretDone = true;
         }
@@ -571,19 +574,20 @@ void Renderer::drawMinibuffer(const FrameModel& model, int row, int cols) {
     float s = dpi_ / 96.0f;
     caretRect_ = RECT{ static_cast<LONG>(cr.left * s), static_cast<LONG>(cr.top * s),
                        static_cast<LONG>(cr.right * s), static_cast<LONG>(cr.bottom * s) };
-    // IME の未確定文字列: カーソル位置に下線つきで重ねる。
-    if (!model.composition.empty()) {
-        Face cf; cf.underline = true;
-        cf.bg = ColorRef::named(L"code-bg");
-        drawText(model.composition, pc, row, cf, toD2d(theme_.foreground()));
-        int cw2 = Grid::textWidth(model.composition);
-        int caretCols = Grid::columnOf(model.composition, std::min(model.compositionCaret, model.composition.size()));
-        float cx = grid_.columnX(pc + caretCols);
-        (void)cw2;
-        target_->DrawLine(D2D1::Point2F(cx, y), D2D1::Point2F(cx, y + grid_.cellH), brush(toD2d(theme_.cursor())), 1.0f);
-        caretRect_ = RECT{ static_cast<LONG>(cx * s), static_cast<LONG>(y * s),
-                           static_cast<LONG>((cx + grid_.cellW) * s), static_cast<LONG>((y + grid_.cellH) * s) };
-    }
+    if (!model.composition.empty()) drawComposition(model.composition, model.compositionCaret, pc, row);
+}
+
+void Renderer::drawComposition(const std::wstring& composition, size_t caret, int col, int row) {
+    Face face;
+    face.underline = true;
+    face.bg = ColorRef::named(L"code-bg");
+    drawText(composition, col, row, face, toD2d(theme_.foreground()));
+    const int caretCols = Grid::columnOf(composition, std::min(caret, composition.size()));
+    const float x = grid_.columnX(col + caretCols), y = grid_.rowY(row);
+    target_->DrawLine(D2D1::Point2F(x, y), D2D1::Point2F(x, y + grid_.cellH), brush(toD2d(theme_.cursor())), 1.0f);
+    const float s = dpi_ / 96.0f;
+    caretRect_ = RECT{ static_cast<LONG>(x * s), static_cast<LONG>(y * s),
+                       static_cast<LONG>((x + grid_.cellW) * s), static_cast<LONG>((y + grid_.cellH) * s) };
 }
 
 void Renderer::paint(HWND hwnd, const FrameModel& model) {

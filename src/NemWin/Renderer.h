@@ -112,6 +112,9 @@ struct WindowView {
     std::wstring modeline;     // モードラインの文字列（組む側が作る。空なら Renderer が `-UUU:----F1  名前` の形を作る）
     std::vector<std::vector<StyleRun>> lineStyles; // 行ごとの顔の区間（topLine からの相対。無ければ既定の見た目）
     bool selected = false;
+    // IME の未確定文字列（本文に打っている間。カーソル位置に下線で重ねる）。ミニバッファの分は FrameModel の composition。
+    std::wstring composition;
+    size_t compositionCaret = 0;
     // リージョン（ポイントとマークの間）。regionActive が真のときだけ Theme::region() の色で塗る。位置は UTF-16 のオフセット。
     bool regionActive = false;
     size_t regionStart = 0;
@@ -191,6 +194,8 @@ private:
     void drawWindow(const WindowView& view, const WindowRect& rect, const FaceTable& faces, int tabWidth);
     void drawModeline(const WindowView& view, const WindowRect& rect);
     void drawMinibuffer(const FrameModel& model, int row, int cols);
+    // IME の未確定文字列を桁・行の位置に重ねる（下線つき）。キャレットの線を引き、候補窓の位置（caretRect_）をそこにする。
+    void drawComposition(const std::wstring& composition, size_t caret, int col, int row);
 
     Microsoft::WRL::ComPtr<ID2D1Factory> d2d_;
     Microsoft::WRL::ComPtr<IDWriteFactory> dwrite_;

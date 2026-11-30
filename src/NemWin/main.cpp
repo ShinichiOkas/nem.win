@@ -313,8 +313,17 @@ nem::win::FrameModel BuildFrameModel(App& app) {
         m.minibufferCursor = app.minibufferPrompt.size() + shownInput.size(); // flash の前にカーソル
     }
     // 統合点 2: IME の未確定文字列（TSF の onCompositionChanged で写したもの。カーソル位置に下線で出す）
-    m.composition = app.composition;
-    m.compositionCaret = app.compositionCaret;
+    //   ミニバッファが開いていればそこへ、そうでなければ選んでいる窓のポイントへ。
+    if (app.minibufferActive) {
+        m.composition = app.composition;
+        m.compositionCaret = app.compositionCaret;
+    } else {
+        for (auto& v : m.windows) {
+            if (!v.selected) continue;
+            v.composition = app.composition;
+            v.compositionCaret = app.compositionCaret;
+        }
+    }
     m.faces = &app.faces;
     return m;
 }
