@@ -271,6 +271,8 @@ class Editor {
   bool killBuffer(BufferId id);             // 最後の 1 つは *scratch* を作り直す
   void buryBuffer(BufferId id);             // 最も古い側へ回す（quit-window・concepts §2.4）
   void renameBuffer(Buffer& b, const std::wstring& name);
+  void renameForFile(Buffer& b, const std::wstring& path);  // ファイル名に変える（重なれば <2>）
+  Buffer* otherBuffer();                                    // C-x b の既定（無ければ null）
   void setReadOnly(Buffer& b, bool ro);
   void setMajorMode(Buffer& b, const std::wstring& mode);   // フックと当て直しまで
   void withBuffer(Buffer& b, const std::function<void()>& body);  // 作業のバッファを一時的に替える
@@ -360,6 +362,7 @@ class Editor {
   void killNew(const std::wstring& s);
   void killAppend(const std::wstring& s, bool before);
   std::optional<std::wstring> currentKill(int rotate = 0);
+  std::optional<std::wstring> latestKill();
   bool lastCommandWasKill() const;
 
   // ---- 字下げ・electric（options-modes §2.9）

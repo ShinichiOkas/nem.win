@@ -245,6 +245,30 @@ void Editor::renameBuffer(Buffer& b, const std::wstring& name) {
   modes_.setBufferName(b.id, name);
 }
 
+// 保存先のファイル名に名前を変える。ほかと重なれば <2> … の空いている最小（concepts §2.2）
+void Editor::renameForFile(Buffer& b, const std::wstring& path) {
+  const std::wstring base = fileNameOf(path);
+  if (b.name == base) return;
+  std::wstring name = base;
+  for (int i = 2; findBuffer(name); ++i) name = base + L"<" + std::to_wstring(i) + L">";
+  renameBuffer(b, name);
+}
+
+// いまのフレームのどの窓にも出ていないバッファのうち最も最近のもの。全部出ていれば、いまのバッファ以外で最も最近のもの（concepts §2.4）
+Buffer* Editor::otherBuffer() {
+  const BufferId cur = working().id;
+  const std::vector<Buffer*> recent = bufferList();
+  for (Buffer* b : recent) {
+    bool shown = b->id == cur;
+    for (auto& w : currentFrame().windows)
+      if (w->buffer == b->id) shown = true;
+    if (!shown) return b;
+  }
+  for (Buffer* b : recent)
+    if (b->id != cur) return b;
+  return nullptr;
+}
+
 void Editor::setReadOnly(Buffer& b, bool ro) { modes_.setReadOnlyExternally(b.id, ro); }
 
 void Editor::setMajorMode(Buffer& b, const std::wstring& mode) {
@@ -449,7 +473,8 @@ bool Editor::deleteWindow(Window& w) {
   if (frame->selected == id) {
     std::size_t i = 0;
     while (frame->windows[i]->id != id) ++i;
-    const WindowId next = frame->windows[(i + 1) % frame->windows.size()]->id;
+    // 閉じた後の同じ番号（無ければ最後）の窓を選ぶ（concepts §7.1）
+    const WindowId next = frame->windows[i + 1 < frame->windows.size() ? i + 1 : i - 1]->id;
     if (frame == &currentFrame()) selectWindow(next);
     else frame->selected = next;
   }
@@ -653,6 +678,10 @@ void Editor::killAppend(const std::wstring& s, bool before) {
     platform.writeClipboard(h);
     impl_->lastClipboard = h;
   }
+}
+std::optional<std::wstring> Editor::latestKill() {
+  impl_->killIndex = 0;
+  return currentKill(0);
 }
 std::optional<std::wstring> Editor::currentKill(int rotate) {
   if (rotate == 0 && platform.readClipboard) {

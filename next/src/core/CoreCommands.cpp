@@ -34,6 +34,13 @@ Value codingValue(const FileCoding& c) {
                      {L"name", Value::string(c.name())}});
 }
 
+// "Directory ~\src\" の形（~ で縮め、末尾に区切り）
+std::wstring directoryMessage(const std::wstring& dir) {
+  std::wstring d = displayPath(dir);
+  if (!d.empty() && d.back() != L'\\' && d.back() != L'/') d += L'\\';
+  return L"Directory " + d;
+}
+
 std::function<Value(const CallContext&)> nothing(std::function<void(const CallContext&)> f) {
   return [f](const CallContext& c) {
     f(c);
@@ -132,9 +139,9 @@ void registerCoreCommands(Editor& ed) {
   // ---------------------------------------------------------------- ディレクトリ
   Command& cd = ed.implement(L"cd", [e](const CallContext& c) {
     const std::wstring dir = e->expandPath(substituteTypedPath(c.string(L"directory")));
-    if (!isDirectory(dir)) throw NemError(L"ディレクトリではありません: " + c.string(L"directory"));
+    if (!isDirectory(dir)) throw NemError(c.string(L"directory") + L" is not a directory");
     e->working().directory = dir;
-    e->message(L"Directory " + displayPath(dir));
+    e->message(directoryMessage(dir));
     return Value::string(dir);
   });
   cd.collect = ed.askString(L"directory", [e] {
@@ -148,7 +155,7 @@ void registerCoreCommands(Editor& ed) {
   });
   ed.implement(L"pwd", [e](const CallContext& c) {
     const std::wstring d = e->working().directory;
-    if (c.calledInteractively) e->message(L"Directory " + displayPath(d));
+    e->message(directoryMessage(d));  // cd と pwd はどちらもエコーに出す（concepts §2.8）
     return Value::string(d);
   });
 

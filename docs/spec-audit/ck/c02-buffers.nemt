@@ -1,0 +1,55 @@
+# concepts §1・§2 バッファ
+file a/main.c "int a;\n"
+file b/main.c "int b;\n"
+file c/main.c "int c;\n"
+file d/x.txt "x"
+
+# 2.3 起動時
+js JSON.stringify(nem.call('buffer-list').map(b=>b.name)) => ["*scratch*"]
+js JSON.stringify(nem.call('window-list').length+','+nem.call('frame-list').length) => "1,1"
+# 2.2 名前の一意
+call cd {"directory":"{tmp}"}
+call find-file {"path":"a/main.c"} => "main.c"
+call find-file {"path":"{tmp}/b/main.c"} => "main.c<2>"
+call find-file {"path":"{tmp}/c/main.c"} => "main.c<3>"
+call kill-buffer {"name":"main.c<2>"}
+call find-file {"path":"{tmp}/b/main.c"} => "main.c<2>"
+# 同じファイルは同じバッファ（パスを標準化）
+call find-file {"path":"{tmp}/c/../a/main.c"} => "main.c"
+call find-file {"path":"{tmp}/a/./main.c"} => "main.c"
+js String(nem.call('buffer-list').length) => 4
+# switch-to-buffer はその名前で作る
+call switch-to-buffer {"name":"newbuf"} => "newbuf"
+buf newbuf
+# save-buffer {path}・write-file は名前を変える
+call insert {"text":"hello"}
+call save-buffer {"path":"{tmp}/d/saved.txt"}
+buf saved.txt
+call write-file {"path":"{tmp}/a/main.c"}
+buf main.c<4>
+# 2.4 順序: 末尾が最新
+call switch-to-buffer {"name":"*scratch*"}
+js nem.call('buffer-list').slice(-1)[0].name => *scratch*
+call switch-to-buffer {"name":"main.c"}
+js nem.call('buffer-list').slice(-2).map(b=>b.name).join(',') => *scratch*,main.c
+# C-x b の既定は窓に出ていない最も最近
+keys C-x b RET
+buf *scratch*
+keys C-x b RET
+buf main.c
+# 全部出ていれば現在以外で最も最近
+call split-window-below
+call other-window
+call switch-to-buffer {"name":"newer"}
+call other-window
+buf main.c
+call delete-other-windows
+# 2.5 閉じる
+fail kill-buffer {"name":"zz-none"} => No such buffer: zz-none
+call switch-to-buffer {"name":"newer"}
+call split-window-below
+call kill-buffer {}
+js nem.call('window-list').map(w=>w.buffer).join(',') => main.c,main.c
+call delete-other-windows
+# 全部閉じたら *scratch* ができる
+js (function(){for(const b of nem.call('buffer-list'))nem.call('kill-buffer',{name:b.name});return JSON.stringify(nem.call('buffer-list').map(b=>b.name))+nem.call('buffer-info').size})() => ["*scratch*"]0

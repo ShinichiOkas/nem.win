@@ -461,7 +461,7 @@ void registerSearchCommands(Editor& ed) {
     c.collect = e->askString(param, [prompt] {
       MinibufferRequest r;
       r.prompt = prompt;
-      r.history = L"search";
+      r.history = L"minibuffer";
       return r;
     });
   };

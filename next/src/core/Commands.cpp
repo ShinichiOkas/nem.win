@@ -1,6 +1,7 @@
 // 基本のコマンド（移動・編集・キル・取り消し・窓・ファイル・バッファ・M-x・ミニバッファ）。
 // 引数の宣言と doc は registry.json で登録済み（Registry.cpp）。ここは本体を implement で入れる。
 #include <windows.h>
+#include <icu.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -13,14 +14,13 @@ namespace {
 
 long long countOf(const CallContext& c, long long dflt = 1) { return c.integer(L"count", dflt); }
 
+// 語の文字は Unicode の文字（L*）・数字（N*）・_（concepts §3.4）
 bool wordChar(const std::wstring& g) {
   if (g.empty()) return false;
-  WORD type = 0;
-  const wchar_t ch = g[0];
-  if (IS_HIGH_SURROGATE(ch)) return true;
-  if (!GetStringTypeW(CT_CTYPE1, &ch, 1, &type)) return false;
-  if (type & (C1_ALPHA | C1_DIGIT)) return true;
-  return (ch >= 0x3040 && ch <= 0x30FF) || (ch >= 0x4E00 && ch <= 0x9FFF);
+  UChar32 c = g[0];
+  if (g.size() > 1 && IS_HIGH_SURROGATE(g[0]) && IS_LOW_SURROGATE(g[1])) c = 0x10000 + ((g[0] - 0xD800) << 10) + (g[1] - 0xDC00);
+  if (c == L'_') return true;
+  return (U_GET_GC_MASK(c) & (U_GC_L_MASK | U_GC_N_MASK)) != 0;
 }
 
 std::wstring at(const Buffer& b, Pos p) { return b.substring(p, p + 1); }
@@ -91,6 +91,21 @@ void killRange(Editor& ed, Pos from, Pos to, bool before) {
   else ed.killNew(s);
 }
 
+// self-insert-command・newline・open-line の回数: 0 なら何もしない・負は誤り（commands §2）
+long long repeatOf(const CallContext& c) {
+  const long long n = countOf(c);
+  if (n < 0) throw NemError(L"Negative repetition argument " + std::to_wstring(n));
+  return n;
+}
+
+// 範囲を読む・消す引数: どちらかの端がバッファの外なら誤り。start > end は入れ替える（concepts §3.2）
+std::pair<Pos, Pos> checkedRange(const CallContext& c, const Buffer& b) {
+  const long long s = c.integer(L"start"), t = c.integer(L"end"), n = b.size();
+  if (s < 0 || t < 0 || s > n || t > n)
+    throw NemError(L"範囲がバッファの外です: " + std::to_wstring(s) + L".." + std::to_wstring(t) + L"（長さ " + std::to_wstring(n) + L"）");
+  return {std::min(s, t), std::max(s, t)};
+}
+
 std::pair<Pos, Pos> requireRegion(Buffer& b) {
   auto r = b.region();
   if (!r) throw NemError(L"The mark is not set now, so there is no region");
@@ -119,7 +134,7 @@ void registerBasicCommands(Editor& ed) {
   // ---------------------------------------------------------------- 挿入と削除
   ed.implement(L"self-insert-command", v([e](const CallContext& c) {
                  const std::wstring text = c.string(L"text");
-                 const long long n = countOf(c);
+                 const long long n = repeatOf(c);
                  for (long long i = 0; i < n; ++i) e->insertText(text);
                }));
   ed.implement(L"insert", [e](const CallContext& c) {
@@ -129,7 +144,7 @@ void registerBasicCommands(Editor& ed) {
   });
   ed.implement(L"newline", v([e](const CallContext& c) {
                  Buffer& b = e->working();
-                 for (long long i = 0, n = countOf(c); i < n; ++i) {
+                 for (long long i = 0, n = repeatOf(c); i < n; ++i) {
                    b.insertAtPoint(L"\n");
                    if (!b.isMinibuffer) e->indentLine(b, b.currentLine());
                  }
@@ -137,15 +152,15 @@ void registerBasicCommands(Editor& ed) {
   ed.implement(L"open-line", v([e](const CallContext& c) {
                  Buffer& b = e->working();
                  const Pos p = b.point();
-                 for (long long i = 0, n = countOf(c); i < n; ++i) b.insert(p, L"\n");
+                 for (long long i = 0, n = repeatOf(c); i < n; ++i) b.insert(p, L"\n");
                  b.setPoint(p);
                }));
   ed.implement(L"delete-char", v([e](const CallContext& c) {
                  Buffer& b = e->working();
                  const long long n = countOf(c);
                  const Pos p = b.point(), q = p + n;
-                 if (q > b.size()) throw NemError(L"End of buffer");
                  if (q < 0) throw NemError(L"Beginning of buffer");
+                 if (q > b.size()) throw NemError(L"End of buffer");
                  b.erase(p, q);
                }));
   ed.implement(L"delete-backward-char", v([e](const CallContext& c) {
@@ -156,12 +171,13 @@ void registerBasicCommands(Editor& ed) {
                  if (q < 0) throw NemError(L"Beginning of buffer");
                  b.erase(q, p);
                }));
-  ed.implement(L"delete-region", v([e](const CallContext& c) {
-                 Buffer& b = e->working();
-                 const long long s = c.integer(L"start"), t = c.integer(L"end");
-                 if (s < 0 || s > b.size() || t < 0 || t > b.size()) throw NemError(L"Args out of range: " + std::to_wstring(s) + L", " + std::to_wstring(t));
-                 b.erase(s, t);
-               }));
+  ed.implement(L"delete-region", [e](const CallContext& c) {
+    Buffer& b = e->working();
+    const auto r = checkedRange(c, b);
+    const std::wstring gone = b.substring(r.first, r.second);
+    b.erase(r.first, r.second);
+    return Value::string(gone);
+  });
   ed.implement(L"erase-buffer", v([e](const CallContext&) { e->working().erase(0, e->working().size()); }));
   ed.implement(L"indent-for-tab-command", v([e](const CallContext&) {
                  Buffer& b = e->working();
@@ -183,7 +199,7 @@ void registerBasicCommands(Editor& ed) {
                }));
   auto toEnd = [e](bool end) {
     Buffer& b = e->working();
-    if (!b.markActive) b.setMark(b.point());
+    b.setMark(b.point());  // いつも置く。有効にするかは変えない（concepts §4.2）
     b.setPoint(end ? b.size() : 0);
   };
   ed.implement(L"beginning-of-buffer", v([toEnd](const CallContext&) { toEnd(false); }));
@@ -205,11 +221,12 @@ void registerBasicCommands(Editor& ed) {
     b.setPoint(c.integer(L"position"));
     return Value::integer(b.point());
   });
-  ed.implement(L"goto-line", v([e](const CallContext& c) {
-                 Buffer& b = e->working();
-                 const LineNo l = std::clamp<LineNo>(c.integer(L"line", 1) - 1, 0, b.text.lineCount() - 1);
-                 b.setPoint(b.text.lineStart(l));
-               }));
+  ed.implement(L"goto-line", [e](const CallContext& c) {
+    Buffer& b = e->working();
+    const LineNo l = std::clamp<LineNo>(std::max<long long>(c.integer(L"line", 1), 1) - 1, 0, b.text.lineCount() - 1);
+    b.setPoint(b.text.lineStart(l));
+    return Value::integer(b.point());
+  });
   auto scroll = [e](const CallContext& c, int dir) {
     Window& w = e->selectedWindow();
     Buffer& b = *e->buffer(w.buffer);
@@ -220,16 +237,13 @@ void registerBasicCommands(Editor& ed) {
   };
   ed.implement(L"scroll-up-command", v([scroll](const CallContext& c) { scroll(c, 1); }));
   ed.implement(L"scroll-down-command", v([scroll](const CallContext& c) { scroll(c, -1); }));
-  auto recenter = std::make_shared<int>(0);
-  ed.implement(L"recenter-top-bottom", v([e, recenter](const CallContext&) {
+  // 次の描画でポイントの行を中央にする（上・下へ回す動きは無い。concepts §7.2）
+  ed.implement(L"recenter-top-bottom", v([e](const CallContext&) {
                  Window& w = e->selectedWindow();
                  Buffer& b = *e->buffer(w.buffer);
-                 if (e->lastCommand() != L"recenter-top-bottom") *recenter = 0;
                  const LineNo rows = w.bodyRows();
-                 const long long above = *recenter == 0 ? rows / 2 : (*recenter == 1 ? 0 : rows - 1);
                  ScreenLines lines(*e, w, b);
-                 ScreenLines::setTop(w, lines.moved(lines.rowOf(b.point()), -above));
-                 *recenter = (*recenter + 1) % 3;
+                 ScreenLines::setTop(w, lines.moved(lines.rowOf(b.point()), -(rows / 2)));
                }));
 
   // ---------------------------------------------------------------- マークと領域
@@ -276,36 +290,41 @@ void registerBasicCommands(Editor& ed) {
                  Buffer& b = e->working();
                  const Pos p = b.point();
                  const LineNo l = b.currentLine();
-                 Pos to;
-                 if (c.has(L"count")) {
-                   const long long n = c.integer(L"count");
-                   const LineNo t = std::clamp<LineNo>(l + n, 0, b.text.lineCount() - 1);
-                   to = (n > 0 && l + n >= b.text.lineCount()) ? b.size() : b.text.lineStart(t);
-                 } else {
+                 const bool counted = c.has(L"count");
+                 const long long n = counted ? c.integer(L"count") : 1;
+                 if (n > 0 && p >= b.size()) throw NemError(L"End of buffer");
+                 Pos from = p, to = p;
+                 if (!counted) {
                    const Pos le = b.text.lineEnd(l);
-                   bool blank = true;
-                   for (wchar_t ch : b.substring(p, le))
-                     if (ch != L' ' && ch != L'\t') blank = false;
-                   to = (blank && le < b.size()) ? le + 1 : le;
-                   if (to == p) throw NemError(L"End of buffer");
+                   to = p == le ? p + 1 : le;
+                 } else if (n > 0) {
+                   to = l + n < b.text.lineCount() ? b.text.lineStart(l + n) : b.size();
+                 } else {
+                   from = b.text.lineStart(std::max<LineNo>(0, l + n));
                  }
-                 killRange(*e, p, to, to < p);
+                 killRange(*e, from, to, false);  // kill-line はいつも後ろへつなぐ（concepts §5.1）
                  e->setThisCommand(L"kill-line");
                }));
   ed.implement(L"kill-region", v([e](const CallContext&) {
                  auto r = requireRegion(e->working());
-                 killRange(*e, r.first, r.second, e->working().point() == r.second ? false : false);
+                 killRange(*e, r.first, r.second, false);
+                 e->working().markActive = false;
                  e->setThisCommand(L"kill-region");
                }));
   ed.implement(L"kill-ring-save", v([e](const CallContext&) {
                  Buffer& b = e->working();
                  auto r = requireRegion(b);
-                 e->killNew(b.substring(r.first, r.second));
+                 const std::wstring s = b.substring(r.first, r.second);
+                 // 直前が kill なら最新の要素へつなぐ（M-w 自身は「直前」に数えない。concepts §5.1）
+                 if (e->lastCommandWasKill()) e->killAppend(s, false);
+                 else e->killNew(s);
                  b.markActive = false;
+                 e->message(L"Saved text from region");
                }));
   ed.implement(L"kill-word", v([e](const CallContext& c) {
                  Buffer& b = e->working();
                  const long long n = countOf(c);
+                 if (n == 0) return;
                  Pos q = b.point();
                  for (long long i = 0; i < std::llabs(n); ++i) q = n > 0 ? wordForward(b, q) : wordBackward(b, q);
                  killRange(*e, b.point(), q, n < 0);
@@ -314,6 +333,7 @@ void registerBasicCommands(Editor& ed) {
   ed.implement(L"backward-kill-word", v([e](const CallContext& c) {
                  Buffer& b = e->working();
                  const long long n = countOf(c);
+                 if (n == 0) return;
                  Pos q = b.point();
                  for (long long i = 0; i < std::llabs(n); ++i) q = n > 0 ? wordBackward(b, q) : wordForward(b, q);
                  killRange(*e, q, b.point(), n > 0);
@@ -322,7 +342,8 @@ void registerBasicCommands(Editor& ed) {
   auto yanked = std::make_shared<std::pair<Pos, Pos>>(0, 0);
   ed.implement(L"yank", v([e, yanked](const CallContext&) {
                  Buffer& b = e->working();
-                 auto s = e->currentKill(0);
+                 if (b.readOnly()) throw NemError(L"Buffer is read-only: " + b.name);
+                 auto s = e->latestKill();  // 貼るのはいつも最新（concepts §5.2）
                  if (!s) throw NemError(L"Kill ring is empty");
                  const Pos from = b.point();
                  b.insertAtPoint(*s);
@@ -346,7 +367,7 @@ void registerBasicCommands(Editor& ed) {
   ed.implement(L"undo", v([e](const CallContext& c) {
                  Buffer& b = e->working();
                  if (b.readOnly()) throw NemError(L"Buffer is read-only: " + b.name);
-                 for (long long i = 0, n = countOf(c); i < n; ++i) {
+                 for (long long i = 0, n = std::max<long long>(1, countOf(c)); i < n; ++i) {
                    auto r = b.text.undoOnce();
                    if (!r.status.isOk()) throw NemError(r.status.message);
                    b.setPoint(r.value);
@@ -361,9 +382,8 @@ void registerBasicCommands(Editor& ed) {
   ed.implement(L"buffer-string", [e](const CallContext&) { return Value::string(e->working().allText()); });
   ed.implement(L"buffer-substring", [e](const CallContext& c) {
     Buffer& b = e->working();
-    const long long s = c.integer(L"start"), t = c.integer(L"end");
-    if (s < 0 || s > b.size() || t < 0 || t > b.size()) throw NemError(L"Args out of range: " + std::to_wstring(s) + L", " + std::to_wstring(t));
-    return Value::string(b.substring(s, t));
+    const auto r = checkedRange(c, b);
+    return Value::string(b.substring(r.first, r.second));
   });
   ed.implement(L"current-message", [e](const CallContext&) { return Value::string(e->currentMessage()); });
   ed.implement(L"keyboard-quit", v([e](const CallContext&) { e->keyboardQuit(); }));
@@ -383,16 +403,10 @@ void registerBasicCommands(Editor& ed) {
                }));
   ed.implement(L"delete-other-windows", v([e](const CallContext&) { e->deleteOtherWindows(e->selectedWindow()); }));
   ed.implement(L"other-window", v([e](const CallContext& c) { e->otherWindow(countOf(c)); }));
+  // この窓にほかのバッファ（C-x b の既定）を出し、外したバッファは一覧の古い側へ（concepts §2.4。窓は閉じない）
   ed.implement(L"quit-window", v([e](const CallContext&) {
-                 Window& w = e->selectedWindow();
-                 const BufferId shown = w.buffer;
-                 if (!e->deleteWindow(w)) {
-                   for (Buffer* b : e->bufferList())
-                     if (b->id != shown) {
-                       e->switchToBuffer(*b);
-                       break;
-                     }
-                 }
+                 const BufferId shown = e->current().id;
+                 if (Buffer* o = e->otherBuffer(); o && o->id != shown) e->switchToBuffer(*o);
                  e->buryBuffer(shown);
                }));
   ed.implement(L"make-frame", v([e](const CallContext&) { e->makeFrame(); }));
@@ -430,7 +444,7 @@ void registerBasicCommands(Editor& ed) {
     if (c.has(L"path")) {
       b.file.path = e->expandPath(typedPath(c));
       b.directory = directoryOf(*b.file.path);
-      e->renameBuffer(b, fileNameOf(*b.file.path));
+      e->renameForFile(b, *b.file.path);
       b.setModified(true);
     }
     if (!b.modified()) {
@@ -443,7 +457,7 @@ void registerBasicCommands(Editor& ed) {
         if (Buffer* x = e->buffer(id)) {
           x->file.path = e->expandPath(substituteTypedPath(input));
           x->directory = directoryOf(*x->file.path);
-          e->renameBuffer(*x, fileNameOf(*x->file.path));
+          e->renameForFile(*x, *x->file.path);
           e->saveBuffer(*x);
         }
       };
@@ -459,8 +473,7 @@ void registerBasicCommands(Editor& ed) {
     const std::wstring path = e->expandPath(typedPath(c));
     b.file.path = path;
     b.directory = directoryOf(path);
-    const std::wstring name = fileNameOf(path);
-    if (b.name != name && !e->findBuffer(name)) e->renameBuffer(b, name);
+    e->renameForFile(b, path);
     b.setModified(true);  // 保存に失敗したら、新しいパスにまだ書けていないので変更の印を残す
     e->saveBuffer(b);
     e->modes().applyModeForFile(b.id, path);
@@ -476,16 +489,9 @@ void registerBasicCommands(Editor& ed) {
   });
   auto askBuffer = [e](const std::wstring& label, bool skipCurrent) {
     return [e, label, skipCurrent] {
-      std::wstring dflt;
-      if (skipCurrent) {
-        for (Buffer* b : e->bufferList())
-          if (b->id != e->working().id) {
-            dflt = b->name;
-            break;
-          }
-      } else {
-        dflt = e->working().name;
-      }
+      std::wstring dflt = e->working().name;
+      if (skipCurrent)
+        if (Buffer* o = e->otherBuffer()) dflt = o->name;
       MinibufferRequest r;
       r.prompt = label + L" (default " + dflt + L"): ";
       r.history = L"buffer";
@@ -502,11 +508,7 @@ void registerBasicCommands(Editor& ed) {
       }
       std::wstring dflt = e->working().name;
       if (skipCurrent)
-        for (Buffer* b : e->bufferList())
-          if (b->id != e->working().id) {
-            dflt = b->name;
-            break;
-          }
+        if (Buffer* o = e->otherBuffer()) dflt = o->name;
       MinibufferRequest r = make();
       auto cont = proceed;
       r.done = [args, cont, dflt](const std::wstring& in) mutable {

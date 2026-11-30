@@ -146,6 +146,13 @@ void setupRegistry(Editor& ed) {
 
 // 本体を入れた定義が宣言（戻り値の型・外の口の区分）を変えていても、registry.json の宣言にそろえる。
 void enforceRegistryDeclarations(Editor& ed) {
+  // 読み取り専用のバッファでは本体の前に拒むもの（commands §7。kill ring などの副作用を起こさない）。
+  // llm は領域の検査の後に本体で拒む（features・ai の順）
+  for (const wchar_t* name : {L"self-insert-command", L"insert", L"newline", L"open-line", L"indent-for-tab-command", L"delete-char",
+                              L"delete-backward-char", L"delete-region", L"kill-line", L"kill-word", L"backward-kill-word", L"kill-region",
+                              L"undo", L"query-replace", L"query-replace-regexp", L"yank-pop", L"insert-register", L"fill-paragraph",
+                              L"comment-line", L"comment-dwim", L"dabbrev-expand", L"erase-buffer"})
+    ed.commands().setModifying(name, true);
   const Value reg = Value::parseJson(utf8ToWide(std::string(reinterpret_cast<const char*>(kRegistryBytes), sizeof(kRegistryBytes) - 1)));
   const Value* commands = reg.get(L"commands");
   if (!commands) return;
