@@ -1,6 +1,6 @@
 # Survival Card の TODO（抜けの確かめ。作り直しの版）
 
-**起動版で確かめた: 0 / 211**（12-01 00:26 作成）
+**起動版で確かめた: 12 / 211**（12-01 00:29 作成）
 
 - **旧いコードで付けたチェックは全部外した。** 項目は旧い一覧の全部（確かめた記録の備考は外した。`docs/archive/survival-todo-oldcode.md`）と、Survival Card にあって旧い一覧に無いコマンド。
 - 「起動版で確かめた」に ☑ が付くのは、起動版で確かめた記録（`docs/survival-todo-checked.json`）があるものだけ。
@@ -22,51 +22,51 @@
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T001 | C-x C-c（終了） | 未実装 |
-| ☐ | T002 | C-x C-f（find-file） | 未実装 |
-| ☐ | T003 | C-x C-s（save-buffer） | 未実装 |
-| ☐ | T004 | C-x k（kill-buffer） | 未実装 |
-| ☐ | T005 | C-g（keyboard-quit） | 未実装 |
-| ☐ | T006 | C-x u（undo） | 未実装 |
+| ☑ 00:28 自動の打鍵（未保存を確かめてから終了） | T001 | C-x C-c（終了） | 実装あり |
+| ☑ 00:28 自動の打鍵 | T002 | C-x C-f（find-file） | 実装あり |
+| ☑ 00:28 自動の打鍵 | T003 | C-x C-s（save-buffer） | 実装あり |
+| ☑ 00:28 自動の打鍵（変更ありは yes/no） | T004 | C-x k（kill-buffer） | 実装あり |
+| ☐ | T005 | C-g（keyboard-quit） | 実装あり |
+| ☐ | T006 | C-x u（undo） | 実装あり |
 
 ## 操作: Moving About
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T007 | C-l（recenter） | 未実装 |
-| ☐ | T008 | C-x b（switch-to-buffer） | 未実装 |
-| ☐ | T009 | M-<（バッファ先頭） | 未実装 |
-| ☐ | T010 | M->（バッファ末尾） | 未実装 |
-| ☐ | T011 | M-g M-g（goto-line） | 未実装 |
+| ☐ | T007 | C-l（recenter） | 実装あり |
+| ☐ | T008 | C-x b（switch-to-buffer） | 実装あり |
+| ☐ | T009 | M-<（バッファ先頭） | 実装あり |
+| ☐ | T010 | M->（バッファ末尾） | 実装あり |
+| ☐ | T011 | M-g M-g（goto-line） | 実装あり |
 
 ## 操作: Multiple Windows
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T012 | C-x 0（delete-window） | 未実装 |
-| ☐ | T013 | C-x 1（delete-other-windows） | 未実装 |
-| ☐ | T014 | C-x 2（split-window-below） | 未実装 |
-| ☐ | T015 | C-x 3（split-window-right） | 未実装 |
-| ☐ | T016 | C-x o（other-window） | 未実装 |
+| ☐ | T012 | C-x 0（delete-window） | 実装あり |
+| ☑ 00:28 自動の打鍵 | T013 | C-x 1（delete-other-windows） | 実装あり |
+| ☐ | T014 | C-x 2（split-window-below） | 実装あり |
+| ☐ | T015 | C-x 3（split-window-right） | 実装あり |
+| ☑ 00:28 自動の打鍵 | T016 | C-x o（other-window） | 実装あり |
 
 ## 操作: Regions
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T017 | C-SPC（set-mark） | 未実装 |
-| ☐ | T018 | C-x h（バッファ全体を選ぶ） | 未実装 |
+| ☑ 00:28 自動の打鍵（領域の塗りの画面は未確認） | T017 | C-SPC（set-mark） | 実装あり |
+| ☐ | T018 | C-x h（バッファ全体を選ぶ） | 実装あり |
 | ☐ | T019 | M-h（段落を選ぶ） | 未実装 |
 
 ## 操作: Killing and Copying
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T020 | C-w（kill-region） | 未実装 |
-| ☐ | T021 | M-w（copy-region） | 未実装 |
-| ☐ | T022 | C-k（kill-line） | 未実装 |
-| ☐ | T023 | M-DEL（kill-word 後ろ） | 未実装 |
-| ☐ | T024 | C-y（yank） | 未実装 |
-| ☐ | T025 | M-y（yank-pop） | 未実装 |
+| ☑ 00:28 自動の打鍵 | T020 | C-w（kill-region） | 実装あり |
+| ☐ | T021 | M-w（copy-region） | 実装あり |
+| ☑ 00:28 自動の打鍵 | T022 | C-k（kill-line） | 実装あり |
+| ☐ | T023 | M-DEL（kill-word 後ろ） | 実装あり |
+| ☑ 00:28 自動の打鍵 | T024 | C-y（yank） | 実装あり |
+| ☐ | T025 | M-y（yank-pop） | 実装あり |
 
 ## 操作: Searching
 
@@ -74,7 +74,7 @@
 |---|---|---|---|
 | ☐ | T026 | C-s（isearch-forward） | 未実装 |
 | ☐ | T027 | C-r（isearch-backward） | 未実装 |
-| ☐ | T028 | RET（isearch の確定） | 未実装 |
+| ☐ | T028 | RET（isearch の確定） | 実装あり |
 | ☐ | T029 | M-C-s（正規表現の isearch。ICU の書き方） |  |
 | ☐ | T030 | M-C-r（正規表現の逆向き isearch） |  |
 
@@ -98,7 +98,7 @@
 | ☐ | T039 | g（再読み込み） |  |
 | ☐ | T040 | f（ファイルを開く） |  |
 | ☐ | T041 | s（並び替え） |  |
-| ☐ | T042 | RET（開く） | 未実装 |
+| ☐ | T042 | RET（開く） | 実装あり |
 | ☐ | T043 | n（次の行） |  |
 | ☐ | T044 | p（前の行） |  |
 | ☐ | T045 | ^（親ディレクトリ） |  |
@@ -173,29 +173,29 @@
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | T077 | M-x の TAB・SPC 補完 |  |
-| ☐ | T078 | `<f1>` k（describe-key） | 未実装 |
-| ☐ | T079 | `<f1>` c（describe-key-briefly） | 未実装 |
-| ☐ | T080 | `<f1>` w（where-is） | 未実装 |
-| ☐ | T081 | `<f1>` x（describe-command） | 未実装 |
+| ☑ 00:28 自動の打鍵（TAB の補完） | T077 | M-x の TAB・SPC 補完 |  |
+| ☐ | T078 | `<f1>` k（describe-key） | 実装あり |
+| ☐ | T079 | `<f1>` c（describe-key-briefly） | 実装あり |
+| ☐ | T080 | `<f1>` w（where-is） | 実装あり |
+| ☐ | T081 | `<f1>` x（describe-command） | 実装あり |
 | ☐ | T082 | `<f1>` o（describe-symbol） | 未実装 |
 | ☐ | T083 | `<f1>` a（apropos） | 未実装 |
-| ☐ | T084 | `<f1>` m（describe-mode） | 未実装 |
-| ☐ | T085 | `<f1>` b（describe-bindings） | 未実装 |
+| ☐ | T084 | `<f1>` m（describe-mode） | 実装あり |
+| ☐ | T085 | `<f1>` b（describe-bindings） | 実装あり |
 | ☐ | T086 | `<f1>` t（nem の基本の操作の一覧） | 未実装 |
 
 ## Survival Card にあって上の操作の表に無いコマンド（仕様 083963f の survival-card.js）
 
 | 起動版で確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☐ | C01 | `write-file` 名前を付けて保存する | 未実装 |
+| ☐ | C01 | `write-file` 名前を付けて保存する | 実装あり |
 | ☐ | C02 | `cd` カレントディレクトリを変える | 未実装 |
 | ☐ | C03 | `isearch-forward-regexp` 正規表現で前へ探す | 未実装 |
 | ☐ | C04 | `isearch-backward-regexp` 正規表現で後ろへ探す | 未実装 |
 | ☐ | C05 | `query-replace-regexp` 正規表現で確かめながら置き換える | 未実装 |
-| ☐ | C06 | `minibuffer-complete` コマンド名・ファイル名・バッファ名を補完（M-x では SPC で語ごと、? で一覧） | 未実装 |
-| ☐ | C07 | `previous-history-element` 前に入力したもの（M-n で戻る） | 未実装 |
-| ☐ | C08 | `indent-for-tab-command` モードの規則で字下げ（RET・} でも） | 未実装 |
+| ☑ 00:28 自動の打鍵 | C06 | `minibuffer-complete` コマンド名・ファイル名・バッファ名を補完（M-x では SPC で語ごと、? で一覧） | 実装あり |
+| ☐ | C07 | `previous-history-element` 前に入力したもの（M-n で戻る） | 実装あり |
+| ☐ | C08 | `indent-for-tab-command` モードの規則で字下げ（RET・} でも） | 実装あり |
 | ☐ | C09 | `describe-kbd-macro` 中身を見る | 未実装 |
 | ☐ | C10 | `terminal` バッファの中に端末（claude なども動く） | 未実装 |
 | ☐ | C11 | `terminal-copy-mode` 端末でエディタ操作に（移動・検索・コピー） | 未実装 |
@@ -204,7 +204,7 @@
 | ☐ | C14 | `next-error` 次のエラーの場所へ | 未実装 |
 | ☐ | C15 | `previous-error` 前のエラーの場所へ | 未実装 |
 | ☐ | C16 | `recompile` *compilation* で g: もう一度 | 未実装 |
-| ☐ | C17 | `set-option` 設定項目を一つ変える（C-u でこのバッファだけ） | 未実装 |
+| ☐ | C17 | `set-option` 設定項目を一つ変える（C-u でこのバッファだけ） | 実装あり |
 | ☐ | C18 | `eval-expression` JavaScript を評価する（拡張は ~/.nem/init.js） | 未実装 |
 | ☐ | C19 | `llm` 領域を LLM に渡して応答で置き換える | 未実装 |
 | ☐ | C20 | `llm-select-provider` LLM を選ぶ（Ollama・Anthropic・OpenAI・Gemini・Grok） | 未実装 |
