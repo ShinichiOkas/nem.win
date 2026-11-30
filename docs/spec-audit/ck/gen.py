@@ -72,6 +72,10 @@ def gen(path):
                 st = {"call": "buffer-string", "args": {}, "expect": json.loads(rest)}
             elif op == "buf":
                 st = {"call": "buffer-name", "args": {}, "expect": rest}
+            elif op == "clip":  # 偽のクリップボードに入れる（中身は JSON の文字列。null は差し込むだけ）
+                st = {"clipboard": json.loads(rest)}
+            elif op == "clipis":
+                st = {"clipboardIs": json.loads(rest)}
             elif op == "sleep":
                 st = {"sleep": int(rest)}
             else:

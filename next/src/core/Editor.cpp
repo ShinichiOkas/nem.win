@@ -705,6 +705,7 @@ std::optional<std::wstring> Editor::currentKill(int rotate) {
     auto c = platform.readClipboard();
     if (c && !c->empty() && *c != impl_->lastClipboard) {
       impl_->killRing.push_front(*c);
+      while (impl_->killRing.size() > 60) impl_->killRing.pop_back();
       impl_->lastClipboard = *c;
       impl_->killIndex = 0;
     }
