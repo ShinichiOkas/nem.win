@@ -219,7 +219,7 @@ const Renderer::Glyph* Renderer::glyph(const std::wstring& text, int style) {
 
 void Renderer::drawMark(wchar_t mark, float x, float y) {
   const Glyph* g = glyph(std::wstring(1, mark), 0);
-  if (g) dc_->DrawTextLayout({x, y}, g->layout.Get(), brush(themeColor(L"secondary")));
+  if (g) dc_->DrawTextLayout({x, y}, g->layout.Get(), brush(themeColor(L"tertiary")));
 }
 
 D2D1_RECT_F Renderer::drawRow(const view::Line& line, float x0, float y, const RowStyle& st) {
