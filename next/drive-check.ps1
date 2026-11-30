@@ -21,6 +21,8 @@ try {
     $null = $p.Handle
     if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host "[drive] FAIL: timeout" ; exit 1 }
     Write-Host "[drive] exit=$($p.ExitCode)"
+    $wrote = @(Get-ChildItem -LiteralPath (Join-Path $tmp "nemhome") -Recurse -File -ErrorAction SilentlyContinue)
+    Write-Host ("[drive] NEM_HOME に残った物: " + $(if ($wrote.Count) { ($wrote | ForEach-Object { "$($_.Name)($($_.Length))" }) -join " " } else { "なし" }))
     if (Test-Path -LiteralPath $out) { Get-Content -Encoding UTF8 -LiteralPath $out }
 } finally {
     Exit-NemLock $lock
