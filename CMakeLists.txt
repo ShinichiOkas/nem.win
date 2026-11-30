@@ -74,6 +74,8 @@ add_library(NemCore STATIC
   src/NemCore/EditingCommands.cpp
   # 対話の引数収集（nem.mac の interactive に当たる collect）と cd・pwd（役E）
   src/NemCore/InteractiveCommands.cpp
+  # ミニバッファの補完のコマンド・completing-read-candidates・exit-minibuffer（役E）
+  src/NemCore/MinibufferCompletion.cpp
 )
 target_include_directories(NemCore PUBLIC src)
 # FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName、Persist の ACL（SDDL の変換）

@@ -456,7 +456,12 @@ void Assistant::askProvider(const std::wstring& prompt, const std::function<void
     const Provider cur = llm_.settings().provider();
     std::weak_ptr<bool> alive = alive_;
     auto d = done;
-    if (ed_.askString.started) ed_.askString.started();
+    if (ed_.askString.started) {
+        nem::AskOptions asking;
+        asking.candidates = providerNames();
+        asking.requireMatch = true;
+        ed_.askString.started(L"llm-provider", asking);
+    }
     host_.readString(prompt + L" (default " + providerName(cur) + L"): ", providerNames(), true, L"llm-provider",
                      [this, alive, cur, d](std::optional<std::wstring> ans) {
                          auto a = alive.lock();
@@ -489,7 +494,11 @@ void Assistant::askModelThenProceed(Provider p, const std::function<void(std::op
         } else if (!models.empty()) {
             note = L"・" + std::to_wstring(models.size()) + L" 件から TAB で";
         }
-        if (ed_.askString.started) ed_.askString.started();
+        if (ed_.askString.started) {
+            nem::AskOptions asking;
+            asking.candidates = models;
+            ed_.askString.started(L"llm-model", asking);
+        }
         host_.readString(L"Model for " + pn + note + L" (default " + (cur.empty() ? std::wstring(L"最初のモデル") : cur) + L"): ",
                          models, false, L"llm-model",
                          [this, alive, d](std::optional<std::wstring> ans) {
@@ -650,7 +659,7 @@ void Assistant::install() {
             if (!host_.readString) { proceed(seed); return; } // 欠けていれば検査が「引数 task が要ります」
             auto pr = proceed;
             std::weak_ptr<bool> alive = alive_;
-            if (ed_.askString.started) ed_.askString.started();
+            if (ed_.askString.started) ed_.askString.started(L"ai", {});
             host_.readString(L"AI task: ", {}, false, L"ai", [this, alive, pr](std::optional<std::wstring> ans) {
                 auto a = alive.lock();
                 if (!a || !*a || !ans) return;

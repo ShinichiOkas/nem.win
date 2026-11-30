@@ -57,6 +57,7 @@ struct AskOptions {
     bool asciiOnly = false;                // 英字だけを打つ（入力の間 IME を閉じる。keys.md）
     bool spaceCompletes = false;           // SPC で単語の補完・? で候補の一覧
     std::wstring initial;                  // 入力の初期値（nem.mac の readString の initial。空なら無し。customize-set の現在値・load-file のディレクトリ）
+    bool directoriesOnly = false;          // ファイル名の補完でディレクトリだけを出す（cd・dired-other-frame）
 };
 
 // askString の差し込みの包み。NemWin は 4 引数（AskOptions つき）で差し込む。3 引数の差し込み（候補と旗を捨てる）も受ける（既存の差し込み・selftest）。
@@ -83,13 +84,13 @@ public:
 
     // 尋ねる口を通る読み込みの始まりと確定。履歴はここで一括して足す（nem.mac の readString／exitMinibuffer と同じ。
     //   コマンドの本体は足さない）。Editor が差し込み、差し込み（operator=）を替えても残る。中断（C-g）は done が呼ばれないので足さない。
-    std::function<void()> started;
+    std::function<void(const std::wstring& history, const AskOptions& opts)> started;
     std::function<void(const std::wstring& history, const std::wstring& answer)> answered;
 
     explicit operator bool() const { return static_cast<bool>(fn4_) || static_cast<bool>(fn3_); }
     void operator()(const std::wstring& prompt, const std::wstring& history, Done done, const AskOptions& opts = {}) const {
         if (!*this) return;
-        if (started) started();
+        if (started) started(history, opts);
         Done wrapped = [record = answered, history, inner = std::move(done)](const std::wstring& answer) {
             if (record && !history.empty()) record(history, answer); // 打ったままを残す
             // ファイル名の読み込みは、初期値の後ろに打ち足した絶対パスを採る（substituteTypedPath）
@@ -181,6 +182,11 @@ public:
     AskStringHook askString;
     //   ミニバッファで読んでいる最中か（NemWin が currentHistoryName を差し込む。読んでいなければ nullopt）。
     bool minibufferReading() const { return currentHistoryName && currentHistoryName().has_value(); }
+    //   いま（直前に）尋ねた読み込みの履歴の名前と補完の指定（補完のコマンドが読む）。
+    std::wstring askingHistory;
+    AskOptions askingOptions;
+    //   入力を確定する口（exit-minibuffer）。窓の RET は NemWin が自分で確定する。無ければ exit-minibuffer は誤り。
+    std::function<void()> confirmMinibuffer;
     //   キー列を 1 打ずつ読んで束縛に届いたら止まる（nem.mac Help.swift の readKeySequence。describe-key／describe-key-briefly）。
     //   done にはキー名の列（"C-x C-f" など）。NemWin が差し込む。無ければ askString に落として文字列で受ける（台本・selftest の従来の経路）。
     std::function<void(const std::wstring& prompt, std::function<void(const std::wstring&)> done)> readKeySequence;
@@ -312,6 +318,9 @@ void registerFeatureCommands(Editor& ed);
 // 対話の引数収集（InteractiveCommands.cpp）: ほかの役の登録簿に載ったコマンドへ、nem.mac の interactive に当たる collect を付ける。
 //   cd・pwd の本実装もここ。ほかの登録の後に呼ぶ。
 void registerInteractiveCommands(Editor& ed);
+
+// ミニバッファの補完のコマンドと exit-minibuffer（MinibufferCompletion.cpp）。
+void registerMinibufferCompletionCommands(Editor& ed);
 
 // quit-window（features.md §1）・fill-paragraph（§13）・dabbrev-expand（M-/）（EditingCommands.cpp）。
 void registerEditingCommands(Editor& ed);

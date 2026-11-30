@@ -321,6 +321,11 @@ void registerBuiltins(Editor& ed) {
                  return Value::string(b.deleteRange(s, t));
              },
              {Param::requiredInt(L"start", L"範囲の始まり"), Param::requiredInt(L"end", L"範囲の終わり")});
+    defPlain(L"erase-buffer", L"いまのバッファを空にする", true, L"null", [](Editor& e, const CallContext&) {
+        Buffer& b = e.currentBuffer();
+        b.deleteRange(0, b.size());
+        return Value::null();
+    });
 
     // ---- kill ----
 
@@ -707,7 +712,7 @@ void registerBuiltins(Editor& ed) {
     // 本実装にした名前の remote を write のままにする（read の宣言だけ上で直した）。
     // 読み取り専用で本体の前に拒むもの（commands.md §7）
     for (const wchar_t* n : {L"self-insert-command", L"insert", L"newline", L"indent-for-tab-command", L"delete-char", L"delete-backward-char",
-                             L"delete-region", L"kill-line", L"kill-word", L"backward-kill-word", L"kill-region",
+                             L"delete-region", L"erase-buffer", L"kill-line", L"kill-word", L"backward-kill-word", L"kill-region",
                              L"undo", L"yank-pop"}) {
         reg.setModifying(n, true);
     }

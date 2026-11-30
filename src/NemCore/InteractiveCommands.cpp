@@ -79,6 +79,7 @@ void registerInteractiveCommands(Editor& ed) {
     CommandRegistry& reg = ed.registry;
     Editor* E = &ed;
     auto inDirectory = [E] { return directoryInitial(E); };
+    auto onlyDirectories = [E] { AskOptions o = directoryInitial(E); o.directoriesOnly = true; return o; };
 
     // ---- cd・pwd（nem.mac Builtins.swift「ディレクトリ」） ----
     {
@@ -99,7 +100,7 @@ void registerInteractiveCommands(Editor& ed) {
             E->echo(L"Directory " + displayPath(d) + (d.back() == L'\\' ? L"" : L"/"));
             return Value::string(d);
         };
-        c.collect = askText(E, L"cd", L"directory", L"Change default directory: ", L"file", inDirectory);
+        c.collect = askText(E, L"cd", L"directory", L"Change default directory: ", L"file", onlyDirectories);
         reg.define(std::move(c));
     }
     {
@@ -125,7 +126,7 @@ void registerInteractiveCommands(Editor& ed) {
     attach(reg, L"find-file-other-frame",
            askText(E, L"find-file-other-frame", L"path", L"Find file in other frame: ", L"file", inDirectory));
     attach(reg, L"dired-other-frame",
-           askText(E, L"dired-other-frame", L"directory", L"Dired in other frame (directory): ", L"file", inDirectory));
+           askText(E, L"dired-other-frame", L"directory", L"Dired in other frame (directory): ", L"file", onlyDirectories));
     // save-buffer: ファイルのあるバッファはそのまま、無ければ保存先を尋ねる（C-x C-s）。
     {
         Collect ask = askText(E, L"save-buffer", L"path", L"File to save in: ", L"file", inDirectory);

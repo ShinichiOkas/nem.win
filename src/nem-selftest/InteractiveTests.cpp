@@ -497,6 +497,76 @@ void historyKeys(Check check) {
     ask.quit();
 }
 
+// ---- 補完のコマンド（登録簿の minibuffer-complete ほか。nem.mac Completion.swift） ----
+void completionCommands(Check check) {
+    const TempDir dir(L"complete");
+    std::filesystem::create_directories(dir.path / L"subdir");
+    nem::writeFileAtomic(dir.file(L"Alpha.txt"), std::vector<unsigned char>{'a'});
+    nem::writeFileAtomic(dir.file(L".hidden"), std::vector<unsigned char>{'h'});
+    nem::Editor ed;
+    clearHistory(ed);
+    Ask ask(ed);
+    std::wstring flashed;
+    ed.flash = [&flashed](const std::wstring& s) { flashed = s; };
+    ed.currentBuffer().setDefaultDirectory(dir.path.wstring());
+
+    ed.feedKeys(L"M-x");
+    ask.input = L"kill-r";
+    ed.feedKey(L"TAB");
+    const bool grown = ask.input == L"kill-r" && flashed == L" [kill-region  kill-ring-save]";
+    ask.input = L"kill-ri";
+    ed.feedKey(L"TAB");
+    check(grown && ask.input == L"kill-ring-save" && flashed == L" [Sole completion]", L"TAB lists the candidates, then completes the sole one");
+    ask.input = L"find";
+    ed.feedKey(L"SPC");
+    check(ask.input == L"find-", L"SPC completes up to the next word boundary in M-x");
+    ask.input = L"zzz-no";
+    ed.registry.call(L"minibuffer-completion-help");
+    check(flashed == L" [No match]", L"minibuffer-completion-help: [No match]");
+    bool unwired = false;
+    try { ed.registry.call(L"exit-minibuffer"); } catch (const nem::NemError& e) { unwired = e.message.rfind(L"未実装: exit-minibuffer", 0) == 0; }
+    std::wstring confirmed;
+    ed.confirmMinibuffer = [&] { confirmed = ask.input; ask.quit(); };
+    ed.registry.call(L"exit-minibuffer");
+    check(unwired && confirmed == L"zzz-no", L"exit-minibuffer uses the window's confirm hook (and says so when there is none)");
+
+    ed.feedKeys(L"C-x C-f");
+    ask.input = ask.input + L"al";
+    ed.feedKey(L"TAB");
+    check(ask.input.size() > 9 && ask.input.substr(ask.input.size() - 9) == L"Alpha.txt", L"TAB completes a file name, ignoring case");
+    ask.quit();
+    ed.feedKeys(L"C-x C-f");
+    ask.input = L"a b";
+    ed.feedKey(L"SPC");
+    check(ask.input == L"a b ", L"SPC inserts a space where the prompt has no word completion");
+    ask.quit();
+
+    auto candidates = [&ed](const wchar_t* kind, const wchar_t* input) {
+        Value a = Value::obj();
+        a.set(L"kind", Value::string(kind));
+        a.set(L"input", Value::string(input));
+        std::vector<std::wstring> out;
+        for (const Value& v : ed.registry.call(L"completing-read-candidates", a).list) out.push_back(v.s);
+        return out;
+    };
+    check(candidates(L"file", L"") == std::vector<std::wstring>{L"Alpha.txt", L"subdir\\"} &&
+              candidates(L"file", L".") == std::vector<std::wstring>{L".hidden"} && candidates(L"buffer", L"*scr") == std::vector<std::wstring>{L"*scratch*"},
+          L"completing-read-candidates: files (directories end with a separator, dot files only when typed) and buffers");
+    bool refused = false;
+    try { candidates(L"nope", L""); } catch (const nem::NemError& e) { refused = e.message == L"kind は command・buffer・file のどれか: nope"; }
+    check(refused, L"completing-read-candidates refuses an unknown kind");
+
+    // erase-buffer（読み取り専用は拒む）
+    setText(ed, L"abc");
+    ed.registry.call(L"erase-buffer");
+    const bool erased = ed.currentBuffer().text().empty();
+    setText(ed, L"abc");
+    ed.modes.setMajorMode(ed.currentBufferId(), L"special-mode");
+    bool readOnly = false;
+    try { ed.registry.call(L"erase-buffer"); } catch (const nem::NemError& e) { readOnly = e.message.rfind(L"Buffer is read-only: ", 0) == 0; }
+    check(erased && readOnly && ed.currentBuffer().text() == L"abc", L"erase-buffer empties the buffer and refuses a read-only one");
+}
+
 // NemAssist は NemWin の別の口（AssistHost.readString）で尋ねる。そこの答えも履歴に残る。
 void assistHistory(Check check) {
     std::vector<std::wstring> histories;
@@ -527,6 +597,7 @@ void runInteractiveTests(Check check) {
         {L"textCommands", textCommands},
         {L"historyKeys", historyKeys},
         {L"assistHistory", assistHistory},
+        {L"completionCommands", completionCommands},
     };
     for (const auto& [name, fn] : blocks) {
         try {

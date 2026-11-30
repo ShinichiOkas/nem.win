@@ -89,14 +89,16 @@ void registerPartialEditCommands(Editor& ed) {
 
     // ---- 部分編集（§13.2。buffer 引数はここで解く。無い名前は「No such buffer: <名前>」） ----
 
-    def(reg, L"buffer-lines", L"行番号つきで本文を読む（start 行目から count 行）",
-        {Param::optional(L"start", L"integer", L"1 始まりの行番号", Value::integer(1)),
-         Param::optional(L"count", L"integer", L"行数（1〜2000）", Value::integer(200)), bufferParam()},
+    def(reg, L"buffer-lines", L"バッファの行を行番号（1 始まり）つきで一部だけ返す（大きなファイルを部分ごとに読む）",
+        {Param::optional(L"start", L"integer", L"最初の行（1 始まり）", Value::integer(1)),
+         Param::optional(L"count", L"integer", L"行の数", Value::integer(200)),
+         Param::optional(L"buffer", L"string", L"バッファ名（省略でいまのバッファ）", Value::null())},
         L"string", false, L"read", false,
         [E](const CallContext& cc) -> Value {
             Buffer& b = E->resolveBuffer(cc.string(L"buffer"));
             return Value::string(bufferLines(b, cc.integer(L"start", 1), cc.integer(L"count", 200)));
         });
+    if (Command* c = reg.findMutable(L"buffer-lines")) c->returns = L"「行番号| 本文」の行と、全体の行数";
 
     def(reg, L"search-lines", L"正規表現に合う行を行番号つきで返す（limit 件まで）",
         {Param::requiredString(L"regexp", L"正規表現（ICU）"),

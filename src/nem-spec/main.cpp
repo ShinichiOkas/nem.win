@@ -376,6 +376,12 @@ int runScript(const fs::path& scriptPath, int& failures) {
         r = replaceAll(r, iso.tmp.wstring(), L"{tmp}"); // `\` 区切りで返ったパスも
         return r;
     };
+    // 比べる前の形（W-10）: 一時ディレクトリのパスを含む文字列だけ区切りを `/` にして {tmp} に戻す。
+    //   ほかの文字列の `\` は中身（ツール定義の JSON の \n など）なので変えない。
+    auto portable = [&](const std::wstring& s) {
+        const std::wstring slashed = normalizeSlashes(s);
+        return slashed.find(iso.tmpStr) == std::wstring::npos ? s : fromTmp(slashed);
+    };
 
     int before = failures;
     const Value* steps = script.get(L"steps");
@@ -413,7 +419,7 @@ int runScript(const fs::path& scriptPath, int& failures) {
             try { got = Value::parseJson(utf8ToWide(replyUtf8)); } catch (const NemError& e) {
                 fail(L"remote: 応答が JSON でない: " + e.message); continue;
             }
-            got = mapStrings(got, [&](const std::wstring& s) { return fromTmp(normalizeSlashes(s)); });
+            got = mapStrings(got, portable);
             if (expect && *expect != got) fail(L"remote: 期待 " + expect->jsonString() + L" / 実際 " + got.jsonString());
             continue;
         }
@@ -446,7 +452,7 @@ int runScript(const fs::path& scriptPath, int& failures) {
             }
         }
         if (expect) {
-            Value got = mapStrings(result, [&](const std::wstring& s) { return fromTmp(normalizeSlashes(s)); });
+            Value got = mapStrings(result, portable);
             if (*expect != got) fail(cmd + L": 期待 " + expect->jsonString() + L" / 実際 " + got.jsonString());
         }
     }
