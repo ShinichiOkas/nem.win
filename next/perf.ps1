@@ -11,6 +11,7 @@ param(
     [string]$OutDir = "",
     [string[]]$BigCases = @(),     # big の場面を絞る（例 js.100000,c.100000）
     [switch]$OpenOnly,           # big は開くところまで
+    [string[]]$KeyKinds = @(),   # keys の場面を絞る（例 js,c）。50 ms を超えた打鍵は何打目かも出す
     [ValidateSet("close", "kill")][string]$StopMode = "close",   # 前の nem-next の終わらせ方。close は WM_CLOSE（利用者の普通の終了）、kill は落ちた時
     [int]$GapMs = 700,           # 起動の場面で、前の nem-next が終わってから次を起こすまで
     [int]$AgainCount = 7,        # 起動の場面の「2 回目以降」の回数
@@ -19,6 +20,7 @@ param(
 $ErrorActionPreference = "Stop"
 $Select = @($Select | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $BigCases = @($BigCases | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+$KeyKinds = @($KeyKinds | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $Exe) { $Exe = Join-Path $PSScriptRoot "build\nem-next.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
@@ -287,6 +289,7 @@ function Measure-Keys($n, [string]$id, [string]$name, [string[]]$keys, [int]$rep
         foreach ($k in $keys) {
             if ($k.StartsWith("text:")) { $v = Send-Key $n "T" $k.Substring(5) $timeout } else { $v = Send-Key $n "K" $k $timeout }
             if ($null -ne $v) { $values.Add($v); $draws.Add($script:lastDraw) }
+            if ($null -ne $v -and $v -gt 50) { Write-Host ("[perf]   長い 1 打: {0} #{1} {2} = {3:N1} ms（描画 {4:N1}）" -f $id, $values.Count, $k, $v, $script:lastDraw) }
         }
         if ($after.Count) { Send-Quiet $n $after }
         if ($sw.Elapsed.TotalSeconds -gt $maxSec) { break }
@@ -358,6 +361,7 @@ function Invoke-Startup {
 
 function Invoke-Keys {
     foreach ($kind in "txt", "ascii", "js", "c", "md") {
+        if ($KeyKinds.Count -and $KeyKinds -notcontains $kind) { continue }
         $ext = $kind; if ($kind -eq "ascii") { $ext = "txt" }
         $fk = $kind; if ($kind -eq "txt") { $fk = "text" }
         $leaf = "keys-$kind.$ext"

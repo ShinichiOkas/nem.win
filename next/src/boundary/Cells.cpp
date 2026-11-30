@@ -104,6 +104,26 @@ void layoutLine(LineLayout& l, std::wstring_view text, const std::vector<std::ui
   };
   const bool fill = table && table->separator;
   for (Pos i = 0; i < n; ++i) {
+    if (!table) {
+      // タブでない ASCII の続きは、表示行の残りの分をまとめて置く（下の 1 字ずつと同じ結果。数百万字の行で効く）
+      const Pos room = wrapLimit > 0 ? std::max<Pos>(0, wrapLimit - col) : n;
+      const Pos stop = std::min<Pos>(n, i + room);
+      const std::uint32_t* const at = offsets.data();
+      int* const xs = l.x.data();
+      int* const ws = l.widths.data();
+      Pos j = i;
+      for (; j < stop; ++j) {
+        const std::uint32_t o = at[j];
+        if (at[j + 1] - o != 1 || text[o] >= 0x80 || text[o] == L'\t') break;
+        xs[j] = col++;
+        ws[j] = 1;
+      }
+      if (j > i) {
+        logical += j - i;
+        i = j - 1;  // for の ++i で次の字へ
+        continue;
+      }
+    }
     const std::size_t a = offsets[static_cast<std::size_t>(i)], b = offsets[static_cast<std::size_t>(i) + 1];
     const int pad = padAt(i);
     // ASCII・かな・漢字の 1 字は表を引かない（とても長い行で効く。cellWidth と同じ値）
