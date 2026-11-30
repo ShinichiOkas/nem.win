@@ -1,8 +1,8 @@
 ﻿# nem-next（作り直し）のビルド。VsDevCmd（x64）を自分で読み、名前付きミューテックスを取ってから CMake＋Ninja で組む。
-#   powershell -File next\build.ps1 [-Target nem-next] [-Jobs 12] [-BuildDir next\build]
+#   powershell -File next\build.ps1 [-Target nem-next] [-Jobs <数>] [-BuildDir next\build]
 param(
     [string]$Target = "",
-    [int]$Jobs = 4,   # この PC はメモリの残りが少ないので 4 まで（2026-12-01 まとめ役）
+    [int]$Jobs = 0,   # 0 は残りに応じて（lock.ps1: 20 GB 以上なら 12、未満なら 4）
     [string]$BuildDir = ""
 )
 $ErrorActionPreference = "Stop"
@@ -26,6 +26,8 @@ $lock = $null
 $self = $null
 try {
     $lock = Enter-NemLock
+    if ($Jobs -le 0) { $Jobs = $lock.Jobs }
+    Write-Host ("[next] jobs={0} (commit headroom {1:N0} GB)" -f $Jobs, $lock.FreeGB)
     # ビルドの道具（ninja・cl・link）は子が引き継ぐので、このプロセスを BelowNormal にして利用者の作業を先にする
     $self = [System.Diagnostics.Process]::GetCurrentProcess()
     $oldPriority = $self.PriorityClass
