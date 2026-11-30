@@ -7,7 +7,7 @@
 
 - 全 86 件 + 利用者報告 2 件（R01・R02）
 - 済（撮影または selftest で確認済み）: 86 件 + 報告 2 件
-- 不具合: 0 件（上の表の項目の中。表の外で見つけた未着手の票は下の「残り・見つけた不具合」に 26 件。【解消】の行は数えない。2026-11-30 役J で数え直し）
+- 不具合: 0 件（上の表の項目の中。表の外で見つけた未着手の票は下の「残り・見つけた不具合」に 29 件。【解消】の行は数えない。2026-11-30 役J で数え直し、役K が 3 件足した）
 - 未実装（登録簿にコマンドが無い・implemented:false）: 0 件
 - 着手中（裏の役）: 0 件
 - 未確認（nem.win での実装状況をまだ確かめていない）: 0 件
@@ -254,6 +254,9 @@
 | `nem-spec` は selftest と違い DPI の認識を nem.exe にそろえていないので、nem が起動中だと JavaScript が準備できず、`--conformance`・`--registry` が落ちるか JS の宣言が空になると見られる | 未確認。同じ ScriptHost と同じ WebView2 のユーザーデータを使うことをコードで確認。起動中の nem を置いた実行はしていない（役J） |
 | `docs/decisions.md` の見出しが「W-1〜W-23」のまま（表には W-30 まである） | 読んで確認（役J の担当の外） |
 | `spec-diff.py` の必須の食い違い 61 件: 顔 29・コマンドの戻り値の型 12・引数の既定値 6・コマンドの欠け 6（comment-dwim・comment-line・create-file・keyboard-escape-quit・open-line・sleep-for）・メジャーモード 4・外から呼べる集合 2・コマンドの remote の区分 1・設定項目の既定値 1（grep-command は W-5 で固有） | `nem-spec --registry` の出力を `external/nem.mac/scripts/spec-diff.py` で突き合わせた（--allow なし） |
+| JS を呼ぶ打鍵（`.js` の RET・TAB・electric の `}`）の処理中に、WebView2 の完了を待つメッセージの輪（`ScriptHost` の `pumpUntil`）が `WM_PAINT` と打鍵のメッセージも配る。コマンドの途中の画面が 1 回描かれて 1 打が 2 コマになり、打鍵の処理の途中に別の打鍵のメッセージが配られうる | 測定器（役K。`docs/performance.md` の P2）で、1 打に描画 2 回と、RET・TAB 自身の `WM_CHAR` の割り込みを確認（制御文字は窓が捨てるので今は害が無い）。次に打った打鍵がコマンドの途中で処理されるかは未確認 |
+| `scripts/snapshot.ps1` は `NEM_HOME` だけを一時フォルダに向け、`USERPROFILE` と `LOCALAPPDATA` は利用者のもののまま。呼ぶ側が差し替えないと、撮影の nem は利用者の `%LOCALAPPDATA%\nem\webview2` を使い、利用者の nem が起動中なら WebView2 のブラウザのプロセスを共有する | コードを読んで確認（役K。`ScriptHost` は `LOCALAPPDATA` の下を使う）。起こして確かめてはいない |
+| `USERPROFILE` を一時フォルダに向けて PowerShell を起こすと（`build.ps1` を隔離して走らせたとき）、作業フォルダに `Microsoft\Windows\PowerShell\ModuleAnalysisCache` ができる。`PSModuleAnalysisCachePath` を指定すれば作られない（`perf.ps1` は指定する） | 作業ツリーに出来たのを確認し、指定して作られないことを確かめた（役K） |
 
 ## 外部ツールの状態表示と失敗の表示（役H。サバイバルの 86 件の外）
 
