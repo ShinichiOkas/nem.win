@@ -61,6 +61,10 @@ try {
 } finally {
     Exit-NemLock $lock
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
-    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    # 終わった直後は WebView2 の子が場を掴んでいる。放すまで待って消す（最大 15 秒）
+    for ($i = 0; $i -lt 30 -and (Test-Path -LiteralPath $tmp); $i++) {
+        Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $tmp) { Start-Sleep -Milliseconds 500 }
+    }
 }
 exit $code
