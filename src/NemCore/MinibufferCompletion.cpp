@@ -1,9 +1,13 @@
-// NemCore: ミニバッファの補完のコマンド（nem.mac Completion.swift）: minibuffer-complete・minibuffer-complete-word・
-//   minibuffer-completion-help・completing-read-candidates・exit-minibuffer。
-//   候補はいま尋ねている AskOptions（AskStringHook の読み始めで覚える）。履歴の名前が file のときはディレクトリの中身。
-//   入力欄の読み書きは NemWin が差し込んだ口（minibufferText・setMinibufferText・flash）。
-//   窓の TAB・SPC は NemWin が自分で処理している（打鍵はここへ来ない）。ここはコマンドとして呼ぶ口。
+// NemCore: ミニバッファの補完（nem.mac Completion.swift・concepts.md §9.2）。補完の実装はここ 1 本。
+//   minibuffer-complete（TAB）・minibuffer-complete-word（SPC）・minibuffer-completion-help（?）・exit-minibuffer（RET）・
+//   completing-read-candidates。窓（NemWin）の打鍵もこのコマンドを通る。RET だけは minibufferCompleteAndExit を直接呼ぶ
+//   （コマンドを経ると、確定の続きが exit-minibuffer の内側で走り、続きのコマンドが「いちばん外側」でなくなるため）。
+//   候補はいま尋ねている AskOptions（beginAsking で覚える）。履歴の名前が file のときはディレクトリの中身。
+//   候補の一覧は *Completions* に出し、ミニバッファを閉じるとき（minibufferClosed）に出す前の形に戻す。
+//   入力欄の読み書きと確定は NemWin が差し込んだ口（minibufferText・setMinibufferText・flash・confirmMinibuffer）。
+#include "NemCore/Customize.h"
 #include "NemCore/Editor.h"
+#include "NemCore/SearchMacroCommands.h"
 
 #include <windows.h>
 
@@ -15,6 +19,8 @@ namespace nem {
 
 namespace {
 
+const wchar_t* const kCompletionsBuffer = L"*Completions*";
+
 bool isSep(wchar_t c) { return c == L'/' || c == L'\\'; }
 
 std::wstring lower(std::wstring s) {
@@ -25,6 +31,7 @@ std::wstring lower(std::wstring s) {
 struct Table {
     std::vector<std::wstring> candidates;
     bool ignoreCase = false;
+    bool trimDirectory = false; // 一覧ではディレクトリの部分を省く（ファイル名）
 };
 
 bool startsWith(const Table& t, const std::wstring& s, const std::wstring& prefix) {
@@ -44,6 +51,11 @@ std::vector<std::wstring> matches(const Table& t, const std::wstring& input) {
     return out;
 }
 
+bool exactMatch(const Table& t, const std::wstring& input, const std::vector<std::wstring>& ms) {
+    for (const std::wstring& m : ms) if (t.ignoreCase ? lower(m) == lower(input) : m == input) return true;
+    return false;
+}
+
 std::wstring commonPrefix(const Table& t, const std::vector<std::wstring>& xs) {
     if (xs.empty()) return L"";
     std::wstring p = xs.front();
@@ -56,11 +68,50 @@ std::wstring commonPrefix(const Table& t, const std::vector<std::wstring>& xs) {
     return p;
 }
 
+// 補完を 1 回試した結果（nem.mac の CompletionResult）。
+struct Completion {
+    enum class Kind { NoMatch, Extended, Sole, CompleteButNotUnique, Ambiguous };
+    Kind kind = Kind::NoMatch;
+    std::wstring text;                // Extended: 伸ばした入力
+    bool sole = false;                // Extended: 伸ばした結果が唯一の候補そのもの
+    std::vector<std::wstring> matches;
+};
+
+// TAB（word なら SPC。次の語の区切り〈文字・数字でない字〉までしか伸ばさない）。
+Completion completeOnce(const Table& t, const std::wstring& input, bool word) {
+    Completion r;
+    r.matches = matches(t, input);
+    if (r.matches.empty()) return r;
+    std::wstring grown = commonPrefix(t, r.matches);
+    if (word && grown.size() > input.size()) {
+        size_t n = input.size();
+        while (n < grown.size()) {
+            const wchar_t c = grown[n++];
+            if (!std::iswalnum(c)) break;
+        }
+        grown.resize(n);
+    }
+    const bool one = r.matches.size() == 1;
+    if (grown.size() > input.size() || (one && grown != input)) {
+        r.kind = Completion::Kind::Extended;
+        r.sole = one && grown == r.matches.front();
+        r.text = std::move(grown);
+    } else if (one) {
+        r.kind = Completion::Kind::Sole;
+    } else if (exactMatch(t, input, r.matches)) {
+        r.kind = Completion::Kind::CompleteButNotUnique;
+    } else {
+        r.kind = Completion::Kind::Ambiguous;
+    }
+    return r;
+}
+
 // ファイル名の候補: 入力のディレクトリの中身（ディレクトリには区切りを付ける。入力の書き方は保つ）。相対の入力は base から解く。
-//   . で始まる名前は、打った名前が . で始まるときだけ。
+//   初期値の後ろに打ち足したドライブ指定・~・UNC はそこから解く（substituteTypedPath・W-10）。. で始まる名前は、打った名前が . で始まるときだけ。
 Table fileTable(const std::wstring& input, const std::wstring& base, bool directoriesOnly) {
     Table t;
     t.ignoreCase = true;
+    t.trimDirectory = true;
     size_t cut = input.size();
     while (cut > 0 && !isSep(input[cut - 1])) --cut;
     const std::wstring dirPart = input.substr(0, cut);
@@ -89,53 +140,187 @@ std::optional<Table> currentTable(Editor& ed, const std::wstring& input) {
     return t;
 }
 
-void flash(Editor& ed, const std::wstring& text) {
+void flashNote(Editor& ed, const std::wstring& text) {
     if (ed.flash) ed.flash(L" [" + text + L"]");
     else ed.echo(text);
 }
 
-// 候補の一覧を入力欄の後ろに出す（ファイル名はディレクトリの部分を省く。30 件まで）。
-void showList(Editor& ed, const std::vector<std::wstring>& ms) {
-    std::wstring list;
-    for (size_t i = 0; i < ms.size() && i < 30; ++i) {
-        std::wstring s = ms[i];
-        if (ed.askingHistory == L"file" && s.size() > 1) {
+// *Completions* の本文: 1 行目は数。候補を左詰めの列に並べる（列の幅は最長の候補 + 2 桁、列の数は窓の幅に合わせて 1〜4）。
+std::wstring completionsText(const Table& t, const std::vector<std::wstring>& ms, long long windowColumns) {
+    std::vector<std::wstring> shown;
+    shown.reserve(ms.size());
+    long long widest = 0;
+    for (const std::wstring& m : ms) {
+        std::wstring s = m;
+        if (t.trimDirectory && s.size() > 1) {
             const size_t slash = s.find_last_of(L"\\/", s.size() - 2);
             if (slash != std::wstring::npos) s = s.substr(slash + 1);
         }
-        if (i) list += L"  ";
-        list += s;
+        widest = std::max(widest, displayWidth(s));
+        shown.push_back(std::move(s));
     }
-    if (ms.size() > 30) list += L"  …";
-    flash(ed, list);
-}
-
-// TAB・SPC の補完（nem.mac の CompletionTable.complete と minibufferComplete）。word は次の区切り（英数字でない字）まで。
-void complete(Editor& ed, bool word) {
-    const std::wstring input = ed.minibufferText ? ed.minibufferText() : std::wstring();
-    const std::optional<Table> table = currentTable(ed, input);
-    if (!table || !ed.setMinibufferText) { flash(ed, L"No completions"); return; }
-    const std::vector<std::wstring> ms = matches(*table, input);
-    if (ms.empty()) { flash(ed, L"No match"); return; }
-    std::wstring grown = commonPrefix(*table, ms);
-    if (word && grown.size() > input.size()) {
-        size_t n = input.size();
-        while (n < grown.size()) {
-            const wchar_t c = grown[n++];
-            if (!std::iswalnum(c)) break;
+    const long long width = widest + 2;
+    const long long cols = std::max<long long>(1, std::min<long long>(4, (windowColumns - 1) / std::max<long long>(1, width)));
+    std::wstring out = std::to_wstring(ms.size()) + L" possible completions:\n";
+    std::wstring row;
+    for (size_t i = 0; i < shown.size(); ++i) {
+        row += shown[i];
+        const bool last = (static_cast<long long>(i) + 1) % cols == 0 || i + 1 == shown.size();
+        if (!last) {
+            row.append(static_cast<size_t>(std::max<long long>(0, width - displayWidth(shown[i]))), L' ');
+        } else {
+            out += row + L"\n";
+            row.clear();
         }
-        grown.resize(n);
     }
-    if (grown.size() > input.size() || (ms.size() == 1 && grown != input)) {
-        ed.setMinibufferText(grown);
-        if (ms.size() == 1 && grown == ms.front() && !grown.empty() && !isSep(grown.back())) flash(ed, L"Sole completion");
-        return;
-    }
-    if (ms.size() == 1) { flash(ed, L"Sole completion"); return; }
-    showList(ed, ms);
+    return out;
 }
 
 } // namespace
+
+// 候補の一覧を *Completions* に出す。窓が 1 つならいまの窓を上下に分けて下に、2 つ以上ならいまの窓以外の最初の窓に。
+static void showCompletions(Editor& ed, const Table& t, const std::vector<std::wstring>& ms) {
+    Frame& frame = ed.frames().current();
+    Window& from = frame.selectedWindow();
+    const std::wstring text = completionsText(t, ms, from.visibleColumns);
+    Buffer& b = ed.getOrCreateBuffer(kCompletionsBuffer);
+    if (b.majorMode != L"completion-list-mode") {
+        try { ed.modes.setMajorMode(&b, L"completion-list-mode"); } catch (const NemError&) {}
+        b.majorMode = L"completion-list-mode";
+    }
+    b.setText(text);
+    b.setModified(false);
+    b.setReadOnly(true);
+
+    for (Window* w : frame.windows()) {
+        if (&w->buffer() != &b) continue;
+        w->gotoPoint(0);
+        w->setStartLine(1);
+        return;
+    }
+    ed.syncPointToWindow();
+    Window* target = nullptr;
+    Editor::CompletionsView view;
+    if (frame.windows().size() == 1) {
+        const long long lines = from.visibleLines;
+        target = &frame.split(false);
+        target->visibleLines = std::max<long long>(1, lines / 2);
+        view.createdWindow = target->id();
+    } else {
+        for (Window* w : frame.windows()) if (w != &from) { target = w; break; }
+        if (!target) return;
+        view.borrowedWindow = target->id();
+        view.previousBuffer = &target->buffer();
+    }
+    target->show(b);
+    target->gotoPoint(0);
+    target->setStartLine(1);
+    ed.syncPointFromWindow();
+    ed.completionsView = view;
+}
+
+void Editor::beginAsking(const std::wstring& history, const AskOptions& opts) {
+    if (extras) extras->history.resetCursor(); // 履歴は読み始めごとに末尾からたどる
+    askingHistory = history;
+    askingOptions = opts;
+}
+
+void Editor::minibufferClosed() {
+    if (!completionsView) return;
+    const CompletionsView view = *completionsView;
+    completionsView.reset();
+    syncPointToWindow();
+    for (Window* w : frames_->allWindows()) {
+        Frame* f = frames_->frameOf(w);
+        if (!f) continue;
+        if (view.createdWindow && w->id() == view.createdWindow) {
+            if (f->windows().size() > 1) f->deleteWindow(*w);
+            break;
+        }
+        if (view.borrowedWindow && w->id() == view.borrowedWindow) {
+            for (Buffer* b : buffers()) if (b == view.previousBuffer) { w->show(*b); break; }
+            break;
+        }
+    }
+    syncPointFromWindow();
+    if (Buffer* b = findBuffer(kCompletionsBuffer)) {
+        for (Window* w : frames_->allWindows()) if (&w->buffer() == b) return;
+        killBuffer(kCompletionsBuffer);
+    }
+}
+
+namespace {
+
+// TAB・SPC の補完をミニバッファに当てる（nem.mac の minibufferComplete）。
+void complete(Editor& ed, bool word) {
+    const std::wstring input = ed.minibufferText ? ed.minibufferText() : std::wstring();
+    const std::optional<Table> table = currentTable(ed, input);
+    if (!table || !ed.setMinibufferText) { flashNote(ed, L"No completions"); return; }
+    const Completion r = completeOnce(*table, input, word);
+    switch (r.kind) {
+    case Completion::Kind::NoMatch:
+        flashNote(ed, L"No match");
+        break;
+    case Completion::Kind::Extended:
+        ed.setMinibufferText(r.text);
+        if (r.sole && !r.text.empty() && !isSep(r.text.back())) flashNote(ed, L"Sole completion");
+        // 一覧を出したまま伸びたら作り直す（ファイル名は伸びた入力のディレクトリで引き直す）
+        if (ed.completionsView) {
+            if (const std::optional<Table> grown = currentTable(ed, r.text)) showCompletions(ed, *grown, matches(*grown, r.text));
+        }
+        break;
+    case Completion::Kind::Sole:
+        flashNote(ed, L"Sole completion");
+        break;
+    case Completion::Kind::CompleteButNotUnique:
+        flashNote(ed, L"Complete, but not unique");
+        showCompletions(ed, *table, r.matches);
+        break;
+    case Completion::Kind::Ambiguous:
+        showCompletions(ed, *table, r.matches);
+        break;
+    }
+}
+
+std::wstring trimBlanks(const std::wstring& s) {
+    const size_t a = s.find_first_not_of(L" \t");
+    if (a == std::wstring::npos) return L"";
+    return s.substr(a, s.find_last_not_of(L" \t") - a + 1);
+}
+
+} // namespace
+
+void Editor::minibufferCompleteAndExit() {
+    if (!minibufferReading()) return;
+    if (!confirmMinibuffer) throw NemError(L"未実装: exit-minibuffer（窓の側の確定の口が未接続。RET で確定する）");
+    const std::wstring input = minibufferText ? minibufferText() : std::wstring();
+    if (!askingOptions.requireMatch) { confirmMinibuffer(); return; }
+    // 一致を要る読み込み: 前後の空白を除いた入力が候補と一致するか空なら確定（空は「既定を使う」）。
+    const std::wstring trimmed = trimBlanks(input);
+    const std::optional<Table> table = currentTable(*this, trimmed);
+    if (!table || trimmed.empty() || exactMatch(*table, trimmed, matches(*table, trimmed))) { confirmMinibuffer(); return; }
+    const Completion r = completeOnce(*table, trimmed, false);
+    switch (r.kind) {
+    case Completion::Kind::Extended:
+        if (!setMinibufferText) return;
+        setMinibufferText(r.text);
+        if (r.sole) { confirmMinibuffer(); return; }
+        flashNote(*this, L"Incomplete");
+        showCompletions(*this, *table, matches(*table, r.text));
+        return;
+    case Completion::Kind::Sole:
+        confirmMinibuffer();
+        return;
+    case Completion::Kind::NoMatch:
+        flashNote(*this, L"No match");
+        return;
+    case Completion::Kind::CompleteButNotUnique:
+    case Completion::Kind::Ambiguous:
+        flashNote(*this, L"Incomplete");
+        showCompletions(*this, *table, r.matches);
+        return;
+    }
+}
 
 void registerMinibufferCompletionCommands(Editor& ed) {
     CommandRegistry& reg = ed.registry;
@@ -162,16 +347,12 @@ void registerMinibufferCompletionCommands(Editor& ed) {
     add(L"minibuffer-completion-help", L"ミニバッファの入力に合う候補の一覧を *Completions* に出す（?）", [E] {
         const std::wstring input = E->minibufferText ? E->minibufferText() : std::wstring();
         const std::optional<Table> table = currentTable(*E, input);
-        if (!table) { flash(*E, L"No completions"); return; }
+        if (!table) { flashNote(*E, L"No completions"); return; }
         const std::vector<std::wstring> ms = matches(*table, input);
-        if (ms.empty()) flash(*E, L"No match");
-        else showList(*E, ms); // 窓は *Completions* を持たないので、TAB と同じく入力欄の後ろに出す
+        if (ms.empty()) flashNote(*E, L"No match");
+        else showCompletions(*E, *table, ms);
     });
-    add(L"exit-minibuffer", L"ミニバッファの入力を確定する", [E] {
-        if (!E->minibufferReading()) return;
-        if (!E->confirmMinibuffer) throw NemError(L"未実装: exit-minibuffer（窓の側の確定の口が未接続。RET で確定する）");
-        E->confirmMinibuffer();
-    });
+    add(L"exit-minibuffer", L"ミニバッファの入力を確定する", [E] { E->minibufferCompleteAndExit(); });
 
     // completing-read-candidates {kind, input}: 外の口・AI が補完の候補を読む
     {

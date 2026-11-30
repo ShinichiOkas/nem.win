@@ -74,13 +74,12 @@ struct App {
     std::unique_ptr<nem::assist::LLMClient> llm;
     std::unique_ptr<nem::assist::Assistant> assistant;
 
-    // ミニバッファの状態（統合点 5: 中核の askString が差し込む。文言・候補は中核が持つ）
+    // ミニバッファの状態（統合点 5: 中核の askString が差し込む。文言・候補・補完は中核が持つ。窓は入力欄と確定・中止だけ）
     bool minibufferActive = false;   // 何かを打っている間 true
     std::wstring minibufferPrompt;   // "M-x " や "Eval (JS): "
     std::wstring minibufferInput;    // 打っている文字列
-    std::function<void(const std::wstring&)> minibufferDone; // RET で呼ぶ（空なら M-x のコマンド名として扱う）
-    nem::AskOptions minibufferOpts;  // 候補（前方一致・TAB）・requireMatch・spaceCompletes・asciiOnly
-    std::wstring minibufferHistory;  // 履歴の名前（空なら履歴に足さない）
+    std::function<void(const std::wstring&)> minibufferDone; // 確定で呼ぶ（問いの続き）
+    std::wstring minibufferHistory;  // 履歴の名前（M-p・M-n と file の補完が引く。足すのは中核の尋ねる口）
     std::wstring minibufferFlash;    // 「 [No match]」などの一時表示（次の打鍵で消す）
     std::function<void()> minibufferCancel; // C-g で呼ぶ（統合点 8: AssistHost の readString は done(nullopt) を受ける）
     bool minibufferSecret = false;   // 統合点 8: readSecret（画面に * を出す）
@@ -386,97 +385,7 @@ void Paint(App& app, HWND hwnd) {
     app.renderer.paint(hwnd, model);
 }
 
-// 統合点 5: 前方一致の候補（opts.candidates から prefix で絞る）。
-std::vector<std::wstring> MatchingCandidates(const App& app, const std::wstring& prefix) {
-    std::vector<std::wstring> out;
-    for (const auto& c : app.minibufferOpts.candidates) {
-        if (c.size() >= prefix.size() && c.compare(0, prefix.size(), prefix) == 0) out.push_back(c);
-    }
-    return out;
-}
-
-// 共通の前置（候補の列の最長共通の頭）。
-std::wstring CommonPrefix(const std::vector<std::wstring>& v) {
-    if (v.empty()) return L"";
-    std::wstring p = v[0];
-    for (size_t i = 1; i < v.size() && !p.empty(); ++i) {
-        size_t k = 0;
-        while (k < p.size() && k < v[i].size() && p[k] == v[i][k]) ++k;
-        p.resize(k);
-    }
-    return p;
-}
-
-// 統合点 11: ファイル名の補完候補（履歴名 file: load-file・find-file 等の問い）。入力をディレクトリ＋接頭辞に分け、
-//   ディレクトリの中身から前方一致する名前を「打っていたディレクトリ ＋ 名前」の形で返す（ディレクトリは末尾に `\`。W-10）。
-//   `~` は %USERPROFILE% に展開して探す（表示はそのまま `~` を保つ）。読めないディレクトリは候補なし（落とさない）。
-std::vector<std::wstring> FileCompletionCandidates(const std::wstring& input) {
-    namespace fs = std::filesystem;
-    std::vector<std::wstring> out;
-    size_t cut = input.find_last_of(L"\\/");
-    std::wstring dirTyped = (cut == std::wstring::npos) ? L"" : input.substr(0, cut + 1);
-    std::wstring prefix = (cut == std::wstring::npos) ? input : input.substr(cut + 1);
-    std::wstring dirReal = dirTyped;
-    if (!dirReal.empty() && dirReal[0] == L'~' && (dirReal.size() == 1 || dirReal[1] == L'\\' || dirReal[1] == L'/')) {
-        wchar_t buf[MAX_PATH * 4] = {};
-        DWORD n = GetEnvironmentVariableW(L"USERPROFILE", buf, static_cast<DWORD>(std::size(buf)));
-        if (n > 0 && n < std::size(buf)) dirReal = std::wstring(buf, n) + dirReal.substr(1);
-    }
-    std::error_code ec;
-    fs::path dirPath = dirReal.empty() ? fs::current_path(ec) : fs::path(dirReal);
-    if (ec) return out;
-    for (fs::directory_iterator it(dirPath, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
-        std::wstring name = it->path().filename().wstring();
-        if (name.size() < prefix.size() || name.compare(0, prefix.size(), prefix) != 0) continue;
-        std::error_code ec2;
-        bool isDir = it->is_directory(ec2);
-        out.push_back(dirTyped + name + (isDir ? L"\\" : L""));
-    }
-    std::sort(out.begin(), out.end());
-    return out;
-}
-
-// 統合点 5: TAB の補完（前方一致）。1 件なら確定・複数なら共通の頭まで伸ばす・無ければ [No match]。
-//   wordOnly（SPC）は次の区切り（空白・`-`）までだけ伸ばす。
-//   統合点 11: 履歴名が file のときは候補をディレクトリの中身から作る（FileCompletionCandidates。opts.candidates は使わない）。
-void CompleteMinibuffer(App& app, HWND hwnd, bool wordOnly) {
-    std::vector<std::wstring> hits;
-    if (app.minibufferHistory == L"file") {
-        hits = FileCompletionCandidates(app.minibufferInput);
-    } else {
-        if (app.minibufferOpts.candidates.empty()) return;
-        hits = MatchingCandidates(app, app.minibufferInput);
-    }
-    if (hits.empty()) { app.minibufferFlash = L" [No match]"; InvalidateRect(hwnd, nullptr, FALSE); return; }
-    std::wstring target = (hits.size() == 1) ? hits[0] : CommonPrefix(hits);
-    if (wordOnly && target.size() > app.minibufferInput.size()) {
-        size_t cut = target.find_first_of(L" -", app.minibufferInput.size());
-        if (cut != std::wstring::npos) target.resize(cut + 1);
-    }
-    if (target.size() <= app.minibufferInput.size()) {
-        // 伸びない: 候補の一覧をエコーに出す（文言の体裁は最小。中核の一覧表示が入れば差し替える）
-        if (hits.size() > 1) {
-            // 統合点 11: ファイル補完の一覧はディレクトリを除いた名前だけ（末尾の `\` は残す）
-            auto shown = [&](const std::wstring& h) -> std::wstring {
-                if (app.minibufferHistory != L"file") return h;
-                size_t endPos = (!h.empty() && (h.back() == L'\\' || h.back() == L'/')) ? h.size() - 1 : h.size();
-                size_t cut = h.find_last_of(L"\\/", endPos ? endPos - 1 : 0);
-                return (cut == std::wstring::npos) ? h : h.substr(cut + 1);
-            };
-            std::wstring list;
-            for (size_t i = 0; i < hits.size() && i < 30; ++i) { if (i) list += L"  "; list += shown(hits[i]); }
-            if (hits.size() > 30) list += L"  ...";
-            app.minibufferFlash = L" {" + list + L"}";
-        } else {
-            app.minibufferFlash = L" [Sole completion]";
-        }
-    } else {
-        app.minibufferInput = target;
-    }
-    InvalidateRect(hwnd, nullptr, FALSE);
-}
-
-// ミニバッファで文字列を聞き始める。RET で done(入力) を呼ぶ。opts は中核の AskOptions（統合点 5）。
+// ミニバッファで文字列を聞き始める。確定で done(入力) を呼ぶ。opts は中核の AskOptions（統合点 5）。
 void BeginMinibuffer(App& app, HWND hwnd, const std::wstring& prompt,
                      std::function<void(const std::wstring&)> done,
                      const nem::AskOptions& opts = {}, const std::wstring& history = L"") {
@@ -484,8 +393,10 @@ void BeginMinibuffer(App& app, HWND hwnd, const std::wstring& prompt,
     app.minibufferPrompt = prompt;
     app.minibufferInput = opts.initial;
     app.minibufferDone = std::move(done);
-    app.minibufferOpts = opts;
     app.minibufferHistory = history;
+    // 中核の尋ねる口を通らない問い（数・伏せ字・AI の問い）も、ここで補完の指定を中核に伝える（前の問いの候補を残さない）
+    app.editor.minibufferClosed();
+    app.editor.beginAsking(history, opts);
     app.minibufferFlash.clear();
     app.minibufferCancel = nullptr;
     app.minibufferSecret = false;
@@ -506,48 +417,51 @@ void RestoreImeAfterMinibuffer(App& app) {
     }
 }
 
-// RET: 聞いていた続き（minibufferDone）があればそれを呼ぶ。無ければ M-x のコマンド名として登録簿を呼ぶ。
-void RunMinibufferCommand(App& app, HWND hwnd) {
-    std::wstring input = app.minibufferInput;
-    // 統合点 5: requireMatch — 候補に無い入力は受けない（前方一致で 1 件に絞れるならそれに確定）。
-    //   空の入力は受ける（nem.mac の minibufferCompleteAndExit と同じ。"Kill buffer (default x): " の RET は既定値）。
-    if (app.minibufferOpts.requireMatch && !app.minibufferOpts.candidates.empty() && !input.empty()) {
-        const auto& cs = app.minibufferOpts.candidates;
-        bool exact = std::find(cs.begin(), cs.end(), input) != cs.end();
-        if (!exact) {
-            auto hits = MatchingCandidates(app, input);
-            if (hits.size() == 1) { input = hits[0]; app.minibufferInput = input; }
-            else { app.minibufferFlash = hits.empty() ? L" [No match]" : L" [Incomplete]"; InvalidateRect(hwnd, nullptr, FALSE); return; }
-        }
-    }
+// いまの入力のままで確定する（中核の confirmMinibuffer の中身。一致の確かめは中核の minibufferCompleteAndExit が済ませる）。
+void ConfirmMinibuffer(App& app, HWND hwnd) {
+    const std::wstring input = app.minibufferInput;
     auto done = std::move(app.minibufferDone);
     app.minibufferActive = false;
     app.minibufferInput.clear();
     app.minibufferPrompt.clear();
     app.minibufferDone = nullptr;
-    app.minibufferOpts = {};
+    app.minibufferHistory.clear(); // 履歴は中核の尋ねる口が done を包んで足す
     app.minibufferFlash.clear();
     app.minibufferCancel = nullptr;
     app.minibufferSecret = false;
     RestoreImeAfterMinibuffer(app);
-    // 未配線: 履歴への追加は中核（SearchMacroExtras）が askString の done の中で行う想定。ここでは名前を持つだけ。
-    app.minibufferHistory.clear();
+    app.editor.minibufferClosed(); // 続きの処理より先に *Completions* を片付ける（続きが他の窓に出す物を消さないため）
     if (done) {
         try { done(input); }
         catch (const nem::NemError& e) { app.editor.echo(e.message); }
-        InvalidateRect(hwnd, nullptr, FALSE);
-        return;
     }
-    if (input.empty()) { app.echo.clear(); return; }
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
 
-    // 統合点 1: 登録簿は Editor のもの。eval-expression・load-file は Bindings が登録簿に載せる（対話は editor.askString）。
-    //   Value 版の call は ExecuteHooks（対話の collect・前置引数・誤りのエコー）を通る。NemError はエコーに出して投げない。
-    try {
-        nem::Value r = app.registry.call(input, nem::Value::obj());
-        (void)r; // 戻り値のエコーは ExecuteHooks 側（editor.echo）。ここでは重ねて出さない
-    } catch (const nem::NemError& e) {
-        app.editor.echo(e.message);
+// RET・C-j: 中核の exit-minibuffer の中身を直接呼ぶ（コマンドを経ると、続きが exit-minibuffer の内側で走るため）。
+void MinibufferReturn(App& app, HWND hwnd) {
+    try { app.editor.minibufferCompleteAndExit(); }
+    catch (const nem::NemError& e) { app.editor.echo(e.message); }
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+// ミニバッファの打鍵を中核のコマンドへ（minibuffer-complete・minibuffer-complete-word・minibuffer-completion-help）。
+void RunMinibufferCommand(App& app, HWND hwnd, const wchar_t* command) {
+    try { app.registry.run(command); }
+    catch (const nem::NemError& e) { app.editor.echo(e.message); }
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+// ミニバッファに打った文字（WM_CHAR と IME の確定）。空白で補完する問いでは SPC と ? を補完に使う（keys.md §2.4 の 4）。
+void TypeInMinibuffer(App& app, HWND hwnd, const std::wstring& text) {
+    app.minibufferFlash.clear();
+    const nem::AskOptions& opts = app.editor.askingOptions;
+    if (opts.spaceCompletes && !opts.candidates.empty()) {
+        if (text == L" ") { RunMinibufferCommand(app, hwnd, L"minibuffer-complete-word"); return; }
+        if (text == L"?") { RunMinibufferCommand(app, hwnd, L"minibuffer-completion-help"); return; }
     }
+    app.minibufferInput += text;
+    InvalidateRect(hwnd, nullptr, FALSE);
 }
 
 // ミニバッファを抜ける（C-g）。
@@ -560,6 +474,7 @@ void QuitMinibuffer(App& app, HWND hwnd) {
     app.minibufferCancel = nullptr;
     app.minibufferSecret = false;
     RestoreImeAfterMinibuffer(app);
+    app.editor.minibufferClosed();
     app.editor.echo(L"Quit");
     if (cancel) cancel(); // AssistHost の readString／readSecret に done(nullopt)（C-g）を返す
     InvalidateRect(hwnd, nullptr, FALSE);
@@ -641,26 +556,24 @@ void OnChar(App& app, HWND hwnd, WPARAM wParam, LPARAM lParam) {
         return;
     }
     if (app.minibufferActive) {
-        app.minibufferFlash.clear();
-        if (ch == L'\r') { RunMinibufferCommand(app, hwnd); InvalidateRect(hwnd, nullptr, FALSE); return; }
-        if (ch == L'\b') { if (!app.minibufferInput.empty()) app.minibufferInput.pop_back(); InvalidateRect(hwnd, nullptr, FALSE); return; }
-        if (ch == L'\t') { CompleteMinibuffer(app, hwnd, false); return; }          // 統合点 5: TAB 補完
-        if (ch < 0x20) return; // 制御文字は捨てる（C-g は WM_KEYDOWN 側）
-        if (app.minibufferOpts.spaceCompletes && !app.minibufferOpts.candidates.empty()) {
-            if (ch == L' ') { CompleteMinibuffer(app, hwnd, true); return; }       // SPC で単語の補完
-            if (ch == L'?') {                                                      // ? で候補の一覧
-                auto hits = MatchingCandidates(app, app.minibufferInput);
-                std::wstring list;
-                for (size_t i = 0; i < hits.size() && i < 30; ++i) { if (i) list += L"  "; list += hits[i]; }
-                if (hits.size() > 30) list += L"  ...";
-                app.minibufferFlash = hits.empty() ? L" [No match]" : (L" {" + list + L"}");
-                InvalidateRect(hwnd, nullptr, FALSE);
-                return;
+        if (ch == L'\r') { app.minibufferFlash.clear(); MinibufferReturn(app, hwnd); return; }
+        if (ch == L'\t') { app.minibufferFlash.clear(); RunMinibufferCommand(app, hwnd, L"minibuffer-complete"); return; }
+        if (ch == L'\b') {
+            app.minibufferFlash.clear();
+            if (!app.minibufferInput.empty()) {
+                const wchar_t last = app.minibufferInput.back();
+                app.minibufferInput.pop_back();
+                // サロゲートペア（絵文字など）は 2 つで 1 字
+                if (last >= 0xDC00 && last <= 0xDFFF && !app.minibufferInput.empty() &&
+                    app.minibufferInput.back() >= 0xD800 && app.minibufferInput.back() <= 0xDBFF)
+                    app.minibufferInput.pop_back();
             }
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return;
         }
-        if (app.minibufferOpts.asciiOnly && ch > 0x7E) return; // 英字だけの読み込み（IME は BeginMinibuffer で TSF が閉じている。保険の弾き）
-        app.minibufferInput.push_back(ch);
-        InvalidateRect(hwnd, nullptr, FALSE);
+        if (ch < 0x20) return; // 制御文字は捨てる（C-g・C-j は WM_KEYDOWN 側）
+        if (app.editor.askingOptions.asciiOnly && ch > 0x7E) return; // 英字だけの読み込み（IME は BeginMinibuffer で TSF が閉じている。保険の弾き）
+        TypeInMinibuffer(app, hwnd, std::wstring(1, ch));
         return;
     }
     auto r = nem::win::translateChar(wParam, lParam, app.editor.dispatcher.pending());
@@ -698,13 +611,21 @@ bool OnKeyDown(App& app, HWND hwnd, WPARAM vk, LPARAM lParam, bool alt) {
         return r.kind != K::Text; // Text は WM_CHAR に任せる。Ignore は食べる
     }
     if (app.minibufferActive) {
-        // ミニバッファの間の処理。文字・TAB・RET・BS は WM_CHAR へ。履歴（M-p/M-n）は中核のコマンドに渡し、
+        // ミニバッファの間の処理。文字・TAB・RET・BS は WM_CHAR へ。履歴（M-p・M-n・↑・↓）は中核のコマンドに渡し、
         // 中核が minibufferText／setMinibufferText／flash（統合点 5 の 4 口）で UI に戻す。
         if (ctrl && vk == 'G') { QuitMinibuffer(app, hwnd); return true; }
+        if (ctrl && !alt && (vk == 'J' || vk == 'M')) { app.minibufferFlash.clear(); MinibufferReturn(app, hwnd); return true; }
+        auto history = [&app, hwnd](const wchar_t* key) {
+            app.minibufferFlash.clear();
+            app.editor.feedKey(key);
+            InvalidateRect(hwnd, nullptr, FALSE);
+        };
+        if (!ctrl && !alt && vk == VK_UP) { history(L"<up>"); return true; }
+        if (!ctrl && !alt && vk == VK_DOWN) { history(L"<down>"); return true; }
         if (alt) {
             if (vk == VK_F4 || vk == VK_SPACE) return false;   // W-15: OS に残す
-            if (vk == 'P') { app.editor.feedKey(L"M-p"); InvalidateRect(hwnd, nullptr, FALSE); return true; }
-            if (vk == 'N') { app.editor.feedKey(L"M-n"); InvalidateRect(hwnd, nullptr, FALSE); return true; }
+            if (vk == 'P') { history(L"M-p"); return true; }
+            if (vk == 'N') { history(L"M-n"); return true; }
             return true; // ほかの Alt の組は食べる（OS のメニューを鳴らさない）
         }
         return false;
@@ -1220,7 +1141,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
         nem::win::TsfCallbacks cb;
         cb.onCommit = [&app](const std::wstring& text) {
             if (text.empty()) return;
-            if (app.minibufferActive) { app.minibufferInput += text; }
+            if (app.minibufferActive) { TypeInMinibuffer(app, app.hwnd, text); }
             else {
                 try { app.editor.insertText(text); }
                 catch (const nem::NemError& e) { app.editor.echo(e.message); }
@@ -1303,6 +1224,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
             catch (const std::exception&) { app.editor.echo(L"数ではありません: " + s); }
         });
     };
+    // 確定の口（exit-minibuffer。中核が一致を確かめてから呼ぶ）。
+    app.editor.confirmMinibuffer = [&app, hwnd]() { if (app.minibufferActive) ConfirmMinibuffer(app, hwnd); };
     // 履歴（M-p/M-n）の 4 口。文言・履歴の中身は中核（SearchMacroExtras）が持つ。NemWin は入力欄の読み書きだけ。
     app.editor.currentHistoryName = [&app]() -> std::optional<std::wstring> {
         if (!app.minibufferActive) return std::nullopt;
@@ -1432,7 +1355,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     app.editor.readChar = [&app, hwnd](const std::wstring& prompt, std::function<void(const std::wstring&)> done) {
         BeginKeyRead(app, hwnd, prompt, std::move(done), true);
     };
-    // 統合点 11: load-file・find-file 等（履歴名 file）のファイル名 TAB 補完は CompleteMinibuffer（FileCompletionCandidates）で効く。
+    // 統合点 11: load-file・find-file 等（履歴名 file）のファイル名の補完は中核（MinibufferCompletion.cpp）が引く。
 
     // 統合点 4: 外部操作の口（remote-enabled が t か NEM_SOCKET があれば開く）。
     app.editor.startRemoteIfEnabled();

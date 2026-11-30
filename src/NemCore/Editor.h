@@ -185,8 +185,21 @@ public:
     //   いま（直前に）尋ねた読み込みの履歴の名前と補完の指定（補完のコマンドが読む）。
     std::wstring askingHistory;
     AskOptions askingOptions;
-    //   入力を確定する口（exit-minibuffer）。窓の RET は NemWin が自分で確定する。無ければ exit-minibuffer は誤り。
+    //   尋ねる口を通らずに窓がミニバッファを開くとき（数・伏せ字・AI の問い）も、開くたびに呼ぶ。前の問いの補完が残らない。
+    void beginAsking(const std::wstring& history, const AskOptions& opts);
+    //   いまの入力のままで確定する口（NemWin が差し込む）。一致の確かめはしない。無ければ exit-minibuffer は誤り。
     std::function<void()> confirmMinibuffer;
+    //   RET・C-j（exit-minibuffer）。一致を要る読み込みでは候補を確かめてから confirmMinibuffer（nem.mac の minibufferCompleteAndExit）。
+    void minibufferCompleteAndExit();
+    //   ミニバッファを閉じた。確定でも中止でも、続きの処理より先に窓が呼ぶ。*Completions* を出す前の形に戻す。
+    void minibufferClosed();
+    //   *Completions* を出す前の形（出している間だけ持つ）。作った窓なら閉じ、借りた窓なら元のバッファを出し直す。
+    struct CompletionsView {
+        int createdWindow = 0;            // 分けて作った窓の id（0 なら無し）
+        int borrowedWindow = 0;           // 借りた窓の id（0 なら無し）
+        const Buffer* previousBuffer = nullptr;
+    };
+    std::optional<CompletionsView> completionsView;
     //   キー列を 1 打ずつ読んで束縛に届いたら止まる（nem.mac Help.swift の readKeySequence。describe-key／describe-key-briefly）。
     //   done にはキー名の列（"C-x C-f" など）。NemWin が差し込む。無ければ askString に落として文字列で受ける（台本・selftest の従来の経路）。
     std::function<void(const std::wstring& prompt, std::function<void(const std::wstring&)> done)> readKeySequence;

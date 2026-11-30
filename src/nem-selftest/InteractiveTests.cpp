@@ -173,11 +173,12 @@ struct Ask {
         auto d = std::move(done);
         done = nullptr;
         reading = false;
+        ed.minibufferClosed(); // NemWin と同じく、続きより先に *Completions* を片付ける
         if (!d) return;
         try { d(s); }
         catch (const nem::NemError& e) { ed.echo(e.message); }
     }
-    void quit() { reading = false; done = nullptr; }
+    void quit() { reading = false; done = nullptr; ed.minibufferClosed(); }
     void reset() { prompts.clear(); histories.clear(); options.clear(); quit(); }
     bool asked(const wchar_t* prompt, const wchar_t* history) const {
         return prompts.size() == 1 && prompts[0] == prompt && histories[0] == history;
@@ -497,10 +498,15 @@ void historyKeys(Check check) {
     ask.quit();
 }
 
-// ---- 補完のコマンド（登録簿の minibuffer-complete ほか。nem.mac Completion.swift） ----
+// ---- 補完のコマンド（登録簿の minibuffer-complete ほか。nem.mac Completion.swift・concepts.md §9.2） ----
+std::wstring completionsOf(nem::Editor& ed) {
+    nem::Buffer* b = ed.findBuffer(L"*Completions*");
+    return b ? b->text() : std::wstring(L"<none>");
+}
+
 void completionCommands(Check check) {
     const TempDir dir(L"complete");
-    std::filesystem::create_directories(dir.path / L"subdir");
+    std::filesystem::create_directories(dir.path / L"subdir" / L"inner");
     nem::writeFileAtomic(dir.file(L"Alpha.txt"), std::vector<unsigned char>{'a'});
     nem::writeFileAtomic(dir.file(L".hidden"), std::vector<unsigned char>{'h'});
     nem::Editor ed;
@@ -509,31 +515,141 @@ void completionCommands(Check check) {
     std::wstring flashed;
     ed.flash = [&flashed](const std::wstring& s) { flashed = s; };
     ed.currentBuffer().setDefaultDirectory(dir.path.wstring());
+    auto windowCount = [&ed] { return ed.frames().current().windows().size(); };
 
     ed.feedKeys(L"M-x");
     ask.input = L"kill-r";
+    nem::Window* selected = &ed.frames().selectedWindow();
     ed.feedKey(L"TAB");
-    const bool grown = ask.input == L"kill-r" && flashed == L" [kill-region  kill-ring-save]";
+    const nem::Buffer* list = ed.findBuffer(L"*Completions*");
+    check(ask.input == L"kill-r" && completionsOf(ed) == L"2 possible completions:\nkill-region     kill-ring-save\n" && list &&
+              list->readOnly() && !list->modified() && list->majorMode == L"completion-list-mode" && windowCount() == 2 &&
+              &ed.frames().selectedWindow() == selected,
+          L"TAB lists the candidates in *Completions* below, keeping the selected window");
     ask.input = L"kill-ri";
+    flashed.clear();
     ed.feedKey(L"TAB");
-    check(grown && ask.input == L"kill-ring-save" && flashed == L" [Sole completion]", L"TAB lists the candidates, then completes the sole one");
+    check(ask.input == L"kill-ring-save" && flashed == L" [Sole completion]" &&
+              completionsOf(ed) == L"1 possible completions:\nkill-ring-save\n" && windowCount() == 2,
+          L"TAB completes the sole one and rebuilds the shown list");
+    ask.quit();
+    check(!ed.findBuffer(L"*Completions*") && windowCount() == 1, L"leaving the minibuffer removes the window and the buffer");
+
+    // 窓が 2 つなら、いまの窓でない方を借りて、閉じたら元のバッファを出し直す
+    ed.getOrCreateBuffer(L"other");
+    ed.registry.call(L"split-window-below");
+    ed.frames().current().windows()[1]->show(*ed.findBuffer(L"other"));
+    ed.feedKeys(L"M-x");
+    ask.input = L"kill-r";
+    ed.feedKey(L"TAB");
+    const bool borrowed = windowCount() == 2 && ed.frames().current().windows()[1]->buffer().name() == L"*Completions*";
+    ask.quit();
+    check(borrowed && windowCount() == 2 && ed.frames().current().windows()[1]->buffer().name() == L"other" &&
+              !ed.findBuffer(L"*Completions*"),
+          L"with two windows *Completions* borrows the other one and gives it back");
+    ed.registry.call(L"delete-other-windows");
+
+    ed.feedKeys(L"M-x");
     ask.input = L"find";
     ed.feedKey(L"SPC");
     check(ask.input == L"find-", L"SPC completes up to the next word boundary in M-x");
     ask.input = L"zzz-no";
     ed.registry.call(L"minibuffer-completion-help");
     check(flashed == L" [No match]", L"minibuffer-completion-help: [No match]");
-    bool unwired = false;
-    try { ed.registry.call(L"exit-minibuffer"); } catch (const nem::NemError& e) { unwired = e.message.rfind(L"未実装: exit-minibuffer", 0) == 0; }
-    std::wstring confirmed;
-    ed.confirmMinibuffer = [&] { confirmed = ask.input; ask.quit(); };
-    ed.registry.call(L"exit-minibuffer");
-    check(unwired && confirmed == L"zzz-no", L"exit-minibuffer uses the window's confirm hook (and says so when there is none)");
+    ask.input = L"kill-r";
+    ed.registry.call(L"minibuffer-completion-help");
+    check(completionsOf(ed).rfind(L"2 possible completions:\n", 0) == 0, L"minibuffer-completion-help lists in *Completions*");
+    ask.quit();
 
+    bool unwired = false;
+    ed.feedKeys(L"M-x");
+    try { ed.registry.call(L"exit-minibuffer"); } catch (const nem::NemError& e) { unwired = e.message.rfind(L"未実装: exit-minibuffer", 0) == 0; }
+    ask.quit();
+    check(unwired, L"exit-minibuffer says so when the window has no confirm hook");
+
+    // ---- RET（exit-minibuffer。一致を要る読み込み） ----
+    std::vector<std::wstring> confirmed;
+    ed.confirmMinibuffer = [&] { confirmed.push_back(ask.input); ask.answer(); };
+    std::vector<std::wstring> got;
+    auto askStrict = [&](const wchar_t* typed) {
+        nem::AskOptions o;
+        o.candidates = {L"alpha", L"alpha-two", L"beta"};
+        o.requireMatch = true;
+        ed.askString(L"Pick: ", L"minibuffer", [&got](const std::wstring& s) { got.push_back(s); }, o);
+        ask.input = typed;
+        flashed.clear();
+        ed.registry.call(L"exit-minibuffer");
+    };
+    askStrict(L"be");
+    const bool completedAndLeft = got == std::vector<std::wstring>{L"beta"} && !ask.reading;
+    askStrict(L"");
+    const bool emptyAccepted = got.size() == 2 && got[1].empty() && !ask.reading;
+    askStrict(L"alpha");
+    const bool exactAccepted = got.size() == 3 && got[2] == L"alpha";
+    check(completedAndLeft && emptyAccepted && exactAccepted, L"RET with require-match: a sole completion, an empty input and an exact name are accepted");
+    askStrict(L"al");
+    const bool incomplete = ask.reading && ask.input == L"alpha" && flashed == L" [Incomplete]" && ed.findBuffer(L"*Completions*");
+    ask.quit();
+    askStrict(L"zzz");
+    check(incomplete && ask.reading && flashed == L" [No match]" && got.size() == 3,
+          L"RET with require-match: [Incomplete] with the list, and [No match] keeps the minibuffer open");
+    ask.quit();
+    ed.feedKeys(L"C-x b");
+    ask.input = L"brand-new";
+    ed.registry.call(L"exit-minibuffer");
+    check(ed.currentBuffer().name() == L"brand-new", L"RET without require-match takes the input as it is");
+    ed.switchToBuffer(L"*scratch*");
+    ed.currentBuffer().setDefaultDirectory(dir.path.wstring());
+
+    // 窓が尋ねる口を通らずに開く問いは beginAsking で伝える。前の問いの候補は残らない
+    ed.feedKeys(L"M-x");
+    ask.quit();
+    ed.beginAsking(L"", nem::AskOptions{});
+    ask.reading = true;
+    ask.histories.push_back(L"");
+    ask.input = L"kill-r";
+    flashed.clear();
+    ed.registry.call(L"minibuffer-complete");
+    check(ask.input == L"kill-r" && flashed == L" [No completions]", L"beginAsking drops the completion of the previous prompt");
+    ask.quit();
+
+    // ---- ファイル名 ----
     ed.feedKeys(L"C-x C-f");
     ask.input = ask.input + L"al";
     ed.feedKey(L"TAB");
     check(ask.input.size() > 9 && ask.input.substr(ask.input.size() - 9) == L"Alpha.txt", L"TAB completes a file name, ignoring case");
+    ask.quit();
+    // 初期値の後ろに打ち足した絶対パスと ~（W-10。打った書き方は保つ）
+    ed.currentBuffer().setDefaultDirectory((dir.path / L"subdir").wstring());
+    ed.feedKeys(L"C-x C-f");
+    const std::wstring typed = ask.input + dir.path.wstring() + L"\\Alp";
+    ask.input = typed;
+    ed.feedKey(L"TAB");
+    check(ask.input == typed + L"ha.txt", L"TAB completes an absolute path typed after the initial directory");
+    ask.quit();
+    {
+        wchar_t previous[MAX_PATH * 4] = {};
+        const DWORD n = GetEnvironmentVariableW(L"USERPROFILE", previous, static_cast<DWORD>(std::size(previous)));
+        SetEnvironmentVariableW(L"USERPROFILE", dir.path.wstring().c_str());
+        ed.feedKeys(L"C-x C-f");
+        const std::wstring home = ask.input + L"~\\sub";
+        ask.input = home;
+        ed.feedKey(L"TAB");
+        const bool tilde = ask.input == home + L"dir\\";
+        ask.quit();
+        SetEnvironmentVariableW(L"USERPROFILE", n > 0 && n < std::size(previous) ? previous : nullptr);
+        check(tilde, L"TAB completes a ~ path typed after the initial directory");
+    }
+    ed.currentBuffer().setDefaultDirectory(dir.path.wstring());
+    ed.feedKeys(L"M-x");
+    ask.answer(std::wstring(L"cd"));
+    const std::wstring cdInitial = ask.input;
+    ed.feedKey(L"TAB");
+    check(ask.input == cdInitial + L"subdir\\", L"TAB in M-x cd offers directories only");
+    ask.quit();
+    ed.feedKeys(L"C-x C-f");
+    ed.feedKey(L"TAB");
+    check(completionsOf(ed) == L"2 possible completions:\nAlpha.txt  subdir\\\n", L"the file list shows names without the directory part");
     ask.quit();
     ed.feedKeys(L"C-x C-f");
     ask.input = L"a b";

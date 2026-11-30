@@ -298,11 +298,7 @@ void Editor::installExtras() {
     // 窓の口は文字列をそのまま入力欄の後ろに出すので、Emacs の minibuffer-message の形「 [text]」にして渡す
     extras->flash_ = [this](const std::wstring& s) { if (flash) flash(L" [" + s + L"]"); else echo(s); };
     // 履歴は尋ねる口で一括して足す。読み始めでたどる位置と書きかけの退避を捨てる。
-    askString.started = [this](const std::wstring& name, const AskOptions& opts) {
-        extras->history.resetCursor();
-        askingHistory = name;
-        askingOptions = opts;
-    };
+    askString.started = [this](const std::wstring& name, const AskOptions& opts) { beginAsking(name, opts); };
     askString.answered = [this](const std::wstring& name, const std::wstring& answer) { extras->history.add(name, answer); };
     for (const auto& m : extras->loadState()) startupWarnings.push_back(m); // custom.json の文言（installEditorHost）に続けて足す
 }
