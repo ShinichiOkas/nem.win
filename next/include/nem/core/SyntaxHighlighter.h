@@ -1,0 +1,25 @@
+// 色付けの本体（nem/Highlight.h・役 C）を中核の口 core::Highlighter につなぐ物。実装は src/text/CoreHighlighter.cpp（NemCore の部品）。
+// 使い方（役 A）:
+//   auto h = makeSyntaxHighlighter();  SyntaxHighlighter* syntax = h.get();  editor.setHighlighter(std::move(h));
+//   nem.defineMajorMode: syntax->define(name, spec の "syntax"（無ければ null）) を呼び、誤りなら「<name>: <message>」で
+//     例外にしてモードを登録しない。定義し直したら、そのモードのバッファに当て直す（既存の rehighlight）。
+//   nem.highlight(code, lang): syntax->html(editor, code, lang)
+#pragma once
+#include <memory>
+
+#include "nem/core/Editor.h"
+
+namespace nem::core {
+
+class SyntaxHighlighter : public Highlighter {
+ public:
+  // モードの色付けの規則（options-modes §3.1 の形）。spec が null なら規則を外す。
+  virtual Status define(const std::wstring& mode, const Value& spec) = 0;
+  // 規則だけを確かめる（モードを登録する前の検査）
+  virtual Status check(const Value& spec) const = 0;
+  virtual std::wstring html(Editor& ed, const std::wstring& code, const std::wstring& lang) = 0;
+};
+
+std::unique_ptr<SyntaxHighlighter> makeSyntaxHighlighter();
+
+}  // namespace nem::core

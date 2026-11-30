@@ -38,7 +38,8 @@ target_link_libraries(NemText PUBLIC icu)
 
 add_library(NemCore STATIC src/core/Core.cpp src/core/JsPort.cpp
   src/core/Command.cpp src/core/KeyName.cpp src/core/Keymap.cpp src/core/Options.cpp src/core/Hooks.cpp src/core/Modes.cpp
-  src/core/Coding.cpp src/core/FileIO.cpp src/core/Persist.cpp)
+  src/core/Coding.cpp src/core/FileIO.cpp src/core/Persist.cpp
+  src/text/CoreHighlighter.cpp)  # 色付けの本体を中核の口につなぐ（役 C）
 target_link_libraries(NemCore PUBLIC NemText NemBoundary)
 
 add_library(NemJsHost STATIC src/jshost/WebView2Host.cpp)
