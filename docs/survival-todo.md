@@ -92,7 +92,7 @@
 | T027 | C-r（isearch-backward） | 済 | キー列台本: 末尾から C-r o n e で point 0。役F: 窓で確認（撮影: M-> C-r two で後ろの一致を強調して「I-search backward: two」、もう一度 C-r で前の一致。C-g で「Quit」が出て、打った文字が末尾に入る〈保存したバイト列〉） |
 | T028 | RET（isearch の確定） | 済 | キー列台本: RET で検索を抜け、point 7 のまま。役F: 窓で確認（撮影: RET で強調が消えて「Mark saved where search started」。打った文字は一致の直後に入る〈保存したバイト列〉） |
 | T029 | M-C-s（正規表現の isearch。ICU の書き方） | 済 | キー列台本: C-M-s [0-9]+ で point 6。役F: 窓で確認（撮影: C-M-s [0-9]+ で 123 を強調して「Regexp I-search: [0-9]+」。RET の後に打った文字は 123 の直後に入る〈保存したバイト列〉） |
-| T030 | M-C-r（正規表現の逆向き isearch） | 済 | キー列台本: C-M-r o[0-9] で point 2 |
+| T030 | M-C-r（正規表現の逆向き isearch） | 済 | キー列台本: C-M-r o[0-9] で point 2。役F: 窓で確認（撮影: M-> C-M-r o[0-9] で o2 を強調して「Regexp I-search backward: o[0-9]」。RET の後に打った文字は o2 の頭に入る〈保存したバイト列〉） |
 
 ## Compiling
 
