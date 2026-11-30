@@ -138,8 +138,10 @@ struct Http::Impl {
     std::map<unsigned, HINTERNET> active; // 走っている要求の handle（中断で閉じる）
     unsigned nextId = 1;
 
-    unsigned track(HINTERNET h) {
+    // 送る前に覚える（応答の頭を待っている間の中断で閉じられるように）。覚える前に中断されていたら 0。
+    unsigned track(HINTERNET h, unsigned gen) {
         std::lock_guard<std::mutex> g(mu);
+        if (generation.load() != gen) return 0;
         unsigned id = nextId++;
         active[id] = h;
         return id;
@@ -173,8 +175,11 @@ namespace {
 
 struct Handles {
     HINTERNET session = nullptr, connect = nullptr, request = nullptr;
+    // request は Impl が管理する（中断で閉じられることがある）。覚えた後はこれで閉じる。覚える前なら空
+    std::function<void()> releaseRequest;
     ~Handles() {
-        // request は Impl が管理する（中断で閉じられることがある）
+        if (releaseRequest) releaseRequest();
+        else if (request) WinHttpCloseHandle(request);
         if (connect) WinHttpCloseHandle(connect);
         if (session) WinHttpCloseHandle(session);
     }
@@ -195,8 +200,11 @@ bool routeForTest(const std::wstring& endpoint, UrlParts& u) {
     return true;
 }
 
+// 開いた要求の handle を覚えて、閉じ方を返す。中断の後なら空を返す。
+using Adopt = std::function<std::function<void()>(HINTERNET)>;
+
 // 要求を開いて送り、応答の頭まで受ける。失敗なら error を詰めて false。
-bool openAndSend(const HttpRequest& req, Handles& h, HttpResult& result) {
+bool openAndSend(const HttpRequest& req, Handles& h, HttpResult& result, const Adopt& adopt) {
     UrlParts u;
     if (!parseUrl(req.url, u)) { result.error = "通信できません: URL が読めません " + wideToUtf8(req.url); return false; }
     const auto test = testAiEndpoint();
@@ -212,6 +220,8 @@ bool openAndSend(const HttpRequest& req, Handles& h, HttpResult& result) {
     h.request = WinHttpOpenRequest(h.connect, req.method.c_str(), u.path.c_str(), nullptr, WINHTTP_NO_REFERER,
                                    WINHTTP_DEFAULT_ACCEPT_TYPES, u.secure ? WINHTTP_FLAG_SECURE : 0);
     if (!h.request) { result.error = cannotConnect(GetLastError()); return false; }
+    h.releaseRequest = adopt(h.request);
+    if (!h.releaseRequest) { result.error = "通信できません: 止めました"; return false; }
     std::wstring headers;
     bool hasContentType = false;
     for (const auto& [k, v] : req.headers) {
@@ -267,11 +277,15 @@ HttpResult Http::send(const HttpRequest& req) {
     if (transport) return transport(req);
     HttpResult result;
     Handles h;
-    if (!openAndSend(req, h, result)) { if (h.request) WinHttpCloseHandle(h.request); return result; }
-    unsigned id = impl_->track(h.request);
-    bool okRead = readBody(h.request, result, nullptr);
-    impl_->release(id);
-    if (!okRead) return result;
+    auto impl = impl_;
+    unsigned gen = impl->generation.load();
+    Adopt adopt = [impl, gen](HINTERNET r) -> std::function<void()> {
+        unsigned id = impl->track(r, gen);
+        if (!id) return {};
+        return [impl, id]() { impl->release(id); };
+    };
+    if (!openAndSend(req, h, result, adopt)) return result;
+    if (!readBody(h.request, result, nullptr)) return result;
     finishStatus(result);
     return result;
 }
@@ -287,13 +301,12 @@ void Http::sendAsync(const HttpRequest& req, std::function<void(HttpResult)> don
             result = tr(req);
         } else {
             Handles h;
-            if (openAndSend(req, h, result)) {
-                unsigned id = impl->track(h.request);
-                if (readBody(h.request, result, nullptr)) finishStatus(result);
-                impl->release(id);
-            } else if (h.request) {
-                WinHttpCloseHandle(h.request);
-            }
+            Adopt adopt = [impl, gen](HINTERNET r) -> std::function<void()> {
+                unsigned id = impl->track(r, gen);
+                if (!id) return {};
+                return [impl, id]() { impl->release(id); };
+            };
+            if (openAndSend(req, h, result, adopt) && readBody(h.request, result, nullptr)) finishStatus(result);
         }
         if (impl->generation.load() != gen) return; // 中断された: 届けない
         dispatch([done, result]() { if (done) done(result); });
@@ -319,8 +332,12 @@ void Http::sendStreaming(const HttpRequest& req, std::function<void(std::string)
             }
         } else {
             Handles h;
-            if (openAndSend(req, h, result)) {
-                unsigned id = impl->track(h.request);
+            Adopt adopt = [impl, gen](HINTERNET r) -> std::function<void()> {
+                unsigned id = impl->track(r, gen);
+                if (!id) return {};
+                return [impl, id]() { impl->release(id); };
+            };
+            if (openAndSend(req, h, result, adopt)) {
                 unsigned st = result.response.status;
                 if (st >= 200 && st < 300) {
                     std::function<void(std::string)> f = deliverChunk;
@@ -329,9 +346,6 @@ void Http::sendStreaming(const HttpRequest& req, std::function<void(std::string)
                     // 誤りの本体は溜めて文にする
                     if (readBody(h.request, result, nullptr)) finishStatus(result);
                 }
-                impl->release(id);
-            } else if (h.request) {
-                WinHttpCloseHandle(h.request);
             }
         }
         if (impl->generation.load() != gen) return;
