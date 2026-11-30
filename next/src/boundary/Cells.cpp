@@ -81,9 +81,18 @@ Pos LineLayout::nearest(int r, double column) const {
 LineLayout layoutLine(std::wstring_view text, const std::vector<std::uint32_t>& offsets, int tabWidth, int wrapLimit,
                       const TableLine* table) {
   LineLayout l;
+  layoutLine(l, text, offsets, tabWidth, wrapLimit, table);
+  return l;
+}
+
+void layoutLine(LineLayout& l, std::wstring_view text, const std::vector<std::uint32_t>& offsets, int tabWidth, int wrapLimit,
+                const TableLine* table) {
+  l.rowStarts.clear();
+  l.fills.clear();
   const Pos n = offsets.empty() ? 0 : static_cast<Pos>(offsets.size()) - 1;
-  l.x.reserve(static_cast<std::size_t>(n) + 1);
-  l.widths.reserve(static_cast<std::size_t>(n));
+  // 数百万字の行を打つたびに置き直すので、先に大きさを取って書き込む
+  l.x.resize(static_cast<std::size_t>(n) + 1);
+  l.widths.resize(static_cast<std::size_t>(n));
   l.rowStarts.push_back(0);
   const int tab = std::max(1, tabWidth);
   long long logical = 0;  // 論理行の頭からの桁（タブの位置の基準）
@@ -97,25 +106,32 @@ LineLayout layoutLine(std::wstring_view text, const std::vector<std::uint32_t>& 
   for (Pos i = 0; i < n; ++i) {
     const std::size_t a = offsets[static_cast<std::size_t>(i)], b = offsets[static_cast<std::size_t>(i) + 1];
     const int pad = padAt(i);
-    // ASCII の 1 字は表を引かない（とても長い行で効く。cellWidth と同じ値）
-    const int w = b - a != 1 ? cellWidth(text.substr(a, b - a))
-                  : text[a] == L'\t' ? tab - static_cast<int>((logical + pad) % tab)
-                  : text[a] < 0x80  ? 1
-                                    : cellWidth(text.substr(a, 1));
+    // ASCII・かな・漢字の 1 字は表を引かない（とても長い行で効く。cellWidth と同じ値）
+    int w;
+    if (b - a != 1) {
+      w = cellWidth(text.substr(a, b - a));
+    } else {
+      const wchar_t c = text[a];
+      if (c < 0x80)
+        w = c == L'\t' ? tab - static_cast<int>((logical + pad) % tab) : 1;
+      else if ((c >= 0x3041 && c <= 0x33FF) || (c >= 0x4E00 && c <= 0x9FFF))
+        w = 2;
+      else
+        w = cellWidth(text.substr(a, 1));
+    }
     if (wrapLimit > 0 && col + pad + w > wrapLimit && i > l.rowStarts.back()) {
       l.rowStarts.push_back(i);
       col = 0;
     }
     if (fill && pad > 0) l.fills.push_back({col, col + pad});
-    l.x.push_back(col + pad);
-    l.widths.push_back(w);
+    l.x[static_cast<std::size_t>(i)] = col + pad;
+    l.widths[static_cast<std::size_t>(i)] = w;
     col += pad + w;
     logical += pad + w;
   }
   const int last = padAt(n);
   if (fill && last > 0) l.fills.push_back({col, col + last});
-  l.x.push_back(col + last);
-  return l;
+  l.x[static_cast<std::size_t>(n)] = col + last;
 }
 
 }  // namespace nem::core

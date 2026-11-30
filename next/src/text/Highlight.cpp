@@ -270,8 +270,8 @@ using Paint = std::vector<const std::wstring*>;  // 書記素ごとの顔（null
 bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids, bool stateOnly = false) {
   const std::wstring_view text = cm.text;
   const std::size_t n = cm.count;
-  ids.assign(n, nullptr);
-  std::vector<char> done(n, 0);  // 第 1 段で塗った字（排他の規則では正規表現で塗った字も）
+  if (!stateOnly) ids.assign(n, nullptr);
+  std::vector<char> done(stateOnly ? 0 : n, 0);  // 第 1 段で塗った字（排他の規則では正規表現で塗った字も）
   bool state = inComment && r.blockComment.has_value();
   std::size_t i = 0;
 
@@ -283,6 +283,7 @@ bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids
   };
   const auto after = [&](std::size_t p, const std::wstring& s) { return cm.idx(cm.off(p) + s.size() - 1) + 1; };
   const auto paint = [&](std::size_t a, std::size_t b, const std::wstring* face) {
+    if (stateOnly) return;
     for (std::size_t k = a; k < std::min(b, n); ++k) {
       ids[k] = face;
       done[k] = 1;
@@ -294,8 +295,32 @@ bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids
     return cm.len(k) == 1 && r.extraWordChars.count(text[cm.off(k)]) != 0;
   };
 
+  // 状態だけ求めるとき: コメントと文字列を始める字がどれも語や数の字でなければ、始める字の所まで飛ばせる
+  bool opens[128] = {};
+  bool skip = stateOnly;
+  if (skip) {
+    const auto opener = [&](wchar_t c) {
+      if (c >= 128 || c == L'.' || (c >= L'0' && c <= L'9') || ((c | 32) >= L'a' && (c | 32) <= L'z') || r.extraWordChars.count(c) != 0)
+        skip = false;
+      else
+        opens[c] = true;
+    };
+    for (const std::wstring& lc : r.lineComment)
+      if (!lc.empty()) opener(lc[0]);
+    if (r.blockComment && !r.blockComment->first.empty()) opener(r.blockComment->first[0]);
+    for (const wchar_t c : r.stringDelimiters) opener(c);
+  }
+
   std::wstring word;
   while (i < n) {
+    if (skip && !state) {
+      while (i < n) {
+        const wchar_t c = text[cm.off(i)];
+        if (c < 128 && opens[c]) break;
+        ++i;
+      }
+      if (i >= n) break;
+    }
     if (state) {
       const std::wstring& close = r.blockComment->second;
       std::size_t j = i;
@@ -343,7 +368,7 @@ bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids
     if (isWord(i)) {
       std::size_t j = i;
       while (j < n && isWord(j)) ++j;
-      if (!r.keywords.empty()) {
+      if (!stateOnly && !r.keywords.empty()) {
         const std::size_t a = cm.off(i), b = j < n ? cm.off(j) : text.size();
         word.assign(text.substr(a, b - a));
         if (auto it = r.keywords.find(word); it != r.keywords.end()) paint(i, j, &it->second);
@@ -572,6 +597,11 @@ std::wstring HighlightEngine::toHtml(std::wstring_view code, std::wstring_view l
 
 // ---- 行ごとの覚え
 
+namespace {
+constexpr Pos kLongLine = 4096;    // これより長い行は、要る所まで塗る
+constexpr Pos kPaintSlack = 4096;  // 見える所より先に塗る書記素の数
+}  // namespace
+
 void HighlightCache::reset() {
   entries_.clear();
   valid_ = 0;
@@ -627,31 +657,51 @@ void HighlightCache::lines(HighlightEngine& engine, const Text& text, const std:
   if (end <= 0) return;
   const std::size_t need = static_cast<std::size_t>(end);
   if (entries_.size() < need) entries_.resize(need);
+  // 行 l を塗る。upTo が 0 以上でとても長い行なら、その少し先までの頭の部分だけを塗る（頭から塗るので色は同じ。
+  // 先読みする規則のために余りを持つ）。次の行の頭の状態は行の全部を塗ったときだけ分かる
+  const auto paint = [&](LineNo l, Entry& e, Pos upTo) {
+    std::wstring_view part = text.lineView(l);
+    const Pos start = text.lineStart(l), length = text.lineEnd(l) - start;
+    Pos to = -1;
+    if (upTo >= 0 && length > kLongLine && upTo + kPaintSlack < length) {
+      to = upTo + kPaintSlack;
+      part = part.substr(0, static_cast<std::size_t>(text.toU16(start + to) - text.toU16(start)));
+    }
+    const LineState exit = engine.line(part, e.entry, *syntax, e.spans);
+    e.painted = true;
+    e.paintedTo = to;
+    if (to < 0) {
+      e.exit = exit;
+      e.exitKnown = true;
+    }
+  };
   LineState state = valid_ > 0 ? entries_[valid_ - 1].exit : 0;
   for (; valid_ < need; ++valid_) {
+    const LineNo l = static_cast<LineNo>(valid_);
     Entry& e = entries_[valid_];
     if (e.dirty || e.entry != state) {
       e.entry = state;
-      if (static_cast<LineNo>(valid_) >= first) {
-        e.exit = engine.line(text.lineText(static_cast<LineNo>(valid_)), state, *syntax, e.spans);
-        e.painted = true;
-      } else {
-        e.exit = engine.state(text.lineText(static_cast<LineNo>(valid_)), state, *syntax);
-        e.spans = {};
-        e.painted = false;
-      }
+      e.spans = {};
+      e.painted = false;
+      e.exitKnown = false;
       e.dirty = false;
+      if (l >= first && text.lineEnd(l) - text.lineStart(l) <= kLongLine) paint(l, e, -1);
+    }
+    if (!e.exitKnown) {
+      // 後ろの行が要らなければ、次の行の頭の状態はまだ求めない（とても長い行は打つたびに行の全部を読むことになる）
+      if (valid_ + 1 == need) break;
+      e.exit = engine.state(text.lineView(l), e.entry, *syntax);
+      e.exitKnown = true;
     }
     state = e.exit;
   }
   for (LineNo l = std::max<LineNo>(first, 0); l < end; ++l) {
     Entry& e = entries_[static_cast<std::size_t>(l)];
-    if (!e.painted) {
-      engine.line(text.lineText(l), e.entry, *syntax, e.spans);
-      e.painted = true;
-    }
     const std::size_t i = static_cast<std::size_t>(l - first);
-    if (clip && i < clip->size() && (*clip)[i].second >= 0) {
+    const bool clipped = clip && i < clip->size() && (*clip)[i].second >= 0;
+    const Pos upTo = clipped ? (*clip)[i].second : -1;
+    if (!e.painted || (e.paintedTo >= 0 && (upTo < 0 || upTo + kPaintSlack / 2 > e.paintedTo))) paint(l, e, upTo);
+    if (clipped) {
       // 区間は重ならない・昇順
       auto it = std::partition_point(e.spans.begin(), e.spans.end(), [&](const ColorSpan& s) { return s.end <= (*clip)[i].first; });
       for (; it != e.spans.end() && it->start < (*clip)[i].second; ++it) out[i].push_back(*it);
@@ -664,7 +714,8 @@ void HighlightCache::lines(HighlightEngine& engine, const Text& text, const std:
 LineState HighlightCache::entryState(HighlightEngine& engine, const Text& text, const std::shared_ptr<const Syntax>& syntax,
                                      LineNo line) {
   std::vector<std::vector<ColorSpan>> unused;
-  lines(engine, text, syntax, line, 1, unused);
+  const std::vector<std::pair<Pos, Pos>> head{{0, 0}};  // 状態だけが要るので、とても長い行は頭だけ塗る
+  lines(engine, text, syntax, line, 1, unused, &head);
   return line >= 0 && static_cast<std::size_t>(line) < entries_.size() ? entries_[static_cast<std::size_t>(line)].entry : 0;
 }
 

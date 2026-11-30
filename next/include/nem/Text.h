@@ -75,7 +75,7 @@ class Text {
   std::wstring lineText(LineNo line) const;           // 改行を含まない。範囲の外は端の行に寄せる
   std::wstring_view lineView(LineNo line) const;      // lineText と同じ中身を写さずに見る。次の書き換えまで有効
   // 行の中の書記素 i の頭の UTF-16 の位置（行頭 0・改行を含まない。大きさは書記素の数 + 1）。1 書記素ずつ toU16 を引くより速い
-  std::vector<std::uint32_t> lineOffsets(LineNo line) const;
+  void lineOffsets(LineNo line, std::vector<std::uint32_t>& out) const;
   std::wstring substring(Pos start, Pos end) const;   // start > end は入れ替える。範囲の外の検査は呼び手（concepts §3.2 の文言は Commands）
   Chunk chunkAt(U16 u) const;                         // u を含む葉の塊（UText の access）
   // 行 [first, first+count) の文字と行頭の位置をまとめて返す（描画の写し・JS の読み取りの写しが 1 回で取る）

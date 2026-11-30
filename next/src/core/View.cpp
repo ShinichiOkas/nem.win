@@ -189,7 +189,9 @@ view::SnapshotPtr Editor::buildSnapshot() {
         // とても長い行は、写しに載る範囲の区間だけをもらう
         std::vector<std::pair<Pos, Pos>> clip;
         LineNo used = 0;  // この行より上で使う表示行の数
+        LineNo wanted = 0;  // 窓に出うる行の数（長い行が窓を埋めれば、後ろの行は色付けしない）
         for (LineNo i = 0; i < count && used < rows; ++i) {
+          wanted = i + 1;
           const LineNo n = w.top + i;
           if (b->text.lineEnd(n) - b->text.lineStart(n) <= kLongLine) {
             ++used;  // 少なくとも 1 本
@@ -209,7 +211,9 @@ view::SnapshotPtr Editor::buildSnapshot() {
           if (clip.empty()) clip.assign(static_cast<std::size_t>(count), {0, -1});
           clip[static_cast<std::size_t>(i)] = range;
         }
-        highlighter_->spans(*this, *b, w.top, count, spans, clip.empty() ? nullptr : &clip);
+        if (!clip.empty()) clip.resize(static_cast<std::size_t>(wanted));
+        highlighter_->spans(*this, *b, w.top, wanted, spans, clip.empty() ? nullptr : &clip);
+        spans.resize(static_cast<std::size_t>(count));
       }
       auto& cache = impl_->lineCache[w.id.v];
       std::map<std::pair<LineNo, int>, view::LinePtr> next;

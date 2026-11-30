@@ -48,5 +48,8 @@ struct LineLayout {
 // wrapLimit: 中身の桁の上限（§2 の C − 1）。0 以下は折り返さない。table: 表の行の詰め物（無ければ nullptr）
 LineLayout layoutLine(std::wstring_view text, const std::vector<std::uint32_t>& offsets, int tabWidth, int wrapLimit,
                       const TableLine* table = nullptr);
+// 同じ置き方を l に書く（l の確保を使い回す）
+void layoutLine(LineLayout& l, std::wstring_view text, const std::vector<std::uint32_t>& offsets, int tabWidth, int wrapLimit,
+                const TableLine* table = nullptr);
 
 }  // namespace nem::core

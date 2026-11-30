@@ -7,7 +7,11 @@
 
 namespace nem::core {
 
-std::vector<std::uint32_t> graphemeOffsets(const Buffer& b, LineNo line) { return b.text.lineOffsets(line); }
+std::vector<std::uint32_t> graphemeOffsets(const Buffer& b, LineNo line) {
+  std::vector<std::uint32_t> r;
+  b.text.lineOffsets(line, r);
+  return r;
+}
 
 namespace {
 
@@ -18,7 +22,7 @@ struct LongLines {
     Version version = 0;
     LineNo line = -1;
     int tab = 0, wrap = 0;
-    std::shared_ptr<const ScreenLines::Placed> placed;
+    std::shared_ptr<ScreenLines::Placed> placed;  // 覚えた後は書き換えない（ほかに持ち手が無くなった前の版は使い回す）
   };
   static constexpr std::size_t kMax = 4;
   std::vector<Entry> entries;  // 新しく使った順
@@ -73,8 +77,18 @@ const ScreenLines::Placed& ScreenLines::line(LineNo n) {
         }
       }
     }
-    p.offsets = graphemeOffsets(b_, n);
-    p.layout = layoutLine(b_.text.lineView(n), p.offsets, tab_, wrap, p.table.get());
+    if (keep) {
+      // 前の版の同じ行の置き場があれば、その確保を使う
+      for (LongLines::Entry& e : b_.ensure<LongLines>(L"long-lines").entries) {
+        if (e.line != n || e.version == b_.text.version() || !e.placed || e.placed.use_count() != 1) continue;
+        std::swap(p.offsets, e.placed->offsets);
+        std::swap(p.layout, e.placed->layout);
+        e.placed.reset();
+        break;
+      }
+    }
+    b_.text.lineOffsets(n, p.offsets);
+    layoutLine(p.layout, b_.text.lineView(n), p.offsets, tab_, wrap, p.table.get());
     if (keep) {
       std::vector<LongLines::Entry>& kept = b_.ensure<LongLines>(L"long-lines").entries;
       // 前の版の置き方は使わないので捨てる（大きい行は 1 つで数十 MB）

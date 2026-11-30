@@ -117,7 +117,16 @@ struct Text::Impl {
     joined.append(a.line->s, 0, off1);
     joined.append(s);
     joined.append(b.line->s, off2, std::wstring::npos);
-    std::vector<Line> lines = splitLines(joined, toLast);
+    std::vector<Line> lines;
+    if (a.number == b.number && a.line->bounds.empty() && s.find(L'\n') == std::wstring_view::npos && detail::isSimple(s)) {
+      // 1 単位 = 1 書記素の行に同じ性質の字を入れる・消すだけなら、結果も同じ性質の 1 行（とても長い行の全部を調べ直さない）
+      Line one;
+      one.graphemes = static_cast<std::uint32_t>(joined.size());
+      one.s = std::move(joined);
+      lines.push_back(std::move(one));
+    } else {
+      lines = splitLines(joined, toLast);
+    }
 
     Change c;
     c.firstLine = a.number;
@@ -216,17 +225,15 @@ std::wstring_view Text::lineView(LineNo line) const {
   return std::wstring_view(f.line->s).substr(0, f.line->bodyLength());
 }
 
-std::vector<std::uint32_t> Text::lineOffsets(LineNo line) const {
+void Text::lineOffsets(LineNo line, std::vector<std::uint32_t>& r) const {
   const Found f = impl_->tree.byLine(std::clamp<LineNo>(line, 0, lineCount() - 1));
   const std::size_t n = static_cast<std::size_t>(f.line->graphemes) - (f.line->endsWithNewline() ? 1 : 0);
-  std::vector<std::uint32_t> r;
   if (f.line->bounds.empty()) {
     r.resize(n + 1);
     for (std::size_t i = 0; i <= n; ++i) r[i] = static_cast<std::uint32_t>(i);
   } else {
     r.assign(f.line->bounds.begin(), f.line->bounds.begin() + static_cast<std::ptrdiff_t>(n + 1));
   }
-  return r;
 }
 
 std::wstring Text::substring(Pos start, Pos end) const {

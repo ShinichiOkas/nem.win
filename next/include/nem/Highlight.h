@@ -105,6 +105,8 @@ class HighlightCache {
     LineState entry = 0, exit = 0;
     bool dirty = true;
     bool painted = false;  // spans が今の内容と entry に合っている（画面より前の行は状態だけ求める）
+    bool exitKnown = false;  // exit が今の内容と entry に合っている（とても長い行は、後ろの行が要るまで求めない）
+    Pos paintedTo = -1;      // 0 以上: 行の頭からこの書記素の前までだけを塗った（とても長い行）。-1 は行の全部
     std::vector<ColorSpan> spans;
   };
   void sync(const Text& text);
