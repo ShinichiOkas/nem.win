@@ -6,16 +6,20 @@
 ## 進捗（更新するたびに数え直す）
 
 - 全 86 件 + 利用者報告 2 件（R01・R02）
-- 済（撮影または selftest で確認済み）: 0
+- 済（撮影または selftest で確認済み）: 17 件
+- 不具合: 0 件
+- 未実装（登録簿にコマンドが無い・implemented:false）: 6 件
 - 着手中（裏の役）: 11 件（T001〜T005・T008・T012〜T016）+ 報告 2 件
-- 未確認（nem.win での実装状況をまだ確かめていない）: 75 件
+- 未確認（nem.win での実装状況をまだ確かめていない）: 52 件
+
+確かめの土台（2026-11-30）: `nem-selftest` 1024/1024 通過。`nem-spec --registry` の出力（コマンド 196 件・未実装 3 件: save-buffers-kill-terminal・scroll-down-command・scroll-up-command）と全体キーマップ（136 件）を表と突き合わせた。`spec-diff.py` は nem.mac との食い違いを 85 件出す（顔の style の形・戻り値の型・未登録コマンドなど。個別は各項目の備考）。
 
 ## 状態の意味
 
 | 状態 | 意味 |
 |---|---|
 | 未確認 | nem.win の実装状況をまだ確かめていない |
-| 未実装 | 登録簿に `implemented:false` で載っている（M-x で「未実装: 名前」と答える） |
+| 未実装 | 登録簿に `implemented:false` で載っている、またはコマンドが登録されていない（キーだけ割り当て済みのものを含む） |
 | 着手中 | 裏の役が実装中 |
 | 済 | 実装済みで、撮影または selftest で確かめた（確かめ方を備考に書く） |
 | 不具合 | 動くが仕様と違う（票を備考に書く） |
@@ -27,7 +31,7 @@
 | ID | 内容 | 状態 | 備考 |
 |---|---|---|---|
 | R01 | リージョン選択がハイライトされない | 着手中 | 描画側（DirectWrite）で mark〜point を塗る |
-| R02 | C-e で行末に飛ばないことがある | 着手中 | WM_CHAR 読み捨て（main.cpp）の影響を疑う。原因は未確認 |
+| R02 | C-e で行末に飛ばないことがある | 着手中 | 中核は正常（キー列台本で C-e → 行末 point 7）。WM_CHAR 読み捨て（main.cpp）の窓側の経路は未確認 |
 
 ## Running
 
@@ -38,17 +42,17 @@
 | T003 | C-x C-s（save-buffer） | 着手中 | |
 | T004 | C-x k（kill-buffer） | 着手中 | |
 | T005 | C-g（keyboard-quit） | 着手中 | |
-| T006 | C-x u（undo） | 未確認 | |
+| T006 | C-x u（undo） | 済 | キー列台本: C-k → C-x u で元に戻る |
 
 ## Moving About
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T007 | C-l（recenter） | 未確認 | |
+| T007 | C-l（recenter） | 未実装 | キー C-l は recenter-top-bottom に割り当て済みだが、コマンドが登録簿に無い |
 | T008 | C-x b（switch-to-buffer） | 着手中 | |
-| T009 | M-<（バッファ先頭） | 未確認 | |
-| T010 | M->（バッファ末尾） | 未確認 | |
-| T011 | M-g M-g（goto-line） | 未確認 | |
+| T009 | M-<（バッファ先頭） | 済 | キー列台本: M-< で point 0 |
+| T010 | M->（バッファ末尾） | 済 | キー列台本: M-> で point 26（末尾） |
+| T011 | M-g M-g（goto-line） | 済 | キー列台本: M-g M-g → 2 RET で point 2 |
 
 ## Multiple Windows
 
@@ -64,30 +68,30 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T017 | C-SPC（set-mark） | 未確認 | ハイライトは R01 |
-| T018 | C-x h（バッファ全体を選ぶ） | 未確認 | |
-| T019 | M-h（段落を選ぶ） | 未確認 | |
+| T017 | C-SPC（set-mark） | 済 | キー列台本: C-SPC → M-f → C-w で領域が切れる。ハイライトは R01 |
+| T018 | C-x h（バッファ全体を選ぶ） | 済 | キー列台本: C-x h → M-w → M-> → C-y で全体が複製される |
+| T019 | M-h（段落を選ぶ） | 未実装 | キー M-h は mark-paragraph に割り当て済みだが、コマンドが登録簿に無い |
 
 ## Killing and Copying
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T020 | C-w（kill-region） | 未確認 | |
-| T021 | M-w（copy-region） | 未確認 | |
-| T022 | C-k（kill-line） | 未確認 | |
-| T023 | M-DEL（kill-word 後ろ） | 未確認 | |
-| T024 | C-y（yank） | 未確認 | |
-| T025 | M-y（yank-pop） | 未確認 | |
+| T020 | C-w（kill-region） | 済 | キー列台本: 領域が消え、buffer-string が期待どおり |
+| T021 | M-w（copy-region） | 済 | キー列台本: M-w の後 C-y で末尾に複製 |
+| T022 | C-k（kill-line） | 済 | キー列台本: 行の中身が消え、C-y で戻る |
+| T023 | M-DEL（kill-word 後ろ） | 済 | キー列台本: 末尾で M-DEL → 「one two 」 |
+| T024 | C-y（yank） | 済 | キー列台本: C-k → C-y で元の文字列 |
+| T025 | M-y（yank-pop） | 済 | キー列台本: C-k C-n C-k → C-y M-y で 1 つ前の kill に替わる |
 
 ## Searching
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T026 | C-s（isearch-forward） | 未確認 | |
-| T027 | C-r（isearch-backward） | 未確認 | |
-| T028 | RET（isearch の確定） | 未確認 | |
-| T029 | M-C-s（正規表現の isearch。ICU の書き方） | 未確認 | |
-| T030 | M-C-r（正規表現の逆向き isearch） | 未確認 | |
+| T026 | C-s（isearch-forward） | 済 | キー列台本: C-s t w o で point 7 |
+| T027 | C-r（isearch-backward） | 済 | キー列台本: 末尾から C-r o n e で point 0 |
+| T028 | RET（isearch の確定） | 済 | キー列台本: RET で検索を抜け、point 7 のまま |
+| T029 | M-C-s（正規表現の isearch。ICU の書き方） | 済 | キー列台本: C-M-s [0-9]+ で point 6 |
+| T030 | M-C-r（正規表現の逆向き isearch） | 済 | キー列台本: C-M-r o[0-9] で point 2 |
 
 ## Compiling
 
@@ -113,15 +117,15 @@
 | T043 | n（次の行） | 未確認 | |
 | T044 | p（前の行） | 未確認 | |
 | T045 | ^（親ディレクトリ） | 未確認 | |
-| T046 | q（閉じる） | 未確認 | |
+| T046 | q（閉じる） | 未実装 | キー q は quit-window に割り当て済み（special-mode から継承）だが、コマンドが登録簿に無い |
 
 ## Miscellaneous
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T047 | M-q（fill-paragraph） | 未確認 | |
+| T047 | M-q（fill-paragraph） | 未実装 | キー M-q は fill-paragraph に割り当て済みだが、コマンドが登録簿に無い |
 | T048 | M-x revert-buffer | 未確認 | |
-| T049 | M-/（dabbrev。前 → 後ろ → ほかのバッファ） | 未確認 | |
+| T049 | M-/（dabbrev。前 → 後ろ → ほかのバッファ） | 未実装 | キー M-/ は dabbrev-expand に割り当て済みだが、コマンドが登録簿に無い |
 
 ## Query Replace
 
@@ -140,10 +144,10 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T058 | C-x r s（領域をレジスタへ） | 未確認 | |
-| T059 | C-x r i（レジスタを挿入） | 未確認 | |
-| T060 | C-x r SPC（位置を記録） | 未確認 | |
-| T061 | C-x r j（位置へ飛ぶ） | 未確認 | |
+| T058 | C-x r s（領域をレジスタへ） | 未確認 | selftest 13 でコマンドは確認済み。キー経由の対話（readChar）は窓でないと確かめられない |
+| T059 | C-x r i（レジスタを挿入） | 未確認 | 同上 |
+| T060 | C-x r SPC（位置を記録） | 未確認 | 同上 |
+| T061 | C-x r j（位置へ飛ぶ） | 未確認 | 同上 |
 
 ## Shells
 
@@ -189,11 +193,11 @@
 | T079 | `<f1>` c（describe-key-briefly） | 未確認 | |
 | T080 | `<f1>` w（where-is） | 未確認 | |
 | T081 | `<f1>` x（describe-command） | 未確認 | |
-| T082 | `<f1>` o（describe-symbol） | 未確認 | |
+| T082 | `<f1>` o（describe-symbol） | 未確認 | 全体キーマップでは `<f1> o` は describe-option に割り当て済み（nem.mac の describe-symbol との対応は未突き合わせ） |
 | T083 | `<f1>` a（apropos） | 未確認 | |
 | T084 | `<f1>` m（describe-mode） | 未確認 | |
 | T085 | `<f1>` b（describe-bindings） | 未確認 | |
-| T086 | `<f1>` t（nem の基本の操作の一覧） | 未確認 | |
+| T086 | `<f1>` t（nem の基本の操作の一覧） | 未実装 | キー `<f1> t` は help-with-tutorial に割り当て済みだが、コマンドが登録簿に無い |
 
 ## 対象外（保留・除外）
 
