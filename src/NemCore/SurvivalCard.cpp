@@ -142,7 +142,8 @@ std::wstring survivalCardText(Editor& ed) {
             std::wstring shown;
             if (auto k = cardKey(ed, row.command)) shown = *k;
             else shown = ed.registry.find(row.command) ? L"M-x " + std::wstring(row.command) : std::wstring(L"（なし）");
-            if (shown.size() < 22) shown.append(22 - shown.size(), L' ');
+            const long long width = displayWidth(shown); // 22 は桁（全角は 2。「（なし）」の行も説明の位置がそろう）
+            if (width < 22) shown.append(static_cast<size_t>(22 - width), L' ');
             t += L"  " + shown + L" " + row.doc + L"\n";
         }
     }

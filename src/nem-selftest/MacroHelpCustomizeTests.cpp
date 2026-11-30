@@ -539,6 +539,8 @@ void tutorial(Check check) {
           L"T086: command without a key -> M-x <name>");
     check(line(L"<f1> t", L"この一覧") && has(t, L"\n■ キーボードマクロ（コマンドと引数の列で記録・AI のツールと同じ形）\n"), L"T086: sections");
     check(!has(t, L"siri") && !has(t, L"Option") && !has(t, L"⌘"), L"T086: no macOS-only items");
+    // 全角を含む「（なし）」（8 桁）の行も、説明は 25 桁目から（コマンドが登録されれば行は変わる）
+    check(ed.registry.find(L"cd") || has(t, L"\n  （なし）" + std::wstring(14, L' ') + L" カレントディレクトリを変える\n"), L"T086: 22 columns count full-width characters as 2");
 
     // 割り当てを変えると一覧も変わる
     ed.keymaps.global.unbind({L"C-x", L"u"});
