@@ -6,6 +6,7 @@ param(
     [string]$Exe = "",
     [string]$Out = "",
     [string[]]$Only = @(),
+    [string]$ScriptDir = "",   # 台本の置き場（省けば共通仕様の台本）
     [switch]$SkipRegistry,
     [switch]$SkipScripts
 )
@@ -46,7 +47,8 @@ try {
         else { Write-Host ("--- registry: {0} must（固有として除いた後）" -f $must.Count) }
     }
     if (-not $SkipScripts) {
-        $scripts = @(Get-ChildItem -LiteralPath (Join-Path $repo "external\nem.mac\docs\spec\conformance") -Filter *.json | Sort-Object Name)
+        if (-not $ScriptDir) { $ScriptDir = Join-Path $repo "external\nem.mac\docs\spec\conformance" }
+        $scripts = @(Get-ChildItem -LiteralPath $ScriptDir -Filter *.json | Sort-Object Name)
         if ($Only.Count -gt 0) { $scripts = @($scripts | Where-Object { $n = $_.Name; @($Only | Where-Object { $n -like $_ }).Count -gt 0 }) }
         $log = Join-Path $Out "conformance.txt"
         if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log }

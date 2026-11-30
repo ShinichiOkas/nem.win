@@ -85,6 +85,47 @@ view::Color faceColor(const std::wstring& face, const Value* v) {
   return c;
 }
 
+// nem.setFace の色の検査（js-api §3.6）。0〜255 の整数・"#rrggbb"・"@名前"。null・省略は「なし」
+void checkFaceColor(const wchar_t* key, const Value* v) {
+  if (!v || v->isNull()) return;
+  if (v->isInt() && v->i >= 0 && v->i <= 255) return;
+  if (v->isString() && v->s.size() == 7 && v->s[0] == L'#' && v->s.find_first_not_of(L"0123456789abcdefABCDEF", 1) == std::wstring::npos) return;
+  if (v->isString() && v->s.size() > 1 && v->s[0] == L'@') return;
+  throw NemError(std::wstring(L"setFace: ") + key + L" は 0〜255 の整数・\"#rrggbb\"・\"@名前\" のどれか（" + v->jsonString() + L"）");
+}
+
+// nem.setSurvivalCard の形の検査（js-api §3.6）。どれも前の一覧を変えない
+void checkSurvivalCard(const Value& card) {
+  auto fail = [](const std::wstring& why) { throw NemError(L"setSurvivalCard: " + why); };
+  auto optionalString = [&](const wchar_t* key) {
+    const Value* v = card.get(key);
+    if (v && !v->isNull() && !v->isString()) fail(std::wstring(key) + L" は文字列");
+  };
+  optionalString(L"title");
+  optionalString(L"intro");
+  const Value* sections = card.get(L"sections");
+  if (!sections || !sections->isList()) fail(L"sections は [{title, items}] の配列");
+  for (const Value& s : sections->list) {
+    if (!s.isObject()) fail(L"sections は [{title, items}] の配列");
+    const Value* title = s.get(L"title");
+    if (!title || !title->isString()) fail(L"区分には title（文字列）が要ります");
+    const std::wstring bad = title->s + L": items の各項目は [コマンド, 説明]（文字列 2 つ）";
+    const Value* items = s.get(L"items");
+    if (!items || !items->isList()) fail(bad);
+    for (const Value& i : items->list)
+      if (!i.isList() || i.list.size() != 2 || !i.list[0].isString() || !i.list[1].isString()) fail(bad);
+  }
+  const Value* preferred = card.get(L"preferredKeys");
+  if (!preferred || preferred->isNull()) return;
+  if (!preferred->isObject()) fail(L"preferredKeys はオブジェクト（コマンド → キーの配列）");
+  for (const auto& [command, keys] : preferred->object) {
+    const std::wstring bad = L"preferredKeys の値はキー（文字列）の配列: " + command;
+    if (!keys.isList()) fail(bad);
+    for (const Value& k : keys.list)
+      if (!k.isString()) fail(bad);
+  }
+}
+
 class NemApiImpl final : public NemApi {
  public:
   NemApiImpl(Editor& ed, SyntaxHighlighter* syntax) : ed_(ed), syntax_(syntax) { installModeResolvers(); }
@@ -365,6 +406,8 @@ class NemApiImpl final : public NemApi {
   }
 
   void setFace(const std::wstring& name, const Value& spec) {
+    checkFaceColor(L"fg", spec.get(L"fg"));
+    checkFaceColor(L"bg", spec.get(L"bg"));
     view::FaceStyle s;
     s.name = name;
     s.fg = faceColor(name, spec.get(L"fg"));
@@ -478,12 +521,26 @@ class NemApiImpl final : public NemApi {
     } else if (op == L"setFace") {
       setFace(str(a, 0), at(a, 1));
     } else if (op == L"setModeSyntax") {
+      // js-api §3.6: 在るモードの色付けの規則だけを置き換える。誤りは何も変えない
+      const std::wstring mode = str(a, 0);
+      const std::wstring head = L"setModeSyntax: " + mode + L": ";
+      const Value& rules = at(a, 1);
+      if (!ed_.modes().findMajor(mode)) throw NemError(head + L"モードがありません: " + mode);
+      if (!rules.isObject()) throw NemError(head + L"syntax はオブジェクト");
       if (syntax_) {
-        const Status s = syntax_->define(str(a, 0), at(a, 1));
-        if (!s.isOk()) throw NemError(str(a, 0) + L": " + s.message);
+        try {
+          checkKeywords(mode, &rules);
+        } catch (const NemError& e) {
+          const std::wstring prefix = mode + L": ";
+          throw NemError(head + (e.message.rfind(prefix, 0) == 0 ? e.message.substr(prefix.size()) : e.message));
+        }
+        const Status s = syntax_->define(mode, rules);
+        if (!s.isOk()) throw NemError(head + s.message);
+        extras_[mode].syntax = true;
         rehighlightAll();
       }
     } else if (op == L"setSurvivalCard") {
+      checkSurvivalCard(at(a, 0));
       ed_.survivalCard = at(a, 0);
     } else if (op == L"defineProjectType") {
       const Value& spec = at(a, 0);
