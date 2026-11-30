@@ -7,48 +7,60 @@
 namespace nem::core {
 namespace {
 
-class DescribeKey final : public KeyReader {
+// キー列を 1 打ずつ読み、handleKey と同じ引き方で引く（正規化・ESC を Meta に畳む・引き順。keys §8.2）
+class KeySequenceReader final : public KeyReader {
  public:
-  explicit DescribeKey(bool brief) : brief_(brief) { wantsASCII = true; }
-  std::wstring prompt() const override { return L"Describe key: " + key::joinSequence(keys_); }
+  KeySequenceReader(std::wstring prompt, KeySequenceDone done) : prompt_(std::move(prompt)), done_(std::move(done)) { wantsASCII = true; }
+  std::wstring prompt() const override { return prompt_ + dispatcher_.echoText(); }
   bool onKey(Editor& ed, const std::wstring& k) override {
-    keys_.push_back(k);
-    KeymapStack stack = ed.modes().keymapStack(ed.current().id, false);
-    stack.global = &ed.keymaps().global;
-    const Keymap::Lookup l = resolveKey(stack, keys_);
-    if (l.kind == Keymap::Kind::Prefix) return true;
-    const std::wstring seq = key::joinSequence(keys_);
-    const bool brief = brief_;
-    std::wstring command = l.kind == Keymap::Kind::Command ? l.command : L"";
-    if (command.empty() && keys_.size() == 1 && key::isSelfInsertable(k)) command = L"self-insert-command";
-    ed.popReader(this);
-    if (command.empty()) {
-      ed.message(seq + L" is undefined");
+    if (k == L"C-g") {  // 何打目でもやめる
+      ed.popReader(this);
+      ed.message(L"Quit");
       return true;
     }
-    const std::wstring line = seq + L" runs the command " + command;
-    if (brief) {
-      ed.message(line);
-    } else {
-      const Command* c = ed.commands().find(command);
-      ed.showText(L"*Help*", line + L"\n\n" + (c ? c->doc : L"") + (c && !c->implemented ? L"\n\n（未実装）" : L"") + L"\n");
-    }
+    const bool inMinibuffer = ed.minibufferSelected();
+    KeymapStack stack = ed.modes().keymapStack(ed.current().id, inMinibuffer);
+    stack.global = &ed.keymaps().global;
+    stack.minibufferSelected = inMinibuffer;
+    if (inMinibuffer) stack.minibuffer = &ed.keymaps().minibuffer;
+    const KeyDispatcher::Outcome o = dispatcher_.feed(k, stack);
+    if (o.kind == KeyDispatcher::Kind::Prefix) return true;
+    std::wstring command;
+    if (o.kind == KeyDispatcher::Kind::Command || o.kind == KeyDispatcher::Kind::KeyboardQuit) command = o.command;
+    if (o.kind == KeyDispatcher::Kind::SelfInsert) command = L"self-insert-command";
+    const std::wstring seq = key::joinSequence(o.sequence);
+    auto done = done_;
+    ed.popReader(this);
+    if (command.empty()) ed.message(seq + L" is undefined");
+    else done(ed, seq, command);
     return true;
   }
 
  private:
-  bool brief_;
-  std::vector<std::wstring> keys_;
+  std::wstring prompt_;
+  KeySequenceDone done_;
+  KeyDispatcher dispatcher_;
 };
 
 }  // namespace
+
+std::shared_ptr<KeyReader> makeKeySequenceReader(std::wstring prompt, KeySequenceDone done) {
+  return std::make_shared<KeySequenceReader>(std::move(prompt), std::move(done));
+}
 
 void registerHelpBasics(Editor& ed) {
   Editor* e = &ed;
   // 載せ替えた KeymapService の定義は引数でキー列を受ける形なので、registry の形（引数なし・打って読む）に直す
   auto readsKey = [e](const std::wstring& name, bool brief) {
     Command& c = e->implement(name, [e, brief](const CallContext&) {
-      e->pushReader(std::make_shared<DescribeKey>(brief));
+      e->pushReader(makeKeySequenceReader(brief ? L"Describe key briefly: " : L"Describe the following key: ", [brief](Editor& ed, const std::wstring& seq, const std::wstring& command) {
+        const std::wstring line = seq + L" runs the command " + command;
+        ed.message(line);
+        if (!brief) {
+          const Command* c = ed.commands().find(command);
+          ed.showText(L"*Help*", line + L"\n\n" + (c ? c->doc : L"") + (c && !c->implemented ? L"\n\n（未実装）" : L"") + L"\n");
+        }
+      }));
       return Value::null();
     });
     c.params.clear();

@@ -262,7 +262,8 @@ void Editor::handleText(const std::wstring& s) {
   if (s.empty()) return;
   dirty = true;
   // 1 文字は打鍵と同じに扱う（前置き・C-u の途中・読み取りの途中）
-  const bool single = graphemeCountOne(s);
+  // 打鍵として扱うのは 1 つの字（1 コードポイント）。国旗・結合文字などの 1 書記素は文字列として入れる
+  const bool single = s.size() == 1 || (s.size() == 2 && IS_HIGH_SURROGATE(s[0]) && IS_LOW_SURROGATE(s[1]));
   if (!impl_->readers.empty()) {
     auto r = impl_->readers.back();
     if (r->onText(*this, s)) return;
@@ -273,11 +274,18 @@ void Editor::handleText(const std::wstring& s) {
     handleKey(s == L" " ? std::wstring(L"SPC") : s);
     return;
   }
+  // 2 文字以上の確定（日本語の変換の結果）は、打ちかけのキー列を捨てて入れる（keys §2.4 の 2）
+  impl_->dispatcher.reset();
   clearMessage();
-  if (!minibufferSelected() && !impl_->dispatcher.pending()) {
+  if (!minibufferSelected()) {
     if (auto cells = current().cells; cells && cells->text(*this, s)) return;
   }
-  runCommand(L"self-insert-command", std::nullopt, s);
+  std::optional<long long> prefix;
+  if (impl_->prefixActive) {
+    prefix = impl_->prefixNegative ? (impl_->prefixHasDigits ? -impl_->prefixValue : -1) : impl_->prefixValue;
+    impl_->prefixActive = false;
+  }
+  runCommand(L"self-insert-command", prefix, s);
 }
 
 // ================================================================ ミニバッファ

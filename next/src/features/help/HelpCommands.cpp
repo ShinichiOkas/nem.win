@@ -133,54 +133,6 @@ const wchar_t* const kHelpForHelp =
     L"  <f1> <f1> help-for-help         この一覧（<f1> ? も）\n\n"
     L"M-x のあと TAB・SPC でコマンド名を補完できる。\n";
 
-// describe-key の読み取り（打鍵の引き方は handleKey と同じ）。*Help* には describe-command の文を出す。
-class DescribeKeyReader final : public KeyReader {
- public:
-  explicit DescribeKeyReader(bool brief) : brief_(brief) { wantsASCII = true; }
-  std::wstring prompt() const override {
-    const std::wstring head = brief_ ? L"Describe key briefly: " : L"Describe key: ";
-    return keys_.empty() ? head : head + key::joinSequence(keys_) + L"-";
-  }
-  bool onKey(Editor& ed, const std::wstring& k) override {
-    if (k == L"C-g") {
-      ed.popReader(this);
-      ed.message(L"Quit");
-      return true;
-    }
-    keys_.push_back(k);
-    // ESC は次の打鍵の Meta に畳む
-    std::vector<std::wstring> folded;
-    for (std::size_t i = 0; i < keys_.size(); ++i) {
-      if (keys_[i] == L"ESC") {
-        if (i + 1 == keys_.size()) return true;
-        folded.push_back(key::normalize(L"M-" + keys_[++i]));
-      } else {
-        folded.push_back(keys_[i]);
-      }
-    }
-    KeymapStack stack = ed.modes().keymapStack(ed.current().id, ed.minibufferSelected());
-    stack.global = &ed.keymaps().global;
-    const Keymap::Lookup l = resolveKey(stack, folded);
-    if (l.kind == Keymap::Kind::Prefix) return true;
-    const std::wstring seq = key::joinSequence(folded);
-    std::wstring command = l.kind == Keymap::Kind::Command ? l.command : L"";
-    if (command.empty() && folded.size() == 1 && key::isSelfInsertable(folded[0])) command = L"self-insert-command";
-    ed.popReader(this);
-    if (command.empty()) {
-      ed.message(seq + L" is undefined");
-      return true;
-    }
-    ed.message(seq + L" runs the command " + command);
-    if (!brief_)
-      if (const Command* c = ed.commands().find(command)) ed.showText(L"*Help*", describeCommandText(ed, *c));
-    return true;
-  }
-
- private:
-  bool brief_;
-  std::vector<std::wstring> keys_;
-};
-
 // describe-bindings（features §15）: マイナーモード → メジャーモードの連なり（子 → 親）→ 全体の順で、キーとコマンド
 std::wstring bindingsText(Editor& ed) {
   const BufferId id = ed.working().id;
@@ -232,12 +184,18 @@ void registerHelpFeature(Editor& ed) {
   });
 
   Command& dk = *plain(L"describe-key", [e](const CallContext&) {
-    e->pushReader(std::make_shared<DescribeKeyReader>(false));
+    // *Help* には describe-command の文を出す
+    e->pushReader(makeKeySequenceReader(L"Describe the following key: ", [](Editor& ed, const std::wstring& seq, const std::wstring& command) {
+      ed.message(seq + L" runs the command " + command);
+      if (const Command* c = ed.commands().find(command)) ed.showText(L"*Help*", describeCommandText(ed, *c));
+    }));
     return Value::null();
   });
   dk.params.clear();
   Command& dkb = *plain(L"describe-key-briefly", [e](const CallContext&) {
-    e->pushReader(std::make_shared<DescribeKeyReader>(true));
+    e->pushReader(makeKeySequenceReader(L"Describe key briefly: ", [](Editor& ed, const std::wstring& seq, const std::wstring& command) {
+      ed.message(seq + L" runs the command " + command);
+    }));
     return Value::null();
   });
   dkb.params.clear();

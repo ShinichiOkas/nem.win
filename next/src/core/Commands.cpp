@@ -418,8 +418,8 @@ void registerBasicCommands(Editor& ed) {
                  if (e->minibufferActive()) {  // ほかの窓に居ても閉じる
                    e->abortMinibuffer();
                    e->message(L"Quit");
-                 } else if (e->working().markActive) e->keyboardQuit();
-                 else e->deleteOtherWindows(e->selectedWindow());
+                 } else if (e->working().markActive) e->working().markActive = false;  // ビープはしない（keys §4.3）
+                 else if (e->currentFrame().windows.size() > 1) e->deleteOtherWindows(e->selectedWindow());
                }));
 
   // ---------------------------------------------------------------- 窓とフレーム

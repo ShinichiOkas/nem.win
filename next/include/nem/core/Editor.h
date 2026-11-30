@@ -177,6 +177,10 @@ class KeyReader {
   bool wantsASCII = false;
 };
 
+// キー列を 1 打ずつ読んで引く読み取り（<f1> k・<f1> c）。引けたら done(列, コマンド名)、無ければ "<列> is undefined"
+using KeySequenceDone = std::function<void(Editor&, const std::wstring& sequence, const std::wstring& command)>;
+std::shared_ptr<KeyReader> makeKeySequenceReader(std::wstring prompt, KeySequenceDone done);
+
 // ---------------------------------------------------------------- 色付け（役 C が実装して差し込む）
 struct HighlightSpan {
   Pos start = 0, end = 0;     // 行の中の書記素の位置（行頭 0）
