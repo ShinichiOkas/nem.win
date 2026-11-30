@@ -4,7 +4,23 @@
 #include <windows.h>
 #include <wincred.h>
 
+#include <map>
+#include <mutex>
+
 namespace nem::assist {
+
+namespace {
+
+// 試験の形の鍵（資格情報マネージャーの代わり）
+std::mutex testKeysMutex;
+std::map<std::wstring, std::string> testKeys;
+
+} // namespace
+
+std::optional<std::wstring> testAiEndpoint() {
+    if (!environmentVariable(L"NEM_HOME")) return std::nullopt;
+    return environmentVariable(L"NEM_TEST_AI_ENDPOINT");
+}
 
 std::optional<std::wstring> environmentVariable(const std::wstring& name) {
     DWORD n = GetEnvironmentVariableW(name.c_str(), nullptr, 0);
@@ -20,6 +36,12 @@ std::optional<std::wstring> environmentVariable(const std::wstring& name) {
 std::optional<std::string> Secrets::read(const std::wstring& provider) const {
     PCREDENTIALW cred = nullptr;
     const std::wstring target = targetName(provider);
+    if (testAiEndpoint()) {
+        std::lock_guard<std::mutex> g(testKeysMutex);
+        auto it = testKeys.find(target);
+        if (it == testKeys.end()) return std::nullopt;
+        return it->second;
+    }
     if (!CredReadW(target.c_str(), CRED_TYPE_GENERIC, 0, &cred)) return std::nullopt;
     std::string key;
     if (cred->CredentialBlob && cred->CredentialBlobSize > 0) {
@@ -33,6 +55,11 @@ std::optional<std::string> Secrets::read(const std::wstring& provider) const {
 bool Secrets::write(const std::wstring& provider, const std::string& keyUtf8) const {
     if (keyUtf8.empty()) return erase(provider);
     const std::wstring target = targetName(provider);
+    if (testAiEndpoint()) {
+        std::lock_guard<std::mutex> g(testKeysMutex);
+        testKeys[target] = keyUtf8;
+        return true;
+    }
     std::wstring user = provider;
     std::wstring comment = L"nem LLM API key (" + provider + L")";
     CREDENTIALW cred{};
@@ -48,6 +75,11 @@ bool Secrets::write(const std::wstring& provider, const std::string& keyUtf8) co
 
 bool Secrets::erase(const std::wstring& provider) const {
     const std::wstring target = targetName(provider);
+    if (testAiEndpoint()) {
+        std::lock_guard<std::mutex> g(testKeysMutex);
+        testKeys.erase(target);
+        return true;
+    }
     if (CredDeleteW(target.c_str(), CRED_TYPE_GENERIC, 0)) return true;
     return GetLastError() == ERROR_NOT_FOUND;
 }

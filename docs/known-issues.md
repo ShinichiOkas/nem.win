@@ -22,7 +22,8 @@
 | K-SH-7 | 窓に WS_EX_NOREDIRECTIONBITMAP を付けていない（architecture-win.md の案と違う）。Win32 のメニューの帯は GDI で描かれるので、付けると帯が出ない見込み（未確認） | next/src/shell/Shell.cpp createFrame |
 | K-ED-2 | upcase-word・downcase-word・capitalize-word・redo は nem.mac でも未実装（registry.json implemented:false・台本 13）なので未実装のまま。矩形は nem.mac で保留で、コマンドが無い | external/nem.mac/docs/spec/commands.md §8 |
 | K-ED-3 | dabbrev-expand と auto-fill は本文・行を書記素の並びに写して調べる（大きいバッファで遅い）。dabbrev は 200 万字を超える他のバッファを見ない。性能は未測定 | next/src/features/edit/Dabbrev.cpp・Fill.cpp |
-| K-AI-1 | 鍵の要る提供元（anthropic・openai・gemini・grok）の通信と llm-set-api-key は未確認（利用者の資格情報マネージャーに触れる確かめはしていない）。偽の相手で確かめたのは ollama の道だけ。要求と応答の形は main の部品の載せ替え | next/src/features/ai/LLM.cpp・Secrets.cpp |
+| K-AI-1 | 鍵の要る提供元（anthropic・openai・gemini・grok）の本物との通信と、資格情報マネージャーの実際の読み書きは未確認。要求と応答の形・llm-set-api-key の流れは、試験の形の口（NEM_TEST_AI_ENDPOINT）と偽の相手で確かめた（docs/spec-audit/ai.md） | next/src/features/ai/LLM.cpp・Secrets.cpp |
+| K-AI-6 | ai-stop・C-g は届いた応答を捨てるが、応答の頭を待っている間の接続は閉じない（要求の handle を覚えるのは応答の頭の後。非ストリーミングの相手は作り終わるまで頭を返さないので、相手の側の生成は続く見込み。ソースの読みで、測っていない） | next/src/features/ai/Http.cpp sendAsync |
 | K-AI-2 | （解消・役 A）next/deploy.ps1 は nem-next.exe だけを置く。nem-mcp.exe と nem-agent.exe は next/build にあるだけで out/next に届かない（役 A の持ち場） | next/deploy.ps1 |
 | K-AI-3 | nem-next は普通に起動すると ~/.nem/nem.sock を開く（仕様どおり・入れてある nem と同じ場所）。先に開いた方が持ち、後の方は「外からの口を開けません: ほかの nem が … で受けています」。nem-next が持っている間は、登録済みの nem-mcp は nem-next につながる | next/src/features/remote/RemoteCommands.cpp |
 | K-AI-4 | M-x ai の同期でないツール（grep・shell-command の待ち）の結果の扱いは未確認。sleep-for だけは止めずに待つ。AI のツールは呼んだ時の作業のバッファに働く（ai.md §8 の W-17 の後半は未決） | next/src/features/ai/AiCommands.cpp executeTools |

@@ -1,5 +1,6 @@
 // NemAssist: WinHTTP の包み。外部ライブラリは使わない（winhttp.lib だけ）。
 #include "Http.h"
+#include "Secrets.h"
 
 #include <windows.h>
 #include <winhttp.h>
@@ -179,11 +180,28 @@ struct Handles {
     }
 };
 
+// 試験の形の行き先（testAiEndpoint）。127.0.0.1 あてでない物は <口>/<ホスト><パス> に向ける。向けられなければ false。
+bool routeForTest(const std::wstring& endpoint, UrlParts& u) {
+    if (!u.secure && u.host == L"127.0.0.1") return true;
+    const std::wstring prefix = L"http://127.0.0.1:";
+    if (endpoint.rfind(prefix, 0) != 0 || endpoint.size() == prefix.size() ||
+        endpoint.find_first_not_of(L"0123456789", prefix.size()) != std::wstring::npos) return false;
+    UrlParts base;
+    if (!parseUrl(endpoint, base) || base.host != L"127.0.0.1") return false;
+    u.path = L"/" + u.host + u.path;
+    u.host = base.host;
+    u.port = base.port;
+    u.secure = false;
+    return true;
+}
+
 // 要求を開いて送り、応答の頭まで受ける。失敗なら error を詰めて false。
 bool openAndSend(const HttpRequest& req, Handles& h, HttpResult& result) {
     UrlParts u;
     if (!parseUrl(req.url, u)) { result.error = "通信できません: URL が読めません " + wideToUtf8(req.url); return false; }
-    h.session = WinHttpOpen(L"nem.win", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    const auto test = testAiEndpoint();
+    if (test && !routeForTest(*test, u)) { result.error = "通信できません: 試験の口（NEM_TEST_AI_ENDPOINT）が読めません"; return false; }
+    h.session = WinHttpOpen(L"nem.win", test ? WINHTTP_ACCESS_TYPE_NO_PROXY : WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!h.session) { result.error = cannotConnect(GetLastError()); return false; }
     int ms = static_cast<int>(req.timeoutSeconds) * 1000;
     WinHttpSetTimeouts(h.session, ms, ms, ms, ms);

@@ -39,4 +39,9 @@ private:
 // 環境変数（UTF-16）を読む。無い・空なら nullopt。
 std::optional<std::wstring> environmentVariable(const std::wstring& name);
 
+// 試験の形だけの口（NEM_HOME と NEM_TEST_AI_ENDPOINT が両方あるときだけ値が返る）。この形では
+//   Secrets は資格情報マネージャーに読み書きしない（このプロセスのメモリだけ）。
+//   Http は 127.0.0.1 あてでない要求を <口>/<元のホスト><パス> に向ける。口が http://127.0.0.1:<ポート> でなければ何も送らない。
+std::optional<std::wstring> testAiEndpoint();
+
 } // namespace nem::assist
