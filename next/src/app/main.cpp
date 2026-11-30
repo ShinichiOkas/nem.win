@@ -85,6 +85,7 @@ int dumpRegistry(const std::wstring& path) {
   nem::core::EditorConfig config;
   config.startDirectory = nem::core::startupDirectory();
   config.resourceDirectory = resourceDirectory();
+  config.loadUserFiles = false;  // 利用者の init.js・custom.json・macros.json を読まない（conformance.md §1）
   core.configure(config);
   // 同梱の JS が定義するコマンドも実装に数えるので、中核を起こして読み込みの後に書き出す
   nem::Value root;

@@ -51,7 +51,10 @@ nem::Value toolResult(const nem::Value& id, const std::wstring& text, bool isErr
     return o;
 }
 
-std::string out(const nem::Value& o) { return nem::wideToUtf8(o.jsonString()); }
+std::string out(const nem::Value& o) {
+    const nem::Value* id = o.get(L"id");
+    return nem::wideToUtf8(id ? nem::RemoteServer::restoreId(o.jsonString(), *id) : o.jsonString());
+}
 
 } // namespace
 

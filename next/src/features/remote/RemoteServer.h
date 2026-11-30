@@ -49,6 +49,8 @@ public:
     // 整数でない数（1.5）を目印の文字列に置き換えた JSON（Value は整数だけ）。口は許可の後に「args が読めません」と答える。
     //   台本の実行器も、そういう要求を書いた台本をこれで読む（目印は handle へそのまま通る）。
     static std::wstring neutralizeNonIntegerNumbers(const std::wstring& json);
+    // 応答の JSON の "id" に残った目印を、元の数の書き方に戻す（id は neutralize の後に読んだ値）
+    static std::wstring restoreId(const std::wstring& json, const Value& id);
 
     // 既定で外から呼べる（読むだけの）コマンド（remote-mcp.md §2.4 の 26 個）
     static const std::set<std::wstring>& readCommands();

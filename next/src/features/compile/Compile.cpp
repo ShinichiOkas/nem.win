@@ -318,7 +318,8 @@ std::optional<ProjectInfo> findProject(Editor& ed, const std::wstring& directory
 }
 
 // ---------------------------------------------------------------- compile-commands.json
-std::optional<std::wstring> rememberedCommand(const std::wstring& directory) {
+std::optional<std::wstring> rememberedCommand(Editor& ed, const std::wstring& directory) {
+  if (!ed.config.loadUserFiles) return std::nullopt;
   try {
     const auto v = readStateObject(StateFile::CompileCommandsJson);
     if (!v) return std::nullopt;
@@ -330,6 +331,7 @@ std::optional<std::wstring> rememberedCommand(const std::wstring& directory) {
 }
 
 void rememberCommand(Editor& ed, const std::wstring& directory, const std::wstring& command) {
+  if (!ed.config.loadUserFiles) return;
   try {
     Value v = Value::obj();
     if (const auto old = readStateObject(StateFile::CompileCommandsJson)) v = *old;
@@ -343,10 +345,10 @@ void rememberCommand(Editor& ed, const std::wstring& directory, const std::wstri
 // {command, directory}
 std::pair<std::wstring, std::wstring> defaultCompile(Editor& ed, const std::wstring& directory) {
   if (const auto p = findProject(ed, directory)) {
-    if (const auto r = rememberedCommand(p->root)) return {*r, p->root};
+    if (const auto r = rememberedCommand(ed, p->root)) return {*r, p->root};
     return {p->command, p->root};
   }
-  if (const auto r = rememberedCommand(directory)) return {*r, directory};
+  if (const auto r = rememberedCommand(ed, directory)) return {*r, directory};
   return {L"make", directory};
 }
 
@@ -446,7 +448,7 @@ DefaultCompile describeDefaultCompile(Editor& ed, const std::wstring& directory)
   out.directory = project ? project->root : directory;
   out.command = project ? project->command : std::wstring(L"make");
   if (project) out.projectType = project->type;
-  if (const auto r = rememberedCommand(out.directory)) {
+  if (const auto r = rememberedCommand(ed, out.directory)) {
     out.command = *r;
     out.remembered = true;
   }

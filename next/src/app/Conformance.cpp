@@ -174,6 +174,12 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
     return slashed.find(tmpSlash) == std::wstring::npos ? s : replaceAll(slashed, tmpSlash, L"{tmp}");
   };
 
+  // 状態の置き場は台本ごとの空の場所（conformance.md §2 の隔離: 利用者の ~/.nem を読みも書きもしない）。
+  // 一時ディレクトリの外に置く（Dired などの一覧に混ざらないように）
+  const fs::path stateDirectory = root / (stem + L".state");
+  fs::remove_all(stateDirectory, ec);
+  SetEnvironmentVariableW(L"NEM_HOME", stateDirectory.c_str());
+
   Sink sink;
   js::SystemClock clock;
   auto host = js::createWebView2Host();
@@ -185,7 +191,7 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
   core->configure(config);
   core->start();
   core::Editor& ed = core->editor();
-  // 偽のクリップボード（手元の確かめ。OS のクリップボードには触れない）。台本の "clipboard" の段を使った台本だけ中核へ差し込む
+  // クリップボードはメモリ上の物（空から始まる。OS のクリップボードには触れない・conformance.md §2）
   auto fakeClipboard = std::make_shared<std::wstring>();
 
   bool ok = true;
@@ -197,6 +203,8 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
 
   std::wstring setupError;
   if (!onCore(ed, [&] {
+        ed.platform.readClipboard = [fakeClipboard]() -> std::optional<std::wstring> { return *fakeClipboard; };
+        ed.platform.writeClipboard = [fakeClipboard](const std::wstring& s) { *fakeClipboard = s; };
         try {
           ed.call(L"cd", Value::obj({{L"directory", Value::string(tmpNative)}}));
           core::Buffer& b = ed.getOrCreate(L"*scratch*");
@@ -242,7 +250,9 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
           const Value got = Value::string(utf8ToWide(base64Encode(*bytes)));
           if (expect && !(*expect == got)) bad(L"readFile: 期待 " + expect->jsonString() + L" / 実際 " + got.jsonString());
         } else if (const Value* rq = step.get(L"remote")) {
-          Value got = Value::parseJson(utf8ToWide(core::handleRemoteLine(ed, wideToUtf8(rq->jsonString()))));
+          const Value request = mapStrings(*rq, toTmp);
+          Value got = Value::parseJson(nem::RemoteServer::neutralizeNonIntegerNumbers(
+              utf8ToWide(core::handleRemoteLine(ed, wideToUtf8(nem::RemoteServer::restoreId(request.jsonString(), request.get(L"id") ? *request.get(L"id") : Value::null()))))));
           got = mapStrings(got, portable);
           if (expect && !(*expect == got)) bad(L"remote: 期待 " + expect->jsonString() + L" / 実際 " + got.jsonString());
         } else if (const Value* call = step.get(L"call")) {
@@ -277,8 +287,6 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
     };
     if (const Value* clip = step.get(L"clipboard")) {  // 手元の段: ほかのアプリがコピーした
       onCore(ed, [&] {
-        ed.platform.readClipboard = [fakeClipboard]() -> std::optional<std::wstring> { return *fakeClipboard; };
-        ed.platform.writeClipboard = [fakeClipboard](const std::wstring& s) { *fakeClipboard = s; };
         if (!clip->isNull()) *fakeClipboard = clip->s;
       });
       continue;

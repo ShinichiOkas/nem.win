@@ -55,9 +55,11 @@ bool isHeadlessLaunch() {
 }
 
 void openSocket(Editor& ed, const std::shared_ptr<RemoteState>& st) {
+  // nem-agent・台本の実行器・登録簿の出力は、NEM_SOCKET があっても口を開かない（ai.md §7）
+  if (!ed.config.loadUserFiles) return;
   std::wstring path;
   if (!nem::RemoteServer::socketPathFromEnvironment(path)) {
-    if (isSnapshotLaunch() || isHeadlessLaunch() || !ed.config.loadUserFiles) return;
+    if (isSnapshotLaunch() || isHeadlessLaunch()) return;
     if (!ed.optionBool(L"remote-enabled", true)) return;
     path = nem::RemoteServer::defaultSocketPath();
   }

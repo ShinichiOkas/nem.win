@@ -108,7 +108,7 @@ bool takenByCommand(Editor& ed, const MacroState& s, const std::wstring& name) {
 
 // 読めなかった物は起動の知らせの「読めなかったもの:」に入れる（commands §9.6・files-state §1.3）
 void loadNamed(Editor& ed, const StatePtr& s, std::vector<std::wstring>& problems) {
-  if (isSnapshotLaunch()) return;
+  if (isSnapshotLaunch() || !ed.config.loadUserFiles) return;  // 状態の置き場を使わない起動（nem-agent・台本）
   try {
     const auto object = readStateObject(StateFile::MacrosJson);
     if (!object) return;
@@ -139,8 +139,8 @@ void loadNamed(Editor& ed, const StatePtr& s, std::vector<std::wstring>& problem
 }
 
 // 1 件を書き足す（calls が無ければ消す）。書く直前にファイルを読み直し、読めないファイルは上書きしない。
-bool persist(const std::wstring& name, const Calls* calls) {
-  if (isSnapshotLaunch()) return false;
+bool persist(Editor& ed, const std::wstring& name, const Calls* calls) {
+  if (isSnapshotLaunch() || !ed.config.loadUserFiles) return false;
   Value root = Value::obj();
   if (const auto existing = readStateText(StateFile::MacrosJson)) {
     Value parsed;
@@ -331,7 +331,7 @@ void registerMacroCommands(Editor& ed) {
                               if (takenByCommand(*e, *s, name)) throw NemError(name + L" は既にあるコマンドです");
                               s->named[name] = s->last;
                               defineNamed(*e, s, name);
-                              const bool saved = persist(name, &s->last);
+                              const bool saved = persist(*e, name, &s->last);
                               e->message(L"Macro named " + name + (saved ? L"（保存しました）" : L""));
                             }));
   nm.collect = askName(L"Name for last kbd macro: ", false);
@@ -339,7 +339,7 @@ void registerMacroCommands(Editor& ed) {
                                const std::wstring name = c.string(L"name");
                                if (!s->named.erase(name)) throw NemError(L"そのマクロはありません: " + name);
                                e->commands().remove(name);
-                               persist(name, nullptr);
+                               persist(*e, name, nullptr);
                                e->message(L"Deleted macro " + name);
                              }));
   del.collect = askName(L"Delete kbd macro: ", true);

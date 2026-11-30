@@ -185,7 +185,7 @@ bool pipeOwnedByMe(HANDLE h) {
 // 目印の文字列に置き換えてから読む。
 
 const std::wstring& nonIntegerMark() {
-    static const std::wstring m = std::wstring(1, L'\x01') + L"nonint";
+    static const std::wstring m = std::wstring(1, L'\x01') + L"nonint:";  // 後ろに元の数の書き方が続く
     return m;
 }
 
@@ -223,7 +223,7 @@ std::wstring neutralizeNonIntegers(const std::wstring& t) {
                 } catch (...) { integral = true; } // 読めない数は Value の読みに任せる（JSON が読めません）
             }
             if (integral) out += tok;
-            else out += L"\"" + std::wstring(L"\\u0001nonint") + L"\"";
+            else out += L"\"" + std::wstring(L"\\u0001nonint:") + tok + L"\"";
             i = j;
             continue;
         }
@@ -235,7 +235,7 @@ std::wstring neutralizeNonIntegers(const std::wstring& t) {
 
 bool containsNonInteger(const Value& v) {
     switch (v.kind) {
-    case Value::Kind::String: return v.s == nonIntegerMark();
+    case Value::Kind::String: return v.s.rfind(nonIntegerMark(), 0) == 0;
     case Value::Kind::List:
         for (const auto& e : v.list) if (containsNonInteger(e)) return true;
         return false;
@@ -259,7 +259,31 @@ bool allowedWith(const RemoteHost& h, const std::wstring& name) {
     return h.allowWrite && h.allowWrite();
 }
 
-std::string replyLine(const Value& o) { return wideToUtf8(o.jsonString()); }
+// 要求の id に整数でない数があれば、目印の文字列を元の数の書き方に戻す（id は任意の JSON 値をそのまま写す・§2.3）
+std::wstring withOriginalId(std::wstring json, const Value& id) {
+    const std::wstring asRead = id.jsonString();
+    const std::wstring head = Value::string(nonIntegerMark()).jsonString();
+    const std::wstring open = head.substr(0, head.size() - 1);
+    std::wstring restored = asRead;
+    for (size_t at = restored.find(open); at != std::wstring::npos; at = restored.find(open, at + 1)) {
+        const size_t begin = at + open.size();
+        const size_t end = restored.find(L'"', begin);
+        if (end == std::wstring::npos) break;
+        const std::wstring number = restored.substr(begin, end - begin);
+        if (number.empty() || number.find_first_not_of(L"-+.eE0123456789") != std::wstring::npos) continue;
+        restored.replace(at, end + 1 - at, number);
+    }
+    if (restored == asRead) return json;
+    const std::wstring member = L"\"id\":";
+    const size_t at = json.find(member + asRead);
+    if (at != std::wstring::npos) json.replace(at, member.size() + asRead.size(), member + restored);
+    return json;
+}
+
+std::string replyLine(const Value& o) {
+    const Value* id = o.get(L"id");
+    return wideToUtf8(id ? withOriginalId(o.jsonString(), *id) : o.jsonString());
+}
 
 Value failure(const Value& id, const std::wstring& msg, bool withId = true) {
     Value o = Value::obj();
@@ -292,9 +316,7 @@ std::string handleLine(const RemoteHost& h, const std::string& lineUtf8) {
     if (!readable || !req.isObject()) return replyLine(failure(Value::null(), L"JSON が読めません", false));
 
     Value id = Value::null();
-    if (const Value* i = req.get(L"id")) {
-        if (!(i->isString() && i->s == nonIntegerMark())) id = *i;
-    }
+    if (const Value* i = req.get(L"id")) id = *i;
 
     const Value* method = req.get(L"method");
     if (method && method->isString() && method->s == L"tools") {
@@ -461,6 +483,8 @@ bool RemoteServer::allowed(const std::wstring& name) const { return allowedWith(
 std::string RemoteServer::handle(const std::string& lineUtf8) const { return handleLine(host_, lineUtf8); }
 
 std::wstring RemoteServer::neutralizeNonIntegerNumbers(const std::wstring& json) { return neutralizeNonIntegers(json); }
+
+std::wstring RemoteServer::restoreId(const std::wstring& json, const Value& id) { return withOriginalId(json, id); }
 
 Value RemoteServer::toolsList() const { return toolsListWith(host_); }
 
@@ -639,7 +663,7 @@ void RemoteServer::process(std::shared_ptr<Client> c, const std::string& line) {
             }
             secs = std::max<long long>(0, std::min<long long>(10, secs));
             Value id = Value::null();
-            if (const Value* i = req.get(L"id")) if (!(i->isString() && i->s == nonIntegerMark())) id = *i;
+            if (const Value* i = req.get(L"id")) id = *i;
             Value o = Value::obj();
             o.set(L"id", id);
             o.set(L"ok", Value::boolean(true));
