@@ -595,6 +595,13 @@ void registerCustomizeFeature(Editor& ed) {
 
   // M-x set-option: 名前 → 値の順に尋ねる（C-u ならこのバッファだけ）
   if (Command* so = ed.commands().findMutable(L"set-option")) {
+    // 終わるとエコーに `<name> = <値>`（options-modes.md §1.7）
+    so->body = [e, set = so->body](const CallContext& x) {
+      Value result = set(x);
+      const std::wstring n = x.string(L"name");
+      e->message(n + L" = " + valueText(e->option(n)));
+      return result;
+    };
     so->collect = [e, optionRequest](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
       auto askValue = [e, prefix, proceed](Value a) {
         if (a.get(L"value")) {
@@ -605,9 +612,8 @@ void registerCustomizeFeature(Editor& ed) {
         const OptionDecl* d = n ? e->options().find(n->s) : nullptr;
         if (!d) throw NemError(L"設定項目がありません: " + (n ? n->s : std::wstring()));
         MinibufferRequest r;
-        r.prompt = L"Set " + d->name + L" (" + d->type + L"): ";
-        const Value cur = e->option(d->name);
-        r.initial = cur.isString() ? cur.s : valueText(cur);
+        // 今の値は問いの文に出し、入力は空で始める（options-modes.md §1.7。入っていると打った字が後ろに足される）
+        r.prompt = L"Set " + d->name + L" to (" + d->type + L", now " + valueText(e->option(d->name)) + L"): ";
         r.done = [e, a, prefix, proceed, name = d->name](const std::wstring& input) mutable {
           try {
             const OptionDecl* decl = e->options().find(name);

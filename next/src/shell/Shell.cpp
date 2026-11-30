@@ -370,24 +370,26 @@ struct Shell::Impl {
       quit();
       return;
     }
-    const bool fontChanged = renderer.setStyle(current->fontFamily, current->fontSizePt, current->faces, current->dark);
+    // 窓を作る・壊す間に OS の輪が回ると、この関数にもう一度入って current が替わりうる。回している写しは手元で持つ
+    const view::SnapshotPtr snap = current;
+    const bool fontChanged = renderer.setStyle(snap->fontFamily, snap->fontSizePt, snap->faces, snap->dark);
 
     // 最初の窓は、最初の写しの最初のフレームを受け持つ
     bool adopted = false;
-    if (!current->frames.empty() && frames.size() == 1 && frames[0]->id.v == 0) {
-      frames[0]->id = current->frames[0].id;
+    if (!snap->frames.empty() && frames.size() == 1 && frames[0]->id.v == 0) {
+      frames[0]->id = snap->frames[0].id;
       adopted = true;
     }
-    for (const auto& v : current->frames) {
+    for (const auto& v : snap->frames) {
       const bool have = std::any_of(frames.begin(), frames.end(), [&](const auto& f) { return f->id == v.id; });
       if (!have) {
         if (FrameWindow* f = createFrame(v.id)) sendResize(*f, true);
       }
     }
-    if (!current->frames.empty()) {
+    if (!snap->frames.empty()) {
       for (size_t i = frames.size(); i-- > 0;) {
         const FrameId id = frames[i]->id;
-        const bool wanted = std::any_of(current->frames.begin(), current->frames.end(),
+        const bool wanted = std::any_of(snap->frames.begin(), snap->frames.end(),
                                         [&](const auto& v) { return v.id == id; });
         if (!wanted) destroyFrame(i);
       }
