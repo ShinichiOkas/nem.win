@@ -10,6 +10,7 @@
 #include "../../src/features/terminal/TerminalEmulator.h"
 #include "../../src/features/terminal/TerminalKeys.h"
 #include "../../src/features/terminal/TerminalSession.h"
+#include "nem/Cells.h"
 #include "nem/FakeProcess.h"
 
 using nem::TermColor;
@@ -524,6 +525,14 @@ int main() {
   mouse();
   keys();
   session();
+  // 画面とマウスの桁は、エミュレータが使ったマスの数と同じ（書記素にまとまる字でも）
+  for (const char* s : {"a", "\xE6\x97\xA5", "e\xCC\x81", "\xF0\x9F\x91\x8D\xF0\x9F\x8F\xBD", "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9",
+                        "\xF0\x9F\x87\xAF\xF0\x9F\x87\xB5", "\xE0\xA4\x95\xE0\xA5\x8D\xE0\xA4\xB7", "\xE2\x98\x80\xEF\xB8\x8F"}) {
+    TerminalEmulator e(40, 2);
+    e.feed(s);
+    const int cells = nem::core::gridCells(e.screenLines()[0]);
+    check("grid-cells", cells == e.cursor().col, std::to_string(cells) + " vs " + std::to_string(e.cursor().col));
+  }
   std::printf("%d passed, %d failed\n", passed, failed);
   return failed ? 1 : 0;
 }

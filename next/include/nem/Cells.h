@@ -16,6 +16,9 @@ namespace nem::core {
 
 // 2 桁で見せるスカラーか（§1.1 の範囲と Emoji_Presentation〈Unicode 16〉。端末のエミュレータもこれを使う）
 bool wideScalar(char32_t v);
+// 端末の格子で 1 書記素が使うマスの数。エミュレータは結合文字でない字ごとにセルを作るので、2 セル以上の字が
+// 1 つの書記素にまとまる物（ZWJ で繋いだ絵文字・国旗・インド系の結合子音）は、その全部の幅になる
+int gridCells(std::wstring_view grapheme);
 // 文章のバッファの 1 書記素の桁数（§1.1。タブは別に数える）
 int cellWidth(std::wstring_view grapheme);
 

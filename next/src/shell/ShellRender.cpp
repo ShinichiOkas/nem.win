@@ -39,11 +39,8 @@ std::vector<int> cellColumns(const view::Line& line) {
   const Pos n = graphemeCount(line);
   for (Pos g = 0; g < n; ++g) {
     cols.push_back(col);
-    const size_t u = graphemeStart(line, g);
-    char32_t c = u < line.text.size() ? line.text[u] : L' ';
-    if (c >= 0xD800 && c <= 0xDBFF && u + 1 < line.text.size())
-      c = 0x10000 + ((c - 0xD800) << 10) + (line.text[u + 1] - 0xDC00);
-    col += core::wideScalar(c) ? 2 : 1;
+    const size_t u = graphemeStart(line, g), next = graphemeStart(line, g + 1);
+    col += next > u ? core::gridCells(std::wstring_view(line.text).substr(u, next - u)) : 1;
   }
   cols.push_back(col);
   return cols;

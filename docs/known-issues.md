@@ -45,8 +45,8 @@
 | K-TERM-2 | （解消・役 票の掃除・3cdd2b4。打ち消し線は役「大きい機能の未確認」）端末の色の顔「term:…」は customize の一覧・custom.json の @faces・登録簿の出力に出さない。顔の表が 16000 を超えた後の新しい色は既定の色で出し、16 ビットの番号を使い切らない。確かめ: nem.setFace で term: の顔と利用者の顔を足して customize-group faces を開くと利用者の顔だけが出る。**未確認**: 上限に当たる出力。真色が多い時に顔を順に引く遅さは残る | next/src/features/terminal/Terminal.cpp faceName・next/src/features/customize/Customize.cpp layered |
 | K-TERM-3 | 端末の色（16・256・トゥルーカラー）・太字・下線・反転・斜体・薄い・打ち消し・全角・罫線と、変換中の文節の下線は、偽の端末の画面の外の窓を明暗・100 と 150% で撮って確かめた（役「大きい機能の未確認」）。**未確認**: 本物の IME の変換中の表示・マウス・本物の子の出力・全画面の道具 | next/src/features/terminal/Terminal.cpp |
 | K-TERM-4 | kill-buffer と終了で子を終わらせる順が terminal.md §2.8 の案と逆（先に TerminateProcess してから ClosePseudoConsole）。子は後始末の知らせ（CTRL_CLOSE_EVENT）を受ける前に止まる。直し方の案: 先に ClosePseudoConsole し、少し待って残っていれば TerminateProcess。本物の子を起こせないので確かめられず、直していない（役「端末の監査」） | next/src/features/terminal/ConPtyProcess.cpp |
-| K-TERM-5 | 端末のアプリへ右ボタンのドラッグが送られない（表示側の WM_MOUSEMOVE が左のドラッグだけを送る。terminal.md §8.3。役「端末の監査」） | next/src/shell/Shell.cpp |
-| K-TERM-6 | 端末で 2 セル以上になる字が 1 つの書記素にまとまると（ZWJ で繋いだ絵文字・国旗・インド系の結合子音）、その行の後ろの画面とマウスの桁がずれる（桁を書記素の先頭の字から数える。nem.mac も同じ持ち方。要確認） | next/src/shell/ShellRender.cpp |
+| K-TERM-5 | （解消・役「端末の監査」・コードだけ）端末のアプリへ右ボタンのドラッグを送る。本物のマウスでは未確認 | next/src/shell/Shell.cpp |
+| K-TERM-6 | （解消・役「端末の監査」。単体の確かめと偽の端末の撮影）端末で 2 セル以上が 1 つの書記素になる字の後ろの桁のずれ。桁はエミュレータが使ったマスの数で数える（nem/Cells.h gridCells。nem.mac は先頭の字の幅で数える） | next/src/boundary/Cells.cpp |
 | K-SPEC-1 | external/nem.mac の scripts/spec-diff.py は `--allow <ファイル>` を渡すと使い方を出すだけ（引数の数を数えるのが allow のパスを除く前）。nem.mac への直しの提案。next/conformance.ps1 は固有の分を自分で除く | external/nem.mac/scripts/spec-diff.py main |
 | K-OS-6 | 最初の窓の位置と大きさは %LOCALAPPDATA%\nem-next\window.txt に覚える。画面の外の試験の形で大きさの保存と復元だけを確かめた（実際の画面の位置・最大化・複数の画面・拡大率の違う画面は未確認） | next/src/shell/ShellPlacement.cpp |
 | K-CUST-4 | 起動の知らせの順と「読めなかったもの:」を 1 つにまとめるのは仕様どおりにした（役 Z）。違いは、読めない custom.json もこの知らせに入れること（options-modes §1.6 と nem.mac は黙る。K-CUST-3 の上書きしない決まりを利用者に知らせるため） | next/src/core/Startup.cpp |

@@ -1,6 +1,8 @@
 // 画面の桁の計算（display.md §1・§2）。
 #include "nem/Cells.h"
 
+#include <icu.h>
+
 #include <algorithm>
 
 namespace nem::core {
@@ -43,6 +45,22 @@ bool contains(const Range (&table)[N], char32_t v) {
 }  // namespace
 
 bool wideScalar(char32_t v) { return v >= 0x1100 && (contains(kWide, v) || contains(kEmoji, v)); }
+
+int gridCells(std::wstring_view g) {
+  int cells = 0;
+  for (std::size_t i = 0; i < g.size(); ++i) {
+    char32_t c = g[i];
+    if (c >= 0xD800 && c <= 0xDBFF && i + 1 < g.size() && g[i + 1] >= 0xDC00 && g[i + 1] <= 0xDFFF)
+      c = 0x10000 + ((c - 0xD800) << 10) + (g[++i] - 0xDC00);
+    if (cells > 0 && c >= 0x300) {  // 続きの結合文字は直前のセルにつく（terminal.md §3.7。TerminalEmulator と同じ規則）
+      if (c == 0x200D || (c >= 0xFE00 && c <= 0xFE0F) || (c >= 0x1F3FB && c <= 0x1F3FF)) continue;
+      const int8_t type = u_charType(static_cast<UChar32>(c));
+      if (type == U_NON_SPACING_MARK || type == U_ENCLOSING_MARK || type == U_COMBINING_SPACING_MARK) continue;
+    }
+    cells += wideScalar(c) ? 2 : 1;
+  }
+  return cells > 0 ? cells : 1;
+}
 
 int cellWidth(std::wstring_view g) {
   if (g.empty()) return 1;

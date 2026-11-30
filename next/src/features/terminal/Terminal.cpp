@@ -8,6 +8,7 @@
 #include <sstream>
 
 #include "TerminalSession.h"
+#include "nem/Cells.h"
 #include "nem/FakeProcess.h"
 #include "nem/core/Editor.h"
 
@@ -461,9 +462,8 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
         continue;
       }
       const std::size_t u = static_cast<std::size_t>(b_.text.toU16(ls + g) - base);
-      char32_t c = u < t.size() ? t[u] : U' ';
-      if (c >= 0xD800 && c <= 0xDBFF && u + 1 < t.size()) c = 0x10000 + ((c - 0xD800) << 10) + (t[u + 1] - 0xDC00);
-      col += std::max(1, termCharWidth(c));
+      const std::size_t next = static_cast<std::size_t>(b_.text.toU16(ls + g + 1) - base);
+      col += u < t.size() && next > u ? gridCells(std::wstring_view(t).substr(u, next - u)) : 1;
     }
     return col;
   }

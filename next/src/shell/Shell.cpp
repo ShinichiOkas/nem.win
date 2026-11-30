@@ -969,6 +969,12 @@ struct Shell::Impl {
             return 0;
           }
           if (f.dragging) sendMouse(f, input::MouseEvent::Kind::Drag, 0, lp, wp, 0);
+        } else if (f.buttonDown == 1 && (wp & MK_RBUTTON) && current && current->input.terminalCharMode) {
+          // 端末のアプリへは右ボタンのドラッグも送る（押したボタンで。terminal.md §8.3。中ボタンは nem.mac も送らない）
+          if (std::abs(GET_X_LPARAM(lp) - f.pressPoint.x) >= GetSystemMetrics(SM_CXDRAG) ||
+              std::abs(GET_Y_LPARAM(lp) - f.pressPoint.y) >= GetSystemMetrics(SM_CYDRAG))
+            f.dragging = true;
+          if (f.dragging) sendMouse(f, input::MouseEvent::Kind::Drag, 1, lp, wp, 0);
         }
         return 0;
       case WM_MOUSEHWHEEL: {  // 横ホイール（右が正）→ 横の送り（W-32）

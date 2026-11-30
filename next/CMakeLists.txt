@@ -32,6 +32,7 @@ set(NEM_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 # 画面の桁の計算（nem/Cells.h）は中核と Shell（IME の未確定・ミニバッファ）の両方が使う
 add_library(NemBoundary STATIC src/boundary/Inbox.cpp src/boundary/ShellRules.cpp src/boundary/Value.cpp src/boundary/Cells.cpp)
 target_include_directories(NemBoundary PUBLIC "${NEM_INCLUDE}")
+target_link_libraries(NemBoundary PUBLIC icu)  # 端末の格子の桁（結合文字の判定）
 
 add_library(NemText STATIC src/text/Text.cpp src/text/Graphemes.cpp src/text/Search.cpp src/text/Highlight.cpp)
 target_include_directories(NemText PUBLIC "${NEM_INCLUDE}")
