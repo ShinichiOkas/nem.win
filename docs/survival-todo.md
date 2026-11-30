@@ -195,7 +195,7 @@
 | T081 | `<f1>` x（describe-command） | 済 | 役D: 窓で確認（撮影: <f1> x forward-char RET → *Help* にキー <right>・引数・記録・ツール定義）。直した: 引数・戻り値・記録の欄が出なかった。外からの call は窓を変えないことは中核の検査 |
 | T082 | `<f1>` o（describe-symbol） | 済 | 役D: 窓で確認（撮影: <f1> o fill-column RET → *Help* に型・値・既定値・説明）。nem.mac に describe-symbol は無く、<f1> o・<f1> v は describe-option（Help.swift・features.md §15）なので割り当てはそのまま。この行の操作名は Emacs の C-h o の名前 |
 | T083 | `<f1>` a（apropos） | 済 | 役D: 窓で確認（撮影: <f1> a kbd-macro RET → *Apropos* に 8 件とキー・説明）。直した: 正規表現を std::wregex から OS の ICU に替え、書式を nem.mac に揃えた。後から登録するコマンドも出る |
-| T084 | `<f1>` m（describe-mode） | 済 | 役D: 中核の検査で確認。直した: 文字列を返すだけで *Help* に出なかった。窓は確認中 |
+| T084 | `<f1>` m（describe-mode） | 済 | 役D: 窓で確認（撮影: <f1> m → *Help* に text-mode と親のモードの説明）。直した: 文字列を返すだけで *Help* に出なかった |
 | T085 | `<f1>` b（describe-bindings） | 済 | 役D: 中核の検査で確認。直した: *Help* に出なかった。並びはマイナー → メジャー（子→親）→ 全体。窓は確認中 |
 | T086 | `<f1>` t（nem の基本の操作の一覧） | 済 | 役D: 窓で確認（撮影: <f1> t でいまの窓に *nem Survival Card*）。help-with-tutorial を実装（読み取り専用・キーは実際の割り当てから・Option は Alt、macOS だけの siri と ⌘, は載せない。割り当ての変更に追従するのは中核の検査）。cd コマンドが未登録のため、カードの「カレントディレクトリを変える」は（なし） |
 
