@@ -10,6 +10,7 @@
 #pragma once
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "nem/Base.h"
@@ -47,24 +48,6 @@ struct Overlay {
   Kind kind = Kind::Region;
   Pos start = 0, end = 0;  // 行の中の書記素の位置。行末を越える領域は end = 書記素の数 + 1（改行の分を塗る）
 };
-// ---- Markdown の表の列をそろえて描く（decisions.md W-31。表示だけで本文は変えない。役 J が追加・役 V が文字の格子の形に直した）
-// 端末と同じ「桁」で置く: 1 桁は 'M' の幅・全角は 2 桁。縦の区切りは本文の | をそのまま、足りない分は空白。
-// 中核が桁を決め（幅の勘定は端末と同じ）、Shell はその桁の位置に字を置くだけ。ポイントのある行と重ね（領域・isearch）のある行には付けない。
-enum class CellAlign : std::uint8_t { None, Left, Center, Right };
-struct TableBlock {  // 表 1 つ分（本文の版が同じ間は同じものを指す）
-  std::vector<int> widths;        // 列ごとの中身の桁の数（表の全部の行の最大）
-  std::vector<CellAlign> aligns;  // 区切りの行の寄せ
-  bool leadingBar = false;        // どれかの行が行頭の | を持つ（持たない行はそこを空白にする）
-};
-struct TableCellSpan {
-  Pos start = 0, end = 0;             // 行の中の書記素の位置（升の中身。前後の空白を除く）
-  std::vector<std::uint8_t> columns;  // 中身の書記素ごとの桁の数（0・1・2）
-};
-struct TableRow {
-  std::shared_ptr<const TableBlock> block;
-  int row = 0;  // 表の中の行の番号。0 は見出し・1 は区切りの行
-  std::vector<TableCellSpan> cells;
-};
 struct Line {
   LineNo number = 0;                 // バッファの行の番号（0 始まり）
   Pos offset = 0;                    // 折り返しの続きの行なら、本文の行の中の始まり（書記素）。0 でなければ行番号を出さない（W-32）
@@ -73,15 +56,19 @@ struct Line {
   std::vector<std::uint32_t> graphemeU16;  // 書記素 i の頭の UTF-16 の位置。大きさは書記素の数 + 1（最後は text.size()）
   std::vector<FaceSpan> faces;       // 書記素の位置で。重ならない・昇順
   std::vector<Overlay> overlays;
-  std::shared_ptr<const TableRow> table;  // あれば表の行としてそろえて描く
+  // ---- 桁のマス目（display.md §1。文章のバッファ。端末の行では空）。中核の 1 か所（core/Cells）が決め、描画もマウスもこれを使う
+  std::vector<int> cellX;            // 書記素 i の左端の桁（この表示行の左端から）。大きさは書記素の数 + 1（最後は行末）
+  std::vector<int> cellW;            // 書記素 i の桁数（詰め物を含まない）
+  std::vector<std::pair<int, int>> fills;  // 空けた桁を - で埋めて見せる範囲 [from, to)（表の区切りの行・§6.3）
+  int hscroll = 0;                   // この行を横にずらす桁数 H（§3）
 };
 // 行は版をまたいで共有する（変わらない行は同じ shared_ptr）。Shell はポインタを鍵にグリフの並びをキャッシュし、変わった行だけ整形する。
 using LinePtr = std::shared_ptr<const Line>;
 
 // ---- 窓
 enum class Layout : std::uint8_t {
-  Proportional,  // 普通のバッファ: フォントの字幅で置く
-  Cells,         // 端末のバッファ: 2 桁固定の格子（terminal 章）
+  Proportional,  // 文章のバッファ: Line::cellX の桁のマス目（display.md §1）
+  Cells,         // 端末のバッファ: エミュレータの幅の格子（terminal 章）
 };
 // 窓の配置の単位は「行の高さ × 既定のフォントの 'M' の幅」（窓を分ける割合のためだけ。中の文字の x とは関係しない）。
 // フレームの行の割り方（役 A）: ResizeEvent の rows の最後の 1 行はミニバッファ／エコー（rect の外）。窓の rect は 0…rows-2 を分け、
@@ -107,9 +94,8 @@ struct WindowView {
   std::wstring modeLine;        // 文字列そのもの（形は mac-behavior.md §4。組み立ては中核）
   bool modeLineSelected = false;  // 選んでいる窓は semibold・文字色、他は副の文字色
   int tabWidth = 8;               // そのバッファの tab-width（'M' の幅の何個分か。役 B が追加）
-  int wrapColumns = 0;            // 0 でなければ折り返している（本文の桁数。印はこの桁に出す・W-32・役 W が追加）
-  int hscroll = 0;                // 利用者が横に送った量（'M' の幅の個数。折り返さない窓だけ・W-32・役 W が追加）
-  int lineNumberDigits = 0;       // 0 でなければ左に行番号の欄（'M' の幅の digits + 1 個分）を取る（W-32・役 W が追加）
+  int textColumns = 80;           // 本文の幅 C（桁。display.md §2）
+  int lineNumberColumns = 0;      // 行番号の欄の桁数（出さないときは 0。番号は右寄せで、欄の右に 1 桁の空き・§5）
 };
 
 struct MinibufferView {

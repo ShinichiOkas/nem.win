@@ -84,7 +84,6 @@ bool Renderer::createDevice() {
 }
 
 void Renderer::releaseDevice() {
-  lines_.clear();
   brushes_.clear();
   d2dDevice_.Reset();
   d3d_.Reset();
@@ -154,11 +153,13 @@ bool Renderer::createFormats() {
     m->GetMetrics(&tm);
     metrics_.charWidth = std::max(1.0f, tm.widthIncludingTrailingWhitespace);
   }
-  auto wide = makeLayout(L"あ", false);
-  if (wide) {
+  metrics_.monospace = true;
+  for (const wchar_t* probe : {L"iiiiiiiiii", L"WWWWWWWWWW", L"..........", L"0123456789"}) {
+    auto layout = makeLayout(probe, false);
     DWRITE_TEXT_METRICS tm{};
-    wide->GetMetrics(&tm);
-    metrics_.wideColumns = std::clamp(tm.widthIncludingTrailingWhitespace / metrics_.charWidth, 1.0f, 2.5f);
+    if (layout && SUCCEEDED(layout->GetMetrics(&tm)) &&
+        std::abs(tm.widthIncludingTrailingWhitespace - metrics_.charWidth * 10) > 0.5f)
+      metrics_.monospace = false;
   }
   format_->SetIncrementalTabStop(metrics_.charWidth * 8);
   if (formatBold_) formatBold_->SetIncrementalTabStop(metrics_.charWidth * 8);
@@ -181,8 +182,7 @@ bool Renderer::setStyle(const std::wstring& family, int sizePt, const std::vecto
   faces_ = faces;
   dark_ = dark;
   if (fontChanged) createFormats();
-  if (fontChanged || facesChanged) lines_.clear();
-  if (fontChanged) forgetTables();
+  if (fontChanged) forgetGlyphs();
   return fontChanged;
 }
 
@@ -265,160 +265,6 @@ ComPtr<IDWriteTextLayout> Renderer::makeLayout(const std::wstring& text, bool bo
   return layout;
 }
 
-// 顔の字の色・太字・斜体・下線を当てる。insertAt の位置に insertLen の字（未確定）が入っていればその分ずらす
-void Renderer::applyFaces(IDWriteTextLayout* layout, const view::Line& line, size_t insertAt, size_t insertLen) {
-  for (const auto& span : line.faces) {
-    if (span.face >= faces_.size()) continue;
-    const view::FaceStyle& f = faces_[span.face];
-    size_t a = graphemeStart(line, span.start), b = graphemeStart(line, span.end);
-    if (insertLen) {
-      if (a >= insertAt) a += insertLen;
-      if (b > insertAt) b += insertLen;
-    }
-    if (b <= a) continue;
-    const DWRITE_TEXT_RANGE range{static_cast<UINT32>(a), static_cast<UINT32>(b - a)};
-    Rgba fg = resolve(f.fg, f.bold, foreground());
-    if (f.inverse) fg = resolve(f.bg, false, background());
-    if (f.dim) fg.a *= 0.6f;
-    if (f.fg.kind != view::Color::Kind::Default || f.inverse || f.dim) layout->SetDrawingEffect(brush(fg), range);
-    if (f.bold) layout->SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, range);
-    if (f.italic) layout->SetFontStyle(DWRITE_FONT_STYLE_ITALIC, range);
-    if (f.underline) layout->SetUnderline(TRUE, range);
-    if (f.strike) layout->SetStrikethrough(TRUE, range);
-  }
-}
-
-void Renderer::setTabWidth(IDWriteTextLayout* layout, int tabWidth) const {
-  if (layout && tabWidth != 8) layout->SetIncrementalTabStop(metrics_.charWidth * static_cast<float>(std::max(1, tabWidth)));
-}
-
-ComPtr<IDWriteTextLayout> Renderer::cachedLayout(const view::LinePtr& line, int tabWidth) {
-  CachedLine& c = lines_[line.get()];
-  if (!c.layout || c.tabWidth != tabWidth) {
-    c.keep = line;
-    c.tabWidth = tabWidth;
-    c.layout = makeLayout(line->text, false);
-    if (c.layout) {
-      applyFaces(c.layout.Get(), *line, 0, 0);
-      setTabWidth(c.layout.Get(), tabWidth);
-    }
-  }
-  c.used = drawCount_;
-  return c.layout;
-}
-
-D2D1_RECT_F Renderer::drawTextLine(IDWriteTextLayout* layout, const std::wstring& text, float x, float y,
-                                   const DrawnCursor& cursor) {
-  if (!layout) return {x, y, x + metrics_.charWidth, y + metrics_.lineHeight};
-  D2D1_RECT_F rect{x, y, x + metrics_.charWidth, y + metrics_.lineHeight};
-  if (cursor.style != view::Cursor::Style::Hidden) {
-    float cx = 0, cy = 0;
-    DWRITE_HIT_TEST_METRICS hm{};
-    layout->HitTestTextPosition(static_cast<UINT32>(std::min(cursor.u16, text.size())), FALSE, &cx, &cy, &hm);
-    float w = metrics_.charWidth;
-    if (cursor.u16 < text.size() && text[cursor.u16] != L'\t') w = std::max(2.0f, hm.width);
-    rect = {x + cx, y, x + cx + w, y + metrics_.lineHeight};
-  }
-  if (cursor.style == view::Cursor::Style::Box) fill(rect, themeColor(L"cursor"));
-  const D2D1_DRAW_TEXT_OPTIONS options = D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT;
-  dc_->DrawTextLayout({x, y}, layout, brush(foreground()), options);
-  if (cursor.style == view::Cursor::Style::Box && cursor.u16 < text.size()) {
-    // 箱の下の字は白（nem.mac は字の色だけを白にし、太字・斜体は変えない）: 箱を塗り直し、その字の色だけを白にして描く
-    float cx = 0, cy = 0;
-    DWRITE_HIT_TEST_METRICS hm{};
-    layout->HitTestTextPosition(static_cast<UINT32>(cursor.u16), FALSE, &cx, &cy, &hm);
-    const DWRITE_TEXT_RANGE at{static_cast<UINT32>(cursor.u16), std::max<UINT32>(1, hm.length)};
-    ComPtr<IUnknown> before;
-    layout->GetDrawingEffect(at.startPosition, &before);
-    layout->SetDrawingEffect(brush({1, 1, 1, 1}), at);
-    dc_->PushAxisAlignedClip(rect, D2D1_ANTIALIAS_MODE_ALIASED);
-    fill(rect, themeColor(L"cursor"));
-    dc_->DrawTextLayout({x, y}, layout, brush(foreground()), options);
-    dc_->PopAxisAlignedClip();
-    layout->SetDrawingEffect(before.Get(), at);
-  }
-  if (cursor.style == view::Cursor::Style::Hollow)
-    dc_->DrawRectangle(D2D1::RectF(rect.left + 0.5f, rect.top + 0.5f, rect.right - 0.5f, rect.bottom - 0.5f),
-                       brush(themeColor(L"cursor")), 1.0f);
-  return rect;
-}
-
-// 長い行の横送り（利用者の報告 R02。旧 nem.win と同じ見せ方で、nem.mac には無い）: カーソルのある行だけ、カーソルが右に
-// はみ出すなら、窓の中ほどに来るまで左へ送り、左端に "$" を出す。戻り値は送る量（DIP。0 は送らない）。
-// 描画とクリックの位置は同じ値を使う。
-float Renderer::lineShift(IDWriteTextLayout* layout, const std::wstring& text, size_t cursorU16, float width) const {
-  if (!layout) return 0;
-  const float cw = metrics_.charWidth;
-  float cx = 0, cy = 0;
-  DWRITE_HIT_TEST_METRICS hm{};
-  layout->HitTestTextPosition(static_cast<UINT32>(std::min(cursorU16, text.size())), FALSE, &cx, &cy, &hm);
-  float w = cw;
-  if (cursorU16 < text.size() && text[cursorU16] != L'\t') w = std::max(2.0f, hm.width);
-  if (cx + w <= width) return 0;
-  // 字の途中で切れないように、"$" のすぐ右が字の頭になる量にする
-  BOOL trailing = FALSE, inside = FALSE;
-  DWRITE_HIT_TEST_METRICS at{};
-  layout->HitTestPoint(std::max(0.0f, cx - width / 2), metrics_.lineHeight / 2, &trailing, &inside, &at);
-  const float shift = std::max(0.0f, at.left - cw);
-  return std::max(shift, cx + w - width);  // 狭い窓でもカーソルは必ず見える
-}
-
-float Renderer::windowShift(const view::WindowView& w, long long line, IDWriteTextLayout* layout, const std::wstring& text,
-                            size_t cursorU16, float width) {
-  if (!layout) return 0;
-  KeptShift& kept = keptShifts_[w.id.v];
-  if (kept.buffer == w.buffer.v && kept.line == line && kept.shift > 0) {
-    float cx = 0, cy = 0;
-    DWRITE_HIT_TEST_METRICS hm{};
-    layout->HitTestTextPosition(static_cast<UINT32>(std::min(cursorU16, text.size())), FALSE, &cx, &cy, &hm);
-    float cw = metrics_.charWidth;
-    if (cursorU16 < text.size() && text[cursorU16] != L'	') cw = std::max(2.0f, hm.width);
-    DWRITE_TEXT_METRICS all{};
-    layout->GetMetrics(&all);
-    // 行の全部が入る幅になった・カーソルが "$" の下か右の外へ出た時は、決め直す
-    if (all.widthIncludingTrailingWhitespace + metrics_.charWidth > width && cx >= kept.shift + metrics_.charWidth &&
-        cx + cw <= kept.shift + width)
-      return kept.shift;
-  }
-  const float shift = lineShift(layout, text, cursorU16, width);
-  kept = {w.buffer.v, line, shift};
-  return shift;
-}
-
-Renderer::LineView Renderer::lineView(const view::WindowView& w, long long line, IDWriteTextLayout* layout,
-                                      const std::wstring& text, bool hasCursor, size_t cursorU16, float width) {
-  LineView v;
-  DWRITE_TEXT_METRICS all{};
-  layout->GetMetrics(&all);
-  const float total = all.widthIncludingTrailingWhitespace;
-  const bool truncated = w.wrapColumns == 0;
-  // 右に続きがある行は、右端の 1 個分を "$" に使う
-  const float usable = truncated && total > width ? width - metrics_.charWidth : width;
-  if (truncated && w.hscroll > 0)
-    v.shift = metrics_.charWidth * static_cast<float>(w.hscroll);
-  else if (hasCursor)
-    v.shift = windowShift(w, line, layout, text, cursorU16, usable);
-  v.moreRight = truncated && total - v.shift > width + 0.5f;
-  return v;
-}
-
-void Renderer::drawShiftMark(float x, float y) {
-  auto mark = makeLayout(L"$", false);
-  if (mark) dc_->DrawTextLayout({x, y}, mark.Get(), brush(themeColor(L"secondary")));
-}
-
-// 行番号の欄（W-32）: 'M' の幅の digits + 1 個分。番号は右寄せで、後ろに 1 個分あける
-float Renderer::gutterWidth(const view::WindowView& w) const {
-  return w.lineNumberDigits > 0 ? metrics_.charWidth * static_cast<float>(w.lineNumberDigits + 1) : 0.0f;
-}
-
-void Renderer::drawLineNumber(long long number, int digits, float x, float y, bool current) {
-  std::wstring text = std::to_wstring(number);
-  if (text.size() < static_cast<size_t>(digits)) text.insert(0, static_cast<size_t>(digits) - text.size(), L' ');
-  auto layout = makeLayout(text, false);
-  if (layout) dc_->DrawTextLayout({x, y}, layout.Get(), brush(current ? foreground() : themeColor(L"tertiary")));
-}
-
 // 窓の配置: 行の高さと 'M' の幅の単位（Rect）を、本文の領域の画素に比で割り当てる
 std::vector<D2D1_RECT_F> Renderer::windowRects(const view::FrameView& frame, float width, float height) const {
   const float area = std::max(0.0f, height - metrics_.minibufferHeight());
@@ -445,106 +291,7 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
   if (w.layout == view::Layout::Cells) {
     drawCells(w, r, comp, caret);
   } else {
-    const float x = r.left + kLeftMargin + gutterWidth(w);
-    for (size_t i = 0; i < w.lines.size(); ++i) {
-      const float y = r.top + lh * static_cast<float>(i);
-      if (y >= textBottom) break;
-      if (!w.lines[i]) continue;
-      const view::Line& line = *w.lines[i];
-      const bool hasCursor = static_cast<int>(i) == w.cursor.lineIndex;
-      if (w.lineNumberDigits > 0 && line.offset == 0) drawLineNumber(  // 折り返しの続きには番号を出さない
-          line.number + 1, w.lineNumberDigits, r.left + kLeftMargin, y, hasCursor);
-      if (line.table && !hasCursor) {
-        drawTableLine(line, x, y, r.right - (sideBorder ? 1 : 0), metrics_.charWidth * static_cast<float>(w.hscroll));
-        continue;
-      }
-      const size_t cursorU16 = hasCursor ? graphemeStart(line, w.cursor.grapheme) : 0;
-      ComPtr<IDWriteTextLayout> layout;
-      std::wstring text = line.text;
-      DrawnCursor dcur;
-      if (hasCursor) {
-        dcur.style = w.cursor.style;
-        dcur.u16 = cursorU16;
-      }
-      const bool composing = hasCursor && comp && !comp->text.empty();
-      if (composing) {
-        text.insert(cursorU16, comp->text);
-        layout = makeLayout(text, false);
-        if (layout) {
-          applyFaces(layout.Get(), line, cursorU16, comp->text.size());
-          layout->SetUnderline(TRUE, {static_cast<UINT32>(cursorU16), static_cast<UINT32>(comp->text.size())});
-          setTabWidth(layout.Get(), w.tabWidth);
-        }
-        dcur.u16 = cursorU16 + static_cast<size_t>(std::clamp<int>(comp->caret, 0, static_cast<int>(comp->text.size())));
-        dcur.style = view::Cursor::Style::Hidden;
-      } else {
-        layout = cachedLayout(w.lines[i], w.tabWidth);
-      }
-      if (!layout) continue;
-
-      const float right = r.right - (sideBorder ? 1 : 0);
-      const LineView lv = lineView(w, line.number, layout.Get(), text, hasCursor, dcur.u16, right - x);
-      const float shift = lv.shift;
-      const float lineX = x - shift;
-      const bool clipped = shift > 0 || lv.moreRight;
-      if (clipped)
-        dc_->PushAxisAlignedClip(D2D1::RectF(shift > 0 ? x + metrics_.charWidth : r.left, y,
-                                             lv.moreRight ? right - metrics_.charWidth : right, y + lh),
-                                 D2D1_ANTIALIAS_MODE_ALIASED);
-
-      auto fillRange = [&](size_t a, size_t b, Rgba color) {
-        if (composing) {
-          if (a >= cursorU16) a += comp->text.size();
-          if (b > cursorU16) b += comp->text.size();
-        }
-        float x0 = 0, x1 = 0, hy = 0;
-        DWRITE_HIT_TEST_METRICS hm{};
-        layout->HitTestTextPosition(static_cast<UINT32>(std::min(a, text.size())), FALSE, &x0, &hy, &hm);
-        layout->HitTestTextPosition(static_cast<UINT32>(std::min(b, text.size())), FALSE, &x1, &hy, &hm);
-        fill({lineX + x0, y, lineX + x1, y + lh}, color);
-      };
-      // 背景の重ね順: 色付けの bg → 領域 → isearch（後が上）
-      for (const auto& span : line.faces) {
-        if (span.face >= faces_.size()) continue;
-        const view::FaceStyle& f = faces_[span.face];
-        if (f.bg.kind == view::Color::Kind::Default && !f.inverse) continue;
-        const Rgba bg = f.inverse ? resolve(f.fg, f.bold, foreground()) : resolve(f.bg, false, background());
-        fillRange(graphemeStart(line, span.start), graphemeStart(line, span.end), bg);
-      }
-      for (const auto kind : {view::Overlay::Kind::Region, view::Overlay::Kind::IsearchMatch}) {
-        for (const auto& o : line.overlays) {
-          if (o.kind != kind) continue;
-          // 行末を越える領域でも塗るのは行末まで（nem.mac の FrameView.drawWindow は改行の分を塗らない）
-          fillRange(graphemeStart(line, o.start), graphemeStart(line, o.end),
-                    themeColor(kind == view::Overlay::Kind::Region ? L"region" : L"match"));
-        }
-      }
-      const D2D1_RECT_F cr = drawTextLine(layout.Get(), text, lineX, y, dcur);
-      if (hasCursor && caret && w.selected) {
-        D2D1_RECT_F at = cr;
-        if (composing) {
-          float cx = 0, cy = 0;
-          DWRITE_HIT_TEST_METRICS hm{};
-          layout->HitTestTextPosition(static_cast<UINT32>(cursorU16), FALSE, &cx, &cy, &hm);
-          at = {lineX + cx, y, lineX + cx + 2, y + lh};
-          float ix = 0;
-          layout->HitTestTextPosition(static_cast<UINT32>(std::min(dcur.u16, text.size())), FALSE, &ix, &cy, &hm);
-          fill({lineX + ix, y, lineX + ix + 2, y + lh}, themeColor(L"cursor"));
-        }
-        *caret = at;
-      }
-      if (clipped) {
-        dc_->PopAxisAlignedClip();
-        if (shift > 0 && !text.empty()) drawShiftMark(x, y);
-        if (lv.moreRight) drawShiftMark(right - metrics_.charWidth, y);
-      }
-      if (line.wrapped) {  // 折り返しの印
-        auto mark = makeLayout(L"\\", false);
-        if (mark)
-          dc_->DrawTextLayout({std::min(x + metrics_.charWidth * static_cast<float>(w.wrapColumns), right - metrics_.charWidth), y},
-                              mark.Get(), brush(themeColor(L"secondary")));
-      }
-    }
+    drawTextWindow(w, r, r.right - (sideBorder ? 1 : 0), textBottom, comp, caret);
   }
   dc_->PopAxisAlignedClip();
 
@@ -778,58 +525,6 @@ void Renderer::drawCells(const view::WindowView& w, const D2D1_RECT_F& r, const 
   }
 }
 
-void Renderer::drawMinibuffer(const view::FrameView& f, const D2D1_RECT_F& r, bool selected, const Composition* comp,
-                              D2D1_RECT_F* caret) {
-  fill({r.left, r.top, r.right, r.top + 1}, themeColor(L"separator"));
-  const float x = r.left + kLeftMargin, y = r.top + 3;
-  const view::MinibufferView& m = f.minibuffer;
-  if (!m.active) {
-    if (f.echo.empty()) return;
-    auto layout = makeLayout(f.echo, false);
-    drawTextLine(layout.Get(), f.echo, x, y, {});
-    return;
-  }
-  size_t cursorU16 = m.input.size();
-  if (m.cursor >= 0 && static_cast<size_t>(m.cursor) < m.inputGraphemeU16.size())
-    cursorU16 = std::min<size_t>(m.inputGraphemeU16[static_cast<size_t>(m.cursor)], m.input.size());
-  cursorU16 += m.prompt.size();
-  std::wstring text = m.prompt + m.input + m.notice;
-  const bool composing = selected && comp && !comp->text.empty();
-  if (composing) text.insert(cursorU16, comp->text);
-  auto layout = makeLayout(text, false);
-  if (!layout) return;
-  layout->SetDrawingEffect(brush(themeColor(L"blue")), {0, static_cast<UINT32>(m.prompt.size())});
-  DrawnCursor cur;
-  cur.style = selected ? view::Cursor::Style::Box : view::Cursor::Style::Hollow;
-  cur.u16 = cursorU16;
-  if (composing) {
-    layout->SetUnderline(TRUE, {static_cast<UINT32>(cursorU16), static_cast<UINT32>(comp->text.size())});
-    cur.style = view::Cursor::Style::Hidden;
-  }
-  // 長い入力は本文の行と同じく横に送る（変換中は未確定の中のカーソルを追う）
-  const size_t follow =
-      composing ? cursorU16 + static_cast<size_t>(std::clamp<int>(comp->caret, 0, static_cast<int>(comp->text.size()))) : cursorU16;
-  const float shift = lineShift(layout.Get(), text, follow, r.right - x);
-  const float lineX = x - shift;
-  if (shift > 0)
-    dc_->PushAxisAlignedClip(D2D1::RectF(x + metrics_.charWidth, y, r.right, y + metrics_.lineHeight), D2D1_ANTIALIAS_MODE_ALIASED);
-  const D2D1_RECT_F cr = drawTextLine(layout.Get(), text, lineX, y, cur);
-  if (selected && caret) {
-    float cx = 0, cy = 0;
-    DWRITE_HIT_TEST_METRICS hm{};
-    layout->HitTestTextPosition(static_cast<UINT32>(cursorU16), FALSE, &cx, &cy, &hm);
-    *caret = composing ? D2D1_RECT_F{lineX + cx, y, lineX + cx + 2, y + metrics_.lineHeight} : cr;
-    if (composing) {
-      layout->HitTestTextPosition(static_cast<UINT32>(follow), FALSE, &cx, &cy, &hm);
-      fill({lineX + cx, y, lineX + cx + 2, y + metrics_.lineHeight}, themeColor(L"cursor"));
-    }
-  }
-  if (shift > 0) {
-    dc_->PopAxisAlignedClip();
-    drawShiftMark(x, y);
-  }
-}
-
 bool Renderer::ensureSurface(Surface& s, HWND hwnd) {
   RECT rc{};
   GetClientRect(hwnd, &rc);
@@ -884,7 +579,6 @@ bool Renderer::draw(Surface& s, HWND hwnd, const view::FrameView* frame, const C
   if (FAILED(s.context->CreateBitmapFromDxgiSurface(back.Get(), &bp, &target))) return false;
   s.context->SetTarget(target.Get());
   dc_ = s.context.Get();
-  ++drawCount_;
   const float width = s.width * 96.0f / dpi, height = s.height * 96.0f / dpi;
   dc_->BeginDraw();
   const Rgba bg = background();
@@ -907,13 +601,6 @@ bool Renderer::draw(Surface& s, HWND hwnd, const view::FrameView* frame, const C
   if (capturePath) capture(s, capturePath);
   const HRESULT presented = s.swapChain->Present(1, 0);
   if (presented == DXGI_ERROR_DEVICE_REMOVED || presented == DXGI_ERROR_DEVICE_RESET) return false;
-  // この描画で使わなかった行の覚えは捨てる（窓が複数のときのために少し残す）
-  if (lines_.size() > 2000) {
-    for (auto it = lines_.begin(); it != lines_.end();) {
-      if (it->second.used + 8 < drawCount_) it = lines_.erase(it);
-      else ++it;
-    }
-  }
   return true;
 }
 
@@ -959,22 +646,8 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
   Hit hit;
   const view::MinibufferView& m = frame.minibuffer;
   if (y >= height - metrics_.minibufferHeight() && m.active) {  // ミニバッファの入力（描くのと同じ並びと横送りで数える・W-30）
-    const std::wstring text = m.prompt + m.input + m.notice;
-    auto layout = makeLayout(text, false);
-    if (!layout) return hit;
-    size_t cursorU16 = m.input.size();
-    if (m.cursor >= 0 && static_cast<size_t>(m.cursor) < m.inputGraphemeU16.size())
-      cursorU16 = std::min<size_t>(m.inputGraphemeU16[static_cast<size_t>(m.cursor)], m.input.size());
-    const float shift = lineShift(layout.Get(), text, m.prompt.size() + cursorU16, width - kLeftMargin);
-    BOOL trailing = FALSE, inside = FALSE;
-    DWRITE_HIT_TEST_METRICS hm{};
-    layout->HitTestPoint(std::max(0.0f, x - kLeftMargin) + shift, metrics_.lineHeight / 2, &trailing, &inside, &hm);
-    const size_t u16 = hm.textPosition + (trailing ? hm.length : 0);
-    const size_t inInput = u16 > m.prompt.size() ? std::min(u16 - m.prompt.size(), m.input.size()) : 0;
-    Pos g = 0;
-    while (static_cast<size_t>(g) + 1 < m.inputGraphemeU16.size() && m.inputGraphemeU16[static_cast<size_t>(g) + 1] <= inInput) ++g;
     hit.lineIndex = -3;
-    hit.grapheme = g;
+    hit.grapheme = minibufferHit(m, x, width);
     hit.inWindow = true;
     return hit;
   }
@@ -996,8 +669,7 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
     hit.lineIndex = index;
     if (!w.lines[static_cast<size_t>(index)]) return hit;
     const view::Line& line = *w.lines[static_cast<size_t>(index)];
-    const float gutter = w.layout == view::Layout::Cells ? 0.0f : gutterWidth(w);
-    const float lx = x - r.left - kLeftMargin - gutter;
+    const float lx = x - r.left - kLeftMargin;
     if (w.layout == view::Layout::Cells) {
       const std::vector<int> cols = cellColumns(line);
       const int col = static_cast<int>(std::max(0.0f, lx) / metrics_.charWidth);
@@ -1006,23 +678,7 @@ Hit Renderer::hitTest(const view::FrameView& frame, float x, float y, float widt
       hit.grapheme = g;
       return hit;
     }
-    if (line.table && index != w.cursor.lineIndex) {
-      hit.grapheme = tableHit(line, std::max(0.0f, lx) + metrics_.charWidth * static_cast<float>(w.hscroll));
-      return hit;
-    }
-    auto layout = makeLayout(line.text, false);
-    if (!layout) return hit;
-    setTabWidth(layout.Get(), w.tabWidth);
-    // 横に送って描いた行は、送った分を足して字の位置にする
-    const bool cursorLine = index == w.cursor.lineIndex;
-    const float shift = lineView(w, line.number, layout.Get(), line.text, cursorLine,
-                                 cursorLine ? graphemeStart(line, w.cursor.grapheme) : 0,
-                                 r.right - (r.right < width - 1 ? 1 : 0) - r.left - kLeftMargin - gutter).shift;
-    BOOL trailing = FALSE, inside = FALSE;
-    DWRITE_HIT_TEST_METRICS hm{};
-    layout->HitTestPoint(std::max(0.0f, lx) + shift, metrics_.lineHeight / 2, &trailing, &inside, &hm);
-    const size_t u16 = hm.textPosition + (trailing ? hm.length : 0);
-    hit.grapheme = graphemeAt(line, u16);
+    hit.grapheme = textHit(w, line, x - r.left);
     return hit;
   }
   return hit;

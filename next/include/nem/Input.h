@@ -44,7 +44,6 @@ struct ResizeEvent {              // Shell がフォントの寸法から出し�
   Seq seq = 0;
   FrameId frame;
   int rows = 0, cols = 0;
-  float wideColumns = 2.0f;       // 全角の字の幅が 'M' の何個分か（折り返しの計算。W-32・役 W が追加）
 };
 struct FocusEvent { Seq seq = 0; FrameId frame; bool active = false; };
 struct FrameClosed { Seq seq = 0; FrameId frame; };

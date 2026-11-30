@@ -29,7 +29,8 @@ add_compile_options(/utf-8 /W4 /EHsc /permissive-)
 set(NEM_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
 # Inbox.cpp の持ち主は役 A（中核）、ShellRules.cpp の持ち主は役 B（Shell）（docs/architecture-win.md「並列に書く役の分担」）
-add_library(NemBoundary STATIC src/boundary/Inbox.cpp src/boundary/ShellRules.cpp src/boundary/Value.cpp)
+# 画面の桁の計算（core/Cells）は中核と Shell（IME の未確定・ミニバッファ）の両方が使う
+add_library(NemBoundary STATIC src/boundary/Inbox.cpp src/boundary/ShellRules.cpp src/boundary/Value.cpp src/core/Cells.cpp)
 target_include_directories(NemBoundary PUBLIC "${NEM_INCLUDE}")
 
 add_library(NemText STATIC src/text/Text.cpp src/text/Graphemes.cpp src/text/Search.cpp src/text/Highlight.cpp)
@@ -39,7 +40,7 @@ target_link_libraries(NemText PUBLIC icu)
 add_library(NemCore STATIC src/core/Core.cpp src/core/JsPort.cpp
   src/core/Command.cpp src/core/KeyName.cpp src/core/Keymap.cpp src/core/Options.cpp src/core/Hooks.cpp src/core/Modes.cpp
   src/core/Coding.cpp src/core/FileIO.cpp src/core/Persist.cpp
-  src/core/Editor.cpp src/core/Run.cpp src/core/View.cpp src/core/Commands.cpp src/core/Registry.cpp src/core/Features.cpp src/core/Startup.cpp src/core/Display.cpp src/core/Cells.cpp src/core/Tables.cpp
+  src/core/Editor.cpp src/core/Run.cpp src/core/View.cpp src/core/Commands.cpp src/core/Registry.cpp src/core/Features.cpp src/core/Startup.cpp src/core/Display.cpp src/core/Tables.cpp
   src/core/RegistryDump.cpp
   src/core/Help.cpp src/core/NemApi.cpp src/core/SearchCommands.cpp src/core/CoreCommands.cpp src/core/PartialEdit.cpp
   src/text/CoreHighlighter.cpp)  # 色付けの本体を中核の口につなぐ（役 C）
@@ -97,8 +98,8 @@ else()
   message(WARNING "WebView2 SDK が無い（${NEM_WEBVIEW2_SDK}）。JsHost は「JavaScript は動きません」を返す代わりになる。install.bat [3/5] で取る")
 endif()
 
-add_library(NemShell STATIC src/shell/Shell.cpp src/shell/ShellKeys.cpp src/shell/ShellIme.cpp src/shell/ShellRender.cpp
-  src/shell/ShellClipboard.cpp src/shell/ShellLaunch.cpp src/shell/ShellPlacement.cpp src/shell/ShellTable.cpp
+add_library(NemShell STATIC src/shell/Shell.cpp src/shell/ShellKeys.cpp src/shell/ShellIme.cpp src/shell/ShellRender.cpp src/shell/ShellText.cpp
+  src/shell/ShellClipboard.cpp src/shell/ShellLaunch.cpp src/shell/ShellPlacement.cpp
   src/shell/ShellDrop.cpp src/shell/ShellWinRt.cpp)
 target_link_libraries(NemShell PUBLIC NemBoundary
   PRIVATE user32 gdi32 ole32 oleaut32 uuid shell32 advapi32 dwmapi d3d11 dxgi dcomp d2d1 dwrite

@@ -1,38 +1,11 @@
-// 長い行の見せ方と行番号（W-32・docs/proposal-wrap-linenumbers.md）。nem.mac には無い（名前と振る舞いは GNU Emacs の流儀）。
+// 画面の表示行・横スクロール・行番号とそのコマンド（display.md §2〜§5。nem.mac の Display.swift と同じ）。
 #include "Display.h"
 
 #include <algorithm>
-#include <cmath>
+
+#include "Tables.h"
 
 namespace nem::core {
-
-namespace {
-
-// 全角（東アジアの幅の広い字と絵文字）
-bool isWideChar(char32_t c) {
-  return (c >= 0x1100 && c <= 0x115F) || (c >= 0x2E80 && c <= 0x303E) || (c >= 0x3041 && c <= 0x33FF) ||
-         (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0xA000 && c <= 0xA4CF) ||
-         (c >= 0xAC00 && c <= 0xD7A3) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFE30 && c <= 0xFE4F) ||
-         (c >= 0xFF00 && c <= 0xFF60) || (c >= 0xFFE0 && c <= 0xFFE6) || (c >= 0x1F300 && c <= 0x1F64F) ||
-         (c >= 0x1F900 && c <= 0x1F9FF) || (c >= 0x20000 && c <= 0x3FFFD);
-}
-
-// 位置 col に置く字の幅（桁）。タブは次のタブの位置まで
-float charColumns(const std::wstring& text, std::size_t u, float col, int tabWidth, float wide) {
-  if (u >= text.size()) return 1.0f;
-  char32_t c = text[u];
-  if (c == L'\t') {
-    const float tw = static_cast<float>(std::max(1, tabWidth));
-    return (std::floor(col / tw + 0.001f) + 1.0f) * tw - col;
-  }
-  if (c >= 0xD800 && c <= 0xDBFF && u + 1 < text.size()) c = 0x10000 + ((c - 0xD800) << 10) + (text[u + 1] - 0xDC00);
-  return isWideChar(c) ? wide : 1.0f;
-}
-
-// 正なら入れる・0 以下なら切る・省くと反転（options-modes.md のマイナーモードのコマンドと同じ読み方）
-bool wanted(const CallContext& c, bool now) { return c.has(L"arg") ? c.integer(L"arg") > 0 : !now; }
-
-}  // namespace
 
 std::vector<std::uint32_t> graphemeOffsets(const Buffer& b, LineNo line) {
   const Pos ls = b.text.lineStart(line), le = b.text.lineEnd(line);
@@ -43,57 +16,62 @@ std::vector<std::uint32_t> graphemeOffsets(const Buffer& b, LineNo line) {
   return r;
 }
 
-std::vector<Pos> wrapStarts(const std::wstring& text, const std::vector<std::uint32_t>& offsets, int columns, int tabWidth,
-                            float wideColumns) {
-  std::vector<Pos> starts{0};
-  if (columns <= 0 || offsets.empty()) return starts;
-  const float limit = static_cast<float>(columns) + 0.001f;
-  float col = 0;
-  const Pos n = static_cast<Pos>(offsets.size()) - 1;
-  for (Pos g = 0; g < n; ++g) {
-    const std::size_t u = offsets[static_cast<std::size_t>(g)];
-    float w = charColumns(text, u, col, tabWidth, wideColumns);
-    if (col + w > limit && g > starts.back()) {
-      starts.push_back(g);
-      col = 0;
-      w = charColumns(text, u, col, tabWidth, wideColumns);
-    }
-    col += w;
+bool bufferBool(Editor& ed, const Buffer& b, const std::wstring& name) {
+  const Value v = ed.options().value(name, b.id);
+  return v.isBool() && v.b;
+}
+
+int lineNumberColumns(Editor& ed, const Buffer& b) {
+  if (b.cells || !bufferBool(ed, b, L"display-line-numbers")) return 0;
+  const int digits = static_cast<int>(std::to_wstring(std::max<LineNo>(1, b.text.lineCount())).size());
+  return std::max(2, digits) + 2;
+}
+
+bool truncatesLines(Editor& ed, const Buffer& b) { return b.cells != nullptr || bufferBool(ed, b, L"truncate-lines"); }
+
+ScreenLines::ScreenLines(Editor& ed, const Window& w, Buffer& b, bool noWrap) : ed_(ed), b_(b), noWrap_(noWrap) {
+  terminal_ = b.cells != nullptr;
+  numbers_ = lineNumberColumns(ed, b);
+  columns_ = std::max(2, w.rect.cols - numbers_);
+  truncated_ = truncatesLines(ed, b);
+  const Value tw = ed.options().value(L"tab-width", b.id);
+  tab_ = tw.isInt() && tw.i > 0 && tw.i <= 64 ? static_cast<int>(tw.i) : 8;
+}
+
+const ScreenLines::Placed& ScreenLines::line(LineNo n) {
+  const auto it = cache_.find(n);
+  if (it != cache_.end()) return it->second;
+  Placed p;
+  if (terminal_) {  // 端末の写しは、エミュレータの幅で折り返さずに置く（Shell の格子）。ここでは 1 行 = 1 表示行だけを持つ
+    const Pos len = b_.text.lineEnd(n) - b_.text.lineStart(n);
+    p.layout.widths.assign(static_cast<std::size_t>(len), 1);
+    for (Pos i = 0; i <= len; ++i) p.layout.x.push_back(static_cast<int>(i));
+    p.layout.rowStarts.push_back(0);
+  } else {
+    p.offsets = graphemeOffsets(b_, n);
+    p.table = tableLine(ed_, b_, n);
+    // 表の行は折り返さない（列がずれるので、横にずらして見せる）。右端の 1 桁は印と行末のカーソルに空ける
+    const int wrap = truncated_ || noWrap_ || p.table ? 0 : std::max(1, columns_ - 1);
+    p.layout = layoutLine(b_.text.lineText(n), p.offsets, tab_, wrap, p.table.get());
   }
-  return starts;
+  return cache_.emplace(n, std::move(p)).first->second;
 }
 
-std::vector<Pos> wrapStarts(const Buffer& b, LineNo line, const Window& w) {
-  if (w.wrapColumns <= 0) return {0};
-  const std::wstring text = b.text.lineText(line);
-  // 桁に収まることが字の数から分かる行は、書記素を数えない
-  if (text.find(L'\t') == std::wstring::npos && static_cast<float>(text.size()) * std::max(1.0f, w.wideColumns) <= static_cast<float>(w.wrapColumns))
-    return {0};
-  return wrapStarts(text, graphemeOffsets(b, line), w.wrapColumns, w.tabWidth, w.wideColumns);
+VisualRow ScreenLines::rowOf(Pos point) {
+  const LineNo n = b_.text.lineOf(point);
+  return {n, line(n).layout.rowOf(point - b_.text.lineStart(n))};
 }
 
-int subOfColumn(const std::vector<Pos>& starts, Pos column) {
-  const auto it = std::upper_bound(starts.begin(), starts.end(), column);
-  return static_cast<int>(it - starts.begin()) - 1;
-}
+Pos ScreenLines::start(VisualRow r) { return b_.text.lineStart(r.line) + line(r.line).layout.rowBegin(r.sub); }
 
-VisualRow rowOfPoint(const Buffer& b, Pos point, const Window& w) {
-  const LineNo line = b.text.lineOf(point);
-  return {line, subOfColumn(wrapStarts(b, line, w), point - b.text.lineStart(line))};
-}
-
-VisualRow moveRows(const Buffer& b, VisualRow from, long long delta, const Window& w) {
-  const LineNo total = b.text.lineCount();
-  from.line = std::clamp<LineNo>(from.line, 0, std::max<LineNo>(0, total - 1));
-  int count = static_cast<int>(wrapStarts(b, from.line, w).size());
-  from.sub = std::clamp(from.sub, 0, count - 1);
+VisualRow ScreenLines::moved(VisualRow from, long long delta) {
+  const LineNo total = b_.text.lineCount();
   for (; delta > 0; --delta) {
-    if (from.sub + 1 < count) {
+    if (from.sub + 1 < line(from.line).layout.rowCount()) {
       ++from.sub;
     } else if (from.line + 1 < total) {
       ++from.line;
       from.sub = 0;
-      count = static_cast<int>(wrapStarts(b, from.line, w).size());
     } else {
       break;
     }
@@ -103,7 +81,7 @@ VisualRow moveRows(const Buffer& b, VisualRow from, long long delta, const Windo
       --from.sub;
     } else if (from.line > 0) {
       --from.line;
-      from.sub = static_cast<int>(wrapStarts(b, from.line, w).size()) - 1;
+      from.sub = line(from.line).layout.rowCount() - 1;
     } else {
       break;
     }
@@ -111,61 +89,102 @@ VisualRow moveRows(const Buffer& b, VisualRow from, long long delta, const Windo
   return from;
 }
 
-VisualRow windowTopRow(const Window& w) { return {w.top, w.topSubLine == w.top ? w.topSub : 0}; }
-
-void setWindowTopRow(Window& w, VisualRow row) {
-  w.top = row.line;
-  w.topSubLine = row.line;
-  w.topSub = row.sub;
+VisualRow ScreenLines::top(const Window& w) {
+  const LineNo n = std::clamp<LineNo>(w.top, 0, std::max<LineNo>(0, b_.text.lineCount() - 1));
+  const int sub = w.topSubLine == n ? w.topSub : 0;
+  return {n, std::clamp(sub, 0, line(n).layout.rowCount() - 1)};
 }
 
-Pos scrollWrapped(const Buffer& b, Window& w, Pos point, long long delta) {
-  const VisualRow top = moveRows(b, windowTopRow(w), delta, w);
-  setWindowTopRow(w, top);
-  const VisualRow at = rowOfPoint(b, point, w);
-  const VisualRow bottom = moveRows(b, top, w.bodyRows() - 1, w);
-  const VisualRow* to = at < top ? &top : (bottom < at ? &bottom : nullptr);
-  if (!to) return point;
-  return b.text.lineStart(to->line) + wrapStarts(b, to->line, w)[static_cast<std::size_t>(to->sub)];
+void ScreenLines::setTop(Window& w, VisualRow r) {
+  w.top = r.line;
+  w.topSubLine = r.line;
+  w.topSub = r.sub;
 }
 
-long long displayColumns(const std::wstring& text, int tabWidth) {
-  float col = 0;
-  for (std::size_t u = 0; u < text.size(); ++u) {
-    if (text[u] >= 0xDC00 && text[u] <= 0xDFFF) continue;
-    col += charColumns(text, u, col, tabWidth, 2.0f);
+bool ScreenLines::scrollsHorizontally(LineNo n, LineNo pointLine) {
+  if (terminal_) return false;
+  if (truncated_) return true;
+  const std::shared_ptr<const TableLine> t = line(pointLine).table;
+  return t && n >= t->first && n <= t->last;
+}
+
+Pos scrollRows(Editor& ed, Window& w, Buffer& b, Pos point, long long delta) {
+  ScreenLines lines(ed, w, b);
+  const VisualRow top = lines.moved(lines.top(w), delta);
+  ScreenLines::setTop(w, top);
+  const VisualRow at = lines.rowOf(point);
+  const VisualRow bottom = lines.moved(top, w.bodyRows() - 1);
+  if (at < top) return lines.start(top);
+  if (bottom < at) return lines.start(bottom);
+  return point;
+}
+
+bool scrollColumns(Editor& ed, Window& w, Buffer& b, Pos point, long long delta) {
+  ScreenLines lines(ed, w, b);
+  const LineNo pline = b.text.lineOf(point);
+  if (!lines.scrollsHorizontally(pline, pline)) return false;
+  long long widest = 0;  // 見えている行の右端より先へは行かない
+  VisualRow at = lines.top(w);
+  for (int i = 0; i < w.bodyRows(); ++i) {
+    if (lines.scrollsHorizontally(at.line, pline)) widest = std::max<long long>(widest, lines.line(at.line).layout.endColumn());
+    const VisualRow next = lines.moved(at, 1);
+    if (next == at) break;
+    at = next;
   }
-  return static_cast<long long>(std::ceil(col));
+  const long long h = w.hscroll;
+  w.hscroll = static_cast<int>(std::max<long long>(0, std::min(h + delta, std::max(h, widest - 1))));
+  // ずらした後は、ポイントが動くか中身が変わるまで自動の寄せをしない
+  w.manualHScroll = true;
+  w.manualPoint = point;
+  w.manualVersion = b.text.version();
+  return true;
 }
 
 void registerDisplayCommands(Editor& ed) {
   Editor* e = &ed;
-  ed.commands().define(
-      L"display-line-numbers-mode", L"行番号の表示を入れる・切る（全部のバッファ）",
-      {Param::optional(L"arg", L"integer", L"正なら入れる・0 以下なら切る・省くと反転")}, L"string", true,
-      [e](const CallContext& c) -> Value {
-        const BufferId b = e->working().id;
-        const Value now = e->options().value(L"display-line-numbers", b);
-        const bool on = wanted(c, now.isBool() && now.b);
-        // 全部のバッファに効かせる（fundamental-mode の段）。このバッファだけの値があれば消して、全体の値に従わせる
-        e->options().clearLocal(L"display-line-numbers", b);
-        e->options().setOption(L"display-line-numbers", Value::boolean(on), false, b);
-        const std::wstring text = std::wstring(L"Display-Line-Numbers mode ") + (on ? L"enabled" : L"disabled");
-        e->message(text);
-        return Value::string(text);
-      });
-  ed.commands().define(
-      L"toggle-truncate-lines", L"このバッファの長い行を、横に送る（切り詰める）か画面の幅で折り返すかを切り替える",
-      {Param::optional(L"arg", L"integer", L"正なら横に送る・0 以下なら折り返す・省くと反転")}, L"string", true,
-      [e](const CallContext& c) -> Value {
-        const BufferId b = e->working().id;
-        const Value now = e->options().value(L"truncate-lines", b);
-        const bool on = wanted(c, !now.isBool() || now.b);
-        e->options().setOption(L"truncate-lines", Value::boolean(on), true, b);
-        const std::wstring text = std::wstring(L"Truncate long lines ") + (on ? L"enabled" : L"disabled");
-        e->message(text);
-        return Value::string(text);
-      });
+  // 行番号は fundamental-mode の層の基本の機能。このバッファだけを切り替える（全部のバッファは設定項目）
+  {
+    MinorModeDecl d;
+    d.name = L"display-line-numbers-mode";
+    d.lighter = L"";
+    d.doc = L"左の欄に行番号を出す・消す（このバッファ。全部のバッファは設定項目 display-line-numbers）";
+    d.isEnabled = [e](BufferId id) {
+      const Value v = e->options().value(L"display-line-numbers", id);
+      return v.isBool() && v.b;
+    };
+    d.toggled = [e](BufferId id, bool on) -> std::optional<std::wstring> {
+      e->options().setOption(L"display-line-numbers", Value::boolean(on), true, id);
+      return std::nullopt;
+    };
+    ed.modes().defineMinorMode(std::move(d));
+  }
+
+  ed.implement(L"toggle-truncate-lines", [e](const CallContext&) -> Value {
+    Buffer& b = e->working();
+    const bool on = !bufferBool(*e, b, L"truncate-lines");
+    e->options().setOption(L"truncate-lines", Value::boolean(on), true, b.id);
+    e->message(on ? L"Truncate long lines enabled" : L"Truncate long lines disabled");
+    return Value::boolean(on);
+  });
+
+  auto sideways = [e](const CallContext& c, int sign) -> Value {
+    Window& w = e->selectedWindow();
+    Buffer& b = *e->buffer(w.buffer);
+    const long long columns = c.has(L"columns") ? c.integer(L"columns")
+                                                : std::max(1, std::max(2, w.rect.cols - lineNumberColumns(*e, b)) - 2);
+    if (!scrollColumns(*e, w, b, b.point(), sign * columns)) e->message(L"折り返しの表示です（C-x x t で横スクロールの表示にする）");
+    return Value::null();
+  };
+  ed.implement(L"scroll-left", [sideways](const CallContext& c) { return sideways(c, 1); });
+  ed.implement(L"scroll-right", [sideways](const CallContext& c) { return sideways(c, -1); });
+  for (const wchar_t* name : {L"scroll-left", L"scroll-right"}) {  // 前置引数は columns
+    if (Command* c = ed.commands().findMutable(name)) {
+      c->collect = [](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
+        if (prefix) args.set(L"columns", Value::integer(*prefix));
+        proceed(std::move(args));
+      };
+    }
+  }
 }
 
 }  // namespace nem::core

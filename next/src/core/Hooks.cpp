@@ -93,7 +93,7 @@ std::vector<std::wstring> HookRegistry::run(const std::wstring& hook, const std:
 
 void declareCoreHooks(HookRegistry& h) {
     static const wchar_t* const kHooks[] = {
-        L"after-change-major-mode-hook", L"after-save-hook", L"auto-fill-mode-hook", L"buffer-menu-mode-hook",
+        L"after-change-major-mode-hook", L"after-save-hook", L"auto-fill-mode-hook", L"buffer-menu-mode-hook", L"display-line-numbers-mode-hook",
         L"c++-mode-hook", L"c-mode-hook", L"compilation-mode-hook", L"completion-list-mode-hook",
         L"customize-mode-hook", L"dired-mode-hook", L"find-file-hook", L"fundamental-mode-hook",
         L"grep-mode-hook", L"help-mode-hook", L"java-mode-hook", L"js-mode-hook",

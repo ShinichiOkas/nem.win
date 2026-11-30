@@ -1,5 +1,5 @@
 // 描画の写し（nem/Snapshot.h）を D3D11＋DXGI flip＋DirectComposition＋Direct2D/DirectWrite で描く（見え方は mac-behavior.md §4）。
-// 普通のバッファはフォントの字幅で置く（行ごとの IDWriteTextLayout を LinePtr で覚える）。格子は端末（Layout::Cells）だけ。
+// 文章のバッファもミニバッファも桁のマス目に置く（display.md §1。実装は ShellText.cpp）。端末（Layout::Cells）はエミュレータの格子。
 #pragma once
 #include <windows.h>
 #include <d2d1_1.h>
@@ -25,7 +25,7 @@ using Microsoft::WRL::ComPtr;
 struct Metrics {
   float lineHeight = 18;
   float charWidth = 8;
-  float wideColumns = 2;  // 全角の字の幅が 'M' の何個分か（折り返し・W-32）
+  bool monospace = true;  // ASCII の字送りが 'M' の幅にそろうフォントか（そろえば ASCII の続きをまとめて描く）
   float modeHeight() const { return lineHeight + 4; }
   float minibufferHeight() const { return lineHeight + 6; }
 };
@@ -80,25 +80,17 @@ class Renderer {
   Hit hitTest(const view::FrameView& frame, float x, float y, float width, float height);
 
  private:
-  struct CachedLine {
-    view::LinePtr keep;
-    ComPtr<IDWriteTextLayout> layout;
-    std::uint64_t used = 0;
-    int tabWidth = 8;
-  };
   struct Rgba {
     float r = 0, g = 0, b = 0, a = 1;
   };
-  // Markdown の表（W-31。文字の格子で置く。実装は ShellTable.cpp）
-  struct TableText {  // 1 つの並び（ASCII の続きか書記素 1 つ）の整形の覚え
+  // 桁のマス目（display.md。実装は ShellText.cpp）
+  struct Glyph {  // 1 つの並び（ASCII の続きか書記素 1 つ）の整形の覚え
     ComPtr<IDWriteTextLayout> layout;
     float width = 0;
   };
-  std::unordered_map<std::wstring, TableText> tableTexts_;  // 鍵の頭の 1 字は太字・斜体などの組
-  const TableText* tableText(const std::wstring& text, const view::FaceStyle* face);
-  void drawTableLine(const view::Line& line, float x, float y, float right, float shift);  // shift は横に送った量
-  Pos tableHit(const view::Line& line, float lx);
-  void forgetTables();
+  std::unordered_map<std::wstring, Glyph> glyphs_;  // 鍵の頭の 1 字は太字・斜体の組
+  const Glyph* glyph(const std::wstring& text, int style);
+  void forgetGlyphs();
 
   ComPtr<ID3D11Device> d3d_;
   ComPtr<ID2D1Factory1> d2dFactory_;
@@ -111,9 +103,7 @@ class Renderer {
   int sizePt_ = -1;
   std::vector<view::FaceStyle> faces_;
   bool dark_ = false;
-  std::unordered_map<const view::Line*, CachedLine> lines_;
   std::map<std::uint32_t, ComPtr<ID2D1SolidColorBrush>> brushes_;
-  std::uint64_t drawCount_ = 0;
   ID2D1DeviceContext* dc_ = nullptr;  // 描いている間だけ
 
   bool ensureSurface(Surface& s, HWND hwnd);
@@ -125,38 +115,22 @@ class Renderer {
   Rgba foreground() const { return themeColor(L"fg"); }
   Rgba background() const { return themeColor(L"bg"); }
   Rgba resolve(const view::Color& c, bool bold, Rgba fallback) const;
-  void applyFaces(IDWriteTextLayout* layout, const view::Line& line, size_t insertAt, size_t insertLen);
-  ComPtr<IDWriteTextLayout> cachedLayout(const view::LinePtr& line, int tabWidth);
-  void setTabWidth(IDWriteTextLayout* layout, int tabWidth) const;
-
-  struct DrawnCursor {
-    view::Cursor::Style style = view::Cursor::Style::Hidden;
-    size_t u16 = 0;
+  struct RowStyle {
+    int columns = 80;        // 本文の幅 C
+    bool rightMark = false;  // はみ出す行の右端に「$」を出す
+    Pos cursor = 0;
+    view::Cursor::Style cursorStyle = view::Cursor::Style::Hidden;
+    Pos tintEnd = 0;         // この位置より前は青（ミニバッファの問い）
+    Pos underlineFrom = 0, underlineTo = 0;  // IME の未確定
   };
-  // 1 行（普通のバッファ・ミニバッファ）。カーソルの矩形を返す
-  D2D1_RECT_F drawTextLine(IDWriteTextLayout* layout, const std::wstring& text, float x, float y, const DrawnCursor& cursor);
-  // 長い行の横送り（カーソルのある行だけ・左端に "$"）。描画とクリックの位置で使う
-  float lineShift(IDWriteTextLayout* layout, const std::wstring& text, size_t cursorU16, float width) const;
-  // カーソルのある行の送り量。前に描いた量のままでカーソルが見えるなら変えない
-  // （押した字へカーソルが移っても字がポインターの下から動かないように。K-OS-8）
-  float windowShift(const view::WindowView& w, long long line, IDWriteTextLayout* layout, const std::wstring& text,
-                    size_t cursorU16, float width);
-  struct KeptShift {
-    unsigned long long buffer = 0;
-    long long line = -1;
-    float shift = 0;
-  };
-  std::map<unsigned long long, KeptShift> keptShifts_;  // 窓の番号ごと
-  void drawShiftMark(float x, float y);
-  // 本文の 1 行の横の送り（W-32）。利用者が横に送っていればその量、そうでなければカーソルのある行だけカーソルを追う
-  struct LineView {
-    float shift = 0;
-    bool moreRight = false;  // 右に続きがある（右端に "$"）
-  };
-  LineView lineView(const view::WindowView& w, long long line, IDWriteTextLayout* layout, const std::wstring& text,
-                    bool hasCursor, size_t cursorU16, float width);
-  float gutterWidth(const view::WindowView& w) const;  // 行番号の欄の幅（W-32）
-  void drawLineNumber(long long number, int digits, float x, float y, bool current);
+  // 1 表示行を桁の位置に描く。x0 は本文の左端。カーソルの矩形を返す
+  D2D1_RECT_F drawRow(const view::Line& line, float x0, float y, const RowStyle& style);
+  void drawMark(wchar_t mark, float x, float y);
+  void drawTextWindow(const view::WindowView& w, const D2D1_RECT_F& r, float right, float bottom, const Composition* comp,
+                      D2D1_RECT_F* caret);
+  Pos textHit(const view::WindowView& w, const view::Line& line, float x) const;  // x は窓の左端からの DIP
+  view::Line minibufferRow(const view::MinibufferView& m, float width, Pos* cursor, int* columns) const;
+  Pos minibufferHit(const view::MinibufferView& m, float x, float width) const;
   void drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float frameWidth, const Composition* comp, D2D1_RECT_F* caret);
   bool drawBox(wchar_t ch, float x, float y, float w, Rgba color);  // 端末の罫線を線で引く
   void drawCells(const view::WindowView& w, const D2D1_RECT_F& r, const Composition* comp, D2D1_RECT_F* caret);

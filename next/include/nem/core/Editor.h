@@ -120,23 +120,22 @@ struct Window {
   LineNo top = 0;           // 先頭に見える行
   view::Rect rect;          // モードラインの行を含む。Editor が分け方から計算する
   bool followCursor = true; // 次の描画でポイントが見える位置へ top を直す
-  // ---- 長い行の見せ方（W-32）。折り返しの形は最後に描いた時の値（0 桁は折り返さない）
-  int wrapColumns = 0, tabWidth = 8;
-  float wideColumns = 2.0f;
-  int topSub = 0;           // 先頭の行の何番目の見える行から見せるか（topSubLine == top の時だけ）
+  // ---- 画面の表示行（display.md）
+  int topSub = 0;           // 先頭の行の何番目の表示行から見せるか（topSubLine == top の時だけ）
   LineNo topSubLine = -1;
   struct ShownRow { LineNo line = 0; Pos start = 0, end = 0; bool last = true; };
-  std::vector<ShownRow> shown;  // 最後に描いた見える行（押した所の読み替え）
-  int hscroll = 0;          // 利用者が横に送った量（桁）。ポイントが動けば 0 に戻る
-  Pos hscrollPoint = 0;
+  std::vector<ShownRow> shown;  // 最後に描いた表示行（押した所の読み替え）
+  int hscroll = 0;          // 横のずれ H（桁）
+  bool manualHScroll = false;  // 手で横にずらした（ポイントが動くか中身が変わるまで自動の寄せをしない）
+  Pos manualPoint = 0;
+  Version manualVersion = 0;
   int bodyRows() const { return rect.rows > 1 ? rect.rows - 1 : 1; }
 };
 
 class Frame {
  public:
   FrameId id;
-  float wideColumns = 2.0f;        // ResizeEvent の値（W-32）
-  int rows = 36, cols = 100;       // Shell の ResizeEvent。最後の 1 行はミニバッファ／エコー、残りを窓が分ける
+  int rows = 22, cols = 80;        // 画面の無い環境は本文 80 桁 × 20 行（display.md §4.2）。画面があれば Shell の ResizeEvent。最後の 1 行はミニバッファ／エコー、残りを窓が分ける
   WindowId selected;
   std::vector<std::unique_ptr<Window>> windows;   // other-window の順
   std::wstring title = L"nem";

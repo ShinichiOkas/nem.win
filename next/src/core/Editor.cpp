@@ -379,6 +379,7 @@ void Editor::showInWindow(Window& w, Buffer& b) {
   w.top = 0;
   w.topSubLine = -1;
   w.hscroll = 0;
+  w.manualHScroll = false;
   w.shown.clear();
   w.followCursor = true;
   if (selected) touch(impl_->mru, b.id.v);
@@ -411,9 +412,6 @@ Window& Editor::splitWindow(Window& w, bool below) {
   n->top = w.top;
   n->topSub = w.topSub;
   n->topSubLine = w.topSubLine;
-  n->wrapColumns = w.wrapColumns;
-  n->wideColumns = w.wideColumns;
-  n->tabWidth = w.tabWidth;
   Window& r = *n;
   auto* leaf = findLeaf(frame->layout, w.id);
   auto node = std::make_shared<Frame::Split>();
@@ -549,7 +547,6 @@ void Editor::handleResize(const input::ResizeEvent& e) {
     if (!(f->id == e.frame)) continue;
     if (e.rows > 0) f->rows = e.rows;
     if (e.cols > 0) f->cols = e.cols;
-    if (e.wideColumns > 0) f->wideColumns = e.wideColumns;
     relayout(*f);
     for (auto& w : f->windows) w->followCursor = true;
     dirty = true;

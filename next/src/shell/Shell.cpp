@@ -283,7 +283,7 @@ struct Shell::Impl {
     if (!always && rows == f.rows && cols == f.cols) return;
     f.rows = rows;
     f.cols = cols;
-    inbox.push(input::ResizeEvent{nextSeq(), f.id, rows, cols, m.wideColumns});
+    inbox.push(input::ResizeEvent{nextSeq(), f.id, rows, cols});
   }
 
   // ---- 窓

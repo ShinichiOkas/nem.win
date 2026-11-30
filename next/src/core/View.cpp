@@ -5,7 +5,6 @@
 
 #include "Display.h"
 #include "EditorImpl.h"
-#include "../features/preview/MarkdownTable.h"
 
 namespace nem::core {
 
@@ -25,7 +24,7 @@ std::wstring modeLine(Editor& ed, Buffer& b, const Window& w, Pos point) {
   const LineNo rows = w.bodyRows();
   std::wstring where;
   bool atTop = w.top == 0, atBottom = w.top + rows >= total;
-  if (w.wrapColumns > 0 && !w.shown.empty()) {  // 折り返し中は見える行で決める（W-32）
+  if (!w.shown.empty()) {  // 表示行で決める
     atTop = w.shown.front().line == 0 && w.shown.front().start == 0;
     atBottom = w.shown.back().line + 1 >= total && w.shown.back().last;
   }
@@ -41,7 +40,7 @@ std::wstring modeLine(Editor& ed, Buffer& b, const Window& w, Pos point) {
 
 bool sameLine(const view::Line& a, const view::Line& b) {
   if (a.number != b.number || a.offset != b.offset || a.wrapped != b.wrapped || a.text != b.text || a.faces.size() != b.faces.size() || a.overlays.size() != b.overlays.size()) return false;
-  if (!a.table != !b.table || (a.table && (a.table->block != b.table->block || a.table->row != b.table->row))) return false;
+  if (a.hscroll != b.hscroll || a.cellX != b.cellX || a.cellW != b.cellW || a.fills != b.fills) return false;
   for (std::size_t i = 0; i < a.faces.size(); ++i)
     if (a.faces[i].start != b.faces[i].start || a.faces[i].end != b.faces[i].end || a.faces[i].face != b.faces[i].face) return false;
   for (std::size_t i = 0; i < a.overlays.size(); ++i)
@@ -120,48 +119,40 @@ view::SnapshotPtr Editor::buildSnapshot() {
       const LineNo total = b->text.lineCount();
       const LineNo rows = w.bodyRows();
       const LineNo pline = b->text.lineOf(point);
-      // 長い行の見せ方（W-32）: 折り返す窓は、本文の桁数を決めて見える行で数える
+      // 表示行・先頭・横のずれ（display.md §2〜§4）
+      ScreenLines screen(*this, w, *b);
+      const Pos pcolumn = point - b->text.lineStart(pline);
+      const VisualRow at = screen.rowOf(point);
+      VisualRow topRow = screen.top(w);
       {
-        const Value tw = options_.value(L"tab-width", b->id);
-        w.tabWidth = tw.isInt() && tw.i > 0 && tw.i <= 64 ? static_cast<int>(tw.i) : 8;
-      }
-      int digits = 0;  // 行番号の欄の桁: いちばん大きい行の番号の桁
-      if (!cells) {
-        const Value ln = options_.value(L"display-line-numbers", b->id);
-        if (ln.isBool() && ln.b) digits = static_cast<int>(std::to_wstring(std::max<LineNo>(1, total)).size());
-      }
-      const Value truncate = options_.value(L"truncate-lines", b->id);
-      w.wideColumns = f.wideColumns;
-      // 右の 2 個分は折り返しの印とカーソルの余り
-      w.wrapColumns = (!cells && truncate.isBool() && !truncate.b) ? std::max(4, w.rect.cols - 2 - (digits ? digits + 1 : 0)) : 0;
-      std::vector<Pos> plineStarts{0};
-      VisualRow topRow{};
-      if (w.wrapColumns > 0) {
-        plineStarts = wrapStarts(*b, pline, w);
-        const VisualRow at{pline, subOfColumn(plineStarts, point - b->text.lineStart(pline))};
-        w.top = std::clamp<LineNo>(w.top, 0, std::max<LineNo>(0, total - 1));
-        topRow = moveRows(*b, windowTopRow(w), 0, w);
         bool visible = !(at < topRow) && at.line - topRow.line < rows;
-        if (visible) visible = !(moveRows(*b, topRow, rows - 1, w) < at);
-        if (w.followCursor && !visible) topRow = moveRows(*b, at, -(rows / 2), w);
-        setWindowTopRow(w, topRow);
-        w.hscroll = 0;
-      } else {
-        if (w.followCursor && (pline < w.top || pline >= w.top + rows)) w.top = std::max<LineNo>(0, pline - rows / 2);
-        w.top = std::clamp<LineNo>(w.top, 0, std::max<LineNo>(0, total - 1));
-        if (w.hscroll > 0 && w.hscrollPoint != point) w.hscroll = 0;  // ポイントが動けば、カーソルを追う見せ方に戻る
-        topRow = {w.top, 0};
+        if (visible) visible = !(screen.moved(topRow, rows - 1) < at);
+        if (w.followCursor && !visible) topRow = screen.moved(at, -(rows / 2));  // 中央へ
+        ScreenLines::setTop(w, topRow);
+        w.followCursor = true;
       }
-      w.followCursor = true;
+      if (!screen.scrollsHorizontally(pline, pline)) {
+        w.hscroll = 0;
+        w.manualHScroll = false;
+      } else if (w.manualHScroll && w.manualPoint == point && w.manualVersion == b->text.version()) {
+        // 手で横にずらした後は、動くか打つまでそのまま
+      } else {
+        w.manualHScroll = false;
+        const LineLayout& l = screen.line(pline).layout;
+        const int cx = l.x[static_cast<std::size_t>(pcolumn)];
+        const int cw = pcolumn < l.size() ? std::max(1, l.widths[static_cast<std::size_t>(pcolumn)]) : 1;
+        const int C = screen.columns();
+        const int left = w.hscroll > 0 ? w.hscroll + 1 : 0;  // 左端は「$」の印が 1 桁、右端も印の 1 桁を空ける
+        if (cx < left || cx + cw > w.hscroll + C - 1) w.hscroll = cx + cw <= C - 1 ? 0 : std::max(0, cx - C / 2);
+      }
 
       view::WindowView wv;
       wv.id = w.id;
       wv.buffer = b->id;
       wv.rect = w.rect;
-      wv.tabWidth = w.tabWidth;
-      wv.wrapColumns = w.wrapColumns;
-      wv.hscroll = w.hscroll;
-      wv.lineNumberDigits = digits;
+      wv.tabWidth = screen.tabWidth();
+      wv.textColumns = screen.columns();
+      wv.lineNumberColumns = screen.numberColumns();
       // ミニバッファを開いている今のフレームでは、打つ所はミニバッファ（偽にすると UI はミニバッファに塗りのカーソルと IME の未確定を出す）
       wv.selected = selected && !(fv.current && minibufferSelected());
       wv.modeLineSelected = selected && fv.current;
@@ -183,40 +174,41 @@ view::SnapshotPtr Editor::buildSnapshot() {
       std::map<std::pair<LineNo, int>, view::LinePtr> next;
       w.shown.clear();
       int cursorRow = -1;
-      Pos cursorColumn = point - b->text.lineStart(pline);
       for (LineNo i = 0; i < count && static_cast<LineNo>(wv.lines.size()) < rows; ++i) {
         const LineNo n = w.top + i;
         const std::wstring full = b->text.lineText(n);
         const Pos ls = b->text.lineStart(n), le = b->text.lineEnd(n);
-        // Markdown の表はそろえて描く。ポイントのある行・重ねのある行・折り返している窓では元の文字のまま（W-31）
-        std::shared_ptr<const view::TableRow> table;
-        if (!cells && n != pline && w.wrapColumns == 0) {
-          bool overlaid = false;
-          if (selected && b->markActive) {
-            if (auto r = b->region()) overlaid = r->first < r->second && r->second > ls && r->first <= le;
-          }
-          if (selected && b->isearchMatch) overlaid = overlaid || (b->isearchMatch->second > ls && b->isearchMatch->first <= le);
-          if (!overlaid) table = markdownTableRow(*this, *b, n);
-        }
-        std::vector<Pos> starts{0};
-        std::vector<std::uint32_t> offsets;
-        if (w.wrapColumns > 0 && !table) {
-          offsets = graphemeOffsets(*b, n);
-          starts = wrapStarts(full, offsets, w.wrapColumns, w.tabWidth, w.wideColumns);
-        }
-        const int parts = static_cast<int>(starts.size());
+        const ScreenLines::Placed& placed = screen.line(n);
+        const LineLayout& layout = placed.layout;
+        const int shift = !cells && screen.scrollsHorizontally(n, pline) ? w.hscroll : 0;
+        const int parts = layout.rowCount();
         for (int k = i == 0 ? std::min(topRow.sub, parts - 1) : 0; k < parts && static_cast<LineNo>(wv.lines.size()) < rows; ++k) {
           const bool last = k + 1 == parts;
-          const Pos from = starts[static_cast<std::size_t>(k)];
-          const Pos to = last ? le - ls : starts[static_cast<std::size_t>(k) + 1];
+          const Pos from = layout.rowBegin(k);
+          const Pos to = last ? le - ls : layout.rowEnd(k);
           auto line = std::make_shared<view::Line>();
           line->number = n;
           line->offset = from;
           line->wrapped = !last;
-          line->text = parts == 1 ? full
-                                  : full.substr(offsets[static_cast<std::size_t>(from)],
-                                                offsets[static_cast<std::size_t>(to)] - offsets[static_cast<std::size_t>(from)]);
-          line->table = table;
+          line->hscroll = shift;
+          if (parts == 1) {
+            line->text = full;
+            if (!cells) line->graphemeU16 = placed.offsets;
+          } else {
+            const std::uint32_t u0 = placed.offsets[static_cast<std::size_t>(from)];
+            line->text = full.substr(u0, placed.offsets[static_cast<std::size_t>(to)] - u0);
+            for (Pos g = from; g <= to; ++g) line->graphemeU16.push_back(placed.offsets[static_cast<std::size_t>(g)] - u0);
+          }
+          if (!cells) {
+            for (Pos g = from; g < to; ++g) {
+              line->cellX.push_back(layout.x[static_cast<std::size_t>(g)]);
+              line->cellW.push_back(layout.widths[static_cast<std::size_t>(g)]);
+            }
+            // 行末の桁。折り返した行は最後の字の右端
+            line->cellX.push_back(last ? layout.x[static_cast<std::size_t>(to)]
+                                       : (to > from ? layout.x[static_cast<std::size_t>(to) - 1] + layout.widths[static_cast<std::size_t>(to) - 1] : 0));
+            line->fills = layout.fills;
+          }
           for (const HighlightSpan& h : spans[static_cast<std::size_t>(i)]) {
             view::FaceSpan sp;
             sp.start = std::clamp<Pos>(h.start - from, 0, to - from);
@@ -230,21 +222,14 @@ view::SnapshotPtr Editor::buildSnapshot() {
           }
           if (selected && b->isearchMatch)
             addOverlay(*line, view::Overlay::Kind::IsearchMatch, b->isearchMatch->first, b->isearchMatch->second, ls + from, ls + to);
-          if (n == pline && cursorColumn >= from && (last || cursorColumn < to)) {
-            cursorRow = static_cast<int>(wv.lines.size());
-          }
+          if (n == pline && at.sub == k) cursorRow = static_cast<int>(wv.lines.size());
           view::LinePtr result;
           const std::pair<LineNo, int> key{n, k};
           auto old = cache.find(key);
-          if (old != cache.end() && sameLine(*old->second, *line)) {
+          if (old != cache.end() && sameLine(*old->second, *line) && (!cells || !old->second->graphemeU16.empty())) {
             result = old->second;
           } else {
-            if (parts == 1) {
-              line->graphemeU16 = graphemeOffsets(*b, n);
-            } else {
-              for (Pos g = from; g <= to; ++g)
-                line->graphemeU16.push_back(offsets[static_cast<std::size_t>(g)] - offsets[static_cast<std::size_t>(from)]);
-            }
+            if (cells) line->graphemeU16 = graphemeOffsets(*b, n);
             result = std::move(line);
           }
           next[key] = result;
@@ -254,7 +239,7 @@ view::SnapshotPtr Editor::buildSnapshot() {
       }
       cache = std::move(next);
       wv.cursor.lineIndex = cursorRow;
-      wv.cursor.grapheme = cursorRow >= 0 ? cursorColumn - w.shown[static_cast<std::size_t>(cursorRow)].start : cursorColumn;
+      wv.cursor.grapheme = cursorRow >= 0 ? pcolumn - w.shown[static_cast<std::size_t>(cursorRow)].start : pcolumn;
       if (cursorRow < 0) wv.cursor.style = view::Cursor::Style::Hidden;
       else wv.cursor.style = (selected && fv.current && !minibufferSelected()) ? view::Cursor::Style::Box : view::Cursor::Style::Hollow;
       if (cells && cells->charMode() && !cells->cursorVisible()) wv.cursor.style = view::Cursor::Style::Hidden;
@@ -314,40 +299,14 @@ void Editor::handleMouse(const input::MouseEvent& e) {
   }
   if (e.kind == input::MouseEvent::Kind::Wheel) {
     // 上へ回すと前の行
-    const LineNo delta = e.wheelDelta > 0 ? -3 : 3;
-    const LineNo total = b->text.lineCount();
-    if (w->wrapColumns > 0) {  // 折り返している窓は見える行で送る（W-32）
-      const Pos p = windowPoint(*w);
-      const Pos to = scrollWrapped(*b, *w, p, delta);
-      if (to != p) setWindowPoint(*w, to);
-      dirty = true;
-      return;
-    }
-    if (e.modifiers.find(L"S-") != std::wstring::npos) {  // Shift+ホイール・横ホイール: 横に送る（W-32）
-      long long longest = 0;
-      for (const auto& r : w->shown)
-        if (r.line < total) {
-          longest = std::max(longest, displayColumns(b->text.lineText(r.line), w->tabWidth));
-          if (const auto t = markdownTableRow(*this, *b, r.line)) {  // そろえた表は元の行より広いことがある
-            long long columns = t->block->leadingBar ? 1 : 0;
-            for (const int cells1 : t->block->widths) columns += cells1 + 3;
-            longest = std::max(longest, columns);
-          }
-        }
-      const long long limit = std::max<long long>(0, longest - 8);
-      w->hscroll = static_cast<int>(std::clamp<long long>(w->hscroll + (e.wheelDelta > 0 ? -8 : 8), 0, limit));
-      const bool selected = w->id == selectedWindow().id;
-      w->hscrollPoint = selected ? b->point() : b->text.markerPos(w->point);
-      dirty = true;
-      return;
-    }
-    w->top = std::clamp<LineNo>(w->top + delta, 0, std::max<LineNo>(0, total - 1));
-    // ポイントは見える範囲に寄せる
+    const bool back = e.wheelDelta > 0;
     const Pos p = windowPoint(*w);
-    const LineNo l = b->text.lineOf(p);
-    const LineNo rows = w->bodyRows();
-    if (l < w->top) setWindowPoint(*w, b->text.lineStart(w->top));
-    else if (l >= w->top + rows) setWindowPoint(*w, b->text.lineStart(w->top + rows - 1));
+    if (e.modifiers.find(L"S-") != std::wstring::npos) {  // 横のホイール（Shift+ホイールも）: 手の横スクロール（display.md §8）
+      scrollColumns(*this, *w, *b, p, back ? -4 : 4);
+    } else {  // 縦は表示行の単位。ポイントは窓の中へ寄せる
+      const Pos to = scrollRows(*this, *w, *b, p, back ? -3 : 3);
+      if (to != p) setWindowPoint(*w, to);
+    }
     dirty = true;
     return;
   }

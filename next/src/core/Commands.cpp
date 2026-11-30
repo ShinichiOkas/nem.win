@@ -54,21 +54,25 @@ struct LineMove {
   Pos goal = 0;
 };
 
+// next-line・previous-line（display.md §4.1）。保つ桁は表示の桁
 void moveLine(Editor& ed, LineMove& st, long long n) {
   Buffer& b = ed.working();
-  const LineNo line = b.currentLine();
+  Window& w = ed.selectedWindow();
+  const bool visual = bufferBool(ed, b, L"line-move-visual") && !truncatesLines(ed, b) && !ed.minibufferActive();
+  ScreenLines lines(ed, w, b, !visual);
+  VisualRow at = lines.rowOf(b.point());
   const std::wstring& last = ed.lastCommand();
-  if (last != L"next-line" && last != L"previous-line") st.goal = b.point() - b.text.lineStart(line);
-  const LineNo target = line + n;
-  if (target < 0) {
-    b.setPoint(0);
-    throw NemError(L"Beginning of buffer");
+  if (last != L"next-line" && last != L"previous-line")
+    st.goal = lines.line(at.line).layout.x[static_cast<std::size_t>(b.point() - b.text.lineStart(at.line))];
+  for (long long k = n < 0 ? -n : n; k > 0; --k) {
+    const VisualRow next = lines.moved(at, n > 0 ? 1 : -1);
+    if (next == at) {
+      b.setPoint(n > 0 ? b.size() : 0);
+      throw NemError(n > 0 ? L"End of buffer" : L"Beginning of buffer");
+    }
+    at = next;
   }
-  if (target >= b.text.lineCount()) {
-    b.setPoint(b.size());
-    throw NemError(L"End of buffer");
-  }
-  b.setPoint(std::min(b.text.lineStart(target) + st.goal, b.text.lineEnd(target)));
+  b.setPoint(b.text.lineStart(at.line) + lines.line(at.line).layout.index(at.sub, st.goal));
 }
 
 void killRange(Editor& ed, Pos from, Pos to, bool before) {
@@ -210,17 +214,9 @@ void registerBasicCommands(Editor& ed) {
     Window& w = e->selectedWindow();
     Buffer& b = *e->buffer(w.buffer);
     const long long amount = c.has(L"lines") ? c.integer(L"lines") : std::max(1, w.bodyRows() - 2);
-    const LineNo total = b.text.lineCount();
-    if (w.wrapColumns > 0) {  // 折り返している窓は見える行で送る（W-32）
-      const Pos to = scrollWrapped(b, w, b.point(), dir * amount);
-      if (to != b.point()) b.setPoint(to);
-      return;
-    }
-    // 端でも誤りにせず、表示の先頭行を 0…行数−1 に丸める（concepts.md §7 の必須。nem.mac と同じ）
-    w.top = std::clamp<LineNo>(w.top + dir * amount, 0, total - 1);
-    const LineNo l = b.currentLine();
-    if (l < w.top) b.setPoint(b.text.lineStart(w.top));
-    else if (l >= w.top + w.bodyRows()) b.setPoint(b.text.lineStart(w.top + w.bodyRows() - 1));
+    // lines は表示行の数。端でも誤りにせず止まる（display.md §4.2）
+    const Pos to = scrollRows(*e, w, b, b.point(), dir * amount);
+    if (to != b.point()) b.setPoint(to);
   };
   ed.implement(L"scroll-up-command", v([scroll](const CallContext& c) { scroll(c, 1); }));
   ed.implement(L"scroll-down-command", v([scroll](const CallContext& c) { scroll(c, -1); }));
@@ -229,14 +225,10 @@ void registerBasicCommands(Editor& ed) {
                  Window& w = e->selectedWindow();
                  Buffer& b = *e->buffer(w.buffer);
                  if (e->lastCommand() != L"recenter-top-bottom") *recenter = 0;
-                 const LineNo l = b.currentLine();
                  const LineNo rows = w.bodyRows();
-                 const LineNo top = *recenter == 0 ? l - rows / 2 : (*recenter == 1 ? l : l - rows + 1);
-                 w.top = std::max<LineNo>(0, top);
-                 if (w.wrapColumns > 0) {
-                   const long long above = *recenter == 0 ? rows / 2 : (*recenter == 1 ? 0 : rows - 1);
-                   setWindowTopRow(w, moveRows(b, rowOfPoint(b, b.point(), w), -above, w));
-                 }
+                 const long long above = *recenter == 0 ? rows / 2 : (*recenter == 1 ? 0 : rows - 1);
+                 ScreenLines lines(*e, w, b);
+                 ScreenLines::setTop(w, lines.moved(lines.rowOf(b.point()), -above));
                  *recenter = (*recenter + 1) % 3;
                }));
 
