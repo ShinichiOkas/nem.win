@@ -270,7 +270,8 @@ void registerBasicCommands(Editor& ed) {
                  Buffer& b = *e->buffer(w.buffer);
                  const LineNo rows = w.bodyRows();
                  ScreenLines lines(*e, w, b);
-                 ScreenLines::setTop(w, lines.moved(lines.rowOf(b.point()), -(rows / 2)));
+                 lines.setTop(w, lines.moved(lines.rowOf(b.point()), -(rows / 2)));
+                 w.recenter = false;
                }));
 
   // ---------------------------------------------------------------- マークと領域

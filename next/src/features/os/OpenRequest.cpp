@@ -184,7 +184,7 @@ void openRequests(core::Editor& ed, const std::vector<OpenRequest>& requests) {
       const Pos column = std::max<long long>(0, r.column.value_or(1) - 1);
       b.setPoint(std::min<Pos>(start + column, b.text.lineEnd(line)));
       core::Window& w = ed.selectedWindow();
-      w.top = std::max<LineNo>(0, line - w.bodyRows() / 2);  // その行を窓の中央に
+      w.recenter = true;  // その行を窓の中央に
     } catch (const NemError& e) {
       ed.message(e.message);
     }

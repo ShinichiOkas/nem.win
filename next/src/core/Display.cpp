@@ -89,16 +89,20 @@ VisualRow ScreenLines::moved(VisualRow from, long long delta) {
   return from;
 }
 
+// 窓の先頭は本文の位置の目印で持ち、その位置のある表示行を先頭にする（nem.mac の startRow・setStart）。
+// 幅が変わっても、先頭より上を書き換えても、同じ本文が先頭に残る。端末の格子は行の番号（w.top）のまま。
 VisualRow ScreenLines::top(const Window& w) {
-  const LineNo n = std::clamp<LineNo>(w.top, 0, std::max<LineNo>(0, b_.text.lineCount() - 1));
-  const int sub = w.topSubLine == n ? w.topSub : 0;
-  return {n, std::clamp(sub, 0, line(n).layout.rowCount() - 1)};
+  if (!terminal_ && w.start.v != 0 && w.buffer == b_.id) return rowOf(b_.text.markerPos(w.start));
+  return {std::clamp<LineNo>(w.top, 0, std::max<LineNo>(0, b_.text.lineCount() - 1)), 0};
 }
 
 void ScreenLines::setTop(Window& w, VisualRow r) {
+  if (w.buffer != b_.id) return;  // 目印は窓のバッファの本文のもの
   w.top = r.line;
-  w.topSubLine = r.line;
-  w.topSub = r.sub;
+  if (terminal_) return;
+  const Pos p = start(r);
+  if (w.start.v != 0) b_.text.setMarker(w.start, p);
+  else w.start = b_.text.addMarker(p);
 }
 
 bool ScreenLines::scrollsHorizontally(LineNo n, LineNo pointLine) {
@@ -111,7 +115,7 @@ bool ScreenLines::scrollsHorizontally(LineNo n, LineNo pointLine) {
 Pos scrollRows(Editor& ed, Window& w, Buffer& b, Pos point, long long delta) {
   ScreenLines lines(ed, w, b);
   const VisualRow top = lines.moved(lines.top(w), delta);
-  ScreenLines::setTop(w, top);
+  lines.setTop(w, top);
   const VisualRow at = lines.rowOf(point);
   const VisualRow bottom = lines.moved(top, w.bodyRows() - 1);
   if (at < top) return lines.start(top);

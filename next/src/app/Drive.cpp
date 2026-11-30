@@ -167,6 +167,16 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
       e.seq = ++seq;
       e.frame = current;
       core.inbox().push(e);
+    } else if (line.rfind(L"resize ", 0) == 0) {  // "resize <行> <桁>"（いまのフレームの大きさが変わったのと同じ）
+      int rows = 0, cols = 0;
+      if (swscanf_s(line.c_str() + 7, L"%d %d", &rows, &cols) == 2 && rows > 2 && cols > 10) {
+        input::ResizeEvent r;
+        r.seq = ++seq;
+        r.frame = current;
+        r.rows = rows;
+        r.cols = cols;
+        core.inbox().push(r);
+      }
     } else if (line.rfind(L"fake ", 0) == 0) {
       fakeproc::Run r;
       const std::size_t a = line.find(L' ', 5);

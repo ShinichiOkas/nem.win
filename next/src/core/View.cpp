@@ -127,8 +127,10 @@ view::SnapshotPtr Editor::buildSnapshot() {
       {
         bool visible = !(at < topRow) && at.line - topRow.line < rows;
         if (visible) visible = !(screen.moved(topRow, rows - 1) < at);
-        if (w.followCursor && !visible) topRow = screen.moved(at, -(rows / 2));  // 中央へ
-        ScreenLines::setTop(w, topRow);
+        const bool recenter = w.recenter && !cells;
+        if (recenter || (w.followCursor && !visible)) topRow = screen.moved(at, -(rows / 2));  // 中央へ
+        screen.setTop(w, topRow);
+        w.recenter = false;
         w.followCursor = true;
       }
       if (!screen.scrollsHorizontally(pline, pline)) {

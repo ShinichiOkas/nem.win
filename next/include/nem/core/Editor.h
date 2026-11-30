@@ -117,13 +117,13 @@ struct Window {
   WindowId id;
   BufferId buffer;
   text::MarkerId point;     // 選んでいない間のポイント（選んでいる窓のポイントは Buffer::point()）
-  LineNo top = 0;           // 先頭に見える行
+  LineNo top = 0;           // 先頭に見える行（端末の格子はこれが正。文章の窓では start から作る写し）
+  text::MarkerId start{};   // 先頭の表示行の頭の位置（nem.mac の Window.start と同じ本文の目印。v == 0 はまだ無い＝top の行の頭）
+  bool recenter = false;    // 次の描画でポイントの表示行を中央にする（バッファを出した窓。nem.mac の recenterRequested）
   view::Rect rect;          // モードラインの行を含む。Editor が分け方から計算する
   bool partialWidth = false;  // フレームの幅より狭い（左右に分けた窓。余白の分、本文が 1 桁狭い）
   bool followCursor = true; // 次の描画でポイントが見える位置へ top を直す
   // ---- 画面の表示行（display.md）
-  int topSub = 0;           // 先頭の行の何番目の表示行から見せるか（topSubLine == top の時だけ）
-  LineNo topSubLine = -1;
   struct ShownRow { LineNo line = 0; Pos start = 0, end = 0; bool last = true; };
   std::vector<ShownRow> shown;  // 最後に描いた表示行（押した所の読み替え）
   int hscroll = 0;          // 横のずれ H（桁）

@@ -48,7 +48,7 @@ class ScreenLines {
   Pos start(VisualRow r);                           // 表示行の頭の本文の位置
   VisualRow moved(VisualRow from, long long delta);  // delta 本ずらす（本文の端で止まる）
   VisualRow top(const Window& w);                    // 窓の先頭の表示行
-  static void setTop(Window& w, VisualRow r);
+  void setTop(Window& w, VisualRow r);              // 窓の先頭を、その表示行の頭の位置の目印にする
   // この行を横にずらせるか（横スクロールの表示の全部の行と、折り返しの表示ではポイントのある表の行・§3・§6.4）
   bool scrollsHorizontally(LineNo n, LineNo pointLine);
 

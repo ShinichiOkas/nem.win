@@ -369,6 +369,12 @@ static void relayout(Frame& f) {
   if (f.layout) layoutNode(f, *f.layout, view::Rect{0, 0, std::max(2, f.rows - 1), std::max(10, f.cols)});
 }
 
+// 窓がバッファに置いた目印（ポイントと先頭）を外す
+static void removeWindowMarkers(Buffer& b, const Window& w) {
+  b.text.removeMarker(w.point);
+  if (w.start.v != 0) b.text.removeMarker(w.start);
+}
+
 // 選んでいる窓の「生きたポイント」（Buffer::point）を窓の目印へ写す
 static void saveSelectedPoint(Editor& ed, Window& w) {
   if (Buffer* b = ed.buffer(w.buffer)) b->text.setMarker(w.point, b->point());
@@ -408,11 +414,12 @@ void Editor::selectWindow(WindowId id) {
 void Editor::showInWindow(Window& w, Buffer& b) {
   const bool selected = !impl_->frames.empty() && w.id == selectedWindow().id;
   if (w.buffer == b.id) return;
-  if (Buffer* old = buffer(w.buffer)) old->text.removeMarker(w.point);
+  if (Buffer* old = buffer(w.buffer)) removeWindowMarkers(*old, w);
   w.buffer = b.id;
   w.point = b.text.addMarker(b.point());
+  w.start = {};
   w.top = 0;
-  w.topSubLine = -1;
+  w.recenter = true;
   w.hscroll = 0;
   w.manualHScroll = false;
   w.shown.clear();
@@ -444,9 +451,6 @@ Window& Editor::splitWindow(Window& w, bool below) {
   n->id = WindowId{impl_->nextWindow++};
   n->buffer = w.buffer;
   n->point = b.text.addMarker(windowPoint(w));
-  n->top = w.top;
-  n->topSub = w.topSub;
-  n->topSubLine = w.topSubLine;
   Window& r = *n;
   auto* leaf = findLeaf(frame->layout, w.id);
   auto node = std::make_shared<Frame::Split>();
@@ -486,7 +490,7 @@ bool Editor::deleteWindow(Window& w) {
     if (frame == &currentFrame()) selectWindow(next);
     else frame->selected = next;
   }
-  if (Buffer* b = buffer(w.buffer)) b->text.removeMarker(w.point);
+  if (Buffer* b = buffer(w.buffer)) removeWindowMarkers(*b, w);
   removeLeaf(frame->layout, id);
   impl_->lineCache.erase(id.v);
   for (auto it = frame->windows.begin(); it != frame->windows.end(); ++it)
@@ -564,7 +568,7 @@ bool Editor::deleteFrame(FrameId id) {
     Frame& f = *impl_->frames[i];
     if (!(f.id == id)) continue;
     for (auto& w : f.windows)
-      if (Buffer* b = buffer(w->buffer)) b->text.removeMarker(w->point);
+      if (Buffer* b = buffer(w->buffer)) removeWindowMarkers(*b, *w);
     const bool wasCurrent = i == impl_->currentFrame;
     impl_->frames.erase(impl_->frames.begin() + static_cast<std::ptrdiff_t>(i));
     if (impl_->currentFrame > i || impl_->currentFrame >= impl_->frames.size())
