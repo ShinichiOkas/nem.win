@@ -201,7 +201,15 @@ static void showCompletions(Editor& ed, const Table& t, const std::vector<std::w
     ed.syncPointToWindow();
     Window* target = nullptr;
     Editor::CompletionsView view;
+    auto remember = [&view](Window& w) { // 戻すときのために、手を付ける前の窓の見え方を覚える
+        Buffer& shown = w.buffer();
+        view.previousBuffer = &shown;
+        view.point = shown.makeMarker(w.point());
+        view.start = shown.makeMarker(w.start());
+    };
     if (frame.windows().size() == 1) {
+        remember(from);
+        view.splitWindow = from.id();
         const long long lines = from.visibleLines;
         target = &frame.split(false);
         target->visibleLines = std::max<long long>(1, lines / 2);
@@ -209,8 +217,8 @@ static void showCompletions(Editor& ed, const Table& t, const std::vector<std::w
     } else {
         for (Window* w : frame.windows()) if (w != &from) { target = w; break; }
         if (!target) return;
+        remember(*target);
         view.borrowedWindow = target->id();
-        view.previousBuffer = &target->buffer();
     }
     target->show(b);
     target->gotoPoint(0);
@@ -230,17 +238,27 @@ void Editor::minibufferClosed() {
     const CompletionsView view = *completionsView;
     completionsView.reset();
     syncPointToWindow();
-    for (Window* w : frames_->allWindows()) {
-        Frame* f = frames_->frameOf(w);
-        if (!f) continue;
-        if (view.createdWindow && w->id() == view.createdWindow) {
-            if (f->windows().size() > 1) f->deleteWindow(*w);
-            break;
-        }
-        if (view.borrowedWindow && w->id() == view.borrowedWindow) {
-            for (Buffer* b : buffers()) if (b == view.previousBuffer) { w->show(*b); break; }
-            break;
-        }
+    auto windowById = [this](int id) -> Window* {
+        if (!id) return nullptr;
+        for (Window* w : frames_->allWindows()) if (w->id() == id) return w;
+        return nullptr;
+    };
+    bool previousAlive = false;
+    for (Buffer* b : buffers()) if (b == view.previousBuffer) previousAlive = true;
+    // 窓のポイントと先頭行を覚えた所へ戻す（show は描き直しで中央へ寄せるので、その印も下ろす）
+    auto restoreView = [&view](Window& w) {
+        if (&w.buffer() != view.previousBuffer || !view.point || !view.start) return;
+        w.gotoPoint(view.point->position);
+        w.setStartLine(w.buffer().lineOf(w.buffer().clamp(view.start->position)));
+        w.recenterRequested = false;
+    };
+    if (Window* created = windowById(view.createdWindow)) {
+        if (Frame* f = frames_->frameOf(created); f && f->windows().size() > 1) f->deleteWindow(*created);
+        // 分けている間は元の窓が半分の高さになり先頭行が動くので戻す
+        if (previousAlive) if (Window* w = windowById(view.splitWindow)) restoreView(*w);
+    } else if (Window* w = windowById(view.borrowedWindow); w && previousAlive) {
+        for (Buffer* b : buffers()) if (b == view.previousBuffer) { w->show(*b); break; }
+        restoreView(*w);
     }
     syncPointFromWindow();
     if (Buffer* b = findBuffer(kCompletionsBuffer)) {

@@ -549,6 +549,42 @@ void completionCommands(Check check) {
           L"with two windows *Completions* borrows the other one and gives it back");
     ed.registry.call(L"delete-other-windows");
 
+    // 同じバッファを 2 つの窓で別の位置に出していても、借りた窓のポイントと先頭行はそのまま戻る
+    {
+        std::wstring rows;
+        for (int i = 1; i <= 100; ++i) rows += L"row " + std::to_wstring(i) + L"\n";
+        ed.getOrCreateBuffer(L"hundred");
+        ed.switchToBuffer(L"hundred");
+        setText(ed, rows.c_str(), 0);
+        ed.registry.call(L"split-window-below");
+        nem::Window* lower = ed.frames().current().windows()[1];
+        lower->gotoPoint(ed.currentBuffer().lineStartOfLine(90));
+        lower->setStartLine(80);
+        const long long wasPoint = lower->point(), wasStart = lower->startLine();
+        ed.feedKeys(L"M-x");
+        ask.input = L"kill-r";
+        ed.feedKey(L"TAB");
+        ask.quit();
+        check(lower->buffer().name() == L"hundred" && lower->point() == wasPoint && lower->startLine() == wasStart &&
+                  !lower->recenterRequested && ed.currentBuffer().point() == 0,
+              L"*Completions* gives a borrowed window back with its own point and scroll position");
+        ed.registry.call(L"delete-other-windows");
+        // 窓が 1 つで分けたときも、元の窓の先頭行は戻る
+        nem::Window& only = ed.frames().selectedWindow();
+        only.setStartLine(40);
+        only.gotoPoint(ed.currentBuffer().lineStartOfLine(55));
+        ed.syncPointFromWindow();
+        ed.feedKeys(L"M-x");
+        ask.input = L"kill-r";
+        ed.feedKey(L"TAB");
+        only.setStartLine(52); // 半分の高さで描くと先頭行が動く
+        ask.quit();
+        check(windowCount() == 1 && only.startLine() == 40 && only.point() == ed.currentBuffer().lineStartOfLine(55),
+              L"*Completions* restores the scroll position of the window it split");
+        ed.switchToBuffer(L"*scratch*");
+        ed.currentBuffer().setDefaultDirectory(dir.path.wstring());
+    }
+
     ed.feedKeys(L"M-x");
     ask.input = L"find";
     ed.feedKey(L"SPC");

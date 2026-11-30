@@ -194,10 +194,14 @@ public:
     //   ミニバッファを閉じた。確定でも中止でも、続きの処理より先に窓が呼ぶ。*Completions* を出す前の形に戻す。
     void minibufferClosed();
     //   *Completions* を出す前の形（出している間だけ持つ）。作った窓なら閉じ、借りた窓なら元のバッファを出し直す。
+    //   手を付ける窓（借りた窓、または分けた元の窓）のポイントと先頭行は目印で覚えて戻す。
     struct CompletionsView {
         int createdWindow = 0;            // 分けて作った窓の id（0 なら無し）
         int borrowedWindow = 0;           // 借りた窓の id（0 なら無し）
-        const Buffer* previousBuffer = nullptr;
+        int splitWindow = 0;              // 分けた元の窓の id（0 なら無し）
+        const Buffer* previousBuffer = nullptr; // 借りた窓（分けたなら元の窓）が出していたバッファ
+        std::shared_ptr<Marker> point;    // その窓のポイント
+        std::shared_ptr<Marker> start;    // その窓の先頭行の頭
     };
     std::optional<CompletionsView> completionsView;
     //   キー列を 1 打ずつ読んで束縛に届いたら止まる（nem.mac Help.swift の readKeySequence。describe-key／describe-key-briefly）。
