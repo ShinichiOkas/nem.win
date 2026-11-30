@@ -25,6 +25,16 @@ std::optional<long long> parseNumber(const std::wstring& s) {
   return v;
 }
 
+// URL の line・column は 10 進の整数（負も読む。0 以下は 1 行目・files-state §4.1。ExternalOpen.swift の Int.init）
+std::optional<long long> parseInteger(const std::wstring& s) {
+  if (!s.empty() && (s[0] == L'-' || s[0] == L'+')) {
+    const auto n = parseNumber(s.substr(1));
+    if (!n) return std::nullopt;
+    return s[0] == L'-' ? -*n : *n;
+  }
+  return parseNumber(s);
+}
+
 int hexValue(char c) {
   if (c >= '0' && c <= '9') return c - '0';
   if (c >= 'a' && c <= 'f') return c - 'a' + 10;
@@ -94,8 +104,8 @@ std::optional<OpenRequest> parseUrl(const std::wstring& url) {
     if (eq == std::wstring::npos) continue;
     const std::wstring key = lower(kv.substr(0, eq)), value = percentDecode(kv.substr(eq + 1));
     if (key == L"path") r.path = value;
-    else if (key == L"line") r.line = parseNumber(value);
-    else if (key == L"column") r.column = parseNumber(value);
+    else if (key == L"line") r.line = parseInteger(value);
+    else if (key == L"column") r.column = parseInteger(value);
   }
   if (!isWindowsAbsolute(r.path)) return std::nullopt;
   r.path = core::absolutePath(r.path, L"");
