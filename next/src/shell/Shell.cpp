@@ -748,11 +748,18 @@ struct Shell::Impl {
   }
 
   // 試験の形だけ: NEM_TEST_COMPOSITION=<文字> を、IME の未確定の文字として表示の口に渡す（IME には触れない。撮影で見え方を確かめる）。
-  // NEM_TEST_COMPOSITION_CARET は未確定の中のカーソル（UTF-16・省けば末尾）、NEM_TEST_COMPOSITION_MS は渡すまでの時間（省けば 5000）
+  // NEM_TEST_COMPOSITION_CARET は未確定の中のカーソル（UTF-16・省けば末尾）、NEM_TEST_COMPOSITION_TARGET=<始め>,<終わり> は
+  // 変換中の文節（UTF-16・省けば無し）、NEM_TEST_COMPOSITION_MS は渡すまでの時間（省けば 5000）
   void testComposition(FrameWindow& f) {
     const std::wstring text = envValue(L"NEM_TEST_COMPOSITION");
     const std::wstring caret = envValue(L"NEM_TEST_COMPOSITION_CARET");
     composition = {text, caret.empty() ? static_cast<int>(text.size()) : _wtoi(caret.c_str())};
+    const std::wstring target = envValue(L"NEM_TEST_COMPOSITION_TARGET");
+    int from = 0, to = 0;
+    if (swscanf_s(target.c_str(), L"%d,%d", &from, &to) == 2) {
+      composition.targetStart = from;
+      composition.targetEnd = to;
+    }
     render(f);
   }
 
@@ -1090,9 +1097,9 @@ Status Shell::start() {
     Impl::FrameWindow* f = p.focused ? p.focused : (p.frames.empty() ? nullptr : p.frames.front().get());
     if (f) p.inbox.push(input::TextEvent{p.nextSeq(), f->id, text});
   };
-  cb.composition = [&p](const std::wstring& text, int caret) {
-    p.trace(L"IME 未確定 %s (%d)", text.c_str(), caret);
-    p.composition = {text, caret};
+  cb.composition = [&p](const std::wstring& text, int caret, int targetStart, int targetEnd) {
+    p.trace(L"IME 未確定 %s (%d) 文節 %d-%d", text.c_str(), caret, targetStart, targetEnd);
+    p.composition = {text, caret, targetStart, targetEnd};
     if (p.focused) InvalidateRect(p.focused->hwnd, nullptr, FALSE);
     else if (!p.frames.empty()) InvalidateRect(p.frames.front()->hwnd, nullptr, FALSE);
   };

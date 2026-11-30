@@ -62,6 +62,13 @@ view::Line makeRow(const std::wstring& text) {
   return line;
 }
 
+// 未確定の文字の中の書記素の数。u16 は UTF-16 の位置（そこより前の数を返す）
+Pos piecesBefore(const std::wstring& s, int u16) {
+  Pos n = 0;
+  for (size_t u = 0; u < s.size() && u < static_cast<size_t>(std::max(0, u16)); u += clusterLength(s, u)) ++n;
+  return n;
+}
+
 // u16 の位置を含む書記素の番号
 Pos graphemeOfU16(const view::Line& line, size_t u16) {
   const auto it = std::upper_bound(line.graphemeU16.begin(), line.graphemeU16.end(), static_cast<std::uint32_t>(u16));
@@ -311,11 +318,13 @@ D2D1_RECT_F Renderer::drawRow(const view::Line& line, float x0, float y, const R
     }
     const std::wstring text = line.text.substr(a, b - a);
     if (text == L" " || columns <= 0) continue;
-    const Glyph* t = glyph(text, f ? (f->bold ? 1 : 0) | (f->italic ? 2 : 0) : 0);
-    if (!t) continue;
     const float px = colX(column), room = cw * static_cast<float>(columns);
     Rgba color = colorOf(f, tinted ? themeColor(L"blue") : foreground());
     if (underCursor) color = {1, 1, 1, 1};
+    // 罫線は字形でなく線で引く（nem.mac の drawGrid は文章のバッファも同じ）
+    if (text[0] >= 0x2500 && text[0] <= 0x257F && drawBox(text[0], px, y, room, color)) continue;
+    const Glyph* t = glyph(text, f ? (f->bold ? 1 : 0) | (f->italic ? 2 : 0) : 0);
+    if (!t) continue;
     // 桁より狭い字は中央に置き、広い字は桁の頭からそのまま描く（縮めない・nem.mac の drawGrid）
     const float dx = run ? 0.0f : std::max(0.0f, room - t->width) / 2;
     dc_->DrawTextLayout({px + dx, y}, t->layout.Get(), brush(color), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
@@ -333,6 +342,7 @@ D2D1_RECT_F Renderer::drawRow(const view::Line& line, float x0, float y, const R
     if (f.strike) rule(xOf(span.start), xOf(span.end), std::floor(y + lh / 2), colorOf(&f, foreground()), 1);
   }
   if (st.underlineTo > st.underlineFrom) rule(xOf(st.underlineFrom), xOf(st.underlineTo), y + lh - 2, foreground(), 1);
+  if (st.thickTo > st.thickFrom) rule(xOf(st.thickFrom), xOf(st.thickTo), y + lh - 2, foreground(), 2);
   // 空けた桁を - で埋める（表の区切りの行・§6.3）
   const view::FaceStyle* tableFace = nullptr;  // 色は顔 table の字の色（nem.mac の FrameView と同じ）
   if (!line.fills.empty())
@@ -438,6 +448,9 @@ void Renderer::drawTextWindow(const view::WindowView& w, const D2D1_RECT_F& r, f
         for (size_t u = 0; u < comp->text.size(); u += clusterLength(comp->text, u)) ++pieces;
         st.underlineFrom = std::clamp<Pos>(begin - line.offset, 0, static_cast<Pos>(line.cellW.size()));
         st.underlineTo = std::clamp<Pos>(begin + pieces - line.offset, 0, static_cast<Pos>(line.cellW.size()));
+        const Pos from = begin + piecesBefore(comp->text, comp->targetStart), to = begin + piecesBefore(comp->text, comp->targetEnd);
+        st.thickFrom = std::clamp<Pos>(from - line.offset, 0, static_cast<Pos>(line.cellW.size()));
+        st.thickTo = std::clamp<Pos>(to - line.offset, 0, static_cast<Pos>(line.cellW.size()));
       }
       drawRow(line, x0, y, st);
       if (i == caretRow) {
@@ -452,6 +465,8 @@ void Renderer::drawTextWindow(const view::WindowView& w, const D2D1_RECT_F& r, f
       st.cursorStyle = view::Cursor::Style::Hidden;
       st.underlineFrom = w.cursor.grapheme;
       st.underlineTo = w.cursor.grapheme + composedCount;
+      st.thickFrom = w.cursor.grapheme + piecesBefore(comp->text, comp->targetStart);
+      st.thickTo = w.cursor.grapheme + piecesBefore(comp->text, comp->targetEnd);
       drawRow(pointRow, x0, y, st);
       const float bar = x0 + cw * static_cast<float>(composedColumn - pointRow.hscroll);
       fill({bar, y, bar + 2, y + lh}, themeColor(L"cursor"));
@@ -538,6 +553,8 @@ void Renderer::drawMinibuffer(const view::FrameView& f, const D2D1_RECT_F& r, bo
     st.cursorStyle = view::Cursor::Style::Hidden;
     st.underlineFrom = cursor;
     st.underlineTo = cursor + count;
+    st.thickFrom = cursor + piecesBefore(comp->text, comp->targetStart);
+    st.thickTo = cursor + piecesBefore(comp->text, comp->targetEnd);
     drawRow(composed, x, y, st);
     const float bar = x + metrics_.charWidth * static_cast<float>(column - composed.hscroll);
     fill({bar, y, bar + 2, y + metrics_.lineHeight}, themeColor(L"cursor"));

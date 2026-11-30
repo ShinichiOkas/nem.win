@@ -512,6 +512,14 @@ void Renderer::drawCells(const view::WindowView& w, const D2D1_RECT_F& r, const 
           layout->GetMetrics(&tm);
           fill({cx, y, cx + tm.widthIncludingTrailingWhitespace, y + lh}, background());
           dc_->DrawTextLayout({cx, y}, layout.Get(), brush(foreground()), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+          if (comp->targetEnd > comp->targetStart) {  // 変換中の文節は太い下線
+            float from = 0, to = 0, unused = 0;
+            DWRITE_HIT_TEST_METRICS hm{};
+            const UINT32 n = static_cast<UINT32>(comp->text.size());
+            layout->HitTestTextPosition(std::min<UINT32>(static_cast<UINT32>(comp->targetStart), n), FALSE, &from, &unused, &hm);
+            layout->HitTestTextPosition(std::min<UINT32>(static_cast<UINT32>(comp->targetEnd), n), FALSE, &to, &unused, &hm);
+            fill({cx + from, y + lh - 2, cx + to, y + lh}, foreground());
+          }
         }
       }
     }

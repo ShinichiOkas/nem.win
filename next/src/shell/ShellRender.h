@@ -34,6 +34,7 @@ struct Metrics {
 struct Composition {
   std::wstring text;
   int caret = 0;  // text の中の UTF-16 の位置
+  int targetStart = 0, targetEnd = 0;  // 変換中の文節（太い下線・display.md §7）。無ければ同じ値
 };
 
 struct Hit {
@@ -122,6 +123,7 @@ class Renderer {
     view::Cursor::Style cursorStyle = view::Cursor::Style::Hidden;
     Pos tintEnd = 0;         // この位置より前は青（ミニバッファの問い）
     Pos underlineFrom = 0, underlineTo = 0;  // IME の未確定
+    Pos thickFrom = 0, thickTo = 0;          // そのうち変換中の文節（太い下線）
   };
   // 1 表示行を桁の位置に描く。x0 は本文の左端。カーソルの矩形を返す
   D2D1_RECT_F drawRow(const view::Line& line, float x0, float y, const RowStyle& style);

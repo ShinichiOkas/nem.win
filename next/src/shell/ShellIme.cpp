@@ -16,7 +16,7 @@ using Microsoft::WRL::ComPtr;
 namespace {
 
 class TextStore : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
-                                                      ITextStoreACP2, ITfContextOwnerCompositionSink> {
+                                                      ITextStoreACP2, ITfContextOwnerCompositionSink, ITfTextEditSink> {
  public:
   Ime::Callbacks cb;
   std::wstring text;
@@ -25,6 +25,11 @@ class TextStore : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeCla
   ComPtr<ITextStoreACPSink> sink;
   std::wstring lastShown;
   int lastCaret = -1;
+  // 変換中の文節（表示属性が「対象」か太い下線の範囲）。無ければ同じ値
+  ComPtr<ITfCategoryMgr> categories;
+  ComPtr<ITfDisplayAttributeMgr> attributes;
+  LONG targetStart = 0, targetEnd = 0;
+  LONG lastTargetStart = 0, lastTargetEnd = 0;
 
   bool locked() const { return lockFlags != 0; }
 
@@ -47,10 +52,65 @@ class TextStore : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeCla
   void notifyComposition() {
     const std::wstring shown = composing ? text : std::wstring();
     const int caret = composing ? static_cast<int>(selEnd) : 0;
-    if (shown == lastShown && caret == lastCaret) return;
+    LONG from = 0, to = 0;
+    if (composing) {
+      from = std::clamp<LONG>(targetStart, 0, len());
+      to = std::clamp<LONG>(targetEnd, from, len());
+      if (from == to && selEnd > selStart) {  // 属性を付けない IME は選択の範囲（nem.mac の selectedRange と同じ）
+        from = selStart;
+        to = selEnd;
+      }
+    }
+    if (shown == lastShown && caret == lastCaret && from == lastTargetStart && to == lastTargetEnd) return;
     lastShown = shown;
     lastCaret = caret;
-    if (cb.composition) cb.composition(shown, caret);
+    lastTargetStart = from;
+    lastTargetEnd = to;
+    if (cb.composition) cb.composition(shown, caret, static_cast<int>(from), static_cast<int>(to));
+  }
+
+  // 文書の表示属性（GUID_PROP_ATTRIBUTE）から変換中の文節を読む
+  void readTarget(ITfContext* context, TfEditCookie ec) {
+    targetStart = targetEnd = 0;
+    if (!categories || !attributes) return;
+    ComPtr<ITfProperty> property;
+    ComPtr<ITfRange> whole, end;
+    ComPtr<IEnumTfRanges> ranges;
+    if (FAILED(context->GetProperty(GUID_PROP_ATTRIBUTE, &property)) || FAILED(context->GetStart(ec, &whole)) ||
+        FAILED(context->GetEnd(ec, &end)) || FAILED(whole->ShiftEndToRange(ec, end.Get(), TF_ANCHOR_END)) ||
+        FAILED(property->EnumRanges(ec, &ranges, whole.Get())))
+      return;
+    ComPtr<ITfRange> range;
+    while (ranges->Next(1, range.ReleaseAndGetAddressOf(), nullptr) == S_OK) {
+      VARIANT v;
+      VariantInit(&v);
+      if (property->GetValue(ec, range.Get(), &v) != S_OK || v.vt != VT_I4) {
+        VariantClear(&v);
+        continue;
+      }
+      GUID guid{};
+      ComPtr<ITfDisplayAttributeInfo> info;
+      TF_DISPLAYATTRIBUTE a{};
+      if (FAILED(categories->GetGUID(static_cast<TfGuidAtom>(v.lVal), &guid)) ||
+          FAILED(attributes->GetDisplayAttributeInfo(guid, &info, nullptr)) || !info || FAILED(info->GetAttributeInfo(&a)))
+        continue;
+      if (a.bAttr != TF_ATTR_TARGET_CONVERTED && a.bAttr != TF_ATTR_TARGET_NOTCONVERTED && !a.fBoldLine) continue;
+      ComPtr<ITfRangeACP> acp;
+      LONG start = 0, length = 0;
+      if (FAILED(range.As(&acp)) || FAILED(acp->GetExtent(&start, &length)) || length <= 0) continue;
+      if (targetStart == targetEnd) {
+        targetStart = start;
+        targetEnd = start + length;
+      } else {
+        targetStart = std::min(targetStart, start);
+        targetEnd = std::max(targetEnd, start + length);
+      }
+    }
+  }
+  IFACEMETHODIMP OnEndEdit(ITfContext* context, TfEditCookie ec, ITfEditRecord*) override {
+    if (context) readTarget(context, ec);
+    if (!locked()) notifyComposition();  // ロックの中なら、放した後の finalizeAfterLock が知らせる
+    return S_OK;
   }
 
   IFACEMETHODIMP AdviseSink(REFIID riid, IUnknown* punk, DWORD) override {
@@ -266,6 +326,7 @@ struct Ime::Impl {
   ComPtr<ITfKeystrokeMgr> ksm;
   ComPtr<ITfConfigureSystemKeystrokeFeed> feed;
   ComPtr<TextStore> store;
+  DWORD editCookie = TF_INVALID_COOKIE;
   TfClientId cid = TF_CLIENTID_NULL;
   bool feedDisabled = false;
   bool asciiOnly = false;
@@ -308,6 +369,13 @@ bool Ime::start(Callbacks cb) {
   TfEditCookie ec = TF_INVALID_EDIT_COOKIE;
   if (FAILED(p.dm->CreateContext(p.cid, 0, static_cast<ITextStoreACP2*>(p.store.Get()), &p.ctx, &ec))) return false;
   if (FAILED(p.dm->Push(p.ctx.Get()))) return false;
+  // 変換中の文節の太い下線（display.md §7）: 編集の終わりに表示属性を読む。用意できなくても入力は通る
+  CoCreateInstance(CLSID_TF_CategoryMgr, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&p.store->categories));
+  CoCreateInstance(CLSID_TF_DisplayAttributeMgr, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&p.store->attributes));
+  ComPtr<ITfSource> source;
+  if (SUCCEEDED(p.ctx.As(&source)) &&
+      FAILED(source->AdviseSink(IID_ITfTextEditSink, static_cast<ITfTextEditSink*>(p.store.Get()), &p.editCookie)))
+    p.editCookie = TF_INVALID_COOKIE;
   return SUCCEEDED(p.tm.As(&p.ksm));
 }
 
@@ -317,6 +385,11 @@ void Ime::stop() {
   setAsciiOnly(false);
   if (p.feed && p.feedDisabled) p.feed->EnableSystemKeystrokeFeed();
   p.feedDisabled = false;
+  if (p.ctx && p.editCookie != TF_INVALID_COOKIE) {
+    ComPtr<ITfSource> source;
+    if (SUCCEEDED(p.ctx.As(&source))) source->UnadviseSink(p.editCookie);
+    p.editCookie = TF_INVALID_COOKIE;
+  }
   if (p.dm) p.dm->Pop(TF_POPF_ALL);
   p.ksm.Reset();
   p.ctx.Reset();

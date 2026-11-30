@@ -13,7 +13,8 @@ class Ime {
  public:
   struct Callbacks {
     std::function<void(const std::wstring&)> commit;                 // 確定した文字列
-    std::function<void(const std::wstring&, int caret)> composition;  // 未確定（空は終わり）。caret は UTF-16 の位置
+    // 未確定（空は終わり）。caret と変換中の文節 [targetStart, targetEnd)（無ければ同じ値）は UTF-16 の位置
+    std::function<void(const std::wstring&, int caret, int targetStart, int targetEnd)> composition;
     std::function<RECT()> caretRect;                                 // 候補窓を出す所（画面の座標）
     std::function<HWND()> window;                                    // いま打っている窓
   };
