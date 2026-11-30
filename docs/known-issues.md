@@ -58,7 +58,7 @@
 | K-PV-6 | 編集画面の表（W-31）の速さは未測定。本文が変わるたびに全部の行を読み直し（行の数に比例）、見えている表の升は描くたびに組み直す | next/src/features/preview/MarkdownTable.cpp・next/src/shell/ShellTable.cpp |
 | K-PV-7 | 編集画面の表で確かめていないもの: 暗い表示・窓の分割・領域と isearch が表に重なる時の見え方・日本語の変換中・実物のマウス（升のクリックは画面の外の窓へ送ったメッセージで確認）。上下の移動は元の文字の桁で数えるので、表の行の間では横の位置が飛びうる | docs/proposal-markdown-table.md §8・§9 |
 | K-PV-8 | プレビューの窓の普通の道は、窓を覆った状態（NEM_PREVIEW_CLOAK=1）で、置き場が作業領域の内側・焦点と前面を取らないことまで確認。nem が前面の時に前へ出す手順・右隣に並ぶ見え方・拡大率の違うモニタへの移動は未確認 | next/src/features/preview/window/PreviewWindow.cpp |
-| K-SH-8 | 窓の撮影で 1 回だけ、メニューの帯が「ファイル」「編集」の 2 つしか写らなかった（0e8d355。同じ版の撮り直しと前の版は 4 つ。撮る時機の問題かは未調査） | next/launch-check.ps1 の撮影（役 A） |
+| K-SH-8 | 窓の撮影でメニューの帯が写らない・一部だけ写ることがある（0e8d355 と a67c58b を同じ条件で 4 回ずつ撮ると、どちらも 3 回は帯が白で 1 回は 4 つ。a67c58b の後退ではない。撮影の道だけか実の窓でもかは未確認） | next/launch-check.ps1 の撮影（役 A） |
 | K-M-4 | 【役 K】打鍵の道をコードで読んだ結果の未確認（本物のキーボードが要る）: 英語配列で日本語入力の入り切りに使う Alt+` が VK_KANJI でなく Alt＋VK_OEM_3 で届くと、nem が M-` として取り IME に渡らない見込み。日本語配列はいまの配列の字を使うので記号と「ろ」(VK_OEM_102) は通る見込み。Shift+0 だけは配列に字が無く、前置きの後・Ctrl/Alt つきでは英語配列の ) になる | next/src/boundary/ShellRules.cpp routeRawKey・next/src/shell/ShellKeys.cpp asciiBase |
 | K-PERF-1 | 起動の測定で時々、打鍵が効くまで約 6 秒（起動版 02:00 の写し。2 回目以降の 7 回の中。中央値は 506ms）。測定は前の nem-next を強制終了して 0.7 秒後に同じ WebView2 の利用者データで起こすので、強制終了が原因かは未確認。普通に閉じてすぐ起こした場合も未確認 | docs/performance-next.md・next/perf.ps1 -Select startup・next/src/jshost/WebView2Host.cpp |
 | K-PERF-2 | 起動 → 打鍵が効くまでが旧版より 100ms 以上遅い（中央値 495〜562ms。旧 397ms。最初の描画は 267〜294ms で旧 315ms より速い）。中核は JS の場の立ち上げを待ってから打鍵を処理する。段ごとの内訳は未測定 | next/src/core/Core.cpp run・next/src/jshost/WebView2Host.cpp |
