@@ -448,7 +448,7 @@ void session() {
     check("proj-used-cells", f.screen.lines[0].text == L"  |  " && f.screen.lines[1].text == L" x   ", narrow(f.screen.lines[1].text));
   }
   {
-    Feed f(20, 40);
+    Feed f(100, 40);  // §11: 40 行 × 100 桁
     std::string all;
     for (int i = 1; i <= 50000; ++i) all += std::to_string(i) + "\r\n";
     const auto start = std::chrono::steady_clock::now();
