@@ -1,6 +1,9 @@
 // UI（Shell・Input・OS）。HWND・DirectComposition＋DXGI flip model＋D3D11＋ID2D1DeviceContext・DirectWrite・TSF。
 // 中核の内部を見ない: 受け取るのは描画の写し（nem/Snapshot.h）だけ、出すのは入力の列（nem/Input.h）だけ。中核を待たない。
 #pragma once
+#include <optional>
+#include <string>
+
 #include "nem/Input.h"
 #include "nem/Snapshot.h"
 
@@ -14,6 +17,12 @@ class Shell final : public view::SnapshotSink {
   Status start();
   void publish(view::SnapshotPtr snapshot) override;  // どのスレッドからでも。最新の 1 つを置いて窓を起こすだけ
   int runMessageLoop();                               // 普段の GetMessage の輪（内側の輪は回さない）
+
+  // OS の葉（app が core::Platform へ差し込む。どのスレッドからでも呼べる。start の後に呼ぶ）。
+  // 改行は中で LF、クリップボードでは CRLF。NEM_NO_CLIPBOARD=1 なら OS に触れず、プロセスの中だけで持つ。
+  std::optional<std::wstring> readClipboard();
+  void writeClipboard(const std::wstring& text);
+  void beep();
 
  private:
   struct Impl;

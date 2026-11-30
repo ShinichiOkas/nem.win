@@ -73,9 +73,28 @@ else()
   message(WARNING "WebView2 SDK が無い（${NEM_WEBVIEW2_SDK}）。JsHost は「JavaScript は動きません」を返す代わりになる。install.bat [3/5] で取る")
 endif()
 
-add_library(NemShell STATIC src/shell/Shell.cpp src/shell/ShellKeys.cpp src/shell/ShellIme.cpp src/shell/ShellRender.cpp)
+add_library(NemShell STATIC src/shell/Shell.cpp src/shell/ShellKeys.cpp src/shell/ShellIme.cpp src/shell/ShellRender.cpp
+  src/shell/ShellClipboard.cpp)
 target_link_libraries(NemShell PUBLIC NemBoundary
   PRIVATE user32 gdi32 ole32 oleaut32 uuid shell32 advapi32 dwmapi d3d11 dxgi dcomp d2d1 dwrite)
 
 add_executable(nem-next src/app/main.cpp)
 target_link_libraries(nem-next PRIVATE NemCore NemJsHost NemShell)
+
+# アプリのアイコン（役 B）。静的ライブラリの .rc は exe に入らないので exe に直接足す。.ico は scripts/make-ico.ps1 で作る。
+set(NEM_ICON_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../external/nem.mac/Resources/AppIcon.png")
+if(EXISTS "${NEM_ICON_SOURCE}")
+  enable_language(RC)
+  set(NEM_ICON "${CMAKE_CURRENT_BINARY_DIR}/nem.ico")
+  set(NEM_ICON_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/make-ico.ps1")
+  add_custom_command(OUTPUT "${NEM_ICON}"
+    COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File "${NEM_ICON_SCRIPT}" -Source "${NEM_ICON_SOURCE}" -Output "${NEM_ICON}"
+    DEPENDS "${NEM_ICON_SOURCE}" "${NEM_ICON_SCRIPT}" VERBATIM)
+  add_custom_target(nem-next-icon DEPENDS "${NEM_ICON}")
+  target_sources(nem-next PRIVATE src/shell/nem.rc)
+  set_source_files_properties(src/shell/nem.rc PROPERTIES OBJECT_DEPENDS "${NEM_ICON}")
+  target_include_directories(nem-next PRIVATE "$<$<COMPILE_LANGUAGE:RC>:${CMAKE_CURRENT_BINARY_DIR}>")
+  add_dependencies(nem-next nem-next-icon)
+else()
+  message(WARNING "nem.mac の AppIcon.png が無い（git submodule update --init）。アイコン無しで作る")
+endif()

@@ -606,16 +606,35 @@ struct Shell::Impl {
     return DefWindowProcW(hwnd, msg, wp, lp);
   }
 
-  // 窓の打鍵のメッセージのうちフックが取らなかった物（修飾・IME の切り替え）は、供給を止めているのでここで TSF へ
-  bool feedIme(const MSG& m) {
+  // フックが取らなかった打鍵のメッセージ。供給を止めているので、修飾・IME の切り替えのキーはここで TSF へ渡す。
+  // 字や名前のキーがフックを通らずに届いたら（積まれたメッセージなど）、フックと同じ道に通す。
+  bool handleKeyMessage(const MSG& m) {
     if (m.message != WM_KEYDOWN && m.message != WM_KEYUP && m.message != WM_SYSKEYDOWN && m.message != WM_SYSKEYUP)
       return false;
-    if (!find(m.hwnd)) return false;
-    const UINT vk = static_cast<UINT>(m.wParam);
-    if (!isModifierKeyVk(vk) && !isImeModeKeyVk(vk)) return false;
-    if (vk == VK_PACKET || vk == VK_PROCESSKEY || vk == VK_LWIN || vk == VK_RWIN) return false;
+    FrameWindow* f = find(m.hwnd);
+    if (!f || inMenu) return false;
+    const UINT vk = static_cast<UINT>(m.wParam) & 0xFF;
     const bool down = m.message == WM_KEYDOWN || m.message == WM_SYSKEYDOWN;
-    return down ? ime.keyDown(m.wParam, m.lParam) : ime.keyUp(m.wParam, m.lParam);
+    if (vk == VK_PACKET || vk == VK_PROCESSKEY || vk == VK_LWIN || vk == VK_RWIN) return false;
+    if (isModifierKeyVk(vk) || isImeModeKeyVk(vk))
+      return down ? ime.keyDown(m.wParam, m.lParam) : ime.keyUp(m.wParam, m.lParam);
+    if (down) {
+      const input::RawKey k = makeRawKey(vk, m.lParam);
+      if (isOsReservedKey(k, false)) {
+        if (vk == VK_F10) f10Pressed = true;
+        return false;
+      }
+      downSwallowed[vk] = true;
+      onKeyDown(*f, k, m.lParam);
+      return true;
+    }
+    if (!downSwallowed[vk]) return false;
+    downSwallowed[vk] = false;
+    if (downToIme[vk]) {
+      downToIme[vk] = false;
+      ime.keyUp(m.wParam, m.lParam);
+    }
+    return true;
   }
 };
 
@@ -728,7 +747,7 @@ int Shell::runMessageLoop() {
   Impl& p = *impl_;
   MSG m{};
   while (GetMessageW(&m, nullptr, 0, 0) > 0) {
-    if (p.feedIme(m)) continue;
+    if (p.handleKeyMessage(m)) continue;
     TranslateMessage(&m);
     DispatchMessageW(&m);
   }
