@@ -49,7 +49,7 @@ function Add-Row($rows, [string]$id, [string]$text, [string]$cmd) {
 }
 function Add-Table($rows, [string]$title) {
     $rows.Add(''); $rows.Add("## $title"); $rows.Add('')
-    $rows.Add('| 起動版で確かめた | ID | 内容 | コマンド |'); $rows.Add('|---|---|---|---|')
+    $rows.Add('| 確かめた | ID | 内容 | コマンド |'); $rows.Add('|---|---|---|---|')
 }
 function Split-Row([string]$line) { @([regex]::Split($line.Trim().Trim('|'), '(?<!\\)\|') | ForEach-Object { $_.Trim() }) }
 
@@ -105,9 +105,9 @@ foreach ($l in $old) {
 $stamp = Get-Date -Format 'MM-dd HH:mm'
 $head = @(
     '# Survival Card の TODO（抜けの確かめ。作り直しの版）', '',
-    "**起動版で確かめた: $($script:done) / $($script:total)**（$stamp 作成）", '',
+    "**確かめた: $($script:done) / $($script:total)**（$stamp 作成）", '',
     '- **旧いコードで付けたチェックは全部外した。** 項目は旧い一覧の全部（確かめた記録の備考は外した。`docs/archive/survival-todo-oldcode.md`）と、Survival Card にあって旧い一覧に無いコマンド。',
-    '- 「起動版で確かめた」に ☑ が付くのは、起動版で確かめた記録（`docs/survival-todo-checked.json`）があるものだけ。',
+    '- ☑ は、確かめた記録（`docs/survival-todo-checked.json`）があるものだけ。起動版そのものではなく、**役が自分でビルドした版で確かめたものは、欄に「役のビルド」と書く**（その変更が起動版に入る前は ☑ を付けない）。自動の打鍵と画面の外の撮影による確認で、実際のキーボードと日本語入力の道は通っていない。',
     '- 「コマンド」の欄の「実装あり」は起動版の登録簿からの自動の判定で、**正しく動くことの確認ではない。** 空欄はコマンド 1 つに対応しない項目。',
     '- `scripts/survival-todo.ps1` が作る（この表は手で直さない）。全体の進み具合は `docs/todo.md`。'
 )
