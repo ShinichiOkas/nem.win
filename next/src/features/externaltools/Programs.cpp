@@ -88,6 +88,38 @@ bool isCmdBuiltin(const std::wstring& word) {
 
 std::wstring baseNameLower(const std::wstring& path) { return lowerCase(path.substr(path.find_last_of(L"\\/") + 1)); }
 
+// "cd …"・"pushd …" の後に居るディレクトリ。素の道だけを読み、分からなければ空（nullopt）
+std::optional<std::wstring> changedDirectory(const std::wstring& part, const std::wstring& verb, const std::wstring& current) {
+  size_t i = lowerCase(part).find(verb);
+  if (i == std::wstring::npos) return std::nullopt;
+  std::wstring rest = part.substr(i + verb.size());
+  auto trimSpaces = [](std::wstring& s) {
+    while (!s.empty() && iswspace(s.front())) s.erase(s.begin());
+    while (!s.empty() && iswspace(s.back())) s.pop_back();
+  };
+  trimSpaces(rest);
+  bool drive = verb == L"pushd";  // cd は /d が無いと別のドライブへ移らない
+  if (lowerCase(rest).starts_with(L"/d")) {
+    drive = true;
+    rest.erase(0, 2);
+    trimSpaces(rest);
+  }
+  if (rest.size() >= 2 && rest.front() == L'"' && rest.back() == L'"') rest = rest.substr(1, rest.size() - 2);
+  if (rest.empty()) return current;  // 場所を出すだけ
+  if (rest.front() == L'/' || rest.find_first_of(L"\"%!^*?<>()") != std::wstring::npos || current.size() < 2) return std::nullopt;
+  std::replace(rest.begin(), rest.end(), L'/', L'\\');
+  std::wstring target;
+  if (isAbsolute(rest)) target = rest;
+  else if (rest.size() >= 2 && rest[1] == L':') return std::nullopt;
+  else if (rest.front() == L'\\') target = current.substr(0, 2) + rest;
+  else target = join(current, rest);
+  target = fullPath(target);
+  const DWORD a = GetFileAttributesW(target.c_str());
+  if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY)) return std::nullopt;
+  if (!drive && towlower(target[0]) != towlower(current[0])) return current;
+  return target;
+}
+
 // 版を尋ねても利用者の外へ出ない（通信・取り寄せをしない）と分かっている道具と、その引数。
 const wchar_t* versionArgument(const std::wstring& exeName) {
   if (exeName == L"go.exe") return L"version";
@@ -160,17 +192,26 @@ std::optional<std::wstring> missingProgram(const std::wstring& commandLine, cons
       parts.back() += c;
     }
   }
-  bool moved = false;  // cd の後の相対の道は、走らせた場所からは解けない
+  // cd・pushd の行き先を追い、そこの道具も探す。行き先が分からなくなった後は「無い」と言わない
+  std::wstring current = directory;
+  bool known = true;
   for (const std::wstring& part : parts) {
     const std::wstring word = firstCommandWord(part);
     if (word.empty()) continue;
     if (word.find_first_of(L"%!^*?") != std::wstring::npos) return std::nullopt;
     const std::wstring lower = lowerCase(word);
     if (lower == L"set" || lower == L"path" || lower == L"call") return std::nullopt;  // この後は PATH が変わりうる
-    if (lower == L"cd" || lower == L"chdir" || lower == L"pushd" || lower == L"popd") moved = true;
+    if (lower == L"cd" || lower == L"chdir" || lower == L"pushd") {
+      if (const auto next = changedDirectory(part, lower, current)) current = *next;
+      else known = false;
+    } else if (lower == L"popd" || lower.starts_with(L"cd.") || lower.starts_with(L"cd\\") || lower.starts_with(L"cd/")) {
+      known = false;
+    }
     if (isCmdBuiltin(lower)) continue;
-    if (moved && word.find_first_of(L"\\/") != std::wstring::npos) continue;
-    if (!findProgram(word, directory)) return word;
+    if (!findProgram(word, current)) {
+      if (!known) return std::nullopt;
+      return word;
+    }
   }
   return std::nullopt;
 }
