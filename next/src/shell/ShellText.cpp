@@ -112,6 +112,11 @@ view::Line composeRow(const view::Line& line, Pos at, const std::wstring& text, 
   }
   r.graphemeU16.push_back(static_cast<std::uint32_t>(r.text.size()));
   r.cellX.push_back(line.cellX.back() + width);
+  for (auto& [from, to] : r.fills)  // 区切りの行の - の埋め: 差し込んだ字より後ろの分は一緒にずらす
+    if (from >= base) {
+      from += width;
+      to += width;
+    }
   for (auto& f : r.faces) {
     if (f.start >= at) f.start += k;
     if (f.end > at) f.end += k;

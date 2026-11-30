@@ -1,0 +1,12 @@
+{"name":"92-table-realign","doc":"display.md 6: the table is realigned after a cell is edited. Run: next\\conformance.ps1 -SkipRegistry -ScriptDir next\\tests\\display-table","steps":[
+ {"call":"markdown-mode"},
+ {"type":"| a | b |"},{"keys":"RET"},
+ {"type":"|---|---|"},{"keys":"RET"},
+ {"type":"| c | d |"},
+ {"keys":"M-< C-f C-f C-f C-f C-f C-f C-n C-n"},
+ {"call":"point","expect":26},
+ {"keys":"M-< C-n C-n C-f C-f C-f"},
+ {"type":"ccccc"},
+ {"keys":"M-< C-f C-f C-f C-f C-f C-f C-n C-n"},
+ {"call":"point","expect":31}
+]}

@@ -1,0 +1,22 @@
+{"name":"91-table-modes","doc":"display.md 6/4.1: logical-line goal column includes table padding; code block is not a table; editing realigns","steps":[
+ {"call":"markdown-mode"},
+ {"type":"| 名前 | 数 |"},{"keys":"RET"},
+ {"type":"|---|--:|"},{"keys":"RET"},
+ {"type":"| りんご | 3 |"},{"keys":"RET"},
+ {"type":"| x | 1000 |"},
+ {"call":"toggle-truncate-lines","expect":true},
+ {"keys":"M-< C-n C-n C-f C-f C-f C-f C-f C-f C-f C-f C-n"},
+ {"call":"point","expect":42},
+ {"call":"toggle-truncate-lines","expect":false},
+ {"args":{"local":true,"name":"line-move-visual","value":false},"call":"set-option"},
+ {"keys":"M-< C-n C-n C-f C-f C-f C-f C-f C-f C-f C-f C-n"},
+ {"call":"point","expect":42},
+ {"call":"erase-buffer"},
+ {"type":"```"},{"keys":"RET"},
+ {"type":"| 名前 | 数 |"},{"keys":"RET"},
+ {"type":"|---|--:|"},{"keys":"RET"},
+ {"type":"| りんご | 3 |"},{"keys":"RET"},
+ {"type":"| x | 1000 |"},
+ {"keys":"M-< C-n C-n C-n C-f C-f C-f C-f C-f C-f C-f C-f C-n"},
+ {"call":"point","expect":48}
+]}
