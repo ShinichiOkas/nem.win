@@ -1,10 +1,9 @@
 // NemCore: Dired。features.md §1。Win32 の窓・描画には依存しない（kernel32・shlwapi・shell32 の IFileOperation）。
 #include "NemCore/Dired.h"
+#include "NemCore/FileIO.h"
 
 #include <windows.h>
-#include <shellapi.h>
 #include <shlwapi.h>
-#include <shobjidl.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -53,11 +52,6 @@ std::optional<std::wstring> parentDir(const std::wstring& p) {
     return d.substr(0, pos);
 }
 
-bool isDirectory(const std::wstring& p) {
-    DWORD a = GetFileAttributesW(p.c_str());
-    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
-}
-
 bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
 std::wstring homeDir() {
@@ -76,25 +70,13 @@ std::wstring abbreviateHome(const std::wstring& path) {
 }
 
 bool toTrash(const std::wstring& path) {
-    // W-19 の表: ごみ箱は IFileOperation（FOFX_RECYCLEONDELETE）。
-    bool ok = false;
-    HRESULT hrInit = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    IFileOperation* op = nullptr;
-    if (SUCCEEDED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&op)))) {
-        op->SetOperationFlags(FOF_NO_UI | FOFX_RECYCLEONDELETE | FOF_NOCONFIRMATION | FOF_SILENT);
-        IShellItem* item = nullptr;
-        if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&item)))) {
-            if (SUCCEEDED(op->DeleteItem(item, nullptr)) && SUCCEEDED(op->PerformOperations())) {
-                BOOL aborted = FALSE;
-                op->GetAnyOperationsAborted(&aborted);
-                ok = !aborted && !exists(path);
-            }
-            item->Release();
-        }
-        op->Release();
+    // ごみ箱は IFileOperation（FileIO の moveToTrash。ごみ箱へ移せないものは消さずに失敗になる）。
+    try {
+        moveToTrash(path);
+    } catch (const NemError&) {
+        return false;
     }
-    if (SUCCEEDED(hrInit)) CoUninitialize();
-    return ok;
+    return !exists(path);
 }
 
 bool deleteRecursive(const std::wstring& path) {
@@ -305,7 +287,7 @@ std::wstring DiredEngine::bufferNameFor(const std::wstring& directory) const {
     base = base.empty() ? L"/" : base + L"/";
     std::wstring name = base;
     int n = 2;
-    while (states_.count(name)) name = base + L"<" + std::to_wstring(n++) + L">";
+    while (states_.count(name) || (host_.bufferExists && host_.bufferExists(name))) name = base + L"<" + std::to_wstring(n++) + L">";
     return name;
 }
 
@@ -317,11 +299,21 @@ void DiredEngine::syncFromBuffer(DiredState& st) {
 }
 
 void DiredEngine::gotoPointLine(DiredState& st) {
-    if (host_.moveBufferWindowToLine) host_.moveBufferWindowToLine(st.bufferName, st.pointLine);
+    if (host_.moveBufferPoint) host_.moveBufferPoint(st.bufferName, st.pointLine, kDiredNameColumn);
+    else if (host_.moveBufferWindowToLine) host_.moveBufferWindowToLine(st.bufferName, st.pointLine);
 }
 
-void DiredEngine::render(DiredState& st) {
-    if (host_.setBufferText) host_.setBufferText(st.bufferName, st.text(), L"dired-mode");
+DiredState& DiredEngine::require() {
+    DiredState* st = current();
+    if (!st) throw NemError(L"Dired のバッファではありません");
+    return *st;
+}
+
+void DiredEngine::render(DiredState& st, bool create) {
+    // モードは作るときだけ付ける（書き直しのたびに dired-mode-hook を走らせない）
+    if (host_.setBufferText) host_.setBufferText(st.bufferName, st.text(), create ? L"dired-mode" : L"");
+    if (create && host_.setBufferDirectory) host_.setBufferDirectory(st.bufferName, st.directory);
+    if (st.sortToggled && host_.setModeLineSuffix) host_.setModeLineSuffix(st.bufferName, st.byDate ? L" by date" : L" by name");
     gotoPointLine(st);
 }
 
@@ -330,10 +322,11 @@ void DiredEngine::refresh(DiredState& st, bool keepFlags) {
     std::wstring pointName;
     if (const DiredEntry* cur = st.entryAtPoint()) pointName = cur->name;
     if (keepFlags) for (const auto& e : st.entries) if (e.flagged) flags[e.name] = true;
+    if (!isDirectory(st.directory)) throw NemError(L"ディレクトリを読めません: " + st.directory);
     st.entries = readDirectory(st.directory);
     for (auto& e : st.entries) if (flags.count(e.name)) e.flagged = true; // 無くなった名前の印は捨てる
     sortDiredEntries(st.entries, st.byDate);
-    st.pointLine = 2;
+    st.pointLine = st.defaultLine();
     for (size_t i = 0; i < st.entries.size(); ++i) if (st.entries[i].name == pointName) { st.pointLine = static_cast<long long>(i + 2); break; }
     render(st);
 }
@@ -348,9 +341,9 @@ DiredState& DiredEngine::open(const std::wstring& directory) {
     st.bufferName = bufferNameFor(directory);
     st.entries = readDirectory(directory);
     sortDiredEntries(st.entries, false);
-    st.pointLine = 2;
+    st.pointLine = st.defaultLine();
     auto& ref = states_[st.bufferName] = std::move(st);
-    render(ref);
+    render(ref, true);
     if (host_.switchToBuffer) host_.switchToBuffer(ref.bufferName);
     return ref;
 }
@@ -363,8 +356,7 @@ Value DiredEngine::dired(const std::wstring& directoryIn) {
 }
 
 Value DiredEngine::diredList() {
-    DiredState* st = current();
-    if (!st) throw NemError(L"Dired のバッファで使います");
+    DiredState* st = &require();
     Value v = Value::obj();
     v.set(L"directory", Value::string(st->directory));
     std::vector<Value> entries;
@@ -382,11 +374,12 @@ Value DiredEngine::diredList() {
 }
 
 Value DiredEngine::flagFileDeletion(long long count) {
-    DiredState* st = current();
-    if (!st) throw NemError(L"Dired のバッファで使います");
+    DiredState* st = &require();
     syncFromBuffer(*st);
-    for (long long i = 0; i < count; ++i) {
-        if (DiredEntry* e = st->entryAtPoint()) { if (e->name != L"..") e->flagged = true; }
+    for (long long i = 0; i < (count < 1 ? 1 : count); ++i) {
+        DiredEntry* e = st->entryAtPoint();
+        if (!e) break;
+        if (e->name != L"..") e->flagged = true;
         if (st->pointLine < st->entryCount() + 1) ++st->pointLine;
     }
     render(*st);
@@ -394,11 +387,12 @@ Value DiredEngine::flagFileDeletion(long long count) {
 }
 
 Value DiredEngine::unmark(long long count) {
-    DiredState* st = current();
-    if (!st) throw NemError(L"Dired のバッファで使います");
+    DiredState* st = &require();
     syncFromBuffer(*st);
-    for (long long i = 0; i < count; ++i) {
-        if (DiredEntry* e = st->entryAtPoint()) e->flagged = false;
+    for (long long i = 0; i < (count < 1 ? 1 : count); ++i) {
+        DiredEntry* e = st->entryAtPoint();
+        if (!e) break;
+        e->flagged = false;
         if (st->pointLine < st->entryCount() + 1) ++st->pointLine;
     }
     render(*st);
@@ -406,15 +400,13 @@ Value DiredEngine::unmark(long long count) {
 }
 
 Value DiredEngine::doFlaggedDelete(bool confirm) {
-    DiredState* st = current();
-    if (!st) throw NemError(L"Dired のバッファで使います");
+    DiredState* st = &require();
     syncFromBuffer(*st);
     std::vector<std::wstring> names;
     for (const auto& e : st->entries) if (e.flagged) names.push_back(e.name);
     if (names.empty()) { if (host_.echo) host_.echo(L"(No deletions requested)"); return Value::integer(0); }
     if (!confirm) throw NemError(L"confirm: true で消す");
-    bool trash = true;
-    if (host_.getOption) { auto v = host_.getOption(L"delete-by-moving-to-trash"); if (v && v->isBool()) trash = v->b; }
+    const bool trash = movesToTrash();
     long long done = 0;
     std::vector<std::wstring> failed;
     for (const auto& n : names) {
@@ -435,38 +427,61 @@ Value DiredEngine::doFlaggedDelete(bool confirm) {
     return Value::integer(done);
 }
 
-Value DiredEngine::doCopy(const std::wstring& to) {
-    DiredState* st = current();
-    if (!st) throw NemError(L"Dired のバッファで使います");
-    syncFromBuffer(*st);
-    const DiredEntry* e = st->entryAtPoint();
+bool DiredEngine::movesToTrash() const {
+    if (host_.getOption) {
+        auto v = host_.getOption(L"delete-by-moving-to-trash");
+        if (v && v->isBool()) return v->b;
+    }
+    return true;
+}
+
+std::vector<std::wstring> DiredEngine::flaggedNames() {
+    DiredState& st = require();
+    std::vector<std::wstring> names;
+    for (const auto& e : st.entries) if (e.flagged) names.push_back(e.name);
+    return names;
+}
+
+std::wstring DiredEngine::copySourceName() {
+    DiredState& st = require();
+    syncFromBuffer(st);
+    const DiredEntry* e = st.entryAtPoint();
     if (!e || e->name == L"..") throw NemError(L"写すファイルの行で使います");
-    std::wstring from = joinPath(st->directory, e->name);
+    return e->name;
+}
+
+Value DiredEngine::doCopy(const std::wstring& to) {
+    DiredState* st = &require();
+    // 名前は写して持つ（refresh が entries を入れ替えるので項目への参照は持ち越さない）
+    const std::wstring name = copySourceName();
+    std::wstring from = joinPath(st->directory, name);
     std::wstring dest = normalizePath(to, st->directory);
-    if (isDirectory(dest)) dest = joinPath(dest, e->name);
+    if (isDirectory(dest)) dest = joinPath(dest, name);
     if (exists(dest)) throw NemError(L"既にあります: " + dest);
+    // ディレクトリを自分の中へ写すと終わらないので断る
+    if (isDirectory(from) && dest.size() > from.size() && isSep(dest[from.size()]) &&
+        _wcsnicmp(dest.c_str(), from.c_str(), from.size()) == 0) {
+        throw NemError(L"写せません: 自分の中へは写せません: " + dest);
+    }
     if (!copyRecursive(from, dest)) throw NemError(L"写せません: " + dest);
     refresh(*st, true);
-    if (host_.echo) host_.echo(L"Copied " + e->name + L" → " + dest);
+    if (host_.echo) host_.echo(L"Copied " + name + L" → " + displayPath(dest));
     return Value::null();
 }
 
 Value DiredEngine::findFile() {
-    DiredState* st = current();
-    if (!st) throw NemError(L"Dired のバッファで使います");
+    DiredState* st = &require();
     syncFromBuffer(*st);
     const DiredEntry* e = st->entryAtPoint();
-    if (!e) throw NemError(L"項目の行で使います");
-    if (e->name == L"..") return upDirectory();
+    if (!e) throw NemError(L"ファイルの行で使います");
     std::wstring p = joinPath(st->directory, e->name);
-    if (e->dir) return Value::string(open(normalizePath(p, st->directory)).bufferName);
-    if (host_.openFileOtherWindow) host_.openFileOtherWindow(p, 1, 1); // 窓の切り替えは中核が決める（仮）
+    if (e->dir) return Value::string(open(normalizePath(p, st->directory)).bufferName); // `..` は親になる
+    if (host_.openFileHere) host_.openFileHere(p); // いまの窓に開く
     return Value::string(p);
 }
 
 Value DiredEngine::upDirectory() {
-    DiredState* st = current();
-    if (!st) throw NemError(L"Dired のバッファで使います");
+    DiredState* st = &require();
     std::optional<std::wstring> parent = parentDir(st->directory);
     if (!parent) return Value::null();
     std::wstring was = lastName(st->directory);
@@ -477,18 +492,16 @@ Value DiredEngine::upDirectory() {
 }
 
 Value DiredEngine::sortToggle() {
-    DiredState* st = current();
-    if (!st) throw NemError(L"Dired のバッファで使います");
+    DiredState* st = &require();
     syncFromBuffer(*st);
     st->byDate = !st->byDate;
+    st->sortToggled = true;
     refresh(*st, true);
-    if (host_.echo) host_.echo(st->byDate ? L"Dired by date" : L"Dired by name");
     return Value::null();
 }
 
 Value DiredEngine::nextLine(long long count) {
-    DiredState* st = current();
-    if (!st) throw NemError(L"Dired のバッファで使います");
+    DiredState* st = &require();
     syncFromBuffer(*st);
     long long target = st->pointLine + count;
     if (target < 2) target = 2;
@@ -499,15 +512,9 @@ Value DiredEngine::nextLine(long long count) {
 }
 
 Value DiredEngine::revert() {
-    DiredState* st = current();
-    if (!st) throw NemError(L"Dired のバッファで使います");
+    DiredState* st = &require();
     syncFromBuffer(*st);
     refresh(*st, true);
-    return Value::null();
-}
-
-Value DiredEngine::quit() {
-    // quit-window は窓の役。ここでは状態を捨てず、中核が bury する（未接続なら何もしない）。
     return Value::null();
 }
 

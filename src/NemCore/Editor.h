@@ -116,6 +116,8 @@ public:
     std::vector<Buffer*> buffersMostRecentFirst();
     // 直前に使っていた（いま窓に出していない）バッファ。excluding を除く。無ければ nullptr。
     Buffer* otherBufferFor(const Buffer* excluding);
+    // バッファを最も古い側へ回す（quit-window。C-x b の既定にならないように）。
+    void buryBuffer(const Buffer& b);
 
     // ---- 窓とフレーム（§7・§8。Frames の部品を束ねる） ----
     //   作業のポイントは Buffer::point（Builtins はこれを使う）。窓の切り替えのたびに窓の目印と同期する:
@@ -292,5 +294,11 @@ void registerPartialEditCommands(Editor& ed);
 // 機能群（FeatureCommands.cpp・features.md）: shell-command・compile・grep・Dired・customize・help の 40 コマンドを
 //   Param/Value 版で登録簿に載せる（registry.json の params・returnType・remote に一致）。
 void registerFeatureCommands(Editor& ed);
+
+// quit-window（features.md §1）・fill-paragraph（§13）・dabbrev-expand（M-/）（EditingCommands.cpp）。
+void registerEditingCommands(Editor& ed);
+
+// ポイントのある段落の行の範囲（1 始まり。空白だけの行で区切る。空の行に居れば次の段落。無ければ nullopt）。M-q・M-h が使う。
+std::optional<std::pair<long long, long long>> paragraphLines(const Buffer& b);
 
 } // namespace nem

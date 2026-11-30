@@ -170,6 +170,7 @@ void ModeRegistry::applyMode(BufferId buffer, const std::wstring& name) {
         }
     }
     // 5: メジャーモードを変える
+    if (st.major != name) st.lighterSuffix.clear();
     st.major = name;
     // 6: 端末でなければ読み取り専用を決める
     if (!st.terminal) {
@@ -315,6 +316,7 @@ std::wstring ModeRegistry::modeLineName(BufferId buffer) const {
     const std::wstring major = st ? st->major : std::wstring(kFundamental);
     std::wstring out;
     if (const MajorModeDecl* d = findMajor(major)) out = d->lighter;
+    if (st) out += st->lighterSuffix;
     for (const auto& n : enabledMinorModes(buffer)) {
         const MinorModeDecl* d = findMinor(n);
         if (!d || d->lighter.empty()) continue;

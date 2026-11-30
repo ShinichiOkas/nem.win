@@ -19,6 +19,8 @@ namespace nemtest { void runJsApiTests(void (*check)(bool, const wchar_t*)); }
 #endif
 // FeaturesTests.cpp（機能群: ProcessRunner・shell-command・compile・grep・Dired・customize・help）
 namespace nemtest { void runFeaturesTests(void (*check)(bool, const wchar_t*)); }
+// DiredMiscTests.cpp（survival-todo T034〜T049: Dired のキーと対話・quit-window・fill-paragraph・revert-buffer・dabbrev-expand）
+namespace nemtest { void runDiredMiscTests(void (*check)(bool, const wchar_t*)); }
 // RenderTests.cpp（NemWin: 格子・窓の配置・顔・Theme の色表・クリップボードの行末。窓無しの計算だけ）
 namespace nemtest { void runRenderTests(void (*check)(bool, const wchar_t*)); }
 // KeymapTests.cpp（キー名・キーマップ・前置き。conformance 19-keys）／OptionsModesTests.cpp（設定項目・モード・フック。conformance 11-options-modes）
@@ -132,6 +134,7 @@ int wmain() {
 
     // 11. 機能群（FeaturesTests.cpp）: ProcessRunner（W-11）・shell-command・compile・grep（W-5）・Dired（W-19）・customize・help
     nemtest::runFeaturesTests(check);
+    nemtest::runDiredMiscTests(check);
 
     // 12. 色付け（HighlightTests.cpp）: 処理本体・jit-lock・codeBlock・highlightHTML・顔の登録簿・AI の組
     nemtest::runHighlightTests(check);

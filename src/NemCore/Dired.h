@@ -58,7 +58,11 @@ struct DiredState {
     std::wstring bufferName;    // `src/`・`src/<2>`
     std::vector<DiredEntry> entries;
     bool byDate = false;
-    long long pointLine = 2;    // 1 始まり。作った直後は 2 行目（`..` の次）
+    bool sortToggled = false;   // s を一度でも押した（モードラインに by date／by name を足す）
+    long long pointLine = 2;    // 1 始まり（1 行目は見出し・2 行目は `..`）
+
+    // 作った直後・名前が見つからないときの行: `..` の次の項目（無ければ `..`）。
+    long long defaultLine() const { return entries.size() > 1 ? 3 : 2; }
 
     // 本文（見出し＋項目の行。各行の末尾に \n）。
     std::wstring text() const;
@@ -80,6 +84,10 @@ public:
     Value flagFileDeletion(long long count);
     Value unmark(long long count);
     Value doFlaggedDelete(bool confirm);
+    // 対話で尋ねるために使う: 印のある名前・delete-by-moving-to-trash・写す元の名前（`..` や見出しの行は誤り）。
+    std::vector<std::wstring> flaggedNames();
+    bool movesToTrash() const;
+    std::wstring copySourceName();
     Value doCopy(const std::wstring& to);
     Value findFile();
     Value upDirectory();
@@ -87,7 +95,9 @@ public:
     Value nextLine(long long count);
     Value previousLine(long long count) { return nextLine(-count); }
     Value revert();
-    Value quit();
+
+    // バッファが閉じられた（状態を捨てる。同じディレクトリは次の dired で作り直す）。
+    void forget(const std::wstring& bufferName) { states_.erase(bufferName); }
 
     // いまのバッファの Dired の状態（Dired でなければ nullptr）。
     DiredState* current();
@@ -105,9 +115,11 @@ public:
 private:
     // バッファのポイントの行を pointLine へ取り込む（いまのバッファが st のときだけ。正はバッファのポイント）。
     void syncFromBuffer(DiredState& st);
-    // pointLine の行へバッファのポイント・窓を動かす。
+    // pointLine の行の名前の頭（41 桁目）へバッファのポイント・窓を動かす。
     void gotoPointLine(DiredState& st);
-    void render(DiredState& st);
+    // いまのバッファの Dired の状態。Dired でなければ誤り。
+    DiredState& require();
+    void render(DiredState& st, bool create = false);
     void refresh(DiredState& st, bool keepFlags);
     DiredState& open(const std::wstring& directory);
     std::wstring currentBufferName() const;

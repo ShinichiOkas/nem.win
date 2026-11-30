@@ -230,6 +230,27 @@ void Editor::installEditorHost() {
         if (!moved) b->setPoint(p);
     };
     host.currentLine = [this]() { return currentBuffer().lineOf(currentBuffer().point()); };
+    // Dired が使う口
+    host.bufferExists = [this](const std::wstring& name) { return findBuffer(name) != nullptr; };
+    host.setBufferDirectory = [this](const std::wstring& name, const std::wstring& dir) { getOrCreateBuffer(name).setDefaultDirectory(dir); };
+    host.moveBufferPoint = [this](const std::wstring& name, long long line, long long column) {
+        Buffer* b = findBuffer(name);
+        if (!b) return;
+        const long long start = b->lineStartOfLine(line);
+        const long long p = std::min(b->lineEnd(start), start + column);
+        b->setPoint(p);
+        for (Window* w : frames_->allWindows()) if (&w->buffer() == b) w->gotoPoint(p);
+    };
+    host.openFileHere = [this](const std::wstring& path) {
+        // 開いていれば切り替えるだけ（ポイントは変えない）。無ければ開く
+        if (Buffer* open = bufferForPath(path)) { switchToBuffer(open->name()); return; }
+        OpenArgs oa;
+        oa.path = path;
+        openFile(oa);
+    };
+    host.setModeLineSuffix = [this](const std::wstring& name, const std::wstring& suffix) {
+        if (Buffer* b = findBuffer(name)) modes.setLighterSuffix(b, suffix);
+    };
     host.stateDirectory = [this]() {
         std::wstring home = envVar(L"USERPROFILE");
         return home + L"\\.nem";
@@ -256,6 +277,7 @@ void Editor::installEditorHost() {
     registerFrameCommands(*this);
     registerPartialEditCommands(*this);
     registerFeatureCommands(*this);
+    registerEditingCommands(*this);
     // 機能群の登録の後にも本実装を載せ直す（同じ名前の上書きを防ぐ。台本 01〜06 のコマンドが正）。
     registerBuiltins(*this);
 }
@@ -359,6 +381,12 @@ void Editor::showInOtherWindow(Buffer& b) {
     syncPointFromWindow();
 }
 
+void Editor::buryBuffer(const Buffer& b) {
+    auto it = std::find_if(buffers_.begin(), buffers_.end(), [&](const std::unique_ptr<Buffer>& p) { return p.get() == &b; });
+    if (it == buffers_.end()) return;
+    std::rotate(it, it + 1, buffers_.end()); // 内部は最近使った順（末尾が最も古い）
+}
+
 Buffer* Editor::otherBufferFor(const Buffer* excluding) {
     std::vector<Buffer*> rest;
     for (auto& b : buffers_) if (b.get() != excluding) rest.push_back(b.get());
@@ -391,6 +419,7 @@ void Editor::killBuffer(const std::wstring& name) {
         }
         previewClosed(*raw); // closePreview が呼び返していなくても記録を消す
     }
+    if (dired) dired->forget(raw->name());
     modes.forgetBuffer(raw);
     options.clearBufferValues(raw);
     highlighter.forget(*raw);

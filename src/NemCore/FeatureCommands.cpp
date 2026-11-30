@@ -179,7 +179,14 @@ void registerFeatureCommands(Editor& ed) {
     // ---- Dired（§7） ----
     def(reg, L"dired", L"ディレクトリを Dired で開く（C-x d）。戻り値はバッファ名",
         {Param::requiredString(L"directory", L"ディレクトリ（~ 可）")}, L"string", true, L"write", true,
-        [E](const CallContext& cc) -> Value { return E->dired->dired(cc.string(L"directory")); });
+        [E](const CallContext& cc) -> Value { return E->dired->dired(cc.string(L"directory")); },
+        // 引数無しの対話: nem.mac は ask("Dired (directory): "、初期値はいまのディレクトリ)。
+        askOneString(E, L"directory", L"Dired (directory): ", L"file", [E] {
+            AskOptions o;
+            o.initial = displayPath(E->currentBuffer().defaultDirectory());
+            if (!o.initial.empty() && o.initial.back() != L'\\' && o.initial.back() != L'/') o.initial += o.initial == L"~" ? L"/" : L"\\";
+            return o;
+        }));
     def(reg, L"dired-list", L"Dired の中身 {directory, entries}", {}, L"object", false, L"read", false,
         [E](const CallContext&) -> Value { return E->dired->diredList(); });
     def(reg, L"dired-flag-file-deletion", L"削除の印 D を付ける（d）", {Param::count()}, L"null", true, L"write", false,
@@ -192,20 +199,15 @@ void registerFeatureCommands(Editor& ed) {
         // 引数無しの対話（nem.mac Dired.swift の interactive）: 印が無ければ echo だけ。あれば「Move to Trash <名前>? (yes or no) 」と尋ね、y で始まれば confirm: true で消す。
         [E](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
             if (const Value* c = args.get(L"confirm"); c && c->isBool() && c->b) { proceed(args); return; }
-            Value list = E->dired->diredList();
-            std::vector<std::wstring> names;
-            if (const Value* es = list.get(L"entries")) {
-                for (const auto& e : es->list) {
-                    const Value* f = e.get(L"flagged");
-                    const Value* n = e.get(L"name");
-                    if (f && f->isBool() && f->b && n && n->isString()) names.push_back(n->s);
-                }
-            }
+            std::vector<std::wstring> names = E->dired->flaggedNames();
             if (names.empty()) { E->dired->doFlaggedDelete(false); return; } // 「(No deletions requested)」を echo して 0 を返す
             if (!E->askString) throw NemError(L"dired-do-flagged-delete: confirm が要ります（対話では集められません）");
-            std::wstring what = names.size() == 1 ? names[0] : std::to_wstring(names.size()) + L" files";
-            E->askString(L"Move to Trash " + what + L"? (yes or no) ", L"minibuffer", [args, proceed](const std::wstring& input) mutable {
+            std::sort(names.begin(), names.end());
+            const std::wstring verb = E->dired->movesToTrash() ? L"Move to Trash " : L"Delete ";
+            const std::wstring what = names.size() == 1 ? names[0] : std::to_wstring(names.size()) + L" files";
+            E->askString(verb + what + L"? (yes or no) ", L"minibuffer", [E, args, proceed](const std::wstring& input) mutable {
                 if (!input.empty() && (input[0] == L'y' || input[0] == L'Y')) { args.set(L"confirm", Value::boolean(true)); proceed(args); }
+                else E->echo(L"");
             });
         });
     def(reg, L"dired-find-file", L"ポイントの行のファイル・ディレクトリを開く（RET）", {}, L"null", true, L"write", false,
@@ -219,7 +221,21 @@ void registerFeatureCommands(Editor& ed) {
     def(reg, L"dired-previous-line", L"前の項目へ（p）", {Param::count()}, L"null", true, L"write", false,
         [E](const CallContext& cc) -> Value { E->dired->previousLine(cc.integer(L"count", 1)); E->syncPointToWindow(); return Value::null(); });
     def(reg, L"dired-do-copy", L"ポイントの行のファイルを写す（C）", {Param::requiredString(L"to", L"写す先（~ 可）")}, L"null", true, L"write", true,
-        [E](const CallContext& cc) -> Value { E->dired->doCopy(cc.string(L"to")); return Value::null(); });
+        [E](const CallContext& cc) -> Value { E->dired->doCopy(cc.string(L"to")); return Value::null(); },
+        // 引数無しの対話: nem.mac は「Copy <名前> to: 」（初期値はいまのディレクトリ）。ファイルの行でなければ尋ねる前に誤り。
+        [E](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+            const Value* v = args.get(L"to");
+            if (v && v->isString() && !v->s.empty()) { proceed(args); return; }
+            const std::wstring name = E->dired->copySourceName();
+            if (!E->askString) throw NemError(L"引数 to が要ります（対話では集められません）");
+            AskOptions o;
+            o.initial = displayPath(E->currentBuffer().defaultDirectory());
+            if (!o.initial.empty() && o.initial.back() != L'\\' && o.initial.back() != L'/') o.initial += o.initial == L"~" ? L"/" : L"\\";
+            E->askString(L"Copy " + name + L" to: ", L"file", [args, proceed](const std::wstring& input) mutable {
+                args.set(L"to", Value::string(input));
+                proceed(args);
+            }, o);
+        });
 
     // ---- customize（§17） ----
     def(reg, L"customize", L"設定項目と顔を *Customize* に並べる", {}, L"null", false, L"write", false,

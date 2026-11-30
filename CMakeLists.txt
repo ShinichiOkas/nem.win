@@ -68,6 +68,8 @@ add_library(NemCore STATIC
   src/NemCore/FrameCommands.cpp
   src/NemCore/PartialEditCommands.cpp
   src/NemCore/FeatureCommands.cpp
+  # quit-window・fill-paragraph・dabbrev-expand
+  src/NemCore/EditingCommands.cpp
 )
 target_include_directories(NemCore PUBLIC src)
 # FileIO のごみ箱（IFileOperation）と SHCreateItemFromParsingName、Persist の ACL（SDDL の変換）
@@ -184,6 +186,8 @@ add_executable(nem-selftest
   src/nem-selftest/TerminalSessionTests.cpp
   src/nem-selftest/RenderTests.cpp
   src/nem-selftest/FeaturesTests.cpp
+  # Dired（キー列・対話の口を通す）・quit-window・fill-paragraph・revert-buffer・dabbrev-expand（survival-todo T034〜T049）
+  src/nem-selftest/DiredMiscTests.cpp
   src/nem-selftest/HighlightTests.cpp
   src/nem-selftest/FilesWindowsTests.cpp
   src/nem-selftest/LaunchTests.cpp

@@ -55,7 +55,8 @@ void writeFileAtomic(const std::wstring& absPath, const std::vector<unsigned cha
 std::optional<unsigned long long> lastWriteTime(const std::wstring& absPath);
 
 // ごみ箱へ（IFileOperation・FOFX_RECYCLEONDELETE。確認の窓は出さない）。失敗は NemError。
-void moveToTrash(const std::wstring& absPath);
+//   ごみ箱を使えない場所のものは消さずに失敗する。戻り値はごみ箱の中の実体のパス（分からなければ空）。
+std::wstring moveToTrash(const std::wstring& absPath);
 
 // Win32 の誤りコードを日本語でなく OS の文言で（文末の改行は除く）。
 std::wstring win32ErrorMessage(unsigned long code);

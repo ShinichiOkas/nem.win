@@ -115,6 +115,8 @@ public:
     void setSyntaxResolver(std::function<const SyntaxRules*(const std::wstring& mode)> f) { syntaxOf_ = std::move(f); }
     // ファイル名 → モードの名前（無ければ "fundamental-mode" か空）。
     void setModeForFileName(std::function<std::wstring(const std::wstring& fileName)> f) { modeForFile_ = std::move(f); }
+    // モードの色付けの規則（無ければ nullptr）。M-/ が語の記号（extraWordChars）を引く。
+    const SyntaxRules* rulesFor(const std::wstring& mode) const { return syntaxOf_ ? syntaxOf_(mode) : nullptr; }
     // モードの名前が登録されているか。
     void setHasMode(std::function<bool(const std::wstring& mode)> f) { hasMode_ = std::move(f); }
 

@@ -227,7 +227,58 @@ std::optional<unsigned long long> lastWriteTime(const std::wstring& absPath) {
     return t.QuadPart;
 }
 
-void moveToTrash(const std::wstring& absPath) {
+namespace {
+
+// 消す直前に「ごみ箱へ移せる」ことを確かめる。FOF_NOCONFIRMATION の下では、ごみ箱の無い場所のものは
+// 何も尋ねずに完全に消えるので、TSF_DELETE_RECYCLE_IF_POSSIBLE が立っていなければ止める。
+// 移した先（ごみ箱の中の実体のパス）も覚える。呼び出しの間だけ生きるので参照は数えない。
+class RecycleOnlySink final : public IFileOperationProgressSink {
+public:
+    bool refused = false;
+    std::wstring recycledPath;
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override {
+        if (riid == __uuidof(IUnknown) || riid == __uuidof(IFileOperationProgressSink)) {
+            *out = static_cast<IFileOperationProgressSink*>(this);
+            return S_OK;
+        }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return 2; }
+    ULONG STDMETHODCALLTYPE Release() override { return 1; }
+    HRESULT STDMETHODCALLTYPE StartOperations() override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE FinishOperations(HRESULT) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE PreRenameItem(DWORD, IShellItem*, LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE PostRenameItem(DWORD, IShellItem*, LPCWSTR, HRESULT, IShellItem*) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE PreMoveItem(DWORD, IShellItem*, IShellItem*, LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE PostMoveItem(DWORD, IShellItem*, IShellItem*, LPCWSTR, HRESULT, IShellItem*) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE PreCopyItem(DWORD, IShellItem*, IShellItem*, LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE PostCopyItem(DWORD, IShellItem*, IShellItem*, LPCWSTR, HRESULT, IShellItem*) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE PreDeleteItem(DWORD flags, IShellItem*) override {
+        if (flags & TSF_DELETE_RECYCLE_IF_POSSIBLE) return S_OK;
+        refused = true;
+        return E_ABORT;
+    }
+    HRESULT STDMETHODCALLTYPE PostDeleteItem(DWORD, IShellItem*, HRESULT, IShellItem* newlyCreated) override {
+        PWSTR path = nullptr;
+        if (newlyCreated && SUCCEEDED(newlyCreated->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path) {
+            if (recycledPath.empty()) recycledPath = path; // ディレクトリは先に中身の通知が来ることがある
+            CoTaskMemFree(path);
+        }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE PreNewItem(DWORD, IShellItem*, LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE PostNewItem(DWORD, IShellItem*, LPCWSTR, LPCWSTR, DWORD, HRESULT, IShellItem*) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE UpdateProgress(UINT, UINT) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE ResetTimer() override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE PauseTimer() override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE ResumeTimer() override { return S_OK; }
+};
+
+} // namespace
+
+std::wstring moveToTrash(const std::wstring& absPath) {
     const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     const bool uninit = SUCCEEDED(init); // RPC_E_CHANGED_MODE なら既に初期化済み（Uninitialize しない）
     auto fail = [&](HRESULT hr) {
@@ -242,16 +293,22 @@ void moveToTrash(const std::wstring& absPath) {
     IShellItem* item = nullptr;
     hr = SHCreateItemFromParsingName(absPath.c_str(), nullptr, IID_PPV_ARGS(&item));
     if (FAILED(hr)) { op->Release(); fail(hr); }
-    hr = op->DeleteItem(item, nullptr);
+    RecycleOnlySink sink;
+    hr = op->DeleteItem(item, &sink);
     item->Release();
     if (FAILED(hr)) { op->Release(); fail(hr); }
     hr = op->PerformOperations();
     BOOL aborted = FALSE;
     op->GetAnyOperationsAborted(&aborted);
     op->Release();
+    if (sink.refused) {
+        if (uninit) CoUninitialize();
+        throw NemError(absPath + L" をごみ箱へ移せません: この場所はごみ箱を使えません（消していません）");
+    }
     if (FAILED(hr)) fail(hr);
     if (aborted) fail(E_ABORT);
     if (uninit) CoUninitialize();
+    return sink.recycledPath;
 }
 
 // ---- バッファのファイルの状態 ----

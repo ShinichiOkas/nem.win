@@ -478,18 +478,9 @@ void registerBuiltins(Editor& ed) {
     defPlain(L"mark-paragraph", L"段落を領域にする（M-h）", true, L"null",
              [](Editor& e, const CallContext&) {
                  Buffer& b = e.currentBuffer();
-                 auto blank = [&](long long line1) {
-                     const long long s = b.lineStartOfLine(line1);
-                     const std::wstring t = b.substring(s, b.lineEnd(s));
-                     return t.find_first_not_of(L" \t　 ") == std::wstring::npos;
-                 };
-                 const long long lc = b.lineCount();
-                 long long l = b.lineOf(b.point());
-                 while (l <= lc && blank(l)) ++l;
-                 if (l > lc) throw NemError(L"段落がありません");
-                 long long s = l, t = l;
-                 while (s > 1 && !blank(s - 1)) --s;
-                 while (t < lc && !blank(t + 1)) ++t;
+                 const auto range = paragraphLines(b);
+                 if (!range) throw NemError(L"段落がありません");
+                 const long long s = range->first, t = range->second;
                  b.setPoint(b.lineStartOfLine(s));
                  b.setMark(std::min(b.size(), b.lineEnd(b.lineStartOfLine(t)) + 1));
                  b.markActive = true;

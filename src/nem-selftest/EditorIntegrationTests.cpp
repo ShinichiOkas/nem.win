@@ -468,6 +468,7 @@ void testRegistryMatch(void (*check)(bool, const wchar_t*)) {
         L"find-file-other-frame", L"switch-to-buffer-other-frame", L"dired-other-frame", L"buffer-menu-this-window",
         L"buffer-lines", L"search-lines", L"replace-text", L"apply-patch", L"revert-buffer", L"revert-buffer-with-coding-system",
         L"describe-coding-system", L"set-buffer-file-coding-system", L"set-option", L"keyboard-quit",
+        L"quit-window", L"fill-paragraph", L"dabbrev-expand",
     };
     std::wstring path = findRegistryJson();
     if (path.empty()) { check(false, L"registry.json: external/nem.mac/docs/spec/generated/registry.json not found (submodule?)"); return; }

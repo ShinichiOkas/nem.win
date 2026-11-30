@@ -51,6 +51,7 @@ struct BufferModeState {
     bool readOnly = false;             // いまの読み取り専用
     bool userReadOnly = false;         // 利用者が read-only-mode（C-x C-q）で付けた
     bool terminal = false;             // 端末のバッファ
+    std::wstring lighterSuffix;        // メジャーモードの名前の後ろに足す（Dired の " by date"。モードを変えると消える）
 };
 
 class ModeRegistry {
@@ -99,6 +100,7 @@ public:
     std::vector<std::pair<std::wstring, std::wstring>> autoModeRules() const; // (正規表現, モード)
 
     // ---- 表示（§2.7・§2.8） ----
+    void setLighterSuffix(BufferId buffer, const std::wstring& suffix) { state(buffer).lighterSuffix = suffix; }
     std::wstring modeLineName(BufferId buffer) const;   // lighter（メジャー＋マイナー、空白区切り）
     Value modeInfo(BufferId buffer) const;              // {major, lighter, minor}
     std::wstring describeMode(BufferId buffer) const;   // *Help* の本文

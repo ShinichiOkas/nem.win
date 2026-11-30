@@ -52,6 +52,17 @@ struct EditorHost {
     std::function<long long()> currentLine;
     // いまのバッファをこの窓に切り替える（名前）。
     std::function<void(const std::wstring& bufferName)> switchToBuffer;
+    // ---- Dired が使う口 ----
+    // 名前のバッファがあるか。
+    std::function<bool(const std::wstring& bufferName)> bufferExists;
+    // 名前のバッファの default-directory を置く。
+    std::function<void(const std::wstring& bufferName, const std::wstring& directory)> setBufferDirectory;
+    // 名前のバッファ（とそれを出している窓）のポイントを、1 始まりの行・0 始まりの桁（行末で切る）へ。
+    std::function<void(const std::wstring& bufferName, long long line, long long column)> moveBufferPoint;
+    // ファイルをいまの窓に開く（開いていればそのバッファに切り替え、ポイントは変えない）。
+    std::function<void(const std::wstring& path)> openFileHere;
+    // 名前のバッファのモードラインの名前の後ろに足す文字列（Dired の " by date"）。
+    std::function<void(const std::wstring& bufferName, const std::wstring& suffix)> setModeLineSuffix;
     // 状態の置き場（%USERPROFILE%\.nem。末尾の区切りなし）。無ければ環境変数から求める。
     std::function<std::wstring()> stateDirectory;
     // 設定項目を全体の値として変える（customize）。

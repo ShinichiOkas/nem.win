@@ -134,7 +134,18 @@ void registerPartialEditCommands(Editor& ed) {
     def(reg, L"revert-buffer", L"ファイルから読み直す（編集は捨てる）", {}, L"null", true, L"write", false,
         [E](const CallContext&) -> Value {
             Buffer& b = E->currentBuffer();
-            if (b.majorMode == L"dired-mode" && E->dired) { E->dired->revert(); return Value::null(); }
+            if (b.majorMode == L"dired-mode" && E->dired) { E->dired->revert(); E->syncPointToWindow(); return Value::null(); }
+            // *compilation*・*grep*: 同じコマンドを同じディレクトリでもう一度
+            if (E->compile && (b.majorMode == L"compilation-mode" || b.majorMode == L"grep-mode")) {
+                if (CompilationState* run = E->compile->stateOf(b.name())) {
+                    const std::wstring name = run->bufferName, command = run->command, directory = run->directory;
+                    const bool isGrep = run->isGrep;
+                    E->compile->startInBuffer(name, command, directory, isGrep);
+                    return Value::null();
+                }
+            }
+            if (b.majorMode == L"customize-mode") { E->registry.call(L"customize-refresh"); return Value::null(); }
+            if (b.majorMode == L"buffer-menu-mode") { E->registry.call(L"list-buffers"); return Value::null(); }
             FileState& st = fileStateOrThrow(*E, b);
             FileCoding read = reloadInto(b, st, st.readExplicit);
             st.coding = st.saveExplicit ? *st.saveExplicit : read;
