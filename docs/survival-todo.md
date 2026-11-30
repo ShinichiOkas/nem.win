@@ -6,10 +6,10 @@
 ## 進捗（更新するたびに数え直す）
 
 - 全 86 件 + 利用者報告 2 件（R01・R02）
-- 済（撮影または selftest で確認済み）: 84 件 + 報告 2 件
+- 済（撮影または selftest で確認済み）: 85 件 + 報告 2 件
 - 不具合: 0 件
 - 未実装（登録簿にコマンドが無い・implemented:false）: 0 件
-- 着手中（裏の役）: 2 件（T050・T077）
+- 着手中（裏の役）: 1 件（T050）
 - 未確認（nem.win での実装状況をまだ確かめていない）: 0 件
 
 確かめの土台（2026-11-30）: `nem-selftest` は 47fd1f8 で 1044/1044 通過。`nem-spec --registry` の出力は、コマンド 198 件・未実装 2 件（scroll-down-command・scroll-up-command）・全体キーマップ 136 件。備考の「キー列台本」「selftest」は中核の検査で確認したことを指し、「窓で確認」は nem.exe を起こしてキー列を窓へ送り、撮影（`scripts/snapshot.ps1`）やファイルの中身で確かめたことを指す。`spec-diff.py` の nem.mac との食い違いは初回の測定で 85 件（その後は測り直していない。個別は各項目の備考）。
@@ -188,7 +188,7 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T077 | M-x の TAB・SPC 補完 | 着手中 | 役D: 中核の検査で確認: M-x の候補は実装済みの全コマンドで、SPC 補完・一致必須。TAB・SPC の動き自体は窓の側（main.cpp CompleteMinibuffer）なので窓で確認中 |
+| T077 | M-x の TAB・SPC 補完 | 済 | 役D: 窓で確認（撮影: M-x name-la TAB で一意に補完／split-w TAB TAB で共通の頭と候補／desc SPC で describe-／help-with-t RET で一意に確定して実行）。候補が実装済みの全コマンドであることは中核の検査。nem.mac との違い（NemWin の持ち場）: 候補は *Completions* でなくミニバッファ内に 30 件まで出す。? の一覧は撮っていない |
 | T078 | `<f1>` k（describe-key） | 済 | 役D: 窓で確認（撮影: <f1> k C-x C-f → エコーと、別の窓の *Help* にキー・引数・戻り値・ツール定義）。C-h は DEL のまま。直した: *Help* が登録簿の古い写しを引き、引数・記録の欄が出ず、後から登録するコマンドが無いか「未実装」になった。<f1> <f1> は中核の検査 |
 | T079 | `<f1>` c（describe-key-briefly） | 済 | 役D: 窓で確認（撮影: <f1> c C-x C-s → エコー C-x C-s runs the command save-buffer）。未定義の列と、前置きでなくなった所で読むのを止めることは中核の検査 |
 | T080 | `<f1>` w（where-is） | 済 | 役D: 窓で確認（撮影: <f1> w call-last-kbd-macro RET → call-last-kbd-macro is on C-x e）。いま効くキーをキーマップの引き順で選ぶように直した（commands.md §11.5）。無いコマンド・キーの無いコマンドは中核の検査 |
