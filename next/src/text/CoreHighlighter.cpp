@@ -30,7 +30,8 @@ class SyntaxHighlighterImpl final : public SyntaxHighlighter {
     return text::compileSyntax(spec, unused);
   }
 
-  void spans(Editor& ed, Buffer& b, LineNo first, LineNo count, std::vector<std::vector<HighlightSpan>>& out) override {
+  void spans(Editor& ed, Buffer& b, LineNo first, LineNo count, std::vector<std::vector<HighlightSpan>>& out,
+             const std::vector<std::pair<Pos, Pos>>* clip) override {
     out.assign(static_cast<std::size_t>(std::max<LineNo>(count, 0)), {});
     const BufferModeState* state = ed.modes().findState(b.id);
     if (!state || state->terminal) return;
@@ -41,7 +42,7 @@ class SyntaxHighlighterImpl final : public SyntaxHighlighter {
     }
     engine_.setLookup(lookup(ed));
     std::vector<std::vector<text::ColorSpan>> raw;
-    caches_[b.id].lines(engine_, b.text, syntax, first, count, raw);
+    caches_[b.id].lines(engine_, b.text, syntax, first, count, raw, clip);
     std::set<std::wstring> made;
     for (std::size_t i = 0; i < raw.size() && i < out.size(); ++i) {
       out[i].reserve(raw[i].size());

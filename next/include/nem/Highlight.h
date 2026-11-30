@@ -92,8 +92,9 @@ class HighlightEngine {
 class HighlightCache {
  public:
   // 行 [first, first+count) の区間を返す（out の大きさは count。無い行は空）。syntax が nullptr なら全部空。
+  // clip（あれば大きさ count）: second が 0 以上の行は [first, second) に掛かる区間だけを写す（とても長い行の区間は十万を超える）
   void lines(HighlightEngine& engine, const Text& text, const std::shared_ptr<const Syntax>& syntax, LineNo first, LineNo count,
-             std::vector<std::vector<ColorSpan>>& out);
+             std::vector<std::vector<ColorSpan>>& out, const std::vector<std::pair<Pos, Pos>>* clip = nullptr);
   // 行 line の頭の状態（2 以上はコードブロックの中）
   LineState entryState(HighlightEngine& engine, const Text& text, const std::shared_ptr<const Syntax>& syntax, LineNo line);
   // 最初からやり直す（モードの定義し直し・埋め込みの言語の規則が変わった・本文を持ち替えた）

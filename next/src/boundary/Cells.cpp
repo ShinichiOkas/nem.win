@@ -78,7 +78,7 @@ Pos LineLayout::nearest(int r, double column) const {
   return column > x[static_cast<std::size_t>(i)] + widths[static_cast<std::size_t>(i)] / 2.0 ? i + 1 : i;
 }
 
-LineLayout layoutLine(const std::wstring& text, const std::vector<std::uint32_t>& offsets, int tabWidth, int wrapLimit,
+LineLayout layoutLine(std::wstring_view text, const std::vector<std::uint32_t>& offsets, int tabWidth, int wrapLimit,
                       const TableLine* table) {
   LineLayout l;
   const Pos n = offsets.empty() ? 0 : static_cast<Pos>(offsets.size()) - 1;
@@ -97,8 +97,11 @@ LineLayout layoutLine(const std::wstring& text, const std::vector<std::uint32_t>
   for (Pos i = 0; i < n; ++i) {
     const std::size_t a = offsets[static_cast<std::size_t>(i)], b = offsets[static_cast<std::size_t>(i) + 1];
     const int pad = padAt(i);
-    const int w = b - a == 1 && text[a] == L'\t' ? tab - static_cast<int>((logical + pad) % tab)
-                                                : cellWidth(std::wstring_view(text).substr(a, b - a));
+    // ASCII の 1 字は表を引かない（とても長い行で効く。cellWidth と同じ値）
+    const int w = b - a != 1 ? cellWidth(text.substr(a, b - a))
+                  : text[a] == L'\t' ? tab - static_cast<int>((logical + pad) % tab)
+                  : text[a] < 0x80  ? 1
+                                    : cellWidth(text.substr(a, 1));
     if (wrapLimit > 0 && col + pad + w > wrapLimit && i > l.rowStarts.back()) {
       l.rowStarts.push_back(i);
       col = 0;

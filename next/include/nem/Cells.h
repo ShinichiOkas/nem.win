@@ -46,7 +46,7 @@ struct LineLayout {
 
 // offsets: 書記素 i は text の [offsets[i], offsets[i+1])。大きさは書記素の数 + 1。
 // wrapLimit: 中身の桁の上限（§2 の C − 1）。0 以下は折り返さない。table: 表の行の詰め物（無ければ nullptr）
-LineLayout layoutLine(const std::wstring& text, const std::vector<std::uint32_t>& offsets, int tabWidth, int wrapLimit,
+LineLayout layoutLine(std::wstring_view text, const std::vector<std::uint32_t>& offsets, int tabWidth, int wrapLimit,
                       const TableLine* table = nullptr);
 
 }  // namespace nem::core

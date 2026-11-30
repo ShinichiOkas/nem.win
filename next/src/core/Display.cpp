@@ -7,14 +7,24 @@
 
 namespace nem::core {
 
-std::vector<std::uint32_t> graphemeOffsets(const Buffer& b, LineNo line) {
-  const Pos ls = b.text.lineStart(line), le = b.text.lineEnd(line);
-  const U16 u0 = b.text.toU16(ls);
-  std::vector<std::uint32_t> r;
-  r.reserve(static_cast<std::size_t>(le - ls + 1));
-  for (Pos p = ls; p <= le; ++p) r.push_back(static_cast<std::uint32_t>(b.text.toU16(p) - u0));
-  return r;
-}
+std::vector<std::uint32_t> graphemeOffsets(const Buffer& b, LineNo line) { return b.text.lineOffsets(line); }
+
+namespace {
+
+// とても長い行の置き方の覚え（バッファに付ける）。1 打の中で何度も ScreenLines を作る（移動・先頭・写し）ので、
+// 本文・幅・タブが同じ間は置き直さない
+struct LongLines {
+  struct Entry {
+    Version version = 0;
+    LineNo line = -1;
+    int tab = 0, wrap = 0;
+    std::shared_ptr<const ScreenLines::Placed> placed;
+  };
+  static constexpr std::size_t kMax = 4;
+  std::vector<Entry> entries;  // 新しく使った順
+};
+
+}  // namespace
 
 bool bufferBool(Editor& ed, const Buffer& b, const std::wstring& name) {
   const Value v = ed.options().value(name, b.id);
@@ -40,21 +50,40 @@ ScreenLines::ScreenLines(Editor& ed, const Window& w, Buffer& b, bool noWrap) : 
 
 const ScreenLines::Placed& ScreenLines::line(LineNo n) {
   const auto it = cache_.find(n);
-  if (it != cache_.end()) return it->second;
-  Placed p;
+  if (it != cache_.end()) return *it->second;
+  auto made = std::make_shared<Placed>();
+  Placed& p = *made;
   if (terminal_) {  // 端末の写しは、エミュレータの幅で折り返さずに置く（Shell の格子）。ここでは 1 行 = 1 表示行だけを持つ
     const Pos len = b_.text.lineEnd(n) - b_.text.lineStart(n);
     p.layout.widths.assign(static_cast<std::size_t>(len), 1);
     for (Pos i = 0; i <= len; ++i) p.layout.x.push_back(static_cast<int>(i));
     p.layout.rowStarts.push_back(0);
   } else {
-    p.offsets = graphemeOffsets(b_, n);
     p.table = tableLine(ed_, b_, n);
     // 表の行は折り返さない（列がずれるので、横にずらして見せる）。右端の 1 桁は印と行末のカーソルに空ける
     const int wrap = truncated_ || noWrap_ || p.table ? 0 : std::max(1, columns_ - 1);
-    p.layout = layoutLine(b_.text.lineText(n), p.offsets, tab_, wrap, p.table.get());
+    const bool keep = !p.table && b_.text.lineEnd(n) - b_.text.lineStart(n) > kLongLine;
+    if (keep) {
+      std::vector<LongLines::Entry>& kept = b_.ensure<LongLines>(L"long-lines").entries;
+      for (std::size_t i = 0; i < kept.size(); ++i) {
+        const LongLines::Entry& e = kept[i];
+        if (e.version == b_.text.version() && e.line == n && e.tab == tab_ && e.wrap == wrap) {
+          std::rotate(kept.begin(), kept.begin() + static_cast<std::ptrdiff_t>(i), kept.begin() + static_cast<std::ptrdiff_t>(i) + 1);
+          return *cache_.emplace(n, kept.front().placed).first->second;
+        }
+      }
+    }
+    p.offsets = graphemeOffsets(b_, n);
+    p.layout = layoutLine(b_.text.lineView(n), p.offsets, tab_, wrap, p.table.get());
+    if (keep) {
+      std::vector<LongLines::Entry>& kept = b_.ensure<LongLines>(L"long-lines").entries;
+      // 前の版の置き方は使わないので捨てる（大きい行は 1 つで数十 MB）
+      std::erase_if(kept, [&](const LongLines::Entry& e) { return e.version != b_.text.version(); });
+      if (kept.size() >= LongLines::kMax) kept.pop_back();
+      kept.insert(kept.begin(), {b_.text.version(), n, tab_, wrap, made});
+    }
   }
-  return cache_.emplace(n, std::move(p)).first->second;
+  return *cache_.emplace(n, std::move(made)).first->second;
 }
 
 VisualRow ScreenLines::rowOf(Pos point) {

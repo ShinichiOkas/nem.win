@@ -211,6 +211,24 @@ std::wstring Text::lineText(LineNo line) const {
   return f.line->s.substr(0, f.line->bodyLength());
 }
 
+std::wstring_view Text::lineView(LineNo line) const {
+  const Found f = impl_->tree.byLine(std::clamp<LineNo>(line, 0, lineCount() - 1));
+  return std::wstring_view(f.line->s).substr(0, f.line->bodyLength());
+}
+
+std::vector<std::uint32_t> Text::lineOffsets(LineNo line) const {
+  const Found f = impl_->tree.byLine(std::clamp<LineNo>(line, 0, lineCount() - 1));
+  const std::size_t n = static_cast<std::size_t>(f.line->graphemes) - (f.line->endsWithNewline() ? 1 : 0);
+  std::vector<std::uint32_t> r;
+  if (f.line->bounds.empty()) {
+    r.resize(n + 1);
+    for (std::size_t i = 0; i <= n; ++i) r[i] = static_cast<std::uint32_t>(i);
+  } else {
+    r.assign(f.line->bounds.begin(), f.line->bounds.begin() + static_cast<std::ptrdiff_t>(n + 1));
+  }
+  return r;
+}
+
 std::wstring Text::substring(Pos start, Pos end) const {
   start = clamp(start);
   end = clamp(end);

@@ -1,5 +1,5 @@
 ﻿# nem-next の速さと軽さの測定（docs/performance-next.md）。旧版の scripts/perf.ps1（main）と同じ項目・同じ中身のファイルで測る。
-#   pwsh -File next\perf.ps1 [-Exe next\build\nem-next.exe] [-Select startup,keys,big,replace,memory,size] [-Label 名前]
+#   pwsh -File next\perf.ps1 [-Exe next\build\nem-next.exe] [-Select startup,keys,big,long,replace,memory,size] [-Label 名前]
 # exe と nem-resources を一時フォルダに写して測る。窓は画面の外・非アクティブ（NEM_SHELL_OFFSCREEN=1）。
 # 打鍵は自分が起こした窓へ WM_COPYDATA で差し込む（next/src/shell/ShellPerf.h。修飾キーの実際の状態を読まない・実入力は注入しない）。
 # 値は「中核の列へ積んだ時刻 → その打鍵を含む写しを描き終えた時刻（EndDraw・Present の後）」の ms。
@@ -424,6 +424,51 @@ function Invoke-Big {
     }
 }
 
+# とても長い 1 行（K-DISP-3）。minjs は詰めた JS の形、ja は日本語、ascii は英字。折り返しと横送り（C-x x t）の両方
+function New-LongFile([string]$name, [string]$kind, [int]$bytes) {
+    $path = Join-Path $work $name
+    $unit = switch ($kind) {
+        "minjs" { 'var a1=function(x){return x*2+"s"};/*c*/if(a1(3)>4){a1(5)}' }
+        "ja" { 'nem は軽快なエディタです。起動は速く、打鍵はすぐ画面に出ます。' }
+        default { 'The quick brown fox jumps over the lazy dog. ' }
+    }
+    $n = [int][Math]::Ceiling($bytes / [System.Text.Encoding]::UTF8.GetByteCount($unit))
+    $text = (New-Object System.Text.StringBuilder).Insert(0, $unit, $n).Append("`nZZEND`n").ToString()
+    [System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))
+    [void][System.IO.File]::ReadAllBytes($path)
+    return $path
+}
+function Invoke-Long {
+    foreach ($case in @(@("ascii", "txt", 1), @("ascii", "txt", 4), @("ja", "txt", 3), @("minjs", "js", 1), @("minjs", "js", 4))) {
+        $kind = $case[0]; $ext = $case[1]; $mb = $case[2]
+        foreach ($mode in "wrap", "trunc") {
+            $id = "long.$kind.${mb}mb.$mode"
+            if ($BigCases.Count -and $BigCases -notcontains "$kind.$mb.$mode") { continue }
+            $leaf = "long-$kind-$mb-$mode.$ext"
+            [void](New-LongFile $leaf $kind ($mb * 1MB))
+            $n = Start-Nem @() "warm"
+            try {
+                Wait-Ready $n
+                Start-Sleep -Milliseconds 800
+                Open-File $n "$id.open" "$mb MB の 1 行（$kind・.$ext・$mode）を開いて描く" $leaf
+                Start-Sleep -Milliseconds 300
+                if ($OpenOnly) { continue }
+                if ($mode -eq "trunc") { Send-Quiet $n @("C-x", "x", "t") }
+                Measure-Keys $n "$id.cf" "$id C-f（行頭）" @("C-f") 10
+                Measure-Keys $n "$id.ins" "$id 挿入（行頭の近く）" @("text:a") 8
+                Measure-Keys $n "$id.del" "$id DEL（行頭の近く）" @("DEL") 8
+                if ($mode -eq "wrap") { Measure-Keys $n "$id.cn" "$id C-n" @("C-n") 10; Measure-Keys $n "$id.cv" "$id C-v" @("C-v") 5 }
+                Measure-Keys $n "$id.ce" "$id C-e（行末へ）" @("C-e") 1
+                Measure-Keys $n "$id.endins" "$id 挿入（行末）" @("text:a") 8
+                Measure-Keys $n "$id.enddel" "$id DEL（行末）" @("DEL") 8
+                Measure-Keys $n "$id.cb" "$id C-b（行末）" @("C-b") 10
+                if ($mode -eq "wrap") { Measure-Keys $n "$id.cp" "$id C-p（行末）" @("C-p") 10 }
+                Measure-Keys $n "$id.ca" "$id C-a" @("C-a") 1
+            } catch { Write-Host "[perf] $id FAIL: $_" } finally { Stop-Nem $n }
+        }
+    }
+}
+
 function Get-Counts([string]$path) {
     $t = [System.IO.File]::ReadAllText($path)
     return @([regex]::Matches($t, " pin\b").Count, [regex]::Matches($t, " needle\b").Count)
@@ -522,6 +567,7 @@ try {
                 "startup" { Invoke-Startup }
                 "keys" { Invoke-Keys }
                 "big" { Invoke-Big }
+                "long" { Invoke-Long }
                 "replace" { Invoke-Replace }
                 "memory" { Invoke-Memory }
                 "size" { Invoke-Size }

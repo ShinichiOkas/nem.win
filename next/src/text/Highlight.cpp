@@ -267,7 +267,7 @@ bool isNumberCp(UChar32 c) {
 using Paint = std::vector<const std::wstring*>;  // 書記素ごとの顔（nullptr は無し）
 
 // 1 行を規則 r で塗る（コードブロックは見ない）。戻りはブロックコメントの中か。
-bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids) {
+bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids, bool stateOnly = false) {
   const std::wstring_view text = cm.text;
   const std::size_t n = cm.count;
   ids.assign(n, nullptr);
@@ -356,7 +356,7 @@ bool paintLine(const ClusterMap& cm, bool inComment, const Syntax& r, Paint& ids
 
   // 第 2 段: 正規表現の規則（UTF-16 の位置を書記素の位置に直して当てる）
   for (const Pattern& p : r.patterns) {
-    if (n == 0) break;
+    if (n == 0 || stateOnly) break;
     if (!p.regex->bind(text)) continue;
     while (p.regex->findNext()) {
       const auto g = p.regex->group(p.group);
@@ -503,7 +503,7 @@ LineState HighlightEngine::state(std::wstring_view text, LineState entry, const 
     std::vector<ColorSpan> unused;
     const ClusterMap cm(text);
     Paint ids;
-    return paintLine(cm, inComment, rules, ids);
+    return paintLine(cm, inComment, rules, ids, true);
   };
   if (r.codeBlock) {
     const CodeBlock& cb = *r.codeBlock;
@@ -610,7 +610,7 @@ void HighlightCache::sync(const Text& text) {
 }
 
 void HighlightCache::lines(HighlightEngine& engine, const Text& text, const std::shared_ptr<const Syntax>& syntax, LineNo first,
-                           LineNo count, std::vector<std::vector<ColorSpan>>& out) {
+                           LineNo count, std::vector<std::vector<ColorSpan>>& out, const std::vector<std::pair<Pos, Pos>>* clip) {
   out.assign(static_cast<std::size_t>(std::max<LineNo>(count, 0)), {});
   if (!syntax) {
     reset();
@@ -650,7 +650,14 @@ void HighlightCache::lines(HighlightEngine& engine, const Text& text, const std:
       engine.line(text.lineText(l), e.entry, *syntax, e.spans);
       e.painted = true;
     }
-    out[static_cast<std::size_t>(l - first)] = e.spans;
+    const std::size_t i = static_cast<std::size_t>(l - first);
+    if (clip && i < clip->size() && (*clip)[i].second >= 0) {
+      // 区間は重ならない・昇順
+      auto it = std::partition_point(e.spans.begin(), e.spans.end(), [&](const ColorSpan& s) { return s.end <= (*clip)[i].first; });
+      for (; it != e.spans.end() && it->start < (*clip)[i].second; ++it) out[i].push_back(*it);
+    } else {
+      out[i] = e.spans;
+    }
   }
 }
 

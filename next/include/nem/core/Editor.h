@@ -209,7 +209,9 @@ class Highlighter {
  public:
   virtual ~Highlighter() = default;
   // 行 [first, first+count) の顔の区間（重ならない・昇順）。out の大きさは count。
-  virtual void spans(Editor& ed, Buffer& b, LineNo first, LineNo count, std::vector<std::vector<HighlightSpan>>& out) = 0;
+  // clip（あれば大きさ count）: 行ごとの見える書記素の範囲 [first, second)。second が 0 以上の行は、この範囲に掛かる区間だけを返す
+  virtual void spans(Editor& ed, Buffer& b, LineNo first, LineNo count, std::vector<std::vector<HighlightSpan>>& out,
+                     const std::vector<std::pair<Pos, Pos>>* clip = nullptr) = 0;
   virtual void invalidate(BufferId) {}       // モードが変わった・規則が変わった
   virtual void forget(BufferId) {}           // バッファを閉じた
 };

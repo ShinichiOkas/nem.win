@@ -26,6 +26,9 @@ struct VisualRow {
   bool operator==(const VisualRow& o) const { return line == o.line && sub == o.sub; }
 };
 
+// これより長い行（書記素の数）は「とても長い行」: 置き方をバッファに覚え、写しと色付けは見える所だけにする
+constexpr Pos kLongLine = 4096;
+
 // 窓の中で行を置く（1 回の処理の中で使い回す）
 class ScreenLines {
  public:
@@ -42,7 +45,7 @@ class ScreenLines {
     std::shared_ptr<const TableLine> table;  // 表の行
     std::vector<std::uint32_t> offsets;      // 端末のバッファでは空
   };
-  const Placed& line(LineNo n);
+  const Placed& line(LineNo n);  // 返す参照はこの ScreenLines がある間有効
 
   VisualRow rowOf(Pos point);
   Pos start(VisualRow r);                           // 表示行の頭の本文の位置
@@ -57,7 +60,7 @@ class ScreenLines {
   Buffer& b_;
   int columns_ = 80, numbers_ = 0, tab_ = 8;
   bool truncated_ = false, noWrap_ = false, terminal_ = false;
-  std::map<LineNo, Placed> cache_;
+  std::map<LineNo, std::shared_ptr<const Placed>> cache_;
 };
 
 // 表示行の単位で delta 本スクロールする。ポイントが窓から出れば、端の表示行の頭の位置を返す（出なければ point）

@@ -2,6 +2,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <tuple>
 
 #include "Display.h"
 #include "EditorImpl.h"
@@ -9,6 +10,18 @@
 namespace nem::core {
 
 namespace {
+
+// 折り返さない 1 本の行のうち、横に H 桁ずらした幅 C の窓に掛かる書記素の範囲 [first, second)。
+// 左右に印の分の余りを持たせる。行の全部が左の外なら最後の 1 字を残す（左端の「$」を出すため）
+std::pair<Pos, Pos> visibleRange(const LineLayout& l, int hscroll, int columns) {
+  constexpr int kSlack = 8;
+  const Pos n = l.size();
+  const auto begin = l.x.begin(), end = l.x.begin() + static_cast<std::ptrdiff_t>(n);
+  Pos from = static_cast<Pos>(std::lower_bound(begin, end, hscroll - kSlack) - begin);
+  const Pos to = static_cast<Pos>(std::lower_bound(begin, end, hscroll + columns + kSlack) - begin);
+  from = std::max<Pos>(0, std::min(from, n - 1));
+  return {from, std::max(to, std::min(n, from + 1))};
+}
 
 std::wstring percent(long long n) { return std::to_wstring(n) + L"%"; }
 
@@ -25,7 +38,8 @@ std::wstring modeLine(Editor& ed, Buffer& b, const Window& w, Pos point) {
   std::wstring where;
   bool atTop = w.top == 0, atBottom = w.top + rows >= total;
   if (!w.shown.empty()) {  // 表示行で決める
-    atTop = w.shown.front().line == 0 && w.shown.front().start == 0;
+    // 横に切り出したとても長い行は写しの始まりが 0 でないので、窓の先頭の目印も見る
+    atTop = w.shown.front().line == 0 && (w.shown.front().start == 0 || (w.start.v != 0 && b.text.markerPos(w.start) == 0));
     atBottom = w.shown.back().line + 1 >= total && w.shown.back().last;
   }
   if (atTop && atBottom) where = L"All";
@@ -172,7 +186,30 @@ view::SnapshotPtr Editor::buildSnapshot() {
         for (LineNo i = 0; i < count; ++i)
           if (static_cast<std::size_t>(w.top + i) < fixed->lines.size()) spans[static_cast<std::size_t>(i)] = fixed->lines[static_cast<std::size_t>(w.top + i)];
       } else if (highlighter_ && count > 0) {
-        highlighter_->spans(*this, *b, w.top, count, spans);
+        // とても長い行は、写しに載る範囲の区間だけをもらう
+        std::vector<std::pair<Pos, Pos>> clip;
+        LineNo used = 0;  // この行より上で使う表示行の数
+        for (LineNo i = 0; i < count && used < rows; ++i) {
+          const LineNo n = w.top + i;
+          if (b->text.lineEnd(n) - b->text.lineStart(n) <= kLongLine) {
+            ++used;  // 少なくとも 1 本
+            continue;
+          }
+          const ScreenLines::Placed& placed = screen.line(n);
+          const int sub = i == 0 ? std::min(topRow.sub, placed.layout.rowCount() - 1) : 0;
+          std::pair<Pos, Pos> range;
+          if (placed.layout.rowCount() == 1) {
+            range = visibleRange(placed.layout, screen.scrollsHorizontally(n, pline) ? w.hscroll : 0, screen.columns());
+            ++used;
+          } else {
+            const int end = static_cast<int>(std::min<LineNo>(placed.layout.rowCount(), sub + (rows - used)));
+            range = {placed.layout.rowBegin(sub), placed.layout.rowEnd(end - 1)};
+            used += end - sub;
+          }
+          if (clip.empty()) clip.assign(static_cast<std::size_t>(count), {0, -1});
+          clip[static_cast<std::size_t>(i)] = range;
+        }
+        highlighter_->spans(*this, *b, w.top, count, spans, clip.empty() ? nullptr : &clip);
       }
       auto& cache = impl_->lineCache[w.id.v];
       std::map<std::pair<LineNo, int>, view::LinePtr> next;
@@ -180,7 +217,7 @@ view::SnapshotPtr Editor::buildSnapshot() {
       int cursorRow = -1;
       for (LineNo i = 0; i < count && static_cast<LineNo>(wv.lines.size()) < rows; ++i) {
         const LineNo n = w.top + i;
-        const std::wstring full = b->text.lineText(n);
+        const std::wstring_view full = b->text.lineView(n);
         const Pos ls = b->text.lineStart(n), le = b->text.lineEnd(n);
         const ScreenLines::Placed& placed = screen.line(n);
         const LineLayout& layout = placed.layout;
@@ -188,15 +225,18 @@ view::SnapshotPtr Editor::buildSnapshot() {
         const int parts = layout.rowCount();
         for (int k = i == 0 ? std::min(topRow.sub, parts - 1) : 0; k < parts && static_cast<LineNo>(wv.lines.size()) < rows; ++k) {
           const bool last = k + 1 == parts;
-          const Pos from = layout.rowBegin(k);
-          const Pos to = last ? le - ls : layout.rowEnd(k);
+          Pos from = layout.rowBegin(k);
+          Pos to = last ? le - ls : layout.rowEnd(k);
+          // 折り返さないとても長い行は、見える桁の範囲だけを写しに載せる（桁は行の頭からの値のまま）
+          const bool clipped = !cells && parts == 1 && to - from > kLongLine;
+          if (clipped) std::tie(from, to) = visibleRange(layout, shift, screen.columns());
           auto line = std::make_shared<view::Line>();
           line->number = n;
-          line->offset = from;
+          line->offset = clipped ? 0 : from;  // 写しの offset は折り返しの続きの印（切り出した 1 本は行の頭と同じに扱う）
           line->wrapped = !last;
           line->hscroll = shift;
           line->table = placed.table != nullptr;
-          if (parts == 1) {
+          if (parts == 1 && !clipped) {
             line->text = full;
             if (!cells) line->graphemeU16 = placed.offsets;
           } else {
@@ -210,7 +250,7 @@ view::SnapshotPtr Editor::buildSnapshot() {
               line->cellW.push_back(layout.widths[static_cast<std::size_t>(g)]);
             }
             // 行末の桁。折り返した行は最後の字の右端
-            line->cellX.push_back(last ? layout.x[static_cast<std::size_t>(to)]
+            line->cellX.push_back(last && !clipped ? layout.x[static_cast<std::size_t>(to)]
                                        : (to > from ? layout.x[static_cast<std::size_t>(to) - 1] + layout.widths[static_cast<std::size_t>(to) - 1] : 0));
             line->fills = layout.fills;
           }
