@@ -1,8 +1,9 @@
-# 手元の振る舞いの確かめ: next\spec-tests\*.js を nem-next の中の JS として窓なしで走らせる（next\conformance.ps1 の隔離の下）。
+﻿# 手元の振る舞いの確かめ: next\spec-tests\*.js を nem-next の中の JS として窓なしで走らせる（next\conformance.ps1 の隔離の下）。
 # 期待する値は Mac のソース（external\nem.mac\Sources と nem-selftest）と仕様の章から取る。
 #   powershell -File next\spec-test.ps1 [-Only options*] [-Exe next\build\nem-next.exe]
 # 台本の形: 先頭から順に走る。行 "//@sleep <ミリ秒>" で区切り、区切りの間はタイマーが走る。
 #   1 つ目の区切りは load-file（classic script）、後ろの区切りは eval-expression で評価する（タイマーを止めない）。
+#   行 "//@step {…}" は共通の台本の段（call・keys・type）をそのまま差し込む（一番外の入口から呼ぶ確かめに使う）。
 #   確かめは TT.eq(名前, 実際, 期待)。外のコマンドを走らせる操作（shell・compile・grep・端末）は書かない。
 param(
     [string[]]$Only = @(),
@@ -21,15 +22,18 @@ try {
     if ($Only.Count -gt 0) { $tests = @($tests | Where-Object { $n = $_.BaseName; @($Only | Where-Object { $n -like $_ }).Count -gt 0 }) }
     foreach ($t in $tests) {
         $text = (Get-Content -Raw -Encoding UTF8 -LiteralPath $t.FullName).Replace("{modes}", $modes).Replace("{examples}", $examples)
-        $parts = [regex]::Split($text, '(?m)^//@sleep[ \t]+(\d+)[ \t]*\r?$')
+        $parts = [regex]::Split($text, '(?m)^//@(sleep|step)[ 	]+(.*?)[ 	]*?$')
         $steps = New-Object System.Collections.ArrayList
         $files = [ordered]@{ "harness.js" = $harness; "test.js" = $parts[0] }
         [void]$steps.Add(@{ call = "load-file"; args = @{ path = "harness.js" } })
         [void]$steps.Add(@{ call = "load-file"; args = @{ path = "test.js" } })
-        for ($i = 1; $i -lt $parts.Count; $i += 2) {
-            [void]$steps.Add(@{ sleep = [int]$parts[$i] })
-            $code = $parts[$i + 1] + "`n;'phase-ok'"
-            [void]$steps.Add(@{ call = "eval-expression"; args = @{ code = $code }; expect = "phase-ok" })
+        for ($i = 1; $i -lt $parts.Count; $i += 3) {
+            if ($parts[$i] -eq "sleep") { [void]$steps.Add(@{ sleep = [int]$parts[$i + 1] }) }
+            else { [void]$steps.Add(($parts[$i + 1] | ConvertFrom-Json -AsHashtable)) }
+            if ($parts[$i + 2].Trim()) {
+                $code = $parts[$i + 2] + "`n;'phase-ok'"
+                [void]$steps.Add(@{ call = "eval-expression"; args = @{ code = $code }; expect = "phase-ok" })
+            }
         }
         [void]$steps.Add(@{ sleep = 50 })
         for ($i = 0; $i -lt 30; $i++) {

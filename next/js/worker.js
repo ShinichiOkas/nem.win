@@ -244,9 +244,35 @@
       U.revokeObjectURL(url);
     }
   }
+  // nem.mac の evaluateScript は classic script なので、トップレベルの const・let・class が次の評価からも見える
+  // （間接の eval では見えない）。それを使う本文は、最後の式の手前までを classic script として読み、最後の式を eval する。
+  const Fn = g.Function;
+  function compiles(s) { try { new Fn(s); return true; } catch (e) { return false; } }
+  // 宣言で始まる物は式とみなさない（"return (class A {})" は通るが、そのまま eval すると宣言が外に残らない）
+  function isExpression(s) {
+    return !/^(let|const|class|var|function|async\s+function)\b/.test(s) && compiles("return (\n" + s + "\n);");
+  }
+  function runScript(src) {
+    const url = U.createObjectURL(new B([src], {type: "text/javascript"}));
+    try { imp(url); } finally { U.revokeObjectURL(url); }
+  }
+  function evalValue(src) {
+    if (!/\b(const|let|class)\b/.test(src) || !compiles(src)) return evalG(src);
+    let tries = 0;
+    for (let i = src.length - 2; i > 0 && tries < 200; i--) {
+      if (src[i] !== ";" && src[i] !== "\n") continue;
+      const head = src.slice(0, i + 1), tail = src.slice(i + 1).trim().replace(/;+$/, "");
+      if (tail === "") continue;
+      tries++;
+      if (isExpression(tail) && compiles(head)) { runScript(head); return evalG(tail); }
+    }
+    if (isExpression(src.trim().replace(/;+$/, ""))) return evalG(src);
+    runScript(src);
+    return undefined;
+  }
   function evalSource(src) {
     try {
-      const v = evalG(src);
+      const v = evalValue(src);
       return "R" + jstr(v === undefined ? "undefined" : String(v));
     } catch (e) { return "EJS error: " + String(e); }
   }
