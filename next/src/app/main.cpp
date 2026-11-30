@@ -74,6 +74,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
   std::vector<std::wstring> args(argv + 1, argv + argc);
   LocalFree(argv);
+  // 試験の起動（窓なし・画面の外）は誤りのダイアログを出さない（利用者の作業の邪魔をしない）
+  const bool testRun = hasEnv(L"NEM_SHELL_OFFSCREEN") || (!args.empty() && (args[0] == L"--drive" || args[0] == L"--dump-registry"));
+  if (testRun) SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
   if (args.size() >= 2 && args[0] == L"--dump-registry") return dumpRegistry(args[1]);
   if (args.size() >= 3 && args[0] == L"--drive") {
     auto driven = nem::js::createWebView2Host();
@@ -100,7 +103,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
   nem::shell::Shell shell(core.inbox());
   if (const nem::Status s = shell.start(); !s.isOk()) {
-    MessageBoxW(nullptr, s.message.c_str(), L"nem-next", MB_OK | MB_ICONERROR);
+    if (!testRun) MessageBoxW(nullptr, s.message.c_str(), L"nem-next", MB_OK | MB_ICONERROR);
     return 1;
   }
   relay.target = &shell;

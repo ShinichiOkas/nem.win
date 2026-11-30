@@ -26,6 +26,21 @@ $held = $false
 try {
     try { $held = $mutex.WaitOne([TimeSpan]::FromMinutes(20)) } catch [System.Threading.AbandonedMutexException] { $held = $true }
     if (-not $held) { Write-Host "[next] FAIL: build mutex timeout"; exit 1 }
+    # 利用者が同じ PC で作業する: コミットの残り（CommitLimit − CommittedBytes）が 2 GB 未満の間は始めずに待つ
+    $waited = 0
+    while ($true) {
+        $mem = Get-CimInstance -ClassName Win32_PerfRawData_PerfOS_Memory
+        $freeGB = ($mem.CommitLimit - $mem.CommittedBytes) / 1GB
+        if ($freeGB -ge 2) { break }
+        if ($waited -ge 600) { Write-Host ("[next] FAIL: commit headroom {0:N1} GB < 2 GB for 10 minutes" -f $freeGB); exit 1 }
+        if ($waited % 60 -eq 0) { Write-Host ("[next] waiting: commit headroom {0:N1} GB < 2 GB" -f $freeGB) }
+        Start-Sleep -Seconds 10
+        $waited += 10
+    }
+    # ビルドの道具（ninja・cl・link）は子が引き継ぐので、このプロセスを BelowNormal にして利用者の作業を先にする
+    $self = [System.Diagnostics.Process]::GetCurrentProcess()
+    $oldPriority = $self.PriorityClass
+    $self.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal
     if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "build.ninja"))) {
         & cmake -S $root -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release
         if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -39,6 +54,7 @@ try {
     New-Item -ItemType Directory -Force -Path $modes | Out-Null
     Copy-Item -Path (Join-Path (Split-Path $root -Parent) "external\nem.mac\Resources\modes\*.js") -Destination $modes -Force
 } finally {
+    if ($self) { $self.PriorityClass = $oldPriority }
     if ($held) { $mutex.ReleaseMutex() }
     $mutex.Dispose()
 }
