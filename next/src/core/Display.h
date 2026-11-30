@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "Cells.h"
+#include "nem/Cells.h"
 #include "nem/core/Editor.h"
 
 namespace nem::core {

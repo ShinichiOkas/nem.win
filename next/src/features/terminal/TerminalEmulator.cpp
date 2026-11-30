@@ -1,5 +1,6 @@
 // NemCore: 端末エミュレータ（terminal.md §3・§8.1）。Win32 の窓・描画には依存しない。
 // 文字種の判定だけ OS の ICU（icu.dll・W-13）を使う。
+#include "nem/Cells.h"
 #include "TerminalEmulator.h"
 
 #include <icu.h>
@@ -65,20 +66,7 @@ bool isCombining(char32_t cp) {
     return t == U_NON_SPACING_MARK || t == U_ENCLOSING_MARK || t == U_COMBINING_SPACING_MARK;
 }
 
-bool isWide(char32_t cp) {
-    struct Range { char32_t lo, hi; };
-    static constexpr Range kWide[] = {
-        {0x1100, 0x115F}, {0x2E80, 0x303E}, {0x3041, 0x33FF}, {0x3400, 0x4DBF}, {0x4E00, 0x9FFF},
-        {0xA000, 0xA4CF}, {0xA960, 0xA97F}, {0xAC00, 0xD7A3}, {0xF900, 0xFAFF}, {0xFE10, 0xFE19},
-        {0xFE30, 0xFE6F}, {0xFF00, 0xFF60}, {0xFFE0, 0xFFE6}, {0x1F300, 0x1F64F}, {0x1F900, 0x1F9FF},
-        {0x20000, 0x2FFFD}, {0x30000, 0x3FFFD},
-    };
-    for (const Range& r : kWide) {
-        if (cp >= r.lo && cp <= r.hi) return true;
-    }
-    // U+1100 以上で絵文字表示の性質を持つもの
-    return cp >= 0x1100 && u_hasBinaryProperty(static_cast<UChar32>(cp), UCHAR_EMOJI_PRESENTATION) != 0;
-}
+bool isWide(char32_t cp) { return nem::core::wideScalar(cp); }  // 範囲は display.md §1.1（桁の計算と同じ 1 か所）
 
 } // namespace
 

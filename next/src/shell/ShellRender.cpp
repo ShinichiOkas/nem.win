@@ -1,7 +1,7 @@
 // 描画の写しを描く。寸法・色・重ねの順は mac-behavior.md §4（nem.mac の FrameView.swift）。
 #include "ShellRender.h"
 
-#include "../core/Cells.h"
+#include "nem/Cells.h"
 
 #include <algorithm>
 #include <cmath>

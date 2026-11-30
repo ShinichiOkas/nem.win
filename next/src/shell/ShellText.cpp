@@ -1,11 +1,11 @@
 // 文章のバッファ・ミニバッファを桁のマス目に描く（external/nem.mac/docs/spec/display.md §1・§3・§5・§7〜§9）。
 // 字は自分の桁の位置に置く。字の素の送り幅は位置の計算に使わない（狭い字は桁の中央・広い字は横に縮める）。
-// 本文の桁の位置は中核が決めた Line::cellX を使う。ミニバッファ・エコー・IME の未確定は同じ規則（core/Cells の cellWidth）で作る。
+// 本文の桁の位置は中核が決めた Line::cellX を使う。ミニバッファ・エコー・IME の未確定は同じ規則（nem/Cells.h の cellWidth）で作る。
 #include <algorithm>
 #include <cmath>
 
-#include "../core/Cells.h"
 #include "ShellRender.h"
+#include "nem/Cells.h"
 
 namespace nem::shell {
 

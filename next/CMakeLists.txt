@@ -29,8 +29,8 @@ add_compile_options(/utf-8 /W4 /EHsc /permissive-)
 set(NEM_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
 # Inbox.cpp の持ち主は役 A（中核）、ShellRules.cpp の持ち主は役 B（Shell）（docs/architecture-win.md「並列に書く役の分担」）
-# 画面の桁の計算（core/Cells）は中核と Shell（IME の未確定・ミニバッファ）の両方が使う
-add_library(NemBoundary STATIC src/boundary/Inbox.cpp src/boundary/ShellRules.cpp src/boundary/Value.cpp src/core/Cells.cpp)
+# 画面の桁の計算（nem/Cells.h）は中核と Shell（IME の未確定・ミニバッファ）の両方が使う
+add_library(NemBoundary STATIC src/boundary/Inbox.cpp src/boundary/ShellRules.cpp src/boundary/Value.cpp src/boundary/Cells.cpp)
 target_include_directories(NemBoundary PUBLIC "${NEM_INCLUDE}")
 
 add_library(NemText STATIC src/text/Text.cpp src/text/Graphemes.cpp src/text/Search.cpp src/text/Highlight.cpp)

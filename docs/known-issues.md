@@ -51,7 +51,7 @@
 | K-SPEC-3 | next/conformance.ps1 は実行のたびに %TEMP%\nem-next-spec-<pid> が残ることがある（終わった直後は消せず、黙って残す。後からは消せる） | next/conformance.ps1 finally |
 | K-SPEC-4 | js-api §3.4 の nem.highlight の例は f-type だが、見た目が同じ顔は名前の順で先の物になる（Mac の Highlight.swift highlightHTML を読むと f-builtin になりうる。nem.win も同じ。Mac では実行して確かめていない）。nem.mac への文書の直しの提案 | external/nem.mac/docs/spec/js-api.md §3.4 |
 | K-M-1 | （解消・役 Q）set-option の値の問いは `Set <名> to (<型>, now <今の値>): ` で入力は空。終わるとエコーに `<名> = <値>`（--drive で fill-column に 20・33 を打って確かめた） | next/src/features/customize/Customize.cpp |
-| K-OS-8 | （解消・役 Q）横に送っている長い行は、前の送り量でカーソルが見える間は送りを変えない（押した字が動かない。自分の画面の外の窓へのマウスのメッセージで、同じ所を 2 回押して同じ位置・引くと続いた範囲・2 回押しのメッセージでその語が選ばれることを確かめた。実物のマウスは未確認） | next/src/core/View.cpp（横のずれは display.md §3 の式。役 W が windowShift を置き換えた。置き換え後の「押した字が動かない」は式からの判断で、撮影では確かめていない） |
+| K-OS-8 | （解消・役 Q）横に送っている長い行は、前の送り量でカーソルが見える間は送りを変えない（押した字が動かない。自分の画面の外の窓へのマウスのメッセージで、同じ所を 2 回押して同じ位置・引くと続いた範囲・2 回押しのメッセージでその語が選ばれることを確かめた。実物のマウスは未確認） | next/src/core/View.cpp（横のずれは display.md §3 の式。役 W が windowShift を置き換えた。置き換え後も、横にずれた行を押すと字は動かずカーソルが押した字へ移ることを画面の外の窓へのマウスのメッセージで確かめた） |
 | K-MCP-1 | （解消・役 A）外の口・M-x ai のツールの説明文が mac と違うコマンドが 11 個（auto-fill-mode・describe-key・describe-key-briefly・describe-mode・get-option・list-options・mode-info・read-only-mode・save-options・set-option・where-is）。中核が登録簿の doc を上書きしている。引数の形は一致 | next/src/core/Keymap.cpp・Modes.cpp・Options.cpp |
 | K-MCP-2 | sleep-for の本体（キー・M-x・JS・call-command）は中核のスレッドで待つ。タイマーは回るが、待つ間は画面を描き直さず打鍵も処理しない。外の口と M-x ai は止めずに待つ | next/src/features/remote/RemoteCommands.cpp |
 | K-MCP-3 | NEM_SOCKET に名前付きパイプ（\\.\pipe\…）を与える形は未対応（口は AF_UNIX だけ・remote-mcp.md §6） | next/src/features/remote/RemoteServer.cpp |
@@ -62,7 +62,7 @@
 | K-PV-9 | （解消・ffec283〈役 Z: nem.insert は打鍵の経路〉の後に役 V が確認）nem.mac の Tests/ui/display-table-scroll.js を中身のまま（ファイルの道だけ絶対にして）init.js から流すと、M-h の行の末尾へ行き、その表だけが横にずれる（直す前は nem.insert が本文に入った） | external/nem.mac/Tests/ui/display-table-scroll.js |
 | K-PV-8 | プレビューの窓の普通の道は、窓を覆った状態（NEM_PREVIEW_CLOAK=1）で、置き場が作業領域の内側・焦点と前面を取らないことまで確認。nem が前面の時に前へ出す手順・右隣に並ぶ見え方・拡大率の違うモニタへの移動は未確認 | next/src/features/preview/window/PreviewWindow.cpp |
 | K-SH-8 | 窓の撮影でメニューの帯が写らない・一部だけ写ることがある（0e8d355 と a67c58b を同じ条件で 4 回ずつ撮ると、どちらも 3 回は帯が白で 1 回は 4 つ。a67c58b の後退ではない。撮影の道だけか実の窓でもかは未確認） | next/launch-check.ps1 の撮影（役 A）。**調べた結果（役 T・bb5c18b・02:12）: 再現しない。** 撮影の前の待ち 100ms で 8 回・2500ms で 8 回・6000ms で 4 回、20 回すべて帯の 4 項目が写った（代表 1 枚を目で確認・残りは帯の行の暗い画素の数が同じ）。コードは、メニューを CreateWindowExW の時に全項目ごと付けて後で作り替えず、WM_NC* は処理せず DefWindowProc に任せている（next/src/shell/Shell.cpp）。直す所は見つからず、コードは変えていない。実の窓で起きるかは未確認のまま。また欠けたら、その時の撮影の引数を添える |
-| K-DISP-1 | 画面（display.md・役 W）で**未確認**: 本物の IME での未確定の表示と候補窓の位置（撮影は手元の一時の差し込み口で描画だけを見た）・実物のマウスと横ホイール・等幅でないフォントを font-family に指定した時・暗い表示・拡大率の違う画面 | next/src/shell/ShellText.cpp |
+| K-DISP-1 | 画面（display.md・役 W）で**未確認**: 本物の IME での未確定の表示と候補窓の位置（撮影は手元の一時の差し込み口で描画だけを見た）・実物のマウスと横ホイール・等幅でないフォントを font-family に指定した時・暗い表示・拡大率の違う画面・**端末のバッファ**（写し・押下・描画の道に手が入り、2 桁の判定は桁の計算と同じ表に替えた。端末を走らせる試験は役の決まりで走らせていない） | next/src/shell/ShellText.cpp |
 | K-DISP-2 | IME の変換中の文節の太い下線（display.md §7 推奨）が無い（TSF の表示属性を読んでいない。全体が細い下線） | next/src/shell/ShellIme.cpp |
 | K-DISP-3 | とても長い 1 行（数 MB）は、描くたびに行の全部の桁を置き直す（未測定） | next/src/core/Display.cpp ScreenLines::line |
 | K-DISP-4 | 窓の先頭は「行の番号と、その中の何番目の表示行か」で持つ（nem.mac は本文の位置の目印）。窓の幅を変えた時や、先頭より上をほかの窓で書き換えた時は、見える先頭がずれることがある | next/include/nem/core/Editor.h Window::top |

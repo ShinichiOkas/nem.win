@@ -1,10 +1,10 @@
 // 境目 2: 描画の写し（docs/architecture-win.md「境目の固定」②）。中核が作り、UI（Shell）が描くだけ。
 // 不変・版つき。中核は作ったら手放し（shared_ptr<const>）、UI は最新の 1 つだけを描く。中核は UI を待たない。
 //
-// 形は docs/mac-behavior.md §4 による: 比べる単位は「行ごとの文字列と、書記素の位置の区間ごとの顔」。
-// **普通のバッファは格子でなくフォントの字幅で置く**（mac の CoreText と同じ。折り返さず、横のスクロールも無く、はみ出しは切る）。
-// **2 桁固定の格子（マス目）は端末のバッファだけ**（Layout::Cells）。x の位置・画素は Shell が DirectWrite で決め、写しには持たない。
-// 守る仕様: mac-behavior.md §4（顔の既定・色の解決・重なり・背景の順・領域・isearch・カーソル・モードライン・ミニバッファ・エコー）、
+// 形は docs/mac-behavior.md §4 と共通仕様の画面の章（external/nem.mac/docs/spec/display.md）による: 比べる単位は「行ごとの文字列と、
+// 書記素の位置の区間ごとの顔」。**文章のバッファは桁のマス目**（Line は表示行 1 本。書記素の左端の桁を中核が Line::cellX に入れる。
+// 折り返し・横のずれ・行番号の欄も中核が決める）。端末のバッファはエミュレータの幅の格子（Layout::Cells）。画素は Shell が決める。
+// 守る仕様: display.md、mac-behavior.md §4（顔の既定・色の解決・重なり・背景の順・領域・isearch・カーソル・モードライン・ミニバッファ・エコー）、
 //           concepts §7〜§10、keys §7.2（wantsASCIIInput は写しで渡す）。
 // Shell は ICU も Text も呼ばない。書記素 → UTF-16 の対応は中核が行ごとに付ける。
 #pragma once
@@ -56,7 +56,7 @@ struct Line {
   std::vector<std::uint32_t> graphemeU16;  // 書記素 i の頭の UTF-16 の位置。大きさは書記素の数 + 1（最後は text.size()）
   std::vector<FaceSpan> faces;       // 書記素の位置で。重ならない・昇順
   std::vector<Overlay> overlays;
-  // ---- 桁のマス目（display.md §1。文章のバッファ。端末の行では空）。中核の 1 か所（core/Cells）が決め、描画もマウスもこれを使う
+  // ---- 桁のマス目（display.md §1。文章のバッファ。端末の行では空）。中核の 1 か所（nem/Cells.h の layoutLine）が決め、描画もマウスもこれを使う
   std::vector<int> cellX;            // 書記素 i の左端の桁（この表示行の左端から）。大きさは書記素の数 + 1（最後は行末）
   std::vector<int> cellW;            // 書記素 i の桁数（詰め物を含まない）
   std::vector<std::pair<int, int>> fills;  // 空けた桁を - で埋めて見せる範囲 [from, to)（表の区切りの行・§6.3）

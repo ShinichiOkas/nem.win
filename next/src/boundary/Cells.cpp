@@ -1,5 +1,5 @@
 // 画面の桁の計算（display.md §1・§2）。
-#include "Cells.h"
+#include "nem/Cells.h"
 
 #include <algorithm>
 

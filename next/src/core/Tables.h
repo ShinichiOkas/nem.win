@@ -4,7 +4,7 @@
 #pragma once
 #include <memory>
 
-#include "Cells.h"
+#include "nem/Cells.h"
 #include "nem/core/Editor.h"
 
 namespace nem::core {
