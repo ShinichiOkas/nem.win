@@ -136,9 +136,11 @@ void registerGrep(Editor& ed, const std::shared_ptr<Shared>& sh) {
     compilation::append(*e, b, text);
     e->displayBuffer(b);
 
-    if (failed)
-      throw NemError(L"grep が失敗しました（終了コード " + std::to_wstring(r.status) + L"）: " + r.output.substr(0, 300) +
-                     L"。M-x customize-external-tools");
+    if (failed) {
+      const text::Text output{r.output};  // 300 字は書記素で数える（concepts §3.1）
+      throw NemError(L"grep が失敗しました（終了コード " + std::to_wstring(r.status) + L"）: " +
+                     output.substring(0, std::min<Pos>(300, output.size())) + L"。M-x customize-external-tools");
+    }
     // cmd は道具が無いと終了コード 1 で終わる。0 件と言わない
     if (!r.timedOut && r.status != 0 && results.empty())
       if (const std::wstring note = missingToolNote(command, directory); !note.empty())

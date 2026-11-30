@@ -29,12 +29,13 @@ std::wstring trimW(const std::wstring& s) {
 }
 
 // 先頭 n 単位で切る（サロゲートの上位で切れたら 1 つ戻す）
+// 上限・切り詰めは書記素で数える（concepts §3.1）
 std::wstring cut(const std::wstring& s, std::size_t n) {
-  if (s.size() <= n) return s;
-  std::size_t k = n;
-  if (k > 0 && s[k - 1] >= 0xD800 && s[k - 1] <= 0xDBFF) --k;
-  return s.substr(0, k);
+  if (s.size() <= n) return s;  // UTF-16 の数が上限以下なら書記素の数も以下
+  const text::Text t{s};
+  return t.substring(0, std::min<Pos>(static_cast<Pos>(n), t.size()));
 }
+bool longerThan(const std::wstring& s, std::size_t n) { return s.size() > n && text::graphemeCount(s) > static_cast<Pos>(n); }
 
 std::wstring join(const std::vector<std::wstring>& v, const std::wstring& sep) {
   std::wstring out;
@@ -497,9 +498,9 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
 
   void deliver(const std::shared_ptr<Run>& run, std::size_t index, bool ok, std::wstring text) {
     if (!run->running || run != run_) return;
-    if (text.size() > 8000)
-      text = cut(text, 8000) + L"…（" + std::to_wstring(text.size()) + L" 文字のうち 8000 文字）";
-    std::wstring shown = text.size() > 1200 ? cut(text, 1200) + L"…" : text;
+    if (longerThan(text, 8000))
+      text = cut(text, 8000) + L"…（" + std::to_wstring(text::graphemeCount(text)) + L" 文字のうち 8000 文字）";
+    std::wstring shown = longerThan(text, 1200) ? cut(text, 1200) + L"…" : text;
     appendLog(std::wstring(ok ? L"→ " : L"**失敗**: ") + L"\n```\n" + shown + L"\n```\n\n");
     const ai::ToolCall& call = run->turn.calls[index];
     ai::Json m = ai::toolResultMessage(run->provider, call, text, !ok);
@@ -524,7 +525,7 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
     const ai::Json argsJson = call.args.isObject() ? call.args : ai::Json::obj();
     ++run->toolCalls;
     std::wstring shownArgs = nem::utf8ToWide(argsJson.dump());
-    if (shownArgs.size() > 600) shownArgs = cut(shownArgs, 600) + L"…";
+    if (longerThan(shownArgs, 600)) shownArgs = cut(shownArgs, 600) + L"…";
     appendLog(L"### " + std::to_wstring(run->toolCalls) + L". `" + call.name + L"`\n\n```json\n" + shownArgs + L"\n```\n\n");
 
     const std::wstring& name = call.name;
