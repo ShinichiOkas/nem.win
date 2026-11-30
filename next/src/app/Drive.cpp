@@ -45,6 +45,9 @@ std::wstring render(const view::Snapshot& s) {
         for (const auto& sp : w.lines[static_cast<std::size_t>(i)]->faces)
           if (sp.face < s.faces.size()) faces += L" " + std::to_wstring(sp.start) + L"-" + std::to_wstring(sp.end) + L":" + s.faces[sp.face].name;
         if (w.cursor.lineIndex == i && w.selected) t += L"    <cursor " + std::to_wstring(w.cursor.grapheme) + L">";
+        for (const auto& ov : w.lines[static_cast<std::size_t>(i)]->overlays)
+          t += std::wstring(ov.kind == view::Overlay::Kind::Region ? L"    <region " : L"    <isearch ") + std::to_wstring(ov.start) + L"-" +
+               std::to_wstring(ov.end) + L">";
         if (!faces.empty()) t += L"    {" + faces + L" }";
         o += L"| " + t + L"\n";
       }

@@ -1,0 +1,237 @@
+// 中核寄りのコマンド: 部分編集（concepts §13.2）・読み直しと文字コード（files-state §3.6）・ディレクトリ・
+// 窓とフレームの一覧とフレームで開く（features §19）・buffer-info・call-command・preview-buffer・前置引数。
+#include <algorithm>
+
+#include "PartialEdit.h"
+#include "nem/core/Editor.h"
+
+namespace nem::core {
+namespace {
+
+Buffer& targetBuffer(Editor& ed, const CallContext& c) {
+  const std::wstring name = c.string(L"buffer");
+  if (name.empty()) return ed.working();
+  Buffer* b = ed.findBuffer(name);
+  if (!b) throw NemError(L"No such buffer: " + name);
+  return *b;
+}
+
+FileCoding reload(Editor& ed, Buffer& b, std::optional<std::wstring> coding, bool keepExplicit) {
+  if (!b.file.path) throw NemError(L"このバッファは読み直せません");
+  const LoadResult r = keepExplicit ? revertBuffer(b.file) : revertWithCoding(b.file, coding);
+  const Pos p = b.point();
+  b.setContent(r.text);
+  b.setPoint(p);
+  b.file.lastWrite = r.lastWrite;
+  ed.rehighlight(b.id);
+  return r.coding;
+}
+
+Value codingValue(const FileCoding& c) {
+  return Value::obj({{L"coding", Value::string(c.codingName())},
+                     {L"eol", Value::string(c.eolName())},
+                     {L"bom", Value::boolean(c.bom)},
+                     {L"name", Value::string(c.name())}});
+}
+
+std::function<Value(const CallContext&)> nothing(std::function<void(const CallContext&)> f) {
+  return [f](const CallContext& c) {
+    f(c);
+    return Value::null();
+  };
+}
+
+}  // namespace
+
+void registerCoreCommands(Editor& ed) {
+  Editor* e = &ed;
+
+  // ---------------------------------------------------------------- 部分編集
+  ed.implement(L"buffer-lines", [e](const CallContext& c) {
+    return Value::string(bufferLines(targetBuffer(*e, c), c.integer(L"start", 1), c.integer(L"count", 200)));
+  });
+  ed.implement(L"search-lines", [e](const CallContext& c) {
+    return Value::string(searchLines(targetBuffer(*e, c), c.string(L"regexp"), c.integer(L"limit", 100)));
+  });
+  ed.implement(L"replace-text", [e](const CallContext& c) {
+    return Value::string(replaceText(targetBuffer(*e, c), c.string(L"old"), c.string(L"new"), c.boolean(L"all")));
+  });
+  ed.implement(L"apply-patch", [e](const CallContext& c) {
+    std::wstring echo;
+    const std::wstring r = applyPatch(targetBuffer(*e, c), c.string(L"patch"), &echo);
+    if (!echo.empty()) e->message(echo);
+    return Value::string(r);
+  });
+  ed.implement(L"create-file", [e](const CallContext& c) {
+    Buffer& b = e->findFile(c.string(L"path"));
+    const std::wstring text = c.string(L"text");
+    b.text.undoBoundary();
+    b.replace(0, b.size(), text);
+    e->saveBuffer(b);
+    long long lines = std::count(text.begin(), text.end(), L'\n') + (!text.empty() && text.back() != L'\n' ? 1 : 0);
+    return Value::string(L"ok: " + std::to_wstring(lines) + L" 行を " + c.string(L"path") + L" に保存");
+  });
+  ed.implement(L"buffer-info", [e](const CallContext&) {
+    Buffer& b = e->working();
+    const LineNo l = b.currentLine();
+    const auto m = b.mark();
+    return Value::obj({{L"name", Value::string(b.name)},
+                       {L"file", b.file.path ? Value::string(*b.file.path) : Value::null()},
+                       {L"modified", Value::boolean(b.modified())},
+                       {L"size", Value::integer(b.size())},
+                       {L"point", Value::integer(b.point())},
+                       {L"mark", m ? Value::integer(*m) : Value::null()},
+                       {L"line", Value::integer(l + 1)},
+                       {L"column", Value::integer(b.point() - b.text.lineStart(l))},
+                       {L"lines", Value::integer(b.text.lineCount())}});
+  });
+
+  // ---------------------------------------------------------------- 読み直しと文字コード
+  auto revert = [e](const CallContext& c, bool withCoding) {
+    Buffer& b = e->working();
+    const std::optional<std::wstring> coding = c.has(L"coding") ? std::optional<std::wstring>(c.string(L"coding")) : std::nullopt;
+    const FileCoding read = reload(*e, b, coding, !withCoding);
+    e->message(L"Reverted " + fileNameOf(*b.file.path) + L" (" + read.name() + L")");
+    return Value::null();
+  };
+  // Dired などの一覧のバッファは自分の読み直しを data["revert"]（std::function<void()>）に置く
+  ed.implement(L"revert-buffer", [e, revert](const CallContext& c) {
+    if (auto* f = e->working().get<std::function<void()>>(L"revert")) {
+      (*f)();
+      return Value::null();
+    }
+    return revert(c, false);
+  });
+  auto codingPrompt = [e](const std::wstring& prompt) {
+    return e->askString(L"coding", [prompt] {
+      MinibufferRequest r;
+      r.prompt = prompt;
+      r.history = L"minibuffer";
+      r.complete = Editor::listCompleter(codingNameCandidates());
+      return r;
+    });
+  };
+  Command& rc = ed.implement(L"revert-buffer-with-coding-system", [revert](const CallContext& c) { return revert(c, true); });
+  rc.collect = codingPrompt(L"Revert with coding system: ");
+  ed.implement(L"describe-coding-system", [e](const CallContext& c) {
+    const FileCoding coding = e->working().file.coding;
+    if (c.calledInteractively) e->message(coding.name());
+    return codingValue(coding);
+  });
+  Command& sc = ed.implement(L"set-buffer-file-coding-system", [e](const CallContext& c) {
+    Buffer& b = e->working();
+    const auto coding = c.has(L"coding") ? std::optional<std::wstring>(c.string(L"coding")) : std::nullopt;
+    const auto eol = c.has(L"eol") ? std::optional<std::wstring>(c.string(L"eol")) : std::nullopt;
+    const std::wstring name = setBufferFileCodingSystem(b.file, coding, eol);
+    b.setModified(true);
+    e->message(name);
+    return Value::null();
+  });
+  sc.collect = codingPrompt(L"Coding system for saving: ");
+
+  // ---------------------------------------------------------------- ディレクトリ
+  Command& cd = ed.implement(L"cd", [e](const CallContext& c) {
+    const std::wstring dir = e->expandPath(substituteTypedPath(c.string(L"directory")));
+    if (!isDirectory(dir)) throw NemError(L"ディレクトリではありません: " + c.string(L"directory"));
+    e->working().directory = dir;
+    e->message(L"Directory " + displayPath(dir));
+    return Value::string(dir);
+  });
+  cd.collect = ed.askString(L"directory", [e] {
+    MinibufferRequest r;
+    r.prompt = L"Change default directory: ";
+    r.initial = displayPath(e->working().directory) + L"\\";
+    r.history = L"file";
+    r.complete = e->fileCompleter();
+    r.completingFiles = true;
+    return r;
+  });
+  ed.implement(L"pwd", [e](const CallContext& c) {
+    const std::wstring d = e->working().directory;
+    if (c.calledInteractively) e->message(L"Directory " + displayPath(d));
+    return Value::string(d);
+  });
+
+  // ---------------------------------------------------------------- 窓とフレーム
+  ed.implement(L"window-list", [e](const CallContext&) {
+    Value r = Value::array();
+    std::int64_t i = 0;
+    for (auto& w : e->currentFrame().windows) {
+      Buffer* b = e->buffer(w->buffer);
+      r.list.push_back(Value::obj({{L"index", Value::integer(i++)},
+                                   {L"buffer", Value::string(b ? b->name : L"")},
+                                   {L"point", Value::integer(e->windowPoint(*w))},
+                                   {L"selected", Value::boolean(w->id == e->currentFrame().selected)}}));
+    }
+    return r;
+  });
+  ed.implement(L"frame-list", [e](const CallContext&) {
+    Value r = Value::array();
+    for (Frame* f : e->frameList()) {
+      std::wstring name;
+      for (auto& w : f->windows)
+        if (w->id == f->selected)
+          if (Buffer* b = e->buffer(w->buffer)) name = b->name;
+      r.list.push_back(Value::obj({{L"id", Value::integer(f->id.v)},
+                                   {L"buffer", Value::string(name)},
+                                   {L"windows", Value::integer(static_cast<std::int64_t>(f->windows.size()))},
+                                   {L"selected", Value::boolean(f == &e->currentFrame())}}));
+    }
+    return r;
+  });
+  ed.implement(L"delete-other-frames", nothing([e](const CallContext&) {
+                 const FrameId keep = e->currentFrame().id;
+                 std::vector<FrameId> others;
+                 for (Frame* f : e->frameList())
+                   if (!(f->id == keep)) others.push_back(f->id);
+                 for (FrameId id : others) e->deleteFrame(id);
+               }));
+  Command& ffo = ed.implement(L"find-file-other-frame", [e](const CallContext& c) {
+    const std::wstring path = e->expandPath(substituteTypedPath(c.string(L"path")));
+    e->makeFrame();
+    return Value::string(e->findFile(path).name);
+  });
+  ffo.collect = ed.askString(L"path", [e] {
+    MinibufferRequest r;
+    r.prompt = L"Find file in other frame: ";
+    r.initial = displayPath(e->working().directory) + L"\\";
+    r.history = L"file";
+    r.complete = e->fileCompleter();
+    r.completingFiles = true;
+    return r;
+  });
+  Command& sbo = ed.implement(L"switch-to-buffer-other-frame", [e](const CallContext& c) {
+    Buffer& b = e->getOrCreate(c.string(L"name"));
+    e->makeFrame();
+    e->switchToBuffer(b);
+    return Value::string(b.name);
+  });
+  sbo.collect = ed.askString(L"name", [e] {
+    MinibufferRequest r;
+    r.prompt = L"Switch to buffer in other frame: ";
+    r.history = L"buffer";
+    r.complete = e->bufferCompleter();
+    return r;
+  });
+  ed.implement(L"buffer-menu-this-window", nothing([e](const CallContext&) {
+                 Buffer& b = e->working();
+                 const std::wstring line = b.lineText(b.currentLine());
+                 // 名前の列は 5 桁目から（list-buffers の形）。後ろは大きさの列
+                 for (Buffer* x : e->bufferList()) {
+                   if (line.size() > 4 && line.compare(4, x->name.size(), x->name) == 0 &&
+                       (line.size() == 4 + x->name.size() || line[4 + x->name.size()] == L' ')) {
+                     e->switchToBuffer(*x);
+                     return;
+                   }
+                 }
+                 throw NemError(L"この行にバッファがありません");
+               }));
+
+  // ---------------------------------------------------------------- ほか
+  ed.implement(L"call-command", [e](const CallContext& c) {
+    const Value* a = c.arg(L"args");
+    return e->call(c.string(L"name"), a && a->isObject() ? *a : Value::obj());
+  });
+}
+
+}  // namespace nem::core
