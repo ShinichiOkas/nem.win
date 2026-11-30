@@ -123,7 +123,7 @@
 
 | ID | 操作 | 状態 | 備考 |
 |---|---|---|---|
-| T047 | M-q（fill-paragraph） | 済 | 役B: 窓で確認（撮影: M-q で 1 行の長い // コメントが 70 桁以内の 2 行になり、続きの行にも // 。ポイントは末尾）・中核の検査でも確認。fill-paragraph を実装。features.md §13 の例 2 件・fill-column・取り消し・読み取り専用。nem.mac は `//` だけの段落を M-q で消す（EditingExtras.swift）ので、nem.win は消さない（nem.mac を直す提案） |
+| T047 | M-q（fill-paragraph） | 済 | 役B: 窓で確認（撮影: M-q で 1 行の長い // コメントが 70 桁以内の 2 行になり、続きの行にも // 。ポイントは末尾）・中核の検査でも確認。fill-paragraph を実装。features.md §13 の例 2 件・fill-column・取り消し・読み取り専用。`//` のように印だけの段落は M-q で消える。nem.mac の現状に揃えた（W-16）。Emacs は消さないので、nem.mac と両方を直すのが提案 |
 | T048 | M-x revert-buffer | 済 | 役B: 窓で確認（撮影: 打ち足してから M-x revert-buffer で元の本文に戻り、ポイントの位置は保ち、「Reverted a.txt (utf-8-unix)」）・中核の検査でも確認。M-x revert-buffer で読み直し・ポイントを保つ・ファイルの無いバッファは誤り。g が *grep*・*Buffer List* でも読み直すように足した（検査済み。*compilation*・*Customize* も同じ口だが個別の検査は無い。*compilation* の窓の出力は T031 に依存） |
 | T049 | M-/（dabbrev。前 → 後ろ → ほかのバッファ） | 済 | 役B: 窓で確認（撮影: foo の後で M-/ を 2 回 → fooqux の次の候補 foobar。ほかのバッファ・尽きたときの文言は中核の検査）・中核の検査でも確認。dabbrev-expand を実装。前（近い順）→ 後ろ → ほかのバッファ。尽きたら元に戻して nem.mac と同じ文言 |
 
