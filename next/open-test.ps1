@@ -64,6 +64,8 @@ function Start-Second([string[]]$argList) {
     return $p.ExitCode
 }
 try {
+    # init.js の find-file-hook は、起動の引数で開くファイルにも効く（引数のファイルは init.js の後に開く・§1.3 の 7）
+    [System.IO.File]::WriteAllText((Join-Path $home_ "init.js"), 'nem.addHook("find-file-hook", "m", function () { nem.setOption("fill-column", 12, true); });', $utf8)
     # 1) 最初の起動: nem +3 a.txt（起動の最後に開く）
     $first = Start-Process -FilePath $Exe -ArgumentList '"+3"', '"a.txt"' -WorkingDirectory $work -PassThru
     $null = $first.Handle
@@ -78,6 +80,8 @@ try {
     if ($up) {
         $n = Where-Now
         Check "+3 puts point at line 3" ($n.point -eq (Pos-Of 3 1)) ("point " + $n.point)
+        $fc = (Ask "get-option" @{ name = "fill-column" }).result
+        Check "command line files open after init.js (its find-file-hook applies)" ($fc -eq 12) "fill-column $fc"
         # 2) 2 つ目の起動は渡して終わる。+N は直後の 1 つだけ。相対はコマンドの場所から
         $code = Start-Second @("+2", "b.txt", "-flag", "new-file.txt")
         Check "second instance exits 0" ($code -eq 0) "exit $code"
@@ -108,6 +112,10 @@ try {
         $n = Where-Now
         $mode = (Ask "mode-info").result.major
         Check "directory opens dired" ($mode -eq "dired-mode") ($n.buffer + " " + $mode)
+        [System.IO.File]::WriteAllBytes((Join-Path $work "bad.bin"), [byte[]](0x81, 0x20, 0xFF, 0x0A))
+        $null = Start-Second @("bad.bin", "a.txt")
+        Check "an unreadable file does not stop the rest" ((Where-Now).buffer -eq "a.txt" -and (Ask "current-message").result -like "Cannot read *bad.bin: *") ((Where-Now).buffer + " / " + (Ask "current-message").result)
+        $null = Start-Second @($work)
         $code = Start-Second @()
         Check "no arguments: hands off and exits" ($code -eq 0 -and (Ask "mode-info").result.major -eq "dired-mode") "exit $code"
         # 4) 外の口は既定で読むだけ

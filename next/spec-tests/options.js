@@ -91,6 +91,17 @@
   TT.eq("bool parse error", TT.echo(), "indent-tabs-mode は真偽値です（t / nil）: maybe");
   nem.runCommand("set-option"); nem.keys("t - o b j RET"); nem.insert("{bad"); nem.keys("RET");
   TT.eq("json parse error", TT.echo(), "t-obj は JSON で書きます: {bad");
+  // 名前の問いは一致必須・SPC で補完（§1.4。set-option・describe-option・customize-option）
+  ["set-option", "describe-option", "customize-option"].forEach(function (c) {
+    nem.runCommand(c); nem.insert("no-such-option"); nem.keys("RET");
+    const stayed = nem.bufferString();
+    nem.keys("C-g");
+    TT.eq(c + " requires a match", stayed, "no-such-option");
+    nem.runCommand(c); nem.insert("fill"); nem.insert(" ");
+    const completed = nem.bufferString();
+    nem.keys("C-g");
+    TT.ok(c + " SPC completes by word", completed.indexOf("fill-") === 0, completed);
+  });
   // C-u で local
   nem.keys("C-u M-x"); nem.insert("set-option"); nem.keys("RET t a b - w i d t h RET"); nem.insert("3"); nem.keys("RET");
   TT.eq("C-u set-option local", decl("tab-width").local, true);
