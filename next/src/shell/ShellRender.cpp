@@ -480,12 +480,24 @@ void Renderer::drawCells(const view::WindowView& w, const D2D1_RECT_F& r, const 
       cr = {colX(g), y, colX(g + 1), y + lh};
       if (w.cursor.style == view::Cursor::Style::Box) fill(cr, themeColor(L"cursor"));
     }
-    for (Pos g = 0; g < n; ++g) {
+    // 同じ顔の ASCII の続きは 1 つの並びで描く（等幅の字送り = 'M' の幅。1 字ずつ整形すると画面 1 枚で数千回になる）
+    auto ascii = [&](Pos g) {
       const size_t a = graphemeStart(line, g), b = graphemeStart(line, g + 1);
+      return b == a + 1 && line.text[a] >= 0x20 && line.text[a] <= 0x7E;
+    };
+    auto cursorCell = [&](Pos g) { return hasCursor && g == w.cursor.grapheme; };
+    for (Pos g = 0; g < n; ++g) {
+      const size_t a = graphemeStart(line, g);
+      size_t b = graphemeStart(line, g + 1);
       if (b <= a || (b - a == 1 && line.text[a] == L' ')) continue;
+      const view::FaceStyle* f = faceAt(g);
+      const Pos first = g;
+      if (ascii(g) && !cursorCell(g)) {
+        while (g + 1 < n && ascii(g + 1) && !cursorCell(g + 1) && faceAt(g + 1) == f) ++g;
+        b = graphemeStart(line, g + 1);
+      }
       auto layout = makeLayout(line.text.substr(a, b - a), false);
       if (!layout) continue;
-      const view::FaceStyle* f = faceAt(g);
       Rgba fg = foreground();
       const DWRITE_TEXT_RANGE all{0, static_cast<UINT32>(b - a)};
       if (f) {
@@ -495,8 +507,8 @@ void Renderer::drawCells(const view::WindowView& w, const D2D1_RECT_F& r, const 
         if (f->italic) layout->SetFontStyle(DWRITE_FONT_STYLE_ITALIC, all);
         if (f->underline) layout->SetUnderline(TRUE, all);
       }
-      if (hasCursor && g == w.cursor.grapheme && w.cursor.style == view::Cursor::Style::Box) fg = {1, 1, 1, 1};
-      dc_->DrawTextLayout({colX(g), y}, layout.Get(), brush(fg), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+      if (cursorCell(first) && w.cursor.style == view::Cursor::Style::Box) fg = {1, 1, 1, 1};
+      dc_->DrawTextLayout({colX(first), y}, layout.Get(), brush(fg), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
     }
     if (hasCursor && w.cursor.style == view::Cursor::Style::Hollow)
       dc_->DrawRectangle(D2D1::RectF(cr.left + 0.5f, cr.top + 0.5f, cr.right - 0.5f, cr.bottom - 0.5f),

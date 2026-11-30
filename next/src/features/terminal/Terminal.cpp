@@ -595,6 +595,11 @@ void registerTerminalCommands(Editor& ed) {
   });
 }
 
-void registerTerminal(Editor& ed) { registerTerminalCommands(ed); }
+void registerShellCommands(Editor& ed);  // ShellCommands.cpp（M-!・M-|）
+
+void registerTerminal(Editor& ed) {
+  registerTerminalCommands(ed);
+  registerShellCommands(ed);
+}
 
 }  // namespace nem::core
