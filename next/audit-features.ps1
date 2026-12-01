@@ -1,13 +1,13 @@
 ﻿# 機能の章（external\nem.mac\docs\spec\features.md）の必須を、窓なしの自動の打鍵で確かめる（役 Y。結果は docs\spec-audit\features.md）。
-#   powershell -File next\audit-features.ps1 [-Exe next\build\nem-next.exe] [-Only search*,help]
+#   powershell -File next\audit-features.ps1 [-Exe next\build\nem.exe] [-Only search*,help]
 # compile・grep・shell-command は偽の子（nem\FakeProcess.h・台本の fake の行）で確かめる。本物のコマンドは 1 つも起こさない。
 # 消す操作は確定させない（Dired の x は問いと誤りの文言まで）。ごみ箱には触れない。
 # そういう台本には必ず fake の行があること（下で確かめる）。
 param([string]$Exe = "", [string[]]$Only = @())
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-if (-not $Exe) { $Exe = Join-Path $root "build\nem-next.exe" }
-$work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-next-audit-" + $PID)
+if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
+$work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-audit-" + $PID)
 New-Item -ItemType Directory -Force -Path $work, (Join-Path $work "dir\sub"), (Join-Path $work "proj\src"), (Join-Path $work "node") | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $script:failed = 0

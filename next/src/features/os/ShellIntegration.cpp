@@ -1,4 +1,4 @@
-// エクスプローラーとタスクバーの連携（ShellIntegration.h）。main の src/NemWin/FileAssoc.cpp を nem-next の名前で載せ替えた。
+// エクスプローラーとタスクバーの連携（ShellIntegration.h）。登録の名前（ProgID・AppUserModelID・Applications\nem.exe）は作り直し前の nem.win と同じ。
 #include "ShellIntegration.h"
 
 #include <windows.h>
@@ -10,9 +10,9 @@ namespace nem::os {
 
 namespace {
 
-constexpr wchar_t kAppUserModelId[] = L"nem.win.next";  // 入れてある nem（nem.win）とは別
-constexpr wchar_t kProgId[] = L"nem-next.File";
-constexpr wchar_t kExeName[] = L"nem-next.exe";
+constexpr wchar_t kAppUserModelId[] = L"nem.win";
+constexpr wchar_t kProgId[] = L"nem.win.file";
+constexpr wchar_t kExeName[] = L"nem.exe";
 constexpr const wchar_t* kExtensions[] = {L".c", L".h", L".cpp", L".java", L".js", L".swift", L".md", L".txt"};
 
 std::wstring env(const wchar_t* name) {
@@ -22,6 +22,9 @@ std::wstring env(const wchar_t* name) {
 }
 
 std::wstring classes(const std::wstring& key) { return L"Software\\Classes\\" + key; }
+
+// shell\open\command が、どこかに置いた nem.exe を指すか（"…\nem.exe" "%1"。名前が nem.exe で終わるだけの別の exe は数えない）
+bool commandIsOurs(const std::wstring& command) { return command.find(std::wstring(L"\\") + kExeName + L"\"") != std::wstring::npos; }
 
 bool readValue(const std::wstring& key, const std::wstring& name, std::wstring& out) {
   DWORD size = 0;
@@ -47,9 +50,9 @@ bool writeValue(const RegistryValue& v) {
 }
 
 void applyRegistration(const std::wstring& exePath) {
-  // nemac: は、入れてある nem など別の exe が持っていれば取らない
+  // nemac: は、nem.exe でない exe が持っていれば取らない
   std::wstring owner;
-  const bool schemeTaken = readValue(L"nemac\\shell\\open\\command", L"", owner) && owner.find(kExeName) == std::wstring::npos;
+  const bool schemeTaken = readValue(L"nemac\\shell\\open\\command", L"", owner) && !commandIsOurs(owner);
   bool changed = false;
   for (const auto& v : registrationPlan(exePath)) {
     if (schemeTaken && v.key.rfind(L"nemac", 0) == 0) continue;
@@ -80,8 +83,8 @@ std::vector<RemovalStep> removalPlan() {
   for (const wchar_t* ext : kExtensions) v.push_back({Kind::Value, std::wstring(ext) + L"\\OpenWithProgids", kProgId});
   v.push_back({Kind::Tree, kProgId, L""});
   v.push_back({Kind::Tree, std::wstring(L"Applications\\") + kExeName, L""});
-  v.push_back({Kind::Tree, L"*\\shell\\nem-next", L""});
-  v.push_back({Kind::Tree, L"Directory\\shell\\nem-next", L""});
+  v.push_back({Kind::Tree, L"*\\shell\\nem", L""});
+  v.push_back({Kind::Tree, L"Directory\\shell\\nem", L""});
   v.push_back({Kind::Tree, std::wstring(L"AppUserModelId\\") + kAppUserModelId, L""});
   v.push_back({Kind::TreeIfCommandIsOurs, L"nemac", L""});
   return v;
@@ -93,7 +96,7 @@ int unregisterShell() {
     for (const auto& s : removalPlan()) {
       if (s.kind == RemovalStep::Kind::Value) out += L"delete value HKCU\\" + classes(s.key) + L" [" + s.name + L"]\n";
       else if (s.kind == RemovalStep::Kind::Tree) out += L"delete key HKCU\\" + classes(s.key) + L"\n";
-      else out += L"delete key HKCU\\" + classes(s.key) + L" (only if its command is nem-next.exe)\n";
+      else out += L"delete key HKCU\\" + classes(s.key) + L" (only if its command is nem.exe)\n";
     }
     out += L"jump list: remove the recent items of AppUserModelID " + std::wstring(kAppUserModelId) + L"\n";
     const std::string u8 = wideToUtf8(out);
@@ -117,11 +120,11 @@ int unregisterShell() {
     }
     if (s.kind == RemovalStep::Kind::TreeIfCommandIsOurs) {
       std::wstring command;
-      if (!readValue(s.key + L"\\shell\\open\\command", L"", command) || command.find(kExeName) == std::wstring::npos) continue;
+      if (!readValue(s.key + L"\\shell\\open\\command", L"", command) || !commandIsOurs(command)) continue;
     }
     check(RegDeleteTreeW(HKEY_CURRENT_USER, key.c_str()));
   }
-  // nem-next のジャンプリストの「最近」だけを消す（SHAddToRecentDocs に空を渡すと全部消えるので使わない）
+  // nem のジャンプリストの「最近」だけを消す（SHAddToRecentDocs に空を渡すと全部消えるので使わない）
   if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
     IApplicationDestinations* destinations = nullptr;
     if (SUCCEEDED(CoCreateInstance(CLSID_ApplicationDestinations, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&destinations)))) {
@@ -139,24 +142,24 @@ std::vector<RegistryValue> registrationPlan(const std::wstring& exePath) {
   const std::wstring icon = L"\"" + exePath + L"\",0";
   const std::wstring app = std::wstring(L"Applications\\") + kExeName;
   std::vector<RegistryValue> v = {
-      {kProgId, L"", L"nem-next テキスト"},
+      {kProgId, L"", L"nem テキスト"},
       {kProgId, L"AppUserModelID", kAppUserModelId},
       {std::wstring(kProgId) + L"\\DefaultIcon", L"", icon},
       {std::wstring(kProgId) + L"\\shell\\open\\command", L"", open},
       // 「プログラムから開く」の一覧
-      {app, L"FriendlyAppName", L"nem-next"},
+      {app, L"FriendlyAppName", L"nem"},
       {app + L"\\shell\\open\\command", L"", open},
       // パッケージ ID の無い exe の通知（トースト）は、この登録の名前で出る
-      {std::wstring(L"AppUserModelId\\") + kAppUserModelId, L"DisplayName", L"nem-next"},
+      {std::wstring(L"AppUserModelId\\") + kAppUserModelId, L"DisplayName", L"nem"},
   };
   for (const wchar_t* ext : kExtensions) {  // 既定のアプリは奪わない（候補に足すだけ）
     v.push_back({std::wstring(ext) + L"\\OpenWithProgids", kProgId, L""});
     v.push_back({app + L"\\SupportedTypes", ext, L""});
   }
-  // 右クリックの「nem-next で開く」（ファイル・フォルダー。フォルダーは Dired）
+  // 右クリックの「nem で開く」（ファイル・フォルダー。フォルダーは Dired）
   for (const wchar_t* target : {L"*", L"Directory"}) {
-    const std::wstring verb = std::wstring(target) + L"\\shell\\nem-next";
-    v.push_back({verb, L"", L"nem-next で開く"});
+    const std::wstring verb = std::wstring(target) + L"\\shell\\nem";
+    v.push_back({verb, L"", L"nem で開く"});
     v.push_back({verb, L"Icon", icon});
     v.push_back({verb + L"\\command", L"", open});
   }
@@ -175,7 +178,7 @@ void startShellIntegration(const std::wstring& exeDirectory, const std::wstring&
   }
   if (testShape || !env(L"NEM_NO_SHELL_REGISTER").empty()) return;
   const bool chosen = env(L"NEM_SHELL_REGISTER") == L"1" ||
-                      GetFileAttributesW((exeDirectory + L"\\nem-next.register").c_str()) != INVALID_FILE_ATTRIBUTES;
+                      GetFileAttributesW((exeDirectory + L"\\nem.register").c_str()) != INVALID_FILE_ATTRIBUTES;
   if (!chosen) return;
   SetCurrentProcessExplicitAppUserModelID(kAppUserModelId);
   applyRegistration(exePath);

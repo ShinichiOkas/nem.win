@@ -1,11 +1,11 @@
 ﻿# 中核の回帰（窓なしの自動の打鍵と、保存のバイト一致）。隔離した環境で next\drive-check.ps1 を使う。
-#   powershell -File next\regress.ps1 [-Exe next\build\nem-next.exe]
+#   powershell -File next\regress.ps1 [-Exe next\build\nem.exe]
 # 外のコマンドを走らせる操作（shell・compile・grep・M-!）は入れない。
 param([string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-if (-not $Exe) { $Exe = Join-Path $root "build\nem-next.exe" }
-$work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-next-regress-" + $PID)
+if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
+$work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-regress-" + $PID)
 New-Item -ItemType Directory -Force -Path $work, (Join-Path $work "dir\sub") | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $script:failed = 0

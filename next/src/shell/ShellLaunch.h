@@ -1,6 +1,7 @@
-// 起動の口（files-state.md §4.2・W-23）: 2 つ目の起動は、起動中の nem-next へ要求を渡して終わる。
+// 起動の口（files-state.md §4.2・W-23）: 2 つ目の起動は、起動中の nem へ要求を渡して終わる。
 // 起動中の nem は名前付きミューテックスで見つけ、要求は UI のスレッドの起こし用の窓へ WM_COPYDATA で渡す。
-// 名前は nem-next（入れてある nem とは別の口）。NEM_HOME を分けた起動は、別の口になる。
+// 名前は nem。作り直し前の nem（ミューテックス Local\nem.win.instance・窓クラス NemWinMain）とは別の口で、互いに渡さない。
+// NEM_HOME を分けた起動は、別の口になる。
 #pragma once
 #include <string>
 

@@ -1,5 +1,5 @@
 // 確かめの差し込み口: 子プロセスを起こさずに、compile・grep・shell-command の出力の扱いを確かめる。
-// 使うのは窓なしの自動の打鍵（nem-next --drive）で、台本に fake の行があるときだけ。
+// 使うのは窓なしの自動の打鍵（nem --drive）で、台本に fake の行があるときだけ。
 // 入れている間は、ProcessRunner の spawn と端末の ConPTY は CreateProcess の前に誤りを返す（本物は 1 つも起きない）。
 // 中核のスレッドを起こす前に 1 回だけ入れる。
 #pragma once
@@ -42,7 +42,7 @@ inline std::function<void(const std::string&)>& ptyWrite() {
   return h;
 }
 
-// 偽の端末を開いた直後に流す出力（画面の外の窓で端末の描画を撮る確かめ。nem-next の試験の形の NEM_TEST_FAKE_PTY）
+// 偽の端末を開いた直後に流す出力（画面の外の窓で端末の描画を撮る確かめ。nem の試験の形の NEM_TEST_FAKE_PTY）
 inline std::string& ptyOutput() {
   static std::string s;
   return s;

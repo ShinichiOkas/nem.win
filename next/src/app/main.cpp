@@ -1,7 +1,7 @@
-// nem-next の入口: 部品をつなぐだけ（窓 = Shell・中核 = Core・JS = JsHost）。
-//   nem-next [ファイル…]
-//   nem-next --conformance <出力> <台本.json…>  共通仕様の振る舞いの台本を流す（窓を出さない。next/conformance.ps1）
-//   nem-next --dump-registry <パス>   登録簿（commands[] の name・implemented など）を JSON で書いて終わる（窓を出さない）
+// nem の入口: 部品をつなぐだけ（窓 = Shell・中核 = Core・JS = JsHost）。
+//   nem [ファイル…]
+//   nem --conformance <出力> <台本.json…>  共通仕様の振る舞いの台本を流す（窓を出さない。next/conformance.ps1）
+//   nem --dump-registry <パス>   登録簿（commands[] の name・implemented など）を JSON で書いて終わる（窓を出さない）
 #include <windows.h>
 #include <shellapi.h>
 
@@ -43,14 +43,8 @@ bool hasEnv(const wchar_t* name) {
   return GetEnvironmentVariableW(name, b, 8) > 0;
 }
 
-// 同梱の資源の場所。入れた版は nem-next-resources（同じ置き先の入れてある nem の nem-resources に触れない）、
-// ビルドの場所と out\next は nem-resources。
-std::wstring resourceDirectory() {
-  const std::wstring own = exeDirectory() + L"\\nem-next-resources";
-  const DWORD a = GetFileAttributesW(own.c_str());
-  if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)) return own;
-  return exeDirectory() + L"\\nem-resources";
-}
+// 同梱の資源の場所（exe の隣）
+std::wstring resourceDirectory() { return exeDirectory() + L"\\nem-resources"; }
 
 // Core は写しの行き先を先に、Shell は入力の列を先に要るので、間に取り次ぎを挟む。
 struct Relay final : nem::view::SnapshotSink {
@@ -135,7 +129,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   const std::wstring cwd(cwdBuf, cwdLen);
   const std::vector<nem::os::OpenRequest> requests = nem::os::parseArguments(args, cwd);
 
-  // 起動の口（files-state §4.2）: nem-next が起動していれば、そこへ渡して終わる。
+  // 起動の口（files-state §4.2）: nem が起動していれば、そこへ渡して終わる。
   // 試験の形では受け渡しをしない（ほかの試験の窓に渡さない）。確かめる時は NEM_HOME を分けて NEM_TEST_HANDOFF=1。
   const bool testShape = hasEnv(L"NEM_SHELL_OFFSCREEN") || hasEnv(L"NEM_NO_ACTIVATE") || hasEnv(L"NEM_SNAPSHOT");
   const bool handoff = !testShape || (hasEnv(L"NEM_TEST_HANDOFF") && hasEnv(L"NEM_HOME"));
@@ -170,7 +164,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   if (handoff) shell.setLaunchName(launchName);
   if (const nem::Status s = shell.start(); !s.isOk()) {
     host->stop();  // 先に始めた JsHost は Core の inbox へ積むので、Core より先に止める
-    if (!testRun) MessageBoxW(nullptr, s.message.c_str(), L"nem-next", MB_OK | MB_ICONERROR);
+    if (!testRun) MessageBoxW(nullptr, s.message.c_str(), L"nem", MB_OK | MB_ICONERROR);
     return 1;
   }
   nem::startupTrace("window");

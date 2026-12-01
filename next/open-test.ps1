@@ -1,10 +1,10 @@
-# 起動の口の確かめ（files-state §1.8・§4）: 画面の外・非アクティブの nem-next を隔離して起こし、2 つ目の起動の受け渡し・
+# 起動の口の確かめ（files-state §1.8・§4）: 画面の外・非アクティブの nem を隔離して起こし、2 つ目の起動の受け渡し・
 # +行・nemac:// を、外の口（NEM_HOME\nem.sock の読むだけのコマンド）で見る。利用者の ~/.nem・レジストリ・クリップボードに触れない。
-#   powershell -File next\open-test.ps1 [-Exe next\build\nem-next.exe]
+#   powershell -File next\open-test.ps1 [-Exe next\build\nem.exe]
 param([string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-if (-not $Exe) { $Exe = Join-Path $root "build\nem-next.exe" }
+if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 $Exe = (Resolve-Path $Exe).Path
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nemo-" + $PID)   # AF_UNIX の道は短く
 $home_ = Join-Path $tmp "h"

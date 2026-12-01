@@ -1,5 +1,5 @@
 // 最初の窓の位置と大きさを覚える（features.md のフレームの章・files-state §1.9「OS の作法で」）。
-// 置き場は %LOCALAPPDATA%\nem-next\window.txt（1 行: 左 上 右 下 最大化。~/.nem とレジストリは使わない）。
+// 置き場は %LOCALAPPDATA%\nem\window.txt（1 行: 左 上 右 下 最大化。~/.nem とレジストリは使わない）。
 #pragma once
 #include <windows.h>
 

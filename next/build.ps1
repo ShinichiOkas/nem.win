@@ -1,5 +1,5 @@
-﻿# nem-next（作り直し）のビルド。VsDevCmd（x64）を自分で読み、名前付きミューテックスを取ってから CMake＋Ninja で組む。
-#   powershell -File next\build.ps1 [-Target nem-next] [-Jobs <数>] [-BuildDir next\build]
+﻿# nem（作り直し）のビルド。VsDevCmd（x64）を自分で読み、名前付きミューテックスを取ってから CMake＋Ninja で組む。
+#   powershell -File next\build.ps1 [-Target nem] [-Jobs <数>] [-BuildDir next\build]
 param(
     [string]$Target = "",
     [int]$Jobs = 0,   # 0 は残りに応じて（lock.ps1: 20 GB 以上なら 12、未満なら 4）

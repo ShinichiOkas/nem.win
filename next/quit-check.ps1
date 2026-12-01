@@ -1,10 +1,10 @@
 # Unsaved content must survive a Windows shutdown/sign-out query and repeated close buttons. (ASCII only.)
-#   powershell -File next\quit-check.ps1 [-Exe next\build\nem-next.exe]
-# Starts nem-next off screen (isolated NEM_HOME), sends window messages to that window only. Nothing is shut down:
+#   powershell -File next\quit-check.ps1 [-Exe next\build\nem.exe]
+# Starts nem off screen (isolated NEM_HOME), sends window messages to that window only. Nothing is shut down:
 # WM_QUERYENDSESSION only asks the window, and WM_ENDSESSION is sent with wParam=0 (cancelled).
 param([string]$Exe = "")
 $ErrorActionPreference = "Stop"
-if (-not $Exe) { $Exe = Join-Path $PSScriptRoot "build\nem-next.exe" }
+if (-not $Exe) { $Exe = Join-Path $PSScriptRoot "build\nem.exe" }
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -34,7 +34,7 @@ $script:failed = 0
 function Check([string]$name, [bool]$ok, [string]$detail = "") {
     if ($ok) { Write-Host "PASS $name" } else { $script:failed++; Write-Host "FAIL $name $detail" }
 }
-$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-next-quit-" + $PID)
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-quit-" + $PID)
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $file = Join-Path $tmp "quit.txt"
 [System.IO.File]::WriteAllText($file, "orig`n")

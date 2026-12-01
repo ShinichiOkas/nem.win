@@ -11,6 +11,7 @@
 
 #include "build_info.h"
 #include "nem/core/Editor.h"
+#include "nem_version.h"
 
 namespace nem::core {
 
@@ -20,6 +21,7 @@ namespace {
 #define NEM_WIDE(s) NEM_WIDE2(s)
 
 struct BuildStamp {
+  std::wstring version;  // 根の version.txt の番号 "0.1.1"
   std::wstring commit;  // "7f92415"・"7f92415-dirty"・"unknown"
   std::wstring time;    // "2026-12-02 10:11:12"（ビルドした PC の時刻）
 };
@@ -127,9 +129,9 @@ std::optional<BuildStamp> placedStamp(const std::wstring& path, std::wstring& wh
     const std::wstring s(static_cast<const wchar_t*>(text), length);
     return s.substr(0, s.find(L'\0'));
   };
-  BuildStamp stamp{value(L"NemCommit"), value(L"NemBuildTime")};
-  if (stamp.commit.empty() || stamp.time.empty()) {
-    why = L"commit と日時の情報がありません";
+  BuildStamp stamp{value(L"NemVersion"), value(L"NemCommit"), value(L"NemBuildTime")};
+  if (stamp.version.empty() || stamp.commit.empty() || stamp.time.empty()) {
+    why = L"版の番号・commit・日時の情報がありません";
     return std::nullopt;
   }
   return stamp;
@@ -143,17 +145,22 @@ std::wstring commitText(const std::wstring& commit) {
   return commit;
 }
 
+// 版の表記: "0.1.1 (9e8d507, 2026-12-02 00:32)"。日時は分まで出す（置き換えの検知は秒まで比べる）
+std::wstring stampText(const BuildStamp& stamp) {
+  return stamp.version + L" (" + commitText(stamp.commit) + L", " + stamp.time.substr(0, 16) + L")";
+}
+
 // エコーは 1 行で右が切れるので、版と状態を前に、場所を後ろに置く
 std::wstring versionText() {
-  const BuildStamp running{NEM_WIDE(NEM_BUILD_COMMIT), NEM_WIDE(NEM_BUILD_TIME)};
+  const BuildStamp running{NEM_WIDE(NEM_VERSION), NEM_WIDE(NEM_BUILD_COMMIT), NEM_WIDE(NEM_BUILD_TIME)};
   const std::wstring path = runningExePath();
-  const std::wstring own = L"nem-next " + commitText(running.commit) + L"（" + running.time + L" ビルド）";
+  const std::wstring own = L"nem " + stampText(running);
   std::wstring why;
   const std::optional<BuildStamp> placed = placedStamp(path, why);
   if (!placed) return own + L"・置かれている版は読めません（" + why + L"） " + path;
-  if (placed->commit == running.commit && placed->time == running.time) return own + L"置かれた版と同じ " + path;
-  const std::wstring other = L"（" + commitText(placed->commit) + L"・" + placed->time + L"）";
-  const std::wstring tail = L" 起動中: " + commitText(running.commit) + L"・" + running.time + L" " + path;
+  if (placed->version == running.version && placed->commit == running.commit && placed->time == running.time) return own + L" 置かれた版と同じ " + path;
+  const std::wstring other = L"（" + stampText(*placed) + L"）";
+  const std::wstring tail = L" 起動中: " + stampText(running) + L" " + path;
   if (placed->time > running.time) return L"この起動より新しい版が置かれています" + other + L"。閉じて起動し直してください" + tail;
   return L"この起動と違う版（起動中より前のビルド）が置かれています" + other + L"。閉じて起動し直してください" + tail;
 }
@@ -167,7 +174,7 @@ void registerVersion(Editor& ed) {
     if (call.calledInteractively) e->message(text);
     return Value::string(text);
   });
-  c.doc = L"動いている nem の版（ビルドした commit と日時・実行ファイルの場所）と、起動の後に同じ場所の実行ファイルが"
+  c.doc = L"動いている nem の版（版の番号・ビルドした commit と日時・実行ファイルの場所）と、起動の後に同じ場所の実行ファイルが"
           L"置き換えられていないかを出す。置かれている版より後に作られた版があるかは分からない。";
   c.returnType = L"string";
 }

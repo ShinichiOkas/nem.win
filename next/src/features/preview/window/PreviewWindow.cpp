@@ -56,7 +56,7 @@ std::wstring envValue(const wchar_t* name) {
 // JsHost と同じ利用者データのフォルダ・同じ既定の options（ブラウザのプロセスを共有する）
 std::wstring userDataFolder() {
   const std::wstring local = envValue(L"LOCALAPPDATA");
-  return local.empty() ? std::wstring() : local + L"\\nem-next\\WebView2";
+  return local.empty() ? std::wstring() : local + L"\\nem\\WebView2-host";
 }
 
 std::string toUtf8(const std::wstring& s) {

@@ -1,5 +1,5 @@
 ﻿# 表の見え方（display.md §6・§7）を画面の外の窓で撮り直す。前面もキー入力も取らず、IME・クリップボード・利用者の設定に触れない。
-#   pwsh -File next\tests\display-table\capture.ps1 [-Exe next\build\nem-next.exe] [-Out <出力のディレクトリ>] [-Only ime-*]
+#   pwsh -File next\tests\display-table\capture.ps1 [-Exe next\build\nem.exe] [-Out <出力のディレクトリ>] [-Only ime-*]
 # 出力は <名前>.png。目で見て確かめる（合否は出さない）。変換中の文字は試験の形だけの差し込み口 NEM_TEST_COMPOSITION で出す。
 param(
     [string]$Exe = "",
@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = "Stop"
 $next = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $repo = Split-Path $next -Parent
-if (-not $Exe) { $Exe = Join-Path $next "build\nem-next.exe" }
+if (-not $Exe) { $Exe = Join-Path $next "build\nem.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 if (-not $Out) { $Out = Join-Path $next "build\capture-table" }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null

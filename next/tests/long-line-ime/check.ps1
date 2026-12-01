@@ -4,11 +4,11 @@
 #      落ちるとは限らない（読んだ先が割り当て済みなら黙って通る）ので、回帰はこの段で捕まえる
 #   2) 画面の外の窓: 変換中の文字を差し込んでも起きていて、絵が変わる。前面もキー入力も取らず、IME・クリップボード・
 #      利用者の設定に触れない。変換中の文字は試験の形だけの差し込み口 NEM_TEST_COMPOSITION
-#   pwsh -File next\tests\long-line-ime\check.ps1 [-Exe next\build\nem-next.exe]
+#   pwsh -File next\tests\long-line-ime\check.ps1 [-Exe next\build\nem.exe]
 param([string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $next = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-if (-not $Exe) { $Exe = Join-Path $next "build\nem-next.exe" }
+if (-not $Exe) { $Exe = Join-Path $next "build\nem.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 . (Join-Path $next "lock.ps1")

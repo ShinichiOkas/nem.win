@@ -7,12 +7,12 @@
 #   NemCore     : 中核のアクター・Commands・Editor・JsPort                   → NemText・NemBoundary（Win32 の窓・描画・WebView2 に依存しない）
 #   NemJsHost   : WebView2（窓なし・自分の STA のスレッド）                  → NemBoundary（WebView2 SDK は段 5 で足す）
 #   NemShell    : 窓・DirectComposition・DirectWrite・TSF・OS 連携             → NemBoundary だけ（中核の内部を見ない）
-#   nem-next    : 部品をつなぐ exe                                           → 全部
+#   nem    : 部品をつなぐ exe                                           → 全部
 # ビルド: VsDevCmd（x64）の下で
 #   cmake -S next -B next/build -G Ninja -DCMAKE_BUILD_TYPE=Release
 #   cmake --build next/build --parallel 8
 cmake_minimum_required(VERSION 3.25)
-project(nem_next LANGUAGES CXX)
+project(nem LANGUAGES CXX)
 
 if(NOT MSVC)
   message(FATAL_ERROR "nem.win は MSVC でビルドする（W-1）")
@@ -27,6 +27,21 @@ add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_compile_options(/utf-8 /W4 /EHsc /permissive-)
 
 set(NEM_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+
+# 版の番号の置き場は根の version.txt の 1 つだけ。大.小は対応している共通仕様の版、3 つ目は同じ仕様の版の中の修正番号
+# （修正版を配るたびに上げる。nem.mac とは別に数え、仕様の版が上がったら 0 に戻す）。commit と日時は毎回のビルドで入る（cmake/build-info.cmake）
+set(nem_version_file "${CMAKE_CURRENT_SOURCE_DIR}/../version.txt")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${nem_version_file}")
+file(STRINGS "${nem_version_file}" NEM_VERSION_TEXT LIMIT_COUNT 1)
+if(NOT NEM_VERSION_TEXT MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
+  message(FATAL_ERROR "version.txt は 大.小.修正 の 1 行にする: '${NEM_VERSION_TEXT}'")
+endif()
+set(nem_version_commas "${CMAKE_MATCH_1},${CMAKE_MATCH_2},${CMAKE_MATCH_3},0")
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/nem_version.h" CONTENT
+"#define NEM_VERSION \"@NEM_VERSION_TEXT@\"
+#define NEM_VERSION_COMMAS @nem_version_commas@
+#define NEM_VERSION_FOUR \"@NEM_VERSION_TEXT@.0\"
+" @ONLY)
 
 # Inbox.cpp の持ち主は役 A（中核）、ShellRules.cpp の持ち主は役 B（Shell）（docs/architecture-win.md「並列に書く役の分担」）
 # 画面の桁の計算（nem/Cells.h）は中核と Shell（IME の未確定・ミニバッファ）の両方が使う
@@ -57,6 +72,7 @@ target_link_libraries(NemCore PRIVATE ws2_32 winhttp)
 target_link_libraries(NemCore PRIVATE version)  # 状態の画面の実行ファイルの版（役 N）
 add_executable(nem-mcp src/nem-mcp/main.cpp src/nem-mcp/McpBridge.cpp)
 target_link_libraries(nem-mcp PRIVATE NemCore)
+target_include_directories(nem-mcp PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 add_executable(nem-agent src/nem-agent/main.cpp)
 target_link_libraries(nem-agent PRIVATE NemCore NemJsHost)
 
@@ -105,6 +121,7 @@ add_library(NemShell STATIC src/shell/Shell.cpp src/shell/ShellKeys.cpp src/shel
 target_link_libraries(NemShell PUBLIC NemBoundary
   PRIVATE user32 gdi32 ole32 oleaut32 uuid shell32 advapi32 dwmapi d3d11 dxgi dcomp d2d1 dwrite
           runtimeobject)
+target_include_directories(NemShell PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 # プレビューの別の窓（役 J。自分の STA のスレッドと WebView2。描画の写しだけを見る）
 add_library(NemPreview STATIC src/features/preview/window/PreviewWindow.cpp)
@@ -115,23 +132,23 @@ if(EXISTS "${NEM_WEBVIEW2_SDK}/build/native/include/WebView2.h")
   target_link_libraries(NemPreview PRIVATE "${NEM_WEBVIEW2_SDK}/build/native/x64/WebView2LoaderStatic.lib" version advapi32)
 endif()
 
-add_executable(nem-next WIN32 src/app/main.cpp src/app/Drive.cpp src/app/Conformance.cpp)
-target_link_libraries(nem-next PRIVATE NemCore NemJsHost NemShell NemPreview)
+add_executable(nem WIN32 src/app/main.cpp src/app/Drive.cpp src/app/Conformance.cpp)
+target_link_libraries(nem PRIVATE NemCore NemJsHost NemShell NemPreview)
 
 # ビルドの版（commit・日時）。毎回のビルドで generated/build_info.h を書き直し、M-x version（NemCore）と
 # exe の版の情報（src/app/version.rc）に同じ値を入れる。値が変わるので、毎回その 2 つを作り直してリンクする
 set(nem_build_info "${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.h")
 add_custom_target(nem-build-info
-  COMMAND ${CMAKE_COMMAND} "-DNEM_REPO=${CMAKE_CURRENT_SOURCE_DIR}/.." "-DNEM_OUT=${nem_build_info}"
+  COMMAND ${CMAKE_COMMAND} "-DNEM_REPO=${CMAKE_CURRENT_SOURCE_DIR}/.." "-DNEM_OUT=${nem_build_info}" "-DNEM_VERSION=${NEM_VERSION_TEXT}"
           -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/build-info.cmake"
   BYPRODUCTS "${nem_build_info}"
   VERBATIM)
 add_dependencies(NemCore nem-build-info)
-add_dependencies(nem-next nem-build-info)
+add_dependencies(nem nem-build-info)
 enable_language(RC)
-target_sources(nem-next PRIVATE src/app/version.rc)
+target_sources(nem PRIVATE src/app/version.rc)
 set_source_files_properties(src/app/version.rc PROPERTIES OBJECT_DEPENDS "${nem_build_info}")
-target_include_directories(nem-next PRIVATE "$<$<COMPILE_LANGUAGE:RC>:${CMAKE_CURRENT_BINARY_DIR}/generated>")
+target_include_directories(nem PRIVATE "$<$<COMPILE_LANGUAGE:RC>:${CMAKE_CURRENT_BINARY_DIR}/generated>")
 
 # アプリのアイコン（役 B）。静的ライブラリの .rc は exe に入らないので exe に直接足す。.ico は scripts/make-ico.ps1 で作る。
 set(NEM_ICON_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../external/nem.mac/Resources/AppIcon.png")
@@ -141,11 +158,11 @@ if(EXISTS "${NEM_ICON_SOURCE}")
   add_custom_command(OUTPUT "${NEM_ICON}"
     COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File "${NEM_ICON_SCRIPT}" -Source "${NEM_ICON_SOURCE}" -Output "${NEM_ICON}"
     DEPENDS "${NEM_ICON_SOURCE}" "${NEM_ICON_SCRIPT}" VERBATIM)
-  add_custom_target(nem-next-icon DEPENDS "${NEM_ICON}")
-  target_sources(nem-next PRIVATE src/shell/nem.rc)
+  add_custom_target(nem-icon DEPENDS "${NEM_ICON}")
+  target_sources(nem PRIVATE src/shell/nem.rc)
   set_source_files_properties(src/shell/nem.rc PROPERTIES OBJECT_DEPENDS "${NEM_ICON}")
-  target_include_directories(nem-next PRIVATE "$<$<COMPILE_LANGUAGE:RC>:${CMAKE_CURRENT_BINARY_DIR}>")
-  add_dependencies(nem-next nem-next-icon)
+  target_include_directories(nem PRIVATE "$<$<COMPILE_LANGUAGE:RC>:${CMAKE_CURRENT_BINARY_DIR}>")
+  add_dependencies(nem nem-icon)
 else()
   message(WARNING "nem.mac の AppIcon.png が無い（git submodule update --init）。アイコン無しで作る")
 endif()

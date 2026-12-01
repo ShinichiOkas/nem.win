@@ -1,13 +1,13 @@
-﻿# 窓なしの自動の打鍵の確かめ: 隔離した環境で nem-next --drive を走らせ、出力を表示する。
-#   powershell -File next\drive-check.ps1 -Script <台本.txt> [-Exe next\build\nem-next.exe] [-WorkDir <dir>]
+﻿# 窓なしの自動の打鍵の確かめ: 隔離した環境で nem --drive を走らせ、出力を表示する。
+#   powershell -File next\drive-check.ps1 -Script <台本.txt> [-Exe next\build\nem.exe] [-WorkDir <dir>]
 param(
     [Parameter(Mandatory = $true)][string]$Script,
     [string]$Exe = "",
     [string]$WorkDir = ""
 )
 $ErrorActionPreference = "Stop"
-if (-not $Exe) { $Exe = Join-Path $PSScriptRoot "build\nem-next.exe" }
-$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-next-drive-" + $PID)
+if (-not $Exe) { $Exe = Join-Path $PSScriptRoot "build\nem.exe" }
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-drive-" + $PID)
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 if (-not $WorkDir) { $WorkDir = $tmp }
 $envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"; "NEM_SHELL_OFFSCREEN" = "1" }

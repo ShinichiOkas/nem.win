@@ -1,8 +1,8 @@
-﻿# nem-next（作り直し）のインストール。ビルドして、nem-next.exe と同梱の JS を置き先へ置く。
+﻿# nem（作り直し）のインストール。ビルドして、nem.exe と同梱の JS を置き先へ置く。
 #   powershell -File next\install.ps1 [-InstallDir <dir>] [-BuildDir <dir>] [-NoBuild] [-Register] [-StartMenuDir <dir>] [-NoShortcut] [-Unregister]
 # 置き先: 1. -InstallDir  2. 環境変数 AGENT_INSTALL_DIR  3. %USERPROFILE%\.local\bin
-# 入れてある nem は置き換えない: 置くのは nem-next.exe・nem-next-mcp.exe・nem-next-agent.exe と nem-next-resources\ だけ。
-# レジストリはこの台本では書かない。-Register は印のファイル nem-next.register を置く: 次の起動から nem-next が自分で
+# 置くのは nem.exe・nem-mcp.exe・nem-agent.exe と nem-resources\ だけ。作り直し前の nem が同じ置き先にあれば置き換える。
+# レジストリはこの台本では書かない。-Register は印のファイル nem.register を置く: 次の起動から nem が自分で
 #   HKCU に「プログラムから開く」・右クリックの項目・nemac:（ほかの nem が持っていれば取らない）を登録し、
 #   開いたファイルをジャンプリストの最近に足す（W-24）。印を消せば働かない（書いた登録は残る）。
 param(
@@ -29,20 +29,20 @@ if (-not $BuildDir) { $BuildDir = Join-Path $root "build" }
 $BuildDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BuildDir)
 
 # -Unregister: ビルドも配置もしないで、登録を消す（exe と資源は残す）。印・スタートメニュー（この置き先を指す時だけ）・
-#   レジストリとジャンプリスト（置いた nem-next.exe --unregister-shell）。NEM_NO_SHELL_REGISTER の時はレジストリと本物のスタートメニューに触れない
+#   レジストリとジャンプリスト（置いた nem.exe --unregister-shell）。NEM_NO_SHELL_REGISTER の時はレジストリと本物のスタートメニューに触れない
 if ($Unregister) {
-    $marker = Join-Path $InstallDir "nem-next.register"
+    $marker = Join-Path $InstallDir "nem.register"
     if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker -Force; Step "OK: removed $marker" }
     if (-not $StartMenuDir -and -not $env:NEM_NO_SHELL_REGISTER) { $StartMenuDir = [Environment]::GetFolderPath("Programs") }
     if ($StartMenuDir) {
-        $lnk = Join-Path $StartMenuDir "nem-next.lnk"
+        $lnk = Join-Path $StartMenuDir "nem.lnk"
         if (Test-Path -LiteralPath $lnk) {
             $target = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath
-            if ($target -ieq (Join-Path $InstallDir "nem-next.exe")) { Remove-Item -LiteralPath $lnk -Force; Step "OK: removed $lnk" }
+            if ($target -ieq (Join-Path $InstallDir "nem.exe")) { Remove-Item -LiteralPath $lnk -Force; Step "OK: removed $lnk" }
             else { Step "kept $lnk (it points to $target)" }
         }
     } else { Step "NEM_NO_SHELL_REGISTER: the start menu is not touched" }
-    $exe = Join-Path $InstallDir "nem-next.exe"
+    $exe = Join-Path $InstallDir "nem.exe"
     if (-not (Test-Path -LiteralPath $exe)) { Fail "$exe not found; the registry was not touched" }
     $p = Start-Process -FilePath $exe -ArgumentList "--unregister-shell" -PassThru
     $null = $p.Handle
@@ -60,13 +60,15 @@ if (-not $NoBuild) {
 }
 
 Step "[2/4] check"
-$files = [ordered]@{ "nem-next.exe" = "nem-next.exe"; "nem-next-mcp.exe" = "nem-mcp.exe"; "nem-next-agent.exe" = "nem-agent.exe" }
-if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "nem-next.exe") -PathType Leaf)) { Fail "nem-next.exe was not built under $BuildDir; nothing installed" }
+$files = [ordered]@{ "nem.exe" = "nem.exe"; "nem-mcp.exe" = "nem-mcp.exe"; "nem-agent.exe" = "nem-agent.exe" }
+if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "nem.exe") -PathType Leaf)) { Fail "nem.exe was not built under $BuildDir; nothing installed" }
 $modesSource = Join-Path $repo "external\nem.mac\Resources\modes"
 $modeFiles = @(Get-ChildItem -LiteralPath $modesSource -File -Filter "*.js" -ErrorAction SilentlyContinue)
 if ($modeFiles.Count -eq 0) { Fail "no bundled JavaScript under $modesSource (git submodule update --init); nothing installed" }
-$resourceDir = Join-Path $InstallDir "nem-next-resources"
-$manifest = Join-Path $resourceDir "nem-next-install-manifest.txt"
+$resourceDir = Join-Path $InstallDir "nem-resources"
+$manifest = Join-Path $resourceDir "nem-install-manifest.txt"
+# 目録の形は作り直し前の build.ps1 と同じ（見出しの 1 行と modes\<名前>.js）。前の nem の置き場をそのまま引き継ぐ
+$manifestHeader = "# nem.win install manifest v1: files placed by build.ps1 (only these are removed on reinstall)"
 if ((Test-Path -LiteralPath $resourceDir) -and -not (Test-Path -LiteralPath $manifest) -and
     @(Get-ChildItem -LiteralPath $resourceDir -Force).Count -gt 0) {
     Fail "$resourceDir has files but was not placed by this script; nothing installed"
@@ -77,7 +79,9 @@ $modesDir = Join-Path $resourceDir "modes"
 New-Item -ItemType Directory -Force -Path $modesDir | Out-Null
 $stamp = (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + $PID
 # 前に退けた物は、消せる物だけ消す（自分の名前の物だけ）
-Get-ChildItem -LiteralPath $InstallDir -File -Filter "nem-next*.exe.*.deleteme" | ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
+# 置き先はほかの道具と共有する。名前がこの形の物だけ
+Get-ChildItem -LiteralPath $InstallDir -File -Filter "nem*.deleteme" | Where-Object { $_.Name -match '^(nem|nem-mcp|nem-agent)\.exe\.\d{8}-\d{6}-\d+\.deleteme$' } |
+    ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
 foreach ($name in $files.Keys) {
     $source = Join-Path $BuildDir $files[$name]
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { Write-Host "[install] WARN: $($files[$name]) is not built; $name is not installed"; continue }
@@ -96,13 +100,15 @@ foreach ($name in $files.Keys) {
 }
 # 同梱の JS。前にこの台本が置いて、上流で無くなった物は消す（nem は *.js を全部読む）
 if (Test-Path -LiteralPath $manifest) {
-    foreach ($old in @([System.IO.File]::ReadAllLines($manifest))) {
-        if ($old -match '^[^\\/:*?"<>|]+\.js$' -and -not ($modeFiles.Name -contains $old)) {
-            Remove-Item -LiteralPath (Join-Path $modesDir $old) -Force -ErrorAction SilentlyContinue
+    foreach ($line in @([System.IO.File]::ReadAllLines($manifest))) {
+        # 消してよいのは modes の直下の .js の名前だけ（目録が壊れていても外は消さない）
+        if ($line -match '^modes\\([^\\/:*?"<>|]+\.js)$' -and -not ($modeFiles.Name -contains $Matches[1])) {
+            $stale = Join-Path $modesDir $Matches[1]
+            if (Test-Path -LiteralPath $stale -PathType Leaf) { Remove-Item -LiteralPath $stale -Force; Step "removed stale: $stale" }
         }
     }
 }
-[System.IO.File]::WriteAllLines($manifest, [string[]]@($modeFiles.Name))
+[System.IO.File]::WriteAllLines($manifest, [string[]](@($manifestHeader) + @($modeFiles | ForEach-Object { "modes\" + $_.Name })))
 . (Join-Path $root "copy-modes.ps1")
 $modifiedModes = @(Copy-NemModes (Join-Path $repo "external\nem.mac") $modesDir)
 foreach ($n in $modifiedModes) { Write-Host "[install] WARN: $n differs from external\nem.mac HEAD; copied as it is" }
@@ -122,9 +128,9 @@ foreach ($f in $modeFiles) {
     if (-not $asBlob -and -not (Same $f.FullName $placed)) { Fail "$($f.Name) differs from external\nem.mac" }
 }
 Step "OK: installed files match the build (SHA-256)"
-$marker = Join-Path $InstallDir "nem-next.register"
+$marker = Join-Path $InstallDir "nem.register"
 if ($Register) {
-    [System.IO.File]::WriteAllText($marker, "nem-next registers itself in Explorer at startup while this file exists.`r`n")
+    [System.IO.File]::WriteAllText($marker, "nem registers itself in Explorer at startup while this file exists.`r`n")
     Step "OK: $marker (Explorer integration is registered at the next start)"
 }
 
@@ -133,18 +139,18 @@ if ($NoShortcut) {
     Step "skipped (-NoShortcut)"
 } elseif ($env:NEM_NO_SHELL_REGISTER -and -not $StartMenuDir) {
     # 本物のスタートメニューは USERPROFILE を差し替えても利用者の物になる。守りの印がある時は書く中身を出すだけ
-    Step "NEM_NO_SHELL_REGISTER: not written: $(Join-Path ([Environment]::GetFolderPath('Programs')) 'nem-next.lnk') -> $(Join-Path $InstallDir 'nem-next.exe')"
+    Step "NEM_NO_SHELL_REGISTER: not written: $(Join-Path ([Environment]::GetFolderPath('Programs')) 'nem.lnk') -> $(Join-Path $InstallDir 'nem.exe')"
 } else {
     if (-not $StartMenuDir) { $StartMenuDir = [Environment]::GetFolderPath("Programs") }
     $StartMenuDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($StartMenuDir)
     try {
         New-Item -ItemType Directory -Force -Path $StartMenuDir | Out-Null
-        $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $StartMenuDir "nem-next.lnk"))
-        $link.TargetPath = Join-Path $InstallDir "nem-next.exe"
+        $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $StartMenuDir "nem.lnk"))
+        $link.TargetPath = Join-Path $InstallDir "nem.exe"
         $link.WorkingDirectory = $env:USERPROFILE
-        $link.Description = "nem-next"
+        $link.Description = "nem"
         $link.Save()
-        Step "OK: $(Join-Path $StartMenuDir 'nem-next.lnk')"
+        Step "OK: $(Join-Path $StartMenuDir 'nem.lnk')"
     } catch {
         Write-Host "[install] WARN: could not create the start menu shortcut: $($_.Exception.Message)"
     }
@@ -153,5 +159,5 @@ if ($NoShortcut) {
 if (-not (($env:PATH -split ';') | Where-Object { $_.TrimEnd('\') -ieq $InstallDir.TrimEnd('\') })) {
     Write-Host "[install] WARN: $InstallDir is not on PATH"
 }
-Step "OK: nem-next installed to $InstallDir"
+Step "OK: nem installed to $InstallDir"
 exit 0

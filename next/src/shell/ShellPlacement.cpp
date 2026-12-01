@@ -11,7 +11,7 @@ namespace {
 std::wstring stateDirectory() {
   wchar_t buf[2048];
   const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, ARRAYSIZE(buf));
-  return (n > 0 && n < ARRAYSIZE(buf)) ? std::wstring(buf, n) + L"\\nem-next" : std::wstring();
+  return (n > 0 && n < ARRAYSIZE(buf)) ? std::wstring(buf, n) + L"\\nem" : std::wstring();
 }
 
 }  // namespace

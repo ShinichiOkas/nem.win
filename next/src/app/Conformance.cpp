@@ -1,4 +1,4 @@
-// 振る舞いの台本の実行器: nem-next --conformance <出力> <台本.json…>
+// 振る舞いの台本の実行器: nem --conformance <出力> <台本.json…>
 // 台本ごとに新しい中核（同梱の JS を読む）を起こし、段を 1 つずつ中核のスレッドへ post して流す。
 // 隔離: 状態の置き場は呼び手が NEM_HOME・USERPROFILE・LOCALAPPDATA を一時フォルダに向ける（next/conformance.ps1）。
 //   クリップボードは差し込まない（中核の kill ring だけ）。AI の鍵の環境変数は消す。

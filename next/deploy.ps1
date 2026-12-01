@@ -1,5 +1,5 @@
-﻿# 起動版を利用者の起動する場所（本体の checkout の out\next\）へ置く。起動中の exe は殺さず、名前を変えて退ける。
-#   powershell -File next\deploy.ps1 [-Dest S:\work\develop\nem.win\out\next] [-BuildDir next\build] [-NoteFile <txt>]
+﻿# 起動版を利用者の起動する場所（本体の checkout の out\nem\）へ置く。起動中の exe は殺さず、名前を変えて退ける。
+#   powershell -File next\deploy.ps1 [-Dest <置き場>] [-BuildDir next\build] [-NoteFile <txt>]
 # 順: exe を置き換える → 置いた物がビルドの物と同じか SHA-256 で確かめる → CHANGES.txt に足す → 置いた exe に登録簿を書かせる。
 # exe の置き換えか確かめに失敗したら前の版に戻し、CHANGES.txt と registry.json は書かない。
 param(
@@ -12,20 +12,20 @@ $root = $PSScriptRoot
 $repo = Split-Path $root -Parent
 if (-not $BuildDir) { $BuildDir = Join-Path $root "build" }
 if (-not $Dest) {
-    # 作業ツリーからでも本体の checkout の out\next に置く
+    # 作業ツリーからでも本体の checkout の out\nem に置く
     $common = (& git -C $repo rev-parse --path-format=absolute --git-common-dir).Trim()
-    $Dest = Join-Path (Split-Path $common -Parent) "out\next"
+    $Dest = Join-Path (Split-Path $common -Parent) "out\nem"
 }
-if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "nem-next.exe"))) { Write-Host "[deploy] FAIL: $BuildDir\nem-next.exe がない"; exit 1 }
+if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "nem.exe"))) { Write-Host "[deploy] FAIL: $BuildDir\nem.exe がない"; exit 1 }
 
 $modes = Join-Path $Dest "nem-resources\modes"
 New-Item -ItemType Directory -Force -Path $modes | Out-Null
 $stamp = (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + $PID
 # 前に退けた物は消せる物だけ消す（使用中の物は残る）
-Get-ChildItem -LiteralPath $Dest -File -Filter "nem-*.exe.*.deleteme" | ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
+Get-ChildItem -LiteralPath $Dest -File -Filter "nem*.exe.*.deleteme" | ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
 
 # ---- exe を置き換える（使用中でも名前は変えられる）。外の口の道具はビルドしてあれば一緒に
-$names = @("nem-next.exe", "nem-mcp.exe", "nem-agent.exe") | Where-Object { Test-Path -LiteralPath (Join-Path $BuildDir $_) }
+$names = @("nem.exe", "nem-mcp.exe", "nem-agent.exe") | Where-Object { Test-Path -LiteralPath (Join-Path $BuildDir $_) }
 $done = @()   # @{ to; backup }
 $hashes = @{}
 try {
@@ -51,7 +51,7 @@ try {
     }
     exit 1
 }
-Get-ChildItem -LiteralPath $Dest -File -Filter "nem-*.exe.*.deleteme" | ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
+Get-ChildItem -LiteralPath $Dest -File -Filter "nem*.exe.*.deleteme" | ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
 foreach ($name in $names) { Write-Host ("[deploy] {0} sha256={1} (ビルドの物と一致)" -f $name, $hashes[$name].Substring(0, 16)) }
 
 . (Join-Path $root "copy-modes.ps1")
@@ -66,32 +66,32 @@ if (Test-Path -LiteralPath $js) {
 
 # ---- 置いた exe の版の情報（next/cmake/build-info.cmake）が、今の HEAD の commit か
 $stamp = $null
-$product = [string](Get-Item -LiteralPath (Join-Path $Dest "nem-next.exe")).VersionInfo.ProductVersion
-if ($product -match '^(\S+) \d{4}-\d\d-\d\d (\d\d:\d\d:\d\d)$') { $stamp = @{ commit = $Matches[1]; time = $Matches[2] } }
+$product = [string](Get-Item -LiteralPath (Join-Path $Dest "nem.exe")).VersionInfo.ProductVersion
+if ($product -match '^(\S+) \((\S+), \d{4}-\d\d-\d\d (\d\d:\d\d)\)$') { $stamp = @{ version = $Matches[1]; commit = $Matches[2]; time = $Matches[3] } }
 $expected = (& git -C $repo rev-parse --short HEAD).Trim()
 if ($stamp -and $stamp.commit -eq $expected) { Write-Host "[deploy] 版の情報: $product（HEAD と一致）" }
 else { Write-Host "[deploy] WARN: 版の情報 '$product' が HEAD $expected と違う（commit してからビルドし直して置くこと）" }
 
-# ---- CHANGES.txt の先頭に足す（exe を置いて確かめた直後に。組が分かるようにビルドの時刻と nem-next.exe の SHA-256 の頭を添える）
+# ---- CHANGES.txt の先頭に足す（exe を置いて確かめた直後に。組が分かるようにビルドの時刻と nem.exe の SHA-256 の頭を添える）
 if ($NoteFile) {
     $changes = Join-Path $Dest "CHANGES.txt"
     $old = ""
     if (Test-Path -LiteralPath $changes) { $old = [System.IO.File]::ReadAllText($changes, [System.Text.Encoding]::UTF8) }
     $note = [System.IO.File]::ReadAllText($NoteFile, [System.Text.Encoding]::UTF8).Trim()
-    $built = (Get-Item -LiteralPath (Join-Path $Dest "nem-next.exe")).LastWriteTime.ToString("HH:mm:ss")
+    $built = (Get-Item -LiteralPath (Join-Path $Dest "nem.exe")).LastWriteTime.ToString("HH:mm:ss")
     $commit = (& git -C $repo rev-parse --short HEAD).Trim()
     # 見出しの時刻と commit は置いた exe の版の情報から取る（M-x version の表示と同じ値）
-    if ($stamp) { $built = $stamp.time; $commit = $stamp.commit }
+    if ($stamp) { $built = $stamp.time; $commit = "$($stamp.version)・$($stamp.commit)" }
     # 見出しのコミットが後から引けるように、push してから置く
-    $onRemote = @(& git -C $repo branch -r --contains HEAD) -match "origin/rewrite"
-    if (-not $onRemote) { Write-Host "[deploy] WARN: HEAD $commit は origin/rewrite に無い（push してから置くこと）"; $commit = "$commit（未 push）" }
-    $head = "{0} 版（nem-next.exe のビルド {1}・{2}・sha256 {3}）" -f (Get-Date -Format "HH:mm"), $built, $commit, $hashes["nem-next.exe"].Substring(0, 12)
+    $onRemote = @(& git -C $repo branch -r --contains HEAD) -match "origin/(main|rewrite)"
+    if (-not $onRemote) { Write-Host "[deploy] WARN: HEAD $commit は origin に無い（push してから置くこと）"; $commit = "$commit（未 push）" }
+    $head = "{0} 版（nem.exe のビルド {1}・{2}・sha256 {3}）" -f (Get-Date -Format "HH:mm"), $built, $commit, $hashes["nem.exe"].Substring(0, 12)
     [System.IO.File]::WriteAllText($changes, ($head + "`n" + $note + "`n`n" + $old), (New-Object System.Text.UTF8Encoding($true)))
 }
 
 # ---- 置いた版の登録簿（抜けの確かめ用）。窓は出ない。隔離した環境で走らせる。順番待ちで遅れることがある
-$target = Join-Path $Dest "nem-next.exe"
-$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-next-dump-" + $PID)
+$target = Join-Path $Dest "nem.exe"
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-dump-" + $PID)
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1" }
 $saved = @{}

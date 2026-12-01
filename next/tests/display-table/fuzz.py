@@ -1,5 +1,5 @@
 # 表のランダムな編集: 持ち越した測り（差分で追う）と、測り直し（モードを出て入り直す）の桁の置き方が一致するか（窓なし）
-#   python next/tests/display-table/fuzz.py next/build/nem-next.exe 1 16   （種の範囲。最後の行が bad 0 なら一致。next/lock.ps1 の下で）
+#   python next/tests/display-table/fuzz.py next/build/nem.exe 1 16   （種の範囲。最後の行が bad 0 なら一致。next/lock.ps1 の下で）
 import os, random, subprocess, sys, tempfile, shutil, re, time
 
 EXE = os.path.abspath(sys.argv[1])

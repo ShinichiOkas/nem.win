@@ -1,4 +1,4 @@
-// 外から届く「開く」（files-state.md §4）: 起動の引数 `nem-next [+行] ファイル…`・`nemac://open?…`・2 つ目の起動からの受け渡し。
+// 外から届く「開く」（files-state.md §4）: 起動の引数 `nem [+行] ファイル…`・`nemac://open?…`・2 つ目の起動からの受け渡し。
 // 解釈と符号化は純粋な関数（窓に依らない）。実際に開くのは openRequests（中核のスレッドで呼ぶ）。
 #pragma once
 #include <optional>

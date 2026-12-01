@@ -1,6 +1,6 @@
 ﻿# M-x version の確かめ（W-34）: 隔離した一時フォルダの写しを窓なしで走らせ、走っている間に起動した場所の実行ファイルを入れ替えて、
 # 出る文面を見る。起動した場所に置くのは写しと壊した物で、起こすのは最初の写しだけ（版の情報を書き換えた物・壊した物は起こさない）。
-#   powershell -File next\version-test.ps1 [-Exe next\build\nem-next.exe] [-NewBuildDir <別のビルドの置き場>]
+#   powershell -File next\version-test.ps1 [-Exe next\build\nem.exe] [-NewBuildDir <別のビルドの置き場>]
 # -NewBuildDir があれば、1 回目の入れ替えは本物の置き方（deploy.ps1。起動中の exe の名前を変えて退け、登録簿も書かせる）で、
 # 別のビルドの commit と日時が出ることを見る。無ければ、版の情報の日時だけを先の時刻に書き換えた写しを置く。
 param(
@@ -9,9 +9,9 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-if (-not $Exe) { $Exe = Join-Path $root "build\nem-next.exe" }
+if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 $Exe = (Resolve-Path $Exe).Path
-$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-next-version-" + $PID)
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-version-" + $PID)
 $app = Join-Path $tmp "app"
 $work = Join-Path $tmp "work"
 New-Item -ItemType Directory -Force -Path $app, $work | Out-Null
@@ -22,8 +22,15 @@ function Check([string]$name, [bool]$ok, [string]$detail = "") {
 }
 function Get-Stamp([string]$path) {
     $v = [string](Get-Item -LiteralPath $path).VersionInfo.ProductVersion
-    if ($v -notmatch '^(\S+) (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)$') { throw "$path の版の情報が読めない: $v" }
-    return @{ commit = $Matches[1]; time = $Matches[2] }
+    if ($v -notmatch '^(\S+) \((\S+), (\d{4}-\d\d-\d\d \d\d:\d\d)\)$') { throw "$path の版の情報が読めない: $v" }
+    $stamp = @{ version = $Matches[1]; commit = $Matches[2]; time = $Matches[3]; full = $null }
+    # 秒まで入った日時（NemBuildTime）は .NET の版の情報には出ないので、リソースのバイトから取る
+    $text = [System.Text.Encoding]::Unicode.GetString([System.IO.File]::ReadAllBytes($path))
+    $m = [regex]::Match($text, [regex]::Escape($stamp.time) + ':\d\d')
+    if (-not $m.Success) { $text = [System.Text.Encoding]::Unicode.GetString([System.IO.File]::ReadAllBytes($path), 1, (Get-Item -LiteralPath $path).Length - 1); $m = [regex]::Match($text, [regex]::Escape($stamp.time) + ':\d\d') }
+    if (-not $m.Success) { throw "$path の NemBuildTime が読めない" }
+    $stamp.full = $m.Value
+    return $stamp
 }
 function Get-Shown([string]$commit) {
     if ($commit -eq "unknown") { return "commit 不明" }
@@ -38,11 +45,15 @@ function Write-Restamped([string]$from, [string]$to, [string]$oldTime, [string]$
     [System.IO.File]::WriteAllBytes($to, $latin.GetBytes($text.Replace($a, $b)))
 }
 
-$exeCopy = Join-Path $app "nem-next.exe"
+$exeCopy = Join-Path $app "nem.exe"
 Copy-Item -LiteralPath $Exe -Destination $exeCopy
 Copy-Item -LiteralPath (Join-Path (Split-Path $Exe -Parent) "nem-resources") -Destination (Join-Path $app "nem-resources") -Recurse
 $mine = Get-Stamp $exeCopy
-$own = "nem-next " + (Get-Shown $mine.commit) + "（" + $mine.time + " ビルド）"
+function Get-Label($stamp) { return $stamp.version + " (" + (Get-Shown $stamp.commit) + ", " + $stamp.time + ")" }
+$own = "nem " + (Get-Label $mine)
+# 版の番号は根の version.txt と同じ
+$expectedNumber = ([System.IO.File]::ReadAllText((Join-Path (Split-Path $root -Parent) "version.txt"))).Trim()
+Check "number" ($mine.version -eq $expectedNumber -and (Get-Item -LiteralPath $Exe).VersionInfo.FileVersion -eq "$expectedNumber.0") "$($mine.version) / $expectedNumber"
 
 $ask = "key M-x`ntype version`nkey RET"
 $names = @("same", "newer", "missing", "broken", "noinfo", "older", "restored")
@@ -81,14 +92,14 @@ try {
                     $placed = Get-Stamp $exeCopy
                 } else {
                     Set-Aside
-                    $placed = @{ commit = $mine.commit; time = ("2999" + $mine.time.Substring(4)) }
-                    Write-Restamped $Exe $exeCopy $mine.time $placed.time
+                    $placed = @{ version = $mine.version; commit = $mine.commit; time = ("2999" + $mine.time.Substring(4)) }
+                    Write-Restamped $Exe $exeCopy $mine.full ("2999" + $mine.full.Substring(4))
                 }
             }
             "missing" { Set-Aside }
             "broken" { [System.IO.File]::WriteAllText($exeCopy, "not an exe") }
             "noinfo" { Copy-Item -LiteralPath (Join-Path (Split-Path $Exe -Parent) "nem-mcp.exe") -Destination $exeCopy -Force }   # 版の情報の無い exe
-            "older" { Write-Restamped $Exe $exeCopy $mine.time ("1999" + $mine.time.Substring(4)) }
+            "older" { Write-Restamped $Exe $exeCopy $mine.full ("1999" + $mine.full.Substring(4)) }
             "restored" { Copy-Item -LiteralPath $Exe -Destination $exeCopy -Force }
         }
         [System.IO.File]::WriteAllText("$work\g$i", "")
@@ -102,15 +113,14 @@ try {
         if ($head -like "dump *" -and $m.Success) { $echo[$head.Substring(5)] = $m.Groups[1].Value }
     }
     foreach ($n in @($names) + "js") { Write-Host ("  [{0}] {1}" -f $n, $echo[$n]) }
-    $newerTime = $placed.time
-    Check "same" ($echo["same"].StartsWith($own + "置かれた版と同じ ") -and $echo["same"].EndsWith("nem-next.exe"))
-    Check "newer" ($echo["newer"].StartsWith("この起動より新しい版が置かれています（" + (Get-Shown $placed.commit) + "・" + $newerTime + "）。閉じて起動し直してください ") -and $echo["newer"].Contains("起動中: " + (Get-Shown $mine.commit) + "・" + $mine.time))
+    Check "same" ($echo["same"].StartsWith($own + " 置かれた版と同じ ") -and $echo["same"].EndsWith("nem.exe"))
+    Check "newer" ($echo["newer"].StartsWith("この起動より新しい版が置かれています（" + (Get-Label $placed) + "）。閉じて起動し直してください ") -and $echo["newer"].Contains("起動中: " + (Get-Label $mine)))
     Check "missing" ($echo["missing"].StartsWith($own + "・置かれている版は読めません（起動した場所に実行ファイルがありません）"))
     Check "broken" ($echo["broken"].StartsWith($own + "・置かれている版は読めません（版の情報を読めません）"))
     Check "noinfo" ($echo["noinfo"].StartsWith($own + "・置かれている版は読めません（"))
     Check "older" ($echo["older"].StartsWith("この起動と違う版（起動中より前のビルド）が置かれています（") -and $echo["older"].Contains("1999"))
-    Check "restored" ($echo["restored"].StartsWith($own + "置かれた版と同じ "))
-    Check "js" ($echo["js"].Contains("js=" + $own + "置かれた版と同じ "))
+    Check "restored" ($echo["restored"].StartsWith($own + " 置かれた版と同じ "))
+    Check "js" ($echo["js"].Contains("js=" + $own + " 置かれた版と同じ "))
 } catch {
     $script:failed++
     Write-Host "FAIL $($_.Exception.Message)"

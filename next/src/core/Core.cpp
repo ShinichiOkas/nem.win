@@ -151,7 +151,7 @@ struct Core::Impl {
 
   // JS の場（WebView2 の worker）を立ち上げる。立ち上がらなくても中核は動く。
   Status startHost() {
-    js::JsHostConfig c;  // ユーザーデータは既定（%LOCALAPPDATA%\nem-next\WebView2。~/.nem ではない）
+    js::JsHostConfig c;  // ユーザーデータは既定（%LOCALAPPDATA%\nem\WebView2-host。~/.nem ではない）
     return host.start(c, inbox);
   }
 

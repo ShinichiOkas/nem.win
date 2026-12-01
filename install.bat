@@ -1,7 +1,7 @@
 @echo off
-REM nem.win (rewrite) install: submodule -> WebView2 SDK -> toolchain check -> next\install.ps1
+REM nem.win install: submodule -> WebView2 SDK -> toolchain check -> next\install.ps1
 REM Run after clone and after every git pull. ASCII / CRLF.
-REM Installs the rewrite as nem-next (nem-next*.exe + nem-next-resources). It never touches an installed nem or nem-resources.
+REM Installs nem.exe, nem-mcp.exe, nem-agent.exe and nem-resources (replaces a previously installed nem in the same folder).
 REM Arguments are passed to next\install.ps1 (e.g. install.bat -InstallDir D:\tools -NoShortcut).
 REM Install dir: 1. -InstallDir  2. AGENT_INSTALL_DIR  3. %%USERPROFILE%%\.local\bin
 setlocal

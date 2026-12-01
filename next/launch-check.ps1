@@ -1,5 +1,5 @@
 ﻿# 起動の確かめ: 隔離した環境で前面を奪わずに起動し、窓を撮り（PrintWindow）、WM_CHAR などを窓へ PostMessage して、閉じる。
-#   powershell -File next\launch-check.ps1 -Exe <nem-next.exe> -Png <出力.png> [-Type "abc"] [-Files path,...]
+#   powershell -File next\launch-check.ps1 -Exe <nem.exe> -Png <出力.png> [-Type "abc"] [-Files path,...]
 # SendInput などの実入力の注入は使わない（利用者の窓に漏れない）。起こしたプロセスだけを終わらせる。
 param(
     [Parameter(Mandatory = $true)][string]$Exe,
@@ -35,7 +35,7 @@ public static class NemWinProbe {
 }
 "@
 [NemWinProbe]::SetProcessDPIAware() | Out-Null
-$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-next-check-" + $PID)
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-check-" + $PID)
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"; "NEM_NO_ACTIVATE" = "1"; "NEM_SHELL_OFFSCREEN" = "1" }
 $saved = @{}

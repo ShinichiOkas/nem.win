@@ -1,13 +1,13 @@
-# ~/.nem の状態の確かめ（files-state §1・options-modes §1.6）: 隔離した NEM_HOME に種を置いて nem-next --drive（窓なし）で起こし、
+# ~/.nem の状態の確かめ（files-state §1・options-modes §1.6）: 隔離した NEM_HOME に種を置いて nem --drive（窓なし）で起こし、
 # 起動の知らせ・読み込み・書き出したファイルの中身を比べる。利用者の ~/.nem には触れない（NEM_HOME・USERPROFILE・LOCALAPPDATA は一時）。
 # 外のコマンドを走らせる操作は入れない。
-#   powershell -File next\state-test.ps1 [-Exe next\build\nem-next.exe] [-ShowOutput]
+#   powershell -File next\state-test.ps1 [-Exe next\build\nem.exe] [-ShowOutput]
 param([string]$Exe = "", [switch]$ShowOutput)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-if (-not $Exe) { $Exe = Join-Path $root "build\nem-next.exe" }
+if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 $Exe = (Resolve-Path $Exe).Path
-$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-next-state-" + $PID)
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-state-" + $PID)
 $home_ = Join-Path $tmp "nemhome"
 New-Item -ItemType Directory -Force -Path $tmp, $home_ | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -335,7 +335,7 @@ nem.defineAIPreset({name: "aa-throw", tools: ["pwd"], system: function () { thro
     $at = $body.IndexOf("`r`n`r`n{")
     if ($at -ge 0) { try { $json = $body.Substring($at + 4) | ConvertFrom-Json -AsHashtable -Depth 30 } catch { } }
     $system = if ($json) { [string](@($json["messages"] | Where-Object { $_["role"] -eq "system" })[0]["content"]) } else { "" }
-    Check "default preset system text is the Windows branch with the directory" ($system.Contains("text editor for Windows") -and $system.Contains("NOT Node.js") -and -not $system.Contains("macOS") -and $system.Contains("nem-next-state-")) ($system.Substring(0, [Math]::Min(300, $system.Length)) + " | " + $body.Substring(0, [Math]::Min(200, $body.Length)))
+    Check "default preset system text is the Windows branch with the directory" ($system.Contains("text editor for Windows") -and $system.Contains("NOT Node.js") -and -not $system.Contains("macOS") -and $system.Contains("nem-state-")) ($system.Substring(0, [Math]::Min(300, $system.Length)) + " | " + $body.Substring(0, [Math]::Min(200, $body.Length)))
     $toolNames = if ($json -and $json["tools"]) { @($json["tools"] | ForEach-Object { $_["function"]["name"] }) } else { @() }
     Check "default preset sends its 24 tools" ($toolNames.Count -eq 24 -and ($toolNames -contains "create-file") -and ($toolNames -contains "current-message")) ($toolNames -join ",")
 

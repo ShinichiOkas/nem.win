@@ -1,7 +1,7 @@
-﻿# 共通仕様の確かめ（conformance.md の 2 段）: 隔離した環境で nem-next を窓なしで走らせる。
+﻿# 共通仕様の確かめ（conformance.md の 2 段）: 隔離した環境で nem を窓なしで走らせる。
 #   1) 登録簿の突き合わせ: --dump-registry → external\nem.mac\scripts\spec-diff.py（Python は OS にある物。パッケージは要らない）
 #   2) 振る舞いの台本: --conformance
-#   powershell -File next\conformance.ps1 [-Exe next\build\nem-next.exe] [-Out <出力のディレクトリ>] [-Only 01*,07*]
+#   powershell -File next\conformance.ps1 [-Exe next\build\nem.exe] [-Out <出力のディレクトリ>] [-Only 01*,07*]
 param(
     [string]$Exe = "",
     [string]$Out = "",
@@ -13,11 +13,11 @@ param(
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $repo = Split-Path $root -Parent
-if (-not $Exe) { $Exe = Join-Path $root "build\nem-next.exe" }
+if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 if (-not $Out) { $Out = Join-Path $root "build\conformance" }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
-$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-next-spec-" + $PID)
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-spec-" + $PID)
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"; "NEM_SHELL_OFFSCREEN" = "1" }
 $saved = @{}
@@ -52,7 +52,7 @@ try {
         $scripts = @(Get-ChildItem -LiteralPath $ScriptDir -Filter *.json | Sort-Object Name)
         $Only = @($Only | ForEach-Object { $_ -split "," } | Where-Object { $_ })   # powershell -File は "a,b" を 1 つで渡す
         if ($Only.Count -gt 0) { $scripts = @($scripts | Where-Object { $n = $_.Name; @($Only | Where-Object { $n -like $_ }).Count -gt 0 }) }
-        if ($scripts.Count -eq 0) { Write-Host "[spec] FAIL: no scripts"; exit 1 }   # 台本が 0 本なら nem-next を起こさない
+        if ($scripts.Count -eq 0) { Write-Host "[spec] FAIL: no scripts"; exit 1 }   # 台本が 0 本なら nem を起こさない
         $log = Join-Path $Out "conformance.txt"
         if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log }
         $argList = @("--conformance", ('"' + $log + '"')) + @($scripts | ForEach-Object { '"' + $_.FullName + '"' })

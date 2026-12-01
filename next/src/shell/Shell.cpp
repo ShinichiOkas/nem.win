@@ -15,6 +15,7 @@
 //   NEM_TEST_SCALE=<百分率>  試験の形だけ: この拡大率で描く（窓の枠とメニューは OS の実の拡大率のまま）
 //   NEM_SHELL_LOG=<path>   打鍵の振り分けと IME の出来事を書く（打った字が残るので、調べる時だけ）
 #include "Shell.h"
+#include "nem_version.h"
 
 #include <dwmapi.h>
 #include <shellapi.h>
@@ -51,7 +52,7 @@ constexpr UINT WM_NEM_TASK = WM_APP + 3;
 constexpr UINT_PTR kUncloakTimer = 1;
 constexpr UINT_PTR kTestDropTimer = 2;
 constexpr UINT_PTR kTestCompositionTimer = 3;
-constexpr wchar_t kToastAppId[] = L"nem.win.next";  // ShellIntegration の AppUserModelID と同じ
+constexpr wchar_t kToastAppId[] = L"nem.win";  // ShellIntegration の AppUserModelID と同じ
 
 std::wstring envValue(const wchar_t* name) {
   wchar_t buf[2048];
@@ -586,7 +587,7 @@ struct Shell::Impl {
     MSGBOXPARAMSW box{sizeof(box)};
     box.hwndOwner = owner;
     box.hInstance = GetModuleHandleW(nullptr);
-    box.lpszText = L"nem-next（nem.win の作り直し）\nWindows ネイティブの Emacs 系エディタ";
+    box.lpszText = L"nem " NEM_VERSION L"（nem.win）\nWindows ネイティブの Emacs 系エディタ";
     box.lpszCaption = L"nem について";
     box.dwStyle = MB_OK | MB_USERICON;
     box.lpszIcon = MAKEINTRESOURCEW(1);

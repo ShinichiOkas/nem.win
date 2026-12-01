@@ -81,7 +81,7 @@ class WebView2Host final : public JsHost {
     wchar_t buf[MAX_PATH * 2];
     DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, ARRAYSIZE(buf));
     if (n == 0 || n >= ARRAYSIZE(buf)) n = GetTempPathW(ARRAYSIZE(buf), buf);
-    return std::wstring(buf, n) + L"\\nem-next\\WebView2";
+    return std::wstring(buf, n) + L"\\nem\\WebView2-host";
   }
 
   void fail(const std::wstring& why) {

@@ -4,6 +4,7 @@
 
 #include "../features/remote/RemoteServer.h"
 #include "nem/Base.h"
+#include "nem_version.h"
 
 #include <map>
 #include <string>
@@ -91,7 +92,7 @@ std::string handleMessage(const std::wstring& socketPath, const std::string& lin
         r.set(L"capabilities", caps);
         nem::Value info = nem::Value::obj();
         info.set(L"name", nem::Value::string(L"nem"));
-        info.set(L"version", nem::Value::string(L"0.1.0"));
+        info.set(L"version", nem::Value::string(L"" NEM_VERSION));
         r.set(L"serverInfo", info);
         r.set(L"instructions", nem::Value::string(kInstructions));
         o.set(L"result", r);

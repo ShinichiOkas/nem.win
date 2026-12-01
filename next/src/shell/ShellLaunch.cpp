@@ -10,7 +10,7 @@ namespace nem::shell {
 std::wstring instanceName() {
   wchar_t home[2048];
   const DWORD n = GetEnvironmentVariableW(L"NEM_HOME", home, ARRAYSIZE(home));
-  std::wstring name = L"nem-next";
+  std::wstring name = L"nem";
   if (n == 0 || n >= ARRAYSIZE(home)) return name;
   unsigned long long hash = 14695981039346656037ULL;  // FNV-1a
   for (DWORD i = 0; i < n; ++i) {
