@@ -43,7 +43,7 @@
 
 ## 分かったこと
 
-- 仕様 options-modes §2 では、`nem.setFace` で作った新しい顔も `save-options` で `custom.json` の `@faces` に書く。同梱の拡張が読み込み時に顔を作ると、遊ばない利用者の設定にも書かれるので、顔は `M-x tetris` の時に作る形にした。遊んだ後の `save-options` では、tetris の顔 7 個が書かれる。
+- 仕様 options-modes §1.6 では、`nem.setFace` で作った新しい顔も `save-options` で `custom.json` の `@faces` に書く。同梱の拡張が読み込み時に顔を作ると、遊ばない利用者の設定にも書かれるので、顔は `M-x tetris` の時に作る形にした。遊んだ後の `save-options` では、tetris の顔 7 個が書かれる。
 
 ## 残っている弱点
 
