@@ -8,7 +8,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 |---|---|
 | nem.mac の最新（この表が調べた所まで） | `main` の [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637) |
 | nem.win が合わせている nem.mac の版 | [0bd73ac](https://github.com/ShinichiOkas/nem.mac/commit/0bd73ac)（`main` の submodule。作り直しの版は 2026-12-02 に `main` へ取り込んだ） |
-| nem.win の起動版 | `nem 0.1.1`。2026-12-02 01:07 に置いた版（`main` の [a0356f7](https://github.com/ShinichiOkas/nem.win/commit/a0356f7)） |
+| nem.win の起動版 | `nem 0.1.1`。2026-12-02 01:28 に置いた版（`main` の [3a44812](https://github.com/ShinichiOkas/nem.win/commit/3a44812)） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
 
@@ -123,7 +123,7 @@ Windows だけの違いで、利用者に見えるもの。「仮」「確定」
 | [S-08](#s-08) | 11-30 | Win | 外部操作の口の通り道・状態の置き場・起動の口 | [W-4・W-23][wdec]・[remote-mcp §6][r6]・[files-state §4.2][f42] | 起動版（仮） | 対象外 | [#6][i6]・[d5ecbfe][w-d5ecbfe] | 対象外 |
 | S-09 | 11-30 | Win | 既定のフォントは `Cascadia Mono` と `BIZ UDGothic`。API キーは資格情報マネージャー | [固有の部品の対応][wdec]・[platform §1][p1] | 起動版（本物の鍵は未確認） | 対象外 | — | 対象外 |
 | S-10 | 11-30 | Win | Dired の権限の欄と自然順・クリップボードの改行などの細かい扱い | [W-19・W-20][wdec] | 起動版（仮） | 対象外 | — | 対象外 |
-| [S-35](#s-35) | 11-30 | Win | メニューの構成と、OS への登録（関連付けなど。利用者が選んだ時だけ） | [OS 連携の対応表][os]・[W-24][wdec] | 一部 | 対象外 | — | 対象外 |
+| [S-35](#s-35) | 11-30 | Win | メニューの構成と、OS への登録（関連付けなど。起動の時に登録） | [OS 連携の対応表][os]・[W-24][wdec] | 一部 | 対象外 | — | 対象外 |
 | [S-49](#s-49) | 12-01 | Win | ホイール 1 目盛りの量・IME の変換中の折り返し直し | [W-32][wdec]・[display §10][d10] | 起動版（仮） | 対象外 | — | 対象外 |
 
 ## 番号ごとの補足
