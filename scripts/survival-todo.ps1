@@ -4,7 +4,7 @@
 # -Dump に起動版の登録簿の出力（仕様の registry.json と同じ形の commands）を渡すと「コマンド」の欄が埋まる。
 # 出力は手で直さない。
 param(
-    [string]$Spec = (Join-Path $PSScriptRoot '..\.claude\worktrees\rewrite-lead\external\nem.mac'),
+    [string]$Spec = (Join-Path $PSScriptRoot '..\external\nem.mac'),
     [string]$Dump
 )
 $ErrorActionPreference = 'Stop'

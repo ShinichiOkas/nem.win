@@ -7,7 +7,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | もの | 版 |
 |---|---|
 | nem.mac の最新（この表が調べた所まで） | `main` の [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637) |
-| nem.win が合わせている nem.mac の版 | [0bd73ac](https://github.com/ShinichiOkas/nem.mac/commit/0bd73ac)（作り直しの枝 [`rewrite`](https://github.com/ShinichiOkas/nem.win/tree/rewrite) の submodule。`main` の submodule は古い abb8b0b のまま） |
+| nem.win が合わせている nem.mac の版 | [0bd73ac](https://github.com/ShinichiOkas/nem.mac/commit/0bd73ac)（`main` の submodule。作り直しの版は 2026-12-02 に `main` へ取り込んだ） |
 | nem.win の起動版 | 作り直しの版。2026-12-02 00:35 に置いた版（`rewrite` の [9e8d507](https://github.com/ShinichiOkas/nem.win/commit/9e8d507)） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
@@ -60,7 +60,7 @@ nem.win の側に今ある違い。「提案中」は nem.win の記録に案と
 | [S-59](#s-59) | 12-01 | Win | 端末の直し 2 件（行を減らすときに残す側・複数セルの字の後ろの桁） | [terminal §3.9][t39] | 起動版 | 提案中 | [5abef9c][w-5abef9c]・[61281e7][w-61281e7] | 0.2 候補 |
 | [S-61](#s-61) | 12-01 | Win | JS のコマンドが保存したマクロを置き換えたら、起動の知らせに出す | [platform §4 W-21][p4] | 起動版 | 提案中 | [a392aee][w-a392aee] | 0.2 候補 |
 | [S-66](#s-66) | 12-02 | Win | `M-x version`（今動いているバイナリが最新かを確かめる） | [W-34][wdec] | 起動版 | 未反映（72bc637 の登録簿に無い） | [#35][i35]・[9e8d507][w-9e8d507] | 0.2 候補 |
-| [S-67](#s-67) | 12-02 | Win | 版の表記 `nem 大版.小版.修正番号 (commit, 日時)`。大版.小版が同じなら同じ共通仕様に対応 | [版の表記](spec-versioning.md) | 作業中（`nem` への切り替えと一緒に入れる） | 未反映（[提案](spec-versioning.md#nemmac-への提案)） | [#38][i38] | 0.2 候補 |
+| [S-67](#s-67) | 12-02 | Win | 版の表記 `nem 大版.小版.修正番号 (commit, 日時)`。大版.小版が同じなら同じ共通仕様に対応 | [版の表記](spec-versioning.md) | 起動版（`nem 0.1.1` から） | 未反映（[提案](spec-versioning.md#nemmac-への提案)） | [#38][i38] | 0.2 候補 |
 
 ## 3. 相談・提案中（どちらもまだ変えていない）
 
@@ -181,7 +181,7 @@ nem.mac の `isearchHandle` は、失敗した後にもう一度 `C-s` を押し
 知らせの文は [platform §4 の W-21][p4] の推奨のもの。nem.mac のコードにはまだ無い（W-21 は未決の欄にある）。
 
 #### S-67
-利用者が 2026-12-02 に決めた。全文は[版の表記](spec-versioning.md)。仕様の版  .2 に含める項目の確定は、これから。
+利用者が 2026-12-02 に決めた。全文は[版の表記](spec-versioning.md)。仕様の版 0.2 に含める項目の確定は、これから。
 
 #### S-66
 利用者の指示で Windows 版で追加した。引数なし。戻り値は文字列で、エコーに出す文と同じ。動いている実行ファイルの commit とビルド日時・場所を出し、起動した後に同じ場所の実行ファイルが置き換えられていたら、起動し直すよう出す。置かれている版より後に作られた版は分からないので「最新」とは言わない。文面と remote の扱いは W-34（仮）。長い文は既定の窓の幅で右が切れる（[#36][i36]）。版の番号の付け方は S-67。nem.mac の仕様に同じ名前のコマンドが入った場合は、その事実に合わせてこの行を書き直す。
@@ -283,7 +283,7 @@ nem.mac のメニューの項目は「nem を隠す」を除いてそろえ、�
 - 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-68。
 - 日付は、変更した日（提案は記録した日）。2026 年は月日だけを書く。
 - 「側」は **Win**（nem.win で変えた・気づいて違えた）、**Mac**（nem.mac で変えた）、**両方で相談**（どちらもまだ変えていない）。根拠（commit か文書）が無ければ「不明」と書き、推測で埋めない。
-- 仕様書があれば、節までのリンクを付ける。nem.mac の文書は commit を固定した URL、`rewrite` 枝だけの文書は GitHub の枝の URL、`main` の文書は相対リンク。無ければ「仕様書なし」。
+- 仕様書があれば、節までのリンクを付ける。nem.mac の文書は commit を固定した URL、nem.win の文書は相対リンク。無ければ「仕様書なし」。
 - 決まっていないことを、決まったように書かない。
 
 **状態の語。**
@@ -359,15 +359,15 @@ nem.mac のメニューの項目は「nem を隠す」を除いてそろえ、�
 [conf23]: https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/conformance/23-indent.json
 [genmodes]: https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/generated/modes.md
 [macos-os]: https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/os-integration.md
-[wdec]: https://github.com/ShinichiOkas/nem.win/blob/rewrite/docs/decisions.md
-[os]: https://github.com/ShinichiOkas/nem.win/blob/rewrite/docs/os-integration.md
-[surv]: https://github.com/ShinichiOkas/nem.win/blob/rewrite/docs/survival-todo.md
-[au-dir]: https://github.com/ShinichiOkas/nem.win/tree/rewrite/docs/spec-audit
-[au-feat]: https://github.com/ShinichiOkas/nem.win/blob/rewrite/docs/spec-audit/features.md
+[wdec]: decisions.md
+[os]: os-integration.md
+[surv]: survival-todo.md
+[au-dir]: spec-audit
+[au-feat]: spec-audit/features.md
 [prop-ext]: proposal-external-tools.md
 [prop-conf]: proposal-conformance-ui.md
-[prop-table]: https://github.com/ShinichiOkas/nem.win/blob/rewrite/docs/proposal-markdown-table.md
-[prop-wrap]: https://github.com/ShinichiOkas/nem.win/blob/rewrite/docs/proposal-wrap-linenumbers.md
+[prop-table]: proposal-markdown-table.md
+[prop-wrap]: proposal-wrap-linenumbers.md
 [i1]: https://github.com/ShinichiOkas/nem.win/issues/1
 [i2]: https://github.com/ShinichiOkas/nem.win/issues/2
 [i3]: https://github.com/ShinichiOkas/nem.win/issues/3
