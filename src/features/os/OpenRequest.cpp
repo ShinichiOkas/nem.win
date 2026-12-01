@@ -108,6 +108,12 @@ std::optional<OpenRequest> parseUrl(const std::wstring& url) {
     else if (key == L"column") r.column = parseInteger(value);
   }
   if (!isWindowsAbsolute(r.path)) return std::nullopt;
+  // ネットワーク上の場所（UNC）と装置の名前（\\?\ など）は、リンクからは開かない（開くだけで Windows の認証の情報が相手に送られうる）。
+  // 調べるのは字面だけで、ファイルシステムには触れない
+  if (r.path[1] != L':') {
+    r.refused = L"nemac: のリンクからは、ネットワーク上の場所（\\\\ で始まるパス）を開きません: " + r.path;
+    return r;
+  }
   r.path = core::absolutePath(r.path, L"");
   return r;
 }
@@ -115,7 +121,9 @@ std::optional<OpenRequest> parseUrl(const std::wstring& url) {
 std::vector<OpenRequest> parseArguments(const std::vector<std::wstring>& args, const std::wstring& cwd) {
   std::vector<OpenRequest> out;
   std::optional<long long> line;
+  const bool fromLink = !args.empty() && lower(args.front().substr(0, 6)) == L"nemac:";
   for (const auto& a : args) {
+    if (fromLink && &a != &args.front()) break;
     if (a.empty()) continue;
     if (a[0] == L'+') {
       if (auto n = parseNumber(a.substr(1))) {
@@ -145,6 +153,7 @@ std::string encodeRequests(const std::vector<OpenRequest>& requests) {
     a.set(L"path", Value::string(r.path));
     if (r.line) a.set(L"line", Value::integer(*r.line));
     if (r.column) a.set(L"column", Value::integer(*r.column));
+    if (!r.refused.empty()) a.set(L"refused", Value::string(r.refused));
     out += wideToUtf8(a.jsonString()) + "\n";
   }
   return out;
@@ -165,6 +174,7 @@ std::vector<OpenRequest> decodeRequests(const std::string& payload) {
       OpenRequest r{p->s, std::nullopt, std::nullopt};
       if (const Value* l = v.get(L"line"); l && l->isInt()) r.line = l->i;
       if (const Value* c = v.get(L"column"); c && c->isInt()) r.column = c->i;
+      if (const Value* no = v.get(L"refused"); no && no->isString()) r.refused = no->s;
       out.push_back(std::move(r));
     } catch (const NemError&) {
       // 読めない行は捨てる
@@ -175,6 +185,10 @@ std::vector<OpenRequest> decodeRequests(const std::string& payload) {
 
 void openRequests(core::Editor& ed, const std::vector<OpenRequest>& requests) {
   for (const auto& r : requests) {
+    if (!r.refused.empty()) {
+      ed.message(r.refused);
+      continue;
+    }
     try {
       core::Buffer& b = ed.findFile(r.path);
       if (!r.line) continue;

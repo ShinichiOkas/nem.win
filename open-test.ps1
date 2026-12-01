@@ -105,6 +105,17 @@ try {
         $null = Start-Second @("nemac://open?path=relative.txt")
         $n = Where-Now
         Check "other hosts and relative paths are ignored" ($n.buffer -eq "a.txt") $n.buffer
+        # nemac: のネットワーク上の場所は開かず、理由をエコーに出す（#6）。名前は解決されない .invalid（万一開こうとしても何も送られない）
+        foreach ($unc in "\\nem-test.invalid\share\x.txt", "//nem-test.invalid/share/x.txt", "\\?\UNC\nem-test.invalid\share\x.txt") {
+            $code = Start-Second @("nemac://open?path=$([uri]::EscapeDataString($unc))&line=2")
+            $m = [string](Ask "current-message").result
+            Check "nemac url to a network location is refused: $unc" ($code -eq 0 -and (Where-Now).buffer -eq "a.txt" -and $m.StartsWith("nemac: のリンクからは、ネットワーク上の場所（\\ で始まるパス）を開きません: ")) ((Where-Now).buffer + " / " + $m)
+        }
+        # リンクの中の " で足された引数は読まない（コマンドラインの扱いにしない）
+        $null = Start-Second @("nemac://open?path=$enc", "injected-by-link.txt")
+        $names = @((Ask "buffer-list").result | ForEach-Object { if ($_ -is [string]) { $_ } else { $_.name } })
+        Check "arguments after a nemac url are ignored" ((Where-Now).buffer -eq "日本語 c.txt" -and -not ($names -contains "injected-by-link.txt")) ($names -join ",")
+        $null = Start-Second @((Join-Path $work "a.txt"))
         $furl = ([uri](Join-Path $work "b.txt")).AbsoluteUri
         $null = Start-Second @($furl)
         Check "file url" ((Where-Now).buffer -eq "b.txt") (Where-Now).buffer
