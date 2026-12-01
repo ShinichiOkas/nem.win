@@ -17,7 +17,7 @@
 ```
 UI スレッド（薄い。中核のロジックを持たない）
   Shell    : HWND・DirectComposition＋DXGI flip model＋D3D11＋ID2D1DeviceContext。中核が出す「描画の写し」を描くだけ
-  Input    : WM_KEYDOWN/WM_SYSKEYDOWN → キー名（keys.md §2）・TSF（未確定は描き、確定文字列は中核へ）・マウス → (窓, 見える行, 行の中の書記素)（字幅で直す。格子は端末だけ）
+  Input    : WM_KEYDOWN/WM_SYSKEYDOWN → キー名（keys.md §2）・TSF（未確定は描き、確定文字列は中核へ）・マウス → (窓, 表示行, 行の中の書記素)（写しの桁の位置で直す。display.md §8）
   OS       : メニュー・D&D・ジャンプリスト・関連付け・通知・クリップボード → どれもコマンドを名前で呼ぶ（AD-1）
 JsHost のスレッド（段 2 で UI スレッドから分けた。窓なしで立てるため。自分の STA と見えない窓を持つ）
   JsHost   : WebView2（非表示）。頁は取り次ぎ、利用者の JS は worker（段 1 の第 2 回）。受けた物は中核の列に積むだけで、中核を待たない
@@ -75,7 +75,7 @@ JsHost のスレッド（段 2 で UI スレッドから分けた。窓なしで
 - **取り消し:** 差分（位置・入れた/消した文字列）だけを記録する。コマンドの前後で本文を写して比べない（版の番号で判定）。全置換は一致を 1 回で集め、新しい本文を 1 回で組み、取り消しは 1 件の束。
 - **検索:** ICU の正規表現（uregex）を UText で木に直接当てる。本文を写さない。
 - **色付け:** 行ごとの状態（jit-lock）を木の行の番号で持つ。描画のたびに JS を呼ばない（options-modes §3・AD-5）。
-- **描画:** D3D11＋DXGI flip model＋DirectComposition＋ID2D1DeviceContext。行ごとに IDWriteTextAnalyzer で整形し、フォントの字幅のままのグリフの並び（DrawGlyphRun）を行のキャッシュに置く（段 2 で改めた: 普通のバッファは格子に合わせない・mac-behavior.md §4。2 桁の格子に置くのは端末のバッファだけ）。描くのは見える行の、変わった行だけ。端末の桁の幅の表は中核に 1 つ（端末の描画とマウスで同じ表）。普通のバッファのマウスの位置は Shell が字幅で書記素に直す。
+- **描画:** D3D11＋DXGI flip model＋DirectComposition＋ID2D1DeviceContext。**文章のバッファもミニバッファも桁のマス目に置く**（2026-12-01 nem.mac の仕様 `external/nem.mac/docs/spec/display.md` で改めた。以前の「普通のバッファは字幅で進める」は無くなった）。桁の計算は 1 か所（`src/core/Cells`: 字の桁数は §1.1 の表で決め、フォントや OS に聞かない・表示行の折り返し・表の詰め物）。中核が表示行ごとに書記素の左端の桁（`Line::cellX`）と横のずれを写しに入れ、描画・カーソル・マウス・上下の移動・スクロールは同じ結果を使う（`src/core/Display`）。Shell（`src/shell/ShellText.cpp`）は字を桁の位置に置くだけ（整形は書記素か ASCII の続きごとに覚える。狭い字は桁の中央・広い字は横に縮める）。IME の未確定の文字だけは Shell が同じ `layoutLine` で置き直す。端末のバッファはエミュレータの幅の格子（2 桁の字の表は中核と同じ `wideScalar`）。
 - **大きいファイル:** 読み込み（文字コードの判定・変換・木の組み立て）は働き手のスレッドで行い、終わったら中核へ渡す。
 - **起動:** WebView2 の環境の作成と描画の装置の作成を、プロセスの最初に裏で並べて始める。窓は即座に出し、テーマの背景色で塗る。JS の読み込みが終わるまでに来た打鍵は中核の列に残し、読み込み後に順に処理する（失わない・順を崩さない）。
 
@@ -109,7 +109,7 @@ PostMessage・SendMessage は TSF を通らない。SendInput などの実入力
 
 **解き方: worker の側に読み取りの写しを持つ（意味と順序は mac と同じまま往復を減らす）。**
 - 根拠（仕様と mac の作り）: js-api §1.3 は、nem から JS への入口がどれも同期に走り切ると定める。mac では JS → nem.* → コマンド → JS が同じスタックの直の呼び出しで、走っている間に打鍵・タイマー（`DispatchQueue.main.asyncAfter`）・プロセスの出力は処理されない（mac-behavior.md §2）。nem.win の中核も、JS を待つ間は「いま走っている JS から来た nem.*」だけを処理し、ほかは列に残す（B1 で確かめた順）。**したがって入口の間、本文と状態は JS 自身の nem.* でしか変わらない。** 読むだけの関数の答えは、前の答えの後に JS が何かを変えない限り同じになる。
-- 形: 中核から JS への答え（戻り値・誤り・折り返し・入口の始まり）には必ず印 `StateStamp`（作業のバッファ・その Text の版・状態の版）を載せる（`next/include/nem/JsPort.h`）。状態の版は、ポイント・選んでいる窓・ミニバッファ・設定など、中核の観測できる物が変わるたびに増える。worker の包みは、`lineText(l)`・`lineStart(l)`・`lineCount()` を、写しに l があれば写しから答え、無ければ l を含む行の塊（`LineBlock`。数千行・数百 KiB まで。SharedArrayBuffer は 4 MiB）を中核から 1 回で取る。答えの印が写しの印と違えば写しを捨てる。
+- 形: 中核から JS への答え（戻り値・誤り・折り返し・入口の始まり）には必ず印 `StateStamp`（作業のバッファ・その Text の版・状態の版）を載せる（`include/nem/JsPort.h`）。状態の版は、ポイント・選んでいる窓・ミニバッファ・設定など、中核の観測できる物が変わるたびに増える。worker の包みは、`lineText(l)`・`lineStart(l)`・`lineCount()` を、写しに l があれば写しから答え、無ければ l を含む行の塊（`LineBlock`。数千行・数百 KiB まで。SharedArrayBuffer は 4 MiB）を中核から 1 回で取る。答えの印が写しの印と違えば写しを捨てる。
 - 写しを使うのは**一番外の入口の中（入れ子を含む）だけ**。入口が終われば捨てる。入口の外（worker の非同期の源から来た nem.*）では使わない（その間に中核が打鍵を処理しうる）。
 - 写しから答えるのは上の 3 つだけ。範囲の外の行（端の行に寄せる・js-api §3.1）と、引数の型の変換（§3.0 の現状: 小数は 0 へ切り捨て）は、写しを引く前に包みが中核と同じ規則を当てる。範囲の外は写しを使わず中核へ回す。`charCount` は写さない（中核の icu.dll と V8 の ICU は版が違いうる・W-13）。`readFile`・`fileExists` は写さない（ファイルは外から変わる）。書く関数（insert・call・gotoChar…）は先回りして送らない（electric の字下げなど、入れ子の JS と誤りの文言が同期に起きるため）。
 - 同梱の JS の呼び方への効き目（見積り・**未測定**）: markdown の見出し探しは 1 行ごとの lineCount と lineText（1 万行で 2 万回の往復）が、塊の取得の数回になる。cIndent（c-family.js:27-44。getOption 2・lineText 3〜5）は lineText が塊 1 回の取得になり、中の往復は 5〜7 回から 3 回（getOption 2・塊 1）へ。
@@ -121,29 +121,29 @@ PostMessage・SendMessage は TSF を通らない。SendInput などの実入力
 
 flip model の装置の作成（D3D11＋DXGI＋DirectComposition＋D2D）は裏のスレッドに出しても 248 ms で縮まず、最初の 1 コマは 283 ms（B6）。「最初の描画 ≤ 100 ms」は B6 の行に置いた試作の案で、performance.md の目安（案）にあるのは「起動 → 打鍵の受け付け 300 ms」だけ。案: 窓は `WS_EX_NOREDIRECTIONBITMAP` で作り、DWM の cloak（`DWMWA_CLOAK`）をかけたまま、中核のスレッド（打鍵は 32 ms から受ける・B6）・装置の作成・WebView2 の環境の作成をプロセスの最初に並べて始める。装置ができたら、その時の最新の写し（それまでの打鍵を処理した後の画面）を描いて Commit し、その後で cloak を外す。利用者には空の窓・白い窓・透けた窓を見せず、最初に見える画面が本物になる。条件は「見えた時に中身が描かれている・見えるまで ≤ 300 ms・その前の打鍵を失わない」に置き換える案とする（目安の値は利用者が決める）。248 ms の内訳（D3D11・DXGI・DirectComposition・D2D のどれか）は未測定で、段 3 で perf の印を入れて測り、縮められる所があれば採る。GDI で先に塗る形は採らない（DirectComposition だけで描く・コア）。
 
-## 境目（段 2・2026-11-30）: `next/`
+## 境目（段 2・2026-11-30）
 
-今の `src/` を土台にせず、rewrite ブランチの `next/` に作る（独立の CMake。`next/CMakeLists.txt`）。境目は `next/include/nem/` の 4 つと共通の型 `Base.h`。中身は「未実装」を返す骨組みだけで、VsDevCmd（x64）の下で `cmake -S next -B next/build -G Ninja` → `cmake --build next/build --parallel 8` が通る（`nem-next.exe` は各部品の「未実装: …」を出して終わる）。
+作り直し前の `src/` を土台にせず、独立の CMake で作った（当時は rewrite ブランチの `next/`。2026-12-02 の切り替えで根へ移し、作り直し前のコードは除いた。#38）。境目は `include/nem/` の 4 つと共通の型 `Base.h`。中身は「未実装」を返す骨組みだけで、VsDevCmd（x64）の下で `cmake -S . -B build -G Ninja` → `cmake --build build --parallel 8` が通る（`nem.exe` は各部品の「未実装: …」を出して終わる）。
 
 | 境目 | ヘッダー | 固定したこと |
 |---|---|---|
 | ① 本文の API | `Text.h` | 位置は書記素・行は 0 始まり・UTF-16 との変換（書記素の途中は次の頭へ）・版の番号・行の塊の読み出し・UText 用の塊（写さない）・目印（Stay／Advance・concepts §3.5）・取り消し（差分・区切り・記録しないバッファ・concepts §6）・差分の購読（`changesSince`）・`graphemeCount`（nem.charCount。中核の icu.dll）・検索（1 件と全件。全文を 1 本で返す口は置かない） |
-| ② 描画の写し | `Snapshot.h` | 不変・版つき・行は版をまたいで共有（変わった行だけ整形）。行ごとの文字・書記素 → UTF-16 の対応・顔の区間と重ね（書記素の位置で）。**普通のバッファは `Layout::Proportional`（字幅）、格子 `Layout::Cells` は端末だけ**。カーソル（箱／枠）・モードラインは中核が組んだ文字列・ミニバッファ・エコー・プレビュー・顔の表と色の解決の規則（純粋な関数）・入力の振り分けに要る中核の状態（処理し終えた通し番号・前置き・C-u・wantsASCIIInput） |
+| ② 描画の写し | `Snapshot.h` | 不変・版つき・行は版をまたいで共有（変わった行だけ整形）。行ごとの文字・書記素 → UTF-16 の対応・顔の区間と重ね（書記素の位置で）。**文章のバッファは表示行ごとの桁の位置（`cellX`・`hscroll`。display.md）、`Layout::Cells` は端末**。カーソル（箱／枠）・モードラインは中核が組んだ文字列・ミニバッファ・エコー・プレビュー・顔の表と色の解決の規則（純粋な関数）・入力の振り分けに要る中核の状態（処理し終えた通し番号・前置き・C-u・wantsASCIIInput） |
 | ③ 入力の列 | `Input.h` | 事象の型（キー名・確定文字列・マウスは (窓, 見える行, 書記素, 写しの版)・大きさは行と 'M' の幅の桁・OS 連携はコマンド名・JS から来た物は符号を開かない・働き手の完了・外部の口）。`Inbox`（積む側は待たない・`takeJs` は JS から来た物だけを取りほかを順に残す）。**IME の保留（`RawKey`・`Route`・`routeRawKey`）は B7 の結果で変わりうる**と明記 |
 | ④ JsPort | `JsPort.h` | 入口 11 種（js-api §1.3）・関数の札（`Base.h` の `Value::Kind::Function`。JsPort の境目だけで使い、コマンドの引数・戻り値には出ない）・`NemApi::call` の op は js-api §3 の関数名そのもの・入口の結果（Ok／Error／AsyncError と load-file の行）・**読み取りの写しの印 `StateStamp` と `LineBlock`**・差し替えられる時計（`SystemClock`／`ManualClock`）・`JsHost`（窓なし・自分のスレッド・`newRealm` で worker を作り直す・送るだけで待たない）・`NemApi`（nem.* の意味は中核が持つ）・`JsPort`（enter は中核のスレッドで待つ・入口の外の nem.*・タイマー）。線の符号と包みの JS は同じ役の持ち場にし、境目にしない |
 
-部品と依存の向き（`next/CMakeLists.txt` の頭にも書いた）: NemBoundary・NemText は何にも依存しない。NemCore は NemText と NemBoundary だけ（Win32 の窓・描画・WebView2 を include しない）。NemJsHost と NemShell は NemBoundary だけ（中核の内部を見ない）。`nem-next` がつなぐ。
+部品と依存の向き（`CMakeLists.txt` の頭にも書いた）: NemBoundary・NemText は何にも依存しない。NemCore は NemText と NemBoundary だけ（Win32 の窓・描画・WebView2 を include しない）。NemJsHost と NemShell は NemBoundary だけ（中核の内部を見ない）。`nem` がつなぐ。
 
 ### 並列に書く役の分担（この境目の上で）
 
-規則: 境目のヘッダー（`next/include/nem/`）は**足すだけ**にする。消す・意味を変える必要が出たら、止めて境目の名前と理由を報告する。`next/CMakeLists.txt` は自分の部品の行だけを触り、衝突は両方を残す。どの役も作る前に、受け持ちの仕様の章を読み、「必須」を書かれたとおりに作る（ボトムライン）。中身の無いコマンドは「未実装: 名前」。
+規則: 境目のヘッダー（`include/nem/`）は**足すだけ**にする。消す・意味を変える必要が出たら、止めて境目の名前と理由を報告する。`CMakeLists.txt` は自分の部品の行だけを触り、衝突は両方を残す。どの役も作る前に、受け持ちの仕様の章を読み、「必須」を書かれたとおりに作る（ボトムライン）。中身の無いコマンドは「未実装: 名前」。
 
 | 役 | 持ち場 | 中身 | 段の完了の判定 |
 |---|---|---|---|
-| A 中核 | `next/src/core/`（`JsPort.cpp` を除く）・`next/src/boundary/Inbox.cpp`（Inbox。B・D も使うが持ち主は A）・`next/src/app/`・`next/src/spec/`（nem-spec の実行器を窓なしで・registry.json の出力） | 中核のアクター（Inbox の輪）・登録簿と execute・キーマップと引き順・前置き・C-u・M-x・ミニバッファ（中核の中）・写しを作る（モードラインの形は mac-behavior.md §4）。段 0 の道具のうち nem-spec と `external/nem.mac/scripts/spec-diff.py` の突き合わせを nem-next へ向ける | 段 3: `external/nem.mac/scripts/spec-diff.py` の必須 0（未実装は info）・台本 06・13・19 を窓なしで |
-| B Shell | `next/src/shell/`・`next/src/boundary/ShellRules.cpp`（`resolveColor`・`routeRawKey`） | 窓・DirectComposition＋flip model・DirectWrite で写しを描く（字幅・変わった行だけ）・キー名（keys §2）・マウス → 書記素・大きさ・起動の cloak（上の案）・TSF の確定文字列。IME の保留は B7 の後。段 0 の道具のうち `scripts/perf.ps1`・`scripts/snapshot.ps1`（今は src の exe 向け）を nem-next へ向ける | 段 3: `scripts/snapshot.ps1` で撮ってモードライン・カーソル・領域が mac-behavior.md §4 の形、keys §1.2・§2 のキー名の単体試験、`scripts/perf.ps1` で 1 打 p95 ≤ 1 コマ・起動 → 打鍵の受け付け ≤ 300 ms |
-| C 本文 | `next/src/text/` | 行の木・書記素の索引（編集した行だけ icu.dll）・目印・取り消し・検索と全置換（uregex＋UText） | 段 4: Text の単体試験（concepts §3・§6 の例）、A の登録簿に載せた上で台本 01〜05・07・08・15・20・21、`perf.ps1` で 10 万行の 1 打 p95 ≤ 50 ms・全置換 ≤ 1 秒 |
-| D JS の橋 | `next/src/core/JsPort.cpp`・`next/src/jshost/`・`next/js/`（頁と worker の包み。出発点は `proto/relay.js`・`proto/worker.js`） | WebView2 を自分のスレッドで窓なしに・worker・SharedArrayBuffer＋Atomics.wait・折り返し・MessageChannel の 1 手・値の変換と文言（mac-behavior.md §1〜§3）・読み取りの写し・タイマー・realm の作り直し | 段 5: 台本 11・18、無改変の c-family.js の TAB と C-c C-b（本文と point が B3 の値）、上の「段 1 の外れ 2 つの解き方」の判定（perf.ps1） |
+| A 中核 | `src/core/`（`JsPort.cpp` を除く）・`src/boundary/Inbox.cpp`（Inbox。B・D も使うが持ち主は A）・`src/app/`・`src/spec/`（nem-spec の実行器を窓なしで・registry.json の出力） | 中核のアクター（Inbox の輪）・登録簿と execute・キーマップと引き順・前置き・C-u・M-x・ミニバッファ（中核の中）・写しを作る（モードラインの形は mac-behavior.md §4）。段 0 の道具のうち nem-spec と `external/nem.mac/scripts/spec-diff.py` の突き合わせを nem へ向ける | 段 3: `external/nem.mac/scripts/spec-diff.py` の必須 0（未実装は info）・台本 06・13・19 を窓なしで |
+| B Shell | `src/shell/`・`src/boundary/ShellRules.cpp`（`resolveColor`・`routeRawKey`） | 窓・DirectComposition＋flip model・DirectWrite で写しを描く（桁のマス目・display.md）・キー名（keys §2）・マウス → 書記素・大きさ・起動の cloak（上の案）・TSF の確定文字列。IME の保留は B7 の後。段 0 の道具のうち `scripts/perf.ps1`・`scripts/snapshot.ps1`（今は src の exe 向け）を nem へ向ける | 段 3: `scripts/snapshot.ps1` で撮ってモードライン・カーソル・領域が mac-behavior.md §4 の形、keys §1.2・§2 のキー名の単体試験、`scripts/perf.ps1` で 1 打 p95 ≤ 1 コマ・起動 → 打鍵の受け付け ≤ 300 ms |
+| C 本文 | `src/text/` | 行の木・書記素の索引（編集した行だけ icu.dll）・目印・取り消し・検索と全置換（uregex＋UText） | 段 4: Text の単体試験（concepts §3・§6 の例）、A の登録簿に載せた上で台本 01〜05・07・08・15・20・21、`perf.ps1` で 10 万行の 1 打 p95 ≤ 50 ms・全置換 ≤ 1 秒 |
+| D JS の橋 | `src/core/JsPort.cpp`・`src/jshost/`・`js/`（頁と worker の包み。出発点は `proto/relay.js`・`proto/worker.js`） | WebView2 を自分のスレッドで窓なしに・worker・SharedArrayBuffer＋Atomics.wait・折り返し・MessageChannel の 1 手・値の変換と文言（mac-behavior.md §1〜§3）・読み取りの写し・タイマー・realm の作り直し | 段 5: 台本 11・18、無改変の c-family.js の TAB と C-c C-b（本文と point が B3 の値）、上の「段 1 の外れ 2 つの解き方」の判定（perf.ps1） |
 
 段 6〜9（ファイル・~/.nem・マクロ／外部の口・AI・端末／残すモジュールの載せ替え／OS 連携）は、A の登録簿と C の本文が入った後に同じ形で割る（5 本目以降の役）。
 
@@ -216,12 +216,12 @@ flip model の装置の作成（D3D11＋DXGI＋DirectComposition＋D2D）は裏�
 
 - 画面（バッファ・モードライン・ミニバッファ・補完）の見た目は、中核が作る「描画の写し」（行ごとの文字と顔の区間・カーソル・モードラインの文字）で決まる。ここを nem.mac と同じにすれば、違いは OS の描き方（フォントの形・`named` の色の実際の値。platform §1 で固有）だけになる。
 - **mac で決まっている事（ソースから読んだ。全部 `docs/mac-behavior.md` §4）:** 顔の既定と色の解決（16 色の表、0・7・15 の明暗の切り替え、太字の 0〜7 は明るい側、256 色）、1 行の色付けの重なり（コメント・文字列・数・語の走査で塗った字は patterns で塗らない。patterns は宣言の順）とコードブロックの背景の重ね、背景の順（色付け → 領域 → isearch）、領域は選んでいる窓だけ、isearch は今の一致 1 つだけ、カーソルは選んでいる窓で塗りの箱・他は枠、**モードラインの正確な形**（`" U:--  名前    All  L1  C0    (モード)"`。C は行頭からの書記素の数）、ミニバッファは `プロンプト＋入力＋知らせ`（` [No match]` など）、補完は `*Completions*` という普通のバッファ、エコーは最後の message 1 つ、既定のフォントは等幅のシステムフォント 13pt と行の高さの式。
-- **格子は無い:** mac の普通のバッファは CoreText の字形の幅で置き、折り返さず、横のスクロールも無い（はみ出しは切る）。全角を 2 桁に置く格子は端末のバッファだけ（FrameView.swift:282-292）。だから「桁で比べる画面の格子」は mac に相手が無い。比べるのは行ごとの文字と書記素の区間の顔で、x の位置・画素・システムの色の実際の値は比べない。
+- **格子は無い:** mac の普通のバッファは CoreText の字形の幅で置き、折り返さず、横のスクロールも無い（はみ出しは切る）。全角を 2 桁に置く格子は端末のバッファだけ（FrameView.swift:282-292）。だから「桁で比べる画面の格子」は mac に相手が無い。比べるのは行ごとの文字と書記素の区間の顔で、x の位置・画素・システムの色の実際の値は比べない。（**2026-12-01 追記: nem.mac が画面の章 `display.md` を出し、文章のバッファも桁のマス目になった。この項の字幅の話は当時の nem.mac の記録で、今の形は上の「描画」の項と display.md が正。**）
 - プレビューは markdown.js が作る HTML を、mac は WebKit、nem.win は WebView2（Blink）で描く。mac は別の窓（`Preview: <名前>`・本体の右）に HTML をそのまま出し（CSS を足さない・baseURL はバッファのディレクトリ）、暗い表示は WebKit が外観に従うだけ、0.25 秒待って作り直し、スクロールの位置を保ち、リンクは外のブラウザで開く（Preview.swift）。HTML の文字列は同じにできるが、描かれた画素はエンジンとフォント（markdown.js 自身が OS で分ける）で違う。これは事実で、画素の一致は条件にできない。
 
 ### 確かめ方（完了の判定に入れる）
 
-1. **同じ JS・同じ入力で、機械で比べる。** 台本（conformance の形）に「同梱の JS と例の init.js を読んだ状態でキー・call を流す」段を足し、比べるのは ① 戻り値 ② `buffer-string`・`point`・`buffer-info`・`current-message`・`*Completions*` の中身 ③ 色付けの区間（書記素の位置で。期待値は mac-behavior.md §4 の規則から決める）④ 画面の文字（モードライン・ミニバッファ・エコーの文字列、カーソルと領域と isearch の書記素の範囲。**桁の格子では比べない**）⑤ `preview-buffer` の HTML の文字列。
+1. **同じ JS・同じ入力で、機械で比べる。** 台本（conformance の形）に「同梱の JS と例の init.js を読んだ状態でキー・call を流す」段を足し、比べるのは ① 戻り値 ② `buffer-string`・`point`・`buffer-info`・`current-message`・`*Completions*` の中身 ③ 色付けの区間（書記素の位置で。期待値は mac-behavior.md §4 の規則から決める）④ 画面の文字（モードライン・ミニバッファ・エコーの文字列、カーソルと領域と isearch の書記素の範囲。**桁の格子では比べない**）⑤ `preview-buffer` の HTML の文字列。（**2026-12-01 追記: nem.mac が画面の章 `display.md` を出し、文章のバッファも桁のマス目になった。この項の字幅の話は当時の nem.mac の記録で、今の形は上の「描画」の項と display.md が正。**）
 2. **nem.mac 側に要る物はコードでなく台本 1 本だけ**（`docs/proposal-conformance-ui.md`）: JavaScriptCore に依る所（入れ子の中のマイクロタスク・入れ子の例外のエコー・型付きの引数の端の値・大域の名前）を今の実行器の `call` 段で記録する。前の版の読み出しのコマンド 3 つと台本の段は、ソースから期待値を決められるので外した。それ以外の期待値は mac で今の口（①②）を記録するか、mac-behavior.md の事実から決める。
 3. **nem.platform の枝**（ai-presets.js:18-39・grep.js:8-10・markdown.js:238-240・project-types.js:8・23）は、比べる前に両方の文字列を同じ印に置き換える（nem.win の比べる側でやる。mac の実行器は変えない）。それ以外の差は全部 FAIL。
 
@@ -258,7 +258,7 @@ flip model の装置の作成（D3D11＋DXGI＋DirectComposition＋D2D）は裏�
 |---|---|---|
 | 0 | 道具を持ち越す: install.bat・build.ps1・scripts/perf.ps1・snapshot.ps1・環境の隔離・nem-spec | 動く |
 | 1 | 試作: 賭け B1〜B8（B7 の利用者の 1 分を含む）。中核の本体を書く前に | 上の表の合格。外れたら内側の輪に戻さず、止めて章と節を挙げて報告 |
-| 2 | **境目の固定**（並列で書き始める前に、ヘッダーと型だけを書く。中身は書かない）: ① 本文の API（Text: 書記素の位置・行・UTF-16 の区間との変換・版の番号・差分の記録・ICU の境界）② 描画の写し（不変・版つき: 窓ごとの見える行の文字と顔の区間〈書記素の位置で〉・カーソル・モードライン・エコー・ミニバッファ・端末のカーソル。mac-behavior.md §4 の文字と書記素の区間の形。桁の格子にしない）③ 入力の列（事象の型: キー名・確定文字列・マウスの (窓, 行, 書記素)・窓の大きさ・JS から来た物・働き手の完了・外部の口の要求）④ JsPort のヘッダー（入口の種類・呼び戻しの id・折り返し `{"call": [種類, id, 引数]}`・誤りの形 `{ok, error}`・値の変換・包みの JS。JsHost は窓なしで立ち上がり、台本ごとに新しい realm を作れ、タイマーの時計を差し替えられること〈conformance.md §2 の 1・台本で仮の時計を使うため〉） | 4 つのヘッダーが段 1 の試作の結果と合い、段 3 以降の役がヘッダーだけを見て並列に書ける。**済（2026-11-30）: `next/include/nem/`・下の「境目（段 2）」** |
+| 2 | **境目の固定**（並列で書き始める前に、ヘッダーと型だけを書く。中身は書かない）: ① 本文の API（Text: 書記素の位置・行・UTF-16 の区間との変換・版の番号・差分の記録・ICU の境界）② 描画の写し（不変・版つき: 窓ごとの見える行の文字と顔の区間〈書記素の位置で〉・カーソル・モードライン・エコー・ミニバッファ・端末のカーソル。mac-behavior.md §4 の文字と書記素の区間の形。桁の格子にしない）③ 入力の列（事象の型: キー名・確定文字列・マウスの (窓, 行, 書記素)・窓の大きさ・JS から来た物・働き手の完了・外部の口の要求）④ JsPort のヘッダー（入口の種類・呼び戻しの id・折り返し `{"call": [種類, id, 引数]}`・誤りの形 `{ok, error}`・値の変換・包みの JS。JsHost は窓なしで立ち上がり、台本ごとに新しい realm を作れ、タイマーの時計を差し替えられること〈conformance.md §2 の 1・台本で仮の時計を使うため〉） | 4 つのヘッダーが段 1 の試作の結果と合い、段 3 以降の役がヘッダーだけを見て並列に書ける。**済（2026-11-30）: `include/nem/`・下の「境目（段 2）」** |
 | 3 | 骨格: 中核のアクター＋描画の写し＋新しい描画の経路＋キー → コマンド＋M-x＋ミニバッファ（中核の中）。中身の無いコマンドは「未実装: 名前」 | spec-diff の必須 0（未実装は info）・台本 06・13・19 |
 | 4 | 行の木・書記素の索引・取り消し・検索と置換 | 台本 01〜05・07・08・15・20・21、perf.ps1 で 10 万行の 1 打 p95 ≤ 50 ms・全置換 ≤ 1 秒 |
 | 5 | JS の橋（本番）・同梱の JS・モード・色付け・字下げ | 台本 11・18、c-mode の TAB と C-c C-b、nem.mac で記録した JS の台本（proposal-conformance-ui.md の 24-js-engine と mac-behavior.md の事実） |
@@ -273,4 +273,4 @@ flip model の装置の作成（D3D11＋DXGI＋DirectComposition＋D2D）は裏�
 - **決定済みとして扱う:** nem.platform の枝の違い（AI の指示の文・プレビューのフォント・rg の場所・gradle と xcode）。js-api §3.10・§7（固有）から導ける。比べる側で両方の文字列を同じ印に置き換える（上の「確かめ方」の 3）。
 - **推奨どおり進めて事後に報告する:** JS の時間切れ（仕様は未実装・js-api §1.3。30 秒で WebView2 のプロセスを作り直してエコーに出し、同じ形を nem.mac に提案する）。性能の目標値（performance.md の案: 1 打 p95 1 コマ、10 万行 p95 50 ms、操作 1 秒、打鍵の受け付け 300 ms）。
 - **段 7 で決める:** 既定の AI の提供元（ai §3 の既定 `apple` は Windows に無い。W-18 は未決。推奨: `local-os` を未実装の名前で置き、既定は `ollama`）。
-- **前の「利用者に聞く 1 つ」（nem.mac に読み出しの口を足してよいか）は無くなった。** ソースの分析（mac-behavior.md §4）で、画面の文字・顔の区間・プレビューの扱いはソースから期待値を決められ、mac の普通のバッファに格子が無いことが分かったため。残る nem.mac の台本 1 本（データだけ・proposal-conformance-ui.md）は README「仕様とソースが食い違ったら」の手順の中の記録で、コードを変えない。
+- **前の「利用者に聞く 1 つ」（nem.mac に読み出しの口を足してよいか）は無くなった。** ソースの分析（mac-behavior.md §4）で、画面の文字・顔の区間・プレビューの扱いはソースから期待値を決められ、mac の普通のバッファに格子が無いことが分かったため。残る nem.mac の台本 1 本（データだけ・proposal-conformance-ui.md）は README「仕様とソースが食い違ったら」の手順の中の記録で、コードを変えない。（**2026-12-01 追記: nem.mac が画面の章 `display.md` を出し、文章のバッファも桁のマス目になった。この項の字幅の話は当時の nem.mac の記録で、今の形は上の「描画」の項と display.md が正。**）

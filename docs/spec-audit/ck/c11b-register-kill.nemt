@@ -1,0 +1,30 @@
+# concepts §11: 位置のレジスタを上書きした後・文字列で上書きした後・別のバッファのレジスタに使い回した後にバッファを閉じても動き続ける
+call switch-to-buffer {"name":"r1"}
+call insert {"text":"abcdef"}
+call goto-char {"position":2}
+keys C-x r SPC a
+call goto-char {"position":4}
+keys C-x r SPC a
+keys C-x r SPC b
+call set-mark {"position":0}
+keys C-x r s b
+keys C-x r SPC c
+call switch-to-buffer {"name":"r2"}
+call insert {"text":"123"}
+keys C-x r SPC c
+call switch-to-buffer {"name":"r1"}
+keys C-x k RET
+js String(nem.call('buffer-list').some(b=>b.name==='r1')) => false
+call switch-to-buffer {"name":"r1"}
+call insert {"text":"ABCDEFGH"}
+call goto-char {"position":0}
+keys C-x r j a
+point 4
+keys C-x r i b
+msg
+keys C-x r j c
+buf r2
+point 3
+call kill-buffer {}
+fail jump-to-register {"register":"c"} => That register's buffer no longer exists
+call point

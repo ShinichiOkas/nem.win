@@ -1,0 +1,100 @@
+# concepts §5 kill ring
+fail yank => Kill ring is empty
+fail yank-pop => Previous command was not a yank
+type one two
+keys RET
+type three
+keys RET
+type four
+keys M-< C-k C-k C-k C-k
+text "four"
+keys C-y
+text "one two\nthree\nfour"
+# M-w は直前が kill ならつなぐ・M-w M-w はつながない
+call erase-buffer
+call insert {"text":"AB\nCDE"}
+call goto-char {"position":0}
+call set-mark {"position":4}
+keys C-k M-w C-y
+text "AB\nC\nCDE"
+keys C-g
+call erase-buffer
+call insert {"text":"AB\nCDE"}
+call goto-char {"position":0}
+call set-mark {"position":4}
+keys C-k M-w M-w C-y
+text "\nC\nCDE"
+keys M-y
+text "AB\nC\nCDE"
+# backward-kill-word は前へつなぐ
+call erase-buffer
+type aa bb cc
+keys M-DEL M-DEL C-y
+text "aa bb cc"
+keys M-<
+keys M-d M-d C-e C-y
+text " ccaa bb"
+# kill-line の範囲
+call erase-buffer
+call insert {"text":"abc   \ndef\n\nghi\njkl"}
+call goto-char {"position":3}
+call kill-line
+text "abc\ndef\n\nghi\njkl"
+call kill-line
+text "abcdef\n\nghi\njkl"
+call goto-char {"position":2}
+call kill-line {"count":2}
+text "abghi\njkl"
+call goto-char {"position":4}
+call kill-line {"count":0}
+text "i\njkl"
+point 0
+call goto-char {"position":3}
+call kill-line {"count":-1}
+text "kl"
+point 0
+call goto-char {"position":2}
+fail kill-line => End of buffer
+fail kill-line {"count":1} => End of buffer
+call kill-line {"count":0}
+text ""
+# kill-line で最後の行より多い count は末尾まで
+call insert {"text":"p\nq"}
+call goto-char {"position":0}
+call kill-line {"count":10}
+text ""
+# kill-word の count
+call erase-buffer
+call insert {"text":"a1 a2 a3 a4"}
+call goto-char {"position":5}
+call kill-word {"count":-1}
+text "a1  a3 a4"
+call kill-word {"count":0}
+text "a1  a3 a4"
+call backward-kill-word {"count":-2}
+text "a1 "
+# yank-pop は一つ古いものへ・輪
+call erase-buffer
+call kill-ring-save
+call insert {"text":"K1 K2 K3"}
+keys M-<
+keys M-d C-f M-d C-f M-d
+text "  "
+keys C-y
+text "  K3"
+keys M-y
+text "  K2"
+keys M-y
+text "  K1"
+# yank は yank-pop で回した後も最新
+keys C-g C-y
+text "  K1K3"
+keys M-y
+text "  K1K2"
+call erase-buffer
+fail yank-pop => Previous command was not a yank
+keys C-y
+js String(nem.call('buffer-info').size > 0) => true
+# 上限 60
+js (function(){nem.call('erase-buffer');for(let i=0;i<70;i++){nem.call('insert',{text:'x'+i+' '})};return 'ok'})() => ok
+js (function(){for(let i=0;i<70;i++){nem.call('goto-char',{position:0});nem.call('kill-word');nem.call('goto-char',{position:0});nem.call('delete-char');nem.call('point')}return nem.call('buffer-info').size+''})() => 0

@@ -1,0 +1,109 @@
+# commands §2〜§5 引数の検査・値の型・call と run
+fail forward-char {"cnt":1} => forward-char: 知らない引数 cnt
+fail forward-char {"count":"x"} => forward-char: 引数 count は integer です（"x"）
+fail forward-char {"count":true} => forward-char: 引数 count は integer です（true）
+fail read-only-mode {"arg":{"b":1,"a":"x/y"}} => read-only-mode: 引数 arg は integer です（{"a":"x/y","b":1}）
+fail insert => insert: 引数 text が要ります
+fail insert {"text":null} => insert: 引数 text が要ります
+fail no-such => no-such は定義されていません
+fail transpose-chars => 未実装: transpose-chars
+call forward-char {"count":0}
+fail self-insert-command {"text":"a","count":-1} => Negative repetition argument -1
+fail newline {"count":-2} => Negative repetition argument -2
+fail open-line {"count":-2} => Negative repetition argument -2
+call self-insert-command {"text":"a","count":0}
+text ""
+js (function(){try{nem.call('forward-char',{count:1.5});return 'no'}catch(e){return e.message}})() => forward-char: 引数 count の 1.5（数は整数だけ）
+js (function(){try{nem.call('forward-char',{count:[{b:NaN}]});return 'no'}catch(e){return e.message}})() => forward-char: 引数 count[0].b の nan（数は整数だけ）
+js (function(){try{nem.call('forward-char',3);return 'no'}catch(e){return e.message}})() => forward-char: 引数はオブジェクトで渡す
+js String(nem.call('goto-char',{position:0.0})) => 0
+# 未実装: run はエコー
+keys C-t
+msg 未実装: transpose-chars
+keys M-c
+msg 未実装: capitalize-word
+keys M-u
+msg 未実装: upcase-word
+keys M-l
+msg 未実装: downcase-word
+fail call-command {"name":"transpose-chars"} => 未実装: transpose-chars
+keys M-x
+type transpose-chars
+keys RET
+buf  *Minibuf*
+keys C-g
+# 対話で集められない
+keys M-x
+type set-mark
+keys RET
+msg set-mark: 引数 position が要ります（対話では集められません）
+keys M-x
+type buffer-substring
+keys RET
+msg buffer-substring: 引数 start が要ります（対話では集められません）
+# 読み取り専用で拒まないもの
+call insert {"text":"abc"}
+call read-only-mode
+call goto-char {"position":0}
+call set-mark {"position":2}
+call kill-ring-save
+call search-forward {"string":"c"}
+call buffer-info
+fail kill-region => Buffer is read-only: *scratch*
+call read-only-mode
+# 読み取り専用で kill-line しても kill ring は変わらない
+call erase-buffer
+call insert {"text":"keep me"}
+call goto-char {"position":0}
+call kill-line
+call insert {"text":"ro text"}
+call goto-char {"position":0}
+call read-only-mode
+keys C-k
+msg Buffer is read-only: *scratch*
+keys M-d
+msg Buffer is read-only: *scratch*
+call read-only-mode
+call erase-buffer
+keys C-y
+text "keep me"
+# call も直前のコマンドを変える（kill が続けてつながる）
+call erase-buffer
+call insert {"text":"x\ny\n"}
+call goto-char {"position":0}
+call kill-line
+call kill-line
+call yank
+text "x\ny\n"
+# 読むだけの call は連続入力を切らない
+call erase-buffer
+typec abc
+call point
+typec de
+keys C-/
+text ""
+# self-insert の途中の読み取り専用の誤り
+call read-only-mode
+typec z
+msg Buffer is read-only: *scratch*
+keys z
+msg Buffer is read-only: *scratch*
+call read-only-mode
+# 割り当ての無いキー
+keys C-x C-y
+msg C-x C-y is undefined
+keys <f5>
+msg <f5> is undefined
+keys C-g
+msg Quit
+# 6.3 構造化の execute-extended-command も中で run する（前置引数を渡す・足りない引数は尋ねる）
+call erase-buffer
+call insert {"text":"abcdef"}
+call goto-char {"position":0}
+call execute-extended-command {"command":"forward-char","prefix":3}
+point 3
+call execute-extended-command {"command":"goto-char"}
+buf  *Minibuf*
+type 1
+keys RET
+point 1

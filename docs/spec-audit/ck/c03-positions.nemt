@@ -1,0 +1,77 @@
+# concepts §3 位置
+call insert {"text":"日本語\n🇯🇵x"}
+js String(nem.call('buffer-info').size) => 6
+point 6
+call insert {"text":"a𠮷é👨‍👩‍👧"}
+js String(nem.call('buffer-info').size) => 10
+# 3.2 範囲の外
+call goto-char {"position":999} => 10
+call goto-char {"position":-5} => 0
+call set-mark {"position":500}
+js String(nem.call('buffer-info').mark) => 10
+fail buffer-substring {"start":0,"end":99} => 範囲がバッファの外です: 0..99（長さ 10）
+fail delete-region {"start":-1,"end":2} => 範囲がバッファの外です: -1..2（長さ 10）
+call buffer-substring {"start":3,"end":0} => "日本語"
+call goto-char {"position":8}
+fail forward-char {"count":5} => End of buffer
+point 10
+fail backward-char {"count":99} => Beginning of buffer
+point 0
+fail forward-char {"count":-1} => Beginning of buffer
+# 3.3 行と桁
+call erase-buffer
+call buffer-info => {"name":"*scratch*","file":null,"modified":true,"size":0,"point":0,"mark":0,"line":1,"column":0,"lines":1}
+call insert {"text":"a\n"}
+js String(nem.call('buffer-info').lines) => 2
+call insert {"text":"日本語"}
+js (function(){var i=nem.call('buffer-info');return i.line+','+i.column})() => 2,3
+call goto-line {"line":99} => 2
+call goto-line {"line":0} => 0
+call goto-line {"line":-3} => 0
+# CRLF は 1 位置・改行 1 つ
+call erase-buffer
+call insert {"text":"ab\r\ncd\re"}
+js (function(){var i=nem.call('buffer-info');return i.size+','+i.lines})() => 7,2
+# 3.4 語
+call erase-buffer
+call insert {"text":"  foo_bar2, 日本語かな。x 🇯🇵 ABC-d"}
+call goto-char {"position":0}
+call forward-word
+point 10
+call forward-word
+point 17
+call forward-word
+point 19
+call forward-word
+point 25
+call backward-word
+point 22
+call backward-word
+point 18
+call backward-word {"count":2}
+point 2
+call forward-word {"count":-1}
+point 0
+call forward-word {"count":3}
+point 19
+call backward-word {"count":-1}
+point 25
+# 3.5 目印: 目印の位置への挿入ではずれない
+call erase-buffer
+call insert {"text":"abcdef"}
+call goto-char {"position":3}
+call set-mark {"position":3}
+call insert {"text":"XY"}
+js String(nem.call('buffer-info').mark)+','+nem.point() => 3,5
+call delete-region {"start":1,"end":6}
+js String(nem.call('buffer-info').mark)+','+nem.point() => 1,1
+# 別の窓のポイントは前の挿入でずれる
+call erase-buffer
+call insert {"text":"abc"}
+call split-window-below
+call goto-char {"position":2}
+call other-window
+call goto-char {"position":0}
+call insert {"text":"X"}
+call other-window
+point 3

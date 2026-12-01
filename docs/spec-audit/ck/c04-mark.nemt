@@ -1,0 +1,90 @@
+# concepts §4 mark と領域
+fail exchange-point-and-mark => No mark set in this buffer
+fail kill-region => The mark is not set now, so there is no region
+fail kill-ring-save => The mark is not set now, so there is no region
+fail copy-to-register {"register":"a"} => The mark is not set now, so there is no region
+call region => null
+type hello world
+keys M-<
+msg
+call region => {"start":0,"end":11,"text":"hello world","active":false}
+keys C-SPC
+msg Mark set
+call region => {"start":0,"end":0,"text":"","active":true}
+keys C-f C-f C-f
+call region => {"start":0,"end":3,"text":"hel","active":true}
+keys C-x C-x
+point 0
+call region => {"start":0,"end":3,"text":"hel","active":true}
+keys C-g
+js String(nem.call('region').active) => false
+keys C-x h
+point 0
+call region => {"start":0,"end":11,"text":"hello world","active":true}
+# set-mark は有効にする
+call set-mark {"position":5}
+call region => {"start":0,"end":5,"text":"hello","active":true}
+keys C-g
+# beginning/end-of-buffer はいつもマークを置き、有効さは変えない
+call goto-char {"position":4}
+keys M->
+call region => {"start":4,"end":11,"text":"o world","active":false}
+msg
+keys C-SPC C-b C-b
+keys M-<
+call region => {"start":0,"end":9,"text":"hello wor","active":true}
+keys C-g
+# search-* は対話のときだけマーク
+call goto-char {"position":2}
+call set-mark {"position":11}
+keys C-g
+call search-forward {"string":"o"} => 5
+js String(nem.call('buffer-info').mark) => 11
+keys M-<
+keys M-x
+type search-forward
+keys RET
+type o
+keys RET
+js nem.point()+','+nem.call('buffer-info').mark+','+nem.call('region').active => 5,0,false
+# isearch を抜けると始めの位置にマーク
+keys M-< C-s
+type wor
+keys RET
+msg Mark saved where search started
+js nem.point()+','+nem.call('buffer-info').mark+','+nem.call('region').active => 9,0,false
+# yank は貼った頭にマーク
+keys M-< C-SPC C-e C-w
+msg
+text ""
+keys C-y
+js nem.point()+','+nem.call('buffer-info').mark+','+nem.call('region').active => 11,0,false
+# insert-register は後ろにマーク・ポイントは頭
+keys M-< C-SPC C-f C-f M-x
+type copy-to-register
+keys RET a
+msg Copied to register a
+js String(nem.call('region').active) => false
+keys M->
+keys C-x r i a
+js nem.point()+','+nem.call('buffer-info').mark => 11,13
+text "hello worldhe"
+# 4.3 本文が変わったら無効
+keys C-SPC
+type z
+js String(nem.call('region').active) => false
+keys C-SPC
+js (nem.defineCommand('edit-it', function(){nem.call('insert',{text:'q'})}),'ok') => ok
+keys C-SPC
+keys M-x
+type edit-it
+keys RET
+js String(nem.call('region').active) => false
+keys C-SPC M-w
+js String(nem.call('region').active) => false
+keys C-SPC
+keys C-x C-x
+js String(nem.call('region').active) => true
+# 4.4 kill-region は無効でもマークがあれば使う
+keys M-< C-SPC C-f C-f C-g C-w
+text "llo worldzqhe"

@@ -1,0 +1,45 @@
+// 機能の登録の一覧。機能を載せ替える役は register<機能>(Editor&) を書いてここに 1 行足す。
+#include "nem/core/Editor.h"
+
+namespace nem::core {
+
+void registerBasicCommands(Editor& ed);
+void registerHelpBasics(Editor& ed);
+void registerSearchCommands(Editor& ed);
+void registerCoreCommands(Editor& ed);
+void registerDired(Editor& ed);
+void registerCompile(Editor& ed);  // compile・next-error・grep（features/compile・grep）
+void registerHelpFeature(Editor& ed);
+void registerEditFeatures(Editor& ed);
+void registerTerminal(Editor& ed);
+void registerCustomizeFeature(Editor& ed);
+void registerHistoryPersistence(Editor& ed);
+void registerRemoteServer(Editor& ed);
+void registerAiCommands(Editor& ed);
+void registerPreview(Editor& ed);
+
+void registerExternalTools(Editor& ed);
+void registerDisplayCommands(Editor& ed);
+void registerVersion(Editor& ed);  // M-x version（W-34）
+
+void registerAllFeatures(Editor& ed) {
+  registerBasicCommands(ed);
+  registerHelpBasics(ed);
+  registerSearchCommands(ed);
+  registerCoreCommands(ed);
+  registerDired(ed);
+  registerCompile(ed);
+  registerHelpFeature(ed);
+  registerEditFeatures(ed);
+  registerTerminal(ed);
+  registerCustomizeFeature(ed);
+  registerHistoryPersistence(ed);
+  registerRemoteServer(ed);
+  registerAiCommands(ed);
+  registerPreview(ed);
+  registerDisplayCommands(ed);  // W-32
+  registerVersion(ed);
+  registerExternalTools(ed);  // customize のコマンドを差し替えるので customize より後
+}
+
+}  // namespace nem::core

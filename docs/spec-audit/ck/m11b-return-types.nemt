@@ -1,0 +1,36 @@
+# commands §11.0 戻り値の型（実行器が各 call の段で returnType と照らす）。外のプロセス・ネットワーク・ごみ箱を使うものは呼ばない
+file proj/.git/HEAD "ref: refs/heads/main\n"
+file proj/a.txt "alpha\n"
+file proj/b.js "nem.message('loaded')\n"
+call cd {"directory":"{tmp}/proj"}
+call ai-status
+call project-info
+call load-file {"path":"b.js"}
+call find-file {"path":"a.txt"}
+call mode-info
+call list-options
+call get-option {"name":"tab-width"}
+call describe-coding-system
+call buffer-info
+call buffer-list
+call frame-list
+call window-list
+call region
+call toggle-truncate-lines
+call toggle-truncate-lines
+call llm-select-provider {"provider":"ollama"}
+call minibuffer-history
+call list-kbd-macros
+call kbd-macro-contents
+call start-kbd-macro
+call end-kbd-macro => 0
+call dired {"directory":"{tmp}/proj"}
+call dired-list
+call list-buffers
+call switch-to-buffer {"name":"*Buffer List*"}
+call goto-line {"line":3}
+call buffer-menu-this-window
+call completing-read-candidates {"kind":"buffer"}
+call apropos-command {"pattern":"^kill"}
+call eval-expression {"code":"1+1"}
+call dired-other-frame {"directory":"{tmp}/proj"}

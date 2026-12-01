@@ -1,0 +1,91 @@
+# concepts §2.6 変更の印・§2.7 読み取り専用・§2.8 カレントディレクトリ
+file sub/a.txt "abc\n"
+
+call cd {"directory":"{tmp}"}
+call find-file {"path":"sub/a.txt"} => "a.txt"
+js String(nem.call('buffer-info').modified) => false
+call save-buffer
+msg (No changes need to be saved)
+call insert {"text":"x"}
+js String(nem.call('buffer-info').modified) => true
+call undo
+js String(nem.call('buffer-info').modified) => true
+call save-buffer
+msg Wrote {tmp}/sub/a.txt
+js String(nem.call('buffer-info').modified) => false
+call insert {"text":"y"}
+call revert-buffer
+js String(nem.call('buffer-info').modified) => false
+# 色付けは modified を立てない
+js (function(){nem.call('c-mode');return String(nem.call('buffer-info').modified)})() => false
+# 2.7 読み取り専用
+call fundamental-mode
+keys C-x C-q
+msg Buffer is read-only
+fail insert {"text":"z"} => Buffer is read-only: a.txt
+fail self-insert-command {"text":"z"} => Buffer is read-only: a.txt
+fail newline => Buffer is read-only: a.txt
+fail kill-line => Buffer is read-only: a.txt
+fail delete-char => Buffer is read-only: a.txt
+fail yank => Buffer is read-only: a.txt
+fail erase-buffer => Buffer is read-only: a.txt
+fail undo => Buffer is read-only: a.txt
+fail query-replace {"from":"a","to":"b"} => Buffer is read-only: a.txt
+fail replace-text {"old":"a","new":"b"} => Buffer is read-only: a.txt
+fail apply-patch {"patch":"@@ -1 +1 @@\n-abc\n+x\n"} => Buffer is read-only: a.txt
+fail create-file {"path":"{tmp}/sub/a.txt","text":"q"} => Buffer is read-only: a.txt
+fail fill-paragraph => Buffer is read-only: a.txt
+fail comment-line => Buffer is read-only: a.txt
+fail comment-dwim => Buffer is read-only: a.txt
+fail dabbrev-expand => Buffer is read-only: a.txt
+fail yank-pop => Buffer is read-only: a.txt
+fail insert-register {"register":"a"} => Buffer is read-only: a.txt
+fail delete-region {"start":0,"end":1} => Buffer is read-only: a.txt
+fail kill-word => Buffer is read-only: a.txt
+fail backward-kill-word => Buffer is read-only: a.txt
+fail indent-for-tab-command => Buffer is read-only: a.txt
+fail open-line => Buffer is read-only: a.txt
+fail delete-backward-char => Buffer is read-only: a.txt
+text "abc\n"
+# 読み取り専用でも移動・マーク・コピー・検索はできる
+call goto-char {"position":0}
+call set-mark-command
+call forward-char {"count":2}
+call kill-ring-save
+call search-forward {"string":"c"} => 3
+keys C-x C-q
+msg Buffer is writable
+# special-mode の子は読み取り専用、他へ変えると外れる
+call switch-to-buffer {"name":"m"}
+call help-mode
+js (function(){try{nem.call("insert",{text:"q"});return "writable"}catch(x){return "ro"}})() => ro
+fail insert {"text":"z"} => Buffer is read-only: m
+call fundamental-mode
+call insert {"text":"ok"}
+text "ok"
+# 利用者が付けた読み取り専用はモードを替えても残る
+call read-only-mode
+call help-mode
+call fundamental-mode
+fail insert {"text":"z"} => Buffer is read-only: m
+call read-only-mode
+# 名前の一覧に無いコマンド（JS）が書いても戻して誤り（commands §5.2 5a）
+js (nem.defineCommand('ro-writer', function(){nem.call('insert',{text:'W'})}),'ok') => ok
+call read-only-mode
+fail ro-writer => JS error: Error: Buffer is read-only: m
+text "ok"
+call read-only-mode
+# 2.8 ディレクトリ
+call cd {"directory":"{tmp}/sub"}
+msg Directory {tmp}/sub/
+js nem.call('pwd').split('\\').join('/') => {tmp}/sub
+fail cd {"directory":"nothere"} => nothere is not a directory
+call cd {"directory":".."}
+js nem.call('pwd').split('\\').join('/') => {tmp}
+call find-file {"path":"sub/a.txt"}
+js nem.call('pwd').split('\\').join('/') => {tmp}/sub
+call switch-to-buffer {"name":"fresh"}
+js nem.call('pwd').split('\\').join('/') => {tmp}/sub
+keys C-x C-f
+js nem.call('buffer-string').split('\\').join('/') => {tmp}/sub/
+keys C-g

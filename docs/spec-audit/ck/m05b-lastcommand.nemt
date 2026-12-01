@@ -1,0 +1,25 @@
+# commands §5.2 の 7・§9.5: 内側の呼び出し（再生・JS のコマンドの中）は「直前のコマンド」を変えない
+call insert {"text":"a\nb\nc\n"}
+call goto-char {"position":0}
+keys C-x ( C-k C-x )
+keys C-x e
+# 外側は call-last-kbd-macro なので、次の C-k はつながらない
+keys C-k
+keys C-y
+js JSON.stringify(nem.call('buffer-string')) => "b\nc\n"
+call erase-buffer
+call insert {"text":"a\nb\nc\n"}
+call goto-char {"position":0}
+js (nem.defineCommand('kill-inner', function(){nem.call('kill-line')}),'ok') => ok
+keys M-x
+type kill-inner
+keys RET
+keys C-k C-y
+js JSON.stringify(nem.call('buffer-string')) => "\nb\nc\n"
+# 再生の中の yank → yank-pop は「直前が yank」でない
+call erase-buffer
+call insert {"text":"zz"}
+keys C-x h C-w
+keys C-x ( C-y M-y C-x )
+msg Keyboard macro defined
+fail call-last-kbd-macro => Previous command was not a yank

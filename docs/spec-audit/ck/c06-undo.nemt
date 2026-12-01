@@ -1,0 +1,79 @@
+# concepts §6 取り消し
+fail undo => No further undo information
+type hello
+keys C-/
+text ""
+typec abc
+keys DEL DEL C-x u
+text "abc"
+keys C-/
+text ""
+typec ab
+keys C-b C-d C-d
+fail delete-char => End of buffer
+call erase-buffer
+typec hello
+keys DEL
+keys C-/
+text "hello"
+keys C-_
+text ""
+# 空の buffer-undo
+call create-file {"path":"{tmp}/u.txt","text":"aaa\nbbb\n"}
+call replace-text {"old":"aaa","new":"AAA"}
+call apply-patch {"patch":"@@ -2 +2 @@\n-bbb\n+BBB\n"}
+call undo
+text "AAA\nbbb\n"
+call undo
+text "aaa\nbbb\n"
+# 読み直し・開き直しで記録は捨てる
+call revert-buffer
+fail undo => No further undo information
+# undo の count 0・負は 1
+call goto-char {"position":0}
+call insert {"text":"1"}
+call insert {"text":"2"}
+call insert {"text":"3"}
+call undo {"count":0}
+text "12aaa\nbbb\n"
+call undo {"count":-4}
+text "1aaa\nbbb\n"
+call undo
+text "aaa\nbbb\n"
+# ポイント: 削除を戻すと戻した文字列の後ろ・挿入を消すとその位置
+call goto-char {"position":4}
+call delete-region {"start":0,"end":3}
+call goto-char {"position":5}
+call undo
+point 3
+call goto-char {"position":8}
+call insert {"text":"ZZ"}
+call goto-char {"position":0}
+call undo
+point 8
+# 取り消しの取り消しは無い（続けるとさらに古い回へ）
+call switch-to-buffer {"name":"u2"}
+call insert {"text":"A"}
+call insert {"text":"B"}
+keys C-/
+keys C-/
+text ""
+fail undo => No further undo information
+# undo で modified は下りない
+call find-file {"path":"{tmp}/u.txt"}
+call save-buffer
+typec q
+keys C-/
+msg Undo
+js String(nem.call('buffer-info').modified) => true
+# マクロの再生は呼び出しごとに区切り
+call save-buffer
+keys M-< C-x (
+typec x
+keys C-f
+typec y
+keys C-x )
+call undo {"count":2}
+keys C-x e
+call undo
+js nem.call('buffer-string').split('\n')[0] => xaaa

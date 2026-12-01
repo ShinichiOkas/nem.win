@@ -1,0 +1,599 @@
+// nem.*（js-api.md §3）の中核の受け皿。JsPort が中核のスレッドで 1 呼び出しずつ渡す。意味はここ（中核）が決める。
+// JS が渡した関数は札（Value::Kind::Function）で持ち、呼ぶときは Editor::js（JsPort）の enter。
+#include "NemApi.h"
+
+#include <algorithm>
+#include <set>
+
+#include "nem/core/Persist.h"
+
+namespace nem::core {
+namespace {
+
+const Value& at(const std::vector<Value>& v, std::size_t i) {
+  static const Value nul;
+  return i < v.size() ? v[i] : nul;
+}
+std::wstring str(const std::vector<Value>& v, std::size_t i) {
+  const Value& x = at(v, i);
+  return x.isString() ? x.s : std::wstring();
+}
+std::int64_t num(const std::vector<Value>& v, std::size_t i) {
+  const Value& x = at(v, i);
+  return x.isInt() ? x.i : 0;
+}
+std::wstring strOf(const Value* v, const std::wstring& dflt = L"") { return v && v->isString() ? v->s : dflt; }
+bool isFn(const Value* v) { return v && v->isFunction(); }
+js::FnRef ref(const Value& v) { return js::FnRef{static_cast<std::uint32_t>(v.i)}; }
+
+std::wstring regexEscape(const std::wstring& s) {
+  std::wstring o;
+  for (wchar_t c : s) {
+    if (std::wstring(L"\\^$.|?*+()[]{}").find(c) != std::wstring::npos) o.push_back(L'\\');
+    o.push_back(c);
+  }
+  return o;
+}
+
+// すべて文字列の配列（Scripting.swift の `as? [String]`。1 つでも違えば配列ごと無いのと同じ）
+bool isStringList(const Value* v) {
+  if (!v || !v->isList()) return false;
+  return std::all_of(v->list.begin(), v->list.end(), [](const Value& x) { return x.isString(); });
+}
+
+std::vector<std::pair<std::wstring, std::wstring>> modeKeys(const std::wstring& mode, const Value* keys) {
+  std::vector<std::pair<std::wstring, std::wstring>> out;
+  if (!keys || keys->isNull()) return out;
+  if (!keys->isObject()) throw NemError(mode + L": keys はオブジェクト（キー → コマンド名）");
+  auto sorted = keys->object;
+  std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+  for (const auto& [k, v] : sorted) {
+    if (!v.isString()) throw NemError(mode + L": keys の値はコマンド名（文字列）: " + k + L" = " + v.jsonString());
+    out.emplace_back(k, v.s);
+  }
+  return out;
+}
+
+void checkKeywords(const std::wstring& mode, const Value* syntax) {
+  if (!syntax || !syntax->isObject()) return;
+  const Value* kw = syntax->get(L"keywords");
+  if (!kw || !kw->isObject()) return;
+  for (const auto& [face, words] : kw->object) {
+    if (!words.isList()) throw NemError(mode + L": keywords の値は語（文字列）の配列: " + face);
+    for (const Value& w : words.list)
+      if (!w.isString()) throw NemError(mode + L": keywords の語は文字列: " + face + L" の " + w.jsonString());
+  }
+}
+
+view::Color faceColor(const std::wstring& face, const Value* v) {
+  view::Color c;
+  if (!v || v->isNull()) return c;
+  if (v->isInt()) {
+    if (v->i < 0 || v->i > 255) throw NemError(face + L": 色の番号は 0〜255: " + std::to_wstring(v->i));
+    c.kind = view::Color::Kind::Indexed;
+    c.index = static_cast<std::uint8_t>(v->i);
+  } else if (v->isString() && !v->s.empty() && v->s[0] == L'#') {
+    wchar_t* end = nullptr;
+    const unsigned long rgb = std::wcstoul(v->s.c_str() + 1, &end, 16);
+    if (v->s.size() != 7 || *end) throw NemError(face + L": 色が読めません: " + v->s);
+    c.kind = view::Color::Kind::Rgb;
+    c.rgb = static_cast<std::uint32_t>(rgb);
+  } else if (v->isString() && !v->s.empty()) {
+    c.kind = view::Color::Kind::Named;
+    c.name = v->s[0] == L'@' ? v->s.substr(1) : v->s;  // 表示側の色の名前は @ なし
+  } else if (const Value* i = v->get(L"indexed")) {
+    return faceColor(face, i);
+  } else if (const Value* n = v->get(L"named")) {
+    return faceColor(face, n);
+  } else {
+    throw NemError(face + L": 色が読めません: " + v->jsonString());
+  }
+  return c;
+}
+
+// nem.setFace の色の検査（js-api §3.6）。0〜255 の整数・"#rrggbb"・"@名前"。null・省略は「なし」
+void checkFaceColor(const wchar_t* key, const Value* v) {
+  if (!v || v->isNull()) return;
+  if (v->isInt() && v->i >= 0 && v->i <= 255) return;
+  if (v->isString() && v->s.size() == 7 && v->s[0] == L'#' && v->s.find_first_not_of(L"0123456789abcdefABCDEF", 1) == std::wstring::npos) return;
+  if (v->isString() && v->s.size() > 1 && v->s[0] == L'@') return;
+  throw NemError(std::wstring(L"setFace: ") + key + L" は 0〜255 の整数・\"#rrggbb\"・\"@名前\" のどれか（" + v->jsonString() + L"）");
+}
+
+// nem.setSurvivalCard の形の検査（js-api §3.6）。どれも前の一覧を変えない
+void checkSurvivalCard(const Value& card) {
+  auto fail = [](const std::wstring& why) { throw NemError(L"setSurvivalCard: " + why); };
+  auto optionalString = [&](const wchar_t* key) {
+    const Value* v = card.get(key);
+    if (v && !v->isString()) fail(std::wstring(key) + L" は文字列");
+  };
+  optionalString(L"title");
+  optionalString(L"intro");
+  const Value* sections = card.get(L"sections");
+  if (!sections || !sections->isList()) fail(L"sections は [{title, items}] の配列");
+  for (const Value& s : sections->list) {
+    if (!s.isObject()) fail(L"sections は [{title, items}] の配列");
+    const Value* title = s.get(L"title");
+    if (!title || !title->isString()) fail(L"区分には title（文字列）が要ります");
+    const std::wstring bad = title->s + L": items の各項目は [コマンド, 説明]（文字列 2 つ）";
+    const Value* items = s.get(L"items");
+    if (!items || !items->isList()) continue;  // items の無い区分は空（Scripting.swift）
+    for (const Value& i : items->list)
+      if (!i.isList() || i.list.size() != 2 || !i.list[0].isString() || !i.list[1].isString()) fail(bad);
+  }
+  const Value* preferred = card.get(L"preferredKeys");
+  if (!preferred) return;
+  if (!preferred->isObject()) fail(L"preferredKeys はオブジェクト（コマンド → キーの配列）");
+  for (const auto& [command, keys] : preferred->object) {
+    const std::wstring bad = L"preferredKeys の値はキー（文字列）の配列: " + command;
+    if (!keys.isList()) fail(bad);
+    for (const Value& k : keys.list)
+      if (!k.isString()) fail(bad);
+  }
+}
+
+class NemApiImpl final : public NemApi {
+ public:
+  NemApiImpl(Editor& ed, SyntaxHighlighter* syntax) : ed_(ed), syntax_(syntax) {
+    installModeResolvers();
+    ed_.hooks().message = [&ed](const std::wstring& m) { ed.message(m); };  // 誤ったフックを外した知らせ（js-api §2.2）
+  }
+
+  Result<Value> call(std::wstring_view op, const std::vector<Value>& a) override {
+    Result<Value> r;
+    ++stateVersion_;
+    try {
+      r.value = dispatch(std::wstring(op), a);
+    } catch (const NemError& e) {
+      r.status = Status::error(e.message);
+    } catch (const std::exception& e) {
+      r.status = Status::error(utf8ToWide(e.what()));
+    }
+    ed_.dirty = true;
+    return r;
+  }
+
+  js::StateStamp stamp() const override {
+    js::StateStamp s;
+    Buffer& b = ed_.workingBuffer();
+    s.workingBuffer = b.id;
+    s.textVersion = b.text.version();
+    s.stateVersion = stateVersion_;
+    return s;
+  }
+
+  js::LineBlock lineBlock(LineNo around) const override {
+    js::LineBlock r;
+    r.stamp = stamp();
+    Buffer& b = ed_.workingBuffer();
+    r.lineCount = b.text.lineCount();
+    r.first = std::clamp<LineNo>(around - 200, 0, std::max<LineNo>(0, r.lineCount - 1));
+    const LineNo count = std::min<LineNo>(2000, r.lineCount - r.first);
+    b.text.lines(r.first, count, r.texts, r.starts);
+    return r;
+  }
+
+  void registerJsCommands() override {
+    Editor* e = &ed_;
+    Command& ev = ed_.implement(L"eval-expression", [e](const CallContext& c) {
+      if (!e->js || !e->js->unusableReason().empty())
+        throw NemError(L"未実装: eval-expression");  // 拡張言語が無いときの文言（commands §8。直し方は起動の知らせと状態の画面）
+      js::EntryCall call;
+      call.entry = js::Entry::EvalExpression;
+      call.source = c.string(L"code");
+      const js::EntryOutcome o = e->js->enter(call);
+      const std::wstring r = o.kind == js::EntryOutcome::Kind::Ok ? (o.value.isString() ? o.value.s : o.value.description()) : o.error;
+      e->message(r);  // 呼び方に依らずエコーにも出す（Builtins.swift eval-expression）
+      return Value::string(r);
+    });
+    ev.collect = ed_.askString(L"code", [] {
+      MinibufferRequest r;
+      r.prompt = L"Eval (JS): ";
+      r.history = L"minibuffer";
+      return r;
+    });
+    Command& lf = ed_.implement(L"load-file", [this, e](const CallContext& c) {
+      if (!e->js || !e->js->unusableReason().empty())
+        throw NemError(L"未実装: load-file（拡張言語が無い）");
+      const std::wstring given = c.string(L"path");
+      const std::wstring abs = resolvePath(substituteTypedPath(given));
+      std::optional<std::vector<unsigned char>> bytes;
+      try {
+        bytes = readFileBytes(abs);
+      } catch (const NemError&) {
+      }
+      if (!bytes) throw NemError(L"ファイルがありません: " + abs);  // 解いた後のパス（CommandSystem.swift load-file）
+      js::EntryCall call;
+      call.entry = js::Entry::LoadFile;
+      call.source = utf8ToWide(std::string(bytes->begin(), bytes->end()));
+      call.sourceName = abs;
+      const js::EntryOutcome o = e->js->enter(call);
+      if (o.kind != js::EntryOutcome::Kind::Ok) {
+        std::wstring why = o.error;
+        if (o.line && why.rfind(L"JS error: ", 0) == 0) why = L"JS error（" + std::to_wstring(*o.line) + L" 行目）: " + why.substr(10);
+        throw NemError(why);
+      }
+      e->message(L"Loaded " + displayPath(abs));
+      return Value::string(L"ok");
+    });
+    lf.collect = ed_.askString(L"path", [e] {
+      MinibufferRequest r;
+      r.prompt = L"Load file: ";
+      r.initial = displayPath(e->working().directory) + L"\\";
+      r.history = L"file";
+      r.complete = e->fileCompleter();
+      r.completingFiles = true;
+      return r;
+    });
+  }
+
+ private:
+  struct ModeExtra {
+    std::optional<js::FnRef> indent, preview;
+    std::wstring electric;
+    bool syntax = false;
+  };
+
+  // JS の関数を呼ぶ。誤りは NemError（接頭辞つき）。
+  Value enter(js::Entry entry, js::FnRef fn, std::vector<Value> args, const std::wstring& prefix = L"") {
+    if (!ed_.js) throw NemError(L"JavaScript は動きません");
+    js::EntryCall call;
+    call.entry = entry;
+    call.fn = fn;
+    call.args = std::move(args);
+    const js::EntryOutcome o = ed_.js->enter(call);
+    ++stateVersion_;
+    if (o.kind != js::EntryOutcome::Kind::Ok) throw NemError(prefix + o.error);
+    return o.value;
+  }
+
+  // モードの列（子 → 親）で最初に持っている物
+  template <class F>
+  const ModeExtra* extraOf(const std::wstring& mode, F has) const {
+    const std::vector<std::wstring> chain = ed_.modes().chain(mode);
+    for (auto it = chain.rbegin(); it != chain.rend(); ++it) {
+      auto e = extras_.find(*it);
+      if (e != extras_.end() && has(e->second)) return &e->second;
+    }
+    return nullptr;
+  }
+
+  void installModeResolvers() {
+    ed_.modeDeclInfo = [this](const std::wstring& mode) -> Value {
+      auto it = extras_.find(mode);
+      if (it == extras_.end()) return Value::null();
+      Value v = Value::obj();
+      v.set(L"indent", Value::boolean(it->second.indent.has_value()));
+      v.set(L"syntax", Value::boolean(it->second.syntax));
+      v.set(L"preview", Value::boolean(it->second.preview.has_value()));
+      v.set(L"electric", Value::string(it->second.electric));
+      return v;
+    };
+    ed_.modes().setIndentResolver([this](const std::wstring& mode, long long line) -> std::optional<long long> {
+      const ModeExtra* x = extraOf(mode, [](const ModeExtra& m) { return m.indent.has_value(); });
+      if (!x) return std::nullopt;
+      const Value v = enter(js::Entry::Indent, *x->indent, {Value::integer(line)}, L"indent: ");
+      if (v.isInt()) return v.i;
+      return std::nullopt;
+    });
+    ed_.modes().setElectricResolver([this](const std::wstring& mode) -> std::wstring {
+      const ModeExtra* x = extraOf(mode, [](const ModeExtra& m) { return !m.electric.empty(); });
+      return x ? x->electric : L"";
+    });
+    ed_.modes().setPreviewResolver(
+        [this](const std::wstring& mode, const std::wstring& text, const std::wstring& dir) -> std::optional<std::wstring> {
+          const ModeExtra* x = extraOf(mode, [](const ModeExtra& m) { return m.preview.has_value(); });
+          if (!x) return std::nullopt;
+          const Value v = enter(js::Entry::Preview, *x->preview, {Value::string(text), Value::string(dir)});
+          if (!v.isString()) throw NemError(mode + L": preview は文字列（HTML）を返す");
+          return v.s;
+        });
+  }
+
+  std::wstring resolvePath(const std::wstring& path) const {
+    std::wstring p = expandTilde(path);
+    std::replace(p.begin(), p.end(), L'/', L'\\');
+    return absolutePath(p, ed_.workingBuffer().directory);
+  }
+
+  void defineCommand(const std::wstring& name, const Value& fn, const std::wstring& doc) {
+    if (name.empty()) throw NemError(L"defineCommand: name が要ります");
+    if (!fn.isFunction()) return;
+    Command c;
+    c.name = name;
+    c.doc = doc;
+    c.params = {Param::optional(L"args", L"object", L"コマンドに渡す引数（JS の関数の第 1 引数）", Value::null())};
+    c.returnType = L"null";  // registry の形（JS のコマンドの戻り値は宣言しない）
+    c.implemented = true;
+    c.recordable = true;
+    c.remote = L"write";
+    const js::FnRef f = ref(fn);
+    c.body = [this, f](const CallContext& ctx) -> Value {
+      const Value* a = ctx.arg(L"args");
+      return enter(js::Entry::Command, f, {a && a->isObject() ? *a : Value::obj()});
+    };
+    ed_.commands().define(std::move(c));
+  }
+
+  void defineOption(const Value& spec) {
+    const std::wstring name = strOf(spec.get(L"name"));
+    if (name.empty()) throw NemError(L"defineOption: name が要ります");
+    OptionDecl d;
+    d.name = name;
+    const Value* def = spec.get(L"default");
+    d.def = def ? *def : Value::null();
+    const Value* type = spec.get(L"type");
+    if (type && type->isString()) {
+      static const std::set<std::wstring> kTypes = {L"integer", L"string", L"boolean", L"array", L"object", L"any"};
+      if (!kTypes.count(type->s)) throw NemError(L"defineOption: type は integer・string・boolean・array・object・any のどれか: " + type->s);
+      d.type = type->s;
+    } else {
+      d.type = d.def.isInt() ? L"integer" : d.def.isBool() ? L"boolean" : d.def.isString() ? L"string" : d.def.isList() ? L"array"
+               : d.def.isObject() ? L"object" : L"any";
+    }
+    d.doc = strOf(spec.get(L"doc"));
+    d.scope = strOf(spec.get(L"scope")) == L"buffer" ? OptionScope::Buffer : OptionScope::Global;
+    d.group = strOf(spec.get(L"group"), L"user");
+    ed_.options().define(std::move(d));
+  }
+
+  void rehighlightAll() {
+    for (Buffer* b : ed_.bufferList()) ed_.rehighlight(b->id);
+  }
+
+  void defineMajorMode(const Value& spec) {
+    const std::wstring name = strOf(spec.get(L"name"));
+    if (name.empty()) throw NemError(L"defineMajorMode: name が要ります");
+    MajorModeDecl d;
+    d.name = name;
+    d.lighter = strOf(spec.get(L"lighter"), name);
+    d.parent = strOf(spec.get(L"parent"));
+    d.doc = strOf(spec.get(L"doc"));
+    if (const Value* fp = spec.get(L"filePatterns"); isStringList(fp))
+      for (const Value& x : fp->list) d.filePatterns.push_back(x.s);
+    if (const Value* ext = spec.get(L"extensions"); isStringList(ext)) {
+      for (const Value& x : ext->list) {
+        std::wstring s = x.s;
+        if (!s.empty() && s.front() == L'.') s.erase(0, 1);
+        d.filePatterns.push_back(L"\\." + regexEscape(s) + L"$");
+      }
+    }
+    // まだ宣言されていない項目も覚えておく（モードに入るときに、登録済みの物だけ入れる・options-modes §2.3）
+    if (const Value* o = spec.get(L"options"); o && o->isObject())
+      for (const auto& [k, v] : o->object) d.optionDefaults[k] = v;
+    d.keys = modeKeys(name, spec.get(L"keys"));
+    const Value* syntax = spec.get(L"syntax");
+    checkKeywords(name, syntax);
+    const Value rules = syntax && syntax->isObject() ? *syntax : Value::null();
+    if (syntax_) {
+      const Status s = syntax_->check(rules);
+      if (!s.isOk()) throw NemError(name + L": " + s.message);
+    }
+    const Value* preview = spec.get(L"preview");
+
+    // 規則と字下げは、モードを当て直してフックが走る前に入れておく
+    ModeExtra x;
+    if (isFn(spec.get(L"indent"))) x.indent = ref(*spec.get(L"indent"));
+    if (isFn(preview)) x.preview = ref(*preview);
+    x.electric = strOf(spec.get(L"electric"));
+    x.syntax = rules.isObject();
+    std::optional<ModeExtra> old;
+    if (auto it = extras_.find(name); it != extras_.end()) old = it->second;
+    extras_[name] = x;
+    try {
+      ed_.modes().defineMajorMode(std::move(d));
+    } catch (...) {
+      if (old) extras_[name] = *old;
+      else extras_.erase(name);
+      throw;
+    }
+    if (syntax_) (void)syntax_->define(name, rules);
+    rehighlightAll();
+  }
+
+  void defineMinorMode(const Value& spec) {
+    const std::wstring name = strOf(spec.get(L"name"));
+    if (name.empty()) throw NemError(L"defineMinorMode: name が要ります");
+    MinorModeDecl d;
+    d.name = name;
+    d.lighter = strOf(spec.get(L"lighter"));
+    d.doc = strOf(spec.get(L"doc"));
+    if (const Value* g = spec.get(L"global"); g && g->isBool()) d.global = g->b;
+    d.keys = modeKeys(name, spec.get(L"keys"));
+    if (isFn(spec.get(L"toggled"))) {
+      const js::FnRef f = ref(*spec.get(L"toggled"));
+      // 誤りは入り切りを戻してコマンドの誤り（Modes.swift setMinorMode・options-modes §2.7）。
+      // 戻り値は見ない。toggled が自分で nem.message すれば、その文言が残る
+      d.toggled = [this, f](BufferId, bool on) -> std::optional<std::wstring> {
+        enter(js::Entry::Toggled, f, {Value::boolean(on)});
+        return std::nullopt;
+      };
+    }
+    ed_.modes().defineMinorMode(std::move(d));
+  }
+
+  void setFace(const std::wstring& name, const Value& spec) {
+    checkFaceColor(L"fg", spec.get(L"fg"));
+    checkFaceColor(L"bg", spec.get(L"bg"));
+    view::FaceStyle s;
+    s.name = name;
+    s.fg = faceColor(name, spec.get(L"fg"));
+    s.bg = faceColor(name, spec.get(L"bg"));
+    auto flag = [&](const wchar_t* k) {
+      const Value* v = spec.get(k);
+      return v && ((v->isBool() && v->b) || (v->isInt() && v->i == 1));  // 1 も真（Scripting.swift の as? Bool）
+    };
+    s.bold = flag(L"bold");
+    s.italic = flag(L"italic");
+    s.underline = flag(L"underline");
+    s.inverse = flag(L"inverse");
+    s.dim = flag(L"dim");
+    s.strike = flag(L"strike");
+    ed_.setFace(s);
+    rehighlightAll();
+  }
+
+  // 同じ name の宣言は同じ位置で置き換える
+  static void upsert(std::vector<Value>& list, const Value& spec) {
+    const std::wstring name = strOf(spec.get(L"name"));
+    for (Value& v : list) {
+      if (strOf(v.get(L"name")) == name) {
+        v = spec;
+        return;
+      }
+    }
+    list.push_back(spec);
+  }
+
+  Value dispatch(const std::wstring& op, const std::vector<Value>& a) {
+    Buffer& cur = ed_.current();
+    Buffer& b = ed_.workingBuffer();
+    if (op == L"message") {
+      ed_.message(str(a, 0));
+    } else if (op == L"insert") {
+      // 打った文字と同じ経路（js-api §3.1。electric・auto-fill・前置きの途中・読み取り専用はエコーだけ）
+      try {
+        ed_.handleText(str(a, 0));
+      } catch (const NemError& e) {
+        ed_.message(e.message);
+      }
+    } else if (op == L"point") {
+      return Value::integer(cur.point());
+    } else if (op == L"gotoChar") {
+      cur.setPoint(std::clamp<Pos>(num(a, 0), 0, cur.size()));
+    } else if (op == L"bufferString") {
+      return Value::string(cur.allText());
+    } else if (op == L"bufferName") {
+      return Value::string(cur.name);
+    } else if (op == L"lineCount") {
+      return Value::integer(b.text.lineCount());
+    } else if (op == L"currentLine") {
+      return Value::integer(b.currentLine());
+    } else if (op == L"lineText") {
+      return Value::string(b.lineText(std::clamp<LineNo>(num(a, 0), 0, b.text.lineCount() - 1)));
+    } else if (op == L"lineStart") {
+      return Value::integer(b.text.lineStart(std::clamp<LineNo>(num(a, 0), 0, b.text.lineCount() - 1)));
+    } else if (op == L"charCount") {
+      return Value::integer(text::graphemeCount(str(a, 0)));
+    } else if (op == L"setBufferText") {
+      ed_.getOrCreate(str(a, 0)).setTextKeepingUndo(str(a, 1));
+    } else if (op == L"findFile") {
+      try {
+        ed_.call(L"find-file", Value::obj({{L"path", Value::string(str(a, 0))}}));
+      } catch (const NemError& e) {
+        ed_.message(e.message);
+      }
+    } else if (op == L"call") {
+      const Value& args = at(a, 1);
+      return ed_.call(str(a, 0), args.isObject() ? args : Value::obj());
+    } else if (op == L"commands") {
+      return ed_.commands().commandSchemas();
+    } else if (op == L"runCommand") {
+      // M-x name と同じ: 打ちかけの前置引数を消費する（js-api §3.2）
+      const std::wstring name = str(a, 0);
+      const bool prefixCommand = name == L"universal-argument" || name == L"digit-argument" || name == L"negative-argument";
+      ed_.runCommand(name, prefixCommand ? std::nullopt : ed_.consumePendingPrefix());
+    } else if (op == L"keys") {
+      for (const std::wstring& k : key::splitSequence(str(a, 0))) ed_.handleKey(k);
+    } else if (op == L"bindKey") {
+      if (!str(a, 0).empty()) {
+        try {
+          ed_.keymaps().globalSetKey(str(a, 0), str(a, 1));
+        } catch (const NemError& e) {
+          ed_.message(e.message);
+        }
+      }
+    } else if (op == L"defineCommand") {
+      defineCommand(str(a, 0), at(a, 1), str(a, 2));
+    } else if (op == L"defineOption") {
+      defineOption(at(a, 0));
+    } else if (op == L"setOption") {
+      const bool local = at(a, 2).isBool() && at(a, 2).b;
+      ed_.options().setOption(str(a, 0), at(a, 1), local, local ? b.id : BufferId{});
+    } else if (op == L"getOption") {
+      return ed_.options().getOption(str(a, 0), b.id);
+    } else if (op == L"defineMajorMode") {
+      defineMajorMode(at(a, 0));
+    } else if (op == L"defineMinorMode") {
+      defineMinorMode(at(a, 0));
+    } else if (op == L"highlight") {
+      return Value::string(syntax_ ? syntax_->html(ed_, str(a, 0), str(a, 1)) : str(a, 0));
+    } else if (op == L"addHook") {
+      if (at(a, 2).isFunction()) {
+        const js::FnRef f = ref(at(a, 2));
+        ed_.hooks().add(str(a, 0), str(a, 1), [this, f](const std::wstring& bufferName) {
+          enter(js::Entry::Hook, f, {Value::string(bufferName)});
+        });
+      }
+    } else if (op == L"removeHook") {
+      ed_.hooks().remove(str(a, 0), str(a, 1));
+    } else if (op == L"setFace") {
+      setFace(str(a, 0), at(a, 1));
+    } else if (op == L"setModeSyntax") {
+      // js-api §3.6: 在るモードの色付けの規則だけを置き換える。誤りは何も変えない
+      const std::wstring mode = str(a, 0);
+      const std::wstring head = L"setModeSyntax: " + mode + L": ";
+      const Value& rules = at(a, 1);
+      if (!ed_.modes().findMajor(mode)) throw NemError(head + L"モードがありません: " + mode);
+      if (!rules.isObject()) throw NemError(head + L"syntax はオブジェクト");
+      if (syntax_) {
+        try {
+          checkKeywords(mode, &rules);
+        } catch (const NemError& e) {
+          const std::wstring prefix = mode + L": ";
+          throw NemError(head + (e.message.rfind(prefix, 0) == 0 ? e.message.substr(prefix.size()) : e.message));
+        }
+        const Status s = syntax_->define(mode, rules);
+        if (!s.isOk()) throw NemError(head + s.message);
+        extras_[mode].syntax = true;
+        rehighlightAll();
+      }
+    } else if (op == L"setSurvivalCard") {
+      checkSurvivalCard(at(a, 0));
+      ed_.survivalCard = at(a, 0);
+    } else if (op == L"defineProjectType") {
+      const Value& spec = at(a, 0);
+      const Value* markers = spec.get(L"markers");
+      if (!spec.get(L"name") || !spec.get(L"name")->isString() || !isStringList(markers) || markers->list.empty())
+        throw NemError(L"defineProjectType: name と markers が要ります");
+      const Value* c = spec.get(L"command");
+      if (!c || !(c->isString() || c->isFunction())) throw NemError(L"defineProjectType: command は文字列か関数");
+      upsert(ed_.projectTypes, spec);
+    } else if (op == L"defineAIPreset") {
+      const Value& spec = at(a, 0);
+      const Value* tools = spec.get(L"tools");
+      if (!spec.get(L"name") || !spec.get(L"name")->isString() || !isStringList(tools)) throw NemError(L"defineAIPreset: name と tools が要ります");
+      const Value* sys = spec.get(L"system");
+      if (!sys || !(sys->isString() || sys->isFunction())) throw NemError(L"defineAIPreset: system は文字列か関数");
+      upsert(ed_.aiPresets, spec);
+    } else if (op == L"fileExists") {
+      return Value::boolean(fileExists(resolvePath(str(a, 0))));
+    } else if (op == L"readFile") {
+      try {
+        auto bytes = readFileBytes(resolvePath(str(a, 0)));
+        if (!bytes) return Value::null();
+        std::string u8(bytes->begin(), bytes->end());
+        if (u8.rfind("\xEF\xBB\xBF", 0) == 0) u8.erase(0, 3);  // BOM は読み飛ばす（nem.mac の String(contentsOfFile:) と同じ）
+        const std::wstring w = utf8ToWide(u8);
+        if (wideToUtf8(w) != u8) return Value::null();  // UTF-8 でない
+        return Value::string(w);
+      } catch (const NemError&) {
+        return Value::null();
+      }
+    } else {
+      throw NemError(L"未実装: nem." + op);
+    }
+    return Value::null();
+  }
+
+  Editor& ed_;
+  SyntaxHighlighter* syntax_;
+  std::map<std::wstring, ModeExtra> extras_;
+  Version stateVersion_ = 1;
+};
+
+}  // namespace
+
+std::unique_ptr<NemApi> makeNemApi(Editor& ed, SyntaxHighlighter* syntax) { return std::make_unique<NemApiImpl>(ed, syntax); }
+
+}  // namespace nem::core

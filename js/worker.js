@@ -1,0 +1,394 @@
+// worker の場の包み（役 D）。利用者の JS はこの worker の大域で classic script（importScripts）として走る（js-api §1.1）。
+// 同期の口: 要求を頁へ postMessage し、SharedArrayBuffer の札を Atomics.wait で待つ（待つのは worker だけ）。
+// 線の符号（相手は src/core/JsPort.cpp。頁 relay.js は取り次ぐだけ）:
+//   worker → 中核: "Q<op>\x1f<引数の JSON の配列>"（nem.* 1 回） / "T<結果>"（入口・折り返しの終わり）
+//     結果: "R<JSON>" 値 / "E<JS error: …>" 例外 / "X<JS error（async）: …>" 戻る時点で失敗した Promise /
+//           "L<String(e)>\x1e<行>" 読み込みの誤り
+//   中核 → worker（nem.* の答え）: "AR<JSON>" 値 / "AE<文言>" 例外 / "AC…" "AS…" "AV…" 折り返し
+//   中核 → worker（一番外の入口）: "C<関数>\x1f<種類>\x1f<引数の JSON>" / "S<ソース>"（ファイル） / "V<ソース>"（eval-expression）
+(function () {
+  "use strict";
+  const g = globalThis;
+  const post = g.postMessage.bind(g);
+  const addL = g.addEventListener.bind(g);
+  const imp = g.importScripts.bind(g);
+  const B = g.Blob, U = g.URL, MC = g.MessageChannel;
+  const wait = Atomics.wait, store = Atomics.store, load = Atomics.load;
+  const evalG = g.eval;
+  const jstr = JSON.stringify, jparse = JSON.parse;
+  const isArr = Array.isArray, keysOf = Object.keys, isInt = Number.isInteger, isFin = Number.isFinite;
+  const toStr = Object.prototype.toString;
+
+  // ---- 同期の口
+  let flag = null, buf = null;
+  function recv() {
+    let s = "";
+    for (;;) {
+      while (load(flag, 0) === 0) wait(flag, 0, 0);
+      const n = load(flag, 1);
+      for (let i = 0; i < n; i += 8192) s += String.fromCharCode.apply(null, buf.subarray(i, Math.min(n, i + 8192)));
+      const more = load(flag, 2);
+      store(flag, 0, 0);
+      if (!more) return s;
+      post("M");   // 頁が次の塊を書く（頁で閉じる。中核へは行かない）
+    }
+  }
+  function sync(msg) {
+    store(flag, 0, 0);
+    post(msg);
+    return recv();
+  }
+
+  // ---- 関数の札
+  const fns = new Map();
+  let fnSeq = 0;
+  function reg(f) { fns.set(++fnSeq, f); return fnSeq; }
+  function fnTag(f) { return {"\u0001fn": reg(f)}; }
+
+  // ---- 値の変換（js-api §3.0.1）
+  const BAD = {};
+  function conv(v) {
+    if (v === null || v === undefined) return null;
+    switch (typeof v) {
+      case "boolean": case "string": return v;
+      case "number": return isInt(v) && Math.abs(v) < 9.2e18 ? v : BAD;
+      case "function": return {};
+      case "object": break;
+      default: return BAD;
+    }
+    if (isArr(v)) {
+      const out = new Array(v.length);
+      for (let i = 0; i < v.length; i++) { const c = conv(v[i]); if (c === BAD) return BAD; out[i] = c; }
+      return out;
+    }
+    if (toStr.call(v) === "[object Date]") return BAD;
+    const o = {};
+    for (const k of keysOf(v)) {
+      const x = v[k];
+      if (x === undefined) continue;
+      const c = conv(x);
+      if (c === BAD) return BAD;
+      def(o, k, c);
+    }
+    return o;
+  }
+  function def(o, k, v) { Object.defineProperty(o, k, {value: v, writable: true, enumerable: true, configurable: true}); }
+  function convOrNull(v) { const c = conv(v); return c === BAD ? null : c; }
+  // 変換できない値の場所を言う（Scripting.unconvertible と同じ文言）
+  function unconv(v, path) {
+    if (v === null || v === undefined || typeof v === "string" || typeof v === "boolean" || typeof v === "function") return null;
+    if (typeof v === "number") {
+      if (isInt(v) && Math.abs(v) < 9.2e18) return null;
+      return path + " の " + (v !== v ? "nan" : v === Infinity ? "inf" : v === -Infinity ? "-inf" : String(v)) + "（数は整数だけ）";
+    }
+    if (isArr(v)) { for (let i = 0; i < v.length; i++) { const r = unconv(v[i], path + "[" + i + "]"); if (r) return r; } return null; }
+    if (typeof v === "object" && toStr.call(v) !== "[object Date]") {
+      for (const k of keysOf(v).sort()) { if (v[k] === undefined) continue; const r = unconv(v[k], path === "" ? k : path + "." + k); if (r) return r; }
+      return null;
+    }
+    return path + " の値（" + typeof v + "）は使えません";
+  }
+  // 宣言（define*）のオブジェクト: 決まった鍵の関数は札にし、ほかは値の変換。変換できない数は文字列にして中核の型の検査に回す
+  function spec(s, fnKeys) {
+    if (s === null || typeof s !== "object" || isArr(s)) return {};
+    const o = {};
+    for (const k of keysOf(s)) {
+      const v = s[k];
+      if (v === undefined) continue;
+      if (typeof v === "function" && fnKeys.indexOf(k) >= 0) { def(o, k, fnTag(v)); continue; }
+      if (k === "default") { def(o, k, convOrNull(v)); continue; }   // 変換できない既定値は null（js-api §3.0.1）
+      if ((k === "options" || k === "keys") && v !== null && typeof v === "object" && !isArr(v)) {
+        const p = {};
+        // keys の変換できない値は、中核が「どの鍵か」を言って拒めるように文字列でない形で渡す
+        for (const n of keysOf(v)) if (v[n] !== undefined) def(p, n, k === "keys" && conv(v[n]) === BAD ? [String(v[n])] : convOrNull(v[n]));
+        def(o, k, p);
+        continue;
+      }
+      const c = conv(v);
+      def(o, k, c !== BAD ? c : (typeof v === "number" ? String(v) : null));
+    }
+    return o;
+  }
+
+  // ---- 型付きの引数（§3.0「現状」: 文字列は String(x)、整数は 0 へ向けて切り捨て）
+  function S(x) { return String(x); }
+  function I(x) { const n = Number(x); return isFin(n) ? Math.max(-9e15, Math.min(9e15, Math.trunc(n))) + 0 : 0; }
+
+  // ---- 読み取りの写し（architecture-win.md「段 1 の外れ 2 つの解き方」）
+  // 一番外の入口の間、本文と状態は JS 自身の nem.* でしか変わらない。行を続けて読んだら行の塊を 1 回で取り、
+  // lineText・lineStart・lineCount を写しから答える。読むだけでない nem.* と折り返しの前後で必ず捨てる。入口の外では使わない。
+  const READS = new Set(["lineText", "lineStart", "lineCount", "currentLine", "point", "charCount", "getOption",
+    "bufferString", "bufferName", "fileExists", "readFile", "__lineBlock"]);
+  const AFTER = 8;   // これだけ中核に聞いたら塊を取る
+  let block = null, asked = 0, lastLine = 0, inEntry = false;
+  function drop() { block = null; asked = 0; }
+  function fetchBlock(n) {
+    const b = inv("__lineBlock", [n]);
+    block = b && b.texts && b.texts.length > 0 ? b : null;
+    if (block === null) asked = -1000000;   // 中核が塊を出さない
+  }
+  function useBlock() {
+    if (!inEntry) return false;
+    if (block !== null) return true;
+    if (++asked < AFTER) return false;
+    fetchBlock(lastLine);
+    return block !== null;
+  }
+  // 行 n が写しにあれば、その添字。無ければ -1（範囲の外は写しを使わず中核へ回す）
+  function inBlock(n) {
+    lastLine = n;
+    if (!useBlock() || n < 0 || n >= block.lineCount) return -1;
+    if (n < block.first || n >= block.first + block.texts.length) fetchBlock(n);
+    if (block === null || n < block.first || n >= block.first + block.texts.length) return -1;
+    return n - block.first;
+  }
+
+  // ---- nem.* 1 回（折り返しはここで回す）
+  function inv(op, args) {
+    const read = READS.has(op);
+    if (!read) drop();
+    let r = sync("Q" + op + "\x1f" + jstr(args));
+    for (;;) {
+      const k = r.charCodeAt(1);
+      if (k === 82) { if (!read) drop(); return jparse(r.slice(2)); }     // AR
+      if (k === 69) { if (!read) drop(); throw new Error(r.slice(2)); }   // AE
+      let out;
+      drop();
+      if (k === 67) out = runFn(r.slice(2));                  // AC: 入れ子の関数を同期に呼ぶ（マイクロタスクは流さない）
+      else if (k === 83) out = loadSource(r.slice(2));        // AS: 入れ子の load-file
+      else if (k === 86) out = evalSource(r.slice(2));        // AV: 入れ子の eval-expression
+      else throw new Error("nem: 線の誤り");
+      drop();
+      r = sync(typeof out === "string" ? "T" + out : {w: "T" + out.w, parse: out.parse});
+    }
+  }
+  function message(t) { inv("message", [t]); }
+
+  function isThenable(v) { return v !== null && (typeof v === "object" || typeof v === "function") && typeof v.then === "function"; }
+  function watchLater(p) { p.then(undefined, function (e) { message("JS error（async）: " + String(e)); }); }
+  // 戻り値。種類: c コマンド / t タイマー / i indent / o そのほか
+  function result(v, kind) {
+    if (kind === "i") return typeof v === "number" ? "R" + (isFin(v) ? Math.trunc(v) : 0) : "Rnull";
+    const c = conv(v);
+    return "R" + (c === BAD ? "null" : jstr(c));
+  }
+  function parseEntry(s) {
+    const a = s.indexOf("\x1f"), b = s.indexOf("\x1f", a + 1);
+    return {id: +s.slice(0, a), kind: s.slice(a + 1, b), args: jparse(s.slice(b + 1))};
+  }
+  function takeFn(e) {
+    const f = fns.get(e.id);
+    if (e.kind === "t") fns.delete(e.id);   // タイマーは 1 回きり
+    return f;
+  }
+  // 入れ子の呼び出し。async のコマンドは待たずに null を返し、失敗は後でエコー（mac-behavior.md §2）
+  function runFn(s) {
+    const e = parseEntry(s);
+    const f = takeFn(e);
+    try {
+      const v = f.apply(undefined, e.args);
+      if ((e.kind === "c" || e.kind === "t") && isThenable(v)) { watchLater(v); return "Rnull"; }
+      return result(v, e.kind);
+    } catch (x) { return "EJS error: " + String(x); }
+  }
+  // MessageChannel の 1 手（マイクロタスクを流し切った後）
+  function hop(fn) {
+    const ch = new MC();
+    ch.port1.onmessage = function () { ch.port1.close(); fn(); };
+    ch.port2.postMessage(0);
+  }
+  // 一番外の入口
+  function entry(s) {
+    const e = parseEntry(s);
+    const f = takeFn(e);
+    let out, done = false, failed = false, why;
+    drop();
+    inEntry = true;
+    try {
+      const v = f.apply(undefined, e.args);
+      if ((e.kind === "c" || e.kind === "t") && isThenable(v)) {
+        v.then(undefined, function (x) {
+          if (done) message("JS error（async）: " + String(x));
+          else { failed = true; why = x; }
+        });
+        out = "Rnull";
+      } else out = result(v, e.kind);
+    } catch (x) { out = "EJS error: " + String(x); }
+    hop(function () {
+      done = true;
+      inEntry = false;
+      drop();
+      if (failed) out = "XJS error（async）: " + String(why);
+      post("T" + out);
+    });
+  }
+
+  // ファイル（classic script）。戻りは結果の文字列か、構文の誤りの行を頁に調べてもらう {w, parse}
+  function loadSource(src) {
+    const url = U.createObjectURL(new B([src], {type: "text/javascript"}));
+    try {
+      imp(url);
+      return "R";
+    } catch (e) {
+      let text, line = "", syntax = false;
+      try {
+        text = String(e).replace(/Failed to execute 'importScripts' on '[^']*': /, "");
+        const st = String((e && e.stack) || "");
+        const at = st.indexOf(url + ":");
+        if (at >= 0) { const m = /^:(\d+)/.exec(st.slice(at + url.length)); if (m) line = m[1]; }
+        syntax = e instanceof SyntaxError || (e && e.name === "SyntaxError");
+      } catch (x) { text = "?"; }
+      if (line === "" && syntax) return {w: "L" + text + "\x1e", parse: src};
+      return "L" + text + "\x1e" + line;
+    } finally {
+      U.revokeObjectURL(url);
+    }
+  }
+  // nem.mac の evaluateScript は classic script なので、トップレベルの const・let・class が次の評価からも見える
+  // （間接の eval では見えない）。それを使う本文は、最後の式の手前までを classic script として読み、最後の式を eval する。
+  const Fn = g.Function;
+  function compiles(s) { try { new Fn(s); return true; } catch (e) { return false; } }
+  // 宣言で始まる物は式とみなさない（"return (class A {})" は通るが、そのまま eval すると宣言が外に残らない）
+  function isExpression(s) {
+    return !/^(let|const|class|var|function|async\s+function)\b/.test(s) && compiles("return (\n" + s + "\n);");
+  }
+  function runScript(src) {
+    const url = U.createObjectURL(new B([src], {type: "text/javascript"}));
+    try { imp(url); } finally { U.revokeObjectURL(url); }
+  }
+  function evalValue(src) {
+    if (!/\b(const|let|class)\b/.test(src) || !compiles(src)) return evalG(src);
+    let tries = 0;
+    for (let i = src.length - 2; i > 0 && tries < 200; i--) {
+      if (src[i] !== ";" && src[i] !== "\n") continue;
+      const head = src.slice(0, i + 1), tail = src.slice(i + 1).trim().replace(/;+$/, "");
+      if (tail === "") continue;
+      tries++;
+      if (isExpression(tail) && compiles(head)) { runScript(head); return evalG(tail); }
+    }
+    if (isExpression(src.trim().replace(/;+$/, ""))) return evalG(src);
+    runScript(src);
+    return undefined;
+  }
+  function evalSource(src) {
+    try {
+      const v = evalValue(src);
+      return "R" + jstr(v === undefined ? "undefined" : String(v));
+    } catch (e) { return "EJS error: " + String(e); }
+  }
+
+  let nem = null;
+  function onData(ev) {
+    const d = ev.data;
+    if (d && d.sab) {
+      flag = new Int32Array(d.sab, 0, 4);
+      buf = new Uint16Array(d.sab, 16);
+      def2(nem, "platform", d.platform);
+      fnSeq = d.fnBase;   // 作り直す前の realm の札が別の関数に当たらないように
+      post("Y");
+      return;
+    }
+    if (typeof d !== "string") return;
+    const k = d.charCodeAt(0), body = d.slice(1);
+    if (k === 67) entry(body);                    // C
+    else if (k === 83) {                          // S
+      const r = loadSource(body);
+      hop(function () { post(typeof r === "string" ? "T" + r : {w: "T" + r.w, parse: r.parse}); });
+    } else if (k === 86) {                        // V
+      const r = evalSource(body);
+      hop(function () { post("T" + r); });
+    }
+  }
+  function def2(o, k, v) { Object.defineProperty(o, k, {value: v, writable: false, enumerable: true, configurable: false}); }
+  addL("message", onData);
+
+  // ---- 大域: nem.mac の JSContext に無い名前を残さない（mac-behavior.md §1・js-api §1.2）
+  const ES = new Set(["Object", "Function", "Array", "Number", "parseFloat", "parseInt", "Infinity", "NaN", "undefined",
+    "Boolean", "String", "Symbol", "Date", "Promise", "RegExp", "Error", "AggregateError", "EvalError", "RangeError",
+    "ReferenceError", "SyntaxError", "TypeError", "URIError", "globalThis", "JSON", "Math", "Intl", "ArrayBuffer",
+    "Atomics", "Uint8Array", "Int8Array", "Uint16Array", "Int16Array", "Uint32Array", "Int32Array", "Float32Array",
+    "Float64Array", "Uint8ClampedArray", "BigUint64Array", "BigInt64Array", "Float16Array", "DataView", "Map", "BigInt",
+    "Set", "WeakMap", "WeakSet", "Proxy", "Reflect", "FinalizationRegistry", "WeakRef", "decodeURI",
+    "decodeURIComponent", "encodeURI", "encodeURIComponent", "escape", "unescape", "eval", "isFinite", "isNaN",
+    "SharedArrayBuffer", "Iterator", "WebAssembly", "console", "DisposableStack", "AsyncDisposableStack", "SuppressedError"]);
+  const chain = [g];
+  for (let p = Object.getPrototypeOf(g); p && p !== Object.prototype; p = Object.getPrototypeOf(p)) chain.push(p);
+  for (const o of chain) {
+    for (const n of Object.getOwnPropertyNames(o)) {
+      if (n === "constructor" || (o === g && ES.has(n))) continue;
+      try { delete o[n]; } catch (e) { /* 消せない名前は残る */ }
+    }
+  }
+
+  // ---- nem.*（js-api §3。37 個の関数と platform）。引数の型を揃えて中核へ渡す
+  const call0 = function (op) { return function () { return inv(op, []); }; };
+  const voidS = function (op) { return function (a) { inv(op, [S(a)]); }; };
+  const voidSS = function (op) { return function (a, b) { inv(op, [S(a), S(b)]); }; };
+  nem = {
+    message: function (t) { message(S(t)); },
+    insert: voidS("insert"),
+    point: call0("point"),
+    gotoChar: function (n) { inv("gotoChar", [I(n)]); },
+    bufferString: call0("bufferString"),
+    bufferName: call0("bufferName"),
+    lineText: function (n) {
+      const l = I(n), i = inBlock(l);
+      return i >= 0 ? block.texts[i] : inv("lineText", [l]);
+    },
+    lineCount: function () { return useBlock() ? block.lineCount : inv("lineCount", []); },
+    currentLine: call0("currentLine"),
+    charCount: function (t) { return inv("charCount", [S(t)]); },
+    lineStart: function (n) {
+      const l = I(n), i = inBlock(l);
+      return i >= 0 ? block.starts[i] : inv("lineStart", [l]);
+    },
+    setBufferText: voidSS("setBufferText"),
+    findFile: voidS("findFile"),
+    call: function (name, args) {
+      const n = S(name);
+      let a = {};
+      if (args !== undefined && args !== null) {
+        if (typeof args !== "object" || isArr(args)) throw new Error(n + ": 引数はオブジェクトで渡す");
+        a = conv(args);
+        if (a === BAD) throw new Error(n + ": 引数 " + (unconv(args, "") || "値が読めません"));
+      }
+      return inv("call", [n, a]);
+    },
+    commands: call0("commands"),
+    runCommand: voidS("runCommand"),
+    keys: voidS("keys"),
+    bindKey: voidSS("bindKey"),
+    defineCommand: function (name, fn, doc) {
+      inv("defineCommand", [S(name), typeof fn === "function" ? fnTag(fn) : null,
+                            typeof doc === "string" ? doc : "JavaScript で定義"]);
+    },
+    defineOption: function (s) { inv("defineOption", [spec(s, [])]); },
+    setOption: function (name, value, local) { inv("setOption", [S(name), convOrNull(value), !!local]); },
+    getOption: function (name) { return inv("getOption", [S(name)]); },
+    defineMajorMode: function (s) { inv("defineMajorMode", [spec(s, ["indent", "preview"])]); },
+    defineMinorMode: function (s) { inv("defineMinorMode", [spec(s, ["toggled"])]); },
+    highlight: function (code, lang) { return inv("highlight", [S(code), S(lang)]); },
+    addHook: function (hook, id, fn) { inv("addHook", [S(hook), S(id), typeof fn === "function" ? fnTag(fn) : null]); },
+    removeHook: voidSS("removeHook"),
+    setFace: function (name, s) { inv("setFace", [S(name), spec(s, [])]); },
+    setModeSyntax: function (mode, syntax) {
+      const c = conv(syntax);
+      inv("setModeSyntax", [S(mode), c === BAD ? null : c]);
+    },
+    setSurvivalCard: function (card) { inv("setSurvivalCard", [spec(card, [])]); },
+    defineProjectType: function (s) { inv("defineProjectType", [spec(s, ["command"])]); },
+    fileExists: function (p) { return inv("fileExists", [S(p)]); },
+    readFile: function (p) { return inv("readFile", [S(p)]); },
+    setTimeout: function (fn, ms) {
+      if (typeof fn !== "function") return inv("setTimeout", [null, I(ms)]);
+      return inv("setTimeout", [fnTag(fn), I(ms)]);
+    },
+    clearTimeout: function (id) { inv("clearTimeout", [I(id)]); },
+    clearAllTimers: function () { inv("clearAllTimers", []); },
+    defineAIPreset: function (s) { inv("defineAIPreset", [spec(s, ["system"])]); },
+  };
+  const logger = function () { message(Array.prototype.join.call(arguments, " ")); };
+  Object.defineProperty(g, "nem", {value: nem, writable: true, enumerable: true, configurable: true});
+  Object.defineProperty(g, "ne", {value: nem, writable: true, enumerable: true, configurable: true});
+  Object.defineProperty(g, "console", {value: {log: logger, error: logger}, writable: true, enumerable: false, configurable: true});
+})();

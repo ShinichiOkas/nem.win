@@ -1,0 +1,160 @@
+# 起動の口の確かめ（files-state §1.8・§4）: 画面の外・非アクティブの nem を隔離して起こし、2 つ目の起動の受け渡し・
+# +行・nemac:// を、外の口（NEM_HOME\nem.sock の読むだけのコマンド）で見る。利用者の ~/.nem・レジストリ・クリップボードに触れない。
+#   powershell -File open-test.ps1 [-Exe build\nem.exe]
+param([string]$Exe = "")
+$ErrorActionPreference = "Stop"
+$root = $PSScriptRoot
+if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
+$Exe = (Resolve-Path $Exe).Path
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nemo-" + $PID)   # AF_UNIX の道は短く
+$home_ = Join-Path $tmp "h"
+$work = Join-Path $tmp "w"
+New-Item -ItemType Directory -Force -Path $home_, $work, (Join-Path $work "sub dir") | Out-Null
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+$lines = (1..30 | ForEach-Object { "line $_ abcdef" }) -join "`n"
+foreach ($n in "a.txt", "b.txt", "sub dir\日本語 c.txt") { [System.IO.File]::WriteAllText((Join-Path $work $n), $lines + "`n", $utf8) }
+$script:failed = 0
+$script:checked = 0
+function Check([string]$name, [bool]$ok, [string]$info = "") {
+    $script:checked++
+    if (-not $ok) { $script:failed++; Write-Host "FAIL $name"; if ($info) { Write-Host "  $info" } }
+}
+$envs = @{ "NEM_HOME" = $home_; "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "l"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"
+    "NEM_SHELL_OFFSCREEN" = "1"; "NEM_NO_ACTIVATE" = "1"; "NEM_TEST_HANDOFF" = "1" }
+$saved = @{}
+foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
+foreach ($k in "NEM_SNAPSHOT", "NEM_SOCKET") { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $null) }
+. (Join-Path $root "lock.ps1")
+$lock = Enter-NemLock
+$first = $null
+function Ask([string]$command, [hashtable]$arguments = @{}) {
+    $sock = New-Object System.Net.Sockets.Socket([System.Net.Sockets.AddressFamily]::Unix, [System.Net.Sockets.SocketType]::Stream, [System.Net.Sockets.ProtocolType]::Unspecified)
+    try {
+        $sock.ReceiveTimeout = 10000
+        $sock.Connect((New-Object System.Net.Sockets.UnixDomainSocketEndPoint((Join-Path $home_ "nem.sock"))))
+        $req = (@{ id = 1; command = $command; args = $arguments } | ConvertTo-Json -Compress -Depth 5) + "`n"
+        $null = $sock.Send($utf8.GetBytes($req))
+        $buf = New-Object byte[] 65536
+        $all = New-Object System.IO.MemoryStream
+        do {
+            $n = $sock.Receive($buf)
+            if ($n -le 0) { break }
+            $all.Write($buf, 0, $n)
+        } while ($buf[$n - 1] -ne 10)
+        return ($utf8.GetString($all.ToArray()) | ConvertFrom-Json -AsHashtable)
+    } finally { $sock.Dispose() }
+}
+function Where-Now {
+    $w = (Ask "window-list").result | Where-Object { $_.selected } | Select-Object -First 1
+    $line = (Ask "buffer-info").result
+    return @{ buffer = $w.buffer; point = [int]$w.point; info = $line }
+}
+# 行 L（1 始まり）桁 C（1 始まり）の位置
+function Pos-Of([int]$line, [int]$column) {
+    $p = 0
+    for ($i = 1; $i -lt $line; $i++) { $p += ("line $i abcdef").Length + 1 }
+    return $p + $column - 1
+}
+function Start-Second([string[]]$argList) {
+    $quoted = @($argList | ForEach-Object { '"' + $_ + '"' })
+    $p = if ($quoted.Count) { Start-Process -FilePath $Exe -ArgumentList $quoted -WorkingDirectory $work -PassThru } else { Start-Process -FilePath $Exe -WorkingDirectory $work -PassThru }
+    $null = $p.Handle
+    if (-not $p.WaitForExit(15000)) { $p.Kill(); return -1 }
+    Start-Sleep -Milliseconds 700
+    return $p.ExitCode
+}
+try {
+    # init.js の find-file-hook は、起動の引数で開くファイルにも効く（引数のファイルは init.js の後に開く・§1.3 の 7）
+    [System.IO.File]::WriteAllText((Join-Path $home_ "init.js"), 'nem.addHook("find-file-hook", "m", function () { nem.setOption("fill-column", 12, true); });', $utf8)
+    # 1) 最初の起動: nem +3 a.txt（起動の最後に開く）
+    $first = Start-Process -FilePath $Exe -ArgumentList '"+3"', '"a.txt"' -WorkingDirectory $work -PassThru
+    $null = $first.Handle
+    $up = $false
+    for ($i = 0; $i -lt 100; $i++) {
+        Start-Sleep -Milliseconds 200
+        if (Test-Path -LiteralPath (Join-Path $home_ "nem.sock")) {
+            try { if ((Where-Now).buffer -eq "a.txt") { $up = $true; break } } catch { }
+        }
+    }
+    Check "first instance opens +3 a.txt and nem.sock" $up
+    if ($up) {
+        $n = Where-Now
+        Check "+3 puts point at line 3" ($n.point -eq (Pos-Of 3 1)) ("point " + $n.point)
+        $fc = (Ask "get-option" @{ name = "fill-column" }).result
+        Check "command line files open after init.js (its find-file-hook applies)" ($fc -eq 12) "fill-column $fc"
+        # 2) 2 つ目の起動は渡して終わる。+N は直後の 1 つだけ。相対はコマンドの場所から
+        $code = Start-Second @("+2", "b.txt", "-flag", "new-file.txt")
+        Check "second instance exits 0" ($code -eq 0) "exit $code"
+        $n = Where-Now
+        Check "flags skipped, missing file becomes a buffer, last one shown" ($n.buffer -eq "new-file.txt" -and $n.point -eq 0) ($n.buffer + " " + $n.point)
+        $names = @((Ask "buffer-list").result | ForEach-Object { if ($_ -is [string]) { $_ } else { $_.name } })
+        Check "b.txt opened, -flag not" (($names -contains "b.txt") -and -not ($names -contains "-flag")) ($names -join ",")
+        Check "missing file not created" (-not (Test-Path -LiteralPath (Join-Path $work "new-file.txt")))
+        $null = Start-Second @("+999", "b.txt")
+        $n = Where-Now
+        Check "+N past the end goes to the last line" ($n.buffer -eq "b.txt" -and $n.point -eq (Pos-Of 31 1)) ($n.buffer + " " + $n.point)
+        # 3) nemac:// と file://
+        $enc = [uri]::EscapeDataString((Join-Path $work "sub dir\日本語 c.txt"))
+        $null = Start-Second @("nemac://open?path=$enc&line=4&column=3")
+        $n = Where-Now
+        Check "nemac url with line and column" ($n.buffer -eq "日本語 c.txt" -and $n.point -eq (Pos-Of 4 3)) ($n.buffer + " " + $n.point)
+        $null = Start-Second @("NEMAC://OPEN?path=$([uri]::EscapeDataString((Join-Path $work 'a.txt')))&line=-5&column=999")
+        $n = Where-Now
+        Check "line <= 0 is first line, column clamps to line end" ($n.buffer -eq "a.txt" -and $n.point -eq (("line 1 abcdef").Length)) ($n.buffer + " " + $n.point)
+        $null = Start-Second @("nemac://run?command=kill-buffer&path=$enc")
+        $null = Start-Second @("nemac://open?path=relative.txt")
+        $n = Where-Now
+        Check "other hosts and relative paths are ignored" ($n.buffer -eq "a.txt") $n.buffer
+        $furl = ([uri](Join-Path $work "b.txt")).AbsoluteUri
+        $null = Start-Second @($furl)
+        Check "file url" ((Where-Now).buffer -eq "b.txt") (Where-Now).buffer
+        $null = Start-Second @($work)
+        $n = Where-Now
+        $mode = (Ask "mode-info").result.major
+        Check "directory opens dired" ($mode -eq "dired-mode") ($n.buffer + " " + $mode)
+        [System.IO.File]::WriteAllBytes((Join-Path $work "bad.bin"), [byte[]](0x81, 0x20, 0xFF, 0x0A))
+        $null = Start-Second @("bad.bin", "a.txt")
+        Check "an unreadable file does not stop the rest" ((Where-Now).buffer -eq "a.txt" -and (Ask "current-message").result -like "Cannot read *bad.bin: *") ((Where-Now).buffer + " / " + (Ask "current-message").result)
+        $null = Start-Second @($work)
+        $code = Start-Second @()
+        Check "no arguments: hands off and exits" ($code -eq 0 -and (Ask "mode-info").result.major -eq "dired-mode") "exit $code"
+        # 4) 外の口は既定で読むだけ
+        $r = Ask "insert" @{ text = "x" }
+        Check "remote write is refused by default" ($r.ok -eq $false) ($r | ConvertTo-Json -Compress)
+    }
+    # 5) remote-enabled が nil なら口を開かない（§1.8）。起動の受け渡しは口が無くても働く
+    $null = $first.CloseMainWindow()
+    if (-not $first.WaitForExit(8000)) { $first.Kill(); $first.WaitForExit(5000) | Out-Null }
+    Check "first instance closed" $first.HasExited
+    Remove-Item -LiteralPath (Join-Path $home_ "nem.sock") -ErrorAction SilentlyContinue
+    [System.IO.File]::WriteAllText((Join-Path $home_ "custom.json"), '{"remote-enabled": false}', $utf8)
+    $first = Start-Process -FilePath $Exe -ArgumentList '"a.txt"' -WorkingDirectory $work -PassThru
+    $null = $first.Handle
+    Start-Sleep -Seconds 5
+    Check "remote-enabled nil opens no socket" ((-not $first.HasExited) -and -not (Test-Path -LiteralPath (Join-Path $home_ "nem.sock")))
+    $code = Start-Second @("b.txt")
+    Check "hand-off works without the socket" ($code -eq 0) "exit $code"
+    # 6) NEM_SOCKET で口の場所を変える（remote-enabled が nil でも、与えれば開く・remote-mcp.md §6）
+    $null = $first.CloseMainWindow()
+    if (-not $first.WaitForExit(8000)) { $first.Kill(); $first.WaitForExit(5000) | Out-Null }
+    [System.IO.File]::WriteAllText((Join-Path $home_ "custom.json"), '{}', $utf8)
+    $other = Join-Path $tmp "o.sock"
+    [Environment]::SetEnvironmentVariable("NEM_SOCKET", $other)
+    try {
+        $first = Start-Process -FilePath $Exe -ArgumentList '"a.txt"' -WorkingDirectory $work -PassThru
+        $null = $first.Handle
+        for ($i = 0; $i -lt 60 -and -not (Test-Path -LiteralPath $other); $i++) { Start-Sleep -Milliseconds 200 }
+    } finally { [Environment]::SetEnvironmentVariable("NEM_SOCKET", $null) }
+    Check "NEM_SOCKET moves the socket" ((Test-Path -LiteralPath $other) -and -not (Test-Path -LiteralPath (Join-Path $home_ "nem.sock")))
+} finally {
+    if ($first -and -not $first.HasExited) {
+        $null = $first.CloseMainWindow()
+        if (-not $first.WaitForExit(8000)) { $first.Kill(); $first.WaitForExit(5000) | Out-Null; Write-Host "[open] first instance was force stopped" }
+    }
+    Exit-NemLock $lock
+    foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}
+Write-Host ("--- open: {0} / {1} 合格" -f ($script:checked - $script:failed), $script:checked)
+if ($script:failed) { exit 1 }
+exit 0

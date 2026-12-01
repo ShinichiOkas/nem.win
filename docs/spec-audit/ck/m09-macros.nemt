@@ -1,0 +1,148 @@
+# commands §9 キーボードマクロ
+fail call-last-kbd-macro => No kbd macro has been defined
+fail end-kbd-macro => Not defining kbd macro
+fail name-last-kbd-macro {"name":"x"} => No kbd macro has been defined
+keys C-x (
+msg Defining kbd macro...
+fail start-kbd-macro => Already defining keyboard macro
+fail call-last-kbd-macro => Can't execute anonymous macro while defining one
+typec ab
+keys C-b C-u 3 C-f
+# 誤りを出したコマンドも残る
+keys C-e
+keys C-x )
+msg Keyboard macro defined
+call kbd-macro-contents => [{"name":"self-insert-command","args":{"text":"ab"}},{"name":"backward-char","args":{}},{"name":"forward-char","args":{"count":3}},{"name":"move-end-of-line","args":{}}]
+# 記録中の C-g は中止（最後のマクロは前のまま）
+keys C-x (
+typec zz
+keys C-g
+msg Keyboard macro aborted
+js String(nem.call('kbd-macro-contents').length) => 4
+# C-u C-x ( は追記
+keys C-u C-x (
+msg Appending to kbd macro...
+keys C-a
+keys C-x )
+js String(nem.call('kbd-macro-contents').length) => 5
+# F3 / F4
+keys <f3>
+typec Q
+keys <f4>
+call kbd-macro-contents => [{"name":"self-insert-command","args":{"text":"Q"}}]
+call erase-buffer
+keys <f4>
+text "Q"
+# C-x e と e の繰り返し（記録しない）。外の口からの call は e の待ちを立てない
+keys C-x e
+msg (Type e to repeat macro)
+keys e e
+text "QQQQ"
+keys C-f e
+text "QQQQe"
+call erase-buffer
+call call-last-kbd-macro
+typec e
+text "Qe"
+call erase-buffer
+call kmacro-end-or-call-macro
+typec e
+text "Qe"
+# C-u 0 C-x e は誤りが出るまで
+call erase-buffer
+call insert {"text":"l1\nl2\nl3\n"}
+call goto-char {"position":0}
+keys C-x (
+typec >
+keys C-a C-n
+keys C-x )
+call goto-char {"position":0}
+call erase-buffer
+call insert {"text":"l1\nl2\nl3"}
+call goto-char {"position":0}
+keys C-u 0 C-x e
+text ">l1\n>l2\n>l3"
+call erase-buffer
+keys C-x (
+keys C-f
+keys C-x )
+fail call-last-kbd-macro {"count":2} => End of buffer
+# 名前を付けたマクロ
+call erase-buffer
+keys C-x (
+typec N
+keys C-x )
+fail name-last-kbd-macro {"name":"a b"} => 名前に空白は使えません: a b
+fail name-last-kbd-macro {"name":"forward-char"} => forward-char は既にあるコマンドです
+call name-last-kbd-macro {"name":"  transpose-chars  "}
+call transpose-chars {"count":3}
+text "NNNN"
+keys C-t
+text "NNNNN"
+call name-last-kbd-macro {"name":"my-n"}
+keys M-x
+type my-n
+keys RET
+text "NNNNNN"
+js nem.call('describe-command',{name:'my-n'}).split('\n\n')[1] => キーボードマクロ（1 個のコマンド）: self-insert-command
+call list-kbd-macros => {"my-n":[{"name":"self-insert-command","args":{"text":"N"}}],"transpose-chars":[{"name":"self-insert-command","args":{"text":"N"}}]}
+js (function(){var cur=nem.call("buffer-name");nem.call("switch-to-buffer",{name:"*Help*"});var t=nem.call("buffer-string");nem.call("switch-to-buffer",{name:cur});return String(t.includes("my-n\n    self-insert-command {\"text\":\"N\"}\n"))})() => true
+fail delete-kbd-macro {"name":"nope"} => そのマクロはありません: nope
+call delete-kbd-macro {"name":"my-n"}
+fail my-n => my-n は定義されていません
+call delete-kbd-macro {"name":"transpose-chars"}
+fail transpose-chars => transpose-chars は定義されていません
+call kbd-macro-contents => [{"name":"self-insert-command","args":{"text":"N"}}]
+# 記録しないもの
+keys C-x (
+keys C-u 3 C-f C-u 2 C-b
+keys M-x
+type buffer-name
+keys RET
+keys M-x
+type goto-line
+keys RET
+type 1
+keys RET
+keys M-x C-g
+keys C-x C-f
+type mm.txt
+keys RET
+keys C-x )
+js JSON.stringify(nem.call("kbd-macro-contents").map(c=>[c.name,Object.values(c.args)[0]])).split("\\\\").join("/") => [["forward-char",3],["backward-char",2],["goto-line",1],["find-file","{tmp}/mm.txt"]]
+call switch-to-buffer {"name":"*scratch*"}
+# 記録中はモードラインに Def
+# 読み取り専用・未実装は残らない
+call erase-buffer
+call read-only-mode
+keys C-x (
+typec r
+keys C-t
+call read-only-mode
+keys C-x )
+call kbd-macro-contents => []
+fail call-last-kbd-macro => No kbd macro has been defined
+# 構造化の query-replace
+call erase-buffer
+call insert {"text":"one two three two"}
+call goto-char {"position":0}
+call query-replace {"from":"two","to":"2","answers":"ny"} => 1
+text "one two three 2"
+call erase-buffer
+call insert {"text":"two two two"}
+call goto-char {"position":0}
+call query-replace {"from":"two","to":"2"} => 3
+text "2 2 2"
+call erase-buffer
+call insert {"text":"two two two"}
+call goto-char {"position":0}
+keys C-x (
+keys M-%
+type two
+keys RET
+type 2
+keys RET
+typec y.
+keys C-x )
+call kbd-macro-contents => [{"name":"query-replace","args":{"from":"two","to":"2","answers":"y."}}]
+

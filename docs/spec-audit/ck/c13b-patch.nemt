@@ -1,0 +1,105 @@
+# concepts §13.2 apply-patch の読み方の細部・§3.1 の書記素の途中の一致・§4.4・§2.6 の特別なバッファ・§2.8 の ~・§11 の名前で覚える
+call insert {"text":"a\nb\nc\nd\ne\nf\ng\nh\n"}
+# ファイルの見出し・diff の行は塊を終える・空行は文脈・\ は無視
+call apply-patch {"patch":"diff --git a/x b/x\nindex 1..2\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-a\n+A\n b\n\\ No newline at end of file\ndiff --git a/y b/y\n@@ -7 +7 @@\n-g\n+G\n"} => "ok: 1 行目: -2 +2, 7 行目: -1 +1（全 9 行）"
+text "A\nb\nc\nd\ne\nf\nG\nh\n"
+# 塊の中の --- x は「-- x を消す」
+call erase-buffer
+call insert {"text":"k\n-- x\nz\n"}
+call apply-patch {"patch":"@@ -1,3 +1,3 @@\n k\n--- x\n+++ y\n z\n"}
+text "k\n++ y\nz\n"
+# 次のファイルの見出し（--- +++ @@ で行数を読み終えている）
+call erase-buffer
+call insert {"text":"1\n2\n3\n"}
+call apply-patch {"patch":"@@ -1 +1 @@\n-1\n+one\n--- a/z\n+++ b/z\n@@ -3 +3 @@\n-3\n+three\n"}
+text "one\n2\nthree\n"
+# 目安の行に近い順（同じ中身が複数）・ずれは次の塊へ
+call erase-buffer
+call insert {"text":"x\ny\nx\ny\nx\ny\nx\ny\n"}
+call apply-patch {"patch":"@@ -5,1 +5,1 @@\n-x\n+X\n"} => "ok: 5 行目: -1 +1（全 9 行）"
+text "x\ny\nx\ny\nX\ny\nx\ny\n"
+call apply-patch {"patch":"@@ -2,1 +2,1 @@\n-x\n+Q\n"} => "ok: 1 行目: -1 +1（全 9 行）"
+call undo
+call erase-buffer
+call insert {"text":"p\np\np\nq\np\np\nq\n"}
+call apply-patch {"patch":"@@ -1,1 +1,1 @@\n-q\n+Q1\n@@ -4,1 +4,1 @@\n-q\n+Q2\n"} => "ok: 4 行目: -1 +1, 7 行目: -1 +1（全 8 行）"
+text "p\np\np\nQ1\np\np\nQ2\n"
+# 一つでも当たらなければ何も変えない
+js (function(){try{nem.call('apply-patch',{patch:'@@ -1 +1 @@\n-p\n+P\n@@ -9 +9 @@\n-nothere\n+x\n'});return 'ok'}catch(e){return e.message.split('（')[0]}})() => 塊 2
+text "p\np\np\nQ1\np\np\nQ2\n"
+# 重なる塊は誤り
+js (function(){try{nem.call('apply-patch',{patch:'@@ -4 +4 @@\n-Q1\n+a\n@@ -4 +4 @@\n-Q1\n+b\n'});return 'ok'}catch(e){return 'error'}})() => error
+text "p\np\np\nQ1\np\np\nQ2\n"
+# 別のバッファの目印も動く・窓は替えない
+call switch-to-buffer {"name":"tgt"}
+call insert {"text":"aa\nbb\ncc\n"}
+call goto-char {"position":7}
+call switch-to-buffer {"name":"*scratch*"}
+call apply-patch {"patch":"@@ -1 +1,2 @@\n-aa\n+A1\n+A2\n","buffer":"tgt"}
+buf *scratch*
+call switch-to-buffer {"name":"tgt"}
+point 10
+# 3.1 一致の端が書記素の途中なら次の書記素の頭へ
+call erase-buffer
+call insert {"text":"e0301x"}
+call goto-char {"position":0}
+call re-search-forward {"regexp":"e"} => 1
+call goto-char {"position":0}
+call search-forward {"string":"e"} => 1
+# 4.4 query-replace は領域が有効なときだけ限る
+call erase-buffer
+call insert {"text":"z z z z"}
+call set-mark {"position":0}
+call goto-char {"position":3}
+call query-replace {"from":"z","to":"y"} => 2
+text "y y z z"
+keys C-g
+call goto-char {"position":2}
+call query-replace {"from":"z","to":"w"} => 2
+text "y y w w"
+# 2.6 nem が作るバッファは変更の印なし
+call describe-command {"name":"point"}
+keys <f1> x
+type point
+keys RET
+js nem.call('buffer-list').filter(b=>b.name==='*Help*').map(b=>b.modified).join() => false
+call list-buffers
+js nem.call('buffer-list').filter(b=>b.name==='*Buffer List*').map(b=>b.modified).join() => false
+keys C-x 1
+keys <f1> t
+js nem.call('buffer-name') => *nem Survival Card*
+js nem.call('buffer-info').modified+'' => false
+call apropos-command {"pattern":"^kill"}
+js nem.call('buffer-list').filter(b=>b.name==='*Apropos*').length+'' => 1
+keys C-x 1
+call switch-to-buffer {"name":"*Apropos*"}
+js nem.call('mode-info').major+'' => help-mode
+call switch-to-buffer {"name":"*Help*"}
+js nem.call('mode-info').major+'' => help-mode
+fail insert {"text":"z"} => Buffer is read-only: *Help*
+call switch-to-buffer {"name":"*Buffer List*"}
+js nem.call('mode-info').major+'' => buffer-menu-mode
+call customize
+js nem.call('buffer-name') => *Customize*
+js nem.call('mode-info').major+'' => customize-mode
+# 2.8 ~ と相対パス
+file h/.keep ""
+call cd {"directory":"~"}
+js nem.call('pwd').length > 3 ? 'ok' : 'x' => ok
+call cd {"directory":"{tmp}"}
+call find-file {"path":"h/../h/./.keep"} => ".keep"
+js nem.call('pwd').split('\\').join('/') => {tmp}/h
+call find-file {"path":"~"}
+js nem.call('buffer-info').file+'' => null
+# 11 位置のレジスタは名前で覚える
+call switch-to-buffer {"name":"reg"}
+call insert {"text":"0123456"}
+call goto-char {"position":4}
+call point-to-register {"register":"k"}
+call kill-buffer {}
+call switch-to-buffer {"name":"reg"}
+call insert {"text":"abcdefg"}
+call goto-char {"position":0}
+call switch-to-buffer {"name":"*scratch*"}
+call jump-to-register {"register":"k"}
+js nem.call('buffer-name')+':'+nem.point() => reg:4

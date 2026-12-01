@@ -1,0 +1,45 @@
+# concepts §13 部分編集
+call insert {"text":"l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\n"}
+call buffer-lines {"start":8,"count":3} => "*scratch*: 8-10 行目 / 全 12 行\n 8| l8\n 9| l9\n10| l10\n"
+call buffer-lines {"start":0,"count":1} => "*scratch*: 1-1 行目 / 全 12 行\n1| l1\n"
+call buffer-lines {"start":11,"count":99} => "*scratch*: 11-12 行目 / 全 12 行\n11| l11\n12| \n"
+call buffer-lines {"start":13} => "（*scratch* は全 12 行。13 行目はありません）"
+fail buffer-lines {"buffer":"nobuf"} => No such buffer: nobuf
+call search-lines {"regexp":"^l1"} => "1| l1\n10| l10\n11| l11\n（3 件 / 全 12 行）"
+call search-lines {"regexp":"^L1","limit":1} => "（合う行はありません。全 12 行）"
+call search-lines {"regexp":"^l1","limit":1} => "1| l1\n…ほか 2 件\n（3 件 / 全 12 行）"
+call search-lines {"regexp":"^l1","limit":0} => "1| l1\n…ほか 2 件\n（3 件 / 全 12 行）"
+call search-lines {"regexp":"zz"} => "（合う行はありません。全 12 行）"
+fail search-lines {"regexp":"("} => 正規表現が読めません: (
+fail replace-text {"old":"","new":"x"} => old が空です
+fail replace-text {"old":"zz","new":"x"} => old に合う所がありません（空白・字下げまで同じに。buffer-lines で今の中身を確かめる）
+fail replace-text {"old":"l1","new":"x"} => old に合う所が 3 か所あります（1 行目・10 行目・11 行目）。前後の行を含めて 1 か所に絞るか、all: true
+call replace-text {"old":"l1","new":"a\nb","all":true} => "ok: 3 か所（1 行目・11 行目・13 行目）"
+call undo
+text "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\n"
+call goto-char {"position":4}
+call set-mark {"position":9}
+call replace-text {"old":"l2\nl3","new":"Z"}
+js nem.point()+','+nem.call('buffer-info').mark => 3,5
+call undo
+# apply-patch
+fail apply-patch {"patch":"nothing here"} => パッチに @@ の塊がありません（unified diff で書く）
+fail apply-patch {"patch":"@@ -1 +1 @@\n*bad\n"} => パッチの行が読めません（行頭は空白・+・- のどれか）: *bad
+call apply-patch {"patch":"--- a/x\n+++ b/x\n@@ -1,1 +1,2 @@\n-l1\n+L1\n+L1b\n@@ -10,1 +11,1 @@\n-l10\n+L10\n"} => "ok: 1 行目: -1 +2, 10 行目: -1 +1（全 13 行）"
+msg パッチを当てました: 1 行目: -1 +2、10 行目: -1 +1
+call undo
+text "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\n"
+call apply-patch {"patch":"@@ -50,2 +50,2 @@\n l2\n-l3\n+L3\r\n"} => "ok: 2 行目: -2 +2（全 12 行）"
+js (function(){try{nem.call('apply-patch',{patch:'@@ -1,1 +1,1 @@\n-nothing\n+x\n'});return 'no error'}catch(e){return e.message.startsWith('塊 1（@@ -1）が当たりません。')+''}})() => true
+text "l1\nl2\nL3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\n"
+# 行末の空白を無視して当てても文脈の行は残る
+call erase-buffer
+call insert {"text":"a   \nb\n"}
+call apply-patch {"patch":"@@ -1,2 +1,2 @@\n a\n-b\n+B\n"}
+text "a   \nB\n"
+# create-file
+call create-file {"path":"{tmp}/new/dir/x.txt","text":"1\n2\n"} => "ok: 3 行を {tmp}/new/dir/x.txt に保存"
+buf x.txt
+call create-file {"path":"{tmp}/new/dir/x.txt","text":""} => "ok: 1 行を {tmp}/new/dir/x.txt に保存"
+call create-file {"path":"{tmp}/new/dir/y.txt","text":"q"} => "ok: 1 行を {tmp}/new/dir/y.txt に保存"
+call sleep-for {"seconds":0}

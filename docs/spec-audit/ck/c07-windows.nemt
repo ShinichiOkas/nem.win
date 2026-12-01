@@ -1,0 +1,103 @@
+# concepts §7 窓・§8 フレーム
+type 0123456789
+call goto-char {"position":3}
+keys C-x 2
+call window-list => [{"index":0,"buffer":"*scratch*","point":3,"selected":true},{"index":1,"buffer":"*scratch*","point":3,"selected":false}]
+keys C-x o C-f C-f C-x o
+call window-list => [{"index":0,"buffer":"*scratch*","point":3,"selected":true},{"index":1,"buffer":"*scratch*","point":5,"selected":false}]
+call other-window {"count":-1}
+call window-list => [{"index":0,"buffer":"*scratch*","point":3,"selected":false},{"index":1,"buffer":"*scratch*","point":5,"selected":true}]
+call switch-to-buffer {"name":"b2"}
+keys C-x 3
+js nem.call('window-list').map(w=>w.buffer+(w.selected?'*':'')).join(',') => *scratch*,b2*,b2
+# 順序は左（上）から深さ優先
+keys C-x o
+call switch-to-buffer {"name":"b3"}
+keys C-x o
+js nem.call('window-list').map(w=>w.buffer+(w.selected?'*':'')).join(',') => *scratch**,b2,b3
+# delete-window は同じ番号（無ければ最後）を選ぶ
+keys C-x o C-x 0
+js nem.call('window-list').map(w=>w.buffer+(w.selected?'*':'')).join(',') => *scratch*,b3*
+keys C-x 0
+js nem.call('window-list').map(w=>w.buffer+(w.selected?'*':'')).join(',') => *scratch**
+fail delete-window => Attempt to delete minibuffer or sole ordinary window
+keys C-x 2 C-x 3 C-x 1
+js String(nem.call('window-list').length) => 1
+# 窓を替えるとバッファのポイントを書き戻す
+call switch-to-buffer {"name":"*scratch*"}
+call goto-char {"position":7}
+call switch-to-buffer {"name":"b2"}
+call switch-to-buffer {"name":"*scratch*"}
+point 7
+# ミニバッファが開いているときは other-window の輪に入る
+keys C-x 2
+keys C-x C-f
+keys C-x o
+buf *scratch*
+keys C-x o
+buf *scratch*
+keys C-x o
+buf  *Minibuf*
+keys C-g
+buf *scratch*
+keys C-x 1
+# scroll-up/down: 20 行なら 18 行・端で誤りにしない
+call erase-buffer
+js (nem.call('insert',{text:Array.from({length:100},(_,i)=>'line'+(i+1)).join('\n')}),'ok') => ok
+call goto-char {"position":0}
+call scroll-up-command
+js String(nem.call('buffer-info').line) => 19
+call scroll-up-command {"lines":3}
+js String(nem.call('buffer-info').line) => 22
+call scroll-down-command
+js String(nem.call('buffer-info').line) => 22
+call scroll-down-command
+js String(nem.call('buffer-info').line) => 20
+call scroll-up-command {"lines":1000}
+js String(nem.call('buffer-info').line) => 100
+call scroll-down-command {"lines":1000}
+js String(nem.call('buffer-info').line) => 20
+keys M-< C-u 3 C-v
+js String(nem.call('buffer-info').line) => 4
+# 8 フレーム
+call switch-to-buffer {"name":"f0"}
+call make-frame => 2
+call switch-to-buffer {"name":"f2"}
+call frame-list => [{"id":1,"buffer":"f0","windows":1,"selected":false},{"id":2,"buffer":"f2","windows":1,"selected":true}]
+call other-frame
+js nem.call('frame-list').map(f=>f.id+(f.selected?'*':'')).join(',') => 1*,2
+keys C-x 5 2
+js nem.call('frame-list').map(f=>f.id+(f.selected?'*':'')).join(',') => 1,2,3*
+keys C-x 5 0
+js nem.call('frame-list').map(f=>f.id+(f.selected?'*':'')).join(',') => 1,2*
+keys C-x 5 2
+js nem.call('frame-list').map(f=>f.id).join(',') => 1,2,4
+keys C-x 5 1
+js nem.call('frame-list').map(f=>f.id+(f.selected?'*':'')).join(',') => 4*
+fail delete-frame => Attempt to delete the sole visible or iconified frame
+call find-file-other-frame {"path":"{tmp}/ff.txt"} => "ff.txt"
+call switch-to-buffer-other-frame {"name":"zz9"} => "zz9"
+call dired-other-frame {"directory":"{tmp}"}
+js String(nem.call('frame-list').length) => 4
+keys C-x 5 1
+# window-list はいまのフレームだけ
+keys C-x 2
+call make-frame
+js String(nem.call('window-list').length) => 1
+keys C-x 5 1 C-x 1
+# 新しいフレームを作るとミニバッファは中止
+keys M-x
+call make-frame
+msg Quit
+js String(nem.call('buffer-name') === ' *Minibuf*') => false
+# 対話の C-x 5 f・C-x 5 d（問いに答えると新しいフレームで開く。問いは中止されない）
+keys C-x 5 1
+keys C-x 5 f
+type ff2.txt
+keys RET
+buf ff2.txt
+js String(nem.call("frame-list").length) => 2
+keys C-x 5 0
+keys C-x 5 d RET
+js nem.call("mode-info").major+","+nem.call("frame-list").length => dired-mode,2
+keys C-x 5 0

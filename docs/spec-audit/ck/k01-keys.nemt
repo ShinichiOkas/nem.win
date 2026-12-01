@@ -1,0 +1,180 @@
+# keys §1・§2.4・§4・§5・§8
+# §1.1 連続した空白は 1 つ・§1.2 正規化（割り当ての側も）
+js (nem.bindKey('C-c   M-C-z', 'end-of-buffer'),'ok') => ok
+call insert {"text":"abc"}
+call goto-char {"position":0}
+keys C-c C-M-z
+point 3
+call goto-char {"position":0}
+keys C-c M-C-z
+point 3
+call where-is {"name":"end-of-buffer"} => "C-c C-M-z"
+# bind は途中のコマンドを前置きにし、最後の前置きをコマンドで置き換える
+js (nem.bindKey('<f6>', 'end-of-buffer'),nem.bindKey('<f6> a', 'beginning-of-buffer'),'ok') => ok
+keys <f6> a
+point 0
+js (nem.bindKey('<f6>', 'end-of-buffer'),'ok') => ok
+keys <f6>
+point 3
+# 割り当ては名前を持つだけ（後から定義できる）
+js (nem.bindKey('<f7>', 'later-cmd'),'ok') => ok
+keys <f7>
+msg later-cmd は定義されていません
+js (nem.defineCommand('later-cmd', function(){nem.message('later!')}),'ok') => ok
+keys <f7>
+msg later!
+# 大文字小文字は別
+call erase-buffer
+keys n N
+text "nN"
+# §4.2 マイナー → メジャー → 全体。入れた順・バッファごと → 全体
+js (nem.defineMajorMode({name:'par-mode', keys:{'C-c a':'beginning-of-buffer','q':'end-of-buffer','C-c p':'end-of-buffer'}}),nem.defineMajorMode({name:'kid-mode', parent:'par-mode', keys:{'q':'beginning-of-buffer'}}),'ok') => ok
+call erase-buffer
+call insert {"text":"abc"}
+call kid-mode
+call goto-char {"position":1}
+keys q
+point 0
+keys C-c p
+point 3
+# IME の経路の 1 文字もモードの割り当てを引く
+call goto-char {"position":2}
+type q
+point 0
+type z
+text "zabc"
+js (nem.defineMinorMode({name:'m1-mode', keys:{'q':'end-of-buffer'}}),nem.defineMinorMode({name:'m2-mode', keys:{'q':'beginning-of-buffer'}}),'ok') => ok
+call m1-mode
+keys q
+point 4
+call m2-mode
+call goto-char {"position":2}
+keys q
+point 4
+call m1-mode
+call goto-char {"position":2}
+keys q
+point 0
+call m2-mode
+# 上位の前置きは下位のコマンドを隠し、上位のコマンドは下位の前置きを隠す
+js (nem.defineMinorMode({name:'cx-mode', keys:{'C-x':'end-of-buffer'}}),'ok') => ok
+call cx-mode
+call goto-char {"position":0}
+keys C-x
+point 4
+call where-is {"name":"find-file"} => null
+call cx-mode
+# 前置きの先は 1 打ごとに全部引き直す
+call goto-char {"position":0}
+keys C-c M-C-z
+point 4
+call fundamental-mode
+# 修飾なしの 1 文字は、ミニバッファの中ではモードを引かない
+call kid-mode
+keys M-x
+type q
+text "q"
+keys C-g
+call fundamental-mode
+# §4.3 の 7 ESC
+call erase-buffer
+call insert {"text":"aa bb"}
+keys ESC b
+point 3
+keys ESC C-M-b
+msg C-M-b is undefined
+keys C-x ESC x
+msg C-x M-x is undefined
+keys ESC
+msg ESC-
+keys x
+buf  *Minibuf*
+keys C-g
+keys C-x ESC
+msg C-x ESC-
+keys C-g
+msg Quit
+keys ESC C-g
+msg Quit
+keys ESC ESC
+msg M-ESC-
+keys C-g
+msg Quit
+# ESC ESC ESC: ミニバッファ・領域・窓の順で 1 つ
+keys C-x 2
+keys M-x
+keys C-SPC
+keys ESC ESC ESC
+msg Quit
+js String(nem.call('window-list').length) => 2
+keys C-SPC
+keys ESC ESC ESC
+js nem.call('region').active+','+nem.call('window-list').length => false,2
+keys ESC ESC ESC
+js String(nem.call('window-list').length) => 1
+keys ESC :
+buf  *Minibuf*
+keys C-g
+# 結果: 割り当ての無い 1 文字・SPC・名前のキー
+call erase-buffer
+keys a SPC b
+text "a b"
+keys <f9>
+msg <f9> is undefined
+keys C-x z
+msg C-x z is undefined
+keys M-Q
+msg M-Q is undefined
+# IME の 2 文字以上の確定は前置きを捨てて入れる
+call erase-buffer
+keys C-x
+type 日本
+text "日本"
+keys C-f
+msg End of buffer
+# 絵文字などの 1 書記素も入る
+call erase-buffer
+type 🇯🇵
+type é
+type 👨‍👩‍👧
+js String(nem.call('buffer-info').size) => 3
+call erase-buffer
+keys C-u
+type 3
+type 🇯🇵
+js String(nem.call('buffer-info').size) => 3
+# §5 前置きの表示は次のコマンドで消える
+call erase-buffer
+keys C-x
+msg C-x-
+keys 2
+msg
+keys C-x 1
+# §8.2 C-h は DEL
+call erase-buffer
+typec abc
+keys C-h
+text "ab"
+keys <f1> k
+msg
+keys C-x
+keys C-f
+msg C-x C-f runs the command find-file
+keys <f1> k ESC x
+msg M-x runs the command execute-extended-command
+keys <f1> k a
+msg a runs the command self-insert-command
+keys <f1> k ESC ESC ESC
+msg M-ESC ESC runs the command keyboard-escape-quit
+keys <f1> k C-x C-g
+msg Quit
+keys <f1> k C-x z
+msg C-x z is undefined
+keys <f1> c C-n
+msg C-n runs the command next-line
+call fundamental-mode
+keys C-x 1
+# §8.1 C-g は領域を外す
+keys C-SPC C-b C-g
+msg Quit
+js String(nem.call('region').active) => false

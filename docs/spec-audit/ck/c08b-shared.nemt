@@ -1,0 +1,39 @@
+# concepts §2.2（特別なバッファはファイルを持たない）・§3.3（CRLF のファイルは LF で持つ）・§4.1（マークはバッファに 1 つ）・§8（フレームで共有する物）
+file crlf.txt "a\r\nb\r\n"
+call find-file {"path":"{tmp}/crlf.txt"}
+text "a\nb\n"
+call switch-to-buffer {"name":"*scratch*"}
+call list-buffers
+call apropos-command {"pattern":"^kill"}
+call help-with-tutorial
+call help-for-help
+js nem.call('buffer-list').filter(b=>b.name.startsWith('*')&&b.name.endsWith('*')&&b.file!==null).length+'' => 0
+keys C-x 1
+call switch-to-buffer {"name":"m"}
+call insert {"text":"0123456789"}
+call set-mark {"position":2}
+keys C-x 2 C-x o
+call goto-char {"position":7}
+js JSON.stringify([nem.call('region').start,nem.call('region').end]) => [2,7]
+keys C-SPC C-x o
+js String(nem.call('buffer-info').mark) => 7
+keys C-g C-x 1
+# 別のフレームでも kill ring・レジスタ・履歴は同じ
+call goto-char {"position":0}
+call set-mark {"position":3}
+keys C-w
+keys M-%
+type zz
+keys RET
+type yy
+keys RET
+call set-mark {"position":3}
+call copy-to-register {"register":"s"}
+call make-frame
+call switch-to-buffer {"name":"in-frame2"}
+keys C-y
+text "012"
+call insert-register {"register":"s"}
+text "012345"
+call minibuffer-history {"name":"replace"} => ["zz","yy"]
+keys C-x 5 0

@@ -1,0 +1,434 @@
+﻿      0.5 proto-ime 開始 mode=hook+loop 中核の遅れ 500 ms
+      9.3 TSF CoCreateInstance(ThreadMgr) 0x00000000
+     11.4 TSF Activate 0x00000000
+     11.4 TSF QI ITfConfigureSystemKeystrokeFeed 0x00000000
+     11.4 TSF DisableSystemKeystrokeFeed 0x00000000
+     11.8 TSF CreateDocumentMgr 0x00000000
+     11.9 TSF CreateContext 0x00000000
+     11.9 TSF Push 0x00000000
+     11.9 TSF AssociateFocus 0x00000000
+     11.9 TSF QI ITfKeystrokeMgr 0x00000000
+     12.0 HOOK WH_KEYBOARD OK
+    322.6 KEY src=hook vk=0D scan=1C up ctrl=0 shift=0
+    322.8 TSF KeyUp vk=0D test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  14035.2 KEY src=hook vk=20 scan=39 down ctrl=0 shift=1
+  14035.3 TSF KeyDown vk=20 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  14035.3 ROUTE vk=20 scan=39 -> IME が食べた held=0
+  14202.0 KEY src=hook vk=20 scan=39 up ctrl=0 shift=1
+  14202.0 TSF KeyUp vk=20 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  20155.3 KEY src=hook vk=4E scan=31 down ctrl=0 shift=0
+  20155.5 COMPOSITION 始まり「ｎ」
+  20155.5 TSF KeyDown vk=4E test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  20155.5 ROUTE vk=4E scan=31 -> IME が食べた held=0
+  20224.1 KEY src=hook vk=49 scan=17 down ctrl=0 shift=0
+  20224.4 COMPOSITION 更新「に」
+  20224.5 TSF KeyDown vk=49 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  20224.5 ROUTE vk=49 scan=17 -> IME が食べた held=0
+  20259.3 KEY src=hook vk=4E scan=31 up ctrl=0 shift=0
+  20259.8 TSF KeyUp vk=4E test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  20322.0 KEY src=hook vk=49 scan=17 up ctrl=0 shift=0
+  20322.1 TSF KeyUp vk=49 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  20410.6 KEY src=hook vk=48 scan=23 down ctrl=0 shift=0
+  20410.8 COMPOSITION 更新「にｈ」
+  20410.8 TSF KeyDown vk=48 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  20410.8 ROUTE vk=48 scan=23 -> IME が食べた held=0
+  20514.6 KEY src=hook vk=4F scan=18 down ctrl=0 shift=0
+  20514.8 COMPOSITION 更新「にほ」
+  20514.8 TSF KeyDown vk=4F test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  20514.8 ROUTE vk=4F scan=18 -> IME が食べた held=0
+  20561.9 KEY src=hook vk=48 scan=23 up ctrl=0 shift=0
+  20562.0 TSF KeyUp vk=48 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  20665.9 KEY src=hook vk=4F scan=18 up ctrl=0 shift=0
+  20666.0 TSF KeyUp vk=4F test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  20714.5 KEY src=hook vk=4E scan=31 down ctrl=0 shift=0
+  20714.6 COMPOSITION 更新「にほｎ」
+  20714.7 TSF KeyDown vk=4E test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  20714.7 ROUTE vk=4E scan=31 -> IME が食べた held=0
+  20865.7 KEY src=hook vk=4E scan=31 up ctrl=0 shift=0
+  20865.8 TSF KeyUp vk=4E test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  20986.5 KEY src=hook vk=47 scan=22 down ctrl=0 shift=0
+  20986.6 COMPOSITION 更新「にほんｇ」
+  20986.7 TSF KeyDown vk=47 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  20986.7 ROUTE vk=47 scan=22 -> IME が食べた held=0
+  21114.7 KEY src=hook vk=4F scan=18 down ctrl=0 shift=0
+  21114.8 COMPOSITION 更新「にほんご」
+  21114.8 TSF KeyDown vk=4F test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  21114.8 ROUTE vk=4F scan=18 -> IME が食べた held=0
+  21144.6 KEY src=hook vk=47 scan=22 up ctrl=0 shift=0
+  21144.8 TSF KeyUp vk=47 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  21241.7 KEY src=hook vk=4F scan=18 up ctrl=0 shift=0
+  21241.8 TSF KeyUp vk=4F test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  21453.7 KEY src=hook vk=20 scan=39 down ctrl=0 shift=0
+  21453.9 COMPOSITION 更新「日本語」
+  21453.9 TSF KeyDown vk=20 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  21453.9 ROUTE vk=20 scan=39 -> IME が食べた held=0
+  21496.8 KEY src=hook vk=20 scan=39 up ctrl=0 shift=0
+  21496.9 TSF KeyUp vk=20 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  22946.4 KEY src=hook vk=0D scan=1C down ctrl=0 shift=0
+  22946.5 COMMIT「日本語」 保留から IME へ渡した打鍵 0
+  22946.5 CORE<- 確定「日本語」 held=0
+  22946.6 COMPOSITION 終わり「」
+  22946.7 TSF KeyDown vk=0D test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  22946.7 ROUTE vk=0D scan=1C -> IME が食べた held=0
+  23066.2 HOLD src=hook vk=0D scan=1C up 中核の待ち 1
+  23457.2 CORE-> 確定「日本語」 ⇒ 確定文字列を 1 回入れた（待ち 0）
+  23457.2 MATCH 0 確定（日本語）
+  23457.2 RELEASE vk=0D up 保留 391.0 ms
+  23457.3 TSF KeyUp vk=0D test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  27554.5 KEY src=hook vk=58 scan=2D down ctrl=1 shift=0
+  27554.5 ROUTE vk=58 scan=2D -> Ctrl のキー C-x held=0
+  27554.6 CORE<- キー C-x（Ctrl） held=0
+  27690.0 HOLD src=hook vk=58 scan=2D up 中核の待ち 1
+  28062.6 CORE-> キー C-x（Ctrl） ⇒ 前置き C-x（待ち 0）
+  28062.6 MATCH 1 C-x
+  28062.6 RELEASE vk=58 up 保留 372.6 ms
+  28062.6 TSF KeyUp vk=58 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  28179.2 KEY src=hook vk=42 scan=30 down ctrl=0 shift=0
+  28179.3 ROUTE vk=42 scan=30 -> 英字で迂回 'b'（前置きの途中）held=0
+  28179.3 CORE<- キー b（英字で迂回） held=0
+  28307.1 HOLD src=hook vk=42 scan=30 up 中核の待ち 1
+  28690.9 CORE-> キー b（英字で迂回） ⇒ switch-to-buffer（待ち 0）
+  28691.0 MATCH 2 b（英字で中核へ）
+  28691.0 RELEASE vk=42 up 保留 383.9 ms
+  28691.0 TSF KeyUp vk=42 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  30801.5 KEY src=hook vk=55 scan=16 down ctrl=1 shift=0
+  30801.5 ROUTE vk=55 scan=16 -> Ctrl のキー C-u held=0
+  30801.5 CORE<- キー C-u（Ctrl） held=0
+  30945.2 HOLD src=hook vk=55 scan=16 up 中核の待ち 1
+  31308.7 CORE-> キー C-u（Ctrl） ⇒ 前置引数の開始（待ち 0）
+  31308.7 MATCH 3 C-u
+  31308.7 RELEASE vk=55 up 保留 363.6 ms
+  31308.8 TSF KeyUp vk=55 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  31314.7 KEY src=hook vk=34 scan=05 down ctrl=0 shift=0
+  31314.7 ROUTE vk=34 scan=05 -> 英字で迂回 '4'（C-u の途中）held=0
+  31314.7 CORE<- キー 4（英字で迂回） held=0
+  31438.5 HOLD src=hook vk=34 scan=05 up 中核の待ち 1
+  31794.6 HOLD src=hook vk=41 scan=1E down 中核の待ち 1
+  31825.4 CORE-> キー 4（英字で迂回） ⇒ 前置引数 4（待ち 0）
+  31825.4 MATCH 4 4（英字で中核へ・前置引数）
+  31825.4 RELEASE vk=34 up 保留 386.9 ms
+  31825.6 COMPOSITION 始まり「あ」
+  31825.6 TSF KeyUp vk=34 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  31825.6 RELEASE vk=41 down 保留 31.1 ms
+  31825.6 TSF KeyDown vk=41 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  31825.7 ROUTE vk=41 scan=1E -> IME が食べず中核へ a held=1
+  31825.7 CORE<- キー a（IME が食べず） held=1
+  31977.9 KEY src=hook vk=41 scan=1E up ctrl=0 shift=0
+  31978.0 TSF KeyUp vk=41 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  32339.0 CORE-> キー a（IME が食べず） ⇒ self-insert ×4（待ち 0）
+  32339.0 VERDICT FAIL 手順 ③: 期待 確定（日本語・4 回）、実際 キー a（IME が食べず）［IME が先に処理した打鍵 0・保留 1 打］
+  32730.5 KEY src=hook vk=0D scan=1C down ctrl=0 shift=0
+  32730.8 COMMIT「あ」 保留から IME へ渡した打鍵 0
+  32730.9 CORE<- 確定「あ」 held=0
+  32731.1 COMPOSITION 終わり「」
+  32731.4 TSF KeyDown vk=0D test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  32731.5 ROUTE vk=0D scan=1C -> IME が食べた held=0
+  32833.7 HOLD src=hook vk=0D scan=1C up 中核の待ち 1
+  33246.0 CORE-> 確定「あ」 ⇒ 確定文字列を 1 回入れた（待ち 0）
+  33246.0 RELEASE vk=0D up 保留 412.3 ms
+  33246.0 TSF KeyUp vk=0D test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  41448.5 KEY src=hook vk=58 scan=2D down ctrl=1 shift=0
+  41448.6 ROUTE vk=58 scan=2D -> Ctrl のキー C-x held=0
+  41448.6 CORE<- キー C-x（Ctrl） held=0
+  41553.2 HOLD src=hook vk=58 scan=2D up 中核の待ち 1
+  41875.3 HOLD src=hook vk=42 scan=30 down 中核の待ち 1
+  41956.7 CORE-> キー C-x（Ctrl） ⇒ 前置き C-x（待ち 0）
+  41956.7 RELEASE vk=58 up 保留 403.5 ms
+  41957.0 COMPOSITION 始まり「ｂ」
+  41957.1 TSF KeyUp vk=58 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  41957.1 RELEASE vk=42 down 保留 81.8 ms
+  41957.1 TSF KeyDown vk=42 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  41957.1 ROUTE vk=42 scan=30 -> IME が食べず中核へ b held=1
+  41957.1 CORE<- キー b（IME が食べず） held=1
+  42017.5 KEY src=hook vk=42 scan=30 up ctrl=0 shift=0
+  42017.5 TSF KeyUp vk=42 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  42472.8 CORE-> キー b（IME が食べず） ⇒ switch-to-buffer（待ち 0）
+  42826.0 KEY src=hook vk=4E scan=31 down ctrl=0 shift=0
+  42826.1 COMPOSITION 更新「ｂｎ」
+  42826.1 TSF KeyDown vk=4E test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  42826.1 ROUTE vk=4E scan=31 -> IME が食べた held=0
+  42884.2 KEY src=hook vk=49 scan=17 down ctrl=0 shift=0
+  42884.3 COMPOSITION 更新「ｂに」
+  42884.3 TSF KeyDown vk=49 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  42884.3 ROUTE vk=49 scan=17 -> IME が食べた held=0
+  42923.6 KEY src=hook vk=4E scan=31 up ctrl=0 shift=0
+  42924.3 TSF KeyUp vk=4E test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  42985.7 KEY src=hook vk=49 scan=17 up ctrl=0 shift=0
+  42985.8 TSF KeyUp vk=49 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  43074.1 KEY src=hook vk=48 scan=23 down ctrl=0 shift=0
+  43074.2 COMPOSITION 更新「ｂにｈ」
+  43074.3 TSF KeyDown vk=48 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  43074.3 ROUTE vk=48 scan=23 -> IME が食べた held=0
+  43169.9 KEY src=hook vk=4F scan=18 down ctrl=0 shift=0
+  43170.0 COMPOSITION 更新「ｂにほ」
+  43170.0 TSF KeyDown vk=4F test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  43170.0 ROUTE vk=4F scan=18 -> IME が食べた held=0
+  43195.2 KEY src=hook vk=48 scan=23 up ctrl=0 shift=0
+  43195.3 TSF KeyUp vk=48 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  43249.2 KEY src=hook vk=4F scan=18 up ctrl=0 shift=0
+  43249.2 TSF KeyUp vk=4F test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  43346.1 KEY src=hook vk=4E scan=31 down ctrl=0 shift=0
+  43346.2 COMPOSITION 更新「ｂにほｎ」
+  43346.2 TSF KeyDown vk=4E test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  43346.3 ROUTE vk=4E scan=31 -> IME が食べた held=0
+  43425.3 KEY src=hook vk=4E scan=31 up ctrl=0 shift=0
+  43425.3 TSF KeyUp vk=4E test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  44029.1 KEY src=hook vk=20 scan=39 down ctrl=0 shift=0
+  44029.3 COMPOSITION 更新「b日本」
+  44029.8 TSF KeyDown vk=20 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  44030.0 ROUTE vk=20 scan=39 -> IME が食べた held=0
+  44137.7 KEY src=hook vk=20 scan=39 up ctrl=0 shift=0
+  44137.8 TSF KeyUp vk=20 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  44562.0 KEY src=hook vk=0D scan=1C down ctrl=0 shift=0
+  44562.2 COMMIT「b日本」 保留から IME へ渡した打鍵 0
+  44562.2 CORE<- 確定「b日本」 held=0
+  44562.2 COMPOSITION 終わり「」
+  44562.2 TSF KeyDown vk=0D test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  44562.2 ROUTE vk=0D scan=1C -> IME が食べた held=0
+  44665.8 HOLD src=hook vk=0D scan=1C up 中核の待ち 1
+  45071.6 CORE-> 確定「b日本」 ⇒ 確定文字列を 1 回入れた（待ち 0）
+  45071.6 RELEASE vk=0D up 保留 405.8 ms
+  45071.7 TSF KeyUp vk=0D test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  67091.7 KEY src=hook vk=55 scan=16 down ctrl=1 shift=0
+  67091.8 ROUTE vk=55 scan=16 -> Ctrl のキー C-u held=0
+  67091.8 CORE<- キー C-u（Ctrl） held=0
+  67240.7 HOLD src=hook vk=55 scan=16 up 中核の待ち 1
+  67554.0 HOLD src=hook vk=34 scan=05 down 中核の待ち 1
+  67599.1 CORE-> キー C-u（Ctrl） ⇒ 前置引数の開始（待ち 0）
+  67599.2 RELEASE vk=55 up 保留 358.5 ms
+  67599.4 COMPOSITION 始まり「４」
+  67599.4 TSF KeyUp vk=55 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  67599.4 RELEASE vk=34 down 保留 45.4 ms
+  67599.4 TSF KeyDown vk=34 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  67599.4 ROUTE vk=34 scan=05 -> IME が食べず中核へ 4 held=1
+  67599.5 CORE<- キー 4（IME が食べず） held=1
+  67659.8 KEY src=hook vk=34 scan=05 up ctrl=0 shift=0
+  67659.9 TSF KeyUp vk=34 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  67849.4 KEY src=hook vk=41 scan=1E down ctrl=0 shift=0
+  67849.5 COMPOSITION 更新「４あ」
+  67849.5 TSF KeyDown vk=41 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  67849.5 ROUTE vk=41 scan=1E -> IME が食べた held=0
+  67976.8 KEY src=hook vk=41 scan=1E up ctrl=0 shift=0
+  67976.8 TSF KeyUp vk=41 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  68100.8 CORE-> キー 4（IME が食べず） ⇒ 前置引数 4（待ち 0）
+  68825.5 KEY src=hook vk=08 scan=0E down ctrl=0 shift=0
+  68825.6 COMPOSITION 更新「４」
+  68825.6 TSF KeyDown vk=08 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  68825.6 ROUTE vk=08 scan=0E -> IME が食べた held=0
+  68960.6 KEY src=hook vk=08 scan=0E up ctrl=0 shift=0
+  68960.7 TSF KeyUp vk=08 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  69249.8 KEY src=hook vk=08 scan=0E down ctrl=0 shift=0
+  69250.0 COMPOSITION 終わり「」
+  69250.1 TSF KeyDown vk=08 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  69250.1 ROUTE vk=08 scan=0E -> IME が食べた held=0
+  69385.3 KEY src=hook vk=08 scan=0E up ctrl=0 shift=0
+  69385.4 TSF KeyUp vk=08 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  70384.6 KEY src=hook vk=08 scan=0E down ctrl=0 shift=0
+  70384.6 TSF KeyDown vk=08 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  70384.6 ROUTE vk=08 scan=0E -> 捨てた（文字にならない）
+  70832.6 KEY src=hook vk=08 scan=0E up ctrl=0 shift=0
+  70832.7 TSF KeyUp vk=08 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  88008.5 KEY src=hook vk=0D scan=1C down ctrl=0 shift=0
+  88008.5 TSF KeyDown vk=0D test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  88008.5 ROUTE vk=0D scan=1C -> IME が食べず中核へ RET held=0
+  88008.5 CORE<- キー RET（IME が食べず） held=0
+  88176.2 HOLD src=hook vk=0D scan=1C up 中核の待ち 1
+  88512.9 CORE-> キー RET（IME が食べず） ⇒ self-insert ×4（待ち 0）
+  88513.0 RELEASE vk=0D up 保留 336.7 ms
+  88513.1 TSF KeyUp vk=0D test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  92000.7 KEY src=hook vk=55 scan=16 down ctrl=1 shift=0
+  92000.7 ROUTE vk=55 scan=16 -> Ctrl のキー C-u held=0
+  92000.7 CORE<- キー C-u（Ctrl） held=0
+  92152.3 HOLD src=hook vk=55 scan=16 up 中核の待ち 1
+  92506.4 CORE-> キー C-u（Ctrl） ⇒ 前置引数の開始（待ち 0）
+  92506.5 RELEASE vk=55 up 保留 354.2 ms
+  92506.6 TSF KeyUp vk=55 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  92697.5 KEY src=hook vk=34 scan=05 down ctrl=0 shift=0
+  92697.5 ROUTE vk=34 scan=05 -> 英字で迂回 '4'（C-u の途中）held=0
+  92697.5 CORE<- キー 4（英字で迂回） held=0
+  92861.3 HOLD src=hook vk=34 scan=05 up 中核の待ち 1
+  93206.5 CORE-> キー 4（英字で迂回） ⇒ 前置引数 4（待ち 0）
+  93206.6 RELEASE vk=34 up 保留 345.3 ms
+  93206.6 TSF KeyUp vk=34 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  93497.7 KEY src=hook vk=41 scan=1E down ctrl=0 shift=0
+  93497.8 COMPOSITION 始まり「あ」
+  93497.8 TSF KeyDown vk=41 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  93497.9 ROUTE vk=41 scan=1E -> IME が食べた held=0
+  93632.6 KEY src=hook vk=41 scan=1E up ctrl=0 shift=0
+  93632.6 TSF KeyUp vk=41 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  94905.4 KEY src=hook vk=08 scan=0E down ctrl=0 shift=0
+  94905.6 COMPOSITION 終わり「」
+  94905.6 TSF KeyDown vk=08 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+  94905.7 ROUTE vk=08 scan=0E -> IME が食べた held=0
+  95000.3 KEY src=hook vk=08 scan=0E up ctrl=0 shift=0
+  95000.3 TSF KeyUp vk=08 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  95089.4 KEY src=hook vk=08 scan=0E down ctrl=0 shift=0
+  95089.5 TSF KeyDown vk=08 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  95089.5 ROUTE vk=08 scan=0E -> 捨てた（文字にならない）
+  95192.2 KEY src=hook vk=08 scan=0E up ctrl=0 shift=0
+  95192.3 TSF KeyUp vk=08 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  97623.6 KEY src=hook vk=55 scan=16 down ctrl=1 shift=0
+  97623.6 ROUTE vk=55 scan=16 -> Ctrl のキー C-u held=0
+  97623.6 CORE<- キー C-u（Ctrl） held=0
+  97743.5 HOLD src=hook vk=55 scan=16 up 中核の待ち 1
+  97977.4 HOLD src=hook vk=34 scan=05 down 中核の待ち 1
+  98110.4 HOLD src=hook vk=34 scan=05 up 中核の待ち 1
+  98129.3 CORE-> キー C-u（Ctrl） ⇒ 前置引数の開始（待ち 0）
+  98129.4 RELEASE vk=55 up 保留 385.9 ms
+  98129.4 TSF KeyUp vk=55 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  98129.4 RELEASE vk=34 down 保留 152.0 ms
+  98129.4 ROUTE vk=34 scan=05 -> 英字で迂回 '4'（C-u の途中）held=1
+  98129.4 CORE<- キー 4（英字で迂回） held=1
+  98241.3 HOLD src=hook vk=41 scan=1E down 中核の待ち 1
+  98421.4 HOLD src=hook vk=41 scan=1E up 中核の待ち 1
+  98643.4 CORE-> キー 4（英字で迂回） ⇒ 前置引数 4（待ち 0）
+  98643.4 RELEASE vk=34 up 保留 533.1 ms
+  98643.5 TSF KeyUp vk=34 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  98643.5 RELEASE vk=41 down 保留 402.2 ms
+  98643.5 TSF KeyDown vk=41 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+  98643.5 ROUTE vk=41 scan=1E -> IME が食べず中核へ a held=1
+  98643.5 CORE<- キー a（IME が食べず） held=1
+  99158.6 CORE-> キー a（IME が食べず） ⇒ self-insert ×4（待ち 0）
+  99158.6 RELEASE vk=41 up 保留 737.2 ms
+  99158.7 TSF KeyUp vk=41 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 102024.0 KEY src=hook vk=58 scan=2D down ctrl=1 shift=0
+ 102024.1 ROUTE vk=58 scan=2D -> Ctrl のキー C-x held=0
+ 102024.1 CORE<- キー C-x（Ctrl） held=0
+ 102112.4 HOLD src=hook vk=58 scan=2D up 中核の待ち 1
+ 102409.4 HOLD src=hook vk=42 scan=30 down 中核の待ち 1
+ 102517.0 HOLD src=hook vk=42 scan=30 up 中核の待ち 1
+ 102532.0 CORE-> キー C-x（Ctrl） ⇒ 前置き C-x（待ち 0）
+ 102532.0 RELEASE vk=58 up 保留 419.7 ms
+ 102532.1 TSF KeyUp vk=58 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 102532.1 RELEASE vk=42 down 保留 122.6 ms
+ 102532.1 ROUTE vk=42 scan=30 -> 英字で迂回 'b'（前置きの途中）held=1
+ 102532.1 CORE<- キー b（英字で迂回） held=1
+ 103032.6 CORE-> キー b（英字で迂回） ⇒ switch-to-buffer（待ち 0）
+ 103032.7 RELEASE vk=42 up 保留 515.6 ms
+ 103032.7 TSF KeyUp vk=42 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 103161.5 KEY src=hook vk=4E scan=31 down ctrl=0 shift=0
+ 103161.7 COMPOSITION 始まり「ｎ」
+ 103161.7 TSF KeyDown vk=4E test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 103161.7 ROUTE vk=4E scan=31 -> IME が食べた held=0
+ 103197.6 KEY src=hook vk=49 scan=17 down ctrl=0 shift=0
+ 103197.8 COMPOSITION 更新「に」
+ 103197.8 TSF KeyDown vk=49 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 103197.8 ROUTE vk=49 scan=17 -> IME が食べた held=0
+ 103256.6 KEY src=hook vk=4E scan=31 up ctrl=0 shift=0
+ 103256.7 TSF KeyUp vk=4E test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 103319.9 KEY src=hook vk=49 scan=17 up ctrl=0 shift=0
+ 103320.0 TSF KeyUp vk=49 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 103392.9 KEY src=hook vk=48 scan=23 down ctrl=0 shift=0
+ 103393.0 COMPOSITION 更新「にｈ」
+ 103393.1 TSF KeyDown vk=48 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 103393.1 ROUTE vk=48 scan=23 -> IME が食べた held=0
+ 103504.9 KEY src=hook vk=4F scan=18 down ctrl=0 shift=0
+ 103505.1 COMPOSITION 更新「にほ」
+ 103505.1 TSF KeyDown vk=4F test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 103505.1 ROUTE vk=4F scan=18 -> IME が食べた held=0
+ 103527.8 KEY src=hook vk=48 scan=23 up ctrl=0 shift=0
+ 103527.9 TSF KeyUp vk=48 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 103567.9 KEY src=hook vk=4F scan=18 up ctrl=0 shift=0
+ 103568.0 TSF KeyUp vk=4F test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 103728.6 KEY src=hook vk=4E scan=31 down ctrl=0 shift=0
+ 103728.7 COMPOSITION 更新「にほｎ」
+ 103728.7 TSF KeyDown vk=4E test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 103728.7 ROUTE vk=4E scan=31 -> IME が食べた held=0
+ 103736.8 KEY src=hook vk=47 scan=22 down ctrl=0 shift=0
+ 103736.9 COMPOSITION 更新「にほんｇ」
+ 103736.9 TSF KeyDown vk=47 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 103736.9 ROUTE vk=47 scan=22 -> IME が食べた held=0
+ 103864.1 KEY src=hook vk=47 scan=22 up ctrl=0 shift=0
+ 103864.2 TSF KeyUp vk=47 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 103936.0 KEY src=hook vk=4E scan=31 up ctrl=0 shift=0
+ 103936.0 TSF KeyUp vk=4E test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 104217.1 KEY src=hook vk=08 scan=0E down ctrl=0 shift=0
+ 104217.3 COMPOSITION 更新「にほん」
+ 104217.3 TSF KeyDown vk=08 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 104217.3 ROUTE vk=08 scan=0E -> IME が食べた held=0
+ 104335.8 KEY src=hook vk=08 scan=0E up ctrl=0 shift=0
+ 104335.9 TSF KeyUp vk=08 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 104754.7 KEY src=hook vk=20 scan=39 down ctrl=0 shift=0
+ 104754.9 COMPOSITION 更新「日本」
+ 104754.9 TSF KeyDown vk=20 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 104754.9 ROUTE vk=20 scan=39 -> IME が食べた held=0
+ 104904.3 KEY src=hook vk=20 scan=39 up ctrl=0 shift=0
+ 104904.3 TSF KeyUp vk=20 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 107792.8 KEY src=hook vk=08 scan=0E down ctrl=0 shift=0
+ 107792.9 COMPOSITION 更新「日」
+ 107793.0 TSF KeyDown vk=08 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 107793.0 ROUTE vk=08 scan=0E -> IME が食べた held=0
+ 107911.8 KEY src=hook vk=08 scan=0E up ctrl=0 shift=0
+ 107911.9 TSF KeyUp vk=08 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 108001.7 KEY src=hook vk=08 scan=0E down ctrl=0 shift=0
+ 108001.8 COMPOSITION 終わり「」
+ 108002.3 TSF KeyDown vk=08 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 108002.3 ROUTE vk=08 scan=0E -> IME が食べた held=0
+ 108137.2 KEY src=hook vk=08 scan=0E up ctrl=0 shift=0
+ 108137.3 TSF KeyUp vk=08 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 109912.1 KEY src=hook vk=58 scan=2D down ctrl=1 shift=0
+ 109912.1 ROUTE vk=58 scan=2D -> Ctrl のキー C-x held=0
+ 109912.1 CORE<- キー C-x（Ctrl） held=0
+ 110080.9 HOLD src=hook vk=58 scan=2D up 中核の待ち 1
+ 110369.1 HOLD src=hook vk=42 scan=30 down 中核の待ち 1
+ 110413.7 CORE-> キー C-x（Ctrl） ⇒ 前置き C-x（待ち 0）
+ 110413.8 RELEASE vk=58 up 保留 332.9 ms
+ 110414.0 COMPOSITION 始まり「ｂ」
+ 110414.1 TSF KeyUp vk=58 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 110414.1 RELEASE vk=42 down 保留 45.0 ms
+ 110414.1 TSF KeyDown vk=42 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 110414.1 ROUTE vk=42 scan=30 -> IME が食べず中核へ b held=1
+ 110414.1 CORE<- キー b（IME が食べず） held=1
+ 110473.7 KEY src=hook vk=42 scan=30 up ctrl=0 shift=0
+ 110473.9 TSF KeyUp vk=42 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 110896.4 KEY src=hook vk=4E scan=31 down ctrl=0 shift=0
+ 110896.5 COMPOSITION 更新「ｂｎ」
+ 110896.5 TSF KeyDown vk=4E test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 110896.5 ROUTE vk=4E scan=31 -> IME が食べた held=0
+ 110914.9 CORE-> キー b（IME が食べず） ⇒ switch-to-buffer（待ち 0）
+ 110976.7 KEY src=hook vk=49 scan=17 down ctrl=0 shift=0
+ 110976.8 COMPOSITION 更新「ｂに」
+ 110976.8 TSF KeyDown vk=49 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 110976.8 ROUTE vk=49 scan=17 -> IME が食べた held=0
+ 110991.8 KEY src=hook vk=4E scan=31 up ctrl=0 shift=0
+ 110991.8 TSF KeyUp vk=4E test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 111072.2 KEY src=hook vk=49 scan=17 up ctrl=0 shift=0
+ 111072.2 TSF KeyUp vk=49 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 111112.7 KEY src=hook vk=48 scan=23 down ctrl=0 shift=0
+ 111112.9 COMPOSITION 更新「ｂにｈ」
+ 111112.9 TSF KeyDown vk=48 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 111112.9 ROUTE vk=48 scan=23 -> IME が食べた held=0
+ 111263.8 KEY src=hook vk=48 scan=23 up ctrl=0 shift=0
+ 111263.8 TSF KeyUp vk=48 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 111736.7 KEY src=hook vk=4F scan=18 down ctrl=0 shift=0
+ 111736.9 COMPOSITION 更新「ｂにほ」
+ 111736.9 TSF KeyDown vk=4F test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 111736.9 ROUTE vk=4F scan=18 -> IME が食べた held=0
+ 111855.9 KEY src=hook vk=4F scan=18 up ctrl=0 shift=0
+ 111856.0 TSF KeyUp vk=4F test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 112000.5 KEY src=hook vk=4E scan=31 down ctrl=0 shift=0
+ 112000.7 COMPOSITION 更新「ｂにほｎ」
+ 112000.7 TSF KeyDown vk=4E test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 112000.7 ROUTE vk=4E scan=31 -> IME が食べた held=0
+ 112096.7 KEY src=hook vk=4E scan=31 up ctrl=0 shift=0
+ 112096.9 TSF KeyUp vk=4E test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 112490.6 KEY src=hook vk=20 scan=39 down ctrl=0 shift=0
+ 112490.8 COMPOSITION 更新「ｂ日本」
+ 112490.8 TSF KeyDown vk=20 test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 112490.8 ROUTE vk=20 scan=39 -> IME が食べた held=0
+ 112591.7 KEY src=hook vk=20 scan=39 up ctrl=0 shift=0
+ 112591.7 TSF KeyUp vk=20 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 112880.4 KEY src=hook vk=0D scan=1C down ctrl=0 shift=0
+ 112880.5 COMMIT「ｂ日本」 保留から IME へ渡した打鍵 0
+ 112880.5 CORE<- 確定「ｂ日本」 held=0
+ 112880.6 COMPOSITION 終わり「」
+ 112880.6 TSF KeyDown vk=0D test=0x00000000 eaten=1 key=0x00000000 eaten2=1
+ 112880.6 ROUTE vk=0D scan=1C -> IME が食べた held=0
+ 112944.0 HOLD src=hook vk=0D scan=1C up 中核の待ち 1
+ 113384.5 CORE-> 確定「ｂ日本」 ⇒ 確定文字列を 1 回入れた（待ち 0）
+ 113384.6 RELEASE vk=0D up 保留 440.5 ms
+ 113384.6 TSF KeyUp vk=0D test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 130943.3 KEY src=hook vk=53 scan=1F up ctrl=0 shift=1
+ 130943.3 TSF KeyUp vk=53 test=0x00000000 eaten=0 key=0x00000001 eaten2=0
+ 189934.1 Esc で終わる
+ 189955.1 終わり rc=0 判定=FAIL

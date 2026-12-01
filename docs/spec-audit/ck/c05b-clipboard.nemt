@@ -1,0 +1,38 @@
+# concepts §5.3 クリップボードとの連携（偽のクリップボードの段 clip / clipis。OS のクリップボードには触れない）
+clip null
+call insert {"text":"abc def\nxyz"}
+call goto-char {"position":0}
+call kill-word
+clipis "abc"
+call kill-word
+clipis "abc def"
+# 結合も最新の要素の全体を書く
+keys C-k
+clipis "abc def\n"
+call goto-char {"position":0}
+keys C-k C-k
+clipis "xyz"
+# 他のアプリでコピーしたものが C-y で貼れる
+clip "from other app"
+call erase-buffer
+keys C-y
+text "from other app"
+# 同じものは二度足さない
+call erase-buffer
+keys C-y
+text "from other app"
+keys M-y
+text "xyz"
+# 空のクリップボードは足さない
+clip ""
+call erase-buffer
+keys C-y
+text "from other app"
+# yank（call）でも読む
+clip "second"
+call erase-buffer
+call yank
+text "second"
+# M-w はクリップボードへ
+keys C-x h M-w
+clipis "second"

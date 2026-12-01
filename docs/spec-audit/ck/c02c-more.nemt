@@ -1,0 +1,62 @@
+# concepts §2.4（quit-window）・§8（C-x 5 b の既定）・§2.8（save-buffer でモードを決め直す）・§4.3 の 2（本文が変わらなくても領域は無効）
+call switch-to-buffer {"name":"base"}
+call switch-to-buffer {"name":"work"}
+# C-x 5 b の空の RET は C-x b と同じ既定
+keys C-x 5 b RET
+buf base
+js String(nem.call('frame-list').length) => 2
+call buffer-list
+js nem.call('buffer-list').some(b=>b.name==='')+'' => false
+keys C-x 5 0
+buf work
+# q は窓を残して前のバッファを出し、外したバッファは先頭（古い側）へ。C-x b の既定にならない
+keys <f1> x
+type point
+keys RET
+keys C-x o
+buf *Help*
+keys q
+js String(nem.call('window-list').length) => 2
+js String(nem.call('window-list').map(w=>w.buffer).includes('*Help*')) => false
+js nem.call('buffer-list')[0].name => *Help*
+keys C-x 1
+keys C-x b RET
+js String(nem.call('buffer-name')!=='*Help*') => true
+# ファイルの無いバッファを保存するとモードをファイル名から決める
+call switch-to-buffer {"name":"nofile"}
+call insert {"text":"int x;\n"}
+call save-buffer {"path":"{tmp}/x.c"}
+js nem.call('mode-info').major => c-mode
+buf x.c
+# 4.3 の 2: 並んだコマンドは本文が変わらなくても領域を無効にする
+call goto-char {"position":0}
+keys C-SPC C-f C-f
+call delete-region {"start":0,"end":0}
+js String(nem.call('region').active) => false
+keys C-SPC
+call insert {"text":""}
+js String(nem.call('region').active) => false
+keys C-SPC
+call self-insert-command {"text":"a","count":0}
+js String(nem.call('region').active) => false
+keys C-SPC
+call newline {"count":0}
+js String(nem.call('region').active) => false
+keys C-SPC
+call open-line {"count":0}
+js String(nem.call('region').active) => false
+keys C-SPC
+call delete-char {"count":0}
+js String(nem.call('region').active) => false
+keys C-SPC
+call delete-backward-char {"count":0}
+js String(nem.call('region').active) => false
+keys C-SPC
+call kill-word {"count":0}
+js String(nem.call('region').active) => false
+keys C-SPC
+call backward-kill-word {"count":0}
+js String(nem.call('region').active) => false
+keys C-SPC
+call kill-line {"count":0}
+js String(nem.call('region').active) => false
