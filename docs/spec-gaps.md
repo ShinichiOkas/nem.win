@@ -1,7 +1,7 @@
 # Mac の仕様との突き合わせ（作り直し・役 L）
 
-測り方: `powershell -File next\conformance.ps1`（窓なし・隔離。登録簿の突き合わせと台本 21 本。出力は `next\build\conformance\`）。
-基準は `external/nem.mac`（083963f）の `docs/spec/generated/registry.json` と `docs/spec/conformance/*.json`。固有と決めた違いは `next/spec-allow-win.json`（いまは `grep-command` の既定値だけ）。
+測り方: `powershell -File conformance.ps1`（窓なし・隔離。登録簿の突き合わせと台本 21 本。出力は `build\conformance\`）。
+基準は `external/nem.mac`（083963f）の `docs/spec/generated/registry.json` と `docs/spec/conformance/*.json`。固有と決めた違いは `spec-allow-win.json`（いまは `grep-command` の既定値だけ）。
 台本は compile・grep・shell のコマンドを実行しない（M-x compile・grep を実際に走らせる確かめはしていない）。
 
 ## 件数の推移

@@ -1,11 +1,11 @@
 ﻿# 同梱の JS が nem.mac の submodule の HEAD の blob と 1 バイトも違わないことの回帰。窓も exe も起こさない。
-#   powershell -File next\tests\modes-bytes\check.ps1 [-Placed <置いた先の nem-resources\modes>]
+#   powershell -File tests\modes-bytes\check.ps1 [-Placed <置いた先の nem-resources\modes>]
 #   -Placed が無ければ、一時フォルダに写して確かめる
 param([string]$Placed = "")
 $ErrorActionPreference = "Stop"
-$next = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$submodule = Join-Path (Split-Path $next -Parent) "external\nem.mac"
-. (Join-Path $next "copy-modes.ps1")
+$repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$submodule = Join-Path $repo "external\nem.mac"
+. (Join-Path $repo "copy-modes.ps1")
 $tmp = $null
 if (-not $Placed) {
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-modes-" + $PID)

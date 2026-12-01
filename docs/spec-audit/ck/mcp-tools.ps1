@@ -1,9 +1,9 @@
-﻿# commands §3.2: ツールの一覧は名前の順・未実装は含めない・宣言の形。窓なしの nem-next（--drive）の口に nem-mcp でつなぐ（隔離した NEM_HOME）。
+﻿# commands §3.2: ツールの一覧は名前の順・未実装は含めない・宣言の形。窓なしの nem（--drive）の口に nem-mcp でつなぐ（隔離した NEM_HOME）。
 #   powershell -File docs\spec-audit\ck\mcp-tools.ps1
 $ErrorActionPreference = "Stop"
 $repo = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
-$exe = Join-Path $repo "next\build\nem-next.exe"
-$mcp = Join-Path $repo "next\build\nem-mcp.exe"
+$exe = Join-Path $repo "build\nem.exe"
+$mcp = Join-Path $repo "build\nem-mcp.exe"
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ck-mcp-" + $PID)
 $nemHome = Join-Path $tmp "nemhome"
 New-Item -ItemType Directory -Force -Path $nemHome | Out-Null
@@ -11,7 +11,7 @@ $envs = @{ "NEM_HOME" = $nemHome; "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-P
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-. (Join-Path $repo "next\lock.ps1")
+. (Join-Path $repo "lock.ps1")
 $lock = Enter-NemLock
 $script:failed = 0
 $nem = $null

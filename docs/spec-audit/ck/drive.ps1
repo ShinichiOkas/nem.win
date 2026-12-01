@@ -1,11 +1,11 @@
 ﻿# 仕様の監査（概念・コマンド・キー）のうち、画面（モードライン・問い・エコー）と打鍵の道を窓なしの打鍵で確かめる。
-#   powershell -File docs\spec-audit\ck\drive.ps1 [-Only 名前*] [-Exe next\build\nem-next.exe]
+#   powershell -File docs\spec-audit\ck\drive.ps1 [-Only 名前*] [-Exe build\nem.exe]
 # 外のコマンドと端末は偽の実行（台本の fake の行。子は 1 つも起こさない）。API の鍵の問いは必ず C-g でやめる。
 param([string[]]$Only = @(), [string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $repo = Split-Path (Split-Path (Split-Path $here -Parent) -Parent) -Parent
-if (-not $Exe) { $Exe = Join-Path $repo "next\build\nem-next.exe" }
+if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ck-drive-" + $PID)
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -21,7 +21,7 @@ function Run-Case([string]$name, [string]$steps, [System.Collections.Specialized
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
     $extra = @{}
     if ($dir) { $extra["WorkDir"] = $dir }
-    $out = (& (Join-Path $repo "next\drive-check.ps1") -Script $file -Exe $Exe @extra 6>&1 | Out-String).Replace("`r`n", "`n")
+    $out = (& (Join-Path $repo "drive-check.ps1") -Script $file -Exe $Exe @extra 6>&1 | Out-String).Replace("`r`n", "`n")
     $blocks = @{ "*" = $out }
     foreach ($b in ($out -split "(?m)^##### dump ")) {
         $nl = $b.IndexOf("`n")

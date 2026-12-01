@@ -1,4 +1,4 @@
-// 速さの測定の口（next\perf.ps1）。環境変数 NEM_PERF_LOG があり、窓が試験の形（画面の外・非アクティブ）の時だけ働く。
+// 速さの測定の口（perf.ps1）。環境変数 NEM_PERF_LOG があり、窓が試験の形（画面の外・非アクティブ）の時だけ働く。
 // 無いときの費用は旗の判定 1 つ。時刻は GetSystemTimePreciseAsFileTime（100ns。プロセスの開始の時刻と比べられる）。
 //   P <seq> <時刻>                                  打鍵（差し込み・WM_CHAR）を中核の列へ積んだ
 //   D <processedSeq> <描き始め> <描き終わり> <題>   写しを描いた（EndDraw・Present の後）

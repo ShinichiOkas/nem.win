@@ -1,6 +1,6 @@
 ﻿# M-x version の確かめ（W-34）: 隔離した一時フォルダの写しを窓なしで走らせ、走っている間に起動した場所の実行ファイルを入れ替えて、
 # 出る文面を見る。起動した場所に置くのは写しと壊した物で、起こすのは最初の写しだけ（版の情報を書き換えた物・壊した物は起こさない）。
-#   powershell -File next\version-test.ps1 [-Exe next\build\nem.exe] [-NewBuildDir <別のビルドの置き場>]
+#   powershell -File version-test.ps1 [-Exe build\nem.exe] [-NewBuildDir <別のビルドの置き場>]
 # -NewBuildDir があれば、1 回目の入れ替えは本物の置き方（deploy.ps1。起動中の exe の名前を変えて退け、登録簿も書かせる）で、
 # 別のビルドの commit と日時が出ることを見る。無ければ、版の情報の日時だけを先の時刻に書き換えた写しを置く。
 param(
@@ -52,7 +52,7 @@ $mine = Get-Stamp $exeCopy
 function Get-Label($stamp) { return $stamp.version + " (" + (Get-Shown $stamp.commit) + ", " + $stamp.time + ")" }
 $own = "nem " + (Get-Label $mine)
 # 版の番号は根の version.txt と同じ
-$expectedNumber = ([System.IO.File]::ReadAllText((Join-Path (Split-Path $root -Parent) "version.txt"))).Trim()
+$expectedNumber = ([System.IO.File]::ReadAllText((Join-Path $root "version.txt"))).Trim()
 Check "number" ($mine.version -eq $expectedNumber -and (Get-Item -LiteralPath $Exe).VersionInfo.FileVersion -eq "$expectedNumber.0") "$($mine.version) / $expectedNumber"
 
 $ask = "key M-x`ntype version`nkey RET"

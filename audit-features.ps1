@@ -1,5 +1,5 @@
 ﻿# 機能の章（external\nem.mac\docs\spec\features.md）の必須を、窓なしの自動の打鍵で確かめる（役 Y。結果は docs\spec-audit\features.md）。
-#   powershell -File next\audit-features.ps1 [-Exe next\build\nem.exe] [-Only search*,help]
+#   powershell -File audit-features.ps1 [-Exe build\nem.exe] [-Only search*,help]
 # compile・grep・shell-command は偽の子（nem\FakeProcess.h・台本の fake の行）で確かめる。本物のコマンドは 1 つも起こさない。
 # 消す操作は確定させない（Dired の x は問いと誤りの文言まで）。ごみ箱には触れない。
 # そういう台本には必ず fake の行があること（下で確かめる）。

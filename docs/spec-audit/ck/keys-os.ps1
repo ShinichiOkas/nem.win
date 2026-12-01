@@ -15,14 +15,14 @@ if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
 }
 $out = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-keys-os-" + $PID)
 New-Item -ItemType Directory -Force -Path $out | Out-Null
-. (Join-Path $repo "next\lock.ps1")
+. (Join-Path $repo "lock.ps1")
 $lock = Enter-NemLock
 $code = 1
 try {
-    $src = @((Join-Path $here "keys_os_check.cpp"), (Join-Path $repo "next\src\shell\ShellKeys.cpp"),
-             (Join-Path $repo "next\src\boundary\ShellRules.cpp"), (Join-Path $repo "next\src\features\terminal\TerminalKeys.cpp"))
-    if ($Observer) { $src = @((Join-Path $here "observer_check.cpp"), (Join-Path $repo "next\src\core\Command.cpp"), (Join-Path $repo "next\src\boundary\Value.cpp")) }
-    & cl /nologo /std:c++20 /utf-8 /EHsc /W3 /DUNICODE /D_UNICODE "/I$(Join-Path $repo 'next\include')" "/Fo$out\\" "/Fe$out\keys.exe" @src user32.lib
+    $src = @((Join-Path $here "keys_os_check.cpp"), (Join-Path $repo "src\shell\ShellKeys.cpp"),
+             (Join-Path $repo "src\boundary\ShellRules.cpp"), (Join-Path $repo "src\features\terminal\TerminalKeys.cpp"))
+    if ($Observer) { $src = @((Join-Path $here "observer_check.cpp"), (Join-Path $repo "src\core\Command.cpp"), (Join-Path $repo "src\boundary\Value.cpp")) }
+    & cl /nologo /std:c++20 /utf-8 /EHsc /W3 /DUNICODE /D_UNICODE "/I$(Join-Path $repo 'include')" "/Fo$out\\" "/Fe$out\keys.exe" @src user32.lib
     if ($LASTEXITCODE -eq 0) {
         [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
         & (Join-Path $out "keys.exe")

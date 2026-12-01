@@ -1,4 +1,4 @@
-# cmake --build を build.ps1 を通さず直接呼んだときの守り（next/build.ps1 の Test-NemDepsPrefix と同じ確かめ）。
+# cmake --build を build.ps1 を通さず直接呼んだときの守り（build.ps1 の Test-NemDepsPrefix と同じ確かめ）。
 # cl の /showIncludes の前置きが rules.ninja の msvc_deps_prefix と合わないと、ninja はヘッダーの依存を取れない。
 # 黙って古い .obj を残さないで、コンパイルの前に止める。
 #   cmake -DNEM_BUILD_DIR=<dir> -DNEM_CL=<cl.exe> -P check-deps-prefix.cmake
@@ -30,5 +30,5 @@ file(READ "${probe}/out.txt" out HEX)
 string(FIND "${out}" "0a${prefix}" found)
 if(found LESS 0)
   message(FATAL_ERROR "msvc_deps_prefix does not match cl /showIncludes: the console code page differs from the one used at "
-    "configure time, so ninja would miss header dependencies. Build with next\\build.ps1 (it pins the code page and repairs this tree).")
+    "configure time, so ninja would miss header dependencies. Build with build.ps1 (it pins the code page and repairs this tree).")
 endif()

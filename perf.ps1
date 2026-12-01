@@ -1,7 +1,7 @@
 ﻿# nem の速さと軽さの測定（docs/performance-next.md）。旧版の scripts/perf.ps1（main）と同じ項目・同じ中身のファイルで測る。
-#   pwsh -File next\perf.ps1 [-Exe next\build\nem.exe] [-Select startup,keys,big,long,replace,memory,size] [-Label 名前]
+#   pwsh -File perf.ps1 [-Exe build\nem.exe] [-Select startup,keys,big,long,replace,memory,size] [-Label 名前]
 # exe と nem-resources を一時フォルダに写して測る。窓は画面の外・非アクティブ（NEM_SHELL_OFFSCREEN=1）。
-# 打鍵は自分が起こした窓へ WM_COPYDATA で差し込む（next/src/shell/ShellPerf.h。修飾キーの実際の状態を読まない・実入力は注入しない）。
+# 打鍵は自分が起こした窓へ WM_COPYDATA で差し込む（src/shell/ShellPerf.h。修飾キーの実際の状態を読まない・実入力は注入しない）。
 # 値は「中核の列へ積んだ時刻 → その打鍵を含む写しを描き終えた時刻（EndDraw・Present の後）」の ms。
 # 起動した nem は自分で閉じる。シェル・端末・compile・grep のコマンドは走らせない。
 param(
@@ -21,10 +21,10 @@ $ErrorActionPreference = "Stop"
 $Select = @($Select | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $BigCases = @($BigCases | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $KeyKinds = @($KeyKinds | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
-$root = Split-Path -Parent $PSScriptRoot
+$root = $PSScriptRoot
 if (-not $Exe) { $Exe = Join-Path $PSScriptRoot "build\nem.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
-if (-not $OutDir) { $OutDir = Join-Path $root ("out\perf-next\" + (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + $Label) }
+if (-not $OutDir) { $OutDir = Join-Path $root ("out\perf\" + (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + $Label) }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 Add-Type -TypeDefinition @"
@@ -549,7 +549,7 @@ function Invoke-Memory {
 }
 
 function Invoke-Size {
-    # 配布の大きさは起動版の置き先（exe と同じ場所の配るもの）を数える。-Exe が next\build のときは配る物だけ
+    # 配布の大きさは起動版の置き先（exe と同じ場所の配るもの）を数える。-Exe が build のときは配る物だけ
     $dir = Split-Path $Exe -Parent
     $total = 0
     foreach ($f in "nem.exe", "nem-agent.exe", "nem-mcp.exe") {

@@ -1,5 +1,5 @@
 ﻿# 窓なしの自動の打鍵の確かめ: 隔離した環境で nem --drive を走らせ、出力を表示する。
-#   powershell -File next\drive-check.ps1 -Script <台本.txt> [-Exe next\build\nem.exe] [-WorkDir <dir>]
+#   powershell -File drive-check.ps1 -Script <台本.txt> [-Exe build\nem.exe] [-WorkDir <dir>]
 param(
     [Parameter(Mandatory = $true)][string]$Script,
     [string]$Exe = "",

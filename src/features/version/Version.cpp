@@ -35,7 +35,7 @@ std::wstring runningExePath() {
 }
 
 // ---- ディスクのファイルから版の情報を読む
-// GetFileVersionInfo は使わない: 自分の起動した場所を渡すと、置き換えた後も読み込み済みの自分の版を返す（next/version-test.ps1 で確認）。
+// GetFileVersionInfo は使わない: 自分の起動した場所を渡すと、置き換えた後も読み込み済みの自分の版を返す（version-test.ps1 で確認）。
 // ファイルのバイトを読み、PE のリソースの RT_VERSION を取り出して VerQueryValueW に渡す。実行もローダーへの読み込みもしない。
 
 // 置き換え（名前の変更・削除・上書き）の邪魔をしないで全部読む

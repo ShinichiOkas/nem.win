@@ -1,5 +1,5 @@
 // JsHost（WebView2。自分の STA のスレッドと、見えないメッセージ専用の窓を持つ。Shell の HWND に依存しない）。役 D。
-// 頁（next/js/relay.js・取り次ぎだけ）と worker の包み（next/js/worker.js）は exe に埋め、https://nem.invalid/ から返す。
+// 頁（js/relay.js・取り次ぎだけ）と worker の包み（js/worker.js）は exe に埋め、https://nem.invalid/ から返す。
 // JS から来た物は inbox に積むだけで、中核を待たない（B1）。線の中身は開かない（"<realm>\x1f<線>" の realm だけ読む）。
 // 起動に失敗したら "F<理由>" の JsInbound を積む（中核が待ち続けないように）。
 #include "nem/Input.h"

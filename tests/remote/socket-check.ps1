@@ -1,11 +1,11 @@
 ﻿# 外の口と nem-mcp の、本物の口でしか確かめられない必須（remote-mcp.md §2・§3）を、窓なしの nem --drive で確かめる。
 # 口は自分の一時フォルダの下（利用者の ~/.nem\nem.sock にはつながない）。外のコマンドは 1 つも走らせない。
-#   pwsh -File next\tests\remote\socket-check.ps1 [-Exe next\build\nem.exe] [-Slow]
+#   pwsh -File tests\remote\socket-check.ps1 [-Exe build\nem.exe] [-Slow]
 #   -Slow は nem-mcp の受信の待ち（60 秒）を、答えない偽の口で確かめる（1 分余り掛かる）
 param([string]$Exe = "", [switch]$Slow)
 $ErrorActionPreference = "Stop"
-$next = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-if (-not $Exe) { $Exe = Join-Path $next "build\nem.exe" }
+$repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $Exe = (Resolve-Path $Exe).Path
 $mcp = Join-Path (Split-Path $Exe -Parent) "nem-mcp.exe"
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nemk" + $PID)   # AF_UNIX の道は短く
@@ -35,7 +35,7 @@ $envs = @{ "NEM_HOME" = $home_; "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Pat
     "NEM_SHELL_OFFSCREEN" = "1"; "NEM_SOCKET" = $sockPath }
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
-. (Join-Path $next "lock.ps1")
+. (Join-Path $repo "lock.ps1")
 $lock = Enter-NemLock
 $app = $null
 function New-Conn {

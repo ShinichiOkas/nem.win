@@ -1,6 +1,6 @@
 // nem の入口: 部品をつなぐだけ（窓 = Shell・中核 = Core・JS = JsHost）。
 //   nem [ファイル…]
-//   nem --conformance <出力> <台本.json…>  共通仕様の振る舞いの台本を流す（窓を出さない。next/conformance.ps1）
+//   nem --conformance <出力> <台本.json…>  共通仕様の振る舞いの台本を流す（窓を出さない。conformance.ps1）
 //   nem --dump-registry <パス>   登録簿（commands[] の name・implemented など）を JSON で書いて終わる（窓を出さない）
 #include <windows.h>
 #include <shellapi.h>

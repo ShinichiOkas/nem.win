@@ -1,5 +1,5 @@
 ﻿# 起動版を利用者の起動する場所（本体の checkout の out\nem\）へ置く。起動中の exe は殺さず、名前を変えて退ける。
-#   powershell -File next\deploy.ps1 [-Dest <置き場>] [-BuildDir next\build] [-NoteFile <txt>]
+#   powershell -File deploy.ps1 [-Dest <置き場>] [-BuildDir build] [-NoteFile <txt>]
 # 順: exe を置き換える → 置いた物がビルドの物と同じか SHA-256 で確かめる → CHANGES.txt に足す → 置いた exe に登録簿を書かせる。
 # exe の置き換えか確かめに失敗したら前の版に戻し、CHANGES.txt と registry.json は書かない。
 param(
@@ -9,7 +9,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-$repo = Split-Path $root -Parent
+$repo = $root
 if (-not $BuildDir) { $BuildDir = Join-Path $root "build" }
 if (-not $Dest) {
     # 作業ツリーからでも本体の checkout の out\nem に置く
@@ -64,7 +64,7 @@ if (Test-Path -LiteralPath $js) {
     Copy-Item -Path (Join-Path $js "*") -Destination $d -Recurse -Force
 }
 
-# ---- 置いた exe の版の情報（next/cmake/build-info.cmake）が、今の HEAD の commit か
+# ---- 置いた exe の版の情報（cmake/build-info.cmake）が、今の HEAD の commit か
 $stamp = $null
 $product = [string](Get-Item -LiteralPath (Join-Path $Dest "nem.exe")).VersionInfo.ProductVersion
 if ($product -match '^(\S+) \((\S+), \d{4}-\d\d-\d\d (\d\d:\d\d)\)$') { $stamp = @{ version = $Matches[1]; commit = $Matches[2]; time = $Matches[3] } }

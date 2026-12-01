@@ -1,5 +1,5 @@
 ﻿# 起動の確かめ: 隔離した環境で前面を奪わずに起動し、窓を撮り（PrintWindow）、WM_CHAR などを窓へ PostMessage して、閉じる。
-#   powershell -File next\launch-check.ps1 -Exe <nem.exe> -Png <出力.png> [-Type "abc"] [-Files path,...]
+#   powershell -File launch-check.ps1 -Exe <nem.exe> -Png <出力.png> [-Type "abc"] [-Files path,...]
 # SendInput などの実入力の注入は使わない（利用者の窓に漏れない）。起こしたプロセスだけを終わらせる。
 param(
     [Parameter(Mandatory = $true)][string]$Exe,

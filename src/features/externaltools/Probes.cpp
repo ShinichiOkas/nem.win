@@ -268,7 +268,7 @@ ToolReport probeWebView2(Editor& ed, const std::wstring&) {
     r.fixes.push_back(L"WebView2 Runtime（Evergreen）を入れるか修復して、nem を起こし直す: https://developer.microsoft.com/microsoft-edge/webview2/");
   } else if (!files) {
     r.state = ToolState::Partial;
-    r.fixes.push_back(L"同梱の JS を exe の隣の nem-resources\\modes に置いて、nem を起こし直す（next\\build.ps1・next\\install.ps1 が置く）");
+    r.fixes.push_back(L"同梱の JS を exe の隣の nem-resources\\modes に置いて、nem を起こし直す（install.bat が置く）");
   }
   return r;
 }
@@ -492,7 +492,7 @@ ToolReport probeRemote(Editor& ed, const std::wstring&) {
   optionLine(ed, r, L"remote-enabled", L"。nil なら起動時に口を開かない（変えたら nem を起こし直す）");
   optionLine(ed, r, L"remote-allow-write", L"。nil なら外からは読むだけ");
   r.state = mcp && agent && open ? ToolState::Ok : (!mcp && !agent && !open ? ToolState::Missing : ToolState::Partial);
-  if (!mcp || !agent) r.fixes.push_back(L"nem-mcp.exe・nem-agent.exe を nem の exe と同じ場所に置く（next\\install.ps1）");
+  if (!mcp || !agent) r.fixes.push_back(L"nem-mcp.exe・nem-agent.exe を nem の exe と同じ場所に置く（install.bat が置く）");
   if (!open) r.fixes.push_back(L"口は起動のときに開く。remote-enabled が t で、ほかの nem が同じ口で受けていないかを確かめて起こし直す（nem-agent は口が無くても使える）");
   return r;
 }

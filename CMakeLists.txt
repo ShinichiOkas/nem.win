@@ -1,4 +1,4 @@
-# nem.win の作り直し（ブランチ rewrite）。今の src/ を土台にしない独立のプロジェクト。
+# nem.win — Windows 専用・ネイティブの Emacs 系エディタ（W-1: C++20 / Win32 / DirectWrite+Direct2D / MSVC）。
 # 境目は include/nem/ の 4 つ（Text.h・Snapshot.h・Input.h・JsPort.h）と Base.h。docs/architecture-win.md「境目の固定」。
 #
 # 部品と依存の向き（左は右だけを見る。逆向きの include・link をしない）:
@@ -9,8 +9,9 @@
 #   NemShell    : 窓・DirectComposition・DirectWrite・TSF・OS 連携             → NemBoundary だけ（中核の内部を見ない）
 #   nem    : 部品をつなぐ exe                                           → 全部
 # ビルド: VsDevCmd（x64）の下で
-#   cmake -S next -B next/build -G Ninja -DCMAKE_BUILD_TYPE=Release
-#   cmake --build next/build --parallel 8
+#   cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+#   cmake --build build --parallel 8
+# 普段は build.ps1（VsDevCmd・順番待ちの lock.ps1・並列数を自分で扱う）
 cmake_minimum_required(VERSION 3.25)
 project(nem LANGUAGES CXX)
 
@@ -30,7 +31,7 @@ set(NEM_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
 # 版の番号の置き場は根の version.txt の 1 つだけ。大.小は対応している共通仕様の版、3 つ目は同じ仕様の版の中の修正番号
 # （修正版を配るたびに上げる。nem.mac とは別に数え、仕様の版が上がったら 0 に戻す）。commit と日時は毎回のビルドで入る（cmake/build-info.cmake）
-set(nem_version_file "${CMAKE_CURRENT_SOURCE_DIR}/../version.txt")
+set(nem_version_file "${CMAKE_CURRENT_SOURCE_DIR}/version.txt")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${nem_version_file}")
 file(STRINGS "${nem_version_file}" NEM_VERSION_TEXT LIMIT_COUNT 1)
 if(NOT NEM_VERSION_TEXT MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
@@ -77,7 +78,7 @@ add_executable(nem-agent src/nem-agent/main.cpp)
 target_link_libraries(nem-agent PRIVATE NemCore NemJsHost)
 
 # registry.json（共通仕様の生成物）を中核に埋め込む（コマンド・キー・顔・設定項目の正）
-set(nem_registry "${CMAKE_CURRENT_SOURCE_DIR}/../external/nem.mac/docs/spec/generated/registry.json")
+set(nem_registry "${CMAKE_CURRENT_SOURCE_DIR}/external/nem.mac/docs/spec/generated/registry.json")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${nem_registry}")
 file(READ "${nem_registry}" nem_registry_hex HEX)
 string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," nem_registry_bytes "${nem_registry_hex}")
@@ -88,8 +89,8 @@ add_library(NemJsHost STATIC src/jshost/WebView2Host.cpp)
 target_link_libraries(NemJsHost PUBLIC NemBoundary)
 # WebView2 SDK（install.bat の [3/5] が external/webview2-sdk に取る。別の場所は -DNEM_WEBVIEW2_SDK=<dir>）
 # 既定は上のディレクトリへたどって最初に在る external/webview2-sdk（.claude/worktrees の下の作業ツリーは元の checkout の物を使う）
-set(nem_sdk_default "${CMAKE_CURRENT_SOURCE_DIR}/../external/webview2-sdk")
-set(nem_up "${CMAKE_CURRENT_SOURCE_DIR}")
+set(nem_sdk_default "${CMAKE_CURRENT_SOURCE_DIR}/external/webview2-sdk")
+set(nem_up "${CMAKE_CURRENT_SOURCE_DIR}/.")
 foreach(nem_i RANGE 1 6)
   get_filename_component(nem_up "${nem_up}" DIRECTORY)
   if(EXISTS "${nem_up}/external/webview2-sdk/build/native/include/WebView2.h")
@@ -139,7 +140,7 @@ target_link_libraries(nem PRIVATE NemCore NemJsHost NemShell NemPreview)
 # exe の版の情報（src/app/version.rc）に同じ値を入れる。値が変わるので、毎回その 2 つを作り直してリンクする
 set(nem_build_info "${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.h")
 add_custom_target(nem-build-info
-  COMMAND ${CMAKE_COMMAND} "-DNEM_REPO=${CMAKE_CURRENT_SOURCE_DIR}/.." "-DNEM_OUT=${nem_build_info}" "-DNEM_VERSION=${NEM_VERSION_TEXT}"
+  COMMAND ${CMAKE_COMMAND} "-DNEM_REPO=${CMAKE_CURRENT_SOURCE_DIR}" "-DNEM_OUT=${nem_build_info}" "-DNEM_VERSION=${NEM_VERSION_TEXT}"
           -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/build-info.cmake"
   BYPRODUCTS "${nem_build_info}"
   VERBATIM)
@@ -151,10 +152,10 @@ set_source_files_properties(src/app/version.rc PROPERTIES OBJECT_DEPENDS "${nem_
 target_include_directories(nem PRIVATE "$<$<COMPILE_LANGUAGE:RC>:${CMAKE_CURRENT_BINARY_DIR}/generated>")
 
 # アプリのアイコン（役 B）。静的ライブラリの .rc は exe に入らないので exe に直接足す。.ico は scripts/make-ico.ps1 で作る。
-set(NEM_ICON_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../external/nem.mac/Resources/AppIcon.png")
+set(NEM_ICON_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/external/nem.mac/Resources/AppIcon.png")
 if(EXISTS "${NEM_ICON_SOURCE}")
   set(NEM_ICON "${CMAKE_CURRENT_BINARY_DIR}/nem.ico")
-  set(NEM_ICON_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/make-ico.ps1")
+  set(NEM_ICON_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/scripts/make-ico.ps1")
   add_custom_command(OUTPUT "${NEM_ICON}"
     COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File "${NEM_ICON_SCRIPT}" -Source "${NEM_ICON_SOURCE}" -Output "${NEM_ICON}"
     DEPENDS "${NEM_ICON_SOURCE}" "${NEM_ICON_SCRIPT}" VERBATIM)

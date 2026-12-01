@@ -1,7 +1,7 @@
 ﻿# 共通仕様の確かめ（conformance.md の 2 段）: 隔離した環境で nem を窓なしで走らせる。
 #   1) 登録簿の突き合わせ: --dump-registry → external\nem.mac\scripts\spec-diff.py（Python は OS にある物。パッケージは要らない）
 #   2) 振る舞いの台本: --conformance
-#   powershell -File next\conformance.ps1 [-Exe next\build\nem.exe] [-Out <出力のディレクトリ>] [-Only 01*,07*]
+#   powershell -File conformance.ps1 [-Exe build\nem.exe] [-Out <出力のディレクトリ>] [-Only 01*,07*]
 param(
     [string]$Exe = "",
     [string]$Out = "",
@@ -12,7 +12,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-$repo = Split-Path $root -Parent
+$repo = $root
 if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 if (-not $Out) { $Out = Join-Path $root "build\conformance" }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null

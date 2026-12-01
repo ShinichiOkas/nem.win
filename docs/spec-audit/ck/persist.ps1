@@ -1,9 +1,9 @@
-﻿# commands §9.6（名前を付けたマクロの保存）・concepts §9.3（savehist）: 同じ NEM_HOME（一時フォルダ）で nem-next を 2 回起こして確かめる。
-#   powershell -File docs\spec-audit\ck\persist.ps1 [-Exe next\build\nem-next.exe]
+﻿# commands §9.6（名前を付けたマクロの保存）・concepts §9.3（savehist）: 同じ NEM_HOME（一時フォルダ）で nem を 2 回起こして確かめる。
+#   powershell -File docs\spec-audit\ck\persist.ps1 [-Exe build\nem.exe]
 param([string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $repo = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
-if (-not $Exe) { $Exe = Join-Path $repo "next\build\nem-next.exe" }
+if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ck-persist-" + $PID)
 $nemHome = Join-Path $tmp "nemhome"
 New-Item -ItemType Directory -Force -Path $nemHome | Out-Null
@@ -11,7 +11,7 @@ $envs = @{ "NEM_HOME" = $nemHome; "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-P
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-. (Join-Path $repo "next\lock.ps1")
+. (Join-Path $repo "lock.ps1")
 $lock = Enter-NemLock
 $script:failed = 0
 function Run-Nem([string]$name, [string]$steps) {

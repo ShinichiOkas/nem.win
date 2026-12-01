@@ -1,5 +1,5 @@
 # Unsaved content must survive a Windows shutdown/sign-out query and repeated close buttons. (ASCII only.)
-#   powershell -File next\quit-check.ps1 [-Exe next\build\nem.exe]
+#   powershell -File quit-check.ps1 [-Exe build\nem.exe]
 # Starts nem off screen (isolated NEM_HOME), sends window messages to that window only. Nothing is shut down:
 # WM_QUERYENDSESSION only asks the window, and WM_ENDSESSION is sent with wParam=0 (cancelled).
 param([string]$Exe = "")

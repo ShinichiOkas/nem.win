@@ -5,7 +5,7 @@ set(commit "unknown")
 find_program(NEM_GIT git)
 if(NEM_GIT)
   # 別のリポジトリの中に置いたソースで、外側の commit を名乗らない
-  execute_process(COMMAND "${NEM_GIT}" -C "${NEM_REPO}" ls-files --error-unmatch next/CMakeLists.txt
+  execute_process(COMMAND "${NEM_GIT}" -C "${NEM_REPO}" ls-files --error-unmatch CMakeLists.txt
     RESULT_VARIABLE tracked OUTPUT_QUIET ERROR_QUIET)
   execute_process(COMMAND "${NEM_GIT}" -C "${NEM_REPO}" rev-parse --short HEAD
     RESULT_VARIABLE head_result OUTPUT_VARIABLE head OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
@@ -21,7 +21,7 @@ if(NEM_GIT)
 endif()
 string(TIMESTAMP now "%Y-%m-%d %H:%M:%S")
 string(SUBSTRING "${now}" 0 16 minute)
-file(WRITE "${NEM_OUT}" "// next/cmake/build-info.cmake が毎回のビルドで書く
+file(WRITE "${NEM_OUT}" "// cmake/build-info.cmake が毎回のビルドで書く
 #define NEM_BUILD_COMMIT \"${commit}\"
 #define NEM_BUILD_TIME \"${now}\"
 #define NEM_BUILD_PRODUCT_VERSION \"${NEM_VERSION} (${commit}, ${minute})\"

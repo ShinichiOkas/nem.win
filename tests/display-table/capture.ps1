@@ -1,5 +1,5 @@
 ﻿# 表の見え方（display.md §6・§7）を画面の外の窓で撮り直す。前面もキー入力も取らず、IME・クリップボード・利用者の設定に触れない。
-#   pwsh -File next\tests\display-table\capture.ps1 [-Exe next\build\nem.exe] [-Out <出力のディレクトリ>] [-Only ime-*]
+#   pwsh -File tests\display-table\capture.ps1 [-Exe build\nem.exe] [-Out <出力のディレクトリ>] [-Only ime-*]
 # 出力は <名前>.png。目で見て確かめる（合否は出さない）。変換中の文字は試験の形だけの差し込み口 NEM_TEST_COMPOSITION で出す。
 param(
     [string]$Exe = "",
@@ -8,11 +8,10 @@ param(
     [int]$Seconds = 9
 )
 $ErrorActionPreference = "Stop"
-$next = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$repo = Split-Path $next -Parent
-if (-not $Exe) { $Exe = Join-Path $next "build\nem.exe" }
+$repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
-if (-not $Out) { $Out = Join-Path $next "build\capture-table" }
+if (-not $Out) { $Out = Join-Path $repo "build\capture-table" }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path -LiteralPath $Out).Path
 $sample = Join-Path $repo "external\nem.mac\Tests\ui\markdown-sample.md"
@@ -31,7 +30,7 @@ $cases = @(
     @{ name = "ime-truncate"; theme = "dark"; init = 'nem.keys("M-x"); nem.insert("toggle-truncate-lines"); nem.keys("RET");' + (Find "段落を選ぶ") + 'nem.keys("RET C-e");'; composition = $long }
 )
 
-. (Join-Path $next "lock.ps1")
+. (Join-Path $repo "lock.ps1")
 Add-Type -AssemblyName System.Drawing
 foreach ($c in @($cases | Where-Object { $_.name -like $Only })) {
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-capture-{0}-{1}" -f $PID, $c.name)

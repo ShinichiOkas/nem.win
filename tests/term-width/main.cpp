@@ -1,6 +1,6 @@
 // 端末エミュレータの文字の幅（terminal.md §3.7）の単体の確かめ。解析器にバイト列を直接渡すだけで、
 // プロセス・シェル・ConPTY は起こさない。
-//   powershell -File next\build.ps1 -Target nem-term-test; next\build\nem-term-test.exe
+//   powershell -File build.ps1 -Target nem-term-test; build\nem-term-test.exe
 #include <icu.h>
 
 #include <cstdio>

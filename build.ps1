@@ -1,9 +1,14 @@
-﻿# nem（作り直し）のビルド。VsDevCmd（x64）を自分で読み、名前付きミューテックスを取ってから CMake＋Ninja で組む。
-#   powershell -File next\build.ps1 [-Target nem] [-Jobs <数>] [-BuildDir next\build]
+﻿# nem.win のビルドと配置。VsDevCmd（x64）を自分で読み、名前付きミューテックスを取ってから CMake＋Ninja で build\ に組み
+# （nem.exe・nem-mcp.exe・nem-agent.exe と nem-resources\）、続けて install.ps1 で置き先へ置く。
+#   powershell -File build.ps1 [-InstallDir <dir>] [-NoInstall] [-Target <名前>] [-Jobs <数>] [-BuildDir build]
+# 置き先: 1. -InstallDir  2. 環境変数 AGENT_INSTALL_DIR  3. %USERPROFILE%\.local\bin
+# -NoInstall か -Target を指定した時はビルドだけ（試験や起動版を作る時は -NoInstall）。スタートメニューは install.bat（install.ps1）が作る。
 param(
     [string]$Target = "",
     [int]$Jobs = 0,   # 0 は残りに応じて（lock.ps1: 20 GB 以上なら 12、未満なら 4）
-    [string]$BuildDir = ""
+    [string]$BuildDir = "",
+    [string]$InstallDir = "",
+    [switch]$NoInstall
 )
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
@@ -12,7 +17,7 @@ if (-not $BuildDir) { $BuildDir = Join-Path $root "build" }
 if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
     $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    if (-not $vs) { Write-Host "[next] FAIL: Visual Studio Build Tools not found"; exit 1 }
+    if (-not $vs) { Write-Host "[build] FAIL: Visual Studio Build Tools not found"; exit 1 }
     $devcmd = Join-Path $vs "Common7\Tools\VsDevCmd.bat"
     $lines = cmd /c "`"$devcmd`" -arch=x64 -host_arch=x64 -no_logo && set"
     foreach ($l in $lines) {
@@ -54,7 +59,7 @@ function Remove-NemObjectsWithoutDeps([string]$Dir) {
             if (Test-Path -LiteralPath $obj) { Remove-Item -LiteralPath $obj -Force; $count++ }
         }
     }
-    if ($count) { Write-Host "[next] removed $count object(s) built without header dependencies" }
+    if ($count) { Write-Host "[build] removed $count object(s) built without header dependencies" }
 }
 
 $lock = $null
@@ -63,7 +68,7 @@ $oldCp = $null
 try {
     $lock = Enter-NemLock
     if ($Jobs -le 0) { $Jobs = $lock.Jobs }
-    Write-Host ("[next] jobs={0} (commit headroom {1:N0} GB)" -f $Jobs, $lock.FreeGB)
+    Write-Host ("[build] jobs={0} (commit headroom {1:N0} GB)" -f $Jobs, $lock.FreeGB)
     # ビルドの道具（ninja・cl・link）は子が引き継ぐので、このプロセスを BelowNormal にして利用者の作業を先にする
     $self = [System.Diagnostics.Process]::GetCurrentProcess()
     $oldPriority = $self.PriorityClass
@@ -75,12 +80,23 @@ try {
     $null = [NemBuild.Console]::SetConsoleCP([NemBuild.Console]::GetACP())
     $null = [NemBuild.Console]::SetConsoleOutputCP([NemBuild.Console]::GetACP())
     $configure = @("-S", $root, "-B", $BuildDir, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release")
+    # 作り直し前のコードの時の構成（同じ build\・同じソースの場所で CMakeCache が残る）は引き継がない。構成だけを消して組み直す
+    $mark = Join-Path $BuildDir "nem-build-tree.txt"
+    if ((Test-Path -LiteralPath (Join-Path $BuildDir "CMakeCache.txt")) -and -not (Test-Path -LiteralPath $mark)) {
+        Write-Host "[build] removing a CMake cache that this script did not make (older source tree): $BuildDir"
+        foreach ($f in @("CMakeCache.txt", "build.ninja", "CMakeFiles", ".ninja_deps", ".ninja_log")) {
+            $path = Join-Path $BuildDir $f
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+        }
+    }
+    New-Item -ItemType Directory -Force -Path $BuildDir | Out-Null
+    Set-Content -LiteralPath $mark -Value "nem.win build tree (made by build.ps1)" -Encoding Ascii
     if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "build.ninja"))) {
         & cmake @configure
         if ($LASTEXITCODE -ne 0) { exit 1 }
     }
     if (-not (Test-NemDepsPrefix $BuildDir)) {
-        Write-Host "[next] msvc_deps_prefix does not match cl (code page differs): reconfiguring, rebuilding all"
+        Write-Host "[build] msvc_deps_prefix does not match cl (code page differs): reconfiguring, rebuilding all"
         $sdk = Select-String -LiteralPath (Join-Path $BuildDir "CMakeCache.txt") -Pattern '^NEM_WEBVIEW2_SDK:[^=]*=(.+)$' | Select-Object -First 1
         if ($sdk -and (Test-Path -LiteralPath $sdk.Matches[0].Groups[1].Value)) { $configure += "-DNEM_WEBVIEW2_SDK=" + $sdk.Matches[0].Groups[1].Value }
         # CMakeFiles（.obj もこの下）ごと消して、全部作り直す。cmake --fresh は残った build.ninja で失敗するので手で消す
@@ -90,7 +106,7 @@ try {
         }
         & cmake @configure
         if ($LASTEXITCODE -ne 0) { exit 1 }
-        if (-not (Test-NemDepsPrefix $BuildDir)) { Write-Host "[next] FAIL: msvc_deps_prefix still does not match cl /showIncludes"; exit 1 }
+        if (-not (Test-NemDepsPrefix $BuildDir)) { Write-Host "[build] FAIL: msvc_deps_prefix still does not match cl /showIncludes"; exit 1 }
     }
     Remove-NemObjectsWithoutDeps $BuildDir
     $extra = @()
@@ -101,7 +117,7 @@ try {
     $modes = Join-Path $BuildDir "nem-resources\modes"
     New-Item -ItemType Directory -Force -Path $modes | Out-Null
     . (Join-Path $root "copy-modes.ps1")
-    foreach ($n in @(Copy-NemModes (Join-Path (Split-Path $root -Parent) "external\nem.mac") $modes)) { Write-Host "[next] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
+    foreach ($n in @(Copy-NemModes (Join-Path $root "external\nem.mac") $modes)) { Write-Host "[build] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
 } finally {
     if ($oldCp -and $oldCp[1]) {
         $null = [NemBuild.Console]::SetConsoleCP($oldCp[0])
@@ -109,5 +125,11 @@ try {
     }
     if ($self) { $self.PriorityClass = $oldPriority }
     Exit-NemLock $lock
+}
+if (-not $NoInstall -and -not $Target) {
+    $installArgs = @("-NoBuild", "-NoShortcut", "-BuildDir", $BuildDir)
+    if ($InstallDir) { $installArgs += @("-InstallDir", $InstallDir) }   # 空の引数は 5.1 が子へ渡さないので、指定がある時だけ
+    & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "install.ps1") @installArgs
+    if ($LASTEXITCODE -ne 0) { exit 1 }
 }
 exit 0

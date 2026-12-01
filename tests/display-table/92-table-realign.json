@@ -1,4 +1,4 @@
-{"name":"92-table-realign","doc":"display.md 6: the table is realigned after a cell is edited. Run: next\\conformance.ps1 -SkipRegistry -ScriptDir next\\tests\\display-table","steps":[
+{"name":"92-table-realign","doc":"display.md 6: the table is realigned after a cell is edited. Run: conformance.ps1 -SkipRegistry -ScriptDir tests\\display-table","steps":[
  {"call":"markdown-mode"},
  {"type":"| a | b |"},{"keys":"RET"},
  {"type":"|---|---|"},{"keys":"RET"},

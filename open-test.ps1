@@ -1,6 +1,6 @@
 # 起動の口の確かめ（files-state §1.8・§4）: 画面の外・非アクティブの nem を隔離して起こし、2 つ目の起動の受け渡し・
 # +行・nemac:// を、外の口（NEM_HOME\nem.sock の読むだけのコマンド）で見る。利用者の ~/.nem・レジストリ・クリップボードに触れない。
-#   powershell -File next\open-test.ps1 [-Exe next\build\nem.exe]
+#   powershell -File open-test.ps1 [-Exe build\nem.exe]
 param([string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot

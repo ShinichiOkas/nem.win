@@ -4,8 +4,8 @@
 // 誤りは NemError を投げる（コマンドの本体の誤りは呼び手がエコー・JS の Error・外の口の error に直す）。
 //
 // 機能を足す役の決まり:
-//   1. next/src/features/<機能>.cpp に namespace nem::core の `void register<機能>(Editor&)` を書き、next/src/core/Features.cpp の
-//      一覧に宣言と呼び出しを 1 行ずつ足す（衝突したら両方を残す）。next/src/features/ の *.cpp は CMake が自分で拾うので
+//   1. src/features/<機能>.cpp に namespace nem::core の `void register<機能>(Editor&)` を書き、src/core/Features.cpp の
+//      一覧に宣言と呼び出しを 1 行ずつ足す（衝突したら両方を残す）。src/features/ の *.cpp は CMake が自分で拾うので
 //      CMakeLists.txt は直さなくてよい（要る .lib がある時だけ足す）。
 //   2. 全 227 コマンドは registry.json（external/nem.mac/docs/spec/generated）から「未実装」で登録済み。
 //      本体を入れるのは editor.implement(L"名前", body)（引数の宣言・doc・戻り値の型・remote は登録済みのまま）。

@@ -1,6 +1,6 @@
 // worker の場の包み（役 D）。利用者の JS はこの worker の大域で classic script（importScripts）として走る（js-api §1.1）。
 // 同期の口: 要求を頁へ postMessage し、SharedArrayBuffer の札を Atomics.wait で待つ（待つのは worker だけ）。
-// 線の符号（相手は next/src/core/JsPort.cpp。頁 relay.js は取り次ぐだけ）:
+// 線の符号（相手は src/core/JsPort.cpp。頁 relay.js は取り次ぐだけ）:
 //   worker → 中核: "Q<op>\x1f<引数の JSON の配列>"（nem.* 1 回） / "T<結果>"（入口・折り返しの終わり）
 //     結果: "R<JSON>" 値 / "E<JS error: …>" 例外 / "X<JS error（async）: …>" 戻る時点で失敗した Promise /
 //           "L<String(e)>\x1e<行>" 読み込みの誤り

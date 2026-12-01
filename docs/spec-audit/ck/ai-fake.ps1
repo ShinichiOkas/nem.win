@@ -1,11 +1,11 @@
 ﻿# 仕様の監査のうち AI の道（concepts §3.1・§4.4・§6.1、commands §3.1・§3.3・§11.3）を、手元の偽の Ollama（127.0.0.1）で確かめる。
 # クラウドも本物の LLM も呼ばない。
-#   powershell -File docs\spec-audit\ck\ai-fake.ps1 [-Exe next\build\nem-next.exe]
+#   powershell -File docs\spec-audit\ck\ai-fake.ps1 [-Exe build\nem.exe]
 param([string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $repo = Split-Path (Split-Path (Split-Path $here -Parent) -Parent) -Parent
-if (-not $Exe) { $Exe = Join-Path $repo "next\build\nem-next.exe" }
+if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ck-ai-" + $PID)
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -114,7 +114,7 @@ dump models
     $file = Join-Path $work "ai.txt"
     [System.IO.File]::WriteAllText($file, $steps.Replace("`r`n", "`n"), $utf8)
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-    $out = (& (Join-Path $repo "next\drive-check.ps1") -Script $file -Exe $Exe 6>&1 | Out-String).Replace("`r`n", "`n")
+    $out = (& (Join-Path $repo "drive-check.ps1") -Script $file -Exe $Exe 6>&1 | Out-String).Replace("`r`n", "`n")
     function Section([string]$n) { $m = [regex]::Match($out, "(?ms)^##### dump $n`n(.*?)(?=^##### |\z)"); return $m.Groups[1].Value }
     Expect "llm は有効でない領域を置き換える" ((Section "replaced").Contains("| keep REPLACED tail")) (Section "replaced")
     Expect "llm の置き換えは 1 回で戻る" ((Section "undone").Contains("| keep OLD tail")) (Section "undone")

@@ -1,10 +1,10 @@
 ﻿# 仕様の監査（概念・コマンド・キー）の台本を走らせる。失敗した段は元の *.nemt の行で示す。
-#   powershell -File docs\spec-audit\ck\run.ps1 [-Only c-buffers*] [-Exe next\build\nem-next.exe]
+#   powershell -File docs\spec-audit\ck\run.ps1 [-Only c-buffers*] [-Exe build\nem.exe]
 param([string[]]$Only = @(), [string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $repo = Split-Path (Split-Path (Split-Path $here -Parent) -Parent) -Parent
-if (-not $Exe) { $Exe = Join-Path $repo "next\build\nem-next.exe" }
+if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $gen = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ck-gen-" + $PID)
 $out = Join-Path $gen "out"
 try {
@@ -14,7 +14,7 @@ try {
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
     $null = & python -I (Join-Path $here "gen.py") $gen @($srcs | ForEach-Object { $_.FullName })
     if ($LASTEXITCODE -ne 0) { throw "gen.py failed" }
-    $lines = & (Join-Path $repo "next\conformance.ps1") -Exe $Exe -Out $out -SkipRegistry -ScriptDir $gen 6>&1
+    $lines = & (Join-Path $repo "conformance.ps1") -Exe $Exe -Out $out -SkipRegistry -ScriptDir $gen 6>&1
     foreach ($l in $lines) {
         $s = [string]$l
         if ($s -match '^FAIL (\S+) #(\d+): (.*)$') {

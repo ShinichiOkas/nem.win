@@ -9,11 +9,11 @@
 - **未着手**: まだ作っていない
 - **対象外**: 作らない。理由を添える
 
-状態の列は作り直しの版（`next/`・nem-next）のもの。登録の名前は nem-next（入れてある nem とは別）。インストールは `next\install.ps1`（`-Register` を付けた時だけ、次の起動から登録する）。
+状態の列は今の版のもの。登録の名前は作り直し前の nem.win と同じ。インストールは `install.ps1`（`-Register` を付けた時だけ、次の起動から登録する）。
 
-リポジトリの根の `install.bat` は作り直しの版を組んで nem-next の名前で置く（引数は `next\install.ps1` へ。置き先は -InstallDir → AGENT_INSTALL_DIR → %USERPROFILE%\.local\bin。入れてある nem・nem-resources には触れない）。
+リポジトリの根の `install.bat` は nem を組んで置く（引数は `install.ps1` へ。置き先は -InstallDir → AGENT_INSTALL_DIR → %USERPROFILE%\.local\bin。同じ置き先に前の nem があれば置き換える）。
 
-登録を消す: `next\install.ps1 -Unregister`（印・この置き先を指すスタートメニューの項目・`nem-next --unregister-shell` で HKCU の nem-next の登録とジャンプリストの最近。exe と資源は残す）。消す中身は `NEM_SHELL_REGISTER_DUMP=<file>` を立てて `nem-next --unregister-shell` で書き出せる（何も消さない）。実際に消すところは未確認。
+登録を消す: `install.ps1 -Unregister`（印・この置き先を指すスタートメニューの項目・`nem --unregister-shell` で HKCU の nem の登録とジャンプリストの最近。exe と資源は残す）。消す中身は `NEM_SHELL_REGISTER_DUMP=<file>` を立てて `nem --unregister-shell` で書き出せる（何も消さない）。実際に消すところは未確認。
 
 試験の口: `NEM_OS_DUMP=<file>`（通知・共有・外へのドラッグを OS に出さず、中身を書き出す）・`NEM_TEST_DROP=<file>`（試験の形だけ。ファイルの文字を窓の受け口へ直接落とす）。
 
@@ -25,7 +25,7 @@
 
 - **通知**: nem.mac は OS の通知を出さない（`Sources/` に UserNotifications・Dock の跳ねの呼び出しは無く、あるのは `NSSound.beep` だけ。nem.mac の `docs/os-integration.md` の通知は未着手）。nem.win の通知は nem.mac に手本の無い Windows 側の追加。
 - **共有・ドラッグ＆ドロップ**: nem.mac のコードに窓へのドロップ（NSDraggingDestination）・共有（NSSharingServicePicker）の実装は無い（同じ表で未着手）。
-- **メニュー**: nem.mac の `AppDelegate.buildMenu` の項目は、「nem を隠す」（Windows に当たる操作が無い）を除いて nem-next にある。「nem について」「設定…」「終了」は mac の nem メニューの代わりにヘルプとファイルに置いている。nem.mac に無かった「コマンドを実行…」「新しいフレーム」「ヘルプの一覧」「キーの説明」は外した（利用者に見える物は nem.mac と同じ、の決まり。コマンドは M-x とキーで使える）。「ファイル > 選択範囲を共有…」は Windows の共有のための項目（mac には無い）。
+- **メニュー**: nem.mac の `AppDelegate.buildMenu` の項目は、「nem を隠す」（Windows に当たる操作が無い）を除いて nem にある。「nem について」「設定…」「終了」は mac の nem メニューの代わりにヘルプとファイルに置いている。nem.mac に無かった「コマンドを実行…」「新しいフレーム」「ヘルプの一覧」「キーの説明」は外した（利用者に見える物は nem.mac と同じ、の決まり。コマンドは M-x とキーで使える）。「ファイル > 選択範囲を共有…」は Windows の共有のための項目（mac には無い）。
 
 ## 表
 

@@ -1,8 +1,8 @@
 @echo off
-REM nem.win install: submodule -> WebView2 SDK -> toolchain check -> next\install.ps1
+REM nem.win install: submodule -> WebView2 SDK -> toolchain check -> install.ps1
 REM Run after clone and after every git pull. ASCII / CRLF.
 REM Installs nem.exe, nem-mcp.exe, nem-agent.exe and nem-resources (replaces a previously installed nem in the same folder).
-REM Arguments are passed to next\install.ps1 (e.g. install.bat -InstallDir D:\tools -NoShortcut).
+REM Arguments are passed to install.ps1 (e.g. install.bat -InstallDir D:\tools -NoShortcut).
 REM Install dir: 1. -InstallDir  2. AGENT_INSTALL_DIR  3. %%USERPROFILE%%\.local\bin
 setlocal
 cd /d "%~dp0"
@@ -13,7 +13,6 @@ set WV2_DIR=external\webview2-sdk
 
 echo [1/%N%] cleaning leftovers (*.deleteme, ~*)
 del /q "*.deleteme" >nul 2>&1
-if exist "next" del /q /s "next\*.deleteme" >nul 2>&1
 for /f "delims=" %%f in ('dir /b /a-d "~*" 2^>nul') do del /q "%%f" >nul 2>&1
 
 echo [2/%N%] git submodule update --init --recursive
@@ -22,7 +21,7 @@ if errorlevel 1 goto :fail_submodule
 if not exist "external\nem.mac\docs\spec\README.md" goto :fail_submodule_empty
 if not exist "external\nem.mac\Resources\modes\*.js" goto :fail_submodule_empty
 
-echo [3/%N%] WebView2 SDK %WV2_VER% (NuGet Microsoft.Web.WebView2 into %WV2_DIR%, required: nem-next needs it to run JavaScript)
+echo [3/%N%] WebView2 SDK %WV2_VER% (NuGet Microsoft.Web.WebView2 into %WV2_DIR%, required: nem needs it to run JavaScript)
 REM Windows SDK does not ship WebView2.h; fetch the .nupkg (zip) from nuget.org and expand it.
 REM Only the header and the static loader are used (W-2). No DLL is distributed.
 if exist "%WV2_DIR%\build\native\include\WebView2.h" if exist "%WV2_DIR%\build\native\x64\WebView2LoaderStatic.lib" goto :have_wv2
@@ -62,10 +61,10 @@ if errorlevel 1 goto :fail_no_cmake
 :have_cmake
 cmake --version | findstr /i version
 
-echo [5/%N%] next\install.ps1 (build + install nem-next and bundled JavaScript + check the installed files)
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0next\install.ps1" %*
+echo [5/%N%] install.ps1 (build + install nem and bundled JavaScript + check the installed files)
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" %*
 if errorlevel 1 goto :fail_build
-echo OK: nem-next is built, installed and checked.
+echo OK: nem is built, installed and checked.
 exit /b 0
 
 :fail_submodule
@@ -85,5 +84,5 @@ exit /b 1
 echo FAIL: cmake not found. Install: winget install Kitware.CMake  (or add the CMake component to Build Tools)
 exit /b 1
 :fail_build
-echo FAIL: next\install.ps1 failed
+echo FAIL: install.ps1 failed
 exit /b 1

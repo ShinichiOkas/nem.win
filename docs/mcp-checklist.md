@@ -85,14 +85,14 @@
 
 ## Claude Code への登録（利用者が自分で実行する）
 
-起動版の nem-next を Claude Code から操作する場合の 1 例（PowerShell）:
+起動版の nem を Claude Code から操作する場合の 1 例（PowerShell）:
 
 ```powershell
-claude mcp add nem-next -- S:\work\develop\nem.win\out\next\nem-mcp.exe
+claude mcp add nem -- <リポジトリの場所>\out\nem\nem-mcp.exe
 ```
 
-- この形はいまのプロジェクトだけの登録。どのプロジェクトでも使うなら `claude mcp add -s user nem-next -- …`。
+- この形はいまのプロジェクトだけの登録。どのプロジェクトでも使うなら `claude mcp add -s user nem -- …`。
 - 入れた版（`~/.local/bin`）なら `claude mcp add nem -- "$env:USERPROFILE\.local\bin\nem-mcp.exe"`。
-- nem-next と入れてある nem は同じ口（`%USERPROFILE%\.nem\nem.sock`）を使う。先に起動した方が受ける（K-AI-3）。すでに `nem` を登録してあれば、そのままでも口を受けている方につながる。
-- 分けて使うなら、nem-next を環境変数 `NEM_SOCKET` を付けて起動し、登録にも同じ値を付ける: `claude mcp add nem-next -e NEM_SOCKET=C:\Users\<名前>\.nem\next.sock -- …`
+- 起動版の nem と作り直し前の nem は同じ口（`%USERPROFILE%\.nem\nem.sock`）を使う。先に起動した方が受ける（K-AI-3）。すでに `nem` を登録してあれば、そのままでも口を受けている方につながる。
+- 分けて使うなら、起動版の nem を環境変数 `NEM_SOCKET` を付けて起動し、登録にも同じ値を付ける: `claude mcp add nem -e NEM_SOCKET=C:\Users\<名前>\.nem\second.sock -- …`
 - 既定は読むだけ。書き換えも許すなら nem で `M-x set-option remote-allow-write t`。一覧は Claude Code が取り直すまで古いまま（§3.6）。

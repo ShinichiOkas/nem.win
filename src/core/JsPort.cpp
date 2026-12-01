@@ -1,5 +1,5 @@
 // JsPort（中核の側）: 線の符号・答えの待ち・折り返し・タイマー。役 D。nem.* の意味は NemApi（中核）が持つ。
-// 中核のスレッドだけが使う。線の形は next/js/worker.js の頭の注を見る。守る節: js-api §1.3・§2.2・§3.0.1・§3.8・§5。
+// 中核のスレッドだけが使う。線の形は js/worker.js の頭の注を見る。守る節: js-api §1.3・§2.2・§3.0.1・§3.8・§5。
 #include "nem/JsPort.h"
 
 #include <windows.h>

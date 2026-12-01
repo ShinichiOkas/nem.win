@@ -1,7 +1,7 @@
 ﻿# 画面の見え方（幅の広い字形・変換中の下線・暗い表示・拡大率）を画面の外の窓で撮り直す。前面もキー入力も取らず、
 # IME・クリップボード・利用者の設定（テーマ・拡大率）に触れない。明暗は NEM_SHELL_THEME、拡大率は NEM_TEST_SCALE、
 # 変換中の文字は NEM_TEST_COMPOSITION（どれも試験の形の指定）。合否は出さない。出た絵を目で見て確かめる。
-#   pwsh -File next\tests\display-shots\capture.ps1 [-Exe next\build\nem.exe] [-Out <出力>] [-Only ime-*] [-Scales 100,150] [-Themes light,dark]
+#   pwsh -File tests\display-shots\capture.ps1 [-Exe build\nem.exe] [-Out <出力>] [-Only ime-*] [-Scales 100,150] [-Themes light,dark]
 param(
     [string]$Exe = "",
     [string]$Out = "",
@@ -13,10 +13,10 @@ param(
 $ErrorActionPreference = "Stop"
 $Scales = @($Scales | ForEach-Object { $_ -split "," } | Where-Object { $_ })   # powershell -File は "a,b" を 1 つで渡す
 $Themes = @($Themes | ForEach-Object { $_ -split "," } | Where-Object { $_ })
-$next = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-if (-not $Exe) { $Exe = Join-Path $next "build\nem.exe" }
+$repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
-if (-not $Out) { $Out = Join-Path $next "build\capture-display" }
+if (-not $Out) { $Out = Join-Path $repo "build\capture-display" }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path -LiteralPath $Out).Path
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -62,7 +62,7 @@ $cases = @(
     @{ name = "ime-truncate"; init = $open + 'nem.keys("M-x"); nem.insert("toggle-truncate-lines"); nem.keys("RET"); nem.keys("M-> RET");'; composition = $long; target = "85,102"; caret = 102 }
 )
 
-. (Join-Path $next "lock.ps1")
+. (Join-Path $repo "lock.ps1")
 Add-Type -AssemblyName System.Drawing
 # 端末の場面は偽の端末（NEM_TEST_FAKE_PTY）だけで撮る。指定を知らない古い exe では本物のシェルが起きるので、撮らない
 $exeText = [System.Text.Encoding]::Unicode.GetString([System.IO.File]::ReadAllBytes($Exe))

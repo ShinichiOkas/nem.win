@@ -21,7 +21,7 @@ swift docs/mac-appearance-dump.swift ~/Desktop/mac-appearance
 
 明暗の両方の、下の B の表の色の sRGB の値と、等幅のシステムフォントの寸法が `mac-appearance.json` に、見本が `mac-appearance-light.png`・`mac-appearance-dark.png` に出る。
 nem.mac は読みも書きもしない。アクセント色と選択色は、実行した Mac の外観の設定で変わる。
-結果が来たら、`next/src/shell/ShellRender.cpp` の `themeColor` と行の寸法を合わせる。
+結果が来たら、`src/shell/ShellRender.cpp` の `themeColor` と行の寸法を合わせる。
 （nem.mac の画面そのものの見本は、nem.mac のリポジトリの `scripts/snapshot.sh <台本.js> <出力.png>` で撮れる。これも未実行。）
 
 ## A. コードに値がある物

@@ -1,5 +1,5 @@
-﻿# 中核の回帰（窓なしの自動の打鍵と、保存のバイト一致）。隔離した環境で next\drive-check.ps1 を使う。
-#   powershell -File next\regress.ps1 [-Exe next\build\nem.exe]
+﻿# 中核の回帰（窓なしの自動の打鍵と、保存のバイト一致）。隔離した環境で drive-check.ps1 を使う。
+#   powershell -File regress.ps1 [-Exe build\nem.exe]
 # 外のコマンドを走らせる操作（shell・compile・grep・M-!）は入れない。
 param([string]$Exe = "")
 $ErrorActionPreference = "Stop"
@@ -306,7 +306,7 @@ dump alive
         @("after", "not", "exit anyway?"),
         @("alive", "has", "ALIVE"))
 
-    # Windows のシャットダウン・サインアウトの問いと、閉じるボタンの連打（画面の外の窓。next\quit-check.ps1）
+    # Windows のシャットダウン・サインアウトの問いと、閉じるボタンの連打（画面の外の窓。quit-check.ps1）
     & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "quit-check.ps1") -Exe $Exe
     if ($LASTEXITCODE -ne 0) { $script:failed++; Write-Host "FAIL quit-check" }
 

@@ -1,5 +1,5 @@
 ﻿# nem（作り直し）のインストール。ビルドして、nem.exe と同梱の JS を置き先へ置く。
-#   powershell -File next\install.ps1 [-InstallDir <dir>] [-BuildDir <dir>] [-NoBuild] [-Register] [-StartMenuDir <dir>] [-NoShortcut] [-Unregister]
+#   powershell -File install.ps1 [-InstallDir <dir>] [-BuildDir <dir>] [-NoBuild] [-Register] [-StartMenuDir <dir>] [-NoShortcut] [-Unregister]
 # 置き先: 1. -InstallDir  2. 環境変数 AGENT_INSTALL_DIR  3. %USERPROFILE%\.local\bin
 # 置くのは nem.exe・nem-mcp.exe・nem-agent.exe と nem-resources\ だけ。作り直し前の nem が同じ置き先にあれば置き換える。
 # レジストリはこの台本では書かない。-Register は印のファイル nem.register を置く: 次の起動から nem が自分で
@@ -16,7 +16,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-$repo = Split-Path $root -Parent
+$repo = $root
 function Step([string]$msg) { Write-Host "[install] $msg" }
 function Fail([string]$msg) { Write-Host "[install] FAIL: $msg"; exit 1 }
 
@@ -55,7 +55,7 @@ if ($Unregister) {
 
 Step "[1/4] build"
 if (-not $NoBuild) {
-    & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "build.ps1") -BuildDir $BuildDir
+    & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "build.ps1") -NoInstall -BuildDir $BuildDir
     if ($LASTEXITCODE -ne 0) { Fail "build failed" }
 }
 

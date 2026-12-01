@@ -62,7 +62,7 @@ struct EntryOutcome {
 };
 
 // ---- 読み取りの写し（docs/architecture-win.md「段 1 の外れ 2 つの解き方」）
-// 実装（next/js/worker.js）: 写しを捨てる時機は包みが決める（読むだけでない nem.* と折り返しの前後・入口の終わり）ので、
+// 実装（js/worker.js）: 写しを捨てる時機は包みが決める（読むだけでない nem.* と折り返しの前後・入口の終わり）ので、
 // StateStamp は線に載せていない。中核が書くのは lineBlock(around) だけ: around を含む行の塊（数千行まで。texts と starts は同じ数）。
 // 空の LineBlock を返せば写しは使われず、全部 lineText・lineStart・lineCount で聞く。
 // 中核から JS への答え（戻り値・誤り・折り返し・入口の始まり）には、必ずこの印を載せる。
@@ -122,7 +122,7 @@ std::wstring webView2RuntimeVersion();  // 入っている WebView2 ランタイ
 // ---- JsPort（中核の側）。中核のスレッドだけが使う。
 // nem.* の受け皿（37 個の関数の意味）は中核の Commands・Editor が NemApi として渡す。JsPort は線と待ちと折り返しだけを持つ。
 //
-// 包みの JS（next/js/worker.js）が型を揃えてから渡す引数の形（中核は種類を前提にしてよい。S=String・I=Int・F=Function の札）:
+// 包みの JS（js/worker.js）が型を揃えてから渡す引数の形（中核は種類を前提にしてよい。S=String・I=Int・F=Function の札）:
 //  message(S) insert(S) point() gotoChar(I) bufferString() bufferName() lineText(I) lineCount() currentLine() charCount(S)
 //  lineStart(I) setBufferText(S,S) findFile(S) call(S 名前, Object 引数〈小数などは JS の側で例外にした後〉) commands()
 //  runCommand(S) keys(S) bindKey(S,S) defineCommand(S 名前, F か Null, S doc〈省略は "JavaScript で定義"〉)

@@ -17,6 +17,6 @@
 
 ## nem.win の作りの場所
 
-- 表の見つけ方・行の割り方・幅と空ける位置（§6.1〜§6.3）: `next/src/core/Tables.{h,cpp}`（`tableLine`。nem.mac の Tables.swift と同じ手順）
-- `alignTables` の読み取り: `next/src/text/Highlight.cpp`（同梱の markdown.js が宣言する。コアにモードの名前や独自の表の条件は書かない）
-- 詰め物を入れた桁の計算・描画・カーソル・マウス・上下の移動（§1・§4・§6.4）: `next/src/core/Cells.{h,cpp}` の `layoutLine` とその呼び手（役 W）
+- 表の見つけ方・行の割り方・幅と空ける位置（§6.1〜§6.3）: `src/core/Tables.{h,cpp}`（`tableLine`。nem.mac の Tables.swift と同じ手順）
+- `alignTables` の読み取り: `src/text/Highlight.cpp`（同梱の markdown.js が宣言する。コアにモードの名前や独自の表の条件は書かない）
+- 詰め物を入れた桁の計算・描画・カーソル・マウス・上下の移動（§1・§4・§6.4）: `src/core/Cells.{h,cpp}` の `layoutLine` とその呼び手（役 W）
