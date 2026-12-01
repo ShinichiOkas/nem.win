@@ -137,13 +137,33 @@ std::wstring startupDirectory(const std::wstring& cwd, const std::wstring& syste
     return d;
 }
 
+namespace {
+// 起動用のコマンド（nem）で起こしたか: 起こした親がコンソールを持つ（コマンドプロンプト・PowerShell などで打った）。
+// エクスプローラー・スタートメニュー・タスクバーからの起動では親にコンソールが無い。付いたらすぐ放し、
+// 標準の入出力は元に戻す（後で起こす子に、放したコンソールの口を引き継がせない）
+bool startedFromCommandLine() {
+    const DWORD ids[] = {STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE};
+    HANDLE saved[3];
+    for (int i = 0; i < 3; ++i) saved[i] = GetStdHandle(ids[i]);
+    if (!AttachConsole(ATTACH_PARENT_PROCESS)) return false;
+    FreeConsole();
+    for (int i = 0; i < 3; ++i) SetStdHandle(ids[i], saved[i]);
+    return true;
+}
+}  // namespace
+
 std::wstring startupDirectory() {
     wchar_t cwd[MAX_PATH * 4] = {};
     const DWORD n = GetCurrentDirectoryW(static_cast<DWORD>(std::size(cwd)), cwd);
     wchar_t root[MAX_PATH] = {};
     const UINT r = GetSystemWindowsDirectoryW(root, MAX_PATH);
-    return startupDirectory((n > 0 && n < std::size(cwd)) ? std::wstring(cwd, n) : std::wstring(),
-                            (r > 0 && r < MAX_PATH) ? std::wstring(root, r) : std::wstring());
+    std::wstring typed = (n > 0 && n < std::size(cwd)) ? std::wstring(cwd, n) : std::wstring();
+    std::wstring d = startupDirectory(typed, (r > 0 && r < MAX_PATH) ? std::wstring(root, r) : std::wstring());
+    // 起動用のコマンドで起こせば、打ったディレクトリのまま（ルートやシステムの場所でも。concepts §2.8）。
+    // 置き換わる時だけ、起こし方を調べる
+    while (typed.size() > 1 && isSep(typed.back()) && !isRootPath(typed)) typed.pop_back();
+    if (!typed.empty() && d != typed && startedFromCommandLine()) return typed;
+    return d;
 }
 
 std::wstring substituteTypedPath(const std::wstring& typed) {

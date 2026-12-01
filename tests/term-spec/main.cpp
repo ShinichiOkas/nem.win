@@ -379,7 +379,7 @@ void keys() {
       {L"S-<f1>", "\x1b[1;2P"}, {L"C-<f5>", "\x1b[15;5~"}, {L"M-<deletechar>", "\x1b[3;3~"}, {L"C-M-S-<end>", "\x1b[1;8F"},
       {L"C-a", "\x01"}, {L"C-c", "\x03"}, {L"C-g", "\x07"}, {L"C-z", "\x1A"}, {L"C-A", "\x01"},
       {L"C-\\", "\x1C"}, {L"C-]", "\x1D"}, {L"C-^", "\x1E"}, {L"C-_", "\x1F"}, {L"C-/", "\x1F"},
-      {L"a", "a"}, {L"hello", "hello"}, {L"\x3042", "\xE3\x81\x82"}, {L"<", "<"},
+      {L"a", "a"}, {L"hello", "hello"}, {L"\x3042", "\xE3\x81\x82"}, {L"<", "<"}, {L"<>", "<>"},
       {L"M-f", "\x1b" "f"}, {L"M-RET", "\x1b\r"}, {L"M-DEL", "\x1b\x7F"}, {L"C-M-a", "\x1b\x01"}, {L"M-<", "\x1b<"},
   };
   for (const Row& r : table) {
@@ -391,7 +391,7 @@ void keys() {
   bytes("key-app-up", key(L"<up>", true), "\x1bOA");
   bytes("key-app-home", key(L"<home>", true), "\x1bOH");
   bytes("key-app-modified", key(L"S-<up>", true), "\x1b[1;2A");
-  for (const wchar_t* k : {L"<help>", L"<f13>", L"S-<backtab>", L"C-1", L"C-;", L"<kp-0>"}) {
+  for (const wchar_t* k : {L"<help>", L"<f13>", L"S-<backtab>", L"C-1", L"C-;", L"<kp-0>", L"C-M-<"}) {
     const std::string name = "key-unsendable " + narrow(k);
     check(name.c_str(), !nem::terminalKeyBytes(k, false));
   }
