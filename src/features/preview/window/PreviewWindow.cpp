@@ -6,6 +6,8 @@
 //
 // 環境変数（試験・撮影。名前は Mac の版と同じ）:
 //   NEM_PREVIEW_SNAPSHOT=<path.png>  読み込みのたびに頁の絵を書く。<path.png>.json に頁の中の表の様子を書く
+//   NEM_PREVIEW_CLICK=<CSS の選び方>  撮る前に当たった要素を 1 回押す（nem.mac と同じ名前）。.json の scrollY と、
+//     cancelled（頁の中で移らず打ち消した移動の先）で確かめる。試験の形ではリンクは外へ開かない
 //   NEM_PREVIEW_CLOAK=1  試験の形でない普通の道（置き場・窓の形・前へ出す手順）を通すが、窓は覆って見せず、リンクも開かない
 #include "PreviewWindow.h"
 
@@ -168,6 +170,8 @@ struct PreviewHost::Impl {
   bool envRequested = false;
   bool dark = false;
   std::wstring shotPath;
+  std::wstring shotClick;                // NEM_PREVIEW_CLICK（1 回押したら空にする）
+  std::vector<std::wstring> shotCancelled;  // 撮影の時だけ: 打ち消した移動の先
   bool cloaked = false;  // NEM_PREVIEW_CLOAK
 
   // ---------------------------------------------------------------- 置き場: nem の窓の右隣（8 px あけて）・同じ大きさ
@@ -369,6 +373,7 @@ struct PreviewHost::Impl {
               CoTaskMemFree(raw);
               if (uri == p->url || uri.rfind(p->url + L"#", 0) == 0) return S_OK;
               a->put_Cancel(TRUE);
+              if (!shotPath.empty()) shotCancelled.push_back(uri);
               BOOL byUser = FALSE;
               a->get_IsUserInitiated(&byUser);
               if (byUser) openExternally(uri);
@@ -489,6 +494,18 @@ struct PreviewHost::Impl {
 
   void takeShot(const WinPtr& w) {
     if (!w->web) return;
+    if (!shotClick.empty()) {  // 先に押して、移った後で撮る
+      std::wstring quoted;
+      for (const wchar_t c : shotClick) {
+        if (c == L'\\' || c == L'\'') quoted += L'\\';
+        quoted += c;
+      }
+      shotClick.clear();
+      const std::wstring js = L"document.querySelector('" + quoted + L"').click()";
+      w->web->ExecuteScript(js.c_str(), nullptr);
+      SetTimer(w->hwnd, kShotTimer, 700, nullptr);
+      return;
+    }
     static const wchar_t* const probe =
         L"(function(){var t=[].map.call(document.querySelectorAll('table'),function(e){return {rows:e.rows.length,"
         L"cells:[].map.call(e.rows,function(r){return [].map.call(r.cells,function(c){var b=c.getBoundingClientRect();"
@@ -500,8 +517,11 @@ struct PreviewHost::Impl {
     w->web->ExecuteScript(probe, Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
                                      [this, weak](HRESULT r, LPCWSTR json) -> HRESULT {
                                        const WinPtr p = weak.lock();
-                                       if (p && SUCCEEDED(r) && json)
-                                         writeShotNote(L"{\"loads\":" + std::to_wstring(p->loads) + L",\"page\":" + json + L"}");
+                                       if (p && SUCCEEDED(r) && json) {
+                                         std::wstring cancelled;
+                                         for (const std::wstring& u : shotCancelled) cancelled += (cancelled.empty() ? L"\"" : L",\"") + u + L"\"";
+                                         writeShotNote(L"{\"loads\":" + std::to_wstring(p->loads) + L",\"cancelled\":[" + cancelled + L"],\"page\":" + json + L"}");
+                                       }
                                        return S_OK;
                                      })
                                      .Get());
@@ -722,6 +742,7 @@ struct PreviewHost::Impl {
 PreviewHost::PreviewHost(PreviewOptions options) : impl_(std::make_unique<Impl>()) {
   impl_->options = std::move(options);
   impl_->shotPath = envValue(L"NEM_PREVIEW_SNAPSHOT");
+  impl_->shotClick = envValue(L"NEM_PREVIEW_CLICK");
   impl_->cloaked = envValue(L"NEM_PREVIEW_CLOAK") == L"1";
   if (impl_->cloaked) impl_->options.testMode = false;  // 普通の道を通す（窓は覆う）
 }
