@@ -15,7 +15,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 - 作業を始めるときと、10 分ごと（裏の役がいる間は見回りの job の先頭にこの合言葉をそのまま載せる）に、最後の問いに答える。いまの作業が起動できるものに何も足さないなら、止めて切り替える
 - **長くても 30 分に一度は、動くものを提供する**（2026-12-01 師匠「01:30 ＜＜この時点で遅いって。長くても３０分に一度は動くものを提供して」）。**30 分は上限で、目標ではない**（師匠「「遅くとも３０分」と書いたんだぞ、どうして最初から一番遅いプランにするんだ？」）。上限の時刻を予定にしない。動くものができた瞬間に出し、1 つ使えるようになるたびに出し直す。作業の区切りは小さく切り、最初の版はできる限り早く出す。部品が間に合わなければ仮のままつないで出す。起動版を利用者が起動する場所に置き、何ができるかを伝える。役の締め切りもこの周期に合わせる
 - 進み具合の報告は、先頭に「起動版: 更新した時刻と、できること」を書く
-- **利用者が席にいない時間が、PC の資源を一番使える時間**（2026-12-01 師匠「俺が着座していない時がもっともPCリソースを使える時間のはずなのに…二回ともPCリソースを使える時間を無駄にした」）。利用者の返事や手の確認を待つ間も、結果に左右されない仕事は全部並行で走らせ、裏の役を 0 本にして待たない。離席が見込まれたら、先に仕事を積み、PC がスリープで止まらないかを確かめる。**空き資源は最大に使い、最速で進める**（師匠「PCの空き資源を最大活用して最速で仕事しろ。俺がお前の作業を気遣って作業しなかったら本末転倒だ」）。利用者に、エージェントの都合で PC の使い方を気遣わせない（「重ければ止めてと言って」「あれを閉じて」と頼まない）。守りは自動で働かせる: ビルドは低い優先度、同時の本数と並列は空きに応じて自動で決める（`next/lock.ps1`）、尽きそうなら自分のビルドだけを自動で止める。試験の窓は前面とキー入力を取らない
+- **利用者が席にいない時間が、PC の資源を一番使える時間**（2026-12-01 師匠「俺が着座していない時がもっともPCリソースを使える時間のはずなのに…二回ともPCリソースを使える時間を無駄にした」）。利用者の返事や手の確認を待つ間も、結果に左右されない仕事は全部並行で走らせ、裏の役を 0 本にして待たない。離席が見込まれたら、先に仕事を積み、PC がスリープで止まらないかを確かめる。**空き資源は最大に使い、最速で進める**（師匠「PCの空き資源を最大活用して最速で仕事しろ。俺がお前の作業を気遣って作業しなかったら本末転倒だ」）。利用者に、エージェントの都合で PC の使い方を気遣わせない（「重ければ止めてと言って」「あれを閉じて」と頼まない）。守りは自動で働かせる: ビルドは低い優先度、同時の本数と並列は空きに応じて自動で決める（`scripts/lock.ps1`）、尽きそうなら自分のビルドだけを自動で止める。試験の窓は前面とキー入力を取らない
 - **利用者が見る TODO は `S:\work\develop\nem.win\docs\todo.md`（本体の作業ツリーの 1 つのファイル）。** 状態が変わった瞬間に直す（作業ツリーを分けた役は本体のファイルを直せないので、役は主エージェントへ 1 行で知らせ、主エージェントが直す）。起動版に入るまで「使える」にしない。作業を始めるとき、この一覧が無ければ最初に作る
 - **抜けの確かめは `docs/survival-todo.md` を並行して見る**（2026-12-01 師匠「サバイバルガイドに沿ったTODOも同時にやらないと抜け漏れだらけになるね」）。**コードを作り直したら、前のコードで付けたチェックは全部外す**（師匠「古いチェック済みのTODOはすでに実態を表さないんだから全部チェックを外して作り直さなきゃダメでしょ」）。☑ は起動版で確かめた記録（`docs/survival-todo-checked.json`）がある項目だけ。起動版を置くたびに `scripts/survival-todo.ps1 -Dump <起動版の登録簿の出力>` で作り直す（表は手で直さない。確かめは役が自動の打鍵と撮影で行い、利用者の手は借りない）。全体の進み具合の数え方は大きい機能の単位のまま
 - **課題管理は GitHub Issues（https://github.com/ShinichiOkas/nem.win/issues）で行う**（2026-12-01 利用者「このプロジェクトではissueで課題管理をしよう」）。不具合・課題は見つけたらすぐ issue にする。直したら commit で番号を参照し、起動版で直ったことを確かめてから閉じる。`docs/known-issues.md`（作り直しの枝）は過去の記録で、追記しない。**リポジトリは公開**なので、個人や PC の情報を書かない。安全に関わる issue には攻撃の手順や例を書かない。役に頼むときも、依頼文の先頭にこの合言葉を載せる
@@ -44,7 +44,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 ## 正はどこか
 
 - **共通仕様の正は nem.mac**（`../nem.mac/docs/spec/`・`docs/architecture.md` AD-1〜AD-6・`docs/survival.md`・同梱の JS `Resources/modes/*.js`）。nem.win はこれを読んで作る。食い違いがバグなら nem.mac を直す提案を出す（片方だけ変えない）
-- 揃っていることの確かめは `generated/registry.json` との突き合わせ（`scripts/spec-diff.py`）と、台本 `conformance/*.json` を nem.win の実行器で通すこと（conformance.md）
+- 揃っていることの確かめは `generated/registry.json` との突き合わせ（`external/nem.mac/scripts/spec-diff.py`。`scripts/conformance.ps1` から走る）と、台本 `conformance/*.json` を nem.win の実行器で通すこと（conformance.md）
 - Windows 固有の決定は本リポジトリの `docs/decisions.md`（W-1〜W-30。platform.md §4 の番号を引き継ぐ）
 
 ## 方針（2026-11-30 師匠の決定）
@@ -61,12 +61,13 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 
 | 場所 | 役 | nem.mac の対応 |
 |---|---|---|
-| `src/NemCore/` | UI 非依存の中核（Buffer・Command 登録簿・Keymap・Options・Modes・Highlight・TerminalEmulator・RemoteServer）。**Win32 の窓・描画に依存させない** | `Sources/NemCore`（AppKit 非依存） |
-| `src/NemWin/` | Win32 の窓・DirectWrite 描画・WM_KEYDOWN→キー名・TSF・クリップボード・ConPTY・資格情報 | AppKit 側 |
-| `src/NemScript/` | WebView2（非表示・ICoreWebView2）の V8 への `nem.*`（別名 `ne.*`）の束ね。ホスト⇄V8 の往復はここで束ねる | `Sources/NemScript`（JavaScriptCore） |
-| `src/nem-mcp/` | 標準入出力の MCP サーバー（nem の口へ取り次ぐ） | `Sources/nem-mcp` |
-| `src/nem-selftest/` | 自己検査 | `Sources/nem-selftest` |
-| `src/nem-spec/` | registry.json の出力と conformance の実行器 | `Sources/nem-spec` |
+| `src/core/`・`src/text/`・`include/nem/` | UI 非依存の中核（Buffer・Command 登録簿・Keymap・Options・Modes・Highlight）。**Win32 の窓・描画に依存させない** | `Sources/NemCore`（AppKit 非依存） |
+| `src/shell/`・`src/app/` | Win32 の窓・DirectWrite 描画・キー名・TSF・クリップボード／起動と自動の打鍵・台本の実行器 | AppKit 側 |
+| `src/jshost/`・`js/` | WebView2（非表示・ICoreWebView2）の V8 への `nem.*`（別名 `ne.*`）の束ね。ホスト⇄V8 の往復はここで束ねる | `Sources/NemScript`（JavaScriptCore） |
+| `src/boundary/`・`src/features/` | 層の境目／機能ごとの実装（AI・端末・Dired・外部操作の口・OS 連携など） | — |
+| `src/nem-mcp/`・`src/nem-agent/` | 標準入出力の MCP サーバー（nem の口へ取り次ぐ）ほか | `Sources/nem-mcp` |
+| `tests/`・`scripts/` | 試験と、確かめ・起動版を置く台本 | `Sources/nem-selftest`・`Sources/nem-spec` |
+| `version.txt` | 版の番号（形と上げ方は `docs/spec-versioning.md`） | `Info.plist` |
 | `Resources/modes/` | **nem.mac の `Resources/modes/` を git submodule で取り込む**（W-9。手で写さない） | 同じファイル |
 | `install.bat` / `build.ps1` | 環境と ビルド・配置（exe の置き先は ① `-InstallDir` ② `AGENT_INSTALL_DIR` ③ `%USERPROFILE%\.local\bin`） | `install.sh` |
 
@@ -75,7 +76,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 - 作る順序は UI ファースト。窓・ミニバッファ・M-x が動く骨格を先に作り、中身が無いコマンドは `defineUnimplemented` で「未実装: 名前」と答えさせる（登録簿には `implemented: false` で載せる）
 - 新しいファイルの既定は UTF-8・LF（Windows でも CRLF を既定にしない）。バッチだけ ASCII・CRLF（`.gitattributes`）。**`.ps1` だけは UTF-8 BOM 付き**（Windows PowerShell 5.1 が BOM 無しの日本語コメントを誤って読み構文エラーになるため。2026-11-30 骨格の役が確認）
 - Emacs のキーを OS の標準キーより優先する。CUA（Ctrl+C／Ctrl+V）は持たない。Alt＝Meta。Alt+F4・Alt+Space は OS に残し、F10 はメニュー（W-15）
-- 変更したら `nem-selftest` を通す。画面に関わる変更は `scripts/snapshot.ps1` で撮って確かめる
+- 変更したら `scripts/` の自動の試験（仕様の台本・regress など）を通す。ビルドと試験は `scripts/lock.ps1` を通し、ビルドだけの時は `build.ps1 -NoInstall`（付けないと本物の置き場へ入れる）。画面に関わる変更は画面の外の窓の撮影で確かめる（`scripts/launch-check.ps1`）
 - 自動化・ビルドのスクリプトは PowerShell（`.ps1`）。bash は使わない
 - 環境は `install.bat`（clone と pull の後はこれだけで整う。Build Tools・CMake・submodule の確認）
 - `CLAUDE.md` と `GEMINI.md` は同じ内容に保つ
