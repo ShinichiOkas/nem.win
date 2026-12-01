@@ -1,15 +1,14 @@
-﻿# nem（作り直し）のインストール。ビルドして、nem.exe と同梱の JS を置き先へ置く。
-#   powershell -File install.ps1 [-InstallDir <dir>] [-BuildDir <dir>] [-NoBuild] [-Register] [-StartMenuDir <dir>] [-NoShortcut] [-Unregister]
+﻿# nem.win のインストール。ビルドして、nem.exe と同梱の JS を置き先へ置く。
+#   powershell -File install.ps1 [-InstallDir <dir>] [-BuildDir <dir>] [-NoBuild] [-StartMenuDir <dir>] [-NoShortcut] [-Unregister]
 # 置き先: 1. -InstallDir  2. 環境変数 AGENT_INSTALL_DIR  3. %USERPROFILE%\.local\bin
 # 置くのは nem.exe・nem-mcp.exe・nem-agent.exe と nem-resources\ だけ。作り直し前の nem が同じ置き先にあれば置き換える。
-# レジストリはこの台本では書かない。-Register は印のファイル nem.register を置く: 次の起動から nem が自分で
-#   HKCU に「プログラムから開く」・右クリックの項目・nemac:（ほかの nem が持っていれば取らない）を登録し、
-#   開いたファイルをジャンプリストの最近に足す（W-24）。印を消せば働かない（書いた登録は残る）。
+# レジストリはこの台本では書かない。nem は起動の時に自分で HKCU に「プログラムから開く」・右クリックの項目・nemac:
+#   （nem.exe でない exe が持っていれば取らない）を登録し、開いたファイルをジャンプリストの最近に足す（W-24）。
+#   止めるのは環境変数 NEM_NO_SHELL_REGISTER。
 param(
     [string]$InstallDir = "",
     [string]$BuildDir = "",
     [switch]$NoBuild,
-    [switch]$Register,
     [string]$StartMenuDir = "",
     [switch]$NoShortcut,
     [switch]$Unregister
@@ -28,11 +27,9 @@ $InstallDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromP
 if (-not $BuildDir) { $BuildDir = Join-Path $root "build" }
 $BuildDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BuildDir)
 
-# -Unregister: ビルドも配置もしないで、登録を消す（exe と資源は残す）。印・スタートメニュー（この置き先を指す時だけ）・
+# -Unregister: ビルドも配置もしないで、登録を消す（exe と資源は残す。取り除く時に使う。次に nem を起こすとまた登録する）。スタートメニュー（この置き先を指す時だけ）・
 #   レジストリとジャンプリスト（置いた nem.exe --unregister-shell）。NEM_NO_SHELL_REGISTER の時はレジストリと本物のスタートメニューに触れない
 if ($Unregister) {
-    $marker = Join-Path $InstallDir "nem.register"
-    if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker -Force; Step "OK: removed $marker" }
     if (-not $StartMenuDir -and -not $env:NEM_NO_SHELL_REGISTER) { $StartMenuDir = [Environment]::GetFolderPath("Programs") }
     if ($StartMenuDir) {
         $lnk = Join-Path $StartMenuDir "nem.lnk"
@@ -128,11 +125,6 @@ foreach ($f in $modeFiles) {
     if (-not $asBlob -and -not (Same $f.FullName $placed)) { Fail "$($f.Name) differs from external\nem.mac" }
 }
 Step "OK: installed files match the build (SHA-256)"
-$marker = Join-Path $InstallDir "nem.register"
-if ($Register) {
-    [System.IO.File]::WriteAllText($marker, "nem registers itself in Explorer at startup while this file exists.`r`n")
-    Step "OK: $marker (Explorer integration is registered at the next start)"
-}
 
 Step "[4/4] start menu"
 if ($NoShortcut) {

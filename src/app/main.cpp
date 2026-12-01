@@ -152,8 +152,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   config.startDirectory = nem::core::startupDirectory();
   config.scratchText = L"// nem — Windows ネイティブの Emacs 系エディタ\n// M-x でコマンド、M-: で JavaScript を評価します。\n\n";
 
-  // エクスプローラー・タスクバーの連携（選んだ時だけ。窓を作る前に呼ぶ）
-  nem::os::startShellIntegration(exeDirectory(), exePath(), testShape);
+  // エクスプローラー・タスクバーの連携（起動の時に登録する。窓を作る前に呼ぶ。NEM_NO_SHELL_REGISTER と試験の形では何もしない）
+  nem::os::startShellIntegration(exePath(), testShape);
 
   nem::startupTrace("shellintegration");
   // WebView2 の準備は起動の中で一番長いので、窓を作るのと並べて先に始める（打鍵は列に残り、同梱の JS と init.js の後に順に処理する）。

@@ -171,15 +171,12 @@ std::vector<RegistryValue> registrationPlan(const std::wstring& exePath) {
   return v;
 }
 
-void startShellIntegration(const std::wstring& exeDirectory, const std::wstring& exePath, bool testShape) {
+void startShellIntegration(const std::wstring& exePath, bool testShape) {
   if (const std::wstring dump = env(L"NEM_SHELL_REGISTER_DUMP"); !dump.empty()) {
     dumpPlan(dump, exePath);
     return;
   }
   if (testShape || !env(L"NEM_NO_SHELL_REGISTER").empty()) return;
-  const bool chosen = env(L"NEM_SHELL_REGISTER") == L"1" ||
-                      GetFileAttributesW((exeDirectory + L"\\nem.register").c_str()) != INVALID_FILE_ATTRIBUTES;
-  if (!chosen) return;
   SetCurrentProcessExplicitAppUserModelID(kAppUserModelId);
   applyRegistration(exePath);
   core::fileEvents().opened = [](const std::wstring& path) { SHAddToRecentDocs(SHARD_PATHW, path.c_str()); };

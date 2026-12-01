@@ -225,7 +225,7 @@ function Start-Nem([string[]]$files = @(), [string]$profile = "shared") {
     $e["NEM_PERF_LOG"] = $logPath
     $stagePath = Join-Path $tmp ("stage-{0}.log" -f $script:runNo)
     $e["NEM_STARTUP_LOG"] = $stagePath
-    foreach ($k in "NEM_SOCKET", "NEM_SELFTEST_LIVE_LLM", "NEM_SNAPSHOT", "NEM_SHELL_LOG", "NEM_SHELL_REGISTER", "NEM_TEST_HANDOFF") { [void]$e.Remove($k) }
+    foreach ($k in "NEM_SOCKET", "NEM_SELFTEST_LIVE_LLM", "NEM_SNAPSHOT", "NEM_SHELL_LOG", "NEM_TEST_HANDOFF") { [void]$e.Remove($k) }
     $p = [System.Diagnostics.Process]::Start($psi)
     $script:launched.Add($p)
     $created = $p.StartTime.ToFileTimeUtc()
