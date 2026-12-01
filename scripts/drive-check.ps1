@@ -1,12 +1,12 @@
 ﻿# 窓なしの自動の打鍵の確かめ: 隔離した環境で nem --drive を走らせ、出力を表示する。
-#   powershell -File drive-check.ps1 -Script <台本.txt> [-Exe build\nem.exe] [-WorkDir <dir>]
+#   powershell -File scripts\drive-check.ps1 -Script <台本.txt> [-Exe build\nem.exe] [-WorkDir <dir>]
 param(
     [Parameter(Mandatory = $true)][string]$Script,
     [string]$Exe = "",
     [string]$WorkDir = ""
 )
 $ErrorActionPreference = "Stop"
-if (-not $Exe) { $Exe = Join-Path $PSScriptRoot "build\nem.exe" }
+if (-not $Exe) { $Exe = Join-Path (Split-Path $PSScriptRoot -Parent) "build\nem.exe" }
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-drive-" + $PID)
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 if (-not $WorkDir) { $WorkDir = $tmp }

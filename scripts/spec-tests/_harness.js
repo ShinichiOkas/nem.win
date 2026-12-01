@@ -1,4 +1,4 @@
-// spec-test.ps1 の確かめの道具。TT.eq(名前, 実際, 期待) が合わなければ覚え、TT.report(i) が i 番目を返す。
+// scripts\spec-test.ps1 の確かめの道具。TT.eq(名前, 実際, 期待) が合わなければ覚え、TT.report(i) が i 番目を返す。
 globalThis.TT = (function () {
   const fails = [];
   let count = 0;

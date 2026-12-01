@@ -1,7 +1,7 @@
 ﻿# 共通仕様の確かめ（conformance.md の 2 段）: 隔離した環境で nem を窓なしで走らせる。
 #   1) 登録簿の突き合わせ: --dump-registry → external\nem.mac\scripts\spec-diff.py（Python は OS にある物。パッケージは要らない）
 #   2) 振る舞いの台本: --conformance
-#   powershell -File conformance.ps1 [-Exe build\nem.exe] [-Out <出力のディレクトリ>] [-Only 01*,07*]
+#   powershell -File scripts\conformance.ps1 [-Exe build\nem.exe] [-Out <出力のディレクトリ>] [-Only 01*,07*]
 param(
     [string]$Exe = "",
     [string]$Out = "",
@@ -11,10 +11,9 @@ param(
     [switch]$SkipScripts
 )
 $ErrorActionPreference = "Stop"
-$root = $PSScriptRoot
-$repo = $root
-if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
-if (-not $Out) { $Out = Join-Path $root "build\conformance" }
+$repo = Split-Path $PSScriptRoot -Parent
+if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
+if (-not $Out) { $Out = Join-Path $repo "build\conformance" }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-spec-" + $PID)
@@ -22,7 +21,7 @@ New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"; "NEM_SHELL_OFFSCREEN" = "1" }
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
-. (Join-Path $root "lock.ps1")
+. (Join-Path $PSScriptRoot "lock.ps1")
 $lock = Enter-NemLock
 $code = 0
 $registryFailed = $false   # 食い違い（固有を除く）があれば終了コード 1（conformance.md §1）
@@ -40,8 +39,8 @@ try {
         [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
         $diff = & python -I (Join-Path $repo "external\nem.mac\scripts\spec-diff.py") (Join-Path $repo "external\nem.mac\docs\spec\generated\registry.json") $reg
         [System.IO.File]::WriteAllLines((Join-Path $Out "spec-diff.txt"), [string[]]$diff)
-        # spec-diff.py は --allow を渡すと使い方を出すだけになる（K-SPEC-1）ので、固有と決めた物（spec-allow-win.json の options）はここで除く
-        $allow = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root "spec-allow-win.json") | ConvertFrom-Json
+        # spec-diff.py は --allow を渡すと使い方を出すだけになる（K-SPEC-1）ので、固有と決めた物（scripts\spec-allow-win.json の options）はここで除く
+        $allow = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot "spec-allow-win.json") | ConvertFrom-Json
         $must = @($diff | Where-Object { $_ -like "MUST:*" } | Where-Object { $line = $_; @($allow.options | Where-Object { $line -like "MUST: option $_.*" }).Count -eq 0 })
         $must | ForEach-Object { Write-Host $_ }
         if (-not ($diff | Where-Object { $_ -like "--- *" })) { Write-Host "[spec] FAIL: spec-diff.py が結果を出さない"; $registryFailed = $true }

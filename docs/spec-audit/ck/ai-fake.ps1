@@ -114,7 +114,7 @@ dump models
     $file = Join-Path $work "ai.txt"
     [System.IO.File]::WriteAllText($file, $steps.Replace("`r`n", "`n"), $utf8)
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-    $out = (& (Join-Path $repo "drive-check.ps1") -Script $file -Exe $Exe 6>&1 | Out-String).Replace("`r`n", "`n")
+    $out = (& (Join-Path $repo "scripts\drive-check.ps1") -Script $file -Exe $Exe 6>&1 | Out-String).Replace("`r`n", "`n")
     function Section([string]$n) { $m = [regex]::Match($out, "(?ms)^##### dump $n`n(.*?)(?=^##### |\z)"); return $m.Groups[1].Value }
     Expect "llm は有効でない領域を置き換える" ((Section "replaced").Contains("| keep REPLACED tail")) (Section "replaced")
     Expect "llm の置き換えは 1 回で戻る" ((Section "undone").Contains("| keep OLD tail")) (Section "undone")

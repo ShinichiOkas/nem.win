@@ -1,11 +1,11 @@
 ﻿# 機能の章（external\nem.mac\docs\spec\features.md）の必須を、窓なしの自動の打鍵で確かめる（役 Y。結果は docs\spec-audit\features.md）。
-#   powershell -File audit-features.ps1 [-Exe build\nem.exe] [-Only search*,help]
+#   powershell -File scripts\audit-features.ps1 [-Exe build\nem.exe] [-Only search*,help]
 # compile・grep・shell-command は偽の子（nem\FakeProcess.h・台本の fake の行）で確かめる。本物のコマンドは 1 つも起こさない。
 # 消す操作は確定させない（Dired の x は問いと誤りの文言まで）。ごみ箱には触れない。
 # そういう台本には必ず fake の行があること（下で確かめる）。
 param([string]$Exe = "", [string[]]$Only = @())
 $ErrorActionPreference = "Stop"
-$root = $PSScriptRoot
+$root = Split-Path $PSScriptRoot -Parent
 if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-audit-" + $PID)
 New-Item -ItemType Directory -Force -Path $work, (Join-Path $work "dir\sub"), (Join-Path $work "proj\src"), (Join-Path $work "node") | Out-Null
@@ -18,7 +18,7 @@ function Run-Case([string]$name, [string]$steps, [string[]]$expect, [string[]]$f
     if ($steps -match '(?m)(M-!|M-\||shell-command|compile|grep)' -and $steps -notmatch '(?m)^fake ') { throw "audit-features: $name に fake の行がありません" }
     $file = Join-Path $work "$name.txt"
     [System.IO.File]::WriteAllText($file, $steps.Replace("{J}", $work.Replace("\", "/")).Replace("{W}", $work), $utf8)
-    $out = (& (Join-Path $root "drive-check.ps1") -Script $file -Exe $Exe -WorkDir $work 6>&1 | Out-String -Width 4000)
+    $out = (& (Join-Path $PSScriptRoot "drive-check.ps1") -Script $file -Exe $Exe -WorkDir $work 6>&1 | Out-String -Width 4000)
     $script:count++
     $missing = @($expect | Where-Object { -not $out.Contains($_.Replace("{W}", $work)) })
     $present = @($forbid | Where-Object { $out.Contains($_.Replace("{W}", $work)) })

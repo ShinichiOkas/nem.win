@@ -1,6 +1,6 @@
-﻿# 手元の振る舞いの確かめ: spec-tests\*.js を nem の中の JS として窓なしで走らせる（conformance.ps1 の隔離の下）。
+﻿# 手元の振る舞いの確かめ: scripts\spec-tests\*.js を nem の中の JS として窓なしで走らせる（scripts\conformance.ps1 の隔離の下）。
 # 期待する値は Mac のソース（external\nem.mac\Sources と nem-selftest）と仕様の章から取る。
-#   powershell -File spec-test.ps1 [-Only options*] [-Exe build\nem.exe]
+#   powershell -File scripts\spec-test.ps1 [-Only options*] [-Exe build\nem.exe]
 # 台本の形: 先頭から順に走る。行 "//@sleep <ミリ秒>" で区切り、区切りの間はタイマーが走る。
 #   1 つ目の区切りは load-file（classic script）、後ろの区切りは eval-expression で評価する（タイマーを止めない）。
 #   行 "//@step {…}" は共通の台本の段（call・keys・type）をそのまま差し込む（一番外の入口から呼ぶ確かめに使う）。
@@ -10,8 +10,8 @@ param(
     [string]$Exe = ""
 )
 $ErrorActionPreference = "Stop"
-$root = $PSScriptRoot
-$dir = Join-Path $root "spec-tests"
+$root = Split-Path $PSScriptRoot -Parent
+$dir = Join-Path $PSScriptRoot "spec-tests"
 $gen = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-spectest-" + $PID)
 New-Item -ItemType Directory -Force -Path $gen | Out-Null
 $harness = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $dir "_harness.js")
@@ -47,7 +47,7 @@ try {
     }
     $argsList = @{ ScriptDir = $gen; SkipRegistry = $true; Out = (Join-Path $root "build\spec-test") }
     if ($Exe) { $argsList.Exe = $Exe }
-    & (Join-Path $root "conformance.ps1") @argsList
+    & (Join-Path $PSScriptRoot "conformance.ps1") @argsList
     $code = $LASTEXITCODE
 } finally {
     Remove-Item -LiteralPath $gen -Recurse -Force -ErrorAction SilentlyContinue

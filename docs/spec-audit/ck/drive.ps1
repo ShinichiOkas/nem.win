@@ -21,7 +21,7 @@ function Run-Case([string]$name, [string]$steps, [System.Collections.Specialized
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
     $extra = @{}
     if ($dir) { $extra["WorkDir"] = $dir }
-    $out = (& (Join-Path $repo "drive-check.ps1") -Script $file -Exe $Exe @extra 6>&1 | Out-String).Replace("`r`n", "`n")
+    $out = (& (Join-Path $repo "scripts\drive-check.ps1") -Script $file -Exe $Exe @extra 6>&1 | Out-String).Replace("`r`n", "`n")
     $blocks = @{ "*" = $out }
     foreach ($b in ($out -split "(?m)^##### dump ")) {
         $nl = $b.IndexOf("`n")

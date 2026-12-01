@@ -5,7 +5,7 @@
 # -NoInstall か -Target を指定した時はビルドだけ（試験や起動版を作る時は -NoInstall）。スタートメニューは install.bat（install.ps1）が作る。
 param(
     [string]$Target = "",
-    [int]$Jobs = 0,   # 0 は残りに応じて（lock.ps1: 20 GB 以上なら 12、未満なら 4）
+    [int]$Jobs = 0,   # 0 は残りに応じて（scripts\lock.ps1: 20 GB 以上なら 12、未満なら 4）
     [string]$BuildDir = "",
     [string]$InstallDir = "",
     [switch]$NoInstall
@@ -26,7 +26,7 @@ if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
     }
 }
 
-. (Join-Path $root "lock.ps1")
+. (Join-Path $root "scripts\lock.ps1")
 
 # ヘッダーの依存: cl の /showIncludes の前置き（日本語）はコンソールのコードページの文字で出る。CMake は configure した時の
 # バイト列を rules.ninja の msvc_deps_prefix に焼くので、configure と build のコードページが違うと ninja が依存を 1 つも
@@ -116,7 +116,7 @@ try {
     # 同梱の JS（nem.mac の blob と同じバイト）を exe の隣へ
     $modes = Join-Path $BuildDir "nem-resources\modes"
     New-Item -ItemType Directory -Force -Path $modes | Out-Null
-    . (Join-Path $root "copy-modes.ps1")
+    . (Join-Path $root "scripts\copy-modes.ps1")
     foreach ($n in @(Copy-NemModes (Join-Path $root "external\nem.mac") $modes)) { Write-Host "[build] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
 } finally {
     if ($oldCp -and $oldCp[1]) {

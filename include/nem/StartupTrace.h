@@ -1,4 +1,4 @@
-// 起動の段の時刻（perf.ps1 -Select stages）。環境変数 NEM_STARTUP_LOG がある時だけ "<段> <時刻>" を追記する。
+// 起動の段の時刻（scripts\perf.ps1 -Select stages）。環境変数 NEM_STARTUP_LOG がある時だけ "<段> <時刻>" を追記する。
 // 時刻は GetSystemTimePreciseAsFileTime（100ns。プロセスの開始の時刻と比べられる）。無いときの費用は旗の判定 1 つ。
 #pragma once
 #include <windows.h>

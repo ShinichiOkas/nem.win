@@ -1,14 +1,14 @@
 ﻿# M-x version の確かめ（W-34）: 隔離した一時フォルダの写しを窓なしで走らせ、走っている間に起動した場所の実行ファイルを入れ替えて、
 # 出る文面を見る。起動した場所に置くのは写しと壊した物で、起こすのは最初の写しだけ（版の情報を書き換えた物・壊した物は起こさない）。
-#   powershell -File version-test.ps1 [-Exe build\nem.exe] [-NewBuildDir <別のビルドの置き場>]
-# -NewBuildDir があれば、1 回目の入れ替えは本物の置き方（deploy.ps1。起動中の exe の名前を変えて退け、登録簿も書かせる）で、
+#   powershell -File scripts\version-test.ps1 [-Exe build\nem.exe] [-NewBuildDir <別のビルドの置き場>]
+# -NewBuildDir があれば、1 回目の入れ替えは本物の置き方（scripts\deploy.ps1。起動中の exe の名前を変えて退け、登録簿も書かせる）で、
 # 別のビルドの commit と日時が出ることを見る。無ければ、版の情報の日時だけを先の時刻に書き換えた写しを置く。
 param(
     [string]$Exe = "",
     [string]$NewBuildDir = ""
 )
 $ErrorActionPreference = "Stop"
-$root = $PSScriptRoot
+$root = Split-Path $PSScriptRoot -Parent
 if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 $Exe = (Resolve-Path $Exe).Path
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-version-" + $PID)
@@ -70,7 +70,7 @@ $out = Join-Path $work "out.txt"
 $envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"; "NEM_SHELL_OFFSCREEN" = "1" }
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
-. (Join-Path $root "lock.ps1")
+. (Join-Path $PSScriptRoot "lock.ps1")
 $lock = Enter-NemLock
 $p = $null
 $placed = $null
@@ -86,8 +86,8 @@ try {
         switch ($names[$i]) {
             "newer" {
                 if ($NewBuildDir) {
-                    # 本物の置き方。環境の切り替えと順番待ちは deploy.ps1 が自分で行う
-                    & (Join-Path $root "deploy.ps1") -Dest $app -BuildDir (Resolve-Path $NewBuildDir).Path | Out-Host
+                    # 本物の置き方。環境の切り替えと順番待ちは scripts\deploy.ps1 が自分で行う
+                    & (Join-Path $PSScriptRoot "deploy.ps1") -Dest $app -BuildDir (Resolve-Path $NewBuildDir).Path | Out-Host
                     if (-not $?) { throw "deploy.ps1 が失敗" }
                     $placed = Get-Stamp $exeCopy
                 } else {

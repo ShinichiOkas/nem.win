@@ -114,7 +114,7 @@ PostMessage・SendMessage は TSF を通らない。SendInput などの実入力
 - 写しから答えるのは上の 3 つだけ。範囲の外の行（端の行に寄せる・js-api §3.1）と、引数の型の変換（§3.0 の現状: 小数は 0 へ切り捨て）は、写しを引く前に包みが中核と同じ規則を当てる。範囲の外は写しを使わず中核へ回す。`charCount` は写さない（中核の icu.dll と V8 の ICU は版が違いうる・W-13）。`readFile`・`fileExists` は写さない（ファイルは外から変わる）。書く関数（insert・call・gotoChar…）は先回りして送らない（electric の字下げなど、入れ子の JS と誤りの文言が同期に起きるため）。
 - 同梱の JS の呼び方への効き目（見積り・**未測定**）: markdown の見出し探しは 1 行ごとの lineCount と lineText（1 万行で 2 万回の往復）が、塊の取得の数回になる。cIndent（c-family.js:27-44。getOption 2・lineText 3〜5）は lineText が塊 1 回の取得になり、中の往復は 5〜7 回から 3 回（getOption 2・塊 1）へ。
 - 呼ばれた順の記録（B3 の比べ方）は、中核でなく包みの側で取る（写しで答えた読み取りも記録に入れる）。
-- 判定（段 5。perf.ps1 に場面を足す）: c-mode の TAB・RET・`}` の 1 打 p95 ≤ 1 コマ（16.7 ms）、markdown-next-heading の 1 万行 ≤ 100 ms、無改変の 5 本で台本 11・18 と B3 の本文・point が同じ。100 ms は performance.md の 0.1 秒の目安（案）による案で、利用者が決める目安が来たらそれに替える。
+- 判定（段 5。scripts\perf.ps1 に場面を足す）: c-mode の TAB・RET・`}` の 1 打 p95 ≤ 1 コマ（16.7 ms）、markdown-next-heading の 1 万行 ≤ 100 ms、無改変の 5 本で台本 11・18 と B3 の本文・point が同じ。100 ms は performance.md の 0.1 秒の目安（案）による案で、利用者が決める目安が来たらそれに替える。
 - 往復 1 回そのものも縮める余地はあるが（JsHost の専用のスレッドで UI の輪を経ない・塊の符号）、測ってから採る。
 
 ### 起動の最初の描画（案）
@@ -142,8 +142,8 @@ flip model の装置の作成（D3D11＋DXGI＋DirectComposition＋D2D）は裏�
 |---|---|---|---|
 | A 中核 | `src/core/`（`JsPort.cpp` を除く）・`src/boundary/Inbox.cpp`（Inbox。B・D も使うが持ち主は A）・`src/app/`・`src/spec/`（nem-spec の実行器を窓なしで・registry.json の出力） | 中核のアクター（Inbox の輪）・登録簿と execute・キーマップと引き順・前置き・C-u・M-x・ミニバッファ（中核の中）・写しを作る（モードラインの形は mac-behavior.md §4）。段 0 の道具のうち nem-spec と `external/nem.mac/scripts/spec-diff.py` の突き合わせを nem へ向ける | 段 3: `external/nem.mac/scripts/spec-diff.py` の必須 0（未実装は info）・台本 06・13・19 を窓なしで |
 | B Shell | `src/shell/`・`src/boundary/ShellRules.cpp`（`resolveColor`・`routeRawKey`） | 窓・DirectComposition＋flip model・DirectWrite で写しを描く（桁のマス目・display.md）・キー名（keys §2）・マウス → 書記素・大きさ・起動の cloak（上の案）・TSF の確定文字列。IME の保留は B7 の後。段 0 の道具のうち `scripts/perf.ps1`・`scripts/snapshot.ps1`（今は src の exe 向け）を nem へ向ける | 段 3: `scripts/snapshot.ps1` で撮ってモードライン・カーソル・領域が mac-behavior.md §4 の形、keys §1.2・§2 のキー名の単体試験、`scripts/perf.ps1` で 1 打 p95 ≤ 1 コマ・起動 → 打鍵の受け付け ≤ 300 ms |
-| C 本文 | `src/text/` | 行の木・書記素の索引（編集した行だけ icu.dll）・目印・取り消し・検索と全置換（uregex＋UText） | 段 4: Text の単体試験（concepts §3・§6 の例）、A の登録簿に載せた上で台本 01〜05・07・08・15・20・21、`perf.ps1` で 10 万行の 1 打 p95 ≤ 50 ms・全置換 ≤ 1 秒 |
-| D JS の橋 | `src/core/JsPort.cpp`・`src/jshost/`・`js/`（頁と worker の包み。出発点は `proto/relay.js`・`proto/worker.js`） | WebView2 を自分のスレッドで窓なしに・worker・SharedArrayBuffer＋Atomics.wait・折り返し・MessageChannel の 1 手・値の変換と文言（mac-behavior.md §1〜§3）・読み取りの写し・タイマー・realm の作り直し | 段 5: 台本 11・18、無改変の c-family.js の TAB と C-c C-b（本文と point が B3 の値）、上の「段 1 の外れ 2 つの解き方」の判定（perf.ps1） |
+| C 本文 | `src/text/` | 行の木・書記素の索引（編集した行だけ icu.dll）・目印・取り消し・検索と全置換（uregex＋UText） | 段 4: Text の単体試験（concepts §3・§6 の例）、A の登録簿に載せた上で台本 01〜05・07・08・15・20・21、`scripts\perf.ps1` で 10 万行の 1 打 p95 ≤ 50 ms・全置換 ≤ 1 秒 |
+| D JS の橋 | `src/core/JsPort.cpp`・`src/jshost/`・`js/`（頁と worker の包み。出発点は `proto/relay.js`・`proto/worker.js`） | WebView2 を自分のスレッドで窓なしに・worker・SharedArrayBuffer＋Atomics.wait・折り返し・MessageChannel の 1 手・値の変換と文言（mac-behavior.md §1〜§3）・読み取りの写し・タイマー・realm の作り直し | 段 5: 台本 11・18、無改変の c-family.js の TAB と C-c C-b（本文と point が B3 の値）、上の「段 1 の外れ 2 つの解き方」の判定（scripts\perf.ps1） |
 
 段 6〜9（ファイル・~/.nem・マクロ／外部の口・AI・端末／残すモジュールの載せ替え／OS 連携）は、A の登録簿と C の本文が入った後に同じ形で割る（5 本目以降の役）。
 
@@ -260,7 +260,7 @@ flip model の装置の作成（D3D11＋DXGI＋DirectComposition＋D2D）は裏�
 | 1 | 試作: 賭け B1〜B8（B7 の利用者の 1 分を含む）。中核の本体を書く前に | 上の表の合格。外れたら内側の輪に戻さず、止めて章と節を挙げて報告 |
 | 2 | **境目の固定**（並列で書き始める前に、ヘッダーと型だけを書く。中身は書かない）: ① 本文の API（Text: 書記素の位置・行・UTF-16 の区間との変換・版の番号・差分の記録・ICU の境界）② 描画の写し（不変・版つき: 窓ごとの見える行の文字と顔の区間〈書記素の位置で〉・カーソル・モードライン・エコー・ミニバッファ・端末のカーソル。mac-behavior.md §4 の文字と書記素の区間の形。桁の格子にしない）③ 入力の列（事象の型: キー名・確定文字列・マウスの (窓, 行, 書記素)・窓の大きさ・JS から来た物・働き手の完了・外部の口の要求）④ JsPort のヘッダー（入口の種類・呼び戻しの id・折り返し `{"call": [種類, id, 引数]}`・誤りの形 `{ok, error}`・値の変換・包みの JS。JsHost は窓なしで立ち上がり、台本ごとに新しい realm を作れ、タイマーの時計を差し替えられること〈conformance.md §2 の 1・台本で仮の時計を使うため〉） | 4 つのヘッダーが段 1 の試作の結果と合い、段 3 以降の役がヘッダーだけを見て並列に書ける。**済（2026-11-30）: `include/nem/`・下の「境目（段 2）」** |
 | 3 | 骨格: 中核のアクター＋描画の写し＋新しい描画の経路＋キー → コマンド＋M-x＋ミニバッファ（中核の中）。中身の無いコマンドは「未実装: 名前」 | spec-diff の必須 0（未実装は info）・台本 06・13・19 |
-| 4 | 行の木・書記素の索引・取り消し・検索と置換 | 台本 01〜05・07・08・15・20・21、perf.ps1 で 10 万行の 1 打 p95 ≤ 50 ms・全置換 ≤ 1 秒 |
+| 4 | 行の木・書記素の索引・取り消し・検索と置換 | 台本 01〜05・07・08・15・20・21、scripts\perf.ps1 で 10 万行の 1 打 p95 ≤ 50 ms・全置換 ≤ 1 秒 |
 | 5 | JS の橋（本番）・同梱の JS・モード・色付け・字下げ | 台本 11・18、c-mode の TAB と C-c C-b、nem.mac で記録した JS の台本（proposal-conformance-ui.md の 24-js-engine と mac-behavior.md の事実） |
 | 6 | ファイル・文字コード・~/.nem・マクロ | 台本 09・10・12・16 |
 | 7 | 外部の口・nem-mcp・AI・端末。既定の AI の提供元はこの段で決める | 台本 14・17、terminal §9 の terminal-screen の形 |

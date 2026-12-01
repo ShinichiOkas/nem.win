@@ -11,7 +11,7 @@
 # ビルド: VsDevCmd（x64）の下で
 #   cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 #   cmake --build build --parallel 8
-# 普段は build.ps1（VsDevCmd・順番待ちの lock.ps1・並列数を自分で扱う）
+# 普段は build.ps1（VsDevCmd・順番待ちの scripts\lock.ps1・並列数を自分で扱う）
 cmake_minimum_required(VERSION 3.25)
 project(nem LANGUAGES CXX)
 

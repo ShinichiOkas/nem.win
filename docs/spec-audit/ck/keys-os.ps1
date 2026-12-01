@@ -15,7 +15,7 @@ if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
 }
 $out = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-keys-os-" + $PID)
 New-Item -ItemType Directory -Force -Path $out | Out-Null
-. (Join-Path $repo "lock.ps1")
+. (Join-Path $repo "scripts\lock.ps1")
 $lock = Enter-NemLock
 $code = 1
 try {

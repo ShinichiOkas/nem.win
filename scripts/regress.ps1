@@ -1,9 +1,9 @@
-﻿# 中核の回帰（窓なしの自動の打鍵と、保存のバイト一致）。隔離した環境で drive-check.ps1 を使う。
-#   powershell -File regress.ps1 [-Exe build\nem.exe]
+﻿# 中核の回帰（窓なしの自動の打鍵と、保存のバイト一致）。隔離した環境で scripts\drive-check.ps1 を使う。
+#   powershell -File scripts\regress.ps1 [-Exe build\nem.exe]
 # 外のコマンドを走らせる操作（shell・compile・grep・M-!）は入れない。
 param([string]$Exe = "")
 $ErrorActionPreference = "Stop"
-$root = $PSScriptRoot
+$root = Split-Path $PSScriptRoot -Parent
 if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-regress-" + $PID)
 New-Item -ItemType Directory -Force -Path $work, (Join-Path $work "dir\sub") | Out-Null
@@ -12,7 +12,7 @@ $script:failed = 0
 function Run-Case([string]$name, [string]$steps, [string[]]$expect) {
     $file = Join-Path $work "$name.txt"
     [System.IO.File]::WriteAllText($file, $steps.Replace("{W}", $work), $utf8)
-    $out = (& (Join-Path $root "drive-check.ps1") -Script $file -Exe $Exe 6>&1 | Out-String)
+    $out = (& (Join-Path $PSScriptRoot "drive-check.ps1") -Script $file -Exe $Exe 6>&1 | Out-String)
     $missing = @($expect | Where-Object { -not $out.Contains($_.Replace("{W}", $work)) })
     if ($missing.Count) { $script:failed++; Write-Host "FAIL $name"; $missing | ForEach-Object { Write-Host "  無い: $_" }; Write-Host $out }
     else { Write-Host "PASS $name" }
@@ -192,7 +192,7 @@ dump quit-asks
     function Test-Sections([string]$name, [string]$steps, $checks) {
         $file = Join-Path $work "$name.steps"
         [System.IO.File]::WriteAllText($file, $steps.Replace("{W}", $work), $utf8)
-        $out = (& (Join-Path $root "drive-check.ps1") -Script $file -Exe $Exe 6>&1 | Out-String)
+        $out = (& (Join-Path $PSScriptRoot "drive-check.ps1") -Script $file -Exe $Exe 6>&1 | Out-String)
         $sections = @{}
         foreach ($part in ($out -split "##### ")) {
             $head = ($part -split "`r?`n")[0].Trim()
@@ -306,8 +306,8 @@ dump alive
         @("after", "not", "exit anyway?"),
         @("alive", "has", "ALIVE"))
 
-    # Windows のシャットダウン・サインアウトの問いと、閉じるボタンの連打（画面の外の窓。quit-check.ps1）
-    & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "quit-check.ps1") -Exe $Exe
+    # Windows のシャットダウン・サインアウトの問いと、閉じるボタンの連打（画面の外の窓。scripts\quit-check.ps1）
+    & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "quit-check.ps1") -Exe $Exe
     if ($LASTEXITCODE -ne 0) { $script:failed++; Write-Host "FAIL quit-check" }
 
     # 240 字の名前のファイルを開いて保存できる

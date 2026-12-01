@@ -62,7 +62,7 @@ $cases = @(
     @{ name = "ime-truncate"; init = $open + 'nem.keys("M-x"); nem.insert("toggle-truncate-lines"); nem.keys("RET"); nem.keys("M-> RET");'; composition = $long; target = "85,102"; caret = 102 }
 )
 
-. (Join-Path $repo "lock.ps1")
+. (Join-Path $repo "scripts\lock.ps1")
 Add-Type -AssemblyName System.Drawing
 # 端末の場面は偽の端末（NEM_TEST_FAKE_PTY）だけで撮る。指定を知らない古い exe では本物のシェルが起きるので、撮らない
 $exeText = [System.Text.Encoding]::Unicode.GetString([System.IO.File]::ReadAllBytes($Exe))

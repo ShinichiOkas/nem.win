@@ -1,10 +1,10 @@
 # ~/.nem の状態の確かめ（files-state §1・options-modes §1.6）: 隔離した NEM_HOME に種を置いて nem --drive（窓なし）で起こし、
 # 起動の知らせ・読み込み・書き出したファイルの中身を比べる。利用者の ~/.nem には触れない（NEM_HOME・USERPROFILE・LOCALAPPDATA は一時）。
 # 外のコマンドを走らせる操作は入れない。
-#   powershell -File state-test.ps1 [-Exe build\nem.exe] [-ShowOutput]
+#   powershell -File scripts\state-test.ps1 [-Exe build\nem.exe] [-ShowOutput]
 param([string]$Exe = "", [switch]$ShowOutput)
 $ErrorActionPreference = "Stop"
-$root = $PSScriptRoot
+$root = Split-Path $PSScriptRoot -Parent
 if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 $Exe = (Resolve-Path $Exe).Path
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-state-" + $PID)
@@ -56,7 +56,7 @@ $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 $savedSnapshot = [Environment]::GetEnvironmentVariable("NEM_SNAPSHOT")
 [Environment]::SetEnvironmentVariable("NEM_SNAPSHOT", $null)
-. (Join-Path $root "lock.ps1")
+. (Join-Path $PSScriptRoot "lock.ps1")
 $lock = Enter-NemLock
 try {
     # ---- 1) 起動の知らせの順と、読めない物を飛ばして続けること（files-state §1.3・§1.4・§1.5）

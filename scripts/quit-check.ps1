@@ -1,10 +1,10 @@
 # Unsaved content must survive a Windows shutdown/sign-out query and repeated close buttons. (ASCII only.)
-#   powershell -File quit-check.ps1 [-Exe build\nem.exe]
+#   powershell -File scripts\quit-check.ps1 [-Exe build\nem.exe]
 # Starts nem off screen (isolated NEM_HOME), sends window messages to that window only. Nothing is shut down:
 # WM_QUERYENDSESSION only asks the window, and WM_ENDSESSION is sent with wParam=0 (cancelled).
 param([string]$Exe = "")
 $ErrorActionPreference = "Stop"
-if (-not $Exe) { $Exe = Join-Path $PSScriptRoot "build\nem.exe" }
+if (-not $Exe) { $Exe = Join-Path (Split-Path $PSScriptRoot -Parent) "build\nem.exe" }
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;

@@ -14,7 +14,7 @@ try {
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
     $null = & python -I (Join-Path $here "gen.py") $gen @($srcs | ForEach-Object { $_.FullName })
     if ($LASTEXITCODE -ne 0) { throw "gen.py failed" }
-    $lines = & (Join-Path $repo "conformance.ps1") -Exe $Exe -Out $out -SkipRegistry -ScriptDir $gen 6>&1
+    $lines = & (Join-Path $repo "scripts\conformance.ps1") -Exe $Exe -Out $out -SkipRegistry -ScriptDir $gen 6>&1
     foreach ($l in $lines) {
         $s = [string]$l
         if ($s -match '^FAIL (\S+) #(\d+): (.*)$') {

@@ -11,7 +11,7 @@ $envs = @{ "NEM_HOME" = $nemHome; "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-P
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-. (Join-Path $repo "lock.ps1")
+. (Join-Path $repo "scripts\lock.ps1")
 $lock = Enter-NemLock
 $script:failed = 0
 $nem = $null

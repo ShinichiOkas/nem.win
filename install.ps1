@@ -106,7 +106,7 @@ if (Test-Path -LiteralPath $manifest) {
     }
 }
 [System.IO.File]::WriteAllLines($manifest, [string[]](@($manifestHeader) + @($modeFiles | ForEach-Object { "modes\" + $_.Name })))
-. (Join-Path $root "copy-modes.ps1")
+. (Join-Path $root "scripts\copy-modes.ps1")
 $modifiedModes = @(Copy-NemModes (Join-Path $repo "external\nem.mac") $modesDir)
 foreach ($n in $modifiedModes) { Write-Host "[install] WARN: $n differs from external\nem.mac HEAD; copied as it is" }
 Step "OK: $modesDir ($($modeFiles.Count) files)"

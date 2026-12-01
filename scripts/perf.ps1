@@ -1,5 +1,5 @@
 ﻿# nem の速さと軽さの測定（docs/performance-next.md）。旧版の scripts/perf.ps1（main）と同じ項目・同じ中身のファイルで測る。
-#   pwsh -File perf.ps1 [-Exe build\nem.exe] [-Select startup,keys,big,long,replace,memory,size] [-Label 名前]
+#   pwsh -File scripts\perf.ps1 [-Exe build\nem.exe] [-Select startup,keys,big,long,replace,memory,size] [-Label 名前]
 # exe と nem-resources を一時フォルダに写して測る。窓は画面の外・非アクティブ（NEM_SHELL_OFFSCREEN=1）。
 # 打鍵は自分が起こした窓へ WM_COPYDATA で差し込む（src/shell/ShellPerf.h。修飾キーの実際の状態を読まない・実入力は注入しない）。
 # 値は「中核の列へ積んだ時刻 → その打鍵を含む写しを描き終えた時刻（EndDraw・Present の後）」の ms。
@@ -21,8 +21,8 @@ $ErrorActionPreference = "Stop"
 $Select = @($Select | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $BigCases = @($BigCases | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $KeyKinds = @($KeyKinds | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
-$root = $PSScriptRoot
-if (-not $Exe) { $Exe = Join-Path $PSScriptRoot "build\nem.exe" }
+$root = Split-Path $PSScriptRoot -Parent
+if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 if (-not $OutDir) { $OutDir = Join-Path $root ("out\perf\" + (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + $Label) }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null

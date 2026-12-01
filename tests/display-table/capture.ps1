@@ -30,7 +30,7 @@ $cases = @(
     @{ name = "ime-truncate"; theme = "dark"; init = 'nem.keys("M-x"); nem.insert("toggle-truncate-lines"); nem.keys("RET");' + (Find "段落を選ぶ") + 'nem.keys("RET C-e");'; composition = $long }
 )
 
-. (Join-Path $repo "lock.ps1")
+. (Join-Path $repo "scripts\lock.ps1")
 Add-Type -AssemblyName System.Drawing
 foreach ($c in @($cases | Where-Object { $_.name -like $Only })) {
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-capture-{0}-{1}" -f $PID, $c.name)

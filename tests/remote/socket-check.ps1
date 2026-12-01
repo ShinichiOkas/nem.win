@@ -35,7 +35,7 @@ $envs = @{ "NEM_HOME" = $home_; "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Pat
     "NEM_SHELL_OFFSCREEN" = "1"; "NEM_SOCKET" = $sockPath }
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
-. (Join-Path $repo "lock.ps1")
+. (Join-Path $repo "scripts\lock.ps1")
 $lock = Enter-NemLock
 $app = $null
 function New-Conn {

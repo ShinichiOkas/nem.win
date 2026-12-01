@@ -2,11 +2,11 @@
 
 利用者の指示（原文）: 「本プロジェクトの評価軸として快速、軽快があるので」速度のプロファイルを取る。「このプロジェクトは過去のしがらみの一切を捨てて、OSの性能を最大限引き出す完全ネイティブ実装にある」
 
-道具は `perf.ps1`。旧版の値は main の `docs/performance.md`（commit 4ad48f1 の Release）。単位は ms、値は中央値（括弧は p95）。
+道具は `scripts\perf.ps1`。旧版の値は main の `docs/performance.md`（commit 4ad48f1 の Release）。単位は ms、値は中央値（括弧は p95）。
 
 ```powershell
 pwsh -File build.ps1 -Target nem
-pwsh -File perf.ps1                         # 全部（-Select startup,keys,big,replace,memory,size で選ぶ）
+pwsh -File scripts\perf.ps1                         # 全部（-Select startup,keys,big,replace,memory,size で選ぶ）
 ```
 
 ## 測り方と、旧版との違い
@@ -33,7 +33,7 @@ CPU 16%・コミットの残り 7.8 GB の回（2026-12-01 01:33）。プロセ�
 
 ## 起動の段（役 U）
 
-`NEM_STARTUP_LOG`（`include/nem/StartupTrace.h`）で段の時刻を取る。`perf.ps1 -Select startup` が段ごとの中央値を出し、打鍵が効くまで 2 秒を超えた回は全部の段を出す。道具は前の nem を普通の終了（WM_CLOSE）で終わらせる（`-StopMode kill` で強制終了、`-GapMs` で次を起こすまでの間、`-AgainOnly -AgainCount` で 2 回目以降だけ）。
+`NEM_STARTUP_LOG`（`include/nem/StartupTrace.h`）で段の時刻を取る。`scripts\perf.ps1 -Select startup` が段ごとの中央値を出し、打鍵が効くまで 2 秒を超えた回は全部の段を出す。道具は前の nem を普通の終了（WM_CLOSE）で終わらせる（`-StopMode kill` で強制終了、`-GapMs` で次を起こすまでの間、`-AgainOnly -AgainCount` で 2 回目以降だけ）。
 
 プロセスの開始からの ms（空の起動・2 回目以降の中央値。直し前の形、CPU 23% の回）:
 
@@ -69,7 +69,7 @@ CPU 11%・コミットの残り 14.5 GB。旧版に無い列は「—」。
 | M-x の開始 | 15.5（15.8） | — | 1.5（21.6） | 1.0（2.3） | 1.2（1.8） | 1.7（3.0） | 1.3（79.2） |
 | M-x forw の TAB | 15.5（16.0） | — | 1.6（1.8） | 1.4（7.8） | 1.5（4.1） | 1.7（3.1） | 1.3（2.3） |
 
-**打鍵 → 描き終わりの旧と新は、そのままは比べられない。** 旧版の 15〜16 ms（RET・TAB の 32 ms）は見える窓の値で垂直同期の 1〜2 コマを含みうるが、今回の画面の外の窓では Present がすぐ返る。近い形で比べられるのは描画の時間で、旧の `draw.record`（.js 3.7 ms・日本語の .txt 28〜29 ms）に対して、新の描画（`perf.ps1` の `.draw` の行）は .js の文字の入力 1.6 ms・日本語の .txt 2.1 ms（範囲も同じではない）。日本語の描画の改善は大きく、.js はおよそ 2 倍速い。見える窓での打鍵 → 画面は未確認。
+**打鍵 → 描き終わりの旧と新は、そのままは比べられない。** 旧版の 15〜16 ms（RET・TAB の 32 ms）は見える窓の値で垂直同期の 1〜2 コマを含みうるが、今回の画面の外の窓では Present がすぐ返る。近い形で比べられるのは描画の時間で、旧の `draw.record`（.js 3.7 ms・日本語の .txt 28〜29 ms）に対して、新の描画（`scripts\perf.ps1` の `.draw` の行）は .js の文字の入力 1.6 ms・日本語の .txt 2.1 ms（範囲も同じではない）。日本語の描画の改善は大きく、.js はおよそ 2 倍速い。見える窓での打鍵 → 画面は未確認。
 
 p95 はどれも 1 コマ（16.7 ms）以内。例外は初回の 1 打だけ（M-x の開始の p95 21.6・79.2、.c の TAB の最大 127。どれも描画の側の 1 回きり）。
 
@@ -112,7 +112,7 @@ CPU 19%。`!` → 描き終わり。置換の後と取り消しの後に保存�
 
 ## 速さの役の直し（2026-12-01 03:30〜05:15）
 
-前後は同じ PC・同じ道具（`perf.ps1`）で測った。「前」は rewrite の 19a4f48、「後」は 6ceba51 を組んだ exe（長い 1 行の表の「後」は、その後の置き方の直しも入った 0e19b0c）。画面の外の窓。単位は ms、値は中央値。ほかの役のビルドが並ぶので、CPU の使用率は回ごとに 5〜90%。
+前後は同じ PC・同じ道具（`scripts\perf.ps1`）で測った。「前」は rewrite の 19a4f48、「後」は 6ceba51 を組んだ exe（長い 1 行の表の「後」は、その後の置き方の直しも入った 0e19b0c）。画面の外の窓。単位は ms、値は中央値。ほかの役のビルドが並ぶので、CPU の使用率は回ごとに 5〜90%。
 
 ### 10 万行の .md の M->（初回）（K-DISP-5）
 
@@ -134,7 +134,7 @@ CPU 19%。`!` → 描き終わり。置換の後と取り消しの後に保存�
 
 ### とても長い 1 行（K-DISP-3）
 
-測る場面 `perf.ps1 -Select long` を足した（`-BigCases ascii.1.wrap` の形で絞る）。1 行と短い末尾の行だけのファイル。.txt は色付けの規則が無く、詰めた .js（`var a1=function(x){return x*2+"s"};/*c*/…` の続き）は色付けがある。横送りは `C-x x t`。打鍵は「積んだ → 描き終わり」。
+測る場面 `scripts\perf.ps1 -Select long` を足した（`-BigCases ascii.1.wrap` の形で絞る）。1 行と短い末尾の行だけのファイル。.txt は色付けの規則が無く、詰めた .js（`var a1=function(x){return x*2+"s"};/*c*/…` の続き）は色付けがある。横送りは `C-x x t`。打鍵は「積んだ → 描き終わり」。
 
 | 1 行の中身・表示 | 開く | 移動（C-f・C-b・C-n・C-p・C-v・C-a） | 挿入・DEL（行頭の近く） | 挿入・DEL（行末） | C-e の初回 |
 |---|---|---|---|---|---|
@@ -202,7 +202,7 @@ CPU 19%。`!` → 描き終わり。置換の後と取り消しの後に保存�
 
 ### 起動版 02:00 の写しで測り直した値
 
-`pwsh -File perf.ps1 -Exe <起動版>\nem.exe -Select startup,big,size -BigCases md.100000`（exe と資源は一時フォルダに写す）。CPU 3〜16%・コミットの残り 約 51 GB（2026-12-01 02:03）。ビルドは 0e8d355（測定の口と色付けの直しが入っている）。
+`pwsh -File scripts\perf.ps1 -Exe <起動版>\nem.exe -Select startup,big,size -BigCases md.100000`（exe と資源は一時フォルダに写す）。CPU 3〜16%・コミットの残り 約 51 GB（2026-12-01 02:03）。ビルドは 0e8d355（測定の口と色付けの直しが入っている）。
 
 | 項目 | 旧版 | 起動版 02:00 |
 |---|---|---|

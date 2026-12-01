@@ -5,7 +5,7 @@ param([string]$Placed = "")
 $ErrorActionPreference = "Stop"
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $submodule = Join-Path $repo "external\nem.mac"
-. (Join-Path $repo "copy-modes.ps1")
+. (Join-Path $repo "scripts\copy-modes.ps1")
 $tmp = $null
 if (-not $Placed) {
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-modes-" + $PID)

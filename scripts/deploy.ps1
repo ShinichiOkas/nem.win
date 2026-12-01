@@ -1,5 +1,5 @@
 ﻿# 起動版を利用者の起動する場所（本体の checkout の out\nem\）へ置く。起動中の exe は殺さず、名前を変えて退ける。
-#   powershell -File deploy.ps1 [-Dest <置き場>] [-BuildDir build] [-NoteFile <txt>]
+#   powershell -File scripts\deploy.ps1 [-Dest <置き場>] [-BuildDir build] [-NoteFile <txt>]
 # 順: exe を置き換える → 置いた物がビルドの物と同じか SHA-256 で確かめる → CHANGES.txt に足す → 置いた exe に登録簿を書かせる。
 # exe の置き換えか確かめに失敗したら前の版に戻し、CHANGES.txt と registry.json は書かない。
 param(
@@ -8,9 +8,8 @@ param(
     [string]$NoteFile = ""
 )
 $ErrorActionPreference = "Stop"
-$root = $PSScriptRoot
-$repo = $root
-if (-not $BuildDir) { $BuildDir = Join-Path $root "build" }
+$repo = Split-Path $PSScriptRoot -Parent
+if (-not $BuildDir) { $BuildDir = Join-Path $repo "build" }
 if (-not $Dest) {
     # 作業ツリーからでも本体の checkout の out\nem に置く
     $common = (& git -C $repo rev-parse --path-format=absolute --git-common-dir).Trim()
@@ -54,10 +53,10 @@ try {
 Get-ChildItem -LiteralPath $Dest -File -Filter "nem*.exe.*.deleteme" | ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
 foreach ($name in $names) { Write-Host ("[deploy] {0} sha256={1} (ビルドの物と一致)" -f $name, $hashes[$name].Substring(0, 16)) }
 
-. (Join-Path $root "copy-modes.ps1")
+. (Join-Path $PSScriptRoot "copy-modes.ps1")
 foreach ($n in @(Copy-NemModes (Join-Path $repo "external\nem.mac") $modes)) { Write-Host "[deploy] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
 # JS の橋の頁と包み（exe に埋め込まれていなければ隣に置く）
-$js = Join-Path $root "js"
+$js = Join-Path $repo "js"
 if (Test-Path -LiteralPath $js) {
     $d = Join-Path $Dest "nem-resources\js"
     New-Item -ItemType Directory -Force -Path $d | Out-Null
@@ -96,7 +95,7 @@ New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1" }
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
-. (Join-Path $root "lock.ps1")
+. (Join-Path $PSScriptRoot "lock.ps1")
 $lock = $null
 try {
     $lock = Enter-NemLock
