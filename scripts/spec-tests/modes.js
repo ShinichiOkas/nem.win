@@ -171,6 +171,11 @@
         "Error: bad-kw2-mode: keywords の値は語（文字列）の配列: keyword");
   TT.ok("bad regex", TT.err(function () { nem.defineMajorMode({name: "bad-syn", syntax: {patterns: [{match: "(", face: "x"}]}}); })
         .indexOf("Error: bad-syn: 正規表現が読めません: ") === 0);
+  // §4.1 electricWhen の誤り（鍵が 1 文字でない・正規表現が読めない）
+  TT.eq("electricWhen two-char key", TT.err(function () { nem.defineMajorMode({name: "bad-ew-mode", electricWhen: {"ab": "x"}}); }),
+        "Error: bad-ew-mode: electricWhen は {1 文字: 正規表現}（ab）");
+  TT.eq("electricWhen unreadable regex", TT.err(function () { nem.defineMajorMode({name: "bad-ew2-mode", electricWhen: {":": "("}}); }),
+        "Error: bad-ew2-mode: electricWhen は {1 文字: 正規表現}（:）");
   TT.eq("preview not a function is ignored", TT.err(function () { nem.defineMajorMode({name: "strpv-mode", preview: "x"}); }), "no error");
 
   // §2.9 字下げ
