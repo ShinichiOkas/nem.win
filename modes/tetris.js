@@ -198,9 +198,6 @@
     startTimer();
   }
 
-  TYPES.forEach(type => {
-    nem.setFace("tetris-" + type, { fg: COLORS[type], bold: true });
-  });
 
   nem.defineMajorMode({
     name: "tetris-mode",
@@ -293,6 +290,9 @@
       prevBuffer = current;
     }
     nem.call("switch-to-buffer", {name: gameState.buffer});
+    TYPES.forEach(type => {
+      nem.setFace("tetris-" + type, { fg: COLORS[type], bold: true });
+    });
     nem.call("tetris-mode");
     initGame();
   }, "Play Tetris");
