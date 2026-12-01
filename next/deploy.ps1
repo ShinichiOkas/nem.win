@@ -64,6 +64,14 @@ if (Test-Path -LiteralPath $js) {
     Copy-Item -Path (Join-Path $js "*") -Destination $d -Recurse -Force
 }
 
+# ---- 置いた exe の版の情報（next/cmake/build-info.cmake）が、今の HEAD の commit か
+$stamp = $null
+$product = [string](Get-Item -LiteralPath (Join-Path $Dest "nem-next.exe")).VersionInfo.ProductVersion
+if ($product -match '^(\S+) \d{4}-\d\d-\d\d (\d\d:\d\d:\d\d)$') { $stamp = @{ commit = $Matches[1]; time = $Matches[2] } }
+$expected = (& git -C $repo rev-parse --short HEAD).Trim()
+if ($stamp -and $stamp.commit -eq $expected) { Write-Host "[deploy] 版の情報: $product（HEAD と一致）" }
+else { Write-Host "[deploy] WARN: 版の情報 '$product' が HEAD $expected と違う（commit してからビルドし直して置くこと）" }
+
 # ---- CHANGES.txt の先頭に足す（exe を置いて確かめた直後に。組が分かるようにビルドの時刻と nem-next.exe の SHA-256 の頭を添える）
 if ($NoteFile) {
     $changes = Join-Path $Dest "CHANGES.txt"
@@ -72,6 +80,8 @@ if ($NoteFile) {
     $note = [System.IO.File]::ReadAllText($NoteFile, [System.Text.Encoding]::UTF8).Trim()
     $built = (Get-Item -LiteralPath (Join-Path $Dest "nem-next.exe")).LastWriteTime.ToString("HH:mm:ss")
     $commit = (& git -C $repo rev-parse --short HEAD).Trim()
+    # 見出しの時刻と commit は置いた exe の版の情報から取る（M-x version の表示と同じ値）
+    if ($stamp) { $built = $stamp.time; $commit = $stamp.commit }
     # 見出しのコミットが後から引けるように、push してから置く
     $onRemote = @(& git -C $repo branch -r --contains HEAD) -match "origin/rewrite"
     if (-not $onRemote) { Write-Host "[deploy] WARN: HEAD $commit は origin/rewrite に無い（push してから置くこと）"; $commit = "$commit（未 push）" }
