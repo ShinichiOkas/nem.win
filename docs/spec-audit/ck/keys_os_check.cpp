@@ -5,8 +5,8 @@
 #include <cstdio>
 #include <string>
 
-#include "../../../next/src/features/terminal/TerminalKeys.h"
-#include "../../../next/src/shell/ShellKeys.h"
+#include "../../../src/features/terminal/TerminalKeys.h"
+#include "../../../src/shell/ShellKeys.h"
 
 using namespace nem;
 

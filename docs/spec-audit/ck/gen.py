@@ -1,6 +1,6 @@
 # 仕様の監査（概念・コマンド・キー）の台本を作る: *.nemt（1 行 1 段）→ conformance の形の JSON。
 #   python -I docs\spec-audit\ck\gen.py <出力のディレクトリ> [<*.nemt> …]
-#   powershell -File next\conformance.ps1 -SkipRegistry -ScriptDir <出力のディレクトリ>
+#   powershell -File scripts\conformance.ps1 -SkipRegistry -ScriptDir <出力のディレクトリ>
 # 段:
 #   file <相対パス> <中身(JSON の文字列)>      始まる前に置くファイル
 #   type <文字列>                              打つ（1 字ずつではなく確定文字列 1 つ）
