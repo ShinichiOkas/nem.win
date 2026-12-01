@@ -151,7 +151,7 @@ std::wstring versionText() {
   std::wstring why;
   const std::optional<BuildStamp> placed = placedStamp(path, why);
   if (!placed) return own + L"・置かれている版は読めません（" + why + L"） " + path;
-  if (placed->commit == running.commit && placed->time == running.time) return own + L"・置かれている版と同じ " + path;
+  if (placed->commit == running.commit && placed->time == running.time) return own + L"置かれた版と同じ " + path;
   const std::wstring other = L"（" + commitText(placed->commit) + L"・" + placed->time + L"）";
   const std::wstring tail = L" 起動中: " + commitText(running.commit) + L"・" + running.time + L" " + path;
   if (placed->time > running.time) return L"この起動より新しい版が置かれています" + other + L"。閉じて起動し直してください" + tail;

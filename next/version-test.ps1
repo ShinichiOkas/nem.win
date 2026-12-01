@@ -103,14 +103,14 @@ try {
     }
     foreach ($n in @($names) + "js") { Write-Host ("  [{0}] {1}" -f $n, $echo[$n]) }
     $newerTime = $placed.time
-    Check "same" ($echo["same"].StartsWith($own + "・置かれている版と同じ ") -and $echo["same"].EndsWith("nem-next.exe"))
+    Check "same" ($echo["same"].StartsWith($own + "置かれた版と同じ ") -and $echo["same"].EndsWith("nem-next.exe"))
     Check "newer" ($echo["newer"].StartsWith("この起動より新しい版が置かれています（" + (Get-Shown $placed.commit) + "・" + $newerTime + "）。閉じて起動し直してください ") -and $echo["newer"].Contains("起動中: " + (Get-Shown $mine.commit) + "・" + $mine.time))
     Check "missing" ($echo["missing"].StartsWith($own + "・置かれている版は読めません（起動した場所に実行ファイルがありません）"))
     Check "broken" ($echo["broken"].StartsWith($own + "・置かれている版は読めません（版の情報を読めません）"))
     Check "noinfo" ($echo["noinfo"].StartsWith($own + "・置かれている版は読めません（"))
     Check "older" ($echo["older"].StartsWith("この起動と違う版（起動中より前のビルド）が置かれています（") -and $echo["older"].Contains("1999"))
-    Check "restored" ($echo["restored"].StartsWith($own + "・置かれている版と同じ "))
-    Check "js" ($echo["js"].Contains("js=" + $own + "・置かれている版と同じ "))
+    Check "restored" ($echo["restored"].StartsWith($own + "置かれた版と同じ "))
+    Check "js" ($echo["js"].Contains("js=" + $own + "置かれた版と同じ "))
 } catch {
     $script:failed++
     Write-Host "FAIL $($_.Exception.Message)"
