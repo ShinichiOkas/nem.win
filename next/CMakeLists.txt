@@ -118,10 +118,24 @@ endif()
 add_executable(nem-next WIN32 src/app/main.cpp src/app/Drive.cpp src/app/Conformance.cpp)
 target_link_libraries(nem-next PRIVATE NemCore NemJsHost NemShell NemPreview)
 
+# ビルドの版（commit・日時）。毎回のビルドで generated/build_info.h を書き直し、M-x version（NemCore）と
+# exe の版の情報（src/app/version.rc）に同じ値を入れる。値が変わるので、毎回その 2 つを作り直してリンクする
+set(nem_build_info "${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.h")
+add_custom_target(nem-build-info
+  COMMAND ${CMAKE_COMMAND} "-DNEM_REPO=${CMAKE_CURRENT_SOURCE_DIR}/.." "-DNEM_OUT=${nem_build_info}"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/build-info.cmake"
+  BYPRODUCTS "${nem_build_info}"
+  VERBATIM)
+add_dependencies(NemCore nem-build-info)
+add_dependencies(nem-next nem-build-info)
+enable_language(RC)
+target_sources(nem-next PRIVATE src/app/version.rc)
+set_source_files_properties(src/app/version.rc PROPERTIES OBJECT_DEPENDS "${nem_build_info}")
+target_include_directories(nem-next PRIVATE "$<$<COMPILE_LANGUAGE:RC>:${CMAKE_CURRENT_BINARY_DIR}/generated>")
+
 # アプリのアイコン（役 B）。静的ライブラリの .rc は exe に入らないので exe に直接足す。.ico は scripts/make-ico.ps1 で作る。
 set(NEM_ICON_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../external/nem.mac/Resources/AppIcon.png")
 if(EXISTS "${NEM_ICON_SOURCE}")
-  enable_language(RC)
   set(NEM_ICON "${CMAKE_CURRENT_BINARY_DIR}/nem.ico")
   set(NEM_ICON_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/make-ico.ps1")
   add_custom_command(OUTPUT "${NEM_ICON}"

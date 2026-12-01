@@ -1,0 +1,30 @@
+// nem-next.exe version resource. "M-x version" reads NemCommit and NemBuildTime from the exe on disk without running it.
+// Values come from build_info.h, rewritten on every build by next/cmake/build-info.cmake. Keep this file ASCII.
+#include "build_info.h"
+
+// Explorer ("Open with", Task Manager, taskbar) shows FileDescription as the app name.
+1 VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "FileDescription", "nem-next"
+      VALUE "ProductName", "nem-next"
+      VALUE "InternalName", "nem-next"
+      VALUE "OriginalFilename", "nem-next.exe"
+      VALUE "FileVersion", "0.1.0.0"
+      VALUE "ProductVersion", NEM_BUILD_PRODUCT_VERSION
+      VALUE "NemCommit", NEM_BUILD_COMMIT
+      VALUE "NemBuildTime", NEM_BUILD_TIME
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

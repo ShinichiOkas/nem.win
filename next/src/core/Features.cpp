@@ -20,6 +20,7 @@ void registerPreview(Editor& ed);
 
 void registerExternalTools(Editor& ed);
 void registerDisplayCommands(Editor& ed);
+void registerVersion(Editor& ed);  // M-x version（W-34）
 
 void registerAllFeatures(Editor& ed) {
   registerBasicCommands(ed);
@@ -37,6 +38,7 @@ void registerAllFeatures(Editor& ed) {
   registerAiCommands(ed);
   registerPreview(ed);
   registerDisplayCommands(ed);  // W-32
+  registerVersion(ed);
   registerExternalTools(ed);  // customize のコマンドを差し替えるので customize より後
 }
 

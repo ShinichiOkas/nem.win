@@ -1,6 +1,7 @@
 // 窓なしの自動の打鍵（確かめ用）: nem-next --drive <台本> <出力>
 // 台本は UTF-8 で 1 行 1 手: "key C-x" / "type 文字列"（1 字ずつ確定文字列）/ "dump" / "sleep ミリ秒"
 // "fake <終了コード> <ok|timeout|hold|fail> <出力の中身>"（\n と \r と \\ は読み替え）: 次に起こすはずの子の出力を 1 件積む。
+// "touch <パス>" / "waitfile <パス>": 外の台本との待ち合わせ（知らせる・ファイルが現れるまで待つ）
 //   fake の行がある台本は全部の子が偽になり、本物は 1 つも起きない（nem/FakeProcess.h）。起こしたはずのコマンドは出力の末尾に出る
 // 出力は dump のたびの画面の文字（窓の行・モードライン・ミニバッファ・エコー）。"dump cells" は行ごとの桁の置き方も出す。
 #include "Drive.h"
@@ -271,6 +272,13 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
         e.grapheme = column;
         core.inbox().push(e);
       }
+    } else if (line.rfind(L"touch ", 0) == 0) {  // "touch <パス>": ここまで画面に出たことを外の台本へ知らせる（空のファイルを作る）
+      sink.waitFor(seq);
+      core::writeFileAtomic(core::absolutePath(line.substr(6), cwd), {});
+    } else if (line.rfind(L"waitfile ", 0) == 0) {  // "waitfile <パス>": 外の台本がファイルを作るまで待つ（最大 120 秒）
+      const std::wstring path = core::absolutePath(line.substr(9), cwd);
+      const ULONGLONG until = GetTickCount64() + 120000;
+      while (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES && GetTickCount64() < until) Sleep(50);
     } else if (line.rfind(L"sleep ", 0) == 0) {
       Sleep(static_cast<DWORD>(std::wcstoul(line.c_str() + 6, nullptr, 10)));
     } else if (line.rfind(L"focus ", 0) == 0) {  // "focus <フレームの番号>"（OS の窓に焦点が移ったのと同じ）
