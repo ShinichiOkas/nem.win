@@ -1,5 +1,7 @@
 # 段 1 の試作の結果（2026-11-30）
 
+> **`proto/` は 2026-12-02 に削除した**（利用者の指示）。試作のコードは git の履歴にある（削除の直前の版: `git show c87cbb4` の時点の `proto/`）。この文書と、コードのコメントの `proto/…` はその版を指す。
+
 試作は `proto/`（ブランチ rewrite）。今の src を土台にしない 1 本の exe（C++20・MSVC・x64・CMake、外部の依存なし、WebView2 SDK 1.0.4370.26）。作り: UI スレッド（表示しない窓・WebView2・内側のメッセージの輪なし）、中核のスレッド（事象の列を 1 つずつ処理するアクター。JS の答えは `WaitForSingleObject` で待つ）、JS → 中核は `hostObjects.sync` の 1 つの口、入れ子は答え `C<関数>\x1f<引数>` の折り返し、入口の終わりは MessageChannel の 1 手（マイクロタスクを流し切った後）。試験の手順は JS（`proto/t-*.js`）が積み、中核が流す。窓の応答は、別スレッドが 1 ms ごとに自分の窓へ PostMessage した札の遅れの最大で測った。
 
 比べる基準（JavaScriptCore の側）: nem.mac は素の `JSContext()`（`external/nem.mac/Sources/NemScript/Scripting.swift:52`）で、ファイルは `evaluateScript`（:65・:92）＝ classic script、`console` は :448 で置き換える。素の大域には `window`・`document`・`location`・`top`・`chrome` が無い。B8 の期待値は「素の大域での ECMAScript の意味」（JavaScriptCore はこの PC で測れない）。
