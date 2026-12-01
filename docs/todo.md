@@ -40,4 +40,4 @@
 
 抜けの確かめ（キー・コマンド単位）は [survival-todo.md](survival-todo.md)。
 
-分かっている不具合の票は `S:\work\develop\nem.win\.claude\worktrees\rewrite-lead\docs\known-issues.md`（作り直しの枝）。夜の作業のまとめは [morning-report.md](morning-report.md)。
+分かっている不具合・課題は GitHub Issues で管理する: https://github.com/ShinichiOkas/nem.win/issues 。夜の作業のまとめは [morning-report.md](morning-report.md)。

@@ -55,7 +55,7 @@
 - ①②③ や ☎★ などの記号と罫線の字は、隣と重なるか途切れて見えます。記号は Mac のコードに合わせて縮めずに描いています。罫線が途切れて見える原因は調べていません。
 - git が無い PC の grep は、日本語を見つけられません。
 
-残りの票は `S:\work\develop\nem.win\.claude\worktrees\rewrite-lead\docs\known-issues.md`。章ごとの突き合わせの表は、同じ場所の `spec-audit\`（作り直しの枝。朝の版と同じ commit 7f92415）。
+残りの票は GitHub Issues: https://github.com/ShinichiOkas/nem.win/issues 。章ごとの突き合わせの表は `S:\work\develop\nem.win\.claude\worktrees\rewrite-lead\docs\spec-audit\`（作り直しの枝。朝の版と同じ commit 7f92415）。
 
 ## 利用者の判断が要る物（5 件）
 
