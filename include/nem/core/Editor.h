@@ -372,7 +372,7 @@ class Editor {
   // 打ちかけの前置引数（C-u・M-数字）を取り出して消す（nem.runCommand が M-x と同じく消費する。CommandSystem.swift consumePrefix）
   std::optional<long long> consumePendingPrefix();
   void handleText(const std::wstring& text);   // IME の確定文字列（keys §2.4）
-  void insertText(const std::wstring& text);   // 対話の self-insert（electric・auto-fill を含む）
+  void insertText(const std::wstring& text, long long count = 1);   // 対話の self-insert（electric を含む）。count 回分
   const std::wstring& lastCommand() const { return lastCommand_; }
   const std::wstring& thisCommand() const { return thisCommand_; }
   void setThisCommand(const std::wstring& n) { thisCommand_ = n; }

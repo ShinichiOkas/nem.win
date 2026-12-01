@@ -44,6 +44,23 @@ std::optional<bool> fileNameMatches(const std::wstring& pattern, const std::wstr
 
 } // namespace
 
+std::optional<bool> regexFinds(const std::wstring& pattern, const std::wstring& text) {
+    UErrorCode st = U_ZERO_ERROR;
+    UParseError pe{};
+    URegularExpression* re =
+        uregex_open(reinterpret_cast<const UChar*>(pattern.c_str()), static_cast<int32_t>(pattern.size()), 0, &pe, &st);
+    if (U_FAILURE(st)) {
+        if (re) uregex_close(re);
+        return std::nullopt;
+    }
+    // 戻り読みが爆発する利用者の式で中核が固まらないように打ち切る（検索の口と同じ。単位は ICU の step）
+    uregex_setTimeLimit(re, 5000, &st);
+    uregex_setText(re, reinterpret_cast<const UChar*>(text.c_str()), static_cast<int32_t>(text.size()), &st);
+    const bool found = uregex_find(re, 0, &st) != 0 && U_SUCCESS(st);
+    uregex_close(re);
+    return found;
+}
+
 ModeRegistry::ModeRegistry(OptionRegistry& options, HookRegistry& hooks, KeymapService& keymaps)
     : options_(options), hooks_(hooks), keymaps_(keymaps) {}
 
@@ -459,11 +476,10 @@ std::optional<long long> ModeRegistry::indentColumn(BufferId buffer, long long l
     return indentOf_(s ? s->major : std::wstring(L"fundamental-mode"), line);
 }
 
-bool ModeRegistry::isElectric(BufferId buffer, const std::wstring& ch) const {
+bool ModeRegistry::isElectric(BufferId buffer, const std::wstring& ch, const std::function<std::wstring()>& line) const {
     if (!electricOf_ || ch.empty()) return false;
     const BufferModeState* s = findState(buffer);
-    std::wstring set = electricOf_(s ? s->major : std::wstring(L"fundamental-mode"));
-    return !set.empty() && set.find(ch) != std::wstring::npos;
+    return electricOf_(s ? s->major : std::wstring(L"fundamental-mode"), ch, line);
 }
 
 std::optional<std::wstring> ModeRegistry::previewHTML(BufferId buffer, const std::wstring& text, const std::wstring& directory) const {
@@ -496,7 +512,7 @@ void registerCoreModes(ModeRegistry& modes) {
            {L"g", L"revert-buffer"}, {L"h", L"describe-mode"}, {L"q", L"quit-window"}});
     major(L"text-mode", L"", L"Text", L"文章の編集の親。M-q で段落を詰め直す。auto-fill-mode で打ちながら折り返せる", false,
           {L"\\.txt$", L"\\.text$"}, {});
-    major(L"prog-mode", L"", L"Prog", L"プログラムの編集の親。TAB・RET で字下げ、C-x C-; / M-; で行コメントを付け外し", false, {}, {});
+    major(L"prog-mode", L"", L"Prog", L"プログラム系のモードの親。prog-mode-hook は子のモードでも走る", false, {}, {});
     major(L"help-mode", L"special-mode", L"Help", L"*Help*・*Apropos* など", false, {}, {});
     major(L"completion-list-mode", L"special-mode", L"Completion List", L"*Completions*", false, {}, {});
     major(L"customize-mode", L"special-mode", L"Custom", L"設定項目と顔の一覧。RET 変える・C-c C-c 保存・r 既定に戻す", false, {},

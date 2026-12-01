@@ -122,8 +122,9 @@ public:
     //   indent: モード名・0 始まりの行番号 → 字下げの桁。列（子→親）に indent が無い・数以外を返したら nullopt。
     //     JS の誤りは NemError で投げる。文言はそのままエコーになる（「indent: JS error: …」）。呼ぶ側はエコーにしてコマンドを続ける。
     using IndentResolver = std::function<std::optional<long long>(const std::wstring& mode, long long line)>;
-    //   electric: モード名 → 打つと字下げし直す文字の集まり（列で最初の物。無ければ空）。JS は呼ばない（宣言の値）。
-    using ElectricResolver = std::function<std::wstring(const std::wstring& mode)>;
+    //   electric: モード名・打った 1 文字・打った後の行を取り出す口 → 字下げし直すか（§2.9。列のどれかの electric に含まれるか、
+    //     electricWhen のその文字の正規表現に行が合う）。JS は呼ばない（宣言の値）。
+    using ElectricResolver = std::function<bool(const std::wstring& mode, const std::wstring& ch, const std::function<std::wstring()>& line)>;
     //   preview: モード名・バッファの全文・ディレクトリ → プレビューの HTML。列に preview が無ければ nullopt。
     //     文字列を返さない・JS の誤りは NemError（preview-buffer の誤りになる）。
     using PreviewResolver =
@@ -134,8 +135,9 @@ public:
     bool hasIndentResolver() const { return static_cast<bool>(indentOf_); }
     // いまのバッファのメジャーモードで引く。解決子が無ければ nullopt／false／nullopt。
     std::optional<long long> indentColumn(BufferId buffer, long long line) const;
-    // 1 文字 ch が electric の集まりに入るか（コアが先に見る。入っていれば呼ぶ側が indentColumn で字下げし直す）。
-    bool isElectric(BufferId buffer, const std::wstring& ch) const;
+    // 1 文字 ch を打った後に行を字下げし直すか（コアが先に見る。真なら呼ぶ側が indentColumn で字下げし直す）。
+    // line は electricWhen の正規表現がある時だけ呼ぶ（打つたびに行を写さない）。
+    bool isElectric(BufferId buffer, const std::wstring& ch, const std::function<std::wstring()>& line) const;
     std::optional<std::wstring> previewHTML(BufferId buffer, const std::wstring& text, const std::wstring& directory) const;
 
     // ---- 登録簿へ define する（<mode> ごとのコマンド・describe-mode・mode-info・auto-fill-mode・read-only-mode） ----
@@ -171,6 +173,9 @@ private:
     ElectricResolver electricOf_;   // 空なら electric の文字は無い
     PreviewResolver previewOf_;     // 空なら「このモードにはプレビューがありません」
 };
+
+// ICU の正規表現が text のどこかに一致するか。式が読めなければ nullopt（打ち切りは不一致）。
+std::optional<bool> regexFinds(const std::wstring& pattern, const std::wstring& text);
 
 // コアが宣言するメジャーモード 11 件（fundamental/special/text/prog/help/completion-list/customize/dired/buffer-menu/compilation/grep）と
 // マイナーモード 2 件（auto-fill-mode・read-only-mode）。

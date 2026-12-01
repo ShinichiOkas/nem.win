@@ -231,6 +231,7 @@ class NemApiImpl final : public NemApi {
   struct ModeExtra {
     std::optional<js::FnRef> indent, preview;
     std::wstring electric;
+    std::map<std::wstring, std::wstring> electricWhen;  // 1 文字 → 打った後の行が合えば字下げする正規表現
     bool syntax = false;
   };
 
@@ -276,9 +277,19 @@ class NemApiImpl final : public NemApi {
       if (v.isInt()) return v.i;
       return std::nullopt;
     });
-    ed_.modes().setElectricResolver([this](const std::wstring& mode) -> std::wstring {
-      const ModeExtra* x = extraOf(mode, [](const ModeExtra& m) { return !m.electric.empty(); });
-      return x ? x->electric : L"";
+    // electric と electricWhen は列（親の分も）のどれかが当たれば効く（options-modes §2.9）
+    ed_.modes().setElectricResolver([this](const std::wstring& mode, const std::wstring& ch, const std::function<std::wstring()>& line) {
+      std::optional<std::wstring> text;
+      for (const std::wstring& m : ed_.modes().chain(mode)) {
+        const auto e = extras_.find(m);
+        if (e == extras_.end()) continue;
+        if (e->second.electric.find(ch) != std::wstring::npos) return true;
+        const auto when = e->second.electricWhen.find(ch);
+        if (when == e->second.electricWhen.end()) continue;
+        if (!text) text = line();
+        if (regexFinds(when->second, *text).value_or(false)) return true;
+      }
+      return false;
     });
     ed_.modes().setPreviewResolver(
         [this](const std::wstring& mode, const std::wstring& text, const std::wstring& dir) -> std::optional<std::wstring> {
@@ -376,6 +387,13 @@ class NemApiImpl final : public NemApi {
     if (isFn(spec.get(L"indent"))) x.indent = ref(*spec.get(L"indent"));
     if (isFn(preview)) x.preview = ref(*preview);
     x.electric = strOf(spec.get(L"electric"));
+    if (const Value* when = spec.get(L"electricWhen"); when && when->isObject()) {
+      for (const auto& [key, pattern] : when->object) {
+        if (nem::text::graphemeCount(key) != 1 || !pattern.isString() || !regexFinds(pattern.s, L""))
+          throw NemError(name + L": electricWhen は {1 文字: 正規表現}（" + key + L"）");
+        x.electricWhen[key] = pattern.s;
+      }
+    }
     x.syntax = rules.isObject();
     std::optional<ModeExtra> old;
     if (auto it = extras_.find(name); it != extras_.end()) old = it->second;

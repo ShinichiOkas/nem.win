@@ -156,8 +156,7 @@ void registerBasicCommands(Editor& ed) {
   // ---------------------------------------------------------------- 挿入と削除
   ed.implement(L"self-insert-command", v([e](const CallContext& c) {
                  const std::wstring text = c.string(L"text");
-                 const long long n = repeatOf(c);
-                 for (long long i = 0; i < n; ++i) e->insertText(text);
+                 e->insertText(text, repeatOf(c));
                }));
   ed.implement(L"insert", [e](const CallContext& c) {
     Buffer& b = e->working();

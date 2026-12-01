@@ -60,10 +60,14 @@ std::wstring prefixEchoText(bool hasDigits, bool negative, long long value) {
 }
 }  // namespace
 
-void Editor::insertText(const std::wstring& text) {
+void Editor::insertText(const std::wstring& text, long long count) {
   Buffer& b = working();
-  b.insertAtPoint(text);
-  if (!b.isMinibuffer && graphemeCountOne(text) && modes_.isElectric(b.id, text)) indentLine(b, b.currentLine());
+  // 前置引数の分は 1 回で入れて、electric は打った 1 文字で 1 回だけ見る（nem.mac の self-insert-command）
+  std::wstring all;
+  for (long long i = 0; i < count; ++i) all += text;
+  if (!all.empty()) b.insertAtPoint(all);
+  if (!b.isMinibuffer && graphemeCountOne(text) && modes_.isElectric(b.id, text, [&] { return b.lineText(b.currentLine()); }))
+    indentLine(b, b.currentLine());
 }
 
 void Editor::installExecuteHooks() {
