@@ -41,3 +41,5 @@
 抜けの確かめ（キー・コマンド単位）は [survival-todo.md](survival-todo.md)。
 
 分かっている不具合・課題は GitHub Issues で管理する: https://github.com/ShinichiOkas/nem.win/issues 。夜の作業のまとめは [morning-report.md](morning-report.md)。
+
+仕様の追加・変更を Windows 版と Mac 版のどちらで行ったか、相手側に反映したかは [spec-sync.md](spec-sync.md)。
