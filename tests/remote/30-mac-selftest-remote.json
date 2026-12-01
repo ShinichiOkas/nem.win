@@ -1,6 +1,6 @@
 {
   "name": "30-mac-selftest-remote",
-  "doc": "nem.mac の自己検査（Sources/nem-selftest/main.swift の「外からコマンドを受ける口」「外から読むだけのコマンドを呼んでも…」「読むコマンドの戻り値は returnType に合う」「C-u 0 C-k」）を移した物と、remote-mcp.md §2.3・§2.4 の必須。流し方: powershell -File scripts\conformance.ps1 -SkipRegistry -ScriptDir tests\\remote",
+  "doc": "nem.mac の自己検査（Sources/nem-selftest/main.swift の「外からコマンドを受ける口」「外から読むだけのコマンドを呼んでも…」「読むコマンドの戻り値は returnType に合う」「C-u 0 C-k」）を移した物と、remote-mcp.md §2.3・§2.4 の必須。流し方: powershell -File scripts\\conformance.ps1 -SkipRegistry -ScriptDir tests\\remote",
   "steps": [
     {"type": "hello"},
     {"keys": "RET"},
