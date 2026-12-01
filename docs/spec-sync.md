@@ -8,7 +8,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 |---|---|
 | nem.mac の最新（この表が調べた所まで） | `main` の [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637) |
 | nem.win が合わせている nem.mac の版 | [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637)（`main` の submodule） |
-| nem.win の起動版 | `nem 0.1.4`。2026-12-02 01:59 に置いた版（`main` の [d0895d1](https://github.com/ShinichiOkas/nem.win/commit/d0895d1)） |
+| nem.win の起動版 | `nem 0.1.5`。2026-12-02 03:19 に置いた版（`main` の [3e4daed](https://github.com/ShinichiOkas/nem.win/commit/3e4daed)） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
 
@@ -17,7 +17,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | 向き | 件数 | 表 |
 |---|---:|---|
 | **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
-| **Win → Mac**（nem.win で足した・違えた。nem.mac は未反映） | 18 | [2](#2-win--mac-の反映が要る) |
+| **Win → Mac**（nem.win で足した・違えた。nem.mac は未反映） | 19 | [2](#2-win--mac-の反映が要る) |
 | **相談・提案中**（どちらもまだ変えていない） | 21 | [3](#3-相談提案中どちらもまだ変えていない) |
 | 反映が済んでいるもの | 18 | [4](#4-反映が済んでいるもの) |
 | Windows 固有（nem.mac は対象外） | 10 | [5](#5-windows-固有nemmac-は対象外) |
@@ -52,6 +52,7 @@ nem.win の側に今ある違い。「提案中」は nem.win の記録に案と
 | [S-61](#s-61) | 12-01 | Win | JS のコマンドが保存したマクロを置き換えたら、起動の知らせに出す | [platform §4 W-21][p4] | 起動版 | 提案中 | [a392aee][w-a392aee] | 0.2 候補 |
 | [S-66](#s-66) | 12-02 | Win | `M-x version`（今動いているバイナリが最新かを確かめる） | [W-34][wdec] | 起動版 | 未反映（72bc637 の登録簿に無い） | [#35][i35]・[9e8d507][w-9e8d507] | 0.2 候補 |
 | [S-67](#s-67) | 12-02 | Win | 版の表記 `nem 大版.小版.修正番号 (commit, 日時)`。大版.小版が同じなら同じ共通仕様に対応 | [版の表記](spec-versioning.md) | 起動版（`nem 0.1.1` から） | 未反映（[提案](spec-versioning.md#nemmac-への提案)） | [#38][i38] | 0.2 候補 |
+| [S-68](#s-68) | 12-02 | Win | Win で追加: 同梱の拡張 `M-x tetris`（AI が作成）。nem.mac は未反映（同じファイルを置けば動く想定。Mac での確かめは未実施） | 仕様書なし（[作った記録](ai-tetris.md)） | 起動版（実物のキーボードでは未確認） | 未反映 | [#45][i45]・[3e4daed][w-3e4daed] | 0.2 候補 |
 
 ## 3. 相談・提案中（どちらもまだ変えていない）
 
@@ -267,6 +268,9 @@ nem.mac のメニューの項目は「nem を隠す」を除いてそろえ、�
 #### S-49
 縦は 1 目盛り 3 表示行、横のホイールと Shift+ホイールは 4 桁（nem.mac の仕様には量の定めが無い）。
 
+#### S-68
+nem.win の同梱の置き場は根の `modes/`（nem.mac の submodule の分とは別。`scripts/copy-modes.ps1` が両方を写し、名前が衝突したら失敗にする）。使っているのは共通仕様の `nem.*` の API だけ。顔は `M-x tetris` の時に定義する。
+
 ## 追記の仕方
 
 **いつ書くか。** 外から見える面の仕様を足す・変える・違える commit と同じときに、行を足すか直す。nem.mac の版（submodule）を進めるときは、進める前に nem.mac の[変更の記録][readme-log]の新しい行を、この表に 1 件ずつ足す。相手側に反映されたら、状態を書き換えて行を「反映が済んでいるもの」へ移す。冒頭の基準の版と件数も直す。
@@ -277,7 +281,7 @@ nem.mac のメニューの項目は「nem を隠す」を除いてそろえ、�
 
 **何を書くか。**
 
-- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-68。
+- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-69。
 - 日付は、変更した日（提案は記録した日）。2026 年は月日だけを書く。
 - 「側」は **Win**（nem.win で変えた・気づいて違えた）、**Mac**（nem.mac で変えた）、**両方で相談**（どちらもまだ変えていない）。根拠（commit か文書）が無ければ「不明」と書き、推測で埋めない。
 - 仕様書があれば、節までのリンクを付ける。nem.mac の文書は commit を固定した URL、nem.win の文書は相対リンク。無ければ「仕様書なし」。
@@ -425,3 +429,5 @@ nem.mac のメニューの項目は「nem を隠す」を除いてそろえ、�
 [i36]: https://github.com/ShinichiOkas/nem.win/issues/36
 [w-9e8d507]: https://github.com/ShinichiOkas/nem.win/commit/9e8d507
 [i38]: https://github.com/ShinichiOkas/nem.win/issues/38
+[i45]: https://github.com/ShinichiOkas/nem.win/issues/45
+[w-3e4daed]: https://github.com/ShinichiOkas/nem.win/commit/3e4daed
