@@ -1,11 +1,13 @@
 // 描画の写しを描く。寸法・色・重ねの順は mac-behavior.md §4（nem.mac の FrameView.swift）。
 #include "ShellRender.h"
 
+#include "nem/BoxDrawing.h"
 #include "nem/Cells.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 
 namespace nem::shell {
 
@@ -306,116 +308,41 @@ void Renderer::drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float
   }
 }
 
-// 罫線（U+2500〜）を線で引く（nem.mac の FrameView.drawBox）。行の高さは字形より大きいので、字形のままだと縦の線が切れる。
-// 描けたら true
+// 罫線（U+2500〜257F）はフォントの字形でなく線を引く（display.md §11。形と線の位置は nem::box）。描けたら true
 bool Renderer::drawBox(wchar_t ch, float x, float y, float w, Rgba color) {
-  // 上・右・下・左の太さ（0: 無し 1: 細 2: 太 3: 二重）と、角を丸めるか
-  struct Arms {
-    int up, right, down, left;
-    bool round = false;
-  };
-  Arms t{};
-  switch (ch) {
-    case 0x2500: case 0x2504: case 0x2508: case 0x254C: t = {0, 1, 0, 1}; break;
-    case 0x2501: case 0x2505: case 0x2509: case 0x254D: t = {0, 2, 0, 2}; break;
-    case 0x2502: case 0x2506: case 0x250A: case 0x254E: t = {1, 0, 1, 0}; break;
-    case 0x2503: case 0x2507: case 0x250B: case 0x254F: t = {2, 0, 2, 0}; break;
-    case 0x250C: t = {0, 1, 1, 0}; break;
-    case 0x2510: t = {0, 0, 1, 1}; break;
-    case 0x2514: t = {1, 1, 0, 0}; break;
-    case 0x2518: t = {1, 0, 0, 1}; break;
-    case 0x250F: t = {0, 2, 2, 0}; break;
-    case 0x2513: t = {0, 0, 2, 2}; break;
-    case 0x2517: t = {2, 2, 0, 0}; break;
-    case 0x251B: t = {2, 0, 0, 2}; break;
-    case 0x251C: t = {1, 1, 1, 0}; break;
-    case 0x2524: t = {1, 0, 1, 1}; break;
-    case 0x252C: t = {0, 1, 1, 1}; break;
-    case 0x2534: t = {1, 1, 0, 1}; break;
-    case 0x253C: t = {1, 1, 1, 1}; break;
-    case 0x2550: t = {0, 3, 0, 3}; break;
-    case 0x2551: t = {3, 0, 3, 0}; break;
-    case 0x2554: t = {0, 3, 3, 0}; break;
-    case 0x2557: t = {0, 0, 3, 3}; break;
-    case 0x255A: t = {3, 3, 0, 0}; break;
-    case 0x255D: t = {3, 0, 0, 3}; break;
-    case 0x256D: t = {0, 1, 1, 0, true}; break;
-    case 0x256E: t = {0, 0, 1, 1, true}; break;
-    case 0x256F: t = {1, 0, 0, 1, true}; break;
-    case 0x2570: t = {1, 1, 0, 0, true}; break;
-    case 0x2574: t = {0, 0, 0, 1}; break;
-    case 0x2575: t = {1, 0, 0, 0}; break;
-    case 0x2576: t = {0, 1, 0, 0}; break;
-    case 0x2577: t = {0, 0, 1, 0}; break;
-    default: return false;
-  }
+  const std::optional<box::Glyph> g = box::glyph(ch);
+  if (!g) return false;
+  float dpiX = 96, dpiY = 96;
+  dc_->GetDpi(&dpiX, &dpiY);
+  const float scale = dpiX / 96;
+  // 線の太さは画素の整数にして、塗る矩形の端はすべて画素の境目にそろえる（隣のマスと同じ値になり、継ぎ目が出ない）
   const float h = metrics_.lineHeight;
-  const float mx = std::floor(x + w / 2) + 0.5f, my = std::floor(y + h / 2) + 0.5f;
-  const float light = std::max(1.0f, std::round(metrics_.charWidth / 8));
-  ID2D1SolidColorBrush* b = brush(color);
-  // まっすぐな線は縁をぼかさない（画面の倍率が半端だと、マスのつなぎ目が薄くなって点線に見える）
+  const float lightPx = std::max(1.0f, std::round(std::max(1.0f, std::round(metrics_.charWidth / 8)) * scale));
+  const float light = lightPx / scale;
+  auto snap = [scale](float v) { return std::floor(v * scale + 0.5f) / scale; };
+  auto center = [&](float v) { return (std::floor(v * scale) + (std::fmod(lightPx, 2.0f) != 0 ? 0.5f : 0.0f)) / scale; };
+  const box::Rect cell{snap(x), y, snap(x + w), y + h};
+  const float cx = center(x + w / 2), cy = center(y + h / 2);
   const D2D1_ANTIALIAS_MODE smooth = dc_->GetAntialiasMode();
-  struct Restore {
-    ID2D1DeviceContext* dc;
-    D2D1_ANTIALIAS_MODE mode;
-    ~Restore() { dc->SetAntialiasMode(mode); }
-  } restore{dc_, smooth};
-  dc_->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
-  auto line = [&](float x0, float y0, float x1, float y1, float width) {
-    dc_->DrawLine({x0, y0}, {x1, y1}, b, width);
-  };
-  // 二重線の角: 外側と内側をそれぞれ 1 本の折れ線にする
-  const int arms[] = {t.up, t.right, t.down, t.left};
-  int count = 0, doubles = 0;
-  for (int a : arms) {
-    count += a > 0;
-    doubles += a == 3;
-  }
-  if (count == 2 && doubles == 2 && (t.up == 3) != (t.down == 3) && (t.left == 3) != (t.right == 3)) {
-    const float hd = t.right == 3 ? 1.0f : -1.0f, vd = t.down == 3 ? 1.0f : -1.0f, o = light * 1.5f;
-    const float ex = t.right == 3 ? x + w : x, ey = t.down == 3 ? y + h : y;
-    for (const float side : {-1.0f, 1.0f}) {
-      const float cx = mx + side * hd * o, cy = my + side * vd * o;
-      line(ex, cy, cx, cy, light);
-      line(cx, cy, cx, ey, light);
-    }
-    return true;
-  }
-  if (t.round) {
-    const float r = std::min(w, h) / 2;
+  if (g->round) {
+    const float radius = std::min(w, h) / 2;
     ComPtr<ID2D1PathGeometry> path;
     ComPtr<ID2D1GeometrySink> sink;
     if (FAILED(d2dFactory_->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) return false;
-    sink->BeginFigure({mx, t.up > 0 ? y : y + h}, D2D1_FIGURE_BEGIN_HOLLOW);
-    sink->AddLine({mx, my + (t.up > 0 ? -r : r)});
-    sink->AddQuadraticBezier(D2D1::QuadraticBezierSegment({mx, my}, {mx + (t.right > 0 ? r : -r), my}));
-    sink->AddLine({t.right > 0 ? x + w : x, my});
+    // 縦の端 → 中央の手前 → 曲がって横の端
+    sink->BeginFigure({cx, g->up > 0 ? cell.y0 : cell.y1}, D2D1_FIGURE_BEGIN_HOLLOW);
+    sink->AddLine({cx, cy + (g->up > 0 ? -radius : radius)});
+    sink->AddQuadraticBezier(D2D1::QuadraticBezierSegment({cx, cy}, {cx + (g->right > 0 ? radius : -radius), cy}));
+    sink->AddLine({g->right > 0 ? cell.x1 : cell.x0, cy});
     sink->EndFigure(D2D1_FIGURE_END_OPEN);
     if (FAILED(sink->Close())) return false;
-    dc_->SetAntialiasMode(smooth);
-    dc_->DrawGeometry(path.Get(), b, light);
+    dc_->DrawGeometry(path.Get(), brush(color), light);
     return true;
   }
-  // 腕 1 本: (x0,y0)-(x1,y1)。二重線は直交する向きに 2 本
-  auto arm = [&](int weight, float x0, float y0, float x1, float y1) {
-    if (weight <= 0) return;
-    if (weight == 3) {
-      const bool horizontal = y0 == y1;
-      for (const float d : {-light * 1.5f, light * 1.5f})
-        line(x0 + (horizontal ? 0 : d), y0 + (horizontal ? d : 0), x1 + (horizontal ? 0 : d), y1 + (horizontal ? d : 0), light);
-      return;
-    }
-    line(x0, y0, x1, y1, weight == 2 ? light * 2 : light);
-  };
-  arm(t.up, mx, y, mx, my);
-  arm(t.down, mx, my, mx, y + h);
-  arm(t.left, x, my, mx, my);
-  arm(t.right, mx, my, x + w, my);
-  // 縦横の線を中央で隙間なくつなぐ
-  if ((t.up > 0 || t.down > 0) && (t.left > 0 || t.right > 0)) {
-    const float wd = std::max({t.up, t.down, t.left, t.right}) >= 2 ? light * 2 : light;
-    fill({mx - wd / 2, my - wd / 2, mx + wd / 2, my + wd / 2}, color);
-  }
+  // まっすぐな線は縁をぼかさない（画面の倍率が半端だと、マスのつなぎ目が薄くなって点線に見える）
+  dc_->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+  for (const box::Rect& r : box::rects(*g, cell, cx, cy, light)) fill({snap(r.x0), snap(r.y0), snap(r.x1), snap(r.y1)}, color);
+  dc_->SetAntialiasMode(smooth);
   return true;
 }
 

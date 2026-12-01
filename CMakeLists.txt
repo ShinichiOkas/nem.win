@@ -46,7 +46,7 @@ file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/nem_version.h" CONT
 
 # Inbox.cpp の持ち主は役 A（中核）、ShellRules.cpp の持ち主は役 B（Shell）（docs/architecture-win.md「並列に書く役の分担」）
 # 画面の桁の計算（nem/Cells.h）は中核と Shell（IME の未確定・ミニバッファ）の両方が使う
-add_library(NemBoundary STATIC src/boundary/Inbox.cpp src/boundary/ShellRules.cpp src/boundary/Value.cpp src/boundary/Cells.cpp)
+add_library(NemBoundary STATIC src/boundary/Inbox.cpp src/boundary/ShellRules.cpp src/boundary/Value.cpp src/boundary/Cells.cpp src/boundary/BoxDrawing.cpp)
 target_include_directories(NemBoundary PUBLIC "${NEM_INCLUDE}")
 target_link_libraries(NemBoundary PUBLIC icu)  # 端末の格子の桁（結合文字の判定）
 

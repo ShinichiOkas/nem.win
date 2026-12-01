@@ -143,7 +143,7 @@ class Renderer {
   view::Line minibufferRow(const view::MinibufferView& m, float width, Pos* cursor, int* columns) const;
   Pos minibufferHit(const view::MinibufferView& m, float x, float width) const;
   void drawWindow(const view::WindowView& w, const D2D1_RECT_F& r, float frameWidth, const Composition* comp, D2D1_RECT_F* caret);
-  bool drawBox(wchar_t ch, float x, float y, float w, Rgba color);  // 端末の罫線を線で引く
+  bool drawBox(wchar_t ch, float x, float y, float w, Rgba color);  // 罫線を線で引く（端末と文章のバッファ）
   void drawCells(const view::WindowView& w, const D2D1_RECT_F& r, const Composition* comp, D2D1_RECT_F* caret);
   void drawMinibuffer(const view::FrameView& f, const D2D1_RECT_F& r, bool selected, const Composition* comp, D2D1_RECT_F* caret);
   void fill(const D2D1_RECT_F& r, Rgba c);
