@@ -7,8 +7,8 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | もの | 版 |
 |---|---|
 | nem.mac の最新（この表が調べた所まで） | `main` の [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637) |
-| nem.win が合わせている nem.mac の版 | [0bd73ac](https://github.com/ShinichiOkas/nem.mac/commit/0bd73ac)（`main` の submodule。作り直しの版は 2026-12-02 に `main` へ取り込んだ） |
-| nem.win の起動版 | `nem 0.1.1`。2026-12-02 01:28 に置いた版（`main` の [3a44812](https://github.com/ShinichiOkas/nem.win/commit/3a44812)） |
+| nem.win が合わせている nem.mac の版 | [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637)（`main` の submodule） |
+| nem.win の起動版 | `nem 0.1.4`。2026-12-02 01:59 に置いた版（`main` の [d0895d1](https://github.com/ShinichiOkas/nem.win/commit/d0895d1)） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
 
@@ -16,26 +16,17 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 
 | 向き | 件数 | 表 |
 |---|---:|---|
-| **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 6 | [1](#1-mac--win-の反映が要る) |
+| **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
 | **Win → Mac**（nem.win で足した・違えた。nem.mac は未反映） | 18 | [2](#2-win--mac-の反映が要る) |
 | **相談・提案中**（どちらもまだ変えていない） | 21 | [3](#3-相談提案中どちらもまだ変えていない) |
-| 反映が済んでいるもの | 12 | [4](#4-反映が済んでいるもの) |
+| 反映が済んでいるもの | 18 | [4](#4-反映が済んでいるもの) |
 | Windows 固有（nem.mac は対象外） | 10 | [5](#5-windows-固有nemmac-は対象外) |
 
 状態の語は [末尾](#追記の仕方)。issue は nem.win の [GitHub Issues](https://github.com/ShinichiOkas/nem.win/issues)。「mac」の付いた commit は nem.mac のもの。
 
 ## 1. Mac → Win の反映が要る
 
-すべて、nem.win が合わせている版（0bd73ac）より**新しい** nem.mac の更新。nem.mac の[変更の記録（nem.win が追うこと）][readme-log]に載っている。「コード上」は nem.win のコードを読んだだけで、動かして確かめていないという意味。
-
-| 番号 | 日付 | 側 | 何を追加・変更したか | 仕様書 | nem.win | nem.mac | issue・commit | 仕様の版 |
-|---|---|---|---|---|---|---|---|---|
-| [S-50](#s-50) | 12-01 | Mac | 罫線 U+2500〜257F は、字形でなく線を引く | [display §11][d11] | 一部（主な字だけ。コード上） | 反映済み | [#19][i19]・mac [cc6adb3][m-cc6adb3] | 0.2 候補 |
-| [S-51](#s-51) | 12-01 | Mac | 端末へ基の文字 `<`・`M-<` を送れる | [terminal §7.2][t72] | 未確認（コード上は新しい仕様のとおり） | 反映済み | mac [068d237][m-068d237] | 0.2 候補 |
-| [S-52](#s-52) | 12-01 | Mac | 起動用のコマンドで起こしたとき、`*scratch*` のディレクトリは打ったディレクトリ | [concepts §2.8][c28]・[files-state §4.2][f42] | 未反映（動きは未確認） | 反映済み | mac [2e5ece7][m-2e5ece7] | 0.2 候補 |
-| [S-53](#s-53) | 12-01 | Mac | Markdown のプレビューの直し（リスト・脚注・GitHub の注記・参照の形のリンク・`\` のエスケープ・表の中の `\\|`・文書内のリンク） | [features §18][fe18] | 未反映（共有の `markdown.js` が古い版） | 反映済み | mac [1b1d69c][m-1b1d69c]・[0107dc2][m-0107dc2] | 0.2 候補 |
-| [S-64](#s-64) | 12-02 | Mac | C 系の字下げを書き直し。`defineMajorMode` の新しい鍵 `electricWhen`、台本 `23-indent` | [options-modes §4.2][om42]・[§4.1][om41]・[§2.9][om29]・[台本 23][conf23] | 未反映（`electricWhen` が無い） | 反映済み | mac [39c27ee][m-39c27ee]・[f4b99df][m-f4b99df] | 0.2 候補 |
-| [S-65](#s-65) | 12-02 | Mac | `prog-mode` の説明文を実際の動きに合わせた（振る舞いは変えていない） | [生成物 modes][genmodes] | 未反映 | 反映済み | mac [1fdafda][m-1fdafda] | 0.2 候補 |
+今は無い。nem.mac の[変更の記録（nem.win が追うこと）][readme-log]の 72bc637 までの行は、[4](#4-反映が済んでいるもの) に移した。
 
 ## 2. Win → Mac の反映が要る
 
@@ -92,7 +83,7 @@ nem.win の側に今ある違い。「提案中」は nem.win の記録に案と
 
 ## 4. 反映が済んでいるもの
 
-nem.mac で変え、nem.win の起動版に入っているもの。nem.win の確かめは、登録簿の突き合わせ（必須の食い違い 0。固有と決めた `grep-command` の既定値を除く）・台本 22 本の合格と、自動の打鍵・撮影・模擬の相手の範囲で、実物の機器や本物の通信は含まない（[章ごとの監査][au-dir]・[TODO](todo.md)）。
+nem.mac で変え、nem.win の起動版に入っているもの。nem.win の確かめは、登録簿の突き合わせ（必須の食い違い 0。固有と決めた `grep-command` の既定値を除く）・台本 23 本の合格と、自動の打鍵・撮影・模擬の相手の範囲で、実物の機器や本物の通信は含まない（[章ごとの監査][au-dir]・[TODO](todo.md)）。
 
 | 番号 | 日付 | 側 | 何を追加・変更したか | 仕様書 | nem.win | nem.mac | issue・commit | 仕様の版 |
 |---|---|---|---|---|---|---|---|---|
@@ -108,6 +99,12 @@ nem.mac で変え、nem.win の起動版に入っているもの。nem.win の�
 | S-45 | 12-01 | Mac | Markdown の表の桁揃え（文法の鍵 `alignTables`） | [display §6][d6]・[options-modes §3.1][om31] | 起動版 | 反映済み | 同上 | 0.1 |
 | S-46 | 12-01 | Mac | 顔 `bold-italic`（`***` の太字の斜体） | [display §0][d0]・[options-modes §3.8][om38] | 起動版 | 反映済み | 同上 | 0.1 |
 | [S-47](#s-47) | 12-01 | Mac | コマンド・設定項目・顔・キーの名前は GNU Emacs に従う（まだ違う名前の扱いは未決） | [commands §10][cm10]・[§10.1][cm101] | 起動版 | 反映済み | mac [61a6d6a][m-61a6d6a] | 0.1 |
+| [S-50](#s-50) | 12-01 | Mac | 罫線 U+2500〜257F は、字形でなく線を引く | [display §11][d11] | 起動版（画面の外の窓で、nem.mac の見本を文章のバッファと偽の端末、100% と 150% で撮った。実際の画面では未確認） | 反映済み | [#44](https://github.com/ShinichiOkas/nem.win/issues/44)・[#19][i19]・[d0895d1](https://github.com/ShinichiOkas/nem.win/commit/d0895d1)・mac [cc6adb3][m-cc6adb3] | 0.2 候補 |
+| [S-51](#s-51) | 12-01 | Mac | 端末へ基の文字 `<`・`M-<` を送れる | [terminal §7.2][t72] | 起動版（単体の確かめ。本物の端末の子へは未確認） | 反映済み | [#42](https://github.com/ShinichiOkas/nem.win/issues/42)・[07c358a](https://github.com/ShinichiOkas/nem.win/commit/07c358a)・mac [068d237][m-068d237] | 0.2 候補 |
+| [S-52](#s-52) | 12-01 | Mac | 起動用のコマンドで起こしたとき、`*scratch*` のディレクトリは打ったディレクトリ | [concepts §2.8][c28]・[files-state §4.2][f42] | 起動版（コンソールを持つ親と持たない親からの起動で確かめた。実物のエクスプローラー・スタートメニューからは未確認。仮・W-10） | 反映済み | [#43](https://github.com/ShinichiOkas/nem.win/issues/43)・[07c358a](https://github.com/ShinichiOkas/nem.win/commit/07c358a)・mac [2e5ece7][m-2e5ece7] | 0.2 候補 |
+| [S-53](#s-53) | 12-01 | Mac | Markdown のプレビューの直し（リスト・脚注・GitHub の注記・参照の形のリンク・`\` のエスケープ・表の中の `\\|`・文書内のリンク） | [features §18][fe18] | 起動版（画面の外の窓で見え方と、文書内のリンク・外のリンクを押した時の移り方を確かめた。ブラウザで開く所は未確認） | 反映済み | [#40](https://github.com/ShinichiOkas/nem.win/issues/40)・[4b81c2b](https://github.com/ShinichiOkas/nem.win/commit/4b81c2b)・mac [1b1d69c][m-1b1d69c]・[0107dc2][m-0107dc2] | 0.2 候補 |
+| [S-64](#s-64) | 12-02 | Mac | C 系の字下げを書き直し。`defineMajorMode` の新しい鍵 `electricWhen`、台本 `23-indent` | [options-modes §4.2][om42]・[§4.1][om41]・[§2.9][om29]・[台本 23][conf23] | 起動版（台本 23 が合格） | 反映済み | [#39](https://github.com/ShinichiOkas/nem.win/issues/39)・[4b81c2b](https://github.com/ShinichiOkas/nem.win/commit/4b81c2b)・mac [39c27ee][m-39c27ee]・[f4b99df][m-f4b99df] | 0.2 候補 |
+| [S-65](#s-65) | 12-02 | Mac | `prog-mode` の説明文を実際の動きに合わせた（振る舞いは変えていない） | [生成物 modes][genmodes] | 起動版 | 反映済み | [#41](https://github.com/ShinichiOkas/nem.win/issues/41)・[4b81c2b](https://github.com/ShinichiOkas/nem.win/commit/4b81c2b)・mac [1fdafda][m-1fdafda] | 0.2 候補 |
 
 ## 5. Windows 固有（nem.mac は対象外）
 
@@ -189,22 +186,22 @@ nem.mac の `isearchHandle` は、失敗した後にもう一度 `C-s` を押し
 ### nem.mac の更新
 
 #### S-50
-nem.win は罫線の主な字を線で引くが、仕様は U+2500〜257F の全部（斜線の 3 字を除く）を求める。記号と罫線が重なる・途切れる件は [#19][i19]（原因は未調査）。
+形の表と線の位置は nem.mac の `BoxDrawing.swift` と同じ作り。記号（①・☎ など）が隣と重なる件は罫線と別で、[#19][i19] に残る。
 
 #### S-51
-nem.win のコードは `<名前>` の形だけを名前キーとして扱うので、新しい仕様のとおりと読める。実行して確かめた記録は無い。
+nem.win のコードは前からこの形で、単体の確かめに `C-M-<`（送れない）と `<>`（文字）を足した。
 
 #### S-52
-nem.win はドライブのルートで起動するとホームにする（[W-10][wdec]）。新しい仕様の「起動用のコマンドで起こせば、ルートでもそのまま」とは違いうる。起動中の nem に渡す場合を含め、動きは確かめていない。
+Windows では起動用のコマンドが `nem.exe` そのものなので、起こした親がコンソールを持つ起動をコマンドからとみなす（[W-10][wdec]）。起動中の nem に渡す場合は、起動中の nem のディレクトリを変えない。
 
 #### S-53
-表示側の「同じ文書の中へのリンクはプレビューの中で移る」は、nem.win のコードは `#` のリンクを頁の中に通す作り（コード上。実行は未確認）。残りは共有の `markdown.js` の直しなので、submodule を進めると入る。
+表示側の確かめのために、nem.mac と同じ名前の試験の口 `NEM_PREVIEW_CLICK` を足した。
 
 #### S-64
-同梱の `c-family.js` の字下げを書き直した版で、字下げの関数は `nem.bufferString()` で全文を読む。nem.win は submodule を進め、`electricWhen` を足し、台本 `23-indent` を通す必要がある。生成物では `c++-mode`・`java-mode`・`js-mode`・`swift-mode` の「字下げ」の欄も変わった。
+同梱の `c-family.js` は書き換えずに使う。`electricWhen` は打った 1 文字ごとにコアで見る（JS は呼ばない）。
 
 #### S-65
-`generated/registry.json` の `doc` が変わった。振る舞いは同じ。
+`prog-mode` の説明文はコアが持つので、同じ文にした。
 
 #### S-21
 nem.win では `llm {provider: "apple"}` は理由つきの誤りになり、`siri` は同梱の JS のコマンドとして在る。
