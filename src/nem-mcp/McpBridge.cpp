@@ -1,9 +1,10 @@
 // nem-mcp: JSON-RPC（MCP の stdio）1 メッセージを nem の口へ取り次ぐ実装（remote-mcp.md §3）。
 // 状態は持たない（ツール名の対応表を除く）。ソケットへは要求ごとに新しくつなぎ、1 件送って 1 件受けて閉じる。
-#include "nem-mcp/McpBridge.h"
+#include "McpBridge.h"
 
-#include "NemCore/RemoteServer.h"
-#include "NemCore/Value.h"
+#include "../features/remote/RemoteServer.h"
+#include "nem/Base.h"
+#include "nem_version.h"
 
 #include <map>
 #include <string>
@@ -51,7 +52,10 @@ nem::Value toolResult(const nem::Value& id, const std::wstring& text, bool isErr
     return o;
 }
 
-std::string out(const nem::Value& o) { return nem::wideToUtf8(o.jsonString()); }
+std::string out(const nem::Value& o) {
+    const nem::Value* id = o.get(L"id");
+    return nem::wideToUtf8(id ? nem::RemoteServer::restoreId(o.jsonString(), *id) : o.jsonString());
+}
 
 } // namespace
 
@@ -60,7 +64,8 @@ void resetToolNames() { g_toolNames.clear(); }
 std::string handleMessage(const std::wstring& socketPath, const std::string& lineUtf8) {
     nem::Value msg;
     try {
-        msg = nem::Value::parseJson(nem::utf8ToWide(lineUtf8));
+        // 整数でない数を含む行も読む（捨てると相手が答えを待ち続ける）。拒むのは口の側（args が読めません）
+        msg = nem::Value::parseJson(nem::RemoteServer::neutralizeNonIntegerNumbers(nem::utf8ToWide(lineUtf8)));
     } catch (const nem::NemError&) {
         return ""; // JSON として読めない行は飛ばす
     }
@@ -87,7 +92,7 @@ std::string handleMessage(const std::wstring& socketPath, const std::string& lin
         r.set(L"capabilities", caps);
         nem::Value info = nem::Value::obj();
         info.set(L"name", nem::Value::string(L"nem"));
-        info.set(L"version", nem::Value::string(L"0.1.0"));
+        info.set(L"version", nem::Value::string(L"" NEM_VERSION));
         r.set(L"serverInfo", info);
         r.set(L"instructions", nem::Value::string(kInstructions));
         o.set(L"result", r);

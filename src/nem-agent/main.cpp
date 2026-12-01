@@ -1,143 +1,127 @@
-// nem-agent: コンソールから M-x ai を 1 回走らせる（ai.md §7）。窓・WebView2 は持たない。
-//   nem-agent <cwd> "<task>" [provider] [model]
-//   - 引数が 2 つ未満なら使い方を出して 2 で終わる
-//   - provider の既定は ollama。組は fallback（default）だけ（JS の組の読み込みは WebView2 の ScriptHost の層。ここでは束ねない）
-//   - cwd へ移って ai を始め、終わるか 1800 秒まで回す。*AI* の本文・`--- <往復> 往復・<秒> 秒`・`buffers: …` を出す
-//   - 始められなければ `error: <文>` で 1。時間切れは 0
-#include "NemAssist/Agent.h"
-#include "NemAssist/Http.h"
-#include "NemAssist/LLM.h"
-#include "NemAssist/Secrets.h"
-#include "NemCore/Editor.h"
+// nem-agent: 画面なしで M-x ai を走らせる（ai.md §7。検証・自動化用）。
+//   nem-agent <作業ディレクトリ> "<やってほしいこと>" [provider] [model]
+// 同梱の JS だけを読む（~/.nem の custom.json・init.js は読まない・外の口は開かない）。API キーと llm.* は nem と同じ所を読む。
+// 終わるか 1800 秒で、*AI* の中身・往復の回数と秒・開いているバッファを標準出力（UTF-8）に出す。
+#include <windows.h>
 
 #include <chrono>
-#include <condition_variable>
 #include <cstdio>
-#include <deque>
-#include <mutex>
+#include <fcntl.h>
+#include <future>
+#include <io.h>
+#include <memory>
 #include <string>
-#include <vector>
 
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
+#include "../core/Core.h"
+#include "nem/core/FileIO.h"
 
 namespace {
 
-using Clock = std::chrono::steady_clock;
-
-// メインスレッドへの渡し口（Dispatcher）とタイマー。WinHTTP の完了は別スレッドから post される。
-struct Loop {
-    std::mutex m;
-    std::condition_variable cv;
-    std::deque<std::function<void()>> queue;
-    struct Timer { Clock::time_point due; std::function<void()> f; };
-    std::vector<Timer> timers;
-
-    void post(std::function<void()> f) {
-        { std::lock_guard<std::mutex> g(m); queue.push_back(std::move(f)); }
-        cv.notify_one();
-    }
-    void after(unsigned ms, std::function<void()> f) {
-        { std::lock_guard<std::mutex> g(m); timers.push_back({Clock::now() + std::chrono::milliseconds(ms), std::move(f)}); }
-        cv.notify_one();
-    }
-    // 1 つ取り出して走らせる。無ければ deadline まで待つ。走らせたら true。
-    bool runOne(Clock::time_point deadline) {
-        std::function<void()> f;
-        {
-            std::unique_lock<std::mutex> lk(m);
-            auto pickTimer = [&]() -> bool {
-                auto now = Clock::now();
-                for (auto it = timers.begin(); it != timers.end(); ++it) {
-                    if (it->due <= now) { f = std::move(it->f); timers.erase(it); return true; }
-                }
-                return false;
-            };
-            while (queue.empty() && !pickTimer()) {
-                Clock::time_point until = deadline;
-                for (const auto& t : timers) until = std::min(until, t.due);
-                if (cv.wait_until(lk, until) == std::cv_status::timeout && Clock::now() >= deadline) return false;
-            }
-            if (!f) { f = std::move(queue.front()); queue.pop_front(); }
-        }
-        if (f) f();
-        return true;
-    }
+struct NullSink final : nem::view::SnapshotSink {
+  void publish(nem::view::SnapshotPtr) override {}
 };
 
-void writeUtf8(FILE* out, const std::wstring& s) {
-    std::string u = nem::wideToUtf8(s);
-    fwrite(u.data(), 1, u.size(), out);
+void print(const std::wstring& s) {
+  const std::string u8 = nem::wideToUtf8(s);
+  std::fwrite(u8.data(), 1, u8.size(), stdout);
+  std::fflush(stdout);
 }
 
-} // namespace
+std::wstring exeDirectory() {
+  std::wstring buf(32768, L'\0');
+  buf.resize(GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size())));
+  const std::size_t i = buf.find_last_of(L'\\');
+  return i == std::wstring::npos ? buf : buf.substr(0, i);
+}
+
+// 中核のスレッドで f を走らせて答えを待つ
+template <class T>
+T onCore(nem::core::Core& core, std::function<T(nem::core::Editor&)> f) {
+  auto promise = std::make_shared<std::promise<T>>();
+  auto future = promise->get_future();
+  nem::core::Editor* ed = &core.editor();
+  ed->post([promise, f, ed] {
+    try {
+      promise->set_value(f(*ed));
+    } catch (...) {
+      promise->set_exception(std::current_exception());
+    }
+  });
+  return future.get();
+}
+
+}  // namespace
 
 int wmain(int argc, wchar_t** argv) {
-    SetConsoleOutputCP(CP_UTF8);
-    if (argc < 3) {
-        writeUtf8(stderr, L"usage: nem-agent <cwd> \"<task>\" [provider] [model]\n");
-        return 2;
-    }
-    const std::wstring cwd = argv[1];
-    const std::wstring task = argv[2];
-    const std::wstring provider = argc > 3 ? argv[3] : L"ollama";
-    const std::optional<std::wstring> model = argc > 4 ? std::optional<std::wstring>(argv[4]) : std::nullopt;
+  _setmode(_fileno(stdout), _O_BINARY);
+  if (argc < 3) {
+    print(L"使い方: nem-agent <作業ディレクトリ> \"<やってほしいこと>\" [provider] [model]\n");
+    return 2;
+  }
+  const std::wstring directory = nem::core::absolutePath(argv[1], nem::core::startupDirectory());
+  nem::Value args = nem::Value::obj({{L"task", nem::Value::string(argv[2])},
+                                     {L"provider", nem::Value::string(argc > 3 ? argv[3] : L"ollama")}});
+  if (argc > 4) args.set(L"model", nem::Value::string(argv[4]));
 
-    if (!SetCurrentDirectoryW(cwd.c_str())) {
-        writeUtf8(stderr, L"error: ディレクトリに移れません: " + cwd + L"\n");
-        return 1;
-    }
+  nem::js::SystemClock clock;
+  NullSink sink;
+  auto host = nem::js::createWebView2Host();
+  nem::core::Core core(sink, *host, clock);
+  nem::core::EditorConfig config;
+  config.resourceDirectory = exeDirectory() + L"\\nem-resources";
+  config.startDirectory = directory;
+  config.loadUserFiles = false;
+  core.configure(config);
+  core.start();
 
-    Loop loop;
-    nem::Editor ed;
-    ed.runOnMain = [&loop](std::function<void()> f) { loop.post(std::move(f)); };
-    {
-        std::wstring dir = cwd;
-        if (!dir.empty() && dir.back() != L'\\' && dir.back() != L'/') dir += L'\\';
-        ed.currentBuffer().setDefaultDirectory(dir);
-    }
-
-    nem::assist::LLMSettings settings;
-    nem::assist::Secrets secrets;
-    nem::assist::Http http([&loop](std::function<void()> f) { loop.post(std::move(f)); });
-    nem::assist::LLMClient llm(settings, secrets, http);
-
-    nem::assist::AssistHost host;
-    host.setTimer = [&loop](unsigned ms, std::function<void()> f) { loop.after(ms, std::move(f)); };
-    nem::assist::Assistant assistant(ed, &ed.options, llm, host);
-    assistant.install();
-
-    bool finished = false;
-    assistant.onAgentFinished = [&finished]() { finished = true; };
-
-    const auto started = Clock::now();
+  const auto began = std::chrono::steady_clock::now();
+  const std::wstring startError = onCore<std::wstring>(core, [directory, args](nem::core::Editor& ed) -> std::wstring {
     try {
-        assistant.startAgent(task, provider, model, std::nullopt);
+      ed.call(L"cd", nem::Value::obj({{L"directory", nem::Value::string(directory)}}));
+    } catch (const nem::NemError&) {
+      ed.working().directory = directory;
+    }
+    try {
+      ed.call(L"ai", args);
     } catch (const nem::NemError& e) {
-        writeUtf8(stderr, L"error: " + e.message + L"\n");
-        return 1;
+      return e.message;
     }
+    return L"";
+  });
 
-    const auto deadline = started + std::chrono::seconds(1800);
-    while (!finished && Clock::now() < deadline) {
-        if (!loop.runOne(deadline)) break;
+  int code = 0;
+  if (!startError.empty()) {
+    print(L"error: " + startError + L"\n");
+    code = 1;
+  } else {
+    for (;;) {
+      Sleep(200);
+      const bool running = onCore<bool>(core, [](nem::core::Editor& ed) {
+        const nem::Value s = ed.call(L"ai-status");
+        const nem::Value* r = s.get(L"running");
+        return r && r->isBool() && r->b;
+      });
+      if (!running || std::chrono::steady_clock::now() - began > std::chrono::seconds(1800)) break;
     }
-    if (!finished) {
-        try { assistant.stopAgent(); } catch (const nem::NemError&) {}
-    }
+    const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - began).count();
+    print(onCore<std::wstring>(core, [seconds](nem::core::Editor& ed) {
+      std::wstring out;
+      if (nem::core::Buffer* b = ed.findBuffer(L"*AI*")) out = b->allText();
+      const nem::Value s = ed.call(L"ai-status");
+      const nem::Value* steps = s.get(L"steps");
+      out += L"\n--- " + std::to_wstring(steps && steps->isInt() ? steps->i : 0) + L" 往復・" + std::to_wstring(seconds) + L" 秒\n";
+      out += L"buffers: ";
+      bool first = true;
+      for (nem::core::Buffer* b : ed.bufferList()) {
+        out += (first ? L"" : L", ") + b->name;
+        first = false;
+      }
+      return out + L"\n";
+    }));
+  }
 
-    const double seconds = std::chrono::duration<double>(Clock::now() - started).count();
-    if (nem::Buffer* ai = ed.findBuffer(L"*AI*")) writeUtf8(stdout, ai->text());
-    wchar_t sec[32];
-    swprintf_s(sec, L"%.1f", seconds);
-    writeUtf8(stdout, L"--- " + std::to_wstring(assistant.agentSteps()) + L" 往復・" + sec + L" 秒\n");
-    std::wstring names;
-    for (nem::Buffer* b : ed.buffers()) { if (!names.empty()) names += L", "; names += b->name(); }
-    writeUtf8(stdout, L"buffers: " + names + L"\n");
-    return 0;
+  core.inbox().push(nem::input::Quit{});
+  core.join();
+  host->stop();
+  return code;
 }

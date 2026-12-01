@@ -2,8 +2,8 @@
 // nem が開いている %USERPROFILE%\.nem\nem.sock（NEM_SOCKET で変えられる）につなぎ、nem が許しているコマンドをそのままツールにする。
 // 既定は読むだけ。書き換えも許すなら nem で M-x set-option remote-allow-write t。
 // 取り次ぎの中身は McpBridge.cpp（nem-selftest が直接呼ぶ）。ここは標準入出力の入口だけ。
-#include "nem-mcp/McpBridge.h"
-#include "NemCore/RemoteServer.h"
+#include "McpBridge.h"
+#include "../features/remote/RemoteServer.h"
 
 #include <cstdio>
 #include <fcntl.h>
