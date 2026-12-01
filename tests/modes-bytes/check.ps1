@@ -23,6 +23,20 @@ try {
         elseif ((Get-NemBlobId ([System.IO.File]::ReadAllBytes($path))) -ne $blobs[$name]) { Write-Host "[modes] FAIL: $name のバイトが blob と違う"; $failed++ }
     }
     Write-Host "[modes] $($blobs.Count) 本・違い $failed"
+    # nem.win が足した同梱（根の modes\）: 置いた物がリポジトリの物（作業ツリーと HEAD の blob）と同じバイト
+    $ownBlobs = @{}
+    foreach ($line in @(& git -C $repo ls-tree HEAD "modes/")) { if ($line -match '^\d+ blob ([0-9a-f]{40})\t(.+)$') { $ownBlobs[(Split-Path $Matches[2] -Leaf)] = $Matches[1] } }
+    $ownFailed = 0
+    $own = @(Get-NemWinModeFiles)
+    foreach ($f in $own) {
+        $path = Join-Path $Placed $f.Name
+        if (-not (Test-Path -LiteralPath $path)) { Write-Host "[modes] FAIL: $($f.Name) が無い"; $ownFailed++; continue }
+        $id = Get-NemBlobId ([System.IO.File]::ReadAllBytes($path))
+        if ($id -ne (Get-NemBlobId ([System.IO.File]::ReadAllBytes($f.FullName)))) { Write-Host "[modes] FAIL: $($f.Name) が modes\ の物と違う"; $ownFailed++ }
+        elseif ($ownBlobs[$f.Name] -ne $id) { Write-Host "[modes] FAIL: $($f.Name) が HEAD の blob と違う（commit していないか、バイトが変わっている）"; $ownFailed++ }
+    }
+    Write-Host "[modes] nem.win の同梱 $($own.Count) 本・違い $ownFailed"
+    $failed += $ownFailed
 } finally {
     if ($tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }

@@ -3,4 +3,6 @@
 *.cmd text eol=crlf
 *.ps1 text eol=lf
 *.png binary
+# 同梱の JS（nem.win が足した物）はバイトのまま持つ
+modes/*.js -text
 *.ico binary

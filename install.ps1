@@ -62,6 +62,10 @@ if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "nem.exe") -PathType Leaf)
 $modesSource = Join-Path $repo "external\nem.mac\Resources\modes"
 $modeFiles = @(Get-ChildItem -LiteralPath $modesSource -File -Filter "*.js" -ErrorAction SilentlyContinue)
 if ($modeFiles.Count -eq 0) { Fail "no bundled JavaScript under $modesSource (git submodule update --init); nothing installed" }
+. (Join-Path $root "scripts\copy-modes.ps1")
+$modeFiles += @(Get-NemWinModeFiles)   # nem.win が足した同梱（根の modes\）
+$clash = @($modeFiles | Group-Object Name | Where-Object { $_.Count -gt 1 })
+if ($clash.Count) { Fail "bundled JavaScript names collide: $($clash.Name -join ', '); nothing installed" }
 $resourceDir = Join-Path $InstallDir "nem-resources"
 $manifest = Join-Path $resourceDir "nem-install-manifest.txt"
 # 目録の形は作り直し前の build.ps1 と同じ（見出しの 1 行と modes\<名前>.js）。前の nem の置き場をそのまま引き継ぐ
@@ -106,7 +110,6 @@ if (Test-Path -LiteralPath $manifest) {
     }
 }
 [System.IO.File]::WriteAllLines($manifest, [string[]](@($manifestHeader) + @($modeFiles | ForEach-Object { "modes\" + $_.Name })))
-. (Join-Path $root "scripts\copy-modes.ps1")
 $modifiedModes = @(Copy-NemModes (Join-Path $repo "external\nem.mac") $modesDir)
 foreach ($n in $modifiedModes) { Write-Host "[install] WARN: $n differs from external\nem.mac HEAD; copied as it is" }
 Step "OK: $modesDir ($($modeFiles.Count) files)"
@@ -122,7 +125,7 @@ $modeBlobs = Get-NemModeBlobs (Join-Path $repo "external\nem.mac")
 foreach ($f in $modeFiles) {
     $placed = Join-Path $modesDir $f.Name
     $asBlob = $modeBlobs.ContainsKey($f.Name) -and (Get-NemBlobId ([IO.File]::ReadAllBytes($placed))) -eq $modeBlobs[$f.Name]
-    if (-not $asBlob -and -not (Same $f.FullName $placed)) { Fail "$($f.Name) differs from external\nem.mac" }
+    if (-not $asBlob -and -not (Same $f.FullName $placed)) { Fail "$($f.Name) differs from its source $($f.FullName)" }
 }
 Step "OK: installed files match the build (SHA-256)"
 

@@ -3,6 +3,10 @@
 # 一致しない物（手で直した物・git が使えない場合）は、あるファイルのままのバイトで写す。
 #   . (Join-Path $PSScriptRoot "copy-modes.ps1")
 #   Copy-NemModes <external\nem.mac> <置き先の modes>      … 写して、blob と違う物の名前を返す（無ければ何も返さない）
+# nem.win が足した同梱の JS は根の modes\ に置く。Copy-NemModes が一緒に、バイトを変えずに写す。nem.mac の同梱と
+# 同じ名前の物があれば、何も写さずに失敗にする。
+$script:NemWinModesDir = Join-Path (Split-Path $PSScriptRoot -Parent) "modes"
+function Get-NemWinModeFiles { @(Get-ChildItem -LiteralPath $script:NemWinModesDir -File -Filter "*.js" -ErrorAction SilentlyContinue) }
 function Get-NemBlobId([byte[]]$bytes) {
     $header = [System.Text.Encoding]::ASCII.GetBytes("blob $($bytes.Length)`0")
     $all = New-Object byte[] ($header.Length + $bytes.Length)
@@ -22,7 +26,12 @@ function Get-NemModeBlobs([string]$submodule) {
 }
 function Copy-NemModes([string]$submodule, [string]$destination) {
     $blobs = Get-NemModeBlobs $submodule
-    foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $submodule "Resources\modes") -File -Filter "*.js")) {
+    $macFiles = @(Get-ChildItem -LiteralPath (Join-Path $submodule "Resources\modes") -File -Filter "*.js")
+    $ownFiles = @(Get-NemWinModeFiles)
+    foreach ($own in $ownFiles) {
+        if (@($macFiles | Where-Object { $_.Name -eq $own.Name }).Count) { throw "modes\$($own.Name) は nem.mac の同梱と同じ名前（どちらかを変える）" }
+    }
+    foreach ($file in $macFiles) {
         $raw = [System.IO.File]::ReadAllBytes($file.FullName)
         $lf = New-Object System.Collections.Generic.List[byte] ($raw.Length)
         for ($i = 0; $i -lt $raw.Length; $i++) {
@@ -36,5 +45,8 @@ function Copy-NemModes([string]$submodule, [string]$destination) {
             if (-not ($blobs.ContainsKey($file.Name) -and (Get-NemBlobId $raw) -eq $blobs[$file.Name])) { $file.Name }
         }
         [System.IO.File]::WriteAllBytes((Join-Path $destination $file.Name), $bytes)
+    }
+    foreach ($own in $ownFiles) {
+        [System.IO.File]::WriteAllBytes((Join-Path $destination $own.Name), [System.IO.File]::ReadAllBytes($own.FullName))
     }
 }
