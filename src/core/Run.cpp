@@ -196,6 +196,23 @@ void Editor::handleKey(const std::wstring& rawKey) { dispatchKey(rawKey); }
 void Editor::dispatchKey(const std::wstring& rawKey) {
   const std::wstring k = key::normalize(rawKey);
   dirty = true;
+  // ---- 1 打を値として読む入力待ち（read-char・read-key-sequence）: キーの意味を決めず、1 打を値として渡す。
+  // 中断（C-g）はここ 1 か所で、鍵の層の判定（key::isQuitKey）で扱う。キー状態（検索中など）より先に取る: describe-key の次の 1 打は、
+  // 状態を働かせずに、状態のキーマップも引いて答える（features §15・ad1-commands §5.1）
+  if (!impl_->valueReaders.empty()) {
+    auto r = impl_->valueReaders.back();
+    if (key::isQuitKey(k)) {
+      popKeyValueReader(r.get());
+      message(L"Quit");
+      return;
+    }
+    try {
+      r->take(*this, k);
+    } catch (const NemError& e) {
+      message(e.message);
+    }
+    return;
+  }
   // ---- キー状態（引き順の 0 番。ad1-commands §5.1）: 状態のキーマップに割り当てがあれば、そのコマンドを呼ぶ。
   // 無いキーは、状態を終えて、そのキーを普通に処理する（exit-and-process）。前置引数だけは状態を保つ（isearch-allow-prefix）
   // 状態が積み重なっていても（前置引数の入力の下に isearch など）、上から順に引く。割り当ての無い状態は終えて、下の状態で同じキーをもう一度引く
@@ -230,22 +247,6 @@ void Editor::dispatchKey(const std::wstring& rawKey) {
     state->exitAndProcess(*this);
     popKeyState(state.get());
     state = topKeyState();
-  }
-  // ---- 1 打を値として読む入力待ち（read-char・read-key-sequence）: キーの意味を決めず、1 打を値として渡す。
-  // 中断（C-g）はここ 1 か所で、鍵の層の判定（key::isQuitKey）で扱う
-  if (!state && !impl_->valueReaders.empty()) {
-    auto r = impl_->valueReaders.back();
-    if (key::isQuitKey(k)) {
-      popKeyValueReader(r.get());
-      message(L"Quit");
-      return;
-    }
-    try {
-      r->take(*this, k);
-    } catch (const NemError& e) {
-      message(e.message);
-    }
-    return;
   }
   if (!state && !impl_->readers.empty()) {
     auto r = impl_->readers.back();

@@ -132,6 +132,39 @@
       },
       "call" : "scroll-right",
       "expect" : null
+    },
+    {
+      "call" : "toggle-truncate-lines",
+      "expect" : true
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : {
+        "text" : "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"
+      },
+      "call" : "insert",
+      "expect" : 120
+    },
+    {
+      "args" : {
+        "position" : 0
+      },
+      "call" : "goto-char",
+      "expect" : 0
+    },
+    {
+      "call" : "window-list",
+      "expect" : [
+        {
+          "buffer" : "*scratch*",
+          "hscroll" : 0,
+          "index" : 0,
+          "point" : 0,
+          "selected" : true
+        }
+      ]
     }
   ]
 }

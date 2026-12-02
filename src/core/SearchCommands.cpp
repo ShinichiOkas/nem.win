@@ -30,7 +30,7 @@ Value searchCommand(Editor& ed, const CallContext& c, const wchar_t* param, bool
     if (!m) throw NemError(L"Search failed: \"" + pattern + L"\"");
     p = back ? m->start : m->end;
   }
-  if (count > 0 && c.calledInteractively) b.setMark(start);
+  if (count > 0 && c.calledInteractively) b.pushMark(start);
   b.setPoint(p);
   return Value::integer(b.point());
 }
@@ -350,7 +350,7 @@ class ISearch final : public KeyState {
     if (recordResult) record(ed, *b);
     b->isearchMatch.reset();
     if (!cancelled_ && b->point() != origin_) {
-      b->setMark(origin_);
+      b->pushMark(origin_);
       ed.message(L"Mark saved where search started");
     }
   }

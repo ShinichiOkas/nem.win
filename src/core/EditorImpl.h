@@ -18,6 +18,11 @@ struct Editor::Impl {
   std::map<std::uint32_t, std::unique_ptr<Buffer>> buffers;
   std::vector<std::uint32_t> mru;  // 最近使った順
   std::uint32_t nextBuffer = 1;
+  // *Messages*（message の履歴。Emacs の message-log-max = 1000 行）
+  std::uint32_t messagesBuffer = 0;
+  std::wstring lastLogged;
+  int lastLoggedCount = 0;
+  bool logging = false;
   std::vector<std::unique_ptr<Frame>> frames;
   std::uint32_t nextFrame = 1, nextWindow = 1;
   std::size_t currentFrame = 0;

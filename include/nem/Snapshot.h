@@ -133,6 +133,7 @@ struct InputState {
   bool keySequencePending = false;  // 前置きの途中（C-x・ESC・C-c の後）
   bool prefixArgPending = false;    // C-u の途中
   bool wantsASCIIInput = false;     // 英字だけの問い（keys §7.2。再描画のたびに見る）
+  bool dragRegionOut = false;       // 領域の文字を別のプログラムへ引き出せる（mouse-drag-and-drop-region と -cross-program が両方真。S-33）
   bool terminalCharMode = false;    // 端末の char モード（keys §6）
 };
 

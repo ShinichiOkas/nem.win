@@ -3269,6 +3269,31 @@
       "returnType" : "object"
     },
     {
+      "doc" : "選んだ範囲（領域）の文字を位置 position へ動かす（マウスの範囲の引きずり。設定項目 mouse-drag-and-drop-region が真のとき、範囲の中を押して引いて離すと <drag-mouse-1> の mouse-set-region がこれを呼ぶ。Emacs の mouse-drag-and-drop-region）。範囲が無い・position が範囲の中なら何もしない",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "mouse-drag-and-drop-region",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "押した窓の番号（窓 id。省略で選んでいる窓）",
+          "name" : "window",
+          "required" : false,
+          "type" : "integer"
+        },
+        {
+          "doc" : "文字を動かす先の位置（0 始まり）",
+          "name" : "position",
+          "required" : true,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "動かした後の領域の頭の位置（動かさなかったとき null）",
+      "returnType" : "integer|null"
+    },
+    {
       "doc" : "マウスで押した（<down-mouse-1>）: 窓を選び、ポイントを押した位置に置き、マークを外す。click-count が 2 なら押した所の語（forward-word と同じ語の定義）、3 なら行（改行を含む）を領域にする。ミニバッファの入力を押したら、そこにポイントを置いてミニバッファを選ぶ。事象の窓・位置・押した回数は呼び出しの文脈から引数に解決して呼ぶ（記録しない。外の口からは window・position を明示して呼べる）",
       "implemented" : true,
       "interactive" : false,
@@ -4734,7 +4759,13 @@
       ],
       "name" : "set-mark-command",
       "params" : [
-
+        {
+          "default" : null,
+          "doc" : "前置引数（C-u）。あればマークを置かず、マークへ戻って mark ring を 1 つ戻す（pop-to-mark-command）",
+          "name" : "arg",
+          "required" : false,
+          "type" : "integer"
+        }
       ],
       "recordable" : true,
       "remote" : "write",
@@ -7843,6 +7874,22 @@
       "name" : "llm-instructions",
       "scope" : "global",
       "type" : "string"
+    },
+    {
+      "default" : false,
+      "doc" : "選んだ範囲（領域）の文字を、押して引いて Emacs の中で動かす（Emacs の mouse-drag-and-drop-region）。nil なら範囲の中から引いても範囲を選び直す",
+      "group" : "editing",
+      "name" : "mouse-drag-and-drop-region",
+      "scope" : "global",
+      "type" : "boolean"
+    },
+    {
+      "default" : false,
+      "doc" : "mouse-drag-and-drop-region が真のとき、範囲を別のプログラムへ引き出せる（OS のドラッグ。Emacs の mouse-drag-and-drop-region-cross-program）。nil なら Emacs の中だけ",
+      "group" : "editing",
+      "name" : "mouse-drag-and-drop-region-cross-program",
+      "scope" : "global",
+      "type" : "boolean"
     },
     {
       "default" : [

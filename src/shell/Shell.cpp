@@ -922,7 +922,9 @@ struct Shell::Impl {
         f.dragging = false;
         if (!offscreen) SetCapture(hwnd);
         // 領域の中を左ボタンで押した時は、引くか離すかが分かるまで中核へ送らない（送ると領域が消える）
-        f.regionPress = button == 0 && !(wp & (MK_SHIFT | MK_CONTROL)) && GetKeyState(VK_MENU) >= 0 && onRegion(f, lp);
+        // 別のプログラムへ引き出せるのは設定項目 mouse-drag-and-drop-region-cross-program（と mouse-drag-and-drop-region）が真のときだけ（S-33）。
+        // 偽（既定）なら普通の押し（mouse-drag-region）で、範囲の中から引いても範囲を選び直す
+        f.regionPress = button == 0 && !(wp & (MK_SHIFT | MK_CONTROL)) && GetKeyState(VK_MENU) >= 0 && current && current->input.dragRegionOut && onRegion(f, lp);
         if (f.regionPress) {
           f.regionPressAt = lp;
           f.regionPressKeys = wp;

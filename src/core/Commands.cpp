@@ -240,7 +240,7 @@ void registerBasicCommands(Editor& ed) {
                }));
   auto toEnd = [e](bool end) {
     Buffer& b = e->working();
-    b.setMark(b.point());  // いつも置く。有効にするかは変えない（concepts §4.2）
+    b.pushMark(b.point());  // いつも置く（push-mark）。有効にするかは変えない（concepts §4.2）
     b.setPoint(end ? b.size() : 0);
   };
   ed.implement(L"beginning-of-buffer", v([toEnd](const CallContext&) { toEnd(false); }));
@@ -294,12 +294,25 @@ void registerBasicCommands(Editor& ed) {
                }));
 
   // ---------------------------------------------------------------- マークと領域
-  ed.implement(L"set-mark-command", v([e](const CallContext&) {
+  // C-SPC: マークを置く（push-mark）。C-u C-SPC（引数 arg が真）: マークへ戻り、mark ring を 1 つ戻す（Emacs の pop-to-mark-command。S-88）
+  Command& smc = ed.implement(L"set-mark-command", v([e](const CallContext& c) {
                  Buffer& b = e->working();
-                 b.setMark(b.point());
+                 if (const Value* arg = c.arg(L"arg"); arg && !arg->isNull()) {
+                   const auto m = b.mark();
+                   if (!m) throw NemError(L"No mark set in this buffer");
+                   if (b.point() == *m) e->message(L"Mark popped");
+                   b.setPoint(*m);
+                   b.popMarkRing();
+                   return;
+                 }
+                 b.pushMark(b.point());
                  b.markActive = true;
                  e->message(L"Mark set");
                }));
+  smc.collect = [](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
+    if (prefix) args.set(L"arg", Value::integer(*prefix));
+    proceed(std::move(args));
+  };
   ed.implement(L"set-mark", [e](const CallContext& c) {
     Buffer& b = e->working();
     const Value* p = c.arg(L"position");
@@ -319,7 +332,7 @@ void registerBasicCommands(Editor& ed) {
   ed.implement(L"mark-whole-buffer", v([e](const CallContext&) {
                  Buffer& b = e->working();
                  b.setPoint(0);
-                 b.setMark(b.size());
+                 b.pushMark(b.size());
                  b.markActive = true;
                }));
   ed.implement(L"region", [e](const CallContext&) {
@@ -394,7 +407,7 @@ void registerBasicCommands(Editor& ed) {
                  if (!s) throw NemError(L"Kill ring is empty");
                  const Pos from = b.point();
                  b.insertAtPoint(*s);
-                 b.setMark(from);
+                 b.pushMark(from);
                  b.markActive = false;
                  *yanked = {from, b.point()};
                }));

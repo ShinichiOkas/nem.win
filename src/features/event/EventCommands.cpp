@@ -57,6 +57,8 @@ void selectByClicks(Buffer& b, Pos position, long long clicks) {
 
 void registerEventCommands(Editor& ed) {
   Editor* e = &ed;
+  // 範囲の中を押した（mouse-drag-and-drop-region が真のとき）: 引いて離すまで範囲を覚える（S-33）
+  auto dndSource = std::make_shared<std::optional<std::pair<Pos, Pos>>>();
 
   // メニューの共有（領域の文字を OS の共有の画面へ）。範囲が無ければ知らせる
   ed.implement(L"share-region", [e](const CallContext&) {
@@ -84,7 +86,7 @@ void registerEventCommands(Editor& ed) {
   // ---------------------------------------------------------------- マウス（<down-mouse-1> など。割り当ては bindings.js）
 
   // 押した: 窓を選び、ポイントを置き、マークを外す。2・3 回押しは語・行を選ぶ（引き始めの位置は事象の持ち物 start）
-  ed.implement(L"mouse-drag-region", [e](const CallContext& c) -> Value {
+  ed.implement(L"mouse-drag-region", [e, dndSource](const CallContext& c) -> Value {
     const Pos position = c.integer(L"position");
     if (isMinibufferWindow(c)) return clickInMinibuffer(*e, position);
     Window& w = windowArg(*e, c);
@@ -92,16 +94,24 @@ void registerEventCommands(Editor& ed) {
     if (!b) return Value::null();
     if (e->minibufferActive()) e->leaveMinibuffer(w.id);  // 開いている間に押した窓は選べる（concepts.md §7）
     e->selectWindow(w.id);
+    dndSource->reset();
+    const long long clicks = c.integer(L"click-count", 1);
+    if (clicks == 1 && e->optionBool(L"mouse-drag-and-drop-region") && b->markActive) {
+      const auto r = b->region();
+      if (r && position >= r->first && position < r->second) {  // 範囲の中: 範囲を消さずに覚える（引けば動かす。動かずに離せば mouse-set-point が外す）
+        *dndSource = r;
+        return Value::integer(b->point());
+      }
+    }
     b->markActive = false;
     b->setPoint(position);
-    const long long clicks = c.integer(L"click-count", 1);
     if (clicks >= 2) selectByClicks(*b, position, clicks);
     e->message(L"");
     return Value::integer(b->point());
   });
 
   // 動かずに離した: ポイントをその位置へ（窓を選ぶ）
-  ed.implement(L"mouse-set-point", [e](const CallContext& c) -> Value {
+  ed.implement(L"mouse-set-point", [e, dndSource](const CallContext& c) -> Value {
     const Pos position = c.integer(L"position");
     if (isMinibufferWindow(c)) return clickInMinibuffer(*e, position);
     if (e->minibufferSelected()) return Value::null();  // ミニバッファを選んでいる間の離した事象は窓へ移さない
@@ -109,17 +119,54 @@ void registerEventCommands(Editor& ed) {
     Buffer* b = e->buffer(w.buffer);
     if (!b) return Value::null();
     e->selectWindow(w.id);
+    if (dndSource->has_value()) {  // 範囲の中を押して動かずに離した: 範囲を外す（Emacs と同じ）
+      dndSource->reset();
+      b->markActive = false;
+    }
     b->setPoint(position);
     return Value::integer(b->point());
   });
 
+  // 範囲の文字を position へ動かす（挿入してから元を消す。範囲は動かした文字に移る）
+  ed.implement(L"mouse-drag-and-drop-region", [e](const CallContext& c) -> Value {
+    Window& w = windowArg(*e, c);
+    Buffer* b = e->buffer(w.buffer);
+    if (!b || !b->markActive) return Value::null();
+    const auto r = b->region();
+    const Pos position = std::max<Pos>(0, std::min<Pos>(c.integer(L"position"), b->size()));
+    if (!r || r->first >= r->second || (position >= r->first && position < r->second)) return Value::null();
+    const std::wstring moved = b->substring(r->first, r->second);
+    const Pos length = r->second - r->first;
+    Pos start;
+    if (position >= r->second) {
+      b->insert(position, moved);
+      b->erase(r->first, r->second);
+      start = position - length;
+    } else {
+      b->erase(r->first, r->second);
+      b->insert(position, moved);
+      start = position;
+    }
+    b->setMark(start);
+    b->markActive = true;
+    b->setPoint(start + length);
+    return Value::integer(start);
+  });
+
   // 押したまま動いた・動いてから離した: 引き始め start から今の位置 position までを領域にする（選んでいる窓の中だけ）
-  ed.implement(L"mouse-set-region", [e](const CallContext& c) -> Value {
+  ed.implement(L"mouse-set-region", [e, dndSource](const CallContext& c) -> Value {
     if (isMinibufferWindow(c) || e->minibufferSelected()) return Value::null();
     Window& w = windowArg(*e, c);
     if (!(w.id == e->selectedWindow().id)) return Value::null();
     Buffer* b = e->buffer(w.buffer);
     if (!b) return Value::null();
+    if (dndSource->has_value()) {  // 範囲を引いている: 動いている間は何もせず、離したとき（<drag-mouse-1>）に動かす
+      if (e->lastCommandEvent() != L"<drag-mouse-1>") return Value::null();
+      dndSource->reset();
+      Value args = Value::obj();
+      args.set(L"position", Value::integer(c.integer(L"position")));
+      return e->call(L"mouse-drag-and-drop-region", args);
+    }
     const Pos start = c.integer(L"start"), position = c.integer(L"position");
     if (start == position) return Value::null();
     b->setMark(start);

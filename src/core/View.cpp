@@ -122,6 +122,7 @@ view::SnapshotPtr Editor::buildSnapshot() {
     const auto top = topKeyState();
     s->input.wantsASCIIInput = (minibufferSelected() && impl_->mb->asciiOnly) || (top && top->wantsASCII());
   }
+  s->input.dragRegionOut = optionBool(L"mouse-drag-and-drop-region") && optionBool(L"mouse-drag-and-drop-region-cross-program");
 
   {
     const Buffer& cur = this->current();

@@ -22,6 +22,26 @@ void Buffer::setMark(Pos p) {
   if (mark_) text.setMarker(*mark_, p);
   else mark_ = text.addMarker(p);
 }
+void Buffer::pushMark(Pos p) {
+  constexpr std::size_t kMarkRingMax = 16;
+  if (mark_) {
+    markRing_.insert(markRing_.begin(), text.addMarker(text.markerPos(*mark_)));
+    while (markRing_.size() > kMarkRingMax) {
+      text.removeMarker(markRing_.back());
+      markRing_.pop_back();
+    }
+  }
+  setMark(p);
+}
+bool Buffer::popMarkRing() {
+  if (markRing_.empty()) return false;
+  if (mark_) markRing_.push_back(text.addMarker(text.markerPos(*mark_)));
+  const Pos to = text.markerPos(markRing_.front());
+  text.removeMarker(markRing_.front());
+  markRing_.erase(markRing_.begin());
+  setMark(to);
+  return true;
+}
 void Buffer::clearMark() {
   if (mark_) text.removeMarker(*mark_);
   mark_.reset();
@@ -702,6 +722,46 @@ void Editor::saveBuffer(Buffer& b) {
 void Editor::message(const std::wstring& m) {
   echo_ = m;
   dirty = true;
+  if (!m.empty()) logMessage(m);
+}
+
+// *Messages*: message の文言を 1 行ずつ末尾に足す（Emacs の message_dolog）。直前と同じ文言は 1 行にまとめて「<文言> [N times]」にする。
+// 1000 行を超えたら古い行から捨てる（message-log-max の既定）。読み取り専用（special-mode）で、取り消しの記録は持たず、変更の印も立てない。
+// ファイルが無く、起動で窓には出さない。バッファの一覧では最も古い（Emacs は起動の最初に作る）。
+void Editor::logMessage(const std::wstring& m) {
+  if (impl_->logging) return;
+  impl_->logging = true;
+  struct Reset {
+    bool& f;
+    ~Reset() { f = false; }
+  } reset{impl_->logging};
+  Buffer* b = impl_->messagesBuffer ? buffer(BufferId{impl_->messagesBuffer}) : nullptr;
+  if (!b) {
+    b = &createBuffer(L"*Messages*");
+    impl_->messagesBuffer = b->id.v;
+    impl_->mru.erase(std::remove(impl_->mru.begin(), impl_->mru.end(), b->id.v), impl_->mru.end());
+    impl_->mru.push_back(b->id.v);  // いちばん古い物として並べる
+    b->text.setUndoRecording(false);
+    modes_.setMajorMode(b->id, L"special-mode");
+    impl_->lastLogged.clear();
+    impl_->lastLoggedCount = 0;
+  }
+  const bool atEnd = b->point() == b->text.size();
+  if (m == impl_->lastLogged && b->size() > 0) {
+    // 最後の行を「<文言> [N times]」に置き換える
+    ++impl_->lastLoggedCount;
+    const LineNo last = b->text.lineCount() >= 2 ? b->text.lineCount() - 2 : 0;  // 末尾の改行の後ろは空行
+    (void)b->text.replace(b->text.lineStart(last), b->text.lineEnd(last), m + L" [" + std::to_wstring(impl_->lastLoggedCount) + L" times]");
+  } else {
+    impl_->lastLogged = m;
+    impl_->lastLoggedCount = 1;
+    (void)b->text.insert(b->text.size(), m + L"\n");
+  }
+  constexpr LineNo kMessageLogMax = 1000;
+  if (b->text.lineCount() - 1 > kMessageLogMax)
+    (void)b->text.erase(0, b->text.lineStart(b->text.lineCount() - 1 - kMessageLogMax));
+  if (atEnd) b->setPoint(b->size());
+  b->setModified(false);
 }
 void Editor::clearMessage() {
   if (!echo_.empty()) dirty = true;

@@ -87,6 +87,60 @@
     {
       "call" : "point",
       "expect" : 11
+    },
+    {
+      "args" : {
+        "name" : "reg-tmp"
+      },
+      "call" : "switch-to-buffer",
+      "expect" : "reg-tmp"
+    },
+    {
+      "args" : {
+        "text" : "hello"
+      },
+      "call" : "insert",
+      "expect" : 5
+    },
+    {
+      "args" : {
+        "register" : "z"
+      },
+      "call" : "point-to-register"
+    },
+    {
+      "args" : {
+        "name" : "*scratch*"
+      },
+      "call" : "switch-to-buffer",
+      "expect" : "*scratch*"
+    },
+    {
+      "args" : {
+        "name" : "reg-tmp"
+      },
+      "call" : "kill-buffer"
+    },
+    {
+      "args" : {
+        "name" : "reg-tmp"
+      },
+      "call" : "switch-to-buffer",
+      "expect" : "reg-tmp"
+    },
+    {
+      "args" : {
+        "name" : "*scratch*"
+      },
+      "call" : "switch-to-buffer",
+      "expect" : "*scratch*"
+    },
+    {
+      "args" : {
+        "register" : "z"
+      },
+      "call" : "jump-to-register",
+      "error" : true
     }
   ]
 }

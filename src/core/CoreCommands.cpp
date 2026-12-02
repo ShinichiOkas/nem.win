@@ -196,7 +196,8 @@ void registerCoreCommands(Editor& ed) {
       r.list.push_back(Value::obj({{L"index", Value::integer(i++)},
                                    {L"buffer", Value::string(b ? b->name : L"")},
                                    {L"point", Value::integer(e->windowPoint(*w))},
-                                   {L"selected", Value::boolean(w->id == e->currentFrame().selected)}}));
+                                   {L"selected", Value::boolean(w->id == e->currentFrame().selected)},
+                                   {L"hscroll", Value::integer(w->hscroll)}}));  // 窓の横のずれ（桁。Emacs の window-hscroll。S-63 の 4）
     }
     return r;
   });

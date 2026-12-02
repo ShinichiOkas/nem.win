@@ -111,6 +111,77 @@
         "name" : "m1"
       },
       "call" : "delete-kbd-macro"
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "keys" : "C-x ("
+    },
+    {
+      "type" : "Q"
+    },
+    {
+      "keys" : "C-f"
+    },
+    {
+      "call" : "kbd-macro-contents",
+      "expect" : [
+        {
+          "args" : {
+            "text" : "Q"
+          },
+          "name" : "self-insert-command"
+        }
+      ]
+    },
+    {
+      "type" : "R"
+    },
+    {
+      "call" : "kbd-macro-contents",
+      "expect" : [
+        {
+          "args" : {
+            "text" : "Q"
+          },
+          "name" : "self-insert-command"
+        }
+      ]
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : {
+        "text" : "aa\nbb\n"
+      },
+      "call" : "insert",
+      "expect" : 6
+    },
+    {
+      "args" : {
+        "position" : 0
+      },
+      "call" : "goto-char",
+      "expect" : 0
+    },
+    {
+      "keys" : "C-x ( C-k C-k C-x )"
+    },
+    {
+      "keys" : "C-x e"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : ""
+    },
+    {
+      "keys" : "C-y"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb\n"
     }
   ]
 }

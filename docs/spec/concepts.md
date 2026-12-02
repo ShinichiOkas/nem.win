@@ -243,7 +243,8 @@ Editor（1 つ）
 | `yank` | 貼った文字列の頭 | ならない |
 | `insert-register` | 入れた文字列の後ろ（ポイントは頭） | ならない |
 
-- **推奨**: `C-u C-SPC`（マークへ戻る）は、現状の振る舞いでは無い（既知の問題。§14）。`set-mark-command` は前置引数を見ない（mark ring が無いため。足すなら各実装で揃える。未決）。
+- **必須**（mark ring。2026-12-03 に決定: W-20 の「作らない」を取り下げ、Emacs と同じに作る。S-88。nem.win が先に実装）: バッファごとに **mark ring**（直前までのマークの履歴。最大 16。Emacs の `mark-ring`・`mark-ring-max`）を持つ。上の表の「マークを置く」うち `set-mark-command`・`mark-whole-buffer`・`beginning-of-buffer`・`end-of-buffer`・`search-*`（対話）・isearch を抜けたとき・`yank` は、Emacs の `push-mark` と同じに、**置く前のマーク（あれば）を ring の先頭に積んでから**置く。`set-mark`・`exchange-point-and-mark` は積まない（Emacs の `set-mark`・`exchange-point-and-mark` と同じ）。ring の位置は編集に追従する目印で持つ。
+- **必須**: `set-mark-command {arg}`（`C-u C-SPC`）: `arg`（integer。省略可。前置引数の数）が与えられたら、マークを置かず、**マークへ戻って ring を 1 つ戻す**（Emacs の `pop-to-mark-command`。lisp/simple.el）: マークが無ければ誤り `No mark set in this buffer`。ポイントがマークと同じ位置なら `Mark popped` を出す。ポイントをマークへ動かし、ring の先頭をマークにして、いまのマークを ring の末尾へ回す（ring が空ならマークはそのまま）。領域の有効・無効は変えない。`C-u C-u C-SPC`（グローバルマークリング）と `set-mark-command-repeat-pop` は無い。
 
 ### 4.3 領域が有効でなくなる条件（必須）
 
@@ -550,7 +551,8 @@ Editor（1 つ）
   | `execute-extended-command` | 選んだコマンドへ渡す（プロンプトは `4 M-x `） |
   | `search-forward`・`search-backward`・`re-search-forward`・`re-search-backward` | 文字列（正規表現）を尋ね、前置引数があれば `count` に（`C-u 2 M-x search-forward` は 2 個目の一致へ。負は逆向き。Emacs と同じ。2026-11-30 に直した。以前は捨てて `count` が 1 のままだった） |
   | `scroll-up-command`・`scroll-down-command` | 前置引数があれば `lines` に（`C-u 3 C-v` は 3 行。無ければ `lines` を省いて 1 画面。Emacs と同じ。2026-11-30 に直した。以前は引数の名前が `lines` なので入らなかった。`M--` だけのときは −1 行で、Emacs の「逆向きに 1 画面」とは違う） |
-  | 使わない（捨てる） | `grep`・`compile`・`query-replace(-regexp)`・`recenter-top-bottom`・`set-mark-command`・`yank` |
+  | `set-mark-command` | 前置引数があれば `arg` に（`C-u C-SPC` はマークへ戻る。§4.2。2026-12-03 に足した） |
+  | 使わない（捨てる） | `grep`・`compile`・`query-replace(-regexp)`・`recenter-top-bottom`・`yank` |
 - **必須**: `C-u 5 M-x forward-char RET` のように M-x の前の前置引数は、M-x で選んだコマンドに渡る（`M-x` のプロンプトは `5 M-x `）。
 - **必須**: 前置引数は構造化の呼び出し（call）には無い。`count` などの引数で直接渡す。
 

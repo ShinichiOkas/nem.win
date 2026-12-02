@@ -509,9 +509,10 @@ Param {
 **window-list** → array。いまのフレームの窓を窓の順で。`C-x 2` の後:
 
 ```json
-[{"index": 0, "buffer": "*scratch*", "point": 11, "selected": true},
- {"index": 1, "buffer": "*scratch*", "point": 11, "selected": false}]
+[{"index": 0, "buffer": "*scratch*", "point": 11, "selected": true, "hscroll": 0},
+ {"index": 1, "buffer": "*scratch*", "point": 11, "selected": false, "hscroll": 0}]
 ```
+`hscroll` は窓の横のずれ（桁の数。display.md §3 の `H`。折り返しの表示では常に 0）。Emacs の `window-hscroll`（src/window.c）に当たる。2026-12-03 に足した（S-63 の 4。台本 22 で `scroll-left` の結果と自動の寄せを比べる）。
 
 **frame-list** → array。作った順。
 
@@ -636,6 +637,7 @@ Param {
 
 | コマンド | 戻り値 | 要点 |
 |---|---|---|
+| `mouse-drag-and-drop-region {window?, position}` | integer: 動かした後の領域の頭の位置・null | 設定項目 `mouse-drag-and-drop-region`（既定 `nil`。Emacs と同名）が真のとき、選んだ範囲（領域）の文字を位置 `position` へ**動かす**（挿入してから元を消す。範囲は動かした文字に移り、有効のまま）。範囲が無い・`position` が範囲の中（頭を含み末尾を含まない）なら何もしない（null）。範囲の中を左ボタンで押して引いて離すと `<drag-mouse-1>` の `mouse-set-region` が呼ぶ（押したとき `mouse-drag-region` は範囲を消さずに覚え、動いている間の `<drag-motion-mouse-1>` は何もしない。動かずに離せば `mouse-set-point` が範囲を外してポイントを置く）。この設定項目が偽（既定）のときは、範囲の中から引いても範囲を**選び直す**だけ。別のプログラムへ文字を引き出す動きは別の設定項目 `mouse-drag-and-drop-region-cross-program`（既定 `nil`）で、真のときだけ（`mouse-drag-and-drop-region` も真のとき）。`rec: false`。2026-12-03 に決定（S-33） |
 | `mouse-drag-region {window?, position, click-count?}` | integer: 移った位置・null | 押した: 窓を選び（ミニバッファが開いていればそこから出る）、ポイントを置き、マークを外す。`click-count` 2 は押した所の語、3 は行（改行を含む）を領域にする（語は `forward-word` と同じ定義）。`window` が 0 ならミニバッファの入力にポイントを置いてミニバッファを選ぶ |
 | `mouse-set-point {window?, position}` | integer: 移った位置・null | 動かずに離した: 窓を選び、ポイントをその位置へ。ミニバッファを選んでいる間にほかの窓を指しても何もしない（null） |
 | `mouse-set-region {window?, start, position}` | integer: 移った位置・null | ドラッグ（途中の更新も離したときも同じ）: マークを `start` に置いて有効にし、ポイントを `position` へ。選んでいる窓の中だけ。`start` と `position` が同じなら何もしない（null） |

@@ -1,6 +1,6 @@
 <!-- 生成物: 各実装の登録簿を出す道具で作る。手で直さない -->
 
-# 設定項目（26 個）
+# 設定項目（28 個）
 
 | 名前 | 型 | 既定値 | 範囲 | 群 | 説明 |
 |---|---|---|---|---|---|
@@ -23,6 +23,8 @@
 | `llm-default-models` | object | `{"anthropic":"claude-opus-5-5","apple":"system","gemini":"gemini-2.5-pro","grok":"grok-4","ollama":"gemma4:31b-cloud","openai":"gpt-5"}` | global | ai | 提供元ごとの既定のモデル（提供元 → モデル名）。M-x llm-set-model で選んだモデルが優先する。空なら ollama は最初のモデル |
 | `llm-instructions` | string | `"あなたはテキストエディタに組み込まれたアシスタントです。利用者が渡したテキストに応答してください。
 応答は、エディタ上でそのテキストと置き換えられます。前置き・説明・引用符を付けず、置き換える本文だけを返してください。"` | global | ai | M-x llm（M-x siri）が領域と一緒に渡す指示（system）。応答で領域を置き換える前提で書く |
+| `mouse-drag-and-drop-region` | boolean | `false` | global | editing | 選んだ範囲（領域）の文字を、押して引いて Emacs の中で動かす（Emacs の mouse-drag-and-drop-region）。nil なら範囲の中から引いても範囲を選び直す |
+| `mouse-drag-and-drop-region-cross-program` | boolean | `false` | global | editing | mouse-drag-and-drop-region が真のとき、範囲を別のプログラムへ引き出せる（OS のドラッグ。Emacs の mouse-drag-and-drop-region-cross-program）。nil なら Emacs の中だけ |
 | `package-load-list` | array | `["all"]` | global | package | 読む user package。"all"（全部）・"名前"（その名前を読む）・"!名前"（読まない）の文字列の配列（変えたら nem を起動し直す。built-in package には効かない） |
 | `remote-allow-write` | boolean | `false` | global | remote | 外（nem-mcp・Claude Code など）から、バッファを書き換えるコマンドも呼べるようにする（nil なら読むだけ） |
 | `remote-enabled` | boolean | `true` | global | remote | 起動時に状態の置き場の nem.sock を開いて外からのコマンドを受ける（変えたら nem を起動し直す） |

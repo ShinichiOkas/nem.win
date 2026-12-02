@@ -57,7 +57,11 @@ class Buffer {
   Pos point() const { return text.markerPos(point_); }
   void setPoint(Pos p) { text.setMarker(point_, text.clamp(p)); }
   std::optional<Pos> mark() const;
-  void setMark(Pos p);
+  void setMark(Pos p);               // 置くだけ（mark ring に積まない。set-mark・exchange-point-and-mark）
+  // Emacs の push-mark: 前のマークを mark ring（最大 mark-ring-max = 16）に積んでから、p にマークを置く（S-88）
+  void pushMark(Pos p);
+  // Emacs の pop-mark: ring の先頭をマークにし、いまのマークを ring の末尾へ回す。ring が空なら false
+  bool popMarkRing();
   void clearMark();
   bool markActive = false;           // 領域の強調（concepts §3.4）
   // 選んでいる領域 [start, end)（マークが無ければ nullopt。markActive は問わない）
@@ -118,6 +122,7 @@ class Buffer {
   void checkWritable() const;
   text::MarkerId point_;
   std::optional<text::MarkerId> mark_;
+  std::vector<text::MarkerId> markRing_;  // 新しい順（先頭が直前のマーク）
   bool modified_ = false;
   std::uint64_t cleanMark_ = 0;  // 変更の印が最後に下りた時点の text.undoMark()
   const ModeRegistry* modeRegistry_ = nullptr;
@@ -565,6 +570,7 @@ class Editor {
   // 引数は、そのコマンドを始めた runCommand の通し番号（runSerial()）
   std::function<void(unsigned long long)> onCommandError;
   unsigned long long runSerial() const { return runSerial_; }
+  void logMessage(const std::wstring& m);  // message の履歴を *Messages* に積む（message が呼ぶ。S-88）
   std::function<void()> redisplay;             // 本体の中で長く待つ間にいまの画面を出す（sleep-for・features §21。Core が入れる）
 
  private:
