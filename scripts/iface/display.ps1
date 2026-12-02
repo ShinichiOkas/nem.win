@@ -112,7 +112,8 @@ function Get-DBoxGeomObs([hashtable]$Ctx) {
     $stale = -not (Test-Path -LiteralPath $exe)
     if (-not $stale) { $t0 = (Get-Item -LiteralPath $exe).LastWriteTimeUtc; foreach ($d in $deps) { if ((Test-Path -LiteralPath $d) -and (Get-Item -LiteralPath $d).LastWriteTimeUtc -gt $t0) { $stale = $true } } }
     if ($stale) {
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Ctx.Root "build.ps1") -Target nem-box-test *> $null
+        $eap = $ErrorActionPreference; $ErrorActionPreference = "Continue"   # build.ps1 の標準エラー（vswhere の注意）で例外にしない
+        try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Ctx.Root "build.ps1") -Target nem-box-test *> $null } finally { $ErrorActionPreference = $eap }
         if (-not (Test-Path -LiteralPath $exe)) { throw "罫線の線の位置の観測の実行ファイルが作れない（build.ps1 -Target nem-box-test）" }
     }
     $text = (& $exe) -join "`n"
