@@ -14,6 +14,10 @@ $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 if (-not $BuildDir) { $BuildDir = Join-Path $root "build" }
 
+# 共通仕様の写し docs\spec が nem.mac の pin と一致していること（docs\spec\SYNCED-FROM-NEM-MAC.txt）。違えば作らない
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\sync-spec.ps1") -Check
+if ($LASTEXITCODE -ne 0) { Write-Host "[build] FAIL: docs\spec が nem.mac の pin と違う（powershell -File scripts\sync-spec.ps1 で同期して git add docs/spec）"; exit 1 }
+
 if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
     $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath

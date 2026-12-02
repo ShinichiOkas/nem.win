@@ -5,8 +5,13 @@ param([string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
-# AD-1・AD-2 の適合（再発防止）。基線に無い違反・登録簿の不整合があればここで止める（docs\spec-ad1-commands.md §3）
 $ps = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
+# 共通仕様の写し docs\spec が nem.mac の pin と一致していること（差があれば失敗。scripts\sync-spec.ps1）と、その検査自体の試験
+& $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "sync-spec.ps1") -Check
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL sync-spec（docs\spec が nem.mac の pin と違う。scripts\sync-spec.ps1 で同期する）"; exit 1 }
+& $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\sync-spec\run.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL sync-spec の試験（tests\sync-spec\run.ps1）"; exit 1 }
+# AD-1・AD-2 の適合（再発防止）。基線に無い違反・登録簿の不整合があればここで止める（docs\spec\ad1-commands.md §3）
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "ad1-check.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL ad1-check（AD-1 の違反。scripts\ad1-check.ps1 の出力を見る）"; exit 1 }
 # 検査自体の変異試験（違反を足して失敗することを確かめる。tests\ad1-check\run.ps1。約 100 秒）
