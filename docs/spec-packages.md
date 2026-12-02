@@ -1,8 +1,8 @@
-# nem.mac への提案: ユーザーの JS の置き場・パッケージ・機能の版（`user-scripts-directory`）
+# 共通仕様（決定）: ユーザーの JS の置き場・パッケージ・機能の版（`user-scripts-directory`）
 
 **置き場の名前（利用者の決定 2026-12-03・#52）: `modes` を撤廃し `scripts` に一本化した。** 利用者の言葉: 「同じ種類のものを入れるのにmodesとscriptsが両方あるのはおかしい」。built-in は実行ファイルの隣の `nem-resources\scripts\`（旧 `nem-resources\modes\`）、user は `~/.nem/scripts/`。nem.win は実装した（起動版 0.1.9）。**nem.mac も `Resources/modes/` を `Resources/scripts/` に改める（決定済みの必須の同期項目。[spec-sync.md S-79](spec-sync.md#s-79)）。**
 
-状態: **nem.win は実装済み（起動版 0.1.8・段階 1〜3。§13.4）。nem.mac は提案中（未実装）**。§14 の未決は利用者が全部「推奨のとおり」と決めた（2026-12-02）。`external/nem.mac` は書き換えていない。追跡表は S-71〜S-78（[spec-sync.md](spec-sync.md)）。課題は [#51](https://github.com/ShinichiOkas/nem.win/issues/51)。
+状態: **決定済み。nem.win は実装済み（起動版 0.1.8・段階 1〜3。§13.4）。nem.mac は未反映（未実装）で、Mac も同じにする**。§14 の判断の点は利用者が全部「推奨のとおり」と決めた（2026-12-02）。`external/nem.mac` は書き換えていない。追跡表は S-71〜S-78（[spec-sync.md](spec-sync.md)）。課題は [#51](https://github.com/ShinichiOkas/nem.win/issues/51)。
 
 利用者の依頼（2026-12-02）: JS を、実行ファイルとは別に配る道が無い（#51）。「GNU emacs の install 仕様がどうなっているか調べて」「実装する前に仕様を提示して」。仕様案 A〜F に利用者が答えた内容（置き場は `~/.nem/scripts/`・依存と版・用語は Emacs 文化に揃える・`-q`・分離設計を spec に書く・パッケージ管理は Emacs にあるものを調べる）を、この文書に反映した。
 
@@ -135,7 +135,7 @@ Emacs の単一ファイルのパッケージの規約（[Simple Packages](https
 | `Author`・`Maintainer` | 文 | 表示するだけ |
 
 - 値は文字列。**コメントだけなので、古い nem・nem.mac の古い版では無視され、動作は何も変わらない**（後方互換）。
-- 同梱の `doctor.js`・`tetris.js`・nem.mac と共通の built-in の JS（nem.mac の `Resources/modes`、`scripts` に改める）は**この提案でバイトを変えない**（ヘッダ無しの JS として有効）。ヘッダを足すのは後の別の変更（足すなら nem.mac と同じファイルを 1 バイトも違えない）。`doctor.js` が `generate 1` を要求する宣言を足すのは、その後でよい。
+- 同梱の `doctor.js`・`tetris.js`・nem.mac と共通の built-in の JS（nem.mac の `Resources/modes`、`scripts` に改める）は**この決定でバイトを変えない**（ヘッダ無しの JS として有効）。ヘッダを足すのは後の別の変更（足すなら nem.mac と同じファイルを 1 バイトも違えない）。`doctor.js` が `generate 1` を要求する宣言を足すのは、その後でよい。
 
 ### 4.2 `nem.packages()` に出る形（必須）
 
@@ -182,12 +182,12 @@ nem.packages()
 - **大.小の上げ方**:
   - **小版を上げる（互換を保つ追加）**: 関数を足す・省略できる鍵を足す・受け付ける値を足す・戻り値に鍵を足す・列挙の値を足す（書き手は知らない値を「その他」として扱う）。
   - **大版を上げる（互換を壊す変更）**: 鍵の名前・型・意味を変える・関数を消す・戻り値の形を変える・誤りにならなかった呼び方を誤りにする（逆も。誤りになっていた物を許すのは小版）・既定の動きを変える。上げたら小版は 0 に戻す。
-- **要求の判定が「大版が同じ」である理由**: 大版が上がるのは互換の壊れる変更。`generate 1` を要求するパッケージが、`generate 2.0` の nem で走って壊れるのを防ぐ。nem（共通仕様）は Emacs の `emacs` と同じく「以上」にした: 仕様の版は 1.0 まで中身が増える方向だけで動く（1.0 の時期は利用者が決める）。**未決 §14 の U-1**。
+- **要求の判定が「大版が同じ」である理由**: 大版が上がるのは互換の壊れる変更。`generate 1` を要求するパッケージが、`generate 2.0` の nem で走って壊れるのを防ぐ。nem（共通仕様）は Emacs の `emacs` と同じく「以上」にした: 仕様の版は 1.0 まで中身が増える方向だけで動く（1.0 の時期は利用者が決める）。**§14 の U-1（決定）**。
 - **例**: `nem.generate` の `request` の鍵 `temperature` を足す → `generate 1.1`（小版。`generate 1` を要求した JS はそのまま動く）。`maxTokens` を `maxOutputTokens` に改名する・`messages[].content` を配列にする・`stopReason` の `"end"` を `"stop"` に変える → `generate 2.0`。
 
 ### 5.4 本体の機能の版の一覧（出発点・必須）
 
-js-api.md §3 の節のまとまりを機能にする（37 個の関数＋`platform`＋提案中の `generate`・`cancelGenerate`＋この提案の 3 つ）。
+js-api.md §3 の節のまとまりを機能にする（37 個の関数＋`platform`＋決定済みの `generate`・`cancelGenerate`（nem.mac は未実装）＋この文書の 3 つ）。
 
 | 機能 | 含む API | js-api の節 | 版（出発） |
 |---|---|---|---|
@@ -201,8 +201,8 @@ js-api.md §3 の節のまとまりを機能にする（37 個の関数＋`platf
 | `timer` | `setTimeout`・`clearTimeout`・`clearAllTimers` | 3.8 | 1.0 |
 | `ai-preset` | `defineAIPreset` | 3.9 | 1.0 |
 | `platform` | `platform`（値） | 3.10 | 1.0 |
-| `generate` | `generate`・`cancelGenerate`（[提案](proposal-generate.md)。nem.mac は未実装なので、取り込むまで nem.mac の `nem.features()` に**無い**） | 提案 §2 | 1.0 |
-| `package` | `packages`・`features`・`specVersion`（この提案） | 新しい節 | 1.0 |
+| `generate` | `generate`・`cancelGenerate`（[spec-generate.md](spec-generate.md)。nem.mac は未実装なので、取り込むまで nem.mac の `nem.features()` に**無い**） | spec-generate §2 | 1.0 |
+| `package` | `packages`・`features`・`specVersion`（この文書） | 新しい節 | 1.0 |
 
 - **全部を 1.0 で出発する**（推奨）。過去に足した物（`setModeSyntax`・`setSurvivalCard`〈S-22・2026-11-30〉・`platform`〈2026-11-29〉・`defineMajorMode` の鍵 `electricWhen`〈S-64〉など）を遡って版にしない。**出発の時点の API をそれぞれ 1.0 とし、以降の追加と変更から版を動かす**。遍歴を遡って版を割ると、nem.mac の記録と食い違う危険があるのに得るものが無い。
 - 機能を割る粒度（たとえば `mode` を `major-mode`・`minor-mode`・`highlight` に割る）は**後から細かくしてよい**（細かくしても、粗い名前の要求は残せる）。まず節の単位で出す。
@@ -254,7 +254,7 @@ nem には今 `-q` が無い（コマンドラインの引数は共通仕様に�
 | `macros.json`・`history.json`・`compile-commands.json` | 読む（状態であって設定ではない。Emacs の履歴などは init が読むが、nem では本体が読む。切り分けの邪魔にならない） |
 | コマンドラインのファイル | 開く |
 
-- **`-q` の起動では `custom.json` へ書かない**（`save-options`・`customize-save` は誤り「`-q で起動しているので custom.json に保存しません`」。理由: 読まなかった custom.json を、既定値から作った中身で上書きしてしまうのを防ぐ）。**Emacs と同じ考え方**: `-q`/`--no-init-file` で起動すると、customize は init ファイルへの保存を許さない。理由は「init ファイルにある他の設定を全部消してしまうから」（[Saving Customizations](https://www.gnu.org/software/emacs/manual/html_node/emacs/Saving-Customizations.html)。今回取得して確認）。Emacs の保存先は init ファイル（または init が `(load custom-file)` で読む `custom-file`）なので、nem の `custom.json` に当たるのは `custom-file`。**未決 §14 の 3**（「`-q` で `custom.json` を読まない」自体は、`custom-file` を読むのが init ファイルであることからの**推論**。`-q` で `custom-file` が読まれるかを書いた文は確認できていない）。
+- **`-q` の起動では `custom.json` へ書かない**（`save-options`・`customize-save` は誤り「`-q で起動しているので custom.json に保存しません`」。理由: 読まなかった custom.json を、既定値から作った中身で上書きしてしまうのを防ぐ）。**Emacs と同じ考え方**: `-q`/`--no-init-file` で起動すると、customize は init ファイルへの保存を許さない。理由は「init ファイルにある他の設定を全部消してしまうから」（[Saving Customizations](https://www.gnu.org/software/emacs/manual/html_node/emacs/Saving-Customizations.html)。今回取得して確認）。Emacs の保存先は init ファイル（または init が `(load custom-file)` で読む `custom-file`）なので、nem の `custom.json` に当たるのは `custom-file`。**§14 の 3（決定）**（「`-q` で `custom.json` を読まない」自体は、`custom-file` を読むのが init ファイルであることからの**推論**。`-q` で `custom-file` が読まれるかを書いた文は確認できていない）。
 - コマンドラインの渡し方は固有（nem.win は `nem -q`・`nem --no-init-file`。nem.mac は `open -a nem --args -q` や起動用のコマンド）。
 - 検証用の起動（`NEM_SNAPSHOT`・台本）は、いまと同じく利用者の `~/.nem` を読まない（files-state §1.1）。`-q` の有無によらず、利用者の `user-scripts-directory` を読まない。
 
@@ -304,7 +304,7 @@ Emacs の根拠: `M-x list-packages` は「パッケージメニューを開く�
 
 ### 7.3 `M-x version`（S-66）はいまのまま（推奨）
 
-`M-x version` は**実行ファイルの版**（`nem 0.1.7 (commit, 日時)`）だけを出す。built-in package の数や版は出さない。理由: Emacs の `emacs-version` も本体だけで、パッケージの版は `list-packages` が出す。実行ファイルの版（§8）とパッケージの版を混ぜると、「JS だけ直したのに版が変わらない」ことの意味が見えなくなる。`list-packages` の先頭の 1 行が、`M-x version` の内容を含めて両方を出す。（案を採らない場合の代案: `version` の末尾に `built-in <n>` を足す。**未決 §14 の 5**）
+`M-x version` は**実行ファイルの版**（`nem 0.1.7 (commit, 日時)`）だけを出す。built-in package の数や版は出さない。理由: Emacs の `emacs-version` も本体だけで、パッケージの版は `list-packages` が出す。実行ファイルの版（§8）とパッケージの版を混ぜると、「JS だけ直したのに版が変わらない」ことの意味が見えなくなる。`list-packages` の先頭の 1 行が、`M-x version` の内容を含めて両方を出す。（案を採らない場合の代案: `version` の末尾に `built-in <n>` を足す。**§14 の 5（決定）**）
 
 ## 8. 分離設計（利用者の指摘 E: 必ず独立の節・nem.mac と同期する項目）
 
@@ -361,7 +361,7 @@ Emacs の根拠: `M-x list-packages` は「パッケージメニューを開く�
 
 ### 9.1 v1 の範囲外（理由）
 
-**ダウンロードして実行する形になる**ので、信頼と署名の方針が先。nem は秘密（API キー・資格情報マネージャー）を持ち、JS が `nem.call("shell-command")` で外へ何でも出せる（[proposal-generate.md](proposal-generate.md) §5）ので、取ってきた JS は init.js と同じ力を持つ。署名の仕組み（Emacs は GnuPG の分離署名。Windows に標準では無く、外部依存ゼロの原則に反する）・配布元の信頼・版の固定を決めてから作る。
+**ダウンロードして実行する形になる**ので、信頼と署名の方針が先。nem は秘密（API キー・資格情報マネージャー）を持ち、JS が `nem.call("shell-command")` で外へ何でも出せる（[spec-generate.md](spec-generate.md) §5）ので、取ってきた JS は init.js と同じ力を持つ。署名の仕組み（Emacs は GnuPG の分離署名。Windows に標準では無く、外部依存ゼロの原則に反する）・配布元の信頼・版の固定を決めてから作る。
 
 ### 9.2 将来に予約する名前と置き場
 
@@ -374,7 +374,7 @@ Emacs の根拠: `M-x list-packages` は「パッケージメニューを開く�
 - **user package は `init.js` と同じ信頼の水準**（サンドボックスなし・利用者が置いた物は利用者の責任）。`nem.call("shell-command")`・`nem.generate`（js-generate がオンなら）が使える。js-api の「JS は利用者のコード」と同じ前提。
 - **切り分けは `-q`（§6）**。何を読んだかは `list-packages` に出る（ファイルのパスつき）。**他人の JS・AI が書いた JS を `scripts` に置く**のは `init.js` に貼るのと同じ危険なので、置く前に中身を読む（書き手への注意として js-api に 1 段落）。
 - **取ってくる（F）は、署名の方針が決まるまで作らない**（§9.1）。
-- `scripts` の中のファイルは**起動のたびに自動で走る**ので、AI の `write-file`（`remote-allow-write` で許した範囲）でここに書けば、次の起動で走る。**`init.js` に書ける（すでに同じ）のと変わらない**が、AI に使わせる範囲を決める利用者への注意として js-api・ai.md に 1 行（提案の外。nem.win の確かめでは検討しない。**未決 §14 の 7**）。
+- `scripts` の中のファイルは**起動のたびに自動で走る**ので、AI の `write-file`（`remote-allow-write` で許した範囲）でここに書けば、次の起動で走る。**`init.js` に書ける（すでに同じ）のと変わらない**が、AI に使わせる範囲を決める利用者への注意として js-api・ai.md に 1 行（この文書の外。nem.win の確かめでは検討しない。**§14 の 7（決定）**）。
 
 ## 11. 他の仕様への影響（取り込み先）
 
@@ -391,7 +391,7 @@ Emacs の根拠: `M-x list-packages` は「パッケージメニューを開く�
 
 ## 12. 確かめ方（台本 `26-packages` の案）
 
-**番号**: nem.mac の `docs/spec/conformance/` は 01〜23（72bc637）。24 は S-20 の `24-js-engine`、25 は `25-js-generate`（[proposal-generate.md](proposal-generate.md) §7）の案が使うので、**`26-packages`**（先の案が採られなくても欠番のまま。番号を詰めない）。
+**番号**: nem.mac の `docs/spec/conformance/` は 01〜23（72bc637）。24 は S-20 の `24-js-engine`、25 は `25-js-generate`（[spec-generate.md](spec-generate.md) §7）の案が使うので、**`26-packages`**（先の案が採られなくても欠番のまま。番号を詰めない）。
 
 ### 12.1 実行器への追加（conformance.md §2 に書く）
 
@@ -444,7 +444,7 @@ Emacs の根拠: `M-x list-packages` は「パッケージメニューを開く�
 | 2 | ヘッダの読み取り・`Package-Requires`・`nem.features()`・`nem.specVersion`・満たさないときの `skipped` と知らせ | 版つきの宣言と理由の表示 |
 | 3 | `package-load-list`・`save-options` の抑止（`-q`）・台本 `26-packages` の全部・`describe-package` の詳細 | 一部だけ止める・確かめ |
 | 4（後回し） | 複数ファイルのパッケージ・下位のフォルダ・パッケージ同士の依存（読み込みの順の解決）・`Provides:`（user package が提供する feature）・`Package-Version` | 必要になったら |
-| 5（将来・別の提案） | パッケージ管理（§9）・署名・`package-user-dir` | 信頼の方針の後 |
+| 5（将来・別に決める） | パッケージ管理（§9）・署名・`package-user-dir` | 信頼の方針の後 |
 
 `packages.js` は**段階 1 から** nem.win の `resources\scripts\` に置いて作る。nem.mac が採るとき、同じファイルを `Resources/scripts` に置く（バイトを変えない。`doctor.js` と同じ扱い）。
 
@@ -452,7 +452,7 @@ Emacs の根拠: `M-x list-packages` は「パッケージメニューを開く�
 
 作った物: `src/core/Packages.cpp`（ヘッダの解析・要求の判定・`package-load-list`。標準ライブラリだけ・`tests/packages` の単体 57 件）・`src/core/Startup.cpp`（起動の順・読み込みの記録・知らせ）・`resources/scripts/packages.js`（`list-packages`・`package-menu-mode`・`package-describe`）・`src/features/help/PackageCommands.cpp`（`describe-package`）・`js/worker.js`（`nem.packages`・`nem.features`・`nem.specVersion`）・`scripts/packages-test.ps1`（台本 52 件）・`scripts/deploy.ps1 -ScriptsOnly`。段階 3 の台本 `26-packages` は、実行器に `setup.home`・`setup.args` を足す形では**まだ作っていない**（nem.win は `nem --drive` に隔離した `NEM_HOME` を渡す形で §12.2 の 1〜9 を確かめた）。
 
-提案書から変えた・足した点（実装して分かった）:
+この文書の最初の版から変えた・足した点（実装して分かった）:
 
 1. **`describe-package` の `name` は、JS の `defineCommand` では受けられない**（JS の定義したコマンドの引数は `args` 1 つだけで、対話で尋ねる道も無い）。そこで **`describe-package` はコア（引数 `name`・補完つきの問い・知らない名前の誤り `describe-package: 知らないパッケージ: <名前>`）、表示は JS の `package-describe`（引数 `args.name`）** に分けた。AD-5 に沿う（宣言と表示は JS・名前の確認と問いはコア）。nem.mac も同じ分け方になる（Swift 側に `describe-package` を足し、`packages.js` の `package-describe` を呼ぶ）。
 2. **`C-h P` は nem.win では `<f1> P`**（nem.win は C-h が DEL でヘルプの前置きは `<f1>`。nem.mac のキーに合わせて決める）。
@@ -466,13 +466,13 @@ Emacs の根拠: `M-x list-packages` は「パッケージメニューを開く�
 
 nem.win の確かめ（窓なし）: 読み込みの順・同名（built-in と user の両方が走り、後が勝つ）・ヘッダ（正しい・無し・壊れた `Version`・壊れた `Package-Requires`）・要求を満たさない物は評価されない・構文の誤りは他を止めない（`JS の読み込みで誤り: e.js: …`）・`-q`/`--no-init-file`（`custom.json` も `init.js` も読まれず `save-options` が拒まれ `custom.json` が変わらない）・`package-load-list`（`!名前`・列挙）・`user-scripts-directory`（相対は `~/.nem` から・無い置き場は誤りにならない）・`.#x.js`・`#y.js`・`z.js~`・`w.txt`・下位のフォルダは読まれない・`nem.features()`・`nem.specVersion`・`describe-package`・`list-packages`。
 
-## 14. 未決・利用者の判断が要る点（推奨つき・各 1 行）
+## 14. 利用者の判断と、仕様の細部（すべて決定。推奨つきで書いた）
 
 **利用者の指示から、書き手（Claude）が変えた・足した点**（指示どおりでない所。覆したいときだけ言えばよい）:
 
 - **機能の版を `大.小` の文字列にし、判定を「大版が同じで小版が以上」にした**（指示は整数の版・「最初は 1」。`generate 1` は `generate 1.0` の略として**指示の書き方は残した**）。理由: 整数 1 つだと、互換を壊す変更が来たときに、古いパッケージが新しい nem で黙って壊れる（§5.3）。U-1 で覆せる。
-- **`package-load-list` の `!<名前>`**: 指示は「名前を列挙」。除外の書き方は Emacs の `(foo nil)` を JSON の文字列の配列に直した nem の独自の形（未決 8）。
-- **`-q` で `save-options`・`customize-save` を誤りにする**（指示に無い。Emacs が `-q` で init への保存を許さないのと同じ考え方。§6.2・未決 3）。
+- **`package-load-list` の `!<名前>`**: 指示は「名前を列挙」。除外の書き方は Emacs の `(foo nil)` を JSON の文字列の配列に直した nem の独自の形（細部 8）。
+- **`-q` で `save-options`・`customize-save` を誤りにする**（指示に無い。Emacs が `-q` で init への保存を許さないのと同じ考え方。§6.2・細部 3）。
 - **機能の名前 12 個（`buffer`・`command`・…・`package`）は nem.mac と共有する取り決めになる**（`nem.features()` の鍵が両版で同じになる）。js-api §3 の節に従った粗い単位で、細かくする余地は残した（§5.4）。取り込む前に nem.mac の担当が割り方を見直せる。
 - **`describe-package` の `C-h P`・`list-packages` の 4 つのキー（`RET`・`?`・`g`・`q`）・列の順**は、Emacs のパッケージメニューに倣って書き手が決めた（§7.2）。
 
@@ -481,12 +481,12 @@ nem.win の確かめ（窓なし）: 読み込みの順・同名（built-in と 
 - **U-1（小）要求の判定**: `nem` は「以上」、機能は「大版が同じで小版が以上」（§5.3）。**決定（2026-12-02 利用者: 推奨のとおり。実装済み）**。Emacs の `emacs` に倣う `nem` と、互換の壊れる変更を防ぐ機能で、判定を変えた。
 - **U-2（小）`-q` で `custom.json` も読まない**（§6.2）。**決定（2026-12-02 利用者: 推奨のとおり。実装済み）**: 読まない（切り分けになる）。代案は「読む」（`init.js` と user package だけ止める）。
 
-**仕様の未決（2026-12-02 に利用者が全部「推奨のとおり」と決めた。下の推奨が「決定」）**
+**仕様の細部（2026-12-02 に利用者が全部「推奨のとおり」と決めた。下の推奨が「決定」）**
 
 3. `-q` の起動で `custom.json` へ書かない（`save-options`・`customize-save` は誤り）: §6.2。推奨: 抑止する（読まなかった `custom.json` を既定値から作った中身で上書きする事故を防ぐ）。誤りの文言は台本に入れない。
 5. `M-x version` に built-in の数を足すか: §7.3。推奨: 足さない。
 6. パッケージ同士の依存（`Package-Requires: foo 1`）: v1 は**知らない名前で `skipped`**（読む順を名前順にしか持たず、依存の順序を保証できない）。推奨: 後回し（段階 4）。
-7. AI が `scripts` に書ける範囲の注意（§10 の最後）: 推奨: js-api・ai.md に 1 行の注意だけ。仕組み（`protected`・許可）は [proposal-generate.md](proposal-generate.md) の未決 13 と同じ議論に寄せる。
+7. AI が `scripts` に書ける範囲の注意（§10 の最後）: 推奨: js-api・ai.md に 1 行の注意だけ。仕組み（`protected`・許可）は [spec-generate.md](spec-generate.md) の細部 13 と同じ議論に寄せる。
 8. `package-load-list` の `!<名前>`（nem の独自の書き方。Emacs は `(foo nil)`）: 推奨: `!` のまま（JSON の文字列の配列に収まる）。
 9. built-in のディレクトリ名 `modes`（Mac は `Resources/modes`）の改名: **決定（利用者 2026-12-03・#52）: 撤廃して `scripts` に一本化する**。「同じ種類のものを入れるのにmodesとscriptsが両方あるのはおかしい」。nem.win は実装済み。nem.mac も `Resources/scripts/` に改める（必須の同期項目 S-79）。nem.mac の submodule の経路が変わるので、nem.win の写しの台本（`scripts/copy-builtin-scripts.ps1` の `Resources/modes` の 2 か所と `install.bat`・`install.ps1`・`scripts/spec-test.ps1`・`scripts/survival-todo.ps1` が読む `Resources/modes`）が追従する。
 10. `user-scripts-directory` を実行中に変えたとき: 推奨: 起動し直すまで効かない（`remote-enabled` と同じ）。
@@ -495,16 +495,16 @@ nem.win の確かめ（窓なし）: 読み込みの順・同名（built-in と 
 
 （番号 4 は欠番。3 に統合した。）
 
-## 15. 記録（根拠と、この提案で直した用語）
+## 15. 記録（根拠と、この文書で直した用語）
 
 ### 15.1 Emacs の確認（2026-12-02。gnu.org は並列の取得に HTTP 429 を返すため、1 ページずつ直列に取得）
 
-**確認できたこと**（この提案を書いた時点で取得した）:
+**確認できたこと**（この文書を書いた時点で取得した）:
 
 - [Startup Summary（elisp）](https://www.gnu.org/software/emacs/manual/html_node/elisp/Startup-Summary.html): 手順 6 `site-start`（`-Q` で飛ばす）・手順 7 early init file（`-q`・`-Q`・`--batch` では行わない）・手順 8 `package-activate-all`（`package-enable-at-startup` が nil、または `-q`・`-Q`・`--batch` では行わない）・手順 14 init file（同じ除外）・手順 15 default library。`-q`/`--no-init-file`: 「init ファイルも default ライブラリも読まない」。`-Q`/`--quick`: `-q --no-site-file --no-splash` と同じ。**早い段の名前は "early init file"・"init file" とだけ書かれ、`early-init.el` のファイル名はこのページに無い。**
 - [Package Menu（emacs）](https://www.gnu.org/software/emacs/manual/html_node/emacs/Package-Menu.html): `M-x list-packages`・`?`/`RET` が `package-menu-describe-package`（`C-h P` に似る）・`i`・`d`・`x`・`U`・状態の語 `available`・`installed`・`built-in`・`obsolete`（`dependency` は状態ではない）。
 
-**先の調査（2026-12-02）の内容を載せたもの**（この提案を書いた時点では HTTP 429 で再取得できず）:
+**先の調査（2026-12-02）の内容を載せたもの**（この文書を書いた時点では HTTP 429 で再取得できず）:
 
 - [Find Init](https://www.gnu.org/software/emacs/manual/html_node/emacs/Find-Init.html)（`~/.emacs.el`・`~/.emacs`・`~/.emacs.d/init.el`・`~/.config/emacs/init.el`）・[Lisp Libraries](https://www.gnu.org/software/emacs/manual/html_node/emacs/Lisp-Libraries.html)（`load-path`・`site-lisp`）・[User Lisp Directory](https://www.gnu.org/software/emacs/manual/html_node/emacs/User-Lisp-Directory.html)（`user-lisp-directory`・init より前・「パッケージのインストールより単純な仕組み」）・[Package Installation](https://www.gnu.org/software/emacs/manual/html_node/emacs/Package-Installation.html)・[Package Files](https://www.gnu.org/software/emacs/manual/html_node/emacs/Package-Files.html)（`package-user-dir`・`package-archives`・`package-check-signature`・`package-upgrade`・`package-load-list`）・[Simple Packages（elisp）](https://www.gnu.org/software/emacs/manual/html_node/elisp/Simple-Packages.html)（ヘッダ）。
 
@@ -528,11 +528,11 @@ nem.win の確かめ（窓なし）: 読み込みの順・同名（built-in と 
 
 仕様（nem.mac 72bc637）: [files-state](https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/files-state.md)（§1.1 置き場・§1.2 中身・§1.3 起動の順）・[js-api](https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/js-api.md)（§3 全体・§3.10 `platform`・§4 一覧・§5 読み込みの順・§7 同梱の JS）・[options-modes](https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/options-modes.md)（§1.6 custom.json）・[conformance](https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/conformance.md)（§2 台本と実行器）。nem.win: `src\core\Startup.cpp`・`src\core\JsPort.cpp`（`loadStartup`）・`src\app\main.cpp`・`include\nem\core\Editor.h`（`loadUserFiles`・`loadStartup`）・`js\worker.js`・`build.ps1`・`modes\`。
 
-### 15.3 この提案で直した用語
+### 15.3 この文書で直した用語
 
 用語を §2 の表にそろえるため、次を直した（意味は変えていない）:
 
 - [spec-sync.md](spec-sync.md): S-68・S-70 の「同梱の拡張」→「同梱のパッケージ（built-in package）」。新しい S-71〜S-78。
-- [proposal-generate.md](proposal-generate.md): 「JS の拡張」「拡張」→「パッケージ」「JS」。**内容の決定は変えていない**。
+- [spec-generate.md](spec-generate.md): 「JS の拡張」「拡張」→「パッケージ」「JS」。**内容の決定は変えていない**。
 - [spec-versioning.md](spec-versioning.md): §8 の決まり（修正番号は実行ファイルを作り直したときだけ上げる）。
 - issue #51 の題と本文。

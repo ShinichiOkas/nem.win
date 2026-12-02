@@ -1,10 +1,12 @@
-# 提案: nem.mac に足す適合の台本（見た目の読み出しの口は不要になった）
+# 未決: nem.mac に足す適合の台本 `24-js-engine`（見た目の読み出しの口は不要になった）
 
-**2026-11-30 のソースの分析（docs/mac-behavior.md）で、前の版の提案（読み出しのコマンド `buffer-faces`・`frame-screen`・`preview-html`、台本の段 `loadJs`・`timers`・`setup.screen`・`platformText`）は不要になった。nem.mac のコードの変更は要らない。** 残るのは、ソースに書かれていない **JavaScriptCore の作りに依る振る舞い**を測る台本 1 本（データだけ）を nem.mac に足し、今の実行器で記録することだけ。
+状態: **未決**（この台本を nem.mac に足すかは、利用者がまだ決めていない。追跡表は S-20）。以下は、足す場合の中身。
+
+**2026-11-30 のソースの分析（docs/mac-behavior.md）で、前の版の案（読み出しのコマンド `buffer-faces`・`frame-screen`・`preview-html`、台本の段 `loadJs`・`timers`・`setup.screen`・`platformText`）は不要になった。nem.mac のコードの変更は要らない。** 残るのは、ソースに書かれていない **JavaScriptCore の作りに依る振る舞い**を測る台本 1 本（データだけ）を nem.mac に足し、今の実行器で記録することだけ。
 
 ## 1. 外した物と理由
 
-| 前の提案 | 外した理由（根拠は mac-behavior.md） |
+| 前の案 | 外した理由（根拠は mac-behavior.md） |
 |---|---|
 | `buffer-faces`（色付けの区間） | 区間は中核の規則（Highlight.swift:288-355 の 1 回目の走査 → patterns の順、:276-286 のコードブロックの重ね）だけで決まる。顔の既定（:99-122）も表として読める。期待値は規則から決める |
 | `frame-screen`（画面の格子） | mac の普通のバッファは**格子でない**（CoreText の字形の幅で置く。折り返し無し・横のスクロール無し）。桁の格子は mac に存在しないので比べる相手にならない。文字の側（モードラインの正確な形・ミニバッファ・知らせ・`*Completions*`・エコー・カーソルと領域と isearch の範囲）はソースで決まっていて、文字は今の口（`buffer-lines`・`current-message`・`point`・`region`）で記録できる |
