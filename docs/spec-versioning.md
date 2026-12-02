@@ -23,7 +23,7 @@ nem 0.2.3 (9e8d507, 2026-12-02 00:32)
 
 この表記の `0.1.7` は**実行ファイルの版**である。JS（built-in package・user package）の版は別で、各ファイルの `Version:` が持つ（`M-x list-packages`）。
 
-- **JS の追加・更新だけでは、実行ファイルを作り直さず、修正番号も上げない。** 配るのはファイルのコピー（nem.win は `nem-resources\modes` へ、user package は `~/.nem/scripts/` へ）。
+- **JS の追加・更新だけでは、実行ファイルを作り直さず、修正番号も上げない。** 配るのはファイルのコピー（nem.win は `nem-resources\scripts` へ、user package は `~/.nem/scripts/` へ）。
 - 修正番号を上げるのは、コアを変えて実行ファイルを作り直したときだけ。
 - 経緯: 0.1.5（同梱の `tetris`）・0.1.7（同梱の `doctor`）は JS だけの追加でも上げていた。必要は無く、版を見ても「コアが変わったのか」が分からなくなるので、**この決まり以降は上げない**。
 - 機能（API のまとまり）にも版がある（`nem.features()`・[proposal-packages.md](proposal-packages.md) §5）。**共通仕様の版（大.小）とは別**で、機能ごとに `大.小` を持つ。パッケージは必要な機能の版をヘッダで宣言し、満たさなければ読まれない。

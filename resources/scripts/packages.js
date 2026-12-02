@@ -1,6 +1,6 @@
 // packages --- パッケージの一覧と説明（M-x list-packages・M-x describe-package）
 // Author: Claude Code
-// Version: 1.0
+// Version: 1.1
 // Package-Requires: nem 0.1, package 1
 // Keywords: package, help
 // URL: https://github.com/ShinichiOkas/nem.win/blob/main/docs/proposal-packages.md
@@ -93,6 +93,9 @@
       if (p.status !== "loaded" && p.reason) desc += (desc ? "  ※ " : "※ ") + p.reason;
       text += pad(p.name, wName) + pad(p.version === null ? "-" : p.version, wVer) + pad(p.status, 10) + pad(p.origin, 10) + desc + "\n";
     });
+    let dir = "";
+    try { dir = String(nem.call("package-user-directory")); } catch (e) { /* 置き場の行が無くても一覧は出す */ }
+    if (dir) text += "\nuser package の置き場: " + dir + "（user-scripts-directory。無ければ作って *.js を置く）\n";
     text += "\nRET / ? 説明・g 読み直し・q 閉じる（i d x U は予約: パッケージ管理は未実装）\n";
     nem.setBufferText(BUF, text);
     if (nem.bufferName() === BUF) {

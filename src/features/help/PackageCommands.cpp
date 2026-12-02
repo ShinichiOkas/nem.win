@@ -31,6 +31,11 @@ void registerPackageCommands(Editor& ed) {
     r.complete = Editor::listCompleter(std::move(names));
     return r;
   });
+
+  // list-packages が置き場を 1 行出すための問い合わせ（読むだけ。フォルダは作らない）
+  Command& d = ed.implement(L"package-user-directory", [e](const CallContext&) { return Value::string(e->userScriptsDirectory()); });
+  d.doc = L"user package の置き場（user-scripts-directory を絶対パスにした物）を返す。フォルダは作らない";
+  d.returnType = L"string";
 }
 
 }  // namespace nem::core

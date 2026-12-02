@@ -54,14 +54,14 @@ function Copy-NemBuiltinScripts([string]$submodule, [string]$destination) {
 }
 
 # 前の版の台本が置いた nem-resources\modes（今は scripts に一本化）を片付ける。$knownNames は前の台本が置いた名前（目録や今の built-in の名前）。
-# 新しい置き場へは Copy-NemBuiltinScripts が先に写してある前提で、同じ名前の物が scripts に有る時だけ旧い物を消す（移した後に消す）。
+# 新しい置き場へは Copy-NemBuiltinScripts が先に写してある前提（移した後に消す）。名前が知られている物は、scripts に同じ名前が有っても（置き換えた）
+# 上流で無くなっていても（古い物）消す。
 # 見知らぬ物（名前が知られていない・scripts に無い）は消さず、残した名前を返す。何も残らなければ modes フォルダごと消す。
 function Remove-LegacyModesDir([string]$resourceDir, [string[]]$knownNames) {
     $old = Join-Path $resourceDir "modes"
     if (-not (Test-Path -LiteralPath $old -PathType Container)) { return }
-    $new = Join-Path $resourceDir "scripts"
     foreach ($f in @(Get-ChildItem -LiteralPath $old -Force)) {
-        if (-not $f.PSIsContainer -and $knownNames -contains $f.Name -and (Test-Path -LiteralPath (Join-Path $new $f.Name) -PathType Leaf)) {
+        if (-not $f.PSIsContainer -and $knownNames -contains $f.Name) {
             Remove-Item -LiteralPath $f.FullName -Force
         }
     }

@@ -64,6 +64,10 @@ bool readSource(const fs::path& path, std::wstring& out) {
 
 }  // namespace
 
+std::wstring Editor::userScriptsDirectory() {
+  return resolveScriptsDirectory(optionString(L"user-scripts-directory", L"~/.nem/scripts"));
+}
+
 void Editor::startup() {
   // *scratch* の初期の本文（ポイントは末尾。変更の印なし・取り消しの記録なし）
   if (Buffer* scratch = findBuffer(L"*scratch*"); scratch && scratch->size() == 0 && !config.scratchText.empty()) {
@@ -168,7 +172,7 @@ void Editor::startup() {
         for (const Value& x : v.list)
           if (x.isString()) loadList.push_back(x.s);
       }
-      for (const fs::path& p : listScripts(resolveScriptsDirectory(optionString(L"user-scripts-directory", L"~/.nem/scripts")), true)) {
+      for (const fs::path& p : listScripts(userScriptsDirectory(), true)) {
         if (dead) break;
         std::wstring why;
         if (config.quick) why = L"-q で起動しているので読まない";

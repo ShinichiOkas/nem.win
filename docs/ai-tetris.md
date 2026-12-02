@@ -1,5 +1,7 @@
 # M-x ai に M-x tetris を作らせた記録 (2026-12-02, #45)
 
+（注: 2026-12-03 に JS の置き場の名前 modes を scripts に改めた（#52）。この記録の `modes` は当時の名前で、いまは `resources/scripts/`（配布先は `nem-resources/scripts`）。）
+
 同梱の `modes/tetris.js` は、nem の `M-x ai`（提供元 `ollama`、モデル `gemma4:31b-cloud`）が書いた物を**バイトのまま**置いている。人も別の道具もコードを書いていない・直していない（整形もしていない）。直したいときは、同じように AI に直させるか、利用者がそう決めてから手で直す。
 
 ## やり方

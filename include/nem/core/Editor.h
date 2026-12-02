@@ -358,6 +358,8 @@ class Editor {
   std::vector<std::function<void(std::vector<std::wstring>& notes)>> onStartupAfterJs;
   // パッケージの表（nem.packages()。読んだ順。起動の読み込みが作る。proposal-packages §4.2）
   std::vector<packages::PackageEntry> packages;
+  // user package の置き場（user-scripts-directory を絶対パスにした物。読むだけで、フォルダは作らない）
+  std::wstring userScriptsDirectory();
   Completer commandCompleter();
   Completer bufferCompleter();
   Completer fileCompleter(bool directoriesOnly = false);

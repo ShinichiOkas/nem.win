@@ -8,7 +8,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 |---|---|
 | nem.mac の最新（この表が調べた所まで） | `main` の [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637) |
 | nem.win が合わせている nem.mac の版 | [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637)（`main` の submodule） |
-| nem.win の起動版 | `nem 0.1.8`（`nem.generate`・`M-x doctor`・パッケージ（S-71〜S-76）を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
+| nem.win の起動版 | `nem 0.1.9`（`nem.generate`・`M-x doctor`・パッケージ（S-71〜S-76）を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
 
@@ -17,7 +17,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | 向き | 件数 | 表 |
 |---|---:|---|
 | **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
-| **Win → Mac**（nem.win で足した・違えた。nem.mac は未反映） | 27 | [2](#2-win--mac-の反映が要る) |
+| **Win → Mac**（nem.win で足した・違えた。nem.mac は未反映） | 28 | [2](#2-win--mac-の反映が要る) |
 | **相談・提案中**（どちらもまだ変えていない） | 23 | [3](#3-相談提案中どちらもまだ変えていない) |
 | 反映が済んでいるもの | 18 | [4](#4-反映が済んでいるもの) |
 | Windows 固有（nem.mac は対象外） | 10 | [5](#5-windows-固有nemmac-は対象外) |
@@ -60,7 +60,8 @@ nem.win の側に今ある違い。「提案中」は nem.win の記録に案と
 | [S-73](#s-73) | 12-02 | Win | 必要な機能と版の宣言: `nem.features()`・`nem.specVersion`・機能ごとの版（`generate 1` のように。共通仕様の一部）。満たさないパッケージは読まず理由を出す | [提案の文書 §5][prop-pkg] | 起動版（`nem 0.1.8`。機能 12 個を 1.0 で出発） | 未反映（提案中） | [#51][i51] | 未定 |
 | [S-74](#s-74) | 12-02 | Win | `nem.packages()`・`M-x list-packages`・`M-x describe-package`（`C-h P`）。同梱の JS `packages.js` | [提案の文書 §4.2・§7][prop-pkg] | 起動版（`nem 0.1.8`。`C-h P` は nem.win では C-h が DEL なので `<f1> P`。`nem.packages()` の各行に `notes` を足した） | 未反映（提案中） | [#51][i51] | 未定 |
 | [S-75](#s-75) | 12-02 | Win | 起動の引数 `-q`・`--no-init-file`（init.js・custom.json・user package を読まない。Emacs と同じ名前）と、一部だけ止める設定項目 `package-load-list` | [提案の文書 §6][prop-pkg] | 起動版（`nem 0.1.8`） | 未反映（提案中） | [#51][i51] | 未定 |
-| [S-76](#s-76) | 12-02 | Win | **分離設計**: 実行ファイル・共通仕様・機能・built-in package・user package・設定の版と更新の方法を分ける。**JS の追加・更新だけでは実行ファイルを作り直さず、修正番号も上げない** | [提案の文書 §8][prop-pkg]・[版の表記](spec-versioning.md) | 起動版（`nem 0.1.8`。`scripts\deploy.ps1 -ModesOnly` で JS だけを配る。0.1.8 から JS だけでは上げない） | 未反映（提案中） | [#51][i51] | 未定 |
+| [S-76](#s-76) | 12-02 | Win | **分離設計**: 実行ファイル・共通仕様・機能・built-in package・user package・設定の版と更新の方法を分ける。**JS の追加・更新だけでは実行ファイルを作り直さず、修正番号も上げない** | [提案の文書 §8][prop-pkg]・[版の表記](spec-versioning.md) | 起動版（`nem 0.1.8`。`scripts\deploy.ps1 -ScriptsOnly` で JS だけを配る。0.1.8 から JS だけでは上げない） | 未反映（決定済み。Mac も同じにする） | [#51][i51] | 未定 |
+| [S-79](#s-79) | 12-03 | Win（決定） | **nem.mac の `modes` の撤廃・`scripts` への一本化**: JS のパッケージを入れる置き場の名前を `scripts` の 1 つにする。built-in は実行ファイルの隣（nem.win は `nem-resources\scripts\`、nem.mac は `nem.app/Contents/Resources/scripts/` とソースの `Resources/scripts/`）、user は `~/.nem/scripts/`。nem.win は旧 `nem-resources\modes\` を読まない | [提案の文書 §2・§14 の 9][prop-pkg]・[#52][i52] | 作業中（起動版に置くまで） | **未反映（決定済み。Mac も同じにする）** | [#52][i52] | 0.2 候補 |
 
 ## 3. 相談・提案中（どちらもまだ変えていない）
 
@@ -262,7 +263,7 @@ CP932 と読めるバイナリも、同じ形でバイトが変わる。S-12 に
 `user-scripts-directory`（既定 `~/.nem/scripts`）の直下の `*.js` を、built-in package の後・`init.js` の前に名前順で読む。下位のフォルダ・`.`/`#`/`~` で始まる名前は読まない。同名のファイルは両方読み、後が勝つ。`package-load-list`（既定 `["all"]`）はこの層にだけ効き、**どちらも `custom.json` からだけ効く**（init.js より前に要るため）。Emacs の User Lisp ディレクトリ（`user-lisp-directory`・init より前）に当たる。nem.win の実装の足がかり: `Startup.cpp` と `JsPort::loadStartup`。
 
 #### S-72
-ヘッダは JS のコメントなので、古い nem・nem.mac の古い版では無視され動作が変わらない。同梱の `doctor.js`・`tetris.js` と nem.mac 共通の `Resources/modes` は、この提案でバイトを変えない（ヘッダ無しの JS として有効）。
+ヘッダは JS のコメントなので、古い nem・nem.mac の古い版では無視され動作が変わらない。同梱の `doctor.js`・`tetris.js` と nem.mac 共通の built-in（nem.mac の `Resources/modes`。`scripts` に改める。S-79）は、この提案でバイトを変えない（ヘッダ無しの JS として有効）。
 
 #### S-73
 仕様の版 0.2 は中身が未確定なので、`nem.generate` を実装済みの nem.win も仕様の版は 0.1 のまま。仕様の版だけを要求の単位にすると `doctor.js` が読めなくなるので、機能ごとの版を持つ。機能は js-api §3 の節のまとまり（`buffer`・`command`・`option`・`mode`・`hook`・`face`・`project`・`timer`・`ai-preset`・`platform`・`generate`・`package`）で、出発は全部 1.0。互換を保つ追加は小版・壊す変更は大版。要求の判定は `nem`＝以上、機能＝大版が同じで小版が以上。**機能 `generate` は nem.mac が S-69 を取り込むまで nem.mac の `nem.features()` に無い。**
@@ -276,11 +277,23 @@ nem には今 `-q` が無い。Emacs の `-q` は init ファイルとインス�
 #### S-76
 nem.win の決まりは [spec-versioning.md](spec-versioning.md) に書いた。0.1.5（`tetris`）・0.1.7（`doctor`）は JS だけの追加でも修正番号を上げていたが、この決まり以降は上げない。nem.mac の built-in package は署名したアプリの中なので、更新はアプリの更新（固有）。
 
+#### S-79
+利用者の決定（2026-12-03）。原文: 「同じ種類のものを入れるのにmodesとscriptsが両方あるのはおかしい」「もちろんmac側もmodesはやめなくてはならない」。**nem.win で実装を決めたので、nem.mac でも決定。** nem.mac で直す場所（`external/nem.mac` を読んで挙げた。読むだけで変えていない）:
+
+1. **配布物**: `nem.app/Contents/Resources/modes/` → `Resources/scripts/`（`scripts/build-app.sh` の `cp -R Resources/modes "$APP/Contents/Resources/modes"`）。
+2. **ソースのフォルダ**: `Resources/modes/*.js`（`ai-presets.js`・`c-family.js`・`grep.js`・`markdown.js`・`project-types.js`・`survival-card.js`）→ `Resources/scripts/`（`git mv`。ファイルの中身は変えない）。
+3. **Swift**: `Sources/NemScript/Scripting.swift` の `bundledModesDirectory`（`appendingPathComponent("modes")`・`Resources/modes`）と `loadStartup(modes:…)` の引数名、その呼び出し（`Sources/nem/AppDelegate.swift`・`Sources/nem-agent/main.swift`・`Sources/nem-bench/main.swift`・`Sources/nem-spec/main.swift`・`Sources/nem-spec/Conformance.swift`・`Sources/nem-selftest/{main,DisplayTests,IndentTests}.swift`。selftest の `tmp.appendingPathComponent("modes")` の試験の用意も）。`Sources/NemAssist/Agent.swift`・`Sources/NemCore/Builtins.swift` の説明文と、設定項目 `ai-preset` の説明の「同梱は Resources/modes/ai-presets.js」。
+4. **台本・道具**: `scripts/build-app.sh`、`scripts/spec-diff.py`（`allowed("modes", n)` は別の意味の modes か確かめる）、`README.md`・`docs/architecture.md` の `Resources/modes`。`.pair-agent/sprints/S004.json` は過去の記録なので書き換えない。
+5. **共通仕様**: `docs/spec/files-state.md`・`options-modes.md`（§1.6 の読み込みの順の「同梱のモード（`Resources/modes/*.js`）」・§4.2〜§4.3 の見出し・§6 の表の「同梱のモード / `modes\*.js`」の行・§7）・`js-api.md`（§1 の目標・§5 の「同梱のファイルの置き場所（固有）」）・`README.md`（「同梱の JS `Resources/modes/*.js`」）・`platform.md` の W-9・`features.md`・`ai.md` の根拠の行・`generated/options.md`（`ai-preset` の説明）・`registry.json`（同じ説明）の「同梱のモード」「`Resources/modes`」「modes ディレクトリ」を、built-in package と `scripts` の言い方に。`generated/modes.md`（メジャー・マイナーモードの一覧）の `modes` は**別の意味**なので変えない。
+6. **nem.win の側の追従（nem.mac の名前が変わるとき）**: submodule の経路が `Resources/modes` から `Resources/scripts` に変わるので、nem.win の写しの台本 `scripts/copy-builtin-scripts.ps1`（`Resources/modes` の 2 か所）・`install.bat`・`install.ps1`・`scripts/spec-test.ps1`・`scripts/survival-todo.ps1` がその経路を読む所を直す。
+
+nem.win の側: 旧 `nem-resources\modes\` は読まない（読む場所は `scripts` だけ）。`install.ps1`・`scripts/deploy.ps1` は、前の台本が置いた物を新しい置き場へ移した後に消し、自分が置いていない物があれば消さずに警告する。built-in の置き場が空のときの誤りに「旧い modes は読まない・install.bat で入れ直す」を足した。リポジトリ内の nem.win だけの built-in（`doctor.js`・`tetris.js`・`packages.js`）は `resources/scripts/`（nem.mac の `Resources/` に倣う）へ移した。`list-packages` の末尾に user package の置き場（`user-scripts-directory` の絶対パス）を 1 行出す（`package-user-directory` コマンドで読むだけ。フォルダは作らない）。
+
 #### S-77
 Emacs の `package.el` に当たる物。ダウンロードして実行する形になるので、署名・信頼の方針が先。置き場の推奨: 管理される物は `~/.nem/packages/<名前>-<版>/`（`package-user-dir`）、手で置く物は `scripts/`。
 
 #### S-78
-Emacs の用語との対応表は [提案の文書 §2][prop-pkg]。既存の文書の直し: この追跡表の S-68・S-70、[proposal-generate.md](proposal-generate.md)、[spec-versioning.md](spec-versioning.md)、issue #51。built-in package のディレクトリ名 `modes` は変えない（未決 9）。
+Emacs の用語との対応表は [提案の文書 §2][prop-pkg]。既存の文書の直し: この追跡表の S-68・S-70、[proposal-generate.md](proposal-generate.md)、[spec-versioning.md](spec-versioning.md)、issue #51。built-in package の置き場の名前は `scripts` に一本化する（決定。S-79）。
 
 ### Windows 固有
 
@@ -303,10 +316,10 @@ nem.mac のメニューの項目は「nem を隠す」を除いてそろえ、�
 縦は 1 目盛り 3 表示行、横のホイールと Shift+ホイールは 4 桁（nem.mac の仕様には量の定めが無い）。
 
 #### S-68
-nem.win の同梱の置き場は根の `modes/`（nem.mac の submodule の分とは別。`scripts/copy-modes.ps1` が両方を写し、名前が衝突したら失敗にする）。使っているのは共通仕様の `nem.*` の API だけ。顔は `M-x tetris` の時に定義する。
+nem.win だけの built-in の置き場は根の `resources/scripts/`（nem.mac の submodule の分とは別。`scripts/copy-builtin-scripts.ps1` が両方を `nem-resources\scripts` へ写し、名前が衝突したら失敗にする）。使っているのは共通仕様の `nem.*` の API だけ。顔は `M-x tetris` の時に定義する。
 
 #### S-70
-`modes/doctor.js` 1 本だけ（コアは変えていない）。使っているのは共通仕様の `nem.*` だけ（`defineCommand`・`defineMajorMode`・`defineOption`・`setBufferText`・`setTimeout`・`getOption` ほか）と、提案中の `nem.generate`・`nem.cancelGenerate`（S-69）。`nem.generate` が無い版では、送ろうとしたときに画面へ「この nem には nem.generate がありません」と出し、落ちない。コマンドは `doctor`・`doctor-new`・`doctor-send`・`doctor-newline`・`doctor-cancel`・`doctor-clear`・`doctor-quit` とモード `doctor-mode`、設定項目 `doctor-system`・`doctor-max-history`。`M-x doctor` は前置引数（C-u）を JS へ渡さない仕様（js-api §3.2）なので、新しい会話は `doctor-new` か `C-c C-k`。
+`resources/scripts/doctor.js` 1 本だけ（コアは変えていない）。使っているのは共通仕様の `nem.*` だけ（`defineCommand`・`defineMajorMode`・`defineOption`・`setBufferText`・`setTimeout`・`getOption` ほか）と、提案中の `nem.generate`・`nem.cancelGenerate`（S-69）。`nem.generate` が無い版では、送ろうとしたときに画面へ「この nem には nem.generate がありません」と出し、落ちない。コマンドは `doctor`・`doctor-new`・`doctor-send`・`doctor-newline`・`doctor-cancel`・`doctor-clear`・`doctor-quit` とモード `doctor-mode`、設定項目 `doctor-system`・`doctor-max-history`。`M-x doctor` は前置引数（C-u）を JS へ渡さない仕様（js-api §3.2）なので、新しい会話は `doctor-new` か `C-c C-k`。
 
 ## 追記の仕方
 
@@ -318,7 +331,7 @@ nem.win の同梱の置き場は根の `modes/`（nem.mac の submodule の分�
 
 **何を書くか。**
 
-- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-79。
+- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-80。
 - 日付は、変更した日（提案は記録した日）。2026 年は月日だけを書く。
 - 「側」は **Win**（nem.win で変えた・気づいて違えた）、**Mac**（nem.mac で変えた）、**両方で相談**（どちらもまだ変えていない）。根拠（commit か文書）が無ければ「不明」と書き、推測で埋めない。
 - 仕様書があれば、節までのリンクを付ける。nem.mac の文書は commit を固定した URL、nem.win の文書は相対リンク。無ければ「仕様書なし」。
@@ -336,6 +349,7 @@ nem.win の同梱の置き場は根の `modes/`（nem.mac の submodule の分�
 | nem.win | 今の仕様のまま・今の動きのまま | 相談の結果が出るまで変えない |
 | nem.mac | 反映済み | nem.mac の `main` に入っている |
 | nem.mac | 未反映 | nem.mac に無い。提案としては書いていない |
+| nem.mac | 未反映（決定済み。Mac も同じにする） | 利用者が決めて nem.win に実装する・した物。nem.mac も同じにする（提案ではない） |
 | nem.mac | 提案中 | nem.win か nem.mac の記録に案・未決として書いてある。決まっていない |
 | nem.mac | 対象外 | Windows 固有で、nem.mac は変えない |
 
@@ -408,6 +422,7 @@ nem.win の同梱の置き場は根の `modes/`（nem.mac の submodule の分�
 [prop-wrap]: proposal-wrap-linenumbers.md
 [prop-gen]: proposal-generate.md
 [prop-pkg]: proposal-packages.md
+[i52]: https://github.com/ShinichiOkas/nem.win/issues/52
 [i1]: https://github.com/ShinichiOkas/nem.win/issues/1
 [i2]: https://github.com/ShinichiOkas/nem.win/issues/2
 [i3]: https://github.com/ShinichiOkas/nem.win/issues/3

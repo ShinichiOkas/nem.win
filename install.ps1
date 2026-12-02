@@ -117,7 +117,7 @@ foreach ($n in $modifiedBuiltin) { Write-Host "[install] WARN: $n differs from e
 Step "OK: $scriptsDir ($($builtinFiles.Count) files)"
 # 前の版が置いた modes\（scripts に一本化した）。移した後に消す。見知らぬ物は消さず知らせる
 $leftover = @(Remove-LegacyModesDir $resourceDir (@($legacyNames) + @($builtinFiles | ForEach-Object { $_.Name })))
-if ($leftover.Count) { Write-Host "[install] WARN: $resourceDir\modes に自分が置いた物でない物が残っている（消さない・nem は読まない）: $($leftover -join ', ')" }
+if ($leftover.Count) { Write-Host "[install] WARN: $resourceDir\modes has files this script did not place (kept; nem does not read that folder): $($leftover -join ', ')" }
 elseif ($legacyNames.Count) { Step "migrated: old nem-resources\modes -> scripts (old folder removed)" }
 # 自己検査: 置いた物がビルドの物・submodule の物と同じか（SHA-256）。違えば失敗にする
 # Get-FileHash は使わない（pwsh から起こした Windows PowerShell 5.1 では見つからないことがある）
