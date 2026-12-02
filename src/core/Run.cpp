@@ -92,6 +92,30 @@ void Editor::installExecuteHooks() {
     if (b.readOnly()) return b.name;
     return std::nullopt;
   };
+  // 訪れているバッファの最初の編集の前の確かめ（Emacs の prepare_to_modify_buffer → lock_file → ask-user-about-supersession-threat。S-37 第 2 段）。
+  // 書き換えるコマンドの共通の入口（CommandRegistry::execute）に 1 か所。編集のコマンドごとには書かない。
+  // 開いた・保存した後に外で書き換わっていて（かつ中身がバッファと違い）、まだ変更していないバッファだけ。
+  commands_.hooks.supersession = [e](const Command&, bool askable, std::function<void()> resume) -> bool {
+    Buffer& b = e->working();
+    if (b.isMinibuffer || !b.file.path || b.modified() || b.file.lastWrite == 0) return false;
+    if (e->impl_->supersessionApproved == b.id.v) {  // y と答えた後の走り直し
+      e->impl_->supersessionApproved = 0;
+      return false;
+    }
+    if (!modifiedOutside(b.file)) return false;
+    // 中身が同じなら問わない（Emacs の userlock--check-content-unchanged。時刻だけ覚え直す）
+    try {
+      const LoadResult r = loadFile(*b.file.path, b.file.coding.encoding);
+      if (r.existed && r.text == b.allText()) {
+        b.file.lastWrite = r.lastWrite;
+        return false;
+      }
+    } catch (const NemError&) {
+    }
+    if (!askable) throw NemError(fileNameOf(*b.file.path) + L" changed on disk; edit not confirmed");  // 問えない呼び出し（JS・外の口・マクロの再生）
+    e->askSupersession(b.id, std::move(resume));
+    return true;
+  };
   commands_.hooks.undoBoundary = [e](const std::wstring& name) {
     Buffer& b = e->working();
     e->impl_->versionBeforeBody = b.text.version();

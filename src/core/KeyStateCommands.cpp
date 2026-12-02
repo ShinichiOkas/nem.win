@@ -35,6 +35,28 @@ class YesNoState final : public KeyState {
   std::function<void(bool)> done_;
 };
 
+// 外で書き換わったファイルの最初の編集の問い（Emacs の ask-user-about-supersession-threat の read-char-choice。y・n・r・C-h。files-state §3.3）。
+// y・n・r・?・C-h → supersession-threat-yes・-no・-revert・-help、C-g・C-] → keyboard-quit（keymaps.supersession-threat）。割り当ての無いキーは
+// supersession-threat-other（何もせず質問を続ける。Emacs の read-char-choice は選択肢の外の字を捨てて待つ）
+class SupersessionState final : public KeyState {
+ public:
+  explicit SupersessionState(std::wstring fileName) : fileName_(std::move(fileName)) {}
+  std::wstring keymapName() const override { return L"supersession-threat"; }
+  std::wstring defaultCommand() const override { return L"supersession-threat-other"; }
+  std::wstring prompt() const override { return fileName_ + L" changed on disk; really edit the buffer? (y, n, r or C-h) "; }
+  bool wantsASCII() const override { return true; }  // 答えは英字だけ（S-62。keys §7.2）
+  // 答える: 問いを終えてから、答えの動きをする（答えの動きの中で次の問いが始まってもよい）
+  void answer(Editor& ed, const std::function<void()>& action) {
+    const auto keep = action;
+    ed.popKeyState(this);
+    keep();
+  }
+  std::function<void()> yes, no, revert;
+
+ private:
+  std::wstring fileName_;
+};
+
 constexpr long long kPrefixMax = 100000000000000000LL;
 
 }  // namespace
@@ -116,6 +138,35 @@ void Editor::yOrN(const std::wstring& prompt, std::function<void(bool)> done) {
   pushKeyState(std::make_shared<YesNoState>(prompt, std::move(done)));
 }
 
+// ---------------------------------------------------------------- 外で書き換わったファイルの最初の編集
+
+void Editor::askSupersession(BufferId id, std::function<void()> resume) {
+  Buffer* b = buffer(id);
+  if (!b || !b->file.path) return;
+  const std::wstring path = *b->file.path;
+  auto st = std::make_shared<SupersessionState>(fileNameOf(path));
+  // y: そのまま編集する。走り直す 1 回だけ確かめを飛ばす（Emacs は ask-user-about-supersession-threat が戻って編集が続く）
+  st->yes = [this, id, resume] {
+    impl_->supersessionApproved = id.v;
+    try {
+      resume();
+    } catch (...) {
+      impl_->supersessionApproved = 0;
+      throw;
+    }
+    impl_->supersessionApproved = 0;
+  };
+  // n: 編集しない（Emacs は file-supersession「File changed on disk」を投げる）
+  st->no = [path] { throw NemError(L"File changed on disk: " + path); };
+  // r: ディスクから読み直す（変更が無いので確認なし）。編集はしない（file-supersession「File reverted」）
+  st->revert = [this, id, path] {
+    if (working().id == id) commands_.call(L"revert-buffer", Value::obj());
+    throw NemError(L"File reverted: " + path);
+  };
+  clearMessage();
+  pushKeyState(st);
+}
+
 // ---------------------------------------------------------------- コマンド
 
 void registerKeyStateCommands(Editor& ed) {
@@ -152,6 +203,35 @@ void registerKeyStateCommands(Editor& ed) {
   implementKeyStateCommand<YesNoState>(ed, L"y-or-n-p-insert-other", L"y-or-n-p",
                                        L"y-or-n-p の質問の途中だけ。y・n 以外のキー。「Please answer y or n.」を出して質問を続ける", {},
                                        [e](YesNoState&, const CallContext&) { e->message(L"Please answer y or n."); });
+
+  // 外で書き換わったファイルの最初の編集の問い（質問の途中だけ）
+  implementKeyStateCommand<SupersessionState>(ed, L"supersession-threat-yes", L"supersession-threat",
+                                              L"外で書き換わったファイルの最初の編集の問いの途中だけ。そのまま編集する（y）", {},
+                                              [e](SupersessionState& s, const CallContext&) { s.answer(*e, s.yes); });
+  implementKeyStateCommand<SupersessionState>(ed, L"supersession-threat-no", L"supersession-threat",
+                                              L"外で書き換わったファイルの最初の編集の問いの途中だけ。編集しない（n）。誤り「File changed on disk: <ファイル>」", {},
+                                              [e](SupersessionState& s, const CallContext&) { s.answer(*e, s.no); });
+  implementKeyStateCommand<SupersessionState>(ed, L"supersession-threat-revert", L"supersession-threat",
+                                              L"外で書き換わったファイルの最初の編集の問いの途中だけ。ディスクから読み直して編集はしない（r）。誤り「File reverted: <ファイル>」", {},
+                                              [e](SupersessionState& s, const CallContext&) { s.answer(*e, s.revert); });
+  implementKeyStateCommand<SupersessionState>(
+      ed, L"supersession-threat-help", L"supersession-threat",
+      L"外で書き換わったファイルの最初の編集の問い（「changed on disk; really edit the buffer?」）の途中だけ。説明を *Help* に出して質問を続ける（?・C-h）", {},
+      [e](SupersessionState&, const CallContext&) {
+        e->showText(L"*Help*",
+                    L"You want to modify a buffer whose disk file has changed\n"
+                    L"since you last read it in or saved it with this buffer.\n\n"
+                    L"If you say `y' to go ahead and modify this buffer,\n"
+                    L"you risk ruining the work of whoever rewrote the file.\n"
+                    L"If you say `r' to revert, the contents of the buffer are refreshed\n"
+                    L"from the file on disk.\n"
+                    L"If you say `n', the change you started to make will be aborted.\n\n"
+                    L"Usually, you should type `r' to get the latest version of the\n"
+                    L"file, then make the change again.\n");
+      });
+  implementKeyStateCommand<SupersessionState>(ed, L"supersession-threat-other", L"supersession-threat",
+                                              L"外で書き換わったファイルの最初の編集の問いの途中だけ。y・n・r・?・C-h 以外のキー。何もせず質問を続ける", {},
+                                              [](SupersessionState&, const CallContext&) {});
 }
 
 }  // namespace nem::core

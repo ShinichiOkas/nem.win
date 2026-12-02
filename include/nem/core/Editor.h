@@ -384,6 +384,8 @@ class Editor {
   void readChar(const std::wstring& prompt, std::function<void(const std::wstring& key)> done);
   void yesOrNo(const std::wstring& prompt, std::function<void(bool)> done);  // yes/no を打つ
   void yOrN(const std::wstring& prompt, std::function<void(bool)> done);     // y/n の 1 打
+  // 外で書き換わったファイルの最初の編集の問い（Emacs の ask-user-about-supersession-threat。y・n・r・C-h を 1 打で）。y なら resume を呼ぶ
+  void askSupersession(BufferId id, std::function<void()> resume);
   bool minibufferActive() const;
   bool minibufferSelected() const;          // 開いていて、ミニバッファの窓を選んでいる
   void leaveMinibuffer(WindowId to);        // ミニバッファの窓から to へ移る（閉じた時に戻る窓も to になる）

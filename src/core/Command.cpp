@@ -137,6 +137,10 @@ Value CommandRegistry::execute(const Command& c, Value checkedArgs, bool interac
     if (c.modifying && c.name != L"yank" && hooks.readOnlyBufferName) {
         if (auto ro = hooks.readOnlyBufferName()) throw NemError(L"Buffer is read-only: " + *ro);
     }
+    // 2.5. 外で書き換わったファイルの最初の編集（問う呼び出しは、答えの後に本体を走り直す）
+    if (c.modifying && hooks.supersession) {
+        if (hooks.supersession(c, interactive && !replaying, [this, c, checkedArgs, interactive] { execute(c, checkedArgs, interactive, false); })) return Value::null();
+    }
     // 外（MCP・JS・ツール）から読むだけのコマンドを呼んでも、利用者の操作のつながり
     // （kill の結合・連続入力の取り消し単位・C-n の桁・yank-pop）を切らない（nem.mac の quiet）。
     const bool quiet = !interactive && !c.recordable && !c.modifying;

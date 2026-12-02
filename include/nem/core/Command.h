@@ -92,6 +92,9 @@ struct Command {
 struct ExecuteHooks {
     // 2: いまのバッファが読み取り専用なら、そのバッファ名を返す（拒むのは modifying のコマンドだけ）。
     std::function<std::optional<std::wstring>()> readOnlyBufferName;
+    // 2.5: 書き換えるコマンドの前に、外で書き換わったファイルの最初の編集を確かめる（Emacs の ask-user-about-supersession-threat。S-37 第 2 段）。
+    // 問える呼び出し（対話）なら問いを出して true を返す（本体は答えの後に resume で走り直す）。問えない呼び出しは誤りを投げる。false なら続ける。
+    std::function<bool(const Command&, bool askable, std::function<void()> resume)> supersession;
     // 3: 取り消しの区切りを入れる。
     std::function<void(const std::wstring& name)> undoBoundary;
     // 6: 本体の後（本文が変わっていれば領域を無効にする など）。

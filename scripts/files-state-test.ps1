@@ -71,6 +71,26 @@ type no
 key RET
 dump exit-no
 "@ @("exit anyway? (yes or no) ", "ascii-input")
+    # ---- 外で書き換わったファイルの最初の編集の前の問い（S-37 第 2 段）: 外の書き換え（M-! で a.txt へ書く）の後、最初の変更（Z）で 1 打の問い・
+    #   入力ソースは英字・C-h で説明・y で編集が続く（変更の印 U:**）。conformance の台本 tests\files-state\41-win-supersession.json が y・n・r・C-g・中身が同じ・非対話の誤りを持つ
+    Run-Case "supersession-ask" @"
+sleep 2500
+key C-x
+key C-f
+type {W}\dir\a.txt
+key RET
+sleep 300
+key M-!
+type cmd /c echo zz> {W}\dir\a.txt
+key RET
+sleep 2500
+type Z
+dump supersession-ask
+key C-h
+dump supersession-help
+key y
+dump supersession-yes
+"@ @("a.txt changed on disk; really edit the buffer? (y, n, r or C-h) ", "ascii-input", "You want to modify a buffer whose disk file has changed", "| Za", "U:**  a.txt")
     # ---- JS の時間切れ・C-g の中断の後の回復（S-28・#17）: 止まらない JS を打ち切り、JS を読み直して、以後の JS が使える
     $env:NEM_JS_TIMEOUT_MS = "1500"   # 試験用に上限を 1.5 秒へ（既定は 30 秒）
     Run-Case "js-timeout-recover" @"

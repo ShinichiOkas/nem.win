@@ -70,6 +70,7 @@ struct Editor::Impl {
   // コマンド
   Version versionBeforeBody = 0;
   bool mouseRelease = false;  // handleEvent が処理している事象はボタンを離した事象
+  std::uint32_t supersessionApproved = 0;  // 「外で書き換わった」の問いに y と答えたバッファ（走り直す 1 回だけ確かめを飛ばす）
   int amalgamated = 0;  // いまの取り消しの束にまとめた連続入力のコマンドの数（上限 kAmalgamatingUndoLimit）
   std::uint32_t bufferBeforeBody = 0;
   int runDepth = 0;

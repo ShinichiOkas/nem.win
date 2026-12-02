@@ -1,0 +1,488 @@
+{
+  "name": "41-win-supersession",
+  "doc": "nem.win の自前の台本（S-37 第 2 段・S-38）: 外で書き換わったファイルの最初の編集の前の問い（y・n・r・C-h・C-g・中身が同じなら問わない・対話でない呼び出しは誤り）と、対話の kill-buffer の確認（yes・no・save and then kill）",
+  "setup": {
+    "files": {
+      "s1.txt": "orig\n",
+      "s2.txt": "orig\n",
+      "s3.txt": "orig\n",
+      "s4.txt": "orig\n",
+      "s5.txt": "orig\n",
+      "s6.txt": "orig\n",
+      "s7.txt": "orig\n",
+      "k1.txt": "orig\n",
+      "k2.txt": "orig\n",
+      "k3.txt": "orig\n"
+    }
+  },
+  "steps": [
+    {
+      "call": "find-file",
+      "args": {
+        "path": "s1.txt"
+      },
+      "expect": "s1.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmp1"
+      },
+      "expect": "tmp1"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "hi"
+      }
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "s1.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "s1.txt"
+      },
+      "expect": "s1.txt"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "X"
+      },
+      "error": true
+    },
+    {
+      "call": "buffer-string",
+      "expect": "orig\n"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "s2.txt"
+      },
+      "expect": "s2.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmp2"
+      },
+      "expect": "tmp2"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "hi"
+      }
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "s2.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "s2.txt"
+      },
+      "expect": "s2.txt"
+    },
+    {
+      "type": "Z"
+    },
+    {
+      "keys": "y"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "Zorig\n"
+    },
+    {
+      "type": "W"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "ZWorig\n"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "s3.txt"
+      },
+      "expect": "s3.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmp3"
+      },
+      "expect": "tmp3"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "hi"
+      }
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "s3.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "s3.txt"
+      },
+      "expect": "s3.txt"
+    },
+    {
+      "type": "Z"
+    },
+    {
+      "keys": "n"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "orig\n"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "s4.txt"
+      },
+      "expect": "s4.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmp4"
+      },
+      "expect": "tmp4"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "NEW\n"
+      }
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "s4.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "s4.txt"
+      },
+      "expect": "s4.txt"
+    },
+    {
+      "type": "Z"
+    },
+    {
+      "keys": "r"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "NEW\n"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "s5.txt"
+      },
+      "expect": "s5.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmp5"
+      },
+      "expect": "tmp5"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "orig\n"
+      }
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "s5.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "s5.txt"
+      },
+      "expect": "s5.txt"
+    },
+    {
+      "type": "Z"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "Zorig\n"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "s6.txt"
+      },
+      "expect": "s6.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmp6"
+      },
+      "expect": "tmp6"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "hi"
+      }
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "s6.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "s6.txt"
+      },
+      "expect": "s6.txt"
+    },
+    {
+      "type": "Z"
+    },
+    {
+      "keys": "C-h"
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "String(nem.call(\"buffer-list\").map(function(b){return b.name}).indexOf(\"*Help*\")>=0)"
+      },
+      "expect": "true"
+    },
+    {
+      "keys": "x"
+    },
+    {
+      "keys": "y"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "Zorig\n"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "s7.txt"
+      },
+      "expect": "s7.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmp7"
+      },
+      "expect": "tmp7"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "hi"
+      }
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "s7.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "s7.txt"
+      },
+      "expect": "s7.txt"
+    },
+    {
+      "type": "Z"
+    },
+    {
+      "keys": "C-g"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "orig\n"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "k1.txt"
+      },
+      "expect": "k1.txt"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "M"
+      },
+      "expect": 1
+    },
+    {
+      "keys": "C-x k"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "no"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "String(nem.call(\"buffer-list\").map(function(b){return b.name}).indexOf(\"k1.txt\")>=0)"
+      },
+      "expect": "true"
+    },
+    {
+      "keys": "C-x k"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "yes"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "String(nem.call(\"buffer-list\").map(function(b){return b.name}).indexOf(\"k1.txt\")>=0)"
+      },
+      "expect": "false"
+    },
+    {
+      "readFile": "k1.txt",
+      "expect": "b3JpZwo="
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "k2.txt"
+      },
+      "expect": "k2.txt"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "M"
+      },
+      "expect": 1
+    },
+    {
+      "keys": "C-x k"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "save and then kill"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "String(nem.call(\"buffer-list\").map(function(b){return b.name}).indexOf(\"k2.txt\")>=0)"
+      },
+      "expect": "false"
+    },
+    {
+      "readFile": "k2.txt",
+      "expect": "TW9yaWcK"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "k3.txt"
+      },
+      "expect": "k3.txt"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "M"
+      },
+      "expect": 1
+    },
+    {
+      "call": "kill-buffer",
+      "args": {
+        "name": "k3.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "String(nem.call(\"buffer-list\").map(function(b){return b.name}).indexOf(\"k3.txt\")>=0)"
+      },
+      "expect": "false"
+    }
+  ]
+}

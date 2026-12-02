@@ -666,7 +666,43 @@ void registerBasicCommands(Editor& ed) {
     Buffer* b = c.has(L"name") ? e->findBuffer(c.string(L"name")) : &e->working();
     if (!b) throw NemError(L"No such buffer: " + c.string(L"name"));
     const BufferId id = b->id;
-    // 変更があっても確かめない（concepts §2.5 の「必須（現状）」。揃える向きは W-16）
+    // 変更のあるファイルのバッファを対話で閉じるときは確かめる（Emacs の kill-buffer--possibly-save。concepts §2.5。S-38・S-90 の 3）。
+    // 対話でない呼び出し（JS・外の口・台本の call）は確かめない（Emacs の Fkill_buffer は INTERACTIVE のときだけ）
+    if (c.calledInteractively && b->file.path && b->modified()) {
+      MinibufferRequest r;
+      r.prompt = L"Buffer " + b->name + L" modified; kill anyway? (yes/no/save and then kill) ";  // completing-read の long-form
+      r.history = L"minibuffer";
+      r.complete = Editor::listCompleter({L"yes", L"no", L"save and then kill"});
+      r.requireMatch = true;
+      r.asciiOnly = true;
+      r.done = [e, id](const std::wstring& answer) {
+        if (answer == L"no") return;  // 何もしない（nil）
+        Buffer* x = e->buffer(id);
+        if (!x) return;
+        if (answer == L"yes") {
+          e->killBuffer(id);
+          return;
+        }
+        // 保存してから閉じる（with-current-buffer buffer (save-buffer)。外で書き換わっていれば save-buffer と同じ確かめ。「いいえ」なら閉じない）
+        if (modifiedOutside(x->file)) {
+          e->yesOrNo(fileNameOf(*x->file.path) + L" has changed since visited or saved.  Save anyway? ", [e, id](bool yes) {
+            if (!yes) {
+              e->message(L"Save not confirmed");
+              return;
+            }
+            if (Buffer* y = e->buffer(id)) {
+              e->saveBuffer(*y);
+              e->killBuffer(id);
+            }
+          });
+        } else {
+          e->saveBuffer(*x);
+          e->killBuffer(id);
+        }
+      };
+      e->read(std::move(r));
+      return Value::boolean(false);
+    }
     return Value::boolean(e->killBuffer(id));
   });
   kb.collect = bufferCollect(
