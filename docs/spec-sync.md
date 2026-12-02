@@ -61,7 +61,7 @@ nem.win の側に今ある違い。「提案中」は nem.win の記録に案と
 | [S-74](#s-74) | 12-02 | Win | `nem.packages()`・`M-x list-packages`・`M-x describe-package`（`C-h P`）。同梱の JS `packages.js` | [提案の文書 §4.2・§7][prop-pkg] | 起動版（`nem 0.1.8`。`C-h P` は nem.win では C-h が DEL なので `<f1> P`。`nem.packages()` の各行に `notes` を足した） | 未反映（提案中） | [#51][i51] | 未定 |
 | [S-75](#s-75) | 12-02 | Win | 起動の引数 `-q`・`--no-init-file`（init.js・custom.json・user package を読まない。Emacs と同じ名前）と、一部だけ止める設定項目 `package-load-list` | [提案の文書 §6][prop-pkg] | 起動版（`nem 0.1.8`） | 未反映（提案中） | [#51][i51] | 未定 |
 | [S-76](#s-76) | 12-02 | Win | **分離設計**: 実行ファイル・共通仕様・機能・built-in package・user package・設定の版と更新の方法を分ける。**JS の追加・更新だけでは実行ファイルを作り直さず、修正番号も上げない** | [提案の文書 §8][prop-pkg]・[版の表記](spec-versioning.md) | 起動版（`nem 0.1.8`。`scripts\deploy.ps1 -ScriptsOnly` で JS だけを配る。0.1.8 から JS だけでは上げない） | 未反映（決定済み。Mac も同じにする） | [#51][i51] | 未定 |
-| [S-79](#s-79) | 12-03 | Win（決定） | **nem.mac の `modes` の撤廃・`scripts` への一本化**: JS のパッケージを入れる置き場の名前を `scripts` の 1 つにする。built-in は実行ファイルの隣（nem.win は `nem-resources\scripts\`、nem.mac は `nem.app/Contents/Resources/scripts/` とソースの `Resources/scripts/`）、user は `~/.nem/scripts/`。nem.win は旧 `nem-resources\modes\` を読まない | [提案の文書 §2・§14 の 9][prop-pkg]・[#52][i52] | 作業中（起動版に置くまで） | **未反映（決定済み。Mac も同じにする）** | [#52][i52] | 0.2 候補 |
+| [S-79](#s-79) | 12-03 | Win（決定） | **nem.mac の `modes` の撤廃・`scripts` への一本化**: JS のパッケージを入れる置き場の名前を `scripts` の 1 つにする。built-in は実行ファイルの隣（nem.win は `nem-resources\scripts\`、nem.mac は `nem.app/Contents/Resources/scripts/` とソースの `Resources/scripts/`）、user は `~/.nem/scripts/`。nem.win は旧 `nem-resources\modes\` を読まない | [提案の文書 §2・§14 の 9][prop-pkg]・[#52][i52] | 起動版（`nem 0.1.9`。00:30 に置いた） | **未反映（決定済み。Mac も同じにする）** | [#52][i52] | 0.2 候補 |
 
 ## 3. 相談・提案中（どちらもまだ変えていない）
 
@@ -205,7 +205,7 @@ nem.mac の `isearchHandle` は、失敗した後にもう一度 `C-s` を押し
 5. **共通仕様**: `docs/spec/files-state.md`・`options-modes.md`（§1.6 の読み込みの順の「同梱のモード（`Resources/modes/*.js`）」・§4.2〜§4.3 の見出し・§6 の表の「同梱のモード / `modes\*.js`」の行・§7）・`js-api.md`（§1 の目標・§5 の「同梱のファイルの置き場所（固有）」）・`README.md`（「同梱の JS `Resources/modes/*.js`」）・`platform.md` の W-9・`features.md`・`ai.md` の根拠の行・`generated/options.md`（`ai-preset` の説明）・`registry.json`（同じ説明）の「同梱のモード」「`Resources/modes`」「modes ディレクトリ」を、built-in package と `scripts` の言い方に。`generated/modes.md`（メジャー・マイナーモードの一覧）の `modes` は**別の意味**なので変えない。
 6. **nem.win の側の追従（nem.mac の名前が変わるとき）**: submodule の経路が `Resources/modes` から `Resources/scripts` に変わるので、nem.win の写しの台本 `scripts/copy-builtin-scripts.ps1`（`Resources/modes` の 2 か所）・`install.bat`・`install.ps1`・`scripts/spec-test.ps1`・`scripts/survival-todo.ps1` がその経路を読む所を直す。
 
-nem.win の側: 旧 `nem-resources\modes\` は読まない（読む場所は `scripts` だけ）。`install.ps1`・`scripts/deploy.ps1` は、前の台本が置いた物を新しい置き場へ移した後に消し、自分が置いていない物があれば消さずに警告する。built-in の置き場が空のときの誤りに「旧い modes は読まない・install.bat で入れ直す」を足した。リポジトリ内の nem.win だけの built-in（`doctor.js`・`tetris.js`・`packages.js`）は `resources/scripts/`（nem.mac の `Resources/` に倣う）へ移した。`list-packages` の末尾に user package の置き場（`user-scripts-directory` の絶対パス）を 1 行出す（`package-user-directory` コマンドで読むだけ。フォルダは作らない）。
+nem.win の側: 旧 `nem-resources\modes\` は読まない（読む場所は `scripts` だけ）。`install.ps1`・`scripts/deploy.ps1` は、前の台本が置いた物を新しい置き場へ移した後に消し、自分が置いていない物があれば消さずに警告する。built-in の置き場が空のときの誤りに「旧い modes は読まない・install.bat で入れ直す」を足した。リポジトリ内の nem.win だけの built-in（`doctor.js`・`tetris.js`・`packages.js`）は `resources/scripts/`（nem.mac の `Resources/` に倣う）へ移した。`list-packages` の要約の次の行に user package の置き場（`user-scripts-directory` の絶対パス）を 1 行出す（`package-user-directory` コマンドで読むだけ。フォルダは作らない）。
 
 ### nem.mac の更新
 
