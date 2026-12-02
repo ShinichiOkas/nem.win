@@ -339,6 +339,7 @@ bool AsyncProcess::start(const std::wstring& command, const std::wstring& direct
             at = nl + 1;
         }
         status_ = f.status;
+        fakeTimedOut_ = f.timedOut;
         exited_ = !f.hold;
         started_ = true;
         return true;

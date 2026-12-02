@@ -308,7 +308,10 @@ Value toolsListWith(const RemoteHost& h) {
 }
 
 // 1 行の要求を処理して 1 行の応答（UTF-8）を返す（主スレッドで呼ぶ）。
-std::string handleLine(const RemoteHost& h, const std::string& lineUtf8) {
+// asyncReply があれば、非同期の本体を持つコマンド（S-29）は応答を保留する: deferred を true にして空の文字列を返し、応答は後で asyncReply を呼んで渡す
+// （主スレッドから。呼ぶのは 1 回）。asyncReply が無ければ、いつもその場で値を作って返す（同期）。
+std::string handleLine(const RemoteHost& h, const std::string& lineUtf8, const std::function<void(std::string)>* asyncReply = nullptr,
+                       bool* deferred = nullptr) {
     Value req;
     bool readable = true;
     try {
@@ -355,6 +358,29 @@ std::string handleLine(const RemoteHost& h, const std::string& lineUtf8) {
         std::wstring inner;
         if (const Value* n = args.get(L"name")) if (n->isString()) inner = n->s;
         if (!allowedWith(h, inner)) return replyLine(failure(id, inner + L" は外からは呼べません"));
+    }
+
+    if (asyncReply && h.callAsync && deferred) {
+        try {
+            const std::function<void(std::string)> reply = *asyncReply;
+            const std::function<void()> redisplay = h.redisplay;
+            if (h.callAsync(name, args, [reply, redisplay, id](bool ok, Value result, std::wstring error) {
+                    if (redisplay) redisplay();
+                    Value o = Value::obj();
+                    o.set(L"id", id);
+                    o.set(L"ok", Value::boolean(ok));
+                    if (ok) o.set(L"result", std::move(result));
+                    else o.set(L"error", Value::string(error));
+                    reply(replyLine(o));
+                })) {
+                *deferred = true;
+                return std::string();
+            }
+        } catch (const NemError& e) {
+            return replyLine(failure(id, e.message));
+        } catch (const std::exception& e) {
+            return replyLine(failure(id, utf8ToWide(e.what())));
+        }
     }
 
     try {
@@ -695,12 +721,18 @@ void RemoteServer::process(std::shared_ptr<Client> c, const std::string& line) {
     auto st = std::make_shared<State>();
     auto shared = std::make_shared<Shared>();
     shared->host = host_;
+    // 値が後で届くコマンド（pattern つきの grep。S-29）は、主スレッドを止めずに待つ: 応答は終わりに届き、この接続の読み手だけがそれまで待つ
+    // （ほかの接続・主スレッドの打鍵・タイマー・描画は進む）。同じ接続では、応答が出るまで次の要求を読まない。
     auto task = [shared, line, st] {
-        std::string out = handleLine(shared->host, line);
-        std::lock_guard<std::mutex> lk(st->m);
-        st->out = std::move(out);
-        st->done = true;
-        st->cv.notify_all();
+        const std::function<void(std::string)> finish = [st](std::string out) {
+            std::lock_guard<std::mutex> lk(st->m);
+            st->out = std::move(out);
+            st->done = true;
+            st->cv.notify_all();
+        };
+        bool deferred = false;
+        std::string out = handleLine(shared->host, line, &finish, &deferred);
+        if (!deferred) finish(std::move(out));
     };
     if (host_.runOnMain) {
         host_.runOnMain(task);

@@ -39,6 +39,9 @@ nem::RemoteHost makeHost(Editor& ed, std::shared_ptr<Gate> gate) {
     return c ? e->commands().commandSchema(*c) : Value::obj();
   };
   h.call = [e](const std::wstring& n, const Value& args) { return e->call(n, args); };
+  h.callAsync = [e](const std::wstring& n, const Value& args, std::function<void(bool, Value, std::wstring)> done) {
+    return e->callAsync(n, args, std::move(done));
+  };
   h.allowWrite = [e] { return e->optionBool(L"remote-allow-write", false); };
   h.redisplay = [e] { e->dirty = true; };
   h.runOnMain = [gate](std::function<void()> task) {

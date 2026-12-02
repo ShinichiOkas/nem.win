@@ -55,6 +55,26 @@ Value Editor::call(const std::wstring& name, const Value& args) {
   return r;
 }
 
+// 値が後で届く呼び出し（S-29。外の口・M-x ai のツール）。call-command で包まれていれば中の名前で見る。
+bool Editor::callAsync(const std::wstring& name, const Value& args, AsyncDone done) {
+  std::wstring target = name;
+  Value targetArgs = args;
+  if (name == L"call-command") {
+    const Value* n = args.get(L"name");
+    const Value* a = args.get(L"args");
+    if (!n || !n->isString() || n->s == L"call-command") return false;  // 誤りは同期の呼び出しが同じ文で出す
+    target = n->s;
+    targetArgs = a && a->isObject() ? *a : Value::obj();
+  }
+  Command* c = commands_.findMutable(target);
+  if (!c || !c->implemented || !c->startAsync) return false;
+  CallContext ctx;
+  ctx.args = commands_.checkArguments(*c, targetArgs);  // 検査の誤りは投げる（同期の呼び出しと同じ文）
+  const bool started = c->startAsync(ctx, std::move(done));
+  dirty = true;
+  return started;
+}
+
 void Editor::insertText(const std::wstring& text, long long count) {
   Buffer& b = working();
   // 前置引数の分は 1 回で入れて、electric は打った 1 文字で 1 回だけ見る（nem.mac の self-insert-command）

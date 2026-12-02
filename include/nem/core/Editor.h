@@ -439,6 +439,11 @@ class Editor {
                   const std::optional<std::wstring>& typed = std::nullopt,
                   const std::optional<std::wstring>& eventKey = std::nullopt);  // eventKey: 呼んだキー（端末の terminal-send-key が key に使う）
   Value call(const std::wstring& name, const Value& args = Value::obj());  // 対話なし。誤りは NemError
+  // 値が後で届く呼び出し（S-29。外の口・M-x ai のツールが使う）。コマンドが非同期の本体（Command::startAsync）を持ち、この引数でそれを使うなら、
+  // 始めて真を返し、done を中核のスレッドで 1 回呼ぶ（待つあいだも中核は止まらない）。そうでなければ偽（同期の call で呼ぶ）。引数の誤りは NemError
+  bool callAsync(const std::wstring& name, const Value& args, AsyncDone done);
+  // 同期の待ちの途中で、C-g（keyboard-quit に当たるキー）が打たれていれば取り出して真（S-28 と同じ手。Core が入れる）。無ければ偽・未設定なら空
+  std::function<bool()> quitKeyPoll;
   // 打鍵 1 つ（keys §2.1）。remote の send-keys・マクロの再生も使う
   void handleKey(const std::wstring& key);
   // 打ちかけの前置引数（C-u・M-数字）を取り出して消す（nem.runCommand が M-x と同じく消費する。CommandSystem.swift consumePrefix）

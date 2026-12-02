@@ -74,6 +74,9 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL conformance-setup（setup.home・set
 # 外部コマンドの失敗の案内（別の行）・場所の行の形（S-11・S-16）: 偽の子で確かめる
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "external-test.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL external-test（S-11・S-16。scripts/external-test.ps1 の出力を見る）"; exit 1 }
+# pattern を渡す grep の非同期（S-29）: 外の口が応答を保留し、待つあいだも主スレッドが他の要求に答え、同時 2 本が独立に走り、C-g で取り消せる（本物の口・偽の子）
+& $ps -NoProfile -File (Join-Path $root "tests\remote\grep-async-check.ps1") -Exe $Exe
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL grep-async-check（S-29。tests\remote\grep-async-check.ps1 の出力を見る）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "generate-test.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL generate-test（25-js-generate。scripts\generate-test.ps1 の出力を見る）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "doctor-test.ps1") -Exe $Exe

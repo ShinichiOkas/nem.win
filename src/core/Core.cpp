@@ -156,17 +156,21 @@ struct Core::Impl {
     port = std::make_unique<js::JsPort>(host, inbox, *api, clock);
     editor.js = port.get();
     // JS の答えを待つ間の C-g（keyboard-quit）の検出（S-28）。打たれていれば取り出して、走っている JS を打ち切らせる
-    port->setInterruptPoll([this] {
-      const auto seq = inbox.takeKeyIf([](const std::wstring& k) { return key::isQuitKey(k); });
-      if (!seq) return false;
-      editor.processedSeq = std::max(editor.processedSeq, *seq);  // 取り出した C-g も処理済みに数える（写しの processedSeq を待つ側が止まらないように）
-      return true;
-    });
+    port->setInterruptPoll([this] { return takeQuitKey(); });
+  }
+
+  // 待っているキーの列に C-g（keyboard-quit に当たるキー）があれば取り出して真（JS の答えを待つ間・同期の grep の待ち。S-28・S-29）
+  bool takeQuitKey() {
+    const auto seq = inbox.takeKeyIf([](const std::wstring& k) { return key::isQuitKey(k); });
+    if (!seq) return false;
+    editor.processedSeq = std::max(editor.processedSeq, *seq);  // 取り出した C-g も処理済みに数える（写しの processedSeq を待つ側が止まらないように）
+    return true;
   }
 
   void run() {
     SetThreadDescription(GetCurrentThread(), L"nem-core");
     editor.redisplay = [this] { publishWhileBusy(); };
+    editor.quitKeyPoll = [this] { return takeQuitKey(); };
     publish();
     startupTrace("core.run");
     if (editor.config.loadStartup) guard([&] { startJs(); });

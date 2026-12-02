@@ -568,9 +568,15 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
       return;
     }
     bool ok = true;
+    bool deferred = false;
     std::wstring text;
     try {
-      text = nem::remoteResultText(ed_.call(name, *args));
+      // 値が後で届くコマンド（pattern つきの grep。S-29）は、打鍵を止めずに終わりを待ち、届いたら次へ進む
+      auto self = weak_from_this();
+      deferred = ed_.callAsync(name, *args, [self, run, index](bool done_ok, Value v, std::wstring error) {
+        if (auto a = self.lock()) a->deliver(run, index, done_ok, done_ok ? nem::remoteResultText(v) : L"ERROR: " + error);
+      });
+      if (!deferred) text = nem::remoteResultText(ed_.call(name, *args));
     } catch (const NemError& e) {
       ok = false;
       text = L"ERROR: " + e.message;
@@ -578,6 +584,7 @@ class Assistant : public std::enable_shared_from_this<Assistant> {
       ok = false;
       text = L"ERROR: " + nem::utf8ToWide(e.what());
     }
+    if (deferred && ok) return;  // 値は後で届く
     deliver(run, index, ok, std::move(text));
   }
 

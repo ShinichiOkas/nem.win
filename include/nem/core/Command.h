@@ -55,6 +55,9 @@ struct CallContext {
     bool boolean(const std::wstring& name, bool dflt = false) const { const Value* v = args.get(name); return (v && v->isBool()) ? v->b : dflt; }
 };
 
+// 非同期の呼び出しの完了の通知（S-29）。ok が偽なら error が誤りの文。中核のスレッドで 1 回だけ呼ばれる。
+using AsyncDone = std::function<void(bool ok, Value result, std::wstring error)>;
+
 // コマンド 1 件（commands.md §2）。
 struct Command {
     std::wstring name;
@@ -70,6 +73,11 @@ struct Command {
 
     // 本体。検査を通った引数を受けて値を返す。誤りは NemError を投げる。
     std::function<Value(const CallContext&)> body;
+
+    // 非同期の本体（任意。S-29）。引数の検査の後、外の口（MCP）・M-x ai のツールの呼び出しが、値が要る呼び出しをここへ渡す。
+    //   真を返したら、値は後で done で届ける（待つあいだも中核は止めない）。偽なら同期の本体で走らせる。
+    //   誤りは done を呼ぶ前なら投げてよい（done を呼んだ後は投げない）。同期の本体は、同じ呼び出しを待ちながら主ループを回して返す。
+    std::function<bool(const CallContext&, AsyncDone)> startAsync;
 
     // 対話の処理（§6.1）。前置引数と「いま集まっている引数」を受け、集め終えたら proceed(args) を呼ぶ。
     //   同期で集められるものは中で proceed を呼んで返る。尋ねる必要があれば Editor 側の口（ミニバッファ）に預けて返る。

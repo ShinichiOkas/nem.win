@@ -34,6 +34,9 @@ struct RemoteHost {
     std::function<Value(const std::wstring& name)> schema;
     // 非対話で呼ぶ（Editor.call 相当）。誤りは NemError を投げる。戻り値が無ければ null
     std::function<Value(const std::wstring& name, const Value& args)> call;
+    // 非同期に呼ぶ（無くてよい。S-29）。そのコマンド・引数が非同期の本体を持つ（値が後で届く。pattern つきの grep）なら始めて true を返し、
+    // done を主スレッドで 1 回だけ後で呼ぶ（待つあいだも主スレッドは止まらない）。false なら call で呼ぶ。引数の誤りは NemError
+    std::function<bool(const std::wstring& name, const Value& args, std::function<void(bool ok, Value result, std::wstring error)> done)> callAsync;
     // 設定 remote-allow-write の今の値（呼ぶたびに判定する）
     std::function<bool()> allowWrite;
     // 実行の後の描き直し（無くてよい）
@@ -85,7 +88,7 @@ public:
     void stop();
 
     // 1 行の要求（UTF-8・LF なし）を処理して 1 行の応答（UTF-8・LF なし）を返す。
-    // sleep-for の特別扱い（§2.5）は読み込み側で行うので、ここには来ない。
+    // sleep-for の特別扱い（§2.5）は読み込み側で行うので、ここには来ない。同期（値が出るまで主スレッドで待つ）。
     std::string handle(const std::string& lineUtf8) const;
 
 private:

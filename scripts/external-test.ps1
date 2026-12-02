@@ -79,6 +79,59 @@ key RET
 dump pfailed
 "@ @("echo: Grep: 見つかりません`r`n$note", "Grep exited abnormally with code 1 at ", "echo: Grep: 見つかりません`r`n終了コード 2: bad regex。M-x customize-external-tools", "Grep exited abnormally with code 2 at ", "echo: Grep: 1 件（C-x `` で次へ）", "echo: grep が失敗しました（終了コード 1）: $note", "echo: grep が失敗しました（終了コード 2）: bad regex`r`nM-x customize-external-tools") @("echo: Grep: 失敗しました", "echo: grep が失敗しました: ")
 
+    # S-29: pattern つきの grep は、JS（nem.call）・call-command から呼ぶと同期の戻り（主ループを回しながら待つ）。時間切れ・C-g での取り消し・待つ間の入れ子（再入）。
+    # 外の口・M-x ai のツールの非同期の待ち（保留・同時 2 本・C-g）は tests\remote\grep-async-check.ps1（本物の口）で確かめる
+    Run-Case "grep-pattern-timeout" @"
+fake 0 hold f.txt:2:TODO one\n
+sleep 2500
+key C-x
+key C-f
+key C-a
+key C-k
+type {W}\proj\f.txt
+key RET
+key M-:
+type nem.setOption("shell-command-timeout",1); nem.call("grep",{pattern:"TODO"})
+key RET
+sleep 2500
+dump timeout
+"@ @("時間切れ: 1 秒で止めました。途中までの結果。shell-command-timeout で延ばせます", "f.txt:2:TODO one", "Grep interrupted (timed out after 1 s)") @()
+
+    Run-Case "grep-pattern-quit" @"
+fake 0 hold f.txt:2:TODO one\n
+sleep 2500
+key C-x
+key C-f
+key C-a
+key C-k
+type {W}\proj\f.txt
+key RET
+key M-:
+type try{nem.call("grep",{pattern:"TODO"})}catch(e){e.message}
+key RET
+keynow C-g
+sleep 1500
+dump quit
+"@ @("echo: grep: 取り消されました", "Grep interrupted") @("時間切れ", "Grep interrupted (timed out")
+
+    # 待つあいだに JS のタイマーが同じ grep をもう一度呼ぶ（入れ子）。外側・内側とも独立に終わる
+    Run-Case "grep-pattern-reentrant" @"
+fake 0 hold f.txt:2:TODO one\n
+fake 0 hold f.txt:2:TODO one\n
+sleep 2500
+key C-x
+key C-f
+key C-a
+key C-k
+type {W}\proj\f.txt
+key RET
+key M-:
+type nem.setOption("shell-command-timeout",1); var r2 = "none"; nem.setTimeout(function () { r2 = nem.call("grep", {pattern: "INNER"}); }, 100); nem.call("call-command", {name: "grep", args: {pattern: "OUTER"}}).length + "|" + typeof r2
+key RET
+sleep 4000
+dump reentrant
+"@ @("|string") @("echo: JS error")
+
     Run-Case "compile-shell-notes" @"
 fake 1 ok
 sleep 2500

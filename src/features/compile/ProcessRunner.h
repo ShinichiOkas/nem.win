@@ -84,6 +84,8 @@ public:
 
     const std::wstring& error() const { return error_; }
     unsigned long processId() const { return pid_; }
+    // 確かめの偽の子が「時間切れになった扱い」か（nem::fakeproc::Run::timedOut。同期の実行と同じ。pattern つきの grep が使う）
+    bool fakeTimedOut() const { return fakeTimedOut_; }
 
 private:
     void readerThread();
@@ -99,6 +101,7 @@ private:
     int status_ = 0;
     std::atomic<bool> killed_{false};
     std::atomic<bool> started_{false};
+    bool fakeTimedOut_ = false;
     std::wstring error_;
     unsigned long pid_ = 0;
 };
