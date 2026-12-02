@@ -156,7 +156,8 @@ function Get-DEchoOrMb($Lines) {
     @{ mb = $mb; echo = $echo }
 }
 function Get-DBeeps($Lines) { foreach ($l in $Lines) { if ($l -match "^beeps: (\d+)") { return [int]$Matches[1] } }; 0 }
-function Get-DRows($Lines) { , @($Lines | Where-Object { $_ -like "| *" }) }
+# -like は文化に依存する比較で、"| " の直後が結合文字（U+A980 など）の行を取りこぼす。順序どおりの比較で取る
+function Get-DRows($Lines) { , @($Lines | Where-Object { $_.StartsWith("| ", [System.StringComparison]::Ordinal) }) }
 # "dump cells" の行 → @{ text; x = @(…); fills = @(@(a,b)…); H; wrapped }
 function ConvertFrom-DRow([string]$Row) {
     $line = $Row.Substring(2)

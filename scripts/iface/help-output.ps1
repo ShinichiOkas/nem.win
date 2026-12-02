@@ -216,7 +216,7 @@ function Get-HelpRows([string]$tag) {
     if (-not $ds.Contains($tag)) { return @() }
     $grp = @(); $found = @()
     foreach ($l in $ds[$tag]) {
-        if ($l -like "| *") { $grp += $l.Substring(2) }
+        if ($l.StartsWith("| ", [System.StringComparison]::Ordinal)) { $grp += $l.Substring(2) }
         elseif ($l -like "= *") { if ($l -match "\*Help\*") { $found = $grp }; $grp = @() }
     }
     # 折り返した行（行末の \）は続きの表示行とつなぎ、桁の注記（    <cursor …>）を除く
