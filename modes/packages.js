@@ -87,7 +87,7 @@
     });
     wName += 2;
     wVer += 2;
-    let text = summary(list) + "\n" + pad("名前", wName) + pad("版", wVer) + pad("状態", 10) + pad("由来", 10) + "説明\n";
+    let text = summary(list) + "\n" + pad("名前", wName - 2) + pad("版", wVer - 1) + pad("状態", 8) + pad("由来", 8) + "説明\n";   // 見出しの日本語は 1 字が 2 桁
     list.forEach(function (p) {
       let desc = p.description === null ? "" : p.description;
       if (p.status !== "loaded" && p.reason) desc += (desc ? "  ※ " : "※ ") + p.reason;

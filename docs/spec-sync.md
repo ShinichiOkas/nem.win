@@ -8,7 +8,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 |---|---|
 | nem.mac の最新（この表が調べた所まで） | `main` の [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637) |
 | nem.win が合わせている nem.mac の版 | [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637)（`main` の submodule） |
-| nem.win の起動版 | `nem 0.1.7`（`nem.generate` と `M-x doctor` を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
+| nem.win の起動版 | `nem 0.1.8`（`nem.generate`・`M-x doctor`・パッケージ（S-71〜S-76）を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
 
@@ -17,8 +17,8 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | 向き | 件数 | 表 |
 |---|---:|---|
 | **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
-| **Win → Mac**（nem.win で足した・違えた。nem.mac は未反映） | 21 | [2](#2-win--mac-の反映が要る) |
-| **相談・提案中**（どちらもまだ変えていない） | 29 | [3](#3-相談提案中どちらもまだ変えていない) |
+| **Win → Mac**（nem.win で足した・違えた。nem.mac は未反映） | 27 | [2](#2-win--mac-の反映が要る) |
+| **相談・提案中**（どちらもまだ変えていない） | 23 | [3](#3-相談提案中どちらもまだ変えていない) |
 | 反映が済んでいるもの | 18 | [4](#4-反映が済んでいるもの) |
 | Windows 固有（nem.mac は対象外） | 10 | [5](#5-windows-固有nemmac-は対象外) |
 
@@ -55,6 +55,12 @@ nem.win の側に今ある違い。「提案中」は nem.win の記録に案と
 | [S-68](#s-68) | 12-02 | Win | Win で追加: 同梱のパッケージ（built-in package）`M-x tetris`（AI が作成）。nem.mac は未反映（同じファイルを置けば動く想定。Mac での確かめは未実施） | 仕様書なし（[作った記録](ai-tetris.md)） | 起動版（実物のキーボードでは未確認） | 未反映 | [#45][i45]・[3e4daed][w-3e4daed] | 0.2 候補 |
 | S-69 | 12-02 | Win | JS から LLM を 1 回呼ぶ `nem.generate(request)`（Promise）と `nem.cancelGenerate(tag)`。ツールは実行せず JS が往復する。設定項目 `js-generate`（既定オン・利用者の決定 J-1）を 1 つ | [提案の文書][prop-gen]・[W-35][wdec] | 起動版（0.1.6。本物の確認は ollama だけ。鍵の要る提供元は偽の応答のみ） | 提案中（nem.mac は未実装） | [#47][i47] | 未定 |
 | [S-70](#s-70) | 12-02 | Win | Win で追加: 同梱のパッケージ（built-in package）`M-x doctor`（LLM とチャットする。Claude Code が作成）。名前だけ GNU Emacs の同名コマンドから借りた（中身は LLM とのチャット）。`nem.generate`（S-69）に依存するので、nem.mac は S-69 が入るまで動かない | 仕様書なし（`modes/doctor.js`・`tests/doctor/`） | 起動版（`nem 0.1.7`。実物のキーボードでは未確認） | 未反映（S-69 に依存） | [#49][i49] | 未定 |
+| [S-71](#s-71) | 12-02 | Win | 利用者の JS の置き場 `~/.nem/scripts/`（設定項目 `user-scripts-directory`）と、起動の順（既定値 → custom.json → built-in package → **user package** → init.js → コマンドラインのファイル）。`custom.json` にだけ効く設定項目 `package-load-list` も同じ層 | [提案の文書 §3][prop-pkg] | 起動版（`nem 0.1.8`。`package-load-list` は S-75） | 未反映（提案中） | [#51][i51] | 未定 |
+| [S-72](#s-72) | 12-02 | Win | パッケージのヘッダ（先頭の `//` コメントに `Version:`・`Package-Requires:`・`Keywords:`・`URL:`・`Author:`。Emacs の規約に倣う。ヘッダ無しの JS も有効） | [提案の文書 §4][prop-pkg] | 起動版（`nem 0.1.8`。ヘッダの解析は `src/core/Packages.cpp`） | 未反映（提案中） | [#51][i51] | 未定 |
+| [S-73](#s-73) | 12-02 | Win | 必要な機能と版の宣言: `nem.features()`・`nem.specVersion`・機能ごとの版（`generate 1` のように。共通仕様の一部）。満たさないパッケージは読まず理由を出す | [提案の文書 §5][prop-pkg] | 起動版（`nem 0.1.8`。機能 12 個を 1.0 で出発） | 未反映（提案中） | [#51][i51] | 未定 |
+| [S-74](#s-74) | 12-02 | Win | `nem.packages()`・`M-x list-packages`・`M-x describe-package`（`C-h P`）。同梱の JS `packages.js` | [提案の文書 §4.2・§7][prop-pkg] | 起動版（`nem 0.1.8`。`C-h P` は nem.win では C-h が DEL なので `<f1> P`。`nem.packages()` の各行に `notes` を足した） | 未反映（提案中） | [#51][i51] | 未定 |
+| [S-75](#s-75) | 12-02 | Win | 起動の引数 `-q`・`--no-init-file`（init.js・custom.json・user package を読まない。Emacs と同じ名前）と、一部だけ止める設定項目 `package-load-list` | [提案の文書 §6][prop-pkg] | 起動版（`nem 0.1.8`） | 未反映（提案中） | [#51][i51] | 未定 |
+| [S-76](#s-76) | 12-02 | Win | **分離設計**: 実行ファイル・共通仕様・機能・built-in package・user package・設定の版と更新の方法を分ける。**JS の追加・更新だけでは実行ファイルを作り直さず、修正番号も上げない** | [提案の文書 §8][prop-pkg]・[版の表記](spec-versioning.md) | 起動版（`nem 0.1.8`。`scripts\deploy.ps1 -ModesOnly` で JS だけを配る。0.1.8 から JS だけでは上げない） | 未反映（提案中） | [#51][i51] | 未定 |
 
 ## 3. 相談・提案中（どちらもまだ変えていない）
 
@@ -83,14 +89,8 @@ nem.win の側に今ある違い。「提案中」は nem.win の記録に案と
 | [S-60](#s-60) | 12-01 | 両方で相談 | 端末への貼り付けで、貼り付けの終わりの制御列を取り除いていない | [terminal §7.5][t75] | 今の動きのまま | 提案中 | [#7][i7] | 未定 |
 | S-62 | 12-01 | 両方で相談 | y/n・yes/no の問いで日本語入力を閉じない | [keys §7.2][k72] | 今の仕様のまま | 提案中 | [#10][i10] | 未定 |
 | [S-63](#s-63) | 12-01 | 両方で相談 | 仕様の文の直し: 画面の章で、書いていない・読みが分かれる所 | [display][d] | nem.mac のコードに合わせた | 提案中 | [提案の覚え][prop-wrap] | 未定 |
-| [S-71](#s-71) | 12-02 | 両方で相談 | 利用者の JS の置き場 `~/.nem/scripts/`（設定項目 `user-scripts-directory`）と、起動の順（既定値 → custom.json → built-in package → **user package** → init.js → コマンドラインのファイル）。`custom.json` にだけ効く設定項目 `package-load-list` も同じ層 | [提案の文書 §3][prop-pkg] | 未実装 | 提案中 | [#51][i51] | 未定 |
-| [S-72](#s-72) | 12-02 | 両方で相談 | パッケージのヘッダ（先頭の `//` コメントに `Version:`・`Package-Requires:`・`Keywords:`・`URL:`・`Author:`。Emacs の規約に倣う。ヘッダ無しの JS も有効） | [提案の文書 §4][prop-pkg] | 未実装 | 提案中 | [#51][i51] | 未定 |
-| [S-73](#s-73) | 12-02 | 両方で相談 | 必要な機能と版の宣言: `nem.features()`・`nem.specVersion`・機能ごとの版（`generate 1` のように。共通仕様の一部）。満たさないパッケージは読まず理由を出す | [提案の文書 §5][prop-pkg] | 未実装 | 提案中 | [#51][i51] | 未定 |
-| [S-74](#s-74) | 12-02 | 両方で相談 | `nem.packages()`・`M-x list-packages`・`M-x describe-package`（`C-h P`）。同梱の JS `packages.js` | [提案の文書 §4.2・§7][prop-pkg] | 未実装 | 提案中 | [#51][i51] | 未定 |
-| [S-75](#s-75) | 12-02 | 両方で相談 | 起動の引数 `-q`・`--no-init-file`（init.js・custom.json・user package を読まない。Emacs と同じ名前）と、一部だけ止める設定項目 `package-load-list` | [提案の文書 §6][prop-pkg] | 未実装 | 提案中 | [#51][i51] | 未定 |
-| [S-76](#s-76) | 12-02 | 両方で相談 | **分離設計**: 実行ファイル・共通仕様・機能・built-in package・user package・設定の版と更新の方法を分ける。**JS の追加・更新だけでは実行ファイルを作り直さず、修正番号も上げない** | [提案の文書 §8][prop-pkg]・[版の表記](spec-versioning.md) | 一部（決まりを spec-versioning.md に書いた。適用はこれからの版） | 提案中 | [#51][i51] | 未定 |
 | [S-77](#s-77) | 12-02 | 両方で相談 | パッケージ管理（Emacs の `package-install`・`package-archives`・`package-check-signature`・`package-upgrade`）は **v1 の範囲外**。名前・置き場（`package-user-dir`）だけ将来に予約 | [提案の文書 §9][prop-pkg] | 未実装（将来） | 提案中 | [#51][i51] | 未定 |
-| [S-78](#s-78) | 12-02 | 両方で相談 | **用語の統一**（Emacs 文化に揃える）: library・package・built-in package・user package・feature。「拡張」「extension」「user-mode」を使わない | [提案の文書 §2][prop-pkg] | 一部（文書の用語を直した。コードは未実装） | 提案中 | [#51][i51] | 未定 |
+| [S-78](#s-78) | 12-02 | 両方で相談 | **用語の統一**（Emacs 文化に揃える）: library・package・built-in package・user package・feature。「拡張」「extension」「user-mode」を使わない | [提案の文書 §2][prop-pkg] | 一部（文書の用語を直した。コードでは built-in package・user package・feature の語を `list-packages` などに使った） | 提案中 | [#51][i51] | 未定 |
 
 ## 4. 反映が済んでいるもの
 

@@ -1,6 +1,6 @@
 # nem.mac への提案: ユーザーの JS の置き場・パッケージ・機能の版（`user-scripts-directory`）
 
-状態: **提案中。実装なし。nem.win・nem.mac とも未実装**（`external/nem.mac` は書き換えていない）。追跡表は S-71〜S-78（[spec-sync.md](spec-sync.md)）。課題は [#51](https://github.com/ShinichiOkas/nem.win/issues/51)。
+状態: **nem.win は実装済み（起動版 0.1.8・段階 1〜3。§13.4）。nem.mac は提案中（未実装）**。§14 の未決は利用者が全部「推奨のとおり」と決めた（2026-12-02）。`external/nem.mac` は書き換えていない。追跡表は S-71〜S-78（[spec-sync.md](spec-sync.md)）。課題は [#51](https://github.com/ShinichiOkas/nem.win/issues/51)。
 
 利用者の依頼（2026-12-02）: JS を、実行ファイルとは別に配る道が無い（#51）。「GNU emacs の install 仕様がどうなっているか調べて」「実装する前に仕様を提示して」。仕様案 A〜F に利用者が答えた内容（置き場は `~/.nem/scripts/`・依存と版・用語は Emacs 文化に揃える・`-q`・分離設計を spec に書く・パッケージ管理は Emacs にあるものを調べる）を、この文書に反映した。
 
@@ -444,6 +444,24 @@ Emacs の根拠: `M-x list-packages` は「パッケージメニューを開く�
 
 `packages.js` は**段階 1 から** nem.win の `modes\` に置いて作る。nem.mac が採るとき、同じファイルを `Resources/modes` に置く（バイトを変えない。`doctor.js` と同じ扱い）。
 
+### 13.4 実装の結果（nem.win 0.1.8・段階 1〜3。決定 W-36。nem.mac で実装するときの注意）
+
+作った物: `src/core/Packages.cpp`（ヘッダの解析・要求の判定・`package-load-list`。標準ライブラリだけ・`tests/packages` の単体 57 件）・`src/core/Startup.cpp`（起動の順・読み込みの記録・知らせ）・`modes/packages.js`（`list-packages`・`package-menu-mode`・`package-describe`）・`src/features/help/PackageCommands.cpp`（`describe-package`）・`js/worker.js`（`nem.packages`・`nem.features`・`nem.specVersion`）・`scripts/packages-test.ps1`（台本 52 件）・`scripts/deploy.ps1 -ModesOnly`。段階 3 の台本 `26-packages` は、実行器に `setup.home`・`setup.args` を足す形では**まだ作っていない**（nem.win は `nem --drive` に隔離した `NEM_HOME` を渡す形で §12.2 の 1〜9 を確かめた）。
+
+提案書から変えた・足した点（実装して分かった）:
+
+1. **`describe-package` の `name` は、JS の `defineCommand` では受けられない**（JS の定義したコマンドの引数は `args` 1 つだけで、対話で尋ねる道も無い）。そこで **`describe-package` はコア（引数 `name`・補完つきの問い・知らない名前の誤り `describe-package: 知らないパッケージ: <名前>`）、表示は JS の `package-describe`（引数 `args.name`）** に分けた。AD-5 に沿う（宣言と表示は JS・名前の確認と問いはコア）。nem.mac も同じ分け方になる（Swift 側に `describe-package` を足し、`packages.js` の `package-describe` を呼ぶ）。
+2. **`C-h P` は nem.win では `<f1> P`**（nem.win は C-h が DEL でヘルプの前置きは `<f1>`。nem.mac のキーに合わせて決める）。
+3. **`nem.packages()` の各行に `notes`（string[]）を足した**（§4.2 の表に無い）。ヘッダの注記（名前がファイル名と違う・`Version` の形が読めない）を `describe-package` で出すため。互換を保つ追加（`package` 機能の小版）。
+4. **`nem.specVersion` は getter（setter は何もしない）**。書き換えても変わらない（`nem.platform` と同じ見え方）。nem.win は初めて読むときに本体へ 1 回聞く。
+5. **`describe-package` の `remote`**: registry.json の `remote.read` は nem.mac のものと比べられる（`describe-package` を read にすると必須の食い違いが出る）ので、既定（write）のままにした。nem.mac が採るとき、registry.json に足す値を決める。
+6. **`-q` は動いている nem へ引き渡さず、自分で起動する**（nem.win は単一起動の口があるため。切り分けの起動が既存の窓に吸われると意味が無い）。
+7. 要求の判定で、**ヘッダの `Package-Requires` が壊れていると読まない**理由の文言は `Package-Requires の形が読めない: <先頭 40 字>`。`Version` が壊れていれば版 null で読み、`notes` に出す。
+8. built-in の nem.mac 共通 6 本と `tetris.js`・`doctor.js` はヘッダ無しのまま（バイト不変。`tests/modes-bytes` で確認）。`packages.js` は nem.win だけの built-in で、最初のヘッダの実例（`Package-Requires: nem 0.1, package 1`）。
+9. 起動の知らせの 3'（`パッケージを読み込まなかった: …`）は、JS の誤りの知らせの**後**・捨てた値の知らせの前に出る。
+
+nem.win の確かめ（窓なし）: 読み込みの順・同名（built-in と user の両方が走り、後が勝つ）・ヘッダ（正しい・無し・壊れた `Version`・壊れた `Package-Requires`）・要求を満たさない物は評価されない・構文の誤りは他を止めない（`JS の読み込みで誤り: e.js: …`）・`-q`/`--no-init-file`（`custom.json` も `init.js` も読まれず `save-options` が拒まれ `custom.json` が変わらない）・`package-load-list`（`!名前`・列挙）・`user-scripts-directory`（相対は `~/.nem` から・無い置き場は誤りにならない）・`.#x.js`・`#y.js`・`z.js~`・`w.txt`・下位のフォルダは読まれない・`nem.features()`・`nem.specVersion`・`describe-package`・`list-packages`。
+
 ## 14. 未決・利用者の判断が要る点（推奨つき・各 1 行）
 
 **利用者の指示から、書き手（Claude）が変えた・足した点**（指示どおりでない所。覆したいときだけ言えばよい）:
@@ -456,10 +474,10 @@ Emacs の根拠: `M-x list-packages` は「パッケージメニューを開く�
 
 **利用者にしか決められない方針は U-1・U-2 の 2 つだけ**で、どちらも推奨のまま進めて支障は無い（覆したいときだけ言えばよい）。
 
-- **U-1（小）要求の判定**: `nem` は「以上」、機能は「大版が同じで小版が以上」（§5.3）。**推奨: そのまま**。Emacs の `emacs` に倣う `nem` と、互換の壊れる変更を防ぐ機能で、判定を変えた。
-- **U-2（小）`-q` で `custom.json` も読まない**（§6.2）。**推奨: 読まない**（切り分けになる）。代案は「読む」（`init.js` と user package だけ止める）。
+- **U-1（小）要求の判定**: `nem` は「以上」、機能は「大版が同じで小版が以上」（§5.3）。**決定（2026-12-02 利用者: 推奨のとおり。実装済み）**。Emacs の `emacs` に倣う `nem` と、互換の壊れる変更を防ぐ機能で、判定を変えた。
+- **U-2（小）`-q` で `custom.json` も読まない**（§6.2）。**決定（2026-12-02 利用者: 推奨のとおり。実装済み）**: 読まない（切り分けになる）。代案は「読む」（`init.js` と user package だけ止める）。
 
-**仕様の未決（推奨で書いた）**
+**仕様の未決（2026-12-02 に利用者が全部「推奨のとおり」と決めた。下の推奨が「決定」）**
 
 3. `-q` の起動で `custom.json` へ書かない（`save-options`・`customize-save` は誤り）: §6.2。推奨: 抑止する（読まなかった `custom.json` を既定値から作った中身で上書きする事故を防ぐ）。誤りの文言は台本に入れない。
 5. `M-x version` に built-in の数を足すか: §7.3。推奨: 足さない。
