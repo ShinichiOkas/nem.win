@@ -76,6 +76,16 @@ function Hide-DLocal([string]$s, [hashtable]$Ctx) {
         if (-not $p[0]) { continue }
         $s = $s.Replace([string]$p[0], [string]$p[1])
         try { $s = $s.Replace((Resolve-Path -LiteralPath $p[0] -ErrorAction Stop).Path, [string]$p[1]) } catch {}
+        # 斜線の形（C:/…）と JSON の 2 重の逆斜線（C:\\…）でも残さない
+        $s = $s.Replace(([string]$p[0]).Replace($b, "/"), ([string]$p[1]).Replace($b, "/"))
+        $s = $s.Replace(([string]$p[0]).Replace($b, $b + $b), ([string]$p[1]).Replace($b, $b + $b))
+    }
+    # 最後の網: 上で拾えなかった C:\Users\<名前>\ の形と、この PC のユーザー名・PC 名（8.3 の短い名前を含む）を汎用の名前にする（scripts\privacy-check.ps1 が公開前に落とす物）
+    $s = [regex]::Replace($s, '(?i)([A-Za-z]:)(\\{1,2}|/)Users(\\{1,2}|/)[^\\/\s"''<>|?*:;,()\[\]{}%$&=]+', '${1}${2}Users${3}<user>')
+    foreach ($v in @($env:USERNAME, $env:COMPUTERNAME)) {
+        if ($v -and $v.Length -ge 3 -and $v -notin @("user", "admin", "public", "default", "test", "work")) {
+            $s = [regex]::Replace($s, "(?<![A-Za-z0-9])" + [regex]::Escape($v) + "(?![A-Za-z0-9])", "<user>", "IgnoreCase")
+        }
     }
     $s
 }
