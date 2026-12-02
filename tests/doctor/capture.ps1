@@ -21,7 +21,8 @@ Add-Type -AssemblyName System.Drawing
 
 $ok1 = '{"model":"fake-model","message":{"role":"assistant","content":"こんにちは。今日はどんなお話をしましょうか。\n- 最近あったこと\n- 悩んでいること\n- なんとなく雑談"},"done":true,"done_reason":"stop"}'
 $ok2 = '{"model":"fake-model","message":{"role":"assistant","content":"なるほど、散歩は気分転換になりますね。"},"done":true,"done_reason":"stop"}'
-$start = 'nem.call("llm-select-provider",{provider:"ollama",model:"fake-model"});nem.call("doctor");'
+# 撮影の起動（NEM_SNAPSHOT）は llm.json を読み書きせず、選んだ提供元が保てない（issue に記録）。送る要求に提供元を足して通す
+$start = 'var g=nem.generate;nem.generate=function(r){r.provider="ollama";r.model="fake-model";return g(r);};nem.call("doctor");'
 $say = 'function say(t){nem.insert(t);nem.keys("RET");}'
 $cases = @(
     @{ name = "chat"; replies = '{"/localhost/api/chat":[{"body":' + $ok1 + '},{"body":' + $ok2 + '}]}'
