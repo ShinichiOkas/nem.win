@@ -106,7 +106,7 @@ public:
     static std::unique_ptr<TerminalSession> create(int cols, int rows);
 };
 
-// ---- 子の終了行（§2.7）・OSC 7（§2.6）・キーの振り分け（§6）: 検査できる純粋な関数 ----
+// ---- 子の終了行（§2.7）・OSC 7（§2.6）: 検査できる純粋な関数 ----
 
 // "\n\n[Process exited <終了コード>]\n"。Windows にシグナルは無い（killed by signal の行は出ない）。終了コードは符号なしの 10 進。
 std::wstring terminalExitText(uint32_t exitCode);
@@ -115,14 +115,8 @@ std::wstring terminalExitText(uint32_t exitCode);
 //   file:///C:/Users/a → C:\Users\a（W-10）。ドライブ文字が無い path（WSL の /home/a など）はそのまま。
 std::optional<std::wstring> terminalDirectoryFromUri(const std::string& uri);
 
-enum class TerminalKeyRoute {
-    Editor,    // エディタのキーとして扱う（キーマップへ）
-    Terminal,  // terminal-send-key で端末へ
-    Paste,     // terminal-paste（char モードの yank。W-8: Shift+Insert と C-y）
-};
-// key はキー列の先頭の 1 打。char モードでは C-x・M-x・C-c と W-15 のキー（<f10>）だけがエディタに残り、
-// C-y・S-<insert> は貼り付け、それ以外は全部端末へ（C-v も C-v のまま端末へ。W-8。C-S-… は char モードだけが持つ。W-22）。
-// copy モード・終了後は全部エディタ。
-TerminalKeyRoute routeTerminalKey(std::wstring_view key, TerminalSession::InputMode mode, bool exited);
+// キーの振り分け（どのキーをエディタが取り、どのキーを端末へ渡すか）は、キーマップ terminal-char の割り当てで書く（AD-1・
+// ad1-commands §8・段 4。bindings.js の宣言: C-x・M-x・C-c・<f10> は下位へ譲る印、C-y・S-<insert> は terminal-paste。割り当ての
+// 無いキーは、文字なら terminal-send-string・ほかは terminal-send-key）。コアにキーの表は置かない。
 
 } // namespace nem

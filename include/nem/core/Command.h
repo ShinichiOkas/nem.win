@@ -148,7 +148,10 @@ public:
     //   誤りは NemError。結果が同期で出たときはその値を返す（非同期なら null）。
     Value run(const std::wstring& name, const std::optional<long long>& prefix = std::nullopt,
               const std::optional<std::wstring>& typedText = std::nullopt,
-              const std::function<void(const Value&)>& onDone = nullptr);
+              const std::function<void(const Value&)>& onDone = nullptr,
+              const std::optional<std::wstring>& eventKey = std::nullopt);
+    // eventKey: 呼んだキー（Emacs の last-command-event）。引数 key を持つコマンドが、キーから呼ばれたときの key に使う
+    // （端末の char モードの terminal-send-key。ad1-commands 段 4）。
 
     // ---- 検査（§4）。本体を呼ばずに引数だけ検める。戻りは既定値を埋めた引数。誤りは NemError。 ----
     Value checkArguments(const Command& c, const Value& args) const;

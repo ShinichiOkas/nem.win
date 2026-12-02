@@ -210,7 +210,8 @@ std::optional<std::wstring> CommandRegistry::call(const std::wstring& name) cons
 
 Value CommandRegistry::run(const std::wstring& name, const std::optional<long long>& prefix,
                            const std::optional<std::wstring>& typedText,
-                           const std::function<void(const Value&)>& onDone) {
+                           const std::function<void(const Value&)>& onDone,
+                           const std::optional<std::wstring>& eventKey) {
     const Command* c = find(name);
     if (!c) throw NemError(name + L" は定義されていません");
     if (!c->implemented) throw NemError(L"未実装: " + name);
@@ -227,6 +228,10 @@ Value CommandRegistry::run(const std::wstring& name, const std::optional<long lo
         auto cmd = std::make_shared<Command>(copy);
         auto onDoneCopy = onDone;
         Value seed = Value::obj();
+        for (const auto& p : copy.params) {  // 打った文字・呼んだキーは集める前の種に入れる（端末の送信系。キーから呼ばれたとき）
+            if (p.name == L"text" && typedText) seed.set(L"text", Value::string(*typedText));
+            if (p.name == L"key" && eventKey) seed.set(L"key", Value::string(*eventKey));
+        }
         copy.collect(pfx, seed, [this, st, cmd, onDoneCopy](Value collected) {
             Value checked = checkArguments(*cmd, collected);
             st->result = execute(*cmd, std::move(checked), true);
@@ -238,14 +243,16 @@ Value CommandRegistry::run(const std::wstring& name, const std::optional<long lo
 
     // 対話の処理を持たない（§6.2）
     Value args = Value::obj();
-    bool hasCount = false, hasText = false;
+    bool hasCount = false, hasText = false, hasKey = false;
     for (const auto& p : copy.params) {
         if (p.name == L"count") hasCount = true;
         if (p.name == L"text") hasText = true;
+        if (p.name == L"key") hasKey = true;
     }
     if (pfx && hasCount) args.set(L"count", Value::integer(*pfx));
     // 打った文字（self-insert-command・キー状態の文字のコマンド isearch-printing-char）。text を持つコマンドだけ
     if (hasText && typedText) args.set(L"text", Value::string(*typedText));
+    if (hasKey && eventKey) args.set(L"key", Value::string(*eventKey));  // 呼んだキー（端末の terminal-send-key）
     for (const auto& p : copy.params) {
         if (p.required() && !args.get(p.name)) {
             throw NemError(name + L": 引数 " + p.name + L" が要ります（対話では集められません）");

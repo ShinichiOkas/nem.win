@@ -39,7 +39,7 @@ void Keymap::bind(const std::vector<std::wstring>& keys, const std::wstring& com
         Node* child = it->second.get();
         if (i + 1 < keys.size()) {
             // 途中: コマンドなら前置きで置き換える
-            if (child->kind == Kind::Command) { child->kind = Kind::Prefix; child->command.clear(); child->when.clear(); child->origin.clear(); }
+            if (child->kind == Kind::Command || child->kind == Kind::Pass) { child->kind = Kind::Prefix; child->command.clear(); child->when.clear(); child->origin.clear(); }
         } else {
             // 最後: 前置きならコマンドで置き換え（下の割り当ては消える）
             child->children.clear();
@@ -50,6 +50,14 @@ void Keymap::bind(const std::vector<std::wstring>& keys, const std::wstring& com
         }
         n = child;
     }
+}
+
+void Keymap::bindPass(const std::vector<std::wstring>& keys, const std::wstring& origin) {
+    if (keys.empty()) return;
+    bind(keys, L"", L"", origin);  // 空のコマンド名の葉を Pass の印にする（下で kind を直す）
+    Node* n = root_.get();
+    for (const auto& k : keys) n = n->children.at(key::normalize(k)).get();
+    n->kind = Kind::Pass;
 }
 
 void Keymap::unbind(const std::vector<std::wstring>& keys) {
@@ -72,7 +80,7 @@ Keymap::Lookup Keymap::lookup(const std::vector<std::wstring>& keys, const WhenF
         auto it = n->children.find(k);
         if (it == n->children.end()) { found = false; break; } // None
         n = it->second.get();
-        if (n->kind == Kind::Command && &k != &keys.back()) { found = false; break; } // コマンドの下にはキーが無い
+        if ((n->kind == Kind::Command || n->kind == Kind::Pass) && &k != &keys.back()) { found = false; break; } // コマンド・Pass の下にはキーが無い
     }
     if (found) {
         // 条件が偽の行は割り当てが無い物として扱う（未割り当ての規則に落ちる）
@@ -103,7 +111,8 @@ namespace {
 void collectEntries(const Keymap::Node* n, std::vector<std::wstring>& path, std::vector<Keymap::Entry>& out) {
     for (const auto& [k, child] : n->children) {
         path.push_back(k);
-        if (child->kind == Keymap::Kind::Command) out.push_back({key::joinSequence(path), child->command, child->when});
+        if (child->kind == Keymap::Kind::Command || child->kind == Keymap::Kind::Pass)
+            out.push_back({key::joinSequence(path), child->command, child->when, child->kind == Keymap::Kind::Pass});
         else collectEntries(child.get(), path, out);
         path.pop_back();
     }
@@ -141,6 +150,7 @@ void forEachKeymap(const KeymapStack& s, const std::function<bool(const Keymap&)
         if (s.global) f(*s.global);
         return;
     }
+    if (s.terminalChar && f(*s.terminalChar)) return;
     if (s.terminal && f(*s.terminal)) return;
     for (auto* m : s.minor) if (m && f(*m)) return;
     for (auto* m : s.major) if (m && f(*m)) return;
@@ -152,6 +162,7 @@ Keymap::Lookup resolveKey(const KeymapStack& stack, const std::vector<std::wstri
     Keymap::Lookup found;
     forEachKeymap(stack, [&](const Keymap& m) {
         auto r = m.lookup(keys, stack.when ? &stack.when : nullptr);
+        if (r.kind == Keymap::Kind::Pass) return false;  // 下位へ譲る印（端末のエディタのキー）
         if (r.kind != Keymap::Kind::None) { found = r; return true; } // 最初に返したものを採る
         return false;
     });

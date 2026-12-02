@@ -400,11 +400,4 @@ std::optional<std::wstring> terminalDirectoryFromUri(const std::string& uri) {
     return w;
 }
 
-TerminalKeyRoute routeTerminalKey(std::wstring_view key, TerminalSession::InputMode mode, bool exited) {
-    if (exited || mode == TerminalSession::InputMode::Copy) return TerminalKeyRoute::Editor;
-    if (key == L"C-x" || key == L"M-x" || key == L"C-c" || key == L"<f10>") return TerminalKeyRoute::Editor;
-    if (key == L"C-y" || key == L"S-<insert>") return TerminalKeyRoute::Paste;
-    return TerminalKeyRoute::Terminal;
-}
-
 } // namespace nem

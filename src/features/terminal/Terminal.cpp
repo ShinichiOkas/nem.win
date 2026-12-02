@@ -87,30 +87,14 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
     flush(le - ls);
   }
 
-  // char モードの打鍵の行き先（§6.2）。真なら端末が受けた。
-  bool key(Editor& ed, const std::wstring& rawKey) override {
-    if (!charMode()) return false;
-    std::wstring k = rawKey;
-    if (auto p = key::parse(rawKey)) k = key::format(*p);  // Shift を残す（normalize は落とす）
-    const TerminalKeyRoute route = routeTerminalKey(k, TerminalSession::InputMode::Char, false);
-    if (route == TerminalKeyRoute::Editor) return false;
-    scrolled_ = false;
-    if (route == TerminalKeyRoute::Paste) {
-      send(ed, L"terminal-paste", Value::obj());
-    } else if (auto t = key::insertedText(k); t && !t->empty()) {
-      send(ed, L"terminal-send-string", Value::obj({{L"text", Value::string(*t)}}));
-    } else {
-      send(ed, L"terminal-send-key", Value::obj({{L"key", Value::string(k)}}));
-    }
-    return true;
+  // char モードの打鍵の行き先（§6.2。AD-1）: キーマップ terminal-char（bindings.js の宣言）が、エディタが取るキーを持つ。
+  // 無いキーは、文字なら terminal-send-string・ほかは terminal-send-key（キー・IME の確定列から中核が呼ぶ）
+  std::optional<CharInput> charInput() const override {
+    if (!charMode()) return std::nullopt;
+    return CharInput{L"terminal-char", L"terminal-send-string", L"terminal-send-key"};
   }
-
-  bool text(Editor& ed, const std::wstring& s) override {
-    if (!charMode() || s.empty()) return false;
-    scrolled_ = false;
-    send(ed, L"terminal-send-string", Value::obj({{L"text", Value::string(s)}}));
-    return true;
-  }
+  // 端末へ入力を送ったら、また出力を追う（ホイールで戻って読んでいたときの追従の再開）
+  void followOutput() { scrolled_ = false; }
 
   // マウス（§8.3・§8.4）。真なら中核の既定の処理をしない。
   bool mouse(Editor& ed, Window& w, const input::MouseEvent& e) override {
@@ -126,9 +110,10 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
     if (!charMode() || e.lineIndex == -2) return false;
     TermMouseEvent m;
     m.button = e.button == 1 ? 2 : (e.button == 2 ? 1 : 0);  // 中核: 0 左・1 右・2 中 → 端末: 0 左・1 中・2 右
-    m.shift = e.modifiers.find(L"S-") != std::wstring::npos;
-    m.meta = e.modifiers.find(L"M-") != std::wstring::npos;
-    m.control = e.modifiers.find(L"C-") != std::wstring::npos;
+    const key::Modifiers mods = key::modifiersOf(e.modifiers);  // 修飾の翻訳は鍵の層（KeyName）
+    m.shift = mods.shift;
+    m.meta = mods.meta;
+    m.control = mods.ctrl;
     const LineNo line = w.top + std::max(0, e.lineIndex);
     m.row = static_cast<int>(std::max<LineNo>(0, line - static_cast<LineNo>(histCount_)));
     // アプリへは押したマスの桁を送る（行末より右の空白や全角の右半分もそのまま。terminal.md §8）
@@ -607,11 +592,14 @@ void registerTerminalCommands(Editor& ed) {
   ed.implement(L"terminal-send-key", [e](const CallContext& c) {
     Term& t = requireTerminal(*e);
     const std::wstring k = c.string(L"key");
+    t.followOutput();
     if (!t.session().sendKey(k)) throw NemError(L"端末へ送れないキー: " + k);
     return Value::null();
   }).collect = pending;
   ed.implement(L"terminal-send-string", [e](const CallContext& c) {
-    requireTerminal(*e).session().sendString(c.string(L"text"));
+    Term& t = requireTerminal(*e);
+    t.followOutput();
+    t.session().sendString(c.string(L"text"));
     return Value::null();
   }).collect = pending;
   ed.implement(L"terminal-paste", [e](const CallContext& c) {
@@ -620,6 +608,7 @@ void registerTerminalCommands(Editor& ed) {
     if (c.has(L"text")) text = c.string(L"text");
     if (!text) text = e->currentKill(0);  // クリップボード → kill ring の最新（§7.5）
     if (!text || text->empty()) throw NemError(L"貼る文字列がありません");
+    t.followOutput();
     t.session().paste(*text);
     return Value::null();
   }).collect = pending;

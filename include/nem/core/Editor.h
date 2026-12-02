@@ -226,8 +226,15 @@ class CellSource {
   virtual std::wstring modeName() const = 0;        // モードラインのモード名
   virtual bool charMode() const = 0;                // 打鍵を端末へ送る状態
   virtual bool cursorVisible() const = 0;
-  virtual bool key(Editor& ed, const std::wstring& rawKey) = 0;  // 真なら食べた（前置きの途中・ミニバッファでは呼ばない）
-  virtual bool text(Editor& ed, const std::wstring& s) = 0;      // IME の確定文字列。真なら食べた
+  // char モードのとき、打鍵の行き先を決める物（キーはコマンドへの割り当て。AD-1・ad1-commands 段 4）。keymap は登録簿の keymaps の名前
+  // （エディタが取るキーだけを割り当て／Pass の印で持つ）。そこに無いキーは、文字（1 つの字・SPC）なら textCommand {text}・
+  // それ以外は keyCommand {key} を、キー・IME の確定文字列から呼ぶ。char モードでなければ nullopt
+  struct CharInput {
+    std::wstring keymap;
+    std::wstring textCommand;
+    std::wstring keyCommand;
+  };
+  virtual std::optional<CharInput> charInput() const { return std::nullopt; }
   virtual bool mouse(Editor& ed, Window& w, const input::MouseEvent& e) = 0;  // 真なら中核の既定の処理をしない
 };
 
@@ -413,7 +420,8 @@ class Editor {
   // ---- コマンドの実行
   // 対話で実行する（キー・M-x）。誤りはエコーに出す。
   void runCommand(const std::wstring& name, std::optional<long long> prefix = std::nullopt,
-                  const std::optional<std::wstring>& typed = std::nullopt);
+                  const std::optional<std::wstring>& typed = std::nullopt,
+                  const std::optional<std::wstring>& eventKey = std::nullopt);  // eventKey: 呼んだキー（端末の terminal-send-key が key に使う）
   Value call(const std::wstring& name, const Value& args = Value::obj());  // 対話なし。誤りは NemError
   // 打鍵 1 つ（keys §2.1）。remote の send-keys・マクロの再生も使う
   void handleKey(const std::wstring& key);
@@ -509,6 +517,9 @@ class Editor {
   std::unique_ptr<Impl> impl_;
   void closeCompletions();
   void dispatchKey(const std::wstring& rawKey);   // handleKey の本体（窓の打鍵と、1 文字の確定〔handleText〕の共通の入口）
+  // 端末の char モードの打鍵（引き順の ③ の前。ad1-commands §8・段 4）。キーマップ（charInput().keymap）に割り当ても「下位へ譲る」印も
+  // 無いキーは、端末へ送るコマンド（文字は textCommand・ほかは keyCommand）として走らせる。走らせたら真
+  bool handleCharModeKey(const std::wstring& key);
   bool handlePrefixKey(const std::wstring& key);  // 前置引数のキーを食べたら真（段 2 でキー状態とコマンドにする）
   CommandRegistry commands_;
   KeymapService keymaps_;

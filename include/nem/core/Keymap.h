@@ -19,7 +19,7 @@ namespace nem::core {
 // ------------------------------------------------------------
 class Keymap {
 public:
-    enum class Kind { None, Prefix, Command };
+    enum class Kind { None, Prefix, Command, Pass };  // Pass: このキーマップでは割り当てを持たず下位へ譲る（端末の terminal-char のエディタのキー。bindPass）
     struct Lookup {
         Kind kind = Kind::None;
         std::wstring command; // kind == Command のとき
@@ -30,6 +30,7 @@ public:
         std::wstring key;
         std::wstring command;
         std::wstring when;
+        bool pass = false;  // 下位へ譲る印（command は空。登録簿では null）
     };
     // 条件が今成り立つか（when の語を渡す）。無ければ全部成り立つ物として引く
     using WhenFn = std::function<bool(const std::wstring&)>;
@@ -47,6 +48,10 @@ public:
     // origin（任意）は割り当てを宣言した所（describe-key の「定義した場所」。ad1-commands §5.5 の 7）。
     void bind(const std::wstring& sequence, const std::wstring& command, const std::wstring& when = L"", const std::wstring& origin = L"");
     void bind(const std::vector<std::wstring>& keys, const std::wstring& command, const std::wstring& when = L"", const std::wstring& origin = L"");
+
+    // 「このキーは割り当てを持たず、下位のキーマップへ譲る」印を置く（Emacs の vterm-keymap-exceptions に当たる。引きは Kind::Pass を返す。
+    // 前置きの下に割り当ては置けない）。登録簿の keymaps では command が null の行。
+    void bindPass(const std::vector<std::wstring>& keys, const std::wstring& origin = L"");
 
     // 割り当てを外す（前置きの下もまとめて消える）。無ければ何もしない。
     void unbind(const std::vector<std::wstring>& keys);
@@ -89,6 +94,9 @@ struct KeymapStack {
     std::wstring keyStatePrinting;
     bool minibufferSelected = false;       // ミニバッファの窓を選んでいるか（真なら minor・major は飛ばす）
     const Keymap* minibuffer = nullptr;    // ミニバッファのキーマップ（selected のときだけ引く）
+    // いまのバッファが端末の char モードのときだけ非 null（引き順では terminal の前。ad1-commands §8・段 4）。ここに無いキーは
+    // 端末へ送る（terminalChar の未割り当ての規則。Editor::handleCharModeKey）。Pass の印のキーはエディタが取る
+    const Keymap* terminalChar = nullptr;
     const Keymap* terminal = nullptr;      // いまのバッファが端末のときだけ非 null にする
     std::vector<const Keymap*> minor;      // §4.2.1 の順（バッファごと → 全体 → 導出）
     std::vector<const Keymap*> major;      // 子 → 親 → … → fundamental-mode
@@ -160,6 +168,8 @@ public:
     std::function<std::pair<std::wstring, std::wstring>()> activeKeyState;
     // 起動で JS を読んでいる間だけ入る「いま宣言している所」（nem.defineKeymap・nem.bindKey が割り当てに付ける。describe-key の「定義した場所」）
     std::wstring declaringOrigin;
+    // バッファが端末の char モードなら、そのキーマップの名前（Editor が入れる。違えば空）。KeymapStack の terminalChar になる
+    std::function<std::wstring(BufferId)> terminalCharKeymap;
 
     KeymapService();
 

@@ -319,6 +319,7 @@ if ($Exe) {
             $unimpl = 0
             foreach ($map in $j.keymaps.PSObject.Properties) {
                 foreach ($b in $map.Value) {
+                    if ($null -eq $b.command) { continue }  # null は「下位のキーマップへ譲る」印（端末の terminal-char。ad1-commands 段 4）
                     $c = $cmds[[string]$b.command]
                     $why = $null
                     if (-not $c) { $why = "登録簿にコマンドが無い" }

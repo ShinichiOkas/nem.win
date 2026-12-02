@@ -47,13 +47,17 @@ bool isStringList(const Value* v) {
   return std::all_of(v->list.begin(), v->list.end(), [](const Value& x) { return x.isString(); });
 }
 
-std::vector<std::pair<std::wstring, std::wstring>> modeKeys(const std::wstring& mode, const Value* keys) {
+std::vector<std::pair<std::wstring, std::wstring>> modeKeys(const std::wstring& mode, const Value* keys, bool allowPass = false) {
   std::vector<std::pair<std::wstring, std::wstring>> out;
   if (!keys || keys->isNull()) return out;
   if (!keys->isObject()) throw NemError(mode + L": keys はオブジェクト（キー → コマンド名）");
   auto sorted = keys->object;
   std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
   for (const auto& [k, v] : sorted) {
+    if (allowPass && v.isNull()) {  // null = 下位のキーマップへ譲る印（defineKeymap だけ。ad1-commands §8）
+      out.emplace_back(k, std::wstring());
+      continue;
+    }
     if (!v.isString()) throw NemError(mode + L": keys の値はコマンド名（文字列）: " + k + L" = " + v.jsonString());
     out.emplace_back(k, v.s);
   }
@@ -398,7 +402,7 @@ class NemApiImpl final : public NemApi {
     if (name.empty()) throw NemError(L"defineKeymap: name が要ります");
     const Value* parent = spec.get(L"parent");
     if (parent && !parent->isNull() && !parent->isString()) throw NemError(L"defineKeymap: parent はキーマップの名前（文字列）");
-    const std::vector<std::pair<std::wstring, std::wstring>> keys = modeKeys(L"defineKeymap " + name, spec.get(L"keys"));
+    const std::vector<std::pair<std::wstring, std::wstring>> keys = modeKeys(L"defineKeymap " + name, spec.get(L"keys"), true);
     for (const auto& [k, c] : keys)
       if (key::splitSequence(k).empty()) throw NemError(L"defineKeymap " + name + L": キー列が空です");
     KeymapService& svc = ed_.keymaps();
@@ -406,7 +410,10 @@ class NemApiImpl final : public NemApi {
     const Keymap* oldParent = existed ? svc.find(name)->parent() : nullptr;
     try {
       Keymap& m = svc.define(name, parent && parent->isString() ? parent->s : L"");
-      for (const auto& [k, c] : keys) m.bind(k, c, L"", svc.declaringOrigin);
+      for (const auto& [k, c] : keys) {
+        if (c.empty()) m.bindPass(key::splitSequence(k), svc.declaringOrigin);
+        else m.bind(k, c, L"", svc.declaringOrigin);
+      }
     } catch (...) {
       if (existed) svc.find(name)->setParent(oldParent);
       throw;

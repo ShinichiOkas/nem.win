@@ -22,6 +22,12 @@ struct Key {
 // キー名を分解する。修飾は "C-" "M-" "S-" "s-" の繰り返し（順不同・重複可）。空文字列なら nullopt。
 std::optional<Key> parse(const std::wstring& keyName);
 
+// 修飾の前置き（"C-M-S-" のような物。マウス事象の modifiers）を分解する。端末のマウスの符号化などが使う（修飾の翻訳は鍵の層）。
+struct Modifiers {
+    bool ctrl = false, meta = false, shift = false;
+};
+Modifiers modifiersOf(const std::wstring& modifierPrefix);
+
 // 分解した形から正規の書き方へ（修飾は C- M- S- s- の順）。
 std::wstring format(const Key& k);
 

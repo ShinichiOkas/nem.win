@@ -71,6 +71,16 @@ std::wstring format(const Key& k) {
     return s;
 }
 
+Modifiers modifiersOf(const std::wstring& modifierPrefix) {
+    Modifiers m;
+    if (auto k = parse(modifierPrefix + L"a")) {
+        m.ctrl = k->ctrl;
+        m.meta = k->meta;
+        m.shift = k->shift;
+    }
+    return m;
+}
+
 std::wstring normalize(const std::wstring& keyName) {
     auto k = parse(keyName);
     if (!k) return keyName;

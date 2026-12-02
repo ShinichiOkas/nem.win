@@ -105,6 +105,12 @@ void setupRegistry(Editor& ed) {
     if (!s) return {};
     return {s->keymapName(), s->printingCommand()};
   };
+  ed.keymaps().terminalCharKeymap = [e](BufferId id) -> std::wstring {
+    Buffer* b = e->buffer(id);
+    if (!b || !b->cells) return {};
+    const auto in = b->cells->charInput();
+    return in ? in->keymap : std::wstring();
+  };
   ed.keymaps().registerCommands(ed.commands());
   ed.options().registerCommands(ed.commands(), [e] { return e->workingBuffer().id; });
   ed.modes().registerCommands(ed.commands(), [e] { return e->working().id; });

@@ -9,7 +9,8 @@ namespace nem::core {
 
 // ================================================================ コマンドの実行
 
-void Editor::runCommand(const std::wstring& requested, std::optional<long long> prefix, const std::optional<std::wstring>& typed) {
+void Editor::runCommand(const std::wstring& requested, std::optional<long long> prefix, const std::optional<std::wstring>& typed,
+                        const std::optional<std::wstring>& eventKey) {
   // 端末の char モードの貼り付け（terminal.md §6.2 の 5）は yank の本体が解決する（呼び口が名前を差し替えない。AD-1）
   const std::wstring& name = requested;
   const std::optional<long long> saved = prefix_;
@@ -17,7 +18,7 @@ void Editor::runCommand(const std::wstring& requested, std::optional<long long> 
   thisCommand_.clear();
   ++impl_->runDepth;
   try {
-    commands_.run(name, prefix, typed);
+    commands_.run(name, prefix, typed, nullptr, eventKey);
   } catch (const NemError& e) {
     message(e.message);
     beep();
@@ -297,10 +298,8 @@ void Editor::dispatchKey(const std::wstring& rawKey) {
     lastKeys.clear();
   }
   if (!state) {
-    // 端末の char モードは打鍵を先に受ける（C-x・M-x・C-c などは通して中核が引く）
-    if (!midSequence && !impl_->prefixActive && !minibufferSelected()) {
-      if (auto cells = current().cells; cells && cells->key(*this, rawKey)) return;
-    }
+    // 端末の char モード: エディタが取るキー（terminal-char の割り当て・Pass の印）以外は端末へ送るコマンドを走らせる
+    if (!midSequence && !impl_->prefixActive && !minibufferSelected() && handleCharModeKey(k)) return;
     // 前置引数（C-u・M-数字・M--）
     if (!midSequence && handlePrefixKey(k)) return;
   }
@@ -356,6 +355,22 @@ void Editor::dispatchKey(const std::wstring& rawKey) {
   }
 }
 
+bool Editor::handleCharModeKey(const std::wstring& k) {
+  auto cells = current().cells;
+  if (!cells) return false;
+  const auto in = cells->charInput();
+  if (!in) return false;
+  const Keymap* m = keymaps_.find(in->keymap);
+  if (!m) return false;  // キーマップが無ければエディタが取る（エディタへ戻るキーを失わない）
+  const Keymap::WhenFn* when = keymaps_.keyWhen ? &keymaps_.keyWhen : nullptr;
+  if (m->lookup({k}, when).kind != Keymap::Kind::None) return false;  // 割り当て・Pass の印はキー引きへ（terminal-char が terminal の前）
+  impl_->lastEvent = k;
+  if (auto t = key::insertedText(k); t && !t->empty()) runCommand(in->textCommand, std::nullopt, *t);
+  else runCommand(in->keyCommand, std::nullopt, std::nullopt, k);
+  impl_->lastEvent.clear();
+  return true;
+}
+
 bool Editor::keyWhenHolds(const std::wstring& when) const {
   if (when == L"prefix-not-integer") return !(impl_->prefixActive && impl_->prefixHasDigits);
   return true;
@@ -406,8 +421,13 @@ void Editor::handleText(const std::wstring& s) {
   // 2 文字以上の確定（日本語の変換の結果）は、打ちかけのキー列を捨てて入れる（keys §2.4 の 2）
   impl_->dispatcher.reset();
   clearMessage();
-  if (!minibufferSelected()) {
-    if (auto cells = current().cells; cells && cells->text(*this, s)) return;
+  if (!minibufferSelected()) {  // 端末の char モード: IME の確定列は端末へ送るコマンド（文字のコマンド）へ
+    if (auto cells = current().cells; cells) {
+      if (auto in = cells->charInput(); in && keymaps_.find(in->keymap)) {
+        runCommand(in->textCommand, std::nullopt, s);
+        return;
+      }
+    }
   }
   std::optional<long long> prefix;
   if (impl_->prefixActive) {

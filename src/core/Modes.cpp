@@ -426,7 +426,13 @@ KeymapStack ModeRegistry::keymapStack(BufferId buffer, bool minibufferSelected) 
         }
     }
     const BufferModeState* st = findState(buffer);
-    if (st && st->terminal) s.terminal = &keymaps_.terminal;
+    if (st && st->terminal) {
+        s.terminal = &keymaps_.terminal;
+        if (!minibufferSelected && keymaps_.terminalCharKeymap) {  // char モードなら、エディタのキーの印を持つキーマップが terminal の前に付く
+            const std::wstring name = keymaps_.terminalCharKeymap(buffer);
+            if (!name.empty()) s.terminalChar = keymaps_.find(name);
+        }
+    }
     for (const auto& n : enabledMinorModes(buffer)) {
         auto it = minors_.find(n);
         if (it != minors_.end() && it->second.keymap) s.minor.push_back(it->second.keymap.get());
