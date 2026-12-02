@@ -17,7 +17,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | 向き | 件数 | 表 |
 |---|---:|---|
 | **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
-| **Win → Mac**（決定済み。nem.win が先に実装した・実装の決定がある。nem.mac は未反映で、Mac も同じにする） | 52 | [2](#2-win--mac-の反映が要る決定済み) |
+| **Win → Mac**（決定済み。nem.win が先に実装した・実装の決定がある。nem.mac は未反映で、Mac も同じにする） | 58 | [2](#2-win--mac-の反映が要る決定済み) |
 | **未決**（利用者の判断待ち。決まるまで両版とも今のまま） | 0 | [3](#3-未決利用者の判断待ち) |
 | 反映が済んでいるもの | 18 | [4](#4-反映が済んでいるもの) |
 | Windows 固有（nem.mac は対象外） | 10 | [5](#5-windows-固有nemmac-は対象外) |
@@ -86,6 +86,12 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | [S-78](#s-78) | 12-02 | 両方（決定） | **用語の統一**（Emacs 文化に揃える）: library・package・built-in package・user package・feature。「拡張」「extension」「user-mode」を使わない | [共通仕様の文書 §2][spec-pkg] | 一部（文書の用語を直した。コードでは built-in package・user package・feature の語を `list-packages` などに使った） | 未反映（決定済み。Mac も同じにする） | [#51][i51] | 未定 |
 | [S-79](#s-79) | 12-03 | Win（決定） | **nem.mac の `modes` の撤廃・`scripts` への一本化**: JS のパッケージを入れる置き場の名前を `scripts` の 1 つにする。built-in は実行ファイルの隣（nem.win は `nem-resources\scripts\`、nem.mac は `nem.app/Contents/Resources/scripts/` とソースの `Resources/scripts/`）、user は `~/.nem/scripts/`。nem.win は旧 `nem-resources\modes\` を読まない | [共通仕様の文書 §2・§14 の 9][spec-pkg]・[#52][i52] | 起動版（`nem 0.1.9`。00:30 に置いた） | **未反映（決定済み。Mac も同じにする）** | [#52][i52] | 0.2 候補 |
 | [S-80](#s-80) | 12-03 | Win（決定） | **isearch の `C-w`**（Emacs の `isearch-yank-word-or-char`）: ポイント（後ろへの検索ではいまの一致の末尾）の語の終わりまで（語の直後なら次の語の終わりまで）、語でなければ 1 文字を検索語に足す。足した分は `DEL` が 1 まとまりで戻す。検索語に大文字が無ければ小文字にして足し、正規表現では記号を逃がす。以前は検索を終えて `kill-region` が走り、マークから先の本文が消えた | [features §9][spec-feat]・[#53][i53] | 起動版（`nem 0.1.10`。00:58 に置いた） | **未反映（決定済み。Mac も同じにする）** | [#53][i53] | 0.2 候補 |
+| [S-81](#s-81) | 12-03 | 両方（決定） | **操作はすべて名前付きコマンドで、キーは割り当てにすぎない（AD-1・AD-2）**: 読み取りの状態（検索中・置換中・y/n・前置引数・`C-x e` の後の `e`・補完の SPC/?）を「キーマップを持つ一時の状態」に統一し、状態のキーマップ（`isearch`・`query-replace`・`y-or-n-p`・`universal-argument`・`kmacro-repeat`・`minibuffer-completion`）を登録簿の `keymaps` に載せ、各キーを Emacs と同名のコマンドに割り当てる。**段 1: isearch の 7 コマンド**（`isearch-repeat-forward`・`isearch-repeat-backward`・`isearch-delete-char`・`isearch-exit`・`isearch-abort`・`isearch-yank-word-or-char`・`isearch-printing-char`。`C-M-s`・`C-M-r` は検索の種類によらず繰り返す・`C-j`・`TAB` は検索語へ・検索外で呼ぶと誤り `isearch is not active`・マクロの記録は今のまま結果の `search-forward`） | [共通仕様の文書](spec-ad1-commands.md) §5・§6・[#54][i54] | 未実装（決定済み。段 1） | 未反映（決定済み。Mac も同じにする）。nem.mac の逸脱は `ISearch.swift` の `isearchHandle`・`Editor.swift` の `handleKey` | [#54][i54] | 0.2 候補 |
+| S-82 | 12-03 | 両方（決定） | **段 2: query-replace の答え 9 つ**（`query-replace-act`・`-skip`・`-act-and-show`・`-act-and-exit`・`-exit`・`-automatic`・`-backup`・`-help`・`-quit`）・y-or-n-p（`y-or-n-p-insert-y/n/other`）・前置引数（`universal-argument-more`・`digit-argument`・`negative-argument` が `handleKey` を呼ばない）・kmacro の `e`・補完のキーマップ | [共通仕様の文書](spec-ad1-commands.md) §7 | 未実装（決定済み） | 未反映（決定済み。Mac も同じにする）。逸脱: `QueryReplace.swift`・`CommandSystem.swift`（`prefixHandleDigit`）・`Macros.swift`・`Editor.swift:482` | [#54][i54] | 0.2 候補 |
+| S-83 | 12-03 | 両方（決定） | **段 3・4: 読み取りの `C-g`・`SPC` の比較を鍵の層の関数へ・端末の char モードの振り分けを端末のキーマップへ**（`terminal-char` のキーマップ。送出そのものは今のまま対象外） | [共通仕様の文書](spec-ad1-commands.md) §2.1・§9 | 未実装（決定済み） | 未反映（決定済み。Mac も同じにする）。逸脱: `Editor.swift:384-398`・`EditingExtras.swift`・`Help.swift` | [#54][i54] | 0.2 候補 |
+| S-84 | 12-03 | 両方（決定） | **段 5: マウス・窓・OS 連携をコマンドにする**: マウスをキー事象（`<down-mouse-1>` ほか）にして `mouse-set-point`・`mouse-set-region`・`mouse-select-window`・`mwheel-scroll` へ割り当て。窓の閉じる→`delete-frame {frame}`、OS からの open・起動引数→`find-file {path,line,column}`、共有・ドラッグ出し→`share-region`・`drag-region`（nem.win）。メニューは名前を呼ぶだけ（nem.mac は適合） | [共通仕様の文書](spec-ad1-commands.md) §8 | 未実装（決定済み） | 未反映（決定済み。Mac も同じにする）。逸脱: `FrameView.swift`・`AppDelegate.swift`・`ExternalOpen.swift` | [#54][i54] | 0.2 候補 |
+| S-85 | 12-03 | 両方（決定） | **段 6: JS API の直接操作をコマンド経由に**: `nem.gotoChar`・`nem.findFile`・`nem.message`・`nem.setBufferText`・`nem.insert` が登録簿のコマンドを呼ぶ。コマンド `message`・`set-buffer-text` を足す（js-api §3.1 の文を直す） | [共通仕様の文書](spec-ad1-commands.md) §8 | 未実装（決定済み） | 未反映（決定済み。Mac も同じにする）。逸脱: `Scripting.swift:190-193`・`:224-227`・`:264-272` | [#54][i54] | 0.2 候補 |
+| [S-86](#s-86) | 12-03 | Win（決定） | **再発防止 `scripts/ad1-check.ps1`**（キー名の直接比較・`onKey`・コマンドからの `handleKey`・窓/OS の入口の直接操作・登録簿の `keymaps` の整合を検出し、基線 `scripts/ad1-baseline.txt` に無い違反で失敗。`regress.ps1` の先頭から走る）。役への依頼の必須項目（`docs/build-brief.md`） | [共通仕様の文書](spec-ad1-commands.md) §3 | 台本（製品の動作は変えない。基線 50 件） | 未反映（決定済み。Mac も同じにする: nem.mac の `Sources/` に同じ検査の台本を置き、基線を作る） | [#54][i54] | 対象外（台本） |
 
 ## 3. 未決（利用者の判断待ち）
 
@@ -207,6 +213,14 @@ nem.win の側: 旧 `nem-resources\modes\` は読まない（読む場所は `sc
 7. 記録（マクロ）・終わるときのマーク・`C-g`・`RET` は変えない。
 
 確かめ: `scripts/regress.ps1` の `isearch-cw`（語の途中・続けて・`DEL`・大小・正規表現・後ろ・日本語・改行・バッファの終わり・本文が消えないこと・先に文字を打った後）。nem.mac は `ISearch.swift` の `isearchHandle` に `C-w` を足し、features §9 の表・既知の保留・台本（`conformance/*.json` に `C-s C-w` の台本）を直す。
+
+**補足（2026-12-03）**: `C-w` の**動き**は決定済みで、起動版 0.1.10 に入っている。ただし**コマンド化は未実施**（今の実装は検索中のキーの連鎖 `onKey` に足した物で、登録簿に `isearch-yank-word-or-char` が無い。AD-1・AD-2 に反するもとからの逸脱）。コマンド化は [S-81](#s-81)（段 1）で行う。
+
+#### S-81
+利用者の指摘（2026-12-03）: 「isearch-yank-word-or-charと同じです、という表現が引っ掛かった。isearch-yank-word-or-charを実装してキーをバインドしたんだよな？操作はすべてツールとして実装されていて、それにキーが割り当てられているだけという基本思想はちゃんと維持されているだよな？」→ 続けて「ストップ。全部の実装を「基本思想（AD-1）」に従ったものに直せ。てっていてきに直せ。またか？また基本ルールを無視して作って丸ごとやり直すのか？」。全体の仕様・全数の洗い出し・段階は [spec-ad1-commands.md](spec-ad1-commands.md)。段 1 の決定: 検索用のキーマップ `isearch`（Emacs の `isearch-mode-map`）に、`C-s`・`C-M-s`→`isearch-repeat-forward`、`C-r`・`C-M-r`→`isearch-repeat-backward`、`DEL`→`isearch-delete-char`、`RET`・`C-m`→`isearch-exit`、`C-g`→`isearch-abort`、`C-w`→`isearch-yank-word-or-char`、文字・`SPC`・`C-j`・`TAB`・IME 確定列（暗黙）→`isearch-printing-char`。割り当ての無いキーは検索を終えて普通に処理する（今のまま）。全部 `remote: write`・`rec: false`（検索の結果は今までどおり 1 つの `search-forward {string,count}` で記録）。検索外で呼ぶと誤り。Emacs の `isearch.el`（master）で確かめた。nem.mac の変更: features §9 の表にコマンド名の列・`commands.md`・`keys.md` §4・`concepts.md`・registry・台本 26（案）。
+
+#### S-86
+再発防止の台本。`scripts/ad1-check.ps1` を `scripts/regress.ps1` の先頭から走らせる。基線は 50 件（キー名の直接比較・`onKey`・`handleKey` の逆向き・窓/OS の入口）。基線は段ごとに減らし、最後に空にする。
 
 ### nem.mac の更新
 
@@ -408,7 +422,7 @@ nem.win だけの built-in の置き場は根の `resources/scripts/`（nem.mac 
 
 **何を書くか。**
 
-- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-81。
+- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-87。
 - 日付は、変更・決定した日（未決は記録した日）。2026 年は月日だけを書く。
 - 「側」は **Win**（nem.win で変えた・気づいて違えた）、**Mac**（nem.mac で変えた）、**両方（決定）**（両版に効く決定。どちらもまだ変えていない物を含む）、**両方（未決）**（どちらもまだ変えていない。利用者が決めていない）。根拠（commit か文書）が無ければ「不明」と書き、推測で埋めない。
 - 仕様書があれば、節までのリンクを付ける。nem.mac の文書は commit を固定した URL、nem.win の文書は相対リンク。無ければ「仕様書なし」。
@@ -567,3 +581,4 @@ nem.win だけの built-in の置き場は根の `resources/scripts/`（nem.mac 
 [i51]: https://github.com/ShinichiOkas/nem.win/issues/51
 [spec-feat]: https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/features.md
 [i53]: https://github.com/ShinichiOkas/nem.win/issues/53
+[i54]: https://github.com/ShinichiOkas/nem.win/issues/54
