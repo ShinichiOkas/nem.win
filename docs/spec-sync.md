@@ -8,7 +8,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 |---|---|
 | nem.mac の最新（この表が調べた所まで） | `main` の [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637) |
 | nem.win が合わせている nem.mac の版 | [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637)（`main` の submodule） |
-| nem.win の起動版 | `nem 0.1.10`（`C-s C-w`（S-80）・`nem.generate`・`M-x doctor`・パッケージ（S-71〜S-76）を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
+| nem.win の起動版 | `nem 0.1.11`（`*Packages*` の `g`・`r` = `revert-buffer`（S-91）・`C-s C-w`（S-80）・`nem.generate`・`M-x doctor`・パッケージ（S-71〜S-76）を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
 
