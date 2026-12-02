@@ -1,7 +1,7 @@
 ﻿# 抽出器: files-state（files-state.md: 状態の置き場のファイルの一覧・形式・書き出しの規則・環境変数・文言）
 #   仕様の側: docs\spec\files-state.md（§1.2 の表・§1.4〜§1.7 の JSON の例・環境変数の名前・文言）だけ。
 #   win の側: 隔離した NEM_HOME で nem --drive を起動し、設定の保存・マクロの記録と命名・ミニバッファの確定・compile を行って書き出させたファイルの形式（BOM なし・JSON の型）を読む。
-#   -Static のときは実機の写し（outifacewin-files-state.json。実行ファイルの印が合うときだけ）。
+#   -Static のときは実機の写し（out\iface\win-files-state.json。実行ファイルの印が合うときだけ）。
 #   レコード: file:<名前>（kind・bom・shape）・env:<名前>（実機のソースにあるか）・msg:<文言>（固定の断片が実機のソースにあるか）
 param([string]$Party, [hashtable]$Ctx)
 . (Join-Path $PSScriptRoot "_drive.ps1")
@@ -72,11 +72,11 @@ function Get-SourceRecs {
         New-IfaceRec -Family files-state -Id "env:$m" -Attrs @{ inSource = $(if ($blob.Contains($m)) { "true" } else { "false（ソースに無い）" }) }
     }
     foreach ($m in (Get-SpecMessages $fsMd)) {
-        $needle = Get-MessageNeedle $m
-        New-IfaceRec -Family files-state -Id ("msg:" + $m) -Attrs @{ inSource = $(if ($needle.Length -ge 3 -and $blob.Contains($needle)) { "true" } else { "false（断片「$needle」がソースに無い）" }) }
+        $miss = Find-MissingMessagePart $m $blob
+        New-IfaceRec -Family files-state -Id ("msg:" + $m) -Attrs @{ inSource = $(if ($miss -eq "") { "true" } else { "false（断片「$miss」がソースに無い）" }) }
     }
 }
-if ($Ctx.Static) { return @(@(Read-WinCache $Ctx "files-state") + @(Get-SourceRecs)) }
+if ($Ctx.Static) { $c = @(Read-WinCache $Ctx "files-state" | Where-Object { $null -ne $_ }); if ($c.Count -gt 0) { return @($c + @(Get-SourceRecs)) } }   # 写しが無い・古いときは、実機を起こして作り直す
 function Write-File([string]$p, [string]$t) { New-Item -ItemType Directory -Force -Path (Split-Path $p -Parent) | Out-Null; [System.IO.File]::WriteAllText($p, $t, $script:Utf8) }
 $d = New-IfaceHome $Ctx "files-state" {
     param($h)

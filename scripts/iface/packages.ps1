@@ -1,6 +1,6 @@
 ﻿# 抽出器: packages（packages.md: nem.packages() の行の鍵と型・状態と由来の値・ヘッダの鍵・要求を満たさない理由の文言・無効化の理由・読み込みの順と対象のファイル・文言）
 #   仕様の側: docs\spec\packages.md（§2.2・§3.1・§3.2・§4.6・§5 の表と文）だけ。win の側: 隔離した nem --drive に見本のパッケージを置いて nem.packages() を JSON に書き出す（4 回起動: 既定・-q・package-load-list の 2 種）。
-#   -Static のときは実機の写し（outifacewin-packages.json。実行ファイルの印が合うときだけ）。文言は仕様の文言の固定の断片が実機のソースにあるかを見る。
+#   -Static のときは実機の写し（out\iface\win-packages.json。実行ファイルの印が合うときだけ）。文言は仕様の文言の固定の断片が実機のソースにあるかを見る。
 param([string]$Party, [hashtable]$Ctx)
 . (Join-Path $PSScriptRoot "_drive.ps1")
 $out = New-Object System.Collections.ArrayList
@@ -85,11 +85,11 @@ function Get-SourceRecs {
     # 文言: 固定の断片が実機のソース（C++・同梱の JS）にあるか（実機を起こさず、いつでも取る）
     $blob = Get-SourceBlob $Ctx
     foreach ($m in (Get-SpecMessages $pkMd)) {
-        $needle = Get-MessageNeedle $m
-        New-IfaceRec -Family packages -Id ("msg:" + $m) -Attrs @{ inSource = $(if ($needle.Length -ge 3 -and $blob.Contains($needle)) { "true" } else { "false（断片「$needle」がソースに無い）" }) }
+        $miss = Find-MissingMessagePart $m $blob
+        New-IfaceRec -Family packages -Id ("msg:" + $m) -Attrs @{ inSource = $(if ($miss -eq "") { "true" } else { "false（断片「$miss」がソースに無い）" }) }
     }
 }
-if ($Ctx.Static) { return @(@(Read-WinCache $Ctx "packages") + @(Get-SourceRecs)) }
+if ($Ctx.Static) { $c = @(Read-WinCache $Ctx "packages" | Where-Object { $null -ne $_ }); if ($c.Count -gt 0) { return @($c + @(Get-SourceRecs)) } }   # 写しが無い・古いときは、実機を起こして作り直す
 function Write-File([string]$p, [string]$t) { New-Item -ItemType Directory -Force -Path (Split-Path $p -Parent) | Out-Null; [System.IO.File]::WriteAllText($p, $t, $script:Utf8) }
 function New-PkgHome([string]$h) {
     $s = Join-Path $h "scripts"

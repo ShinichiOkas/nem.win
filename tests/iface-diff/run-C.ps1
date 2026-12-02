@@ -1,5 +1,5 @@
 ﻿# iface-diff の抽出器（files-state・packages・features・conformance-scripts）の変異試験: 仕様や宣言を壊して、検査が差・古い宣言・根拠なしを見逃さないことを確かめる。
-#   実機は起こさない（-Static。features・packages・files-state は実機の写し outifacewin-*.json を、試験用の実行ファイルの印つきで作って読ませる）。
+#   実機は起こさない（-Static。features・packages・files-state は実機の写し out\iface\win-*.json を、試験用の実行ファイルの印つきで作って読ませる）。
 #   使い方: powershell -NoProfile -File tests\iface-diff\run-C.ps1
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -36,7 +36,7 @@ try {
         $specRecs = & (Join-Path $root "scripts\iface\features.ps1") -Party spec -Ctx @{ Root = $root; Exe = $ctx.Exe; Static = $true; OutDir = $tmp }
         $recs = @($specRecs | ForEach-Object {
                 $a = [ordered]@{}; foreach ($k in $_.attrs.Keys) { $a[$k] = $_.attrs[$k] }
-                if ($_.id -eq "feature:command") { $a["version"] = $commandVersion }
+                if ($_.id -eq "feature:command" -and $commandVersion) { $a["version"] = $commandVersion }
                 [pscustomobject]@{ family = $_.family; id = $_.id; attrs = $a; planned = $_.planned }
             })
         Save-WinCache $ctx "features" $recs
@@ -44,10 +44,10 @@ try {
 
     # 1. features: 仕様と同じ写しなら差 0。機能の版が違えば attr の差・宣言があれば合格・古い宣言は違反・根拠なしは違反
     $r1 = New-Root "features"
-    Write-FeatureCache $r1 "1.0"
+    Write-FeatureCache $r1 ""
     $j = Invoke-Diff $r1 @("features")
     Check "features.clean" ($j -and $j.ok -and $j.winDiffs.Count -eq 0) "差が出る: $($j | ConvertTo-Json -Depth 4 -Compress)"
-    Write-FeatureCache $r1 "1.1"
+    Write-FeatureCache $r1 "9.9"
     $j = Invoke-Diff $r1 @("features")
     Check "features.attr-detected" ($j -and -not $j.ok -and @($j.winDiffs | Where-Object { $_.id -eq "win:features.attr.feature:command.version" -and $_.class -eq "undeclared" }).Count -eq 1) "版の違いを見逃す"
     $pk = Join-Path $r1 "docs\osdepend\packages.md"
@@ -57,17 +57,17 @@ try {
     [System.IO.File]::WriteAllText($pk, $t, (New-Object System.Text.UTF8Encoding($false)))
     $j = Invoke-Diff $r1 @("features")
     Check "features.declared-passes" ($j -and $j.ok -and @($j.winDiffs | Where-Object { $_.class -eq "declared" }).Count -eq 1) "宣言があっても通らない: $($j | ConvertTo-Json -Depth 4 -Compress)"
-    Write-FeatureCache $r1 "1.0"
+    Write-FeatureCache $r1 ""
     $j = Invoke-Diff $r1 @("features")
     Check "features.stale-declaration-detected" ($j -and -not $j.ok -and @($j.violations | Where-Object { $_ -like "古い宣言*" }).Count -eq 1) "古い宣言を見逃す"
     [System.IO.File]::WriteAllText($pk, ($t -replace "試験用の根拠", "未記入"), (New-Object System.Text.UTF8Encoding($false)))
-    Write-FeatureCache $r1 "1.1"
+    Write-FeatureCache $r1 "9.9"
     $j = Invoke-Diff $r1 @("features")
     Check "features.empty-rationale-detected" ($j -and -not $j.ok -and @($j.violations | Where-Object { $_ -like "宣言の根拠が空*" }).Count -eq 1) "根拠なしを見逃す"
 
     # 2. features: 仕様の表が壊れたら未抽出としてエラー
     $r2 = New-Root "features-unextracted"
-    Write-FeatureCache $r2 "1.0"
+    Write-FeatureCache $r2 ""
     $sp = Join-Path $r2 "docs\spec\packages.md"
     $s = Read-Utf8 $sp
     [System.IO.File]::WriteAllText($sp, ($s -replace "\| ``buffer`` \|[^\r\n]*\|", "| ``buffer`` | x |"), (New-Object System.Text.UTF8Encoding($false)))
@@ -76,10 +76,10 @@ try {
 
     # 3. -Static で実機の写しが古い（実行ファイルの印が違う）→ エラー
     $r3 = New-Root "features-stale-cache"
-    Write-FeatureCache $r3 "1.0"
+    Write-FeatureCache $r3 ""
     [System.IO.File]::WriteAllText((Join-Path $r3 "out\nem\nem.exe"), "dummy2-longer", (New-Object System.Text.UTF8Encoding($false)))
     $j = Invoke-Diff $r3 @("features")
-    Check "features.stale-cache-is-error" ($j -and -not $j.ok -and @($j.errors | Where-Object { $_ -like "*実機の写し*古い*" }).Count -ge 1) "古い写しで合格させる"
+    Check "features.stale-cache-is-error" ($j -and -not $j.ok -and @($j.errors | Where-Object { $_ -like "抽出器の失敗: features の win*" }).Count -ge 1) "古い写しで合格させる"
 
     # 4. conformance-scripts: 実行器が受けない段の種類を仕様に足すと差（missing）が出る。台本が使う鍵が実行器に無いと executable の差
     $r4 = New-Root "conf"
@@ -97,6 +97,11 @@ try {
     [System.IO.File]::WriteAllText($cpp, ($src -replace 'step\.get\(L"readFile"\)', 'step.get(L"readFileX")'), (New-Object System.Text.UTF8Encoding($false)))
     $j = Invoke-Diff $r4 @("conformance-scripts")
     Check "conformance.executor-loses-step-detected" ($j -and @($j.winDiffs | Where-Object { $_.id -eq "win:conformance-scripts.missing.stepkind:readFile" }).Count -eq 1 -and @($j.winDiffs | Where-Object { $_.id -like "win:conformance-scripts.attr.script:09-files-coding.executable" }).Count -eq 1) "実行器から段を消しても気づかない"
+    # 5. 文言の固定の断片がソースに無ければ見つける（Find-MissingMessagePart）。穴 <…> の外の 3 字以上の断片が全部要る
+    $blob = "パッケージを読み込まなかった: x（y）"
+    Check "msg.present" ((Find-MissingMessagePart "パッケージを読み込まなかった: <名前>（<理由>）" $blob) -eq "") "あるのに無いと言う"
+    Check "msg.absent-detected" ((Find-MissingMessagePart "存在しない文言です: <名前>" $blob) -ne "") "無い文言を見逃す"
+    Check "msg.second-part-detected" ((Find-MissingMessagePart "パッケージを読み込まなかった: <名前>の後ろの断片" $blob) -ne "") "穴の後ろの断片を見逃す"
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }

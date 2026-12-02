@@ -295,17 +295,7 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
         bad(L"例外 " + utf8ToWide(e.what()));
       }
     };
-    if (const Value* clip = step.get(L"clipboard")) {  // 手元の段: ほかのアプリがコピーした
-      onCore(ed, [&] {
-        if (!clip->isNull()) *fakeClipboard = clip->s;
-      });
-      continue;
-    }
-    if (const Value* want = step.get(L"clipboardIs")) {  // 手元の段: いまのクリップボード
-      if (*fakeClipboard != want->s) fail(index, L"clipboardIs: 期待 " + want->jsonString() + L" / 実際 " + Value::string(*fakeClipboard).jsonString());
-      continue;
-    }
-    if (const Value* wait = step.get(L"sleep")) {  // 手元の確かめ用の段（共通の台本には無い）: タイマーを待つ
+    if (const Value* wait = step.get(L"sleep")) {  // 共通仕様の段（conformance.md §2）: 主ループを回して待つ
       Sleep(static_cast<DWORD>(wait->i));
       continue;
     }

@@ -15,7 +15,6 @@ function New-IfaceHome([hashtable]$Ctx, [string]$Name, [scriptblock]$Setup = $nu
 
 # nem --drive を隔離環境で 1 回走らせ、出力の文字列を返す。$Lines は台本の行。$ExtraArgs は -q など。
 function Invoke-IfaceDrive1([hashtable]$Ctx, [string]$Dir, [string[]]$Lines, [string[]]$ExtraArgs = @()) {
-    if ($Ctx.Static) { throw "実機が要る（-Static では取れない）" }
     if (-not (Test-Path -LiteralPath $Ctx.Exe)) { throw "実機がない: $($Ctx.Exe)" }
     $scriptFile = Join-Path $Dir "script.txt"
     $outFile = Join-Path $Dir "out.txt"
@@ -102,6 +101,10 @@ function Get-SourceBlob([hashtable]$Ctx) {
                 [void]$sb.AppendLine((Read-Utf8 $f.FullName))
             }
         }
+        foreach ($f in @("install.ps1", "build.ps1", "install.bat")) {   # インストーラ（files-state.md §5.1 の AGENT_INSTALL_DIR など）
+            $p = Join-Path $Ctx.Root $f
+            if (Test-Path -LiteralPath $p) { [void]$sb.AppendLine((Read-Utf8 $p)) }
+        }
         $script:SrcBlob = $sb.ToString()
     }
     $script:SrcBlob
@@ -120,13 +123,22 @@ function Save-WinCache([hashtable]$Ctx, [string]$Name, $Recs) {
     [System.IO.File]::WriteAllText((Join-Path $dir ("win-" + $Name + ".json")), ($o | ConvertTo-Json -Depth 6), $script:Utf8)
 }
 function Read-WinCache([hashtable]$Ctx, [string]$Name) {
+    # 実機の写し（実行ファイルの印が合う物）。無い・古いときは $null（呼ぶ側が実機を起こして作り直す）
     $p = Join-Path $Ctx.Root ("out\iface\win-" + $Name + ".json")
-    if (-not (Test-Path -LiteralPath $p)) { throw "-Static: 実機の写し out\iface\win-$Name.json が無い（実機つきの回（-Static なし）で作る）" }
+    if (-not (Test-Path -LiteralPath $p)) { return $null }
     $o = ConvertFrom-Json (Read-Utf8 $p)
-    if ($o.stamp -ne (Get-ExeStamp $Ctx)) { throw "-Static: 実機の写し out\iface\win-$Name.json が古い（実行ファイルが変わった。-Static なしで作り直す）" }
+    if ($o.stamp -ne (Get-ExeStamp $Ctx)) { return $null }
     foreach ($r in @($o.recs)) {
         $a = [ordered]@{}
         foreach ($pr in $r.attrs.PSObject.Properties) { $a[$pr.Name] = [string]$pr.Value }
         [pscustomobject]@{ family = $r.family; id = $r.id; attrs = $a; planned = [bool]$r.planned }
     }
+}
+
+# 文言の固定の断片（穴 <…> と … で区切った各部分。3 字以上）が全部ソースにあるか。全部あれば "" を、無い断片があればその最初の物を返す
+function Find-MissingMessagePart([string]$Msg, [string]$Blob) {
+    $parts = @($Msg -split "<[^>]*>|…" | ForEach-Object { $_.Trim(" ", ":", ",", "、", "：", "`"", "'", "（", "）", "・", "／", "/") } | Where-Object { $_.Length -ge 3 })
+    if ($parts.Count -eq 0) { return "（固定の断片が無い）" }
+    foreach ($p in $parts) { if (-not $Blob.Contains($p)) { return $p } }
+    ""
 }

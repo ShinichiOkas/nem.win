@@ -1,5 +1,5 @@
 ﻿# 抽出器: features（機能ごとの版・共通仕様の版・版の表記）。仕様の側: packages.md §4.4 の表・README.md の共通仕様の版・features.md §22 の版の表記・
-#   packages.md §4.5 の値の規則。win の側: 実機の nem.features()・nem.specVersion・version（隔離した nem --drive の M-:）。-Static のときは実機の写し（outifacewin-features.json）
+#   packages.md §4.5 の値の規則。win の側: 実機の nem.features()・nem.specVersion・version（隔離した nem --drive の M-:）。-Static のときは実機の写し（out\iface\win-features.json）
 #   レコード: feature:<機能名>（version）・spec-version（値・version.txt との整合・書き換えられないこと）・version-format（版の表記の形・大.小が共通仕様の版と同じ）・features-fresh（呼ぶたびに新しい物）
 param([string]$Party, [hashtable]$Ctx)
 . (Join-Path $PSScriptRoot "_drive.ps1")
@@ -38,7 +38,7 @@ if ($Party -eq "spec") {
 }
 
 # ---- win
-if ($Ctx.Static) { return @(Read-WinCache $Ctx "features") }
+if ($Ctx.Static) { $c = @(Read-WinCache $Ctx "features" | Where-Object { $null -ne $_ }); if ($c.Count -gt 0) { return $c } }   # 写しが無い・古いときは、実機を起こして作り直す
 $d = New-IfaceHome $Ctx "features"
 $vt = (Read-Utf8 (Join-Path $Ctx.Root "version.txt")).Trim()
 $expr = "JSON.stringify({s: nem.specVersion, f: nem.features(), ro: (function () { var a = nem.specVersion; try { nem.specVersion = 'x'; } catch (e) { return 'throws'; } return nem.specVersion === a ? 'true' : 'false'; })(), fresh: nem.features() !== nem.features(), v: nem.call('version')})"
