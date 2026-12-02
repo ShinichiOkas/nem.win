@@ -451,7 +451,7 @@ M-x name-last-kbd-macro で名前を付けるとコマンドになる。
 - 重なる一致（必須）: 後ろへの文字列の検索は、一致の終わりがポイント以下のものだけを探す（ポイントをまたぐ一致は採らない）。`C-r` を続けると、いまの一致の終わりの 1 つ前から探すので、重なる一致も 1 つずつ見つける。正規表現の後ろへの検索は、バッファの頭から重ならない一致を並べ、頭がポイントより前の最後のものを採る（頭がポイントより前なら、ポイントをまたぐ一致も採る。頭から並べた列に入らない重なる一致は見つけない）。正規表現の `C-M-r` を続けると、いまの一致の**頭**から探す（前の一致へ移る。同じ一致には当たらない）。失敗した後の `C-s`／`C-r` は、前の一致が残っていても先頭（末尾）から回り込む。
 - 見つからないとき（失敗）は鳴らし、ポイントは動かさない。
 - 終えたとき、ポイントが始めた位置から動いていれば、始めた位置にマークを置く（「`Mark saved where search started`」）。
-- エコー: 「`[Failing ][Regexp ]I-search[ backward]: <語>[ [incomplete input]]`」。正規表現が書きかけで読めないときは `[incomplete input]` を付け、ポイントは動かさない。
+- エコー（Emacs の `isearch-message-prefix`。`isearch.el` 3538。独立レビュー N6 で決定）: 「`<接頭辞>I-search[ backward]: <語>[ [incomplete input]]`」。接頭辞は小文字の語を次の順に並べ、**全体の先頭の 1 字だけを大文字にする**: `failing `（失敗している）・`wrapped `（失敗の後の `C-s`／`C-r` で端から探し直した。`over` を前に付けて `overwrapped `〔回り込んだ後にポイントが始めた位置を、検索の向きに越えた〕）・`case-sensitive `（失敗していて、大小を区別している）・`regexp `（正規表現）か `word `・`symbol `・`char-fold `。例: `I-search: foo`・`Failing I-search: foo`・`Wrapped I-search: foo`・`Overwrapped I-search: foo`・`Failing regexp I-search: zzz`・`Failing case-sensitive I-search: F`・`Failing I-search backward: zzz`。回り込みの印は、検索語を `DEL` で削って探し直すと消える。正規表現が書きかけで読めないときは `[incomplete input]` を付け、ポイントは動かさない。
 - 一致の強調表示（推奨）。
 
 **大小の区別**（必須）: 検索語に**大文字が 1 つも無ければ**大小を区別しない（Unicode の小文字化で比べる）。1 つでもあれば区別する。照合の単位は文字（書記素）。

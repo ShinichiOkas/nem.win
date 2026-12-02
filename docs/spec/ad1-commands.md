@@ -211,20 +211,20 @@ AD-1: 「**機能はまずコマンドとして登録する。キー・メニュ
 | `RET`・`<return>` | `isearch-exit` | `RET`・`C-m` を割り当て（段 1） |
 | `C-g` | `isearch-abort` | 割り当て（段 1） |
 | `C-u`・`M-0`〜`M-9`・`M--`（`isearch-allow-prefix`。`isearch.el:3119`・`3195-3270`） | `universal-argument`・`digit-argument`・`negative-argument`（`isearch-mode-map` には無く、`isearch-pre-command-hook` が前置引数のコマンドなら検索を終えない） | **検索を終えず、前置引数だけ積む**（段 1。§5.1 の規則。続く `C-s` が `count` を使う。見える変更） |
-| `ESC ESC ESC` | `isearch-cancel` | 割り当て（段 7。nem.win 0.1.29 で実装） |
+| `ESC ESC ESC` | `isearch-cancel` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装） |
 | `C-w` | `isearch-yank-word-or-char` | 割り当て（段 1） |
 | 文字・`SPC`・`S-SPC` | `isearch-printing-char`（`(char count)`） | 暗黙の割り当て（§5.1。段 1） |
 | `C-j`・`TAB` | `isearch-printing-char`（改行・タブを検索語へ） | 割り当て（段 1。Emacs と同じ） |
-| `C-q` | `isearch-quote-char` | 割り当て（段 7。nem.win 0.1.29 で実装。決定は §6.7） |
-| `C-y` | `isearch-yank-kill` | 割り当て（段 7。nem.win 0.1.29 で実装。決定は §6.7） |
-| `M-y` | `isearch-yank-pop-only` | 割り当て（段 7。nem.win 0.1.29 で実装。決定は §6.7） |
-| `M-n`・`M-p` | `isearch-ring-advance`・`isearch-ring-retreat` | 割り当て（段 7。nem.win 0.1.29 で実装。決定は §6.7） |
-| `C-M-w`・`C-M-d`・`C-M-y`・`C-M-z`・`M-s C-e` | `isearch-yank-symbol-or-char`・`isearch-del-char`・`isearch-yank-char`・`isearch-yank-until-char`・`isearch-yank-line` | 割り当て（段 7。nem.win 0.1.29 で実装。決定は §6.7） |
-| `M-c`・`M-s c`／`M-r`・`M-s r`／`M-s w`・`M-s _`・`M-s '`・`M-s SPC`・`M-s i` | `isearch-toggle-case-fold`・`isearch-toggle-regexp`・`isearch-toggle-word`・`-symbol`・`-char-fold`・`-lax-whitespace`・`-invisible` | 割り当て（段 7。nem.win 0.1.29 で実装。決定は §6.7） |
-| `M-e`・`M-s e` | `isearch-edit-string` | 割り当て（段 7。nem.win 0.1.29 で実装。決定は §6.7） |
-| `M-%`・`C-M-%` | `isearch-query-replace`・`isearch-query-replace-regexp` | 割り当て（段 7。nem.win 0.1.29 で実装。決定は §6.7） |
-| `M-s o`・`M-s h r`・`M-s h l`・`M-s M-<`・`M-s M->` | `isearch-occur`・`isearch-highlight-regexp`・`isearch-highlight-lines-matching-regexp`・`isearch-beginning-of-buffer`・`isearch-end-of-buffer` | 割り当て（段 7。nem.win 0.1.29 で実装。決定は §6.7） |
-| `C-h` ほか（`isearch-help-map`・`<f1>`・`?`） | `isearch-help-for-help` ほか | 割り当て（段 7。nem.win 0.1.29 で実装。決定は §6.7） |
+| `C-q` | `isearch-quote-char` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
+| `C-y` | `isearch-yank-kill` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
+| `M-y` | `isearch-yank-pop-only` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
+| `M-n`・`M-p` | `isearch-ring-advance`・`isearch-ring-retreat` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
+| `C-M-w`・`C-M-d`・`C-M-y`・`C-M-z`・`M-s C-e` | `isearch-yank-symbol-or-char`・`isearch-del-char`・`isearch-yank-char`・`isearch-yank-until-char`・`isearch-yank-line` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
+| `M-c`・`M-s c`／`M-r`・`M-s r`／`M-s w`・`M-s _`・`M-s '`・`M-s SPC`・`M-s i` | `isearch-toggle-case-fold`・`isearch-toggle-regexp`・`isearch-toggle-word`・`-symbol`・`-char-fold`・`-lax-whitespace`・`-invisible` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
+| `M-e`・`M-s e` | `isearch-edit-string` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
+| `M-%`・`C-M-%` | `isearch-query-replace`・`isearch-query-replace-regexp` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
+| `M-s o`・`M-s h r`・`M-s h l`・`M-s M-<`・`M-s M->` | `isearch-occur`・`isearch-highlight-regexp`・`isearch-highlight-lines-matching-regexp`・`isearch-beginning-of-buffer`・`isearch-end-of-buffer` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
+| `C-h` ほか（`isearch-help-map`・`<f1>`・`?`） | `isearch-help-for-help` ほか | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
 | `C-\`・`C-^`・`C-x \`・`C-x 8 RET`・`M-TAB`・マウス 2・貼り付け | 入力法・文字名・補完・貼り付け | 対象外（入力法・OS の貼り付けは nem の仕様に合わせて別に決める） |
 
 **確認できず**: 本文中の `isearch-other-control-char`・`isearch-other-meta-char`（旧い版にあった「割り当てのない制御文字を扱う」関数）は、**この版（master）に存在しない**。現行の仕組みは `isearch-pre-command-hook` の `search-exit-option`（上記）。Emacs マニュアルの該当節（gnu.org）は、規約により直列の取得が要るため今回は読んでいない（ソースで足りた）。
@@ -262,7 +262,7 @@ Emacs の挙動（`isearch.el` を読んだ）: `isearch-yank-kill`（行 2655�
 - **段 1 でもこれを変えない**。新しいコマンドは `rec: false`。検索中の `isearch-printing-char` などは個別に記録されず、`isearch-exit`（または検索を終えるキー）の結果として `record` が 1 回走る。
 - 再生は構造化の `search-forward` で、検索の状態を使わない。
 
-### 6.7 段 7 の決定（nem.win 0.1.29 で実装。Emacs の `isearch.el`・`replace.el` の master を読んだ）
+### 6.7 段 7 の決定（nem.win 0.1.35〜0.1.36 で実装。Emacs の `isearch.el`・`replace.el` の master を読んだ）
 
 利用者の指示「朝 9 時までに完全に仕様書通りに」（2026-12-03）により、§6.1 の「段 7」の行を全部実装した。判断は設計思想・Emacs の一次資料で決めた（利用者への確認は要らない）。
 
@@ -272,7 +272,7 @@ Emacs の挙動（`isearch.el` を読んだ）: `isearch-yank-kill`（行 2655�
 | `ESC` の前置き | キー状態のキーマップに `M-…` の割り当てがあれば、`ESC` は Meta の前置きとして状態で引く（`ESC c` → `M-c`）。`ESC ESC ESC` は `M-ESC ESC`（keys §4.3）。`ESC` で始まる列が状態のキーマップの外のコマンドに当たったら、検索を終えてから処理する | keys §4.3・`exit-and-process` |
 | `M-p`・`M-n` | Emacs の既定（`search-ring-update` = nil）どおり、履歴の語（文字列と正規表現は別の履歴。最大 16・重複は新しい方へ寄せる）にしてミニバッファで編集する（`isearch-edit-string`）。履歴は検索を終えるたびに更新する | `isearch.el` 3394-3417 |
 | `M-e`・`M-s e` | 検索を一時やめ、ミニバッファ（問いは `[Regexp ]I-search[ backward]: `・初期値は検索語）で検索語を編集する。RET で、編集した語で同じ向き・方式のまま、いまの一致の頭（後ろ向きは末尾）から検索を続ける。空なら前回の語。`C-g` は `Quit`（始めた位置に戻る） | `with-isearch-suspended`（`isearch.el` 1695-1858） |
-| 切り替え | `M-c`: 大小の区別を「検索語から決める」↔強制（現在の実効の反対）。`M-r`: 正規表現。`M-s w`・`M-s _`・`M-s '`: 語・記号・文字の折り畳み（互いに、また正規表現と排他）。`M-s SPC`: 空白のゆるい照合（文字列の検索と正規表現の検索で別のフラグ。**nem の既定は両方とも「しない」**（今までの動き。Emacs は文字列の検索の既定が「する」だが、nem は今の動きを変えない）。「する」にすると空白の連なりが `[ \t\n]+` に一致）。`M-s i`: 見えない文字（nem に属性が無いので、フラグを切り替えるだけで結果は変わらない）。切り替えたら、いまの一致の頭（後ろ向きは末尾）から探し直す。エコーの頭に `Regexp `・`Word `・`Symbol `・`Char-fold ` を出す。大小・空白の切り替えは `[case sensitive]` などをエコーの後ろに出す | `isearch.el` 2123-2212 |
+| 切り替え | `M-c`: 大小の区別を「検索語から決める」↔強制（現在の実効の反対）。`M-r`: 正規表現。`M-s w`・`M-s _`・`M-s '`: 語・記号・文字の折り畳み（互いに、また正規表現と排他）。`M-s SPC`: 空白のゆるい照合（文字列の検索と正規表現の検索で別のフラグ。**既定は Emacs のとおり、文字列の検索は「する」（`isearch-lax-whitespace` t）・正規表現の検索は「しない」（`isearch-regexp-lax-whitespace` nil）**。独立レビュー N5 で直した決定: 以前の「両方しない」「`[ \t\n]+`」は Emacs と違い、OS の性能の活用との対立も無いので認めない）。「する」のとき、検索語の空白の連なり 1 つが `search-whitespace-regexp` の既定 `[ \t]+`（空白とタブ。**改行を含まない**。`isearch.el` 118）に一致する。正規表現の検索では、`[...]` の中・逃がした空白・空白の連なりの後ろが `*`・`+`・`?`・`\{` のときは字面のまま（`regex-emacs.c` の `' '` の扱い）。`M-s i`: 見えない文字（nem に属性が無いので、フラグを切り替えるだけで結果は変わらない）。切り替えたら、いまの一致の頭（後ろ向きは末尾）から探し直す。エコーの頭に `Regexp `・`Word `・`Symbol `・`Char-fold ` を出す。大小・空白の切り替えは `[case sensitive]` などをエコーの後ろに出す | `isearch.el` 2123-2212 |
 | 語・記号・文字の折り畳みの照合 | 語: Emacs の `word-search-regexp`（語を非語の連なりでつなぎ前後を語の境目に。`\b`・`\W+`）。記号: 前後が語の字（`_` を含む）でない一致（`(?<!\w)…(?!\w)`）。文字の折り畳み: 英字は、それを土台にする分音記号つきの字（Unicode の NFD から作る。U+00C0〜U+024F・U+1E00〜U+1EFF）にも、分音記号つきの字は土台＋結合記号にも、`'`・`"` は曲がった引用符にも一致する（Emacs の `char-fold-to-regexp` の簡約版） | `isearch.el` 2215 以降 |
 | 結果の記録 | 切り替えを使った検索は、実効の正規表現（先頭に `(?i)` か `(?-i)`）の `re-search-forward`・`re-search-backward` で記録する（再生しても同じ位置に着く）。使わなければ今までどおり | AD-2 |
 | `C-y`・`M-y` | `C-y`: キルリングの先頭を検索語へ（検索語に大文字がまだ無ければ小文字にして足す。正規表現の検索では記号を逃がす）。`M-y`: 直前が `C-y`・`M-y` なら、足した分を取り消して（始めた位置から探し直す）ひとつ前の kill を足す。そうでなければ `C-y` と同じ。**前置引数つき（`C-u M-y`）のキルリングの選択は未対応** | `isearch.el` 2640-2705 |
@@ -354,7 +354,7 @@ Emacs の `y-or-n-p-map`（`subr.el:4042-4065`）は `query-replace-map` の答�
 - 未割り当てのキーの規則は §5.1 の表（`universal-argument`・`kmacro-repeat` は `exit-and-process`、`minibuffer-completion` は親の `minibuffer` へ）。`-` の条件（`when: prefix-not-integer`）・`digit-argument` の引数 `digit` も §5.1。
 - 共通仕様の変更: `keys.md` §6（前置引数）・commands.md §2（`count`）・features §5（`call-last-kbd-macro` の `e`）に、状態のキーマップと名前を書く。
 
-### 7.4 段 7 の決定（query-replace の残りの答え。nem.win 0.1.29 で実装）
+### 7.4 段 7 の決定（query-replace の残りの答え。nem.win 0.1.35〜0.1.36 で実装）
 
 - 名前は §7.1 のとおり答えの名前に `query-replace-` を付ける（Emacs に無い追加）: `-edit-replacement`・`-edit-replacement-exact-case`・`-edit`・`-delete-and-edit`・`-recenter`・`-undo`・`-undo-all`・`-diff`・`-scroll-up`・`-scroll-down`・`-scroll-other-window`・`-scroll-other-window-down`。`remote: write`・`rec: false`・`int: false`
 - **`u`・`U`**: `u` は、いまの一致を `,` で置換して留まっていればそれを戻し、そうでなければ飛ばした一致を越えて最後に置換した所まで戻して（置換前の文字列を戻す）その一致をもう一度尋ねる。`U` はこれまでの置換を全部戻し（`Undid N replacement(s)`）、最初の一致を尋ねる。何も無ければ `Nothing to undo`＋鳴らす。戻せたときだけ `answers` に `u`・`U` を積む（**`answers` の語彙に `u`・`U` を足した**。構造化の再生も同じ）
@@ -418,7 +418,7 @@ Emacs の `y-or-n-p-map`（`subr.el:4042-4065`）は `query-replace-map` の答�
 | 4（決定: キーマップ `terminal-char`＝char モードのときだけ `terminal` の前に引く。エディタが取るキーは `null`（下位へ譲る印）、`C-y`・`S-<insert>` は `terminal-paste`、**割り当ても印も無いキーは端末へ送る**〔文字・SPC・IME の確定列は `terminal-send-string {text}`、それ以外は `terminal-send-key {key}`。呼んだキーが `key`〕。キー → バイト列の変換表は `TerminalKeys`＝キーの翻訳層〔R1 の恒久の免除。`C-g`・`ESC` も端末の入力として送る〕）| 端末のキーの振り分けを `terminal-char` のキーマップに・修飾の翻訳を鍵の層へ | 台本 14・19・端末の試験 | 小〜中 |
 | 5 | マウス（キー事象化・`handleEvent`・§8.1）・メニュー・窓・OS 連携（共有・ドラッグ出し・OS からの open・プレビューを閉じる） | 撮影・合成のマウス・台本 22 | **大**（キー名の文法 keys §1 の拡張・端末のマウス・メニュー・共有・ドラッグ出し・OS からの open を含む） |
 | 6 | JS API の直接操作をコマンド経由に・`message`・`set-buffer-text` を足す・使われていない言語モードの直書きを消す | 台本 18 | 小 |
-| 7（nem.win 済 0.1.29。Mac は未追従） | Emacs の isearch・query-replace の残りのキー（§6.1・§7.1 の「段 7」。決定は §6.7・§7.4）。**機能の追加で、AD-1 の是正ではない** | 台本 26b・27b | 中 |
+| 7（nem.win 済 0.1.35〜0.1.36。Mac は未追従） | Emacs の isearch・query-replace の残りのキー（§6.1・§7.1 の「段 7」。決定は §6.7・§7.4）。**機能の追加で、AD-1 の是正ではない** | 台本 26b・27b | 中 |
 | **8b**（段 5 の後。nem.win 済。Mac は未追従） | `faces.js`（顔の既定。AD-5 の保留 E の解除）・機能のモードのキーの監査・検査 R7 の基線を恒久の行だけにする | 台本・明暗の見た目 | 中 |
 
 **各段の完了の条件**: 適合の検査が通り、基線の該当の行が減っている。**最後の状態**: 基線は**恒久の行だけ**（理由が「恒久: AD-5 の…」で始まる物。例: 機能のモードのキー表）。`read-char`・`read-key-sequence` の基底は、段 3 で名前を分けて R2 の対象外に置くので、基線に残さない（§2.1 の例外と基線が矛盾しない）。**いずれの実装も同じ段で直す**。段ごとの対象ファイル・基線の行は各実装の実装メモに置く。

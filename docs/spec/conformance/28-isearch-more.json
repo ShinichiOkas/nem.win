@@ -1,0 +1,478 @@
+{
+  "doc": "isearch の続き（ad1-commands 段 7 の独立レビュー N1・N5）: M-s SPC のゆるい空白は既定で有効で [ \t]+（改行を含まない。Emacs の isearch-lax-whitespace・search-whitespace-regexp。isearch.el 118・885）・M-p/M-n（履歴。isearch-ring-adjust1）・M-e・M-y・C-M-w・M-s i・M-s h r・M-s h l・C-M-%。エコーの接頭辞（Failing・Wrapped・Overwrapped・case-sensitive。N6）はエコーを読む段が無いので scripts/regress.ps1 の isearch-echo-prefix が見る",
+  "name": "28-isearch-more",
+  "steps": [
+    {
+      "call": "insert",
+      "args": {
+        "text": "foo_bar baz foo\n"
+      },
+      "expect": 16
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "bar"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-s M-p"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "point",
+      "expect": 7
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-s M-n"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "foo bar foo\nbaz foo bar\n"
+      },
+      "expect": 24
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 12
+      },
+      "expect": 12
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "call": "point",
+      "expect": 19
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 19
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 11
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 19
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-M-s"
+    },
+    {
+      "type": "a."
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "keys": "C-M-s"
+    },
+    {
+      "type": "zzz"
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "F"
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "keys": "C-r"
+    },
+    {
+      "type": "zzz"
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "a  b\ta\nb\na b\n"
+      },
+      "expect": 13
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "a b"
+    },
+    {
+      "call": "point",
+      "expect": 4
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 12
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "a b"
+    },
+    {
+      "keys": "M-s SPC"
+    },
+    {
+      "call": "point",
+      "expect": 12
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 5
+      },
+      "expect": 5
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "a b"
+    },
+    {
+      "call": "point",
+      "expect": 12
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "foo_bar baz foo\n"
+      },
+      "expect": 16
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-s C-w"
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "keys": "C-s C-M-w"
+    },
+    {
+      "call": "point",
+      "expect": 7
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "ba"
+    },
+    {
+      "keys": "M-e"
+    },
+    {
+      "type": "z"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "point",
+      "expect": 11
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "call": "set-mark-command"
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "call": "kill-ring-save"
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 4
+      },
+      "expect": 4
+    },
+    {
+      "call": "set-mark-command"
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 7
+      },
+      "expect": 7
+    },
+    {
+      "call": "kill-ring-save"
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-s C-y"
+    },
+    {
+      "call": "point",
+      "expect": 7
+    },
+    {
+      "keys": "M-y"
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "keys": "M-s i"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "keys": "M-s h r"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "unhighlight-regexp",
+      "expect": 1
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "baz"
+    },
+    {
+      "keys": "M-s h l"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "unhighlight-regexp",
+      "expect": 1
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "o+"
+    },
+    {
+      "keys": "C-M-%"
+    },
+    {
+      "type": "Z"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "!"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "fZ_bar baz fZ\n"
+    }
+  ]
+}
