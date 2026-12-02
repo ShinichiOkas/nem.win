@@ -4,3 +4,4 @@ win:js-api.extra.key:defineMajorMode.revert	#3	js-api.md §3.4 の鍵の表に r
 win:js-api.extra.key:setFace.dim	#3	js-api.md §3.6 の鍵の表に dim が無い（conformance.md の faces.style にはある）
 win:js-api.extra.key:setFace.inverse	#3	js-api.md §3.6 の鍵の表に inverse が無い（同上）
 win:cli.missing.install.param/-AppDir	#6	files-state.md §5.1 の見出しは「インストーラ（固有）」なのに書式が -AppDir（macOS の .app の置き場）を共通の引数に挙げている。nem.win は自己完結した 1 つのフォルダに置く（nem.mac #6）
+win:minibuffer.extra.history:name:package	#5	concepts.md §9.3 の履歴の名前の一覧に package（describe-package の問い）が無い
