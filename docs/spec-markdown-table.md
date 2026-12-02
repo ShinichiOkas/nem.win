@@ -1,5 +1,7 @@
 # 編集画面の Markdown の表 — Mac の仕様に置き換わった
 
+> **共通仕様へ移した（2026-12-03）。** この文書の規範は、OS ニュートラルに書き直して共通仕様 `external/nem.mac/docs/spec/display.md §6` に入れた。以後の正は共通仕様で、ここは nem.win の決定の経緯・実装の足がかりの記録（規範ではない）。節番号は共通仕様の章と同じではない。OS の差分は `docs/osdepend/` にある。
+
 **この件は Mac の仕様 `external/nem.mac/docs/spec/display.md`（nem.mac 0bd73ac）に置き換わった。正はそちら。** 表は §6（桁は §1.1、折り返し・横送りとの関係は §6.4、マウスは §8）、文法の宣言の鍵 `alignTables` は options-modes.md §3.1。以前の案（独自の表の条件・独自の設定項目 `markdown-table-display`・ポイントの行を元の文字で見せる形）は捨てた。
 
 ## 利用者の決定（原文。2026-12-01）

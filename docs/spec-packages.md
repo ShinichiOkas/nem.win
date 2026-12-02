@@ -1,5 +1,7 @@
 # 共通仕様（決定）: ユーザーの JS の置き場・パッケージ・機能の版（`user-scripts-directory`）
 
+> **共通仕様へ移した（2026-12-03）。** この文書の規範は、OS ニュートラルに書き直して共通仕様 `external/nem.mac/docs/spec/packages.md` に入れた。以後の正は共通仕様で、ここは nem.win の決定の経緯・実装の足がかりの記録（規範ではない）。節番号は共通仕様の章と同じではない。OS の差分は `docs/osdepend/` にある。
+
 **置き場の名前（利用者の決定 2026-12-03・#52）: `modes` を撤廃し `scripts` に一本化した。** 利用者の言葉: 「同じ種類のものを入れるのにmodesとscriptsが両方あるのはおかしい」。built-in は実行ファイルの隣の `nem-resources\scripts\`（旧 `nem-resources\modes\`）、user は `~/.nem/scripts/`。nem.win は実装した（起動版 0.1.9）。**nem.mac も `Resources/modes/` を `Resources/scripts/` に改める（決定済みの必須の同期項目。[spec-sync.md S-79](spec-sync.md#s-79)）。**
 
 状態: **決定済み。nem.win は実装済み（起動版 0.1.8・段階 1〜3。§13.4）。nem.mac は未反映（未実装）で、Mac も同じにする**。§14 の判断の点は利用者が全部「推奨のとおり」と決めた（2026-12-02）。`external/nem.mac` は書き換えていない。追跡表は S-71〜S-78（[spec-sync.md](spec-sync.md)）。課題は [#51](https://github.com/ShinichiOkas/nem.win/issues/51)。

@@ -1,5 +1,7 @@
 # 大原則と AD の原文
 
+> **共通仕様へ移した（2026-12-03）。** 大原則・決め方・守る確かめる・判定の質問は、OS ニュートラルに書き直して `external/nem.mac/docs/design-principles.md` に入れた。以後の正はそちら。この文書は、利用者の原文の引用と nem.win の判定の記録（共通仕様には載せない）として残す。
+
 この文書は、利用者の大原則（`CLAUDE.md`）と nem.mac の `docs/architecture.md`（AD-1〜AD-6。nem.mac と nem.win の共通仕様の一部）の**原文の引用**と、判定の質問だけを置く。解釈・分類・例外の規則は足さない（利用者の指示 2026-12-03: 「ルールを複雑にするなよ、大原則に従えばほとんどのことはあいまい性なくおのずと決まるはずだ」）。違いと逸脱の一覧は [deviations.md](deviations.md)、完了の確認の表は [review-checklist.md](review-checklist.md)。
 
 ## 1. 大原則（`CLAUDE.md` の原文）

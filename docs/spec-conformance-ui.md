@@ -1,5 +1,7 @@
 # 決定: nem.mac に足す適合の台本 `24-js-engine`（見た目の読み出しの口は不要になった）
 
+> **共通仕様へ移した（2026-12-03）。** この文書の規範は、OS ニュートラルに書き直して共通仕様 `external/nem.mac/docs/spec/conformance-js-engine.md` に入れた。以後の正は共通仕様で、ここは nem.win の決定の経緯・実装の足がかりの記録（規範ではない）。節番号は共通仕様の章と同じではない。OS の差分は `docs/osdepend/` にある。
+
 状態: **決定**（追跡表 S-20。2026-12-03。台本はデータだけで、nem.mac は自分のエンジンで期待値を作り、nem.win は実行器で通す。nem.mac は未反映で、Mac も同じにする）。以下は、足す台本の中身。
 
 **2026-11-30 のソースの分析（docs/mac-behavior.md）で、前の版の案（読み出しのコマンド `buffer-faces`・`frame-screen`・`preview-html`、台本の段 `loadJs`・`timers`・`setup.screen`・`platformText`）は不要になった。nem.mac のコードの変更は要らない。** 残るのは、ソースに書かれていない **JavaScriptCore の作りに依る振る舞い**を測る台本 1 本（データだけ）を nem.mac に足し、今の実行器で記録することだけ。

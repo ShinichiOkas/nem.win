@@ -1,5 +1,7 @@
 # 版の表記（共通仕様の追加。nem.win で決めた）
 
+> **共通仕様へ移した（2026-12-03）。** この文書の規範は、OS ニュートラルに書き直して共通仕様 `external/nem.mac/docs/spec/features.md §22（版の表記）と js-api.md §3.12・packages.md` に入れた。以後の正は共通仕様で、ここは nem.win の決定の経緯・実装の足がかりの記録（規範ではない）。節番号は共通仕様の章と同じではない。OS の差分は `docs/osdepend/` にある。
+
 2026-12-02 に利用者が決めた。**決めたのは nem.win の側で、nem.mac には未反映**（nem.mac も同じにする。未反映）。追跡表の番号は [spec-sync.md](spec-sync.md) の S-67。
 
 ## 形
