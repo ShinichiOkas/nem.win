@@ -58,5 +58,5 @@
 | G-05 | JS の API が登録簿を通さず直接操作（nem.mac の `Scripting.swift` の `nem.gotoChar`・`findFile`・`message`・`setBufferText`・`insert`） | nem.mac | S-85 | #54 |
 | G-06 | 共通仕様の文が G-01〜G-05 を前提に書かれている（features §9 の検索のキーの表・query-replace のキー・keys §4 など）。仕様の誤り。直す箇所は [spec/ad1-commands.md](spec/ad1-commands.md) | nem.mac（仕様の文） | S-81・S-82 | #54 |
 | G-07 | 同じ型の逸脱が nem.win にもある（`scripts/ad1-baseline.txt` の基線。検索中のキー・マウス・窓/OS の入口・JS の API の直接操作など） | nem.win | S-81〜S-86（`ad1-check` の基線を減らして最後に空にする） | #54・#57 |
-| G-08 | `grep`・`M-!`・`compile` の失敗のエコーで、標準の文言（`exited abnormally with code N` など）を変え、案内を同じ行に混ぜている（[spec/external-tools.md §3](spec/external-tools.md)）。大原則 4 に反する | nem.win | S-16（標準の文言は変えず、案内は別の行） | — |
+| G-08 | `grep`・`M-!`・`compile` の失敗のエコーで、標準の文言（`exited abnormally with code N` など）を変え、案内を同じ行に混ぜている（[spec/external-tools.md §3](spec/external-tools.md)）。大原則 4 に反する | nem.win | S-16（標準の文言は変えず、案内は別の行）。**直した（2026-12-03）** | — |
 | G-09 | 選んだ範囲の中から引くと、選び直しにならず文字が外へ出る。大原則 4 に反する | nem.win | S-33 | #13 |

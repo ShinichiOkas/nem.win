@@ -135,16 +135,20 @@ void registerGrep(Editor& ed, const std::shared_ptr<Shared>& sh) {
     else if (n > 0) text += L"Grep finished with " + std::to_wstring(n) + (n == 1 ? L" match found\n" : L" matches found\n");
     else if (failed || !missing.empty()) text += L"Grep exited abnormally with code " + std::to_wstring(r.status) + L"\n";
     else text += L"Grep finished with no matches found\n";
+    if (!missing.empty()) text += missing + L"\n";  // 終わりの行の続きの行（原因）
     Buffer& b = compilation::prepare(*e, *sh, L"*grep*", command, directory, true);
     compilation::append(*e, b, text);
     e->displayBuffer(b);
 
-    if (failed) {
+    // 標準の誤り「grep が失敗しました（終了コード N）: <出力 300 字>」は変えない（nem.mac と同じ）。
+    // 案内は別の行（external-tools §3・S-16・G-08）: 失敗では M-x customize-external-tools、道具が無いときは出力の前に原因の 1 行
+    if (failed || !missing.empty()) {
       const text::Text output{r.output};  // 300 字は書記素で数える（concepts §3.1）
-      throw NemError(L"grep が失敗しました（終了コード " + std::to_wstring(r.status) + L"）: " +
-                     output.substring(0, std::min<Pos>(300, output.size())) + L"。M-x customize-external-tools");
+      const std::wstring head = trim(output.substring(0, std::min<Pos>(300, output.size())));
+      if (failed)
+        throw NemError(L"grep が失敗しました（終了コード " + std::to_wstring(r.status) + L"）: " + head + L"\nM-x customize-external-tools");
+      throw NemError(L"grep が失敗しました（終了コード " + std::to_wstring(r.status) + L"）: " + missing + (head.empty() ? L"" : L"\n" + head));
     }
-    if (!missing.empty()) throw NemError(L"grep が失敗しました: " + missing);
 
     if (r.timedOut) e->message(L"Grep timed out（" + std::to_wstring(timeout) + L" 秒で止めました）");
     else e->message(n > 0 ? L"Grep: " + std::to_wstring(n) + L" 件（C-x ` で次へ）" : std::wstring(L"Grep: 見つかりません"));

@@ -90,7 +90,7 @@ Value run(Editor& ed, const CallContext& c, bool onRegion) {
   // 道具が無いときは原因を言う（役 N・H-F5）
   if (r.status != 0 && !r.timedOut)
     if (const std::wstring note = missingToolNote(command, b.directory); !note.empty())
-      ed.message(ed.currentMessage().empty() ? note : ed.currentMessage() + L"  " + note);  // 仕様の文は残して後ろに足す
+      ed.message(ed.currentMessage().empty() ? note : ed.currentMessage() + L"\n" + note);  // 標準の文言は残して、案内は別の行（external-tools §3・S-16）
   return Value::obj({{L"status", Value::integer(r.status)}, {L"output", Value::string(r.output)}, {L"timedOut", Value::boolean(r.timedOut)}});
 }
 

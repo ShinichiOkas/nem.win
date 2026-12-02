@@ -223,6 +223,14 @@ std::string terminalPasteBytes(std::wstring_view text, bool bracketed) {
             body.push_back(c);
         }
     }
+    // 貼り付けの終わりの列を本文に含められると、続きが打鍵として扱われる（terminal §7.5 の 3。xterm の disallowedPasteControls・AD-4）。
+    // 取り除いた跡でまた現れても残らないよう、残らなくなるまで繰り返す。2004 が off のときは変えない（端末へそのまま送る）
+    if (bracketed) {
+        static const std::wstring kPasteEnd = L"\x1b[201~";
+        for (size_t at = body.find(kPasteEnd); at != std::wstring::npos;
+             at = body.find(kPasteEnd, at >= kPasteEnd.size() ? at - (kPasteEnd.size() - 1) : 0))
+            body.erase(at, kPasteEnd.size());
+    }
     std::string out;
     if (bracketed) out += "\x1b[200~";
     out += toUtf8(body);

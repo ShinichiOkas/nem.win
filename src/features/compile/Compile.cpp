@@ -78,25 +78,33 @@ void finished(Editor& ed, Buffer& b, State& st, int status, bool killed) {
     else if (!failed && missing.empty() && (status == 0 || status == 1)) tail = L"Grep finished with no matches found";
     else tail = L"Grep exited abnormally with code " + std::to_wstring(status);
     append(ed, b, tail + L" at " + at + L"\n");
-    if (errors > 0)  // 失敗の後ろの終了コードは W-28（docs/spec/external-tools.md §3）
-      ed.message(L"Grep: " + std::to_wstring(errors) + L" 件（C-x ` で次へ）" + (failed ? L"。終了コード " + std::to_wstring(status) : std::wstring()));
-    else if (failed)
-      ed.message(L"Grep: 失敗しました（終了コード " + std::to_wstring(status) + L"）: " + (firstOutput.empty() ? L"出力はありません" : firstOutput) +
-                 L"。M-x customize-external-tools");
-    else if (!missing.empty()) ed.message(L"Grep: 失敗しました: " + missing);
-    else ed.message(L"Grep: 見つかりません");
+    // 標準の文言（features §3。nem.mac と同じ）は変えない。原因の案内は別の行に足す（external-tools §3・S-16・G-08）。
+    // エコーの別の行は文字列の改行（描画は 1 行に畳む。current-message は改行つきで返る）
+    std::wstring guide;  // 失敗して 0 件のとき: 原因と M-x customize-external-tools
+    if (errors == 0 && failed)
+      guide = L"終了コード " + std::to_wstring(status) + L": " + (firstOutput.empty() ? L"出力はありません" : firstOutput) +
+              L"。M-x customize-external-tools";
+    else if (errors == 0 && !missing.empty()) guide = missing;
+    if (!guide.empty()) append(ed, b, guide + L"\n");  // *grep* の終わりの行の続きの行
+    if (errors > 0)  // 失敗の後ろの終了コードは W-28（docs/spec/external-tools.md §3）。標準の文言の後ろの別の行
+      ed.message(L"Grep: " + std::to_wstring(errors) + L" 件（C-x ` で次へ）" + (failed ? L"\n終了コード " + std::to_wstring(status) : std::wstring()));
+    else
+      ed.message(L"Grep: 見つかりません" + (guide.empty() ? std::wstring() : L"\n" + guide));
   } else {
     std::wstring head;
     if (killed) head = L"Compilation interrupt at ";
     else if (status == 0) head = L"Compilation finished at ";
     else head = L"Compilation exited abnormally with code " + std::to_wstring(status) + L" at ";
     append(ed, b, head + at + L", duration " + fmtDuration(ms) + L" s\n");
-    // エコーの文言は nem.mac と同じ（終わりの行と違い、終了コードは付けない）。道具が無い時の原因は後ろに足す（W-28）
+    // エコーの文言は nem.mac と同じ（終わりの行と違い、終了コードは付けない）。道具が無い時の原因は別の行（W-28・S-16）
     std::wstring e = killed ? L"Compilation interrupted"
                             : (status == 0 ? std::wstring(L"Compilation finished") : std::wstring(L"Compilation exited abnormally"));
     if (errors > 0) e += L"（エラー・警告 " + std::to_wstring(errors) + L" 件。C-x ` で次へ）";
     if (!killed && status != 0)
-      if (const std::wstring note = missingToolNote(st.command, st.directory); !note.empty()) e += L": " + note;
+      if (const std::wstring note = missingToolNote(st.command, st.directory); !note.empty()) {
+        append(ed, b, note + L"\n");  // *compilation* の終わりの行の続きの行
+        e += L"\n" + note;
+      }
     ed.message(e);
   }
   // 長い処理の終わりの通知（役 R）。出力の中身は載せない。自分で止めた時は出さない

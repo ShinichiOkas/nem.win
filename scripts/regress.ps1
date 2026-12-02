@@ -71,6 +71,9 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験 D2（罫�
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL conformance（共通仕様との差。scripts\conformance.ps1 の出力を見る）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\conformance-setup")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL conformance-setup（setup.home・setup.args の台本。scripts\conformance.ps1 -ScriptDir tests\conformance-setup の出力を見る）"; exit 1 }
+# 外部コマンドの失敗の案内（別の行）・場所の行の形（S-11・S-16）: 偽の子で確かめる
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "external-test.ps1") -Exe $Exe
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL external-test（S-11・S-16。scripts/external-test.ps1 の出力を見る）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "generate-test.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL generate-test（25-js-generate。scripts\generate-test.ps1 の出力を見る）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "doctor-test.ps1") -Exe $Exe

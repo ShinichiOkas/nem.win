@@ -397,6 +397,12 @@ void keys() {
   }
   bytes("paste-bracketed", nem::terminalPasteBytes(L"a\nb", true), "\x1b[200~a\rb\x1b[201~");
   bytes("paste-plain", nem::terminalPasteBytes(L"a\r\nb\nc", false), "a\rb\rc");
+  // S-60: 2004 が on のとき、本文の ESC [ 201 ~ は取り除く（取り除いた跡でまた現れても残らない）。off のときは変えない
+  bytes("paste-strip-end", nem::terminalPasteBytes(L"a\x1b[201~rm\nb", true), "\x1b[200~arm\rb\x1b[201~");
+  bytes("paste-strip-nested", nem::terminalPasteBytes(L"x\x1b[2\x1b[201~01~y", true), "\x1b[200~xy\x1b[201~");
+  bytes("paste-strip-multi", nem::terminalPasteBytes(L"\x1b[201~\x1b[201~z\x1b[201~", true), "\x1b[200~z\x1b[201~");
+  bytes("paste-keep-other-esc", nem::terminalPasteBytes(L"a\x1b[200~b\x1b[31mc", true), "\x1b[200~a\x1b[200~b\x1b[31mc\x1b[201~");
+  bytes("paste-plain-keeps-end", nem::terminalPasteBytes(L"a\x1b[201~b", false), "a\x1b[201~b");
   bytes("send-string", nem::terminalStringBytes(L"ls\r"), "ls\r");
   check("login-shell-nologo", nem::loginShellCommandLine(L"C:\\Program Files\\PowerShell\\7\\pwsh.exe") ==
                                   L"\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoLogo");
