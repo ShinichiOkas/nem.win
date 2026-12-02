@@ -26,6 +26,9 @@ function Fresh([string]$name) {
     New-Item -ItemType Directory -Force -Path (Join-Path $r "docs\spec\generated"), (Join-Path $r "docs\osdepend"), (Join-Path $r "docs\spec-audit"), (Join-Path $r "out\nem"), (Join-Path $r "build\iface-diff") | Out-Null
     foreach ($f in "display.md", "concepts.md", "features.md", "commands.md", "generated\registry.json") { Copy-Item -LiteralPath (Join-Path $repo "docs\spec\$f") -Destination (Join-Path $r "docs\spec\$f") }
     Copy-Item -LiteralPath (Join-Path $fix "registry.json") -Destination (Join-Path $r "out\nem\registry.json")
+    # Get-WinRegistry（-Static）は「registry.json が同じ場所の nem.exe より新しい」ときだけ写しを使う（a46af79）。実機は起こさないので、中身の無い印の nem.exe を古い時刻で置く
+    $dummy = Join-Path $r "out\nem\nem.exe"; [System.IO.File]::WriteAllBytes($dummy, [byte[]]@()); (Get-Item -LiteralPath $dummy).LastWriteTime = (Get-Date).AddMinutes(-10)
+    (Get-Item -LiteralPath (Join-Path $r "out\nem\registry.json")).LastWriteTime = Get-Date
     foreach ($d in Get-ChildItem -LiteralPath $fix -Filter "drive-*") { Copy-Item -LiteralPath $d.FullName -Destination (Join-Path $r "build\iface-diff\$($d.Name)"); (Get-Item -LiteralPath (Join-Path $r "build\iface-diff\$($d.Name)")).LastWriteTime = Get-Date }   # 実機の記録は「今取った」物として扱う（古い記録の検査を通す）
     Copy-Item -LiteralPath (Join-Path $repo "src") -Destination (Join-Path $r "src") -Recurse
     Copy-Item -LiteralPath (Join-Path $repo "version.txt") -Destination (Join-Path $r "version.txt") -ErrorAction SilentlyContinue
