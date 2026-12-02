@@ -214,7 +214,7 @@ try {
     Add-Rec "url.only-open" @{ value = (B (-not $bufs.ContainsKey("e.txt") -and $scratchLive)) }
     Add-Rec "url.file-scheme" @{ accepted = (B $bufs.ContainsKey("f.txt")) }
     # path を持たない nemac://open?line=3 が何も開かない（開かれたバッファは既知の 13 個だけ）
-    $expect = @("*scratch*", "a.txt", "b.txt", "c.txt", "new-file.txt", "sub dir/", "u1.txt", "u2.txt", "u3.txt", "bad.txt", "f.txt")
+    $expect = @("*scratch*", "a.txt", "b.txt", "c.txt", "new-file.txt", "sub dir/", "u1.txt", "u2.txt", "u3.txt", "bad.txt", "f.txt", "*Messages*")
     $stray = @($names | Where-Object { $expect -notcontains $_ })
     if ($stray.Count) { Add-Rec "url.stray-buffers" @{ names = ($stray -join ",") } }
     # 画面: customize-external-tools（書き換えの許可は init.js）。非同期の行（版・接続）が出揃うまで少し待つ

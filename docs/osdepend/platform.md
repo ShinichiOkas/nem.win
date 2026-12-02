@@ -102,8 +102,10 @@ AD-5 の線では同梱の JS の宣言になるが、**今はコアの宣言の
 | `win:cli.extra.env/NEM_PERF_LOG` | `NEM_PERF_LOG` | platform.md §1「実装が持つ検査と撮影の道具」 |
 | `win:cli.extra.env/NEM_OS_DUMP` | `NEM_OS_DUMP` | platform.md §1「実装が持つ検査と撮影の道具」 |
 | `win:cli.extra.env/NEM_DRIVE_FULL_HTML` | `NEM_DRIVE_FULL_HTML` | platform.md §1「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_JS_TIMEOUT_MS` | `NEM_JS_TIMEOUT_MS` | platform.md §1「実装が持つ検査と撮影の道具」 |
 | `win:cli.extra.install.param/-BuildDir` | `install.ps1 -BuildDir` | platform.md §1「置き場と導入の手順」 |
 | `win:cli.extra.install.param/-NoBuild` | `install.ps1 -NoBuild` | platform.md §1「置き場と導入の手順」 |
+| `win:cli.extra.install.param/-SelfTest` | `install.ps1 -SelfTest` | platform.md §1「置き場と導入の手順」 |
 | `win:cli.extra.install.param/-NoShortcut` | `install.ps1 -NoShortcut` | platform.md §1「OS の連携機能」 |
 | `win:cli.extra.install.param/-StartMenuDir` | `install.ps1 -StartMenuDir` | platform.md §1「OS の連携機能」 |
 | `win:cli.extra.install.param/-Unregister` | `install.ps1 -Unregister` | platform.md §1「OS の連携機能」 |
