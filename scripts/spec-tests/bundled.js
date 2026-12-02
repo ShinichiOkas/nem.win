@@ -146,7 +146,7 @@
      ? grepOpt.default === "C:/ProgramData/chocolatey/bin/rg.exe -n --no-heading --color=never -e" : grepOpt.default === "git grep -n", grepOpt.default);
   eq("llm options from ai-presets", [typeof nem.getOption("llm-instructions"), typeof nem.getOption("llm-default-models").ollama], ["string", "string"]);
   eq("siri defined", nem.commands().filter(function (c) { return c.name === "siri"; }).length, 1);
-  ok("siri doc", nem.commands().filter(function (c) { return c.name === "siri"; })[0].description.indexOf("Apple Intelligence") > 0);
+  ok("siri doc", nem.commands().filter(function (c) { return c.name === "siri"; })[0].description.indexOf("端末内の AI") > 0);
   eq("compilation regexp option", typeof nem.getOption("compilation-error-regexp"), "string");
   eq("grep regexp option", typeof nem.getOption("grep-result-regexp"), "string");
 

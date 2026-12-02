@@ -3,11 +3,13 @@
 # 一時フォルダに docs（spec・osdepend・spec-audit）と実機の観測の残し（build\iface-diff\live-*.json）を写して -Root で向ける。nem は起こさない。
 # 残しが無い・古いときは、先に実物の scripts\iface-diff.ps1 -Static -Family mcp,cli,external-open を走らせて作る（nem を起こす）。
 #   pwsh -File tests\iface-diff\run-mcp-cli-open.ps1
+param([string]$Exe = "")
 $ErrorActionPreference = "Continue"
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $script = Join-Path $repo "scripts\iface-diff.ps1"
-$exe = Join-Path $repo "out\nem\nem.exe"
+# regress と同じ実行ファイル（build\nem.exe）。観測の残しはこの exe で作られる（out\nem\nem.exe は作業ツリーによって無い）
+$exe = if ($Exe) { $Exe } else { Join-Path $repo "build\nem.exe" }
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ifacediff-mco-" + $PID)
 $script:fail = 0; $script:n = 0
 $u8 = New-Object System.Text.UTF8Encoding($false)
@@ -21,7 +23,7 @@ function Run([string]$root, [string[]]$a = @()) {
 $live = Join-Path $repo "build\iface-diff"
 $need = $false
 foreach ($f in $fams) { $p = Join-Path $live "live-$f.json"; if (-not (Test-Path -LiteralPath $p) -or (Get-Item -LiteralPath $p).LastWriteTimeUtc -lt (Get-Item -LiteralPath $exe).LastWriteTimeUtc) { $need = $true } }
-if ($need) { Write-Host "[変異試験] 実機の観測の残しを作る（nem を起こす）"; & pwsh -NoProfile -File $script -Static -Family ($fams -join ",") | Out-Null }
+if ($need) { Write-Host "[変異試験] 実機の観測の残しを作る（nem を起こす）"; & pwsh -NoProfile -File $script -Static -Exe $exe -Family ($fams -join ",") | Out-Null }
 function Fresh([string]$name) {
     $r = Join-Path $tmp $name
     New-Item -ItemType Directory -Force -Path (Join-Path $r "build\iface-diff"), (Join-Path $r "docs") | Out-Null
@@ -78,8 +80,8 @@ try {
     Ok ((Run $r9) -eq 1 -and $out -match "宣言なし＝バグ）: win:cli.extra.env/NEM_TEST_" -and $out -match "古い宣言.*NEM_TEST_X_") "cli: 宣言の欠落と古い宣言を検出する"
     $r10 = Fresh "c4"; Remove-Item (Join-Path $r10 "docs\spec-audit\iface-spec-stale.txt")
     Ok ((Run $r10) -eq 1 -and $out -match "宣言なし＝バグ）: win:cli.missing.install.param/-AppDir") "cli: 仕様が古い物の一覧から外すと失敗する（-AppDir）"
-    $r11 = Fresh "c5"; Edit (Join-Path $r11 "docs\osdepend\platform.md") '| `win:cli.extra.flag/--drive` | `nem.exe --drive <台本> <出力>` | 窓なしで台本（打鍵・撮影）を実行する入口 | DWM・Direct2D・TSF・WebView2・ConPTY の実機を画面の外で通せる（利用者の窓・入力を奪わず、本物の OS 部品の上で検査できる） |' '| `win:cli.extra.flag/--drive` | `nem.exe --drive <台本> <出力>` | 窓なしで台本を実行する入口 | 未記入 |'
-    Ok ((Run $r11) -eq 1 -and $out -match "根拠が空・未記入") "cli: 根拠の未記入を検出する"
+    $r11 = Fresh "c5"; Edit (Join-Path $r11 "docs\osdepend\platform.md") '| `win:cli.extra.flag/--drive` | `nem.exe --drive <台本> <出力>` | platform.md §1「実装が持つ検査と撮影の道具」 |' '| `win:cli.extra.flag/--drive` | `nem.exe --drive <台本> <出力>` | 未記入 |'
+    Ok ((Run $r11) -eq 1 -and $out -match "仕様の委任の根拠が検証できない: win:cli.extra.flag/--drive") "cli: 委任の根拠の未記入（検証できない根拠）を検出する"
 
     # 3. external-open: 仕様の表・文・コードブロックの違い、実機の観測の違い
     $r12 = Fresh "e1"; Edit (Join-Path $r12 "docs\spec\files-state.md") '| ホスト | `open` だけ' '| ホスト | `run` だけ'
