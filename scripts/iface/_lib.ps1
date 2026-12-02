@@ -1,4 +1,4 @@
-# scripts\iface-diff.ps1 の抽出器が使う道具（dot-source して使う）。
+﻿# scripts\iface-diff.ps1 の抽出器が使う道具（dot-source して使う）。
 #   レコードの形（抽出器の契約。docs\spec-audit\iface-families.md §2）:
 #     New-IfaceRec -Family <種類> -Id <種類の中で一意の ID> -Attrs @{属性名 = 文字列値} [-Planned]
 #     -Planned: 仕様が「予定」と書いた物（実装に無くても欠けとは数えない）
