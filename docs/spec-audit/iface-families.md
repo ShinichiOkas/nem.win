@@ -1,0 +1,81 @@
+# インタフェースの機械比較（iface-diff）: 種類の一覧と枠組み
+
+利用者の指示（2026-12-03・原文）: 「現時点でコアとJSの界面に見えているIFを列挙してバージョンとともに仕様書と比較せよ。機械的に比較せよ」「差分があればルール通りOSの性能を最大限生かすための差分であるか否かを問え、Yesならosdependに書き加える。Noならバグとして修正する。これをスクリプトにして常に検査させろ」「このやり方を仕様で定義されたあらゆるインタフェースに対して行え」「ルールへの適合検査はてっていてきに機械比較させろ。そして差分は警告ではなくエラー扱いにせよ。」「そもそもmacと比較するな、仕様書をOS非依存にして両方がもつことにしたのだからmacと比較する意味はもうないはずだ」
+
+## 0. 方針（固定）
+
+1. **比べるのは nem.win の実機 と 仕様（`docs\spec\`。OS ニュートラルな共通仕様）の二者だけ。** nem.mac のソースは抽出しない・三者の表も Mac 列も無い。Mac が仕様に適合しているかは nem.mac 自身が自分の実装を仕様に対して検査する（nem.win の検査は関知しない）。
+2. **差分は全部エラー。** 警告・`info`・「既知」で exit 0 にしない。終了コードは差が 1 件でもあれば非 0（`scripts\iface-diff.ps1`）。
+3. **差が許されるのは、`docs\osdepend\<章>.md` の根拠つき宣言に載っている物だけ**（判定 Yes＝OS の性能を最大限生かすための差。大原則 1・4）。それ以外は例外なくバグ（No）。迷う物は No 扱いで issue（根拠を示されたら Yes に変える）。
+4. **一時的な許容の基線**（`docs\spec-audit\iface-diff-baseline.txt`。nem.win 自身の負債の一覧）は、既定の動き（regress・build・install・CI）では使わない。**エラーとして表示して exit 1**。`-AcceptDebt`（基線を許容して exit 0 にする旗）は人が手元で見るときだけで、regress・build・install から決して渡さない。基線の行は ID・issue 番号（`#nn` 必須）・期限・理由を持ち、**減る方向だけ**許す（古い基線・期限切れは失敗）。
+5. **網羅**: 種類の全レコードを突き合わせる（サンプル・件数の比較で済ませない）。抽出器が拾えなかった仕様の行は「未抽出」としてエラー。抽出器の不在・失敗もエラー（黙って合格にしない）。
+6. **仕様が nem.win の決定に古い物**は `docs\spec-audit\iface-spec-stale.txt`（`ID<TAB>#nem.mac の issue<TAB>理由`）に載せる。これは nem.mac の `docs/spec/` を直す項目で、nem.win を失敗にしない（失敗の原因を Mac に帰さない）。
+7. **仕様の抽出器は `docs\spec\` の中身だけに依存する**（nem.mac が同じ抽出規則を自分の実装に向けて使えるように。抽出の規則は仕様側の形に置く）。
+
+## 1. 種類の一覧（`scripts\iface-diff.ps1 -List` と同じ）
+
+実機の取り方は、隔離環境（`NEM_HOME`・`USERPROFILE`・`LOCALAPPDATA` を `out\` の下、`NEM_NO_SHELL_REGISTER=1`・`NEM_NO_CLIPBOARD=1`・`NEM_SHELL_OFFSCREEN=1`）で nem を `--dump-registry`・`--conformance`（台本の実行器。`scripts\conformance.ps1`・`scripts\spec-test.ps1` の仕組みを再利用）・`--drive` で動かして取る。利用者の nem・`%USERPROFILE%\.nem` に触れない。
+
+| 種類 | 仕様の章（抽出元） | 実機で取る方法 | 宣言の章（osdepend） | 抽出器 | 状態 |
+|---|---|---|---|---|---|
+| commands | commands.md・`generated\registry.json`（名前・引数・returnType・remote・recordable・implemented） | `--dump-registry`（`out\nem\registry.json`） | commands | `iface\registry.ps1` | 実装済（7 種類まとめて走る） |
+| options | options-modes.md §1・`generated\registry.json` options（名前・型・既定・範囲） | 同上 | options-modes | registry | 実装済 |
+| modes | options-modes.md §2・§4・registry の majorModes/minorModes（親・読み取り専用・indent/syntax/preview の有無・optionDefaults・filePatterns・electricChars・フック名） | 同上 | options-modes | registry | 実装済 |
+| keymaps | keys.md §4・registry の keymaps と各モードの keymap（`キー → コマンド`） | 同上 | keys | registry | 実装済（`when`・状態のキーマップ〈段 1〉は未） |
+| faces | options-modes.md §3・registry の faces（名前・style） | 同上 | options-modes | registry | 実装済 |
+| hooks | js-api.md §3.5・registry の hooks | 同上 | options-modes | registry | 実装済 |
+| remote | remote-mcp.md・registry の remote（read/never の集合） | 同上 | remote-mcp | registry | 実装済 |
+| js-api | js-api.md §3・§4・§6（関数名・引数の数と型・戻り値・値・`defineMajorMode` ほかの鍵・generate の request 鍵・packages の行の鍵・ad1-commands.md の予定〔`defineKeymap`・`bindKey` 第 3 引数〕は planned） | 台本で `Object.keys(nem)`・`typeof`・`Function.length`・安全な呼び出しの戻り値の型を JSON で書き出す。静的に `js\worker.js`・`src\core\NemApi.cpp`（鍵の読み取り）・`src\core\JsPort.cpp`（ホストの口） | js-api | `iface\js-api.ps1` | 担当（私）が実装中 |
+| features | js-api.md §3.12・packages.md §4.4（機能名と版）・`nem.specVersion`・README の仕様の版・`version.txt` との整合・features.md §22 | `nem.features()`・`nem.specVersion` | packages | `iface\features.ps1` | 未着手 |
+| packages | packages.md（ヘッダの鍵・`nem.packages()` の行の鍵と順・状態の値・`package-load-list`・`-q`・要求の判定の文言） | `nem.packages()`・`list-packages` | packages | `iface\packages.ps1` | 未着手 |
+| mcp | remote-mcp.md §2〜§3（通信路の要求/応答の形・ツール名・スキーマ・読み取り/書き込みの区別・`tools/list`） | `nem-mcp.exe` の `tools/list`・口へ 1 行ずつ | remote-mcp | `iface\mcp.ps1` | 未着手 |
+| external-open | external-tools.md・files-state.md §4（URL スキーム・OS のオープン要求・外部ツールの行の種類・失敗の表示） | 起動の口（`nem <file>`・`nem://`）と外部ツールの画面 | external-tools | `iface\external-open.ps1` | 未着手 |
+| ai | ai.md・generate.md（提供元 6・設定項目・ツール・request/response の鍵・検査の順と文言） | 台本 `25-js-generate`（偽の提供元）・registry | ai | `iface\ai.ps1` | 未着手 |
+| terminal | terminal.md（状態・キー・制御列の対応表・`terminal-screen` の形） | registry の terminal 系・台本 | terminal | `iface\terminal.ps1` | 未着手 |
+| files-state | files-state.md（`~/.nem` の配置・ファイル名・永続ファイルの形式〈custom.json・macros.json・history.json〉・読み込みの順） | 隔離した `NEM_HOME` を起動して書き出させたファイルの鍵 | files-state | `iface\files-state.ps1` | 未着手 |
+| display | display.md・options-modes.md §3（桁・顔の名前と既定・行番号・表の桁揃え・罫線） | registry の faces・display 台本 | display | `iface\display.ps1` | 未着手（顔は faces で済） |
+| minibuffer | concepts.md §9・keys.md（ミニバッファのキー・補完の形・`completing-read-candidates`） | registry の keymaps.minibuffer・台本 14 | concepts | `iface\minibuffer.ps1` | 未着手 |
+| macros-registers | commands.md §9・features.md §5・§6（マクロ `{name,args}` の形・register・前置引数） | 台本 12・13 の実行 | commands | `iface\macros-registers.ps1` | 未着手 |
+| conformance-scripts | conformance.md（台本の形・段の種類・`setup`・`expect`・必須の台本の一覧）・`docs\spec\conformance\*.json` | 実行器が受ける段の種類（`src\app` の実行器） | conformance | `iface\conformance-scripts.ps1` | 未着手 |
+| cli | files-state.md §4・packages.md §5（`-q`・`--no-init-file`・`--drive`・`--conformance`・`--dump-registry`・環境変数） | `nem.exe` の引数の解釈（ソースの静的抽出と実機） | platform | `iface\cli.ps1` | 未着手 |
+| help-output | features.md §15・§22（`describe-*`・`where-is`・`apropos-command`・`version` の出力の形） | 台本で呼んだ戻り値の形 | features | `iface\help-output.ps1` | 未着手 |
+
+状態が「未着手」の種類は、抽出器の不在としてエラーになる（方針 5）。担当の役が抽出器を足すたびに、この表の状態を直す。
+
+## 2. 抽出器の契約
+
+`scripts\iface\<抽出器>.ps1` は次の形のスクリプトで、`iface-diff.ps1` が `-Party spec` と `-Party win` で 1 回ずつ呼ぶ（1 つの抽出器が複数の種類を出してよい）。
+
+```powershell
+param([string]$Party, [hashtable]$Ctx)      # $Party: "spec" か "win"。$Ctx: Root・Exe・Static・OutDir・WinRegistry（キャッシュ）
+. (Join-Path $PSScriptRoot "_lib.ps1")      # New-IfaceRec・ConvertTo-Canon・Read-Utf8・Get-SpecRegistry・Get-WinRegistry
+# 戻り値: レコードの配列。レコード = New-IfaceRec -Family <種類> -Id <種類の中で一意の ID> -Attrs @{ 属性名 = 文字列値 } [-Planned]
+```
+
+- **`spec`**: `docs\spec\` の中身だけから取る（表・コードブロック・見出しの規則的な形。手で書き写さない。規則は抽出器に書く）。取れなかった行は、種類 `_unextracted:<種類>`・ID = 行の抜粋のレコードで返す（エラーになる）。仕様が「予定」と書いた物は `-Planned`（実装に無くても欠けとは数えない）。
+- **`win`**: 実機（`$Ctx.Exe` を隔離環境で動かして列挙）。`-Static`（`$Ctx.Static`）のときは実機を起こさず、`out\nem` の既存の出力とソースだけから取る。実機が要る種類は取れなければ例外（エラー）。
+- 比較は種類ごとに ID で突き合わせ、仕様にあって win に無い（`missing`）・win にあって仕様に無い（`extra`）・属性値の違い（`attr`）を差とする。属性の値は文字列（型・既定値・引数の数など）。
+- 差の ID: `win:<種類>.<missing|extra|attr>.<レコードの ID>[.<属性名>]`。**この ID が宣言・基線・仕様が古い物の一覧の鍵**。
+
+## 3. osdepend の宣言の形式
+
+`docs\osdepend\<章>.md` に、章ごとに 1 つ、次の表を置く（マーカーの間だけが機械可読）。
+
+```markdown
+<!-- iface-diff:begin -->
+| ID | IF 名 | 差の内容 | OS の性能を生かす根拠 | 出典 |
+|---|---|---|---|---|
+| `win:js-api.attr.nem.insert.arity` | nem.insert | 引数の数が 1 でなく 2 | どの OS 機能で何が速く・強くなるか（測定値があれば） | W-12 |
+<!-- iface-diff:end -->
+```
+
+- ID の末尾の `*` は前方一致（同じ理由の差の族を 1 行で宣言する）。
+- 判定（`iface-diff.ps1`）: (a) 差が宣言に載っていれば合格 (b) 載っていない差は失敗（宣言なし＝バグ） (c) 宣言があるのに差が実在しない（古い宣言）は失敗 (d) 根拠・出典が空・「未記入」は失敗。
+- **宣言してよい差は、OS の性能を最大限生かすための差だけ**（大原則 1・4）。利用者が決めた違いは「決定」として出典に W-n を書く。実装の都合・未実装・移植の手間は根拠にならない（バグ）。
+- 宣言は nem.win の `docs\osdepend\` だけを読む。
+
+## 4. 運用
+
+- `scripts\iface-diff.ps1`（入口）。`-Family`・`-Static`（実機を起こさない速い版）・`-Json`・`-Out <md>`・`-List`。regress は `-Static` 相当の速い版、フルの回は実機つき。基線は作らず「未宣言＝失敗」。
+- 検査自体の変異試験（宣言の欠落・古い宣言・根拠なしを検出すること）は `tests\iface-diff\run.ps1`。
+- 結果は `docs\spec-audit\iface-diff-<日付>.md`（`-Out`）。差ごとに GitHub issue（公開リポジトリ。個人情報・攻撃手順を書かない）を重複を確かめて起票し、種類ごとに 1 本にまとめてよい。

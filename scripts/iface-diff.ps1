@@ -1,0 +1,224 @@
+﻿# 共通仕様 docs\spec が定める全インタフェースの機械比較（入口）。比べるのは nem.win の実機 と 仕様（docs\spec）の二者だけ。nem.mac とは比べない。
+#   powershell -File scripts\iface-diff.ps1 [-Family js-api,commands] [-Static] [-Json] [-Out <md>] [-List] [-AcceptDebt]
+# 方針（利用者 2026-12-03・docs\spec-audit\iface-families.md 冒頭）:
+#   nem.win の合否（終了コード）は「nem.win と仕様の差」だけで決める。差は全部エラー。許されるのは docs\osdepend\<章>.md の
+#   「根拠つき宣言」（OS の性能を最大限生かすための差）に載っている差だけ。宣言の無い差・古い宣言・根拠の空／未記入・
+#   抽出器の不在や失敗・抽出できなかった仕様の行は全部エラー（exit 1）。
+#   基線 docs\spec-audit\iface-diff-baseline.txt は nem.win 自身の「負債の一覧」（issue 番号と期限が要る・減る方向だけ）。
+#   既定ではエラーとして表示して exit 1。-AcceptDebt は人が手元で見るときだけ（regress・build・install・CI からは決して渡さない）。
+#   仕様の抽出器は docs\spec の中身だけに依存する（nem.mac が自分の実装に向けて同じ抽出規則を使えるように）。Mac の適合は nem.mac 自身が検査する。
+#   仕様が nem.win の決定に古い物は docs\spec-audit\iface-spec-stale.txt（ID<TAB>#nem.mac の issue<TAB>理由）に載せる＝仕様（nem.mac の docs/spec）を直す項目で、nem.win を失敗にしない。
+param(
+    [string[]]$Family = @(),
+    [switch]$Static,      # 実機を起こさない（out\nem の登録簿とソースだけ）。実機の列挙が要る種類は「実機を取れない」でエラーのまま
+    [switch]$Json,
+    [string]$Out = "",
+    [switch]$List,
+    [switch]$AcceptDebt,
+    [string]$Root = "",
+    [string]$Exe = "",
+    [string]$Today = ""
+)
+$ErrorActionPreference = "Stop"
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
+$repo = if ($Root) { (Resolve-Path $Root).Path } else { Split-Path $PSScriptRoot -Parent }
+. (Join-Path $PSScriptRoot "iface\_lib.ps1")
+if (-not $Exe) { $Exe = Join-Path $repo "out\nem\nem.exe" }
+if (-not $Today) { $Today = (Get-Date).ToString("yyyy-MM-dd") }
+
+# 種類の表（docs\spec-audit\iface-families.md §1 と同じ）。extractor は scripts\iface\<名前>.ps1（無ければ「抽出器なし」でエラー）。chapter は宣言を書く osdepend の章
+$families = @(
+    @{ name = "commands";    extractor = "registry";  chapter = "commands" }
+    @{ name = "options";     extractor = "registry";  chapter = "options-modes" }
+    @{ name = "modes";       extractor = "registry";  chapter = "options-modes" }
+    @{ name = "keymaps";     extractor = "registry";  chapter = "keys" }
+    @{ name = "faces";       extractor = "registry";  chapter = "options-modes" }
+    @{ name = "hooks";       extractor = "registry";  chapter = "options-modes" }
+    @{ name = "remote";      extractor = "registry";  chapter = "remote-mcp" }
+    @{ name = "js-api";      extractor = "js-api";    chapter = "js-api" }
+    @{ name = "features";    extractor = "features";  chapter = "packages" }
+    @{ name = "packages";    extractor = "packages";  chapter = "packages" }
+    @{ name = "mcp";         extractor = "mcp";       chapter = "remote-mcp" }
+    @{ name = "external-open"; extractor = "external-open"; chapter = "external-tools" }
+    @{ name = "ai";          extractor = "ai";        chapter = "ai" }
+    @{ name = "terminal";    extractor = "terminal";  chapter = "terminal" }
+    @{ name = "files-state"; extractor = "files-state"; chapter = "files-state" }
+    @{ name = "display";     extractor = "display";   chapter = "display" }
+    @{ name = "minibuffer";  extractor = "minibuffer"; chapter = "concepts" }
+    @{ name = "macros-registers"; extractor = "macros-registers"; chapter = "commands" }
+    @{ name = "conformance-scripts"; extractor = "conformance-scripts"; chapter = "conformance" }
+    @{ name = "cli";         extractor = "cli";       chapter = "platform" }
+    @{ name = "help-output"; extractor = "help-output"; chapter = "features" }
+)
+if ($List) {
+    foreach ($f in $families) {
+        $have = if (Test-Path (Join-Path $PSScriptRoot ("iface\" + $f.extractor + ".ps1"))) { "(有)" } else { "(無)" }
+        "{0,-20} 抽出器 scripts\iface\{1}.ps1 {2}  宣言の章 docs\osdepend\{3}.md" -f $f.name, $f.extractor, $have, $f.chapter
+    }
+    exit 0
+}
+if ($Family.Count -gt 0) { $Family = @($Family | ForEach-Object { $_ -split "," } | Where-Object { $_ }) }
+$want = @($families | Where-Object { $Family.Count -eq 0 -or $Family -contains $_.name })
+if ($want.Count -eq 0) { Write-Host "[iface-diff] FAIL: 知らない種類: $($Family -join ',')"; exit 1 }
+$wantNames = @($want | ForEach-Object { $_.name })
+
+$outDir = Join-Path $repo "build\iface-diff"
+New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+$ctx = @{ Root = $repo; Exe = $Exe; Static = [bool]$Static; OutDir = $outDir; WinRegistry = $null }
+
+# ---- 1. 抽出（抽出器ごと・当事者ごと）
+$errors = New-Object System.Collections.ArrayList      # nem.win の検査の不成立（抽出器の不在・失敗・未抽出）。全部エラー
+$cache = @{}
+foreach ($f in $want) {
+    $file = Join-Path $PSScriptRoot ("iface\" + $f.extractor + ".ps1")
+    if (-not (Test-Path -LiteralPath $file)) { [void]$errors.Add("抽出器なし: 種類 $($f.name)（scripts\iface\$($f.extractor).ps1）"); continue }
+    foreach ($party in "spec", "win") {
+        $key = $f.extractor + "/" + $party
+        if ($cache.ContainsKey($key)) { continue }
+        try {
+            $r = @(& $file -Party $party -Ctx $ctx)
+            if ($r.Count -eq 1 -and $null -eq $r[0]) { $r = $null }
+            $cache[$key] = $r
+        } catch {
+            $cache[$key] = $null
+            [void]$errors.Add("抽出器の失敗: $($f.extractor) の ${party}: $($_.Exception.Message)")
+        }
+    }
+}
+function Get-Recs([string]$ex, [string]$party, [string]$fam) {
+    $r = $cache[$ex + "/" + $party]
+    if ($null -eq $r) { return $null }
+    , @($r | Where-Object { $_.family -eq $fam })
+}
+
+# ---- 2. 比較（種類の全レコードを突き合わせる）
+$diffs = New-Object System.Collections.ArrayList
+function Compare-Party([string]$fam, [string]$party, $spec, $impl) {
+    $si = @{}; foreach ($r in $spec) { $si[$r.id] = $r }
+    $ii = @{}; foreach ($r in $impl) { $ii[$r.id] = $r }
+    foreach ($id in ($si.Keys | Sort-Object)) {
+        if (-not $ii.ContainsKey($id)) {
+            if (-not $si[$id].planned) { [void]$diffs.Add(@{ id = "${party}:${fam}.missing.$id"; party = $party; family = $fam; kind = "missing"; detail = "仕様にあって $party に無い: $id" }) }
+            continue
+        }
+        $sa = $si[$id].attrs; $ia = $ii[$id].attrs
+        foreach ($k in (@($sa.Keys) + @($ia.Keys) | Sort-Object -Unique)) {
+            $sv = if ($sa.Contains($k)) { $sa[$k] } else { "<無>" }
+            $iv = if ($ia.Contains($k)) { $ia[$k] } else { "<無>" }
+            if ($sv -ne $iv) { [void]$diffs.Add(@{ id = "${party}:${fam}.attr.$id.$k"; party = $party; family = $fam; kind = "attr"; detail = "$id の ${k}: 仕様=$sv / $party=$iv" }) }
+        }
+    }
+    foreach ($id in ($ii.Keys | Sort-Object)) {
+        if (-not $si.ContainsKey($id)) { [void]$diffs.Add(@{ id = "${party}:${fam}.extra.$id"; party = $party; family = $fam; kind = "extra"; detail = "$party にあって仕様に無い: $id" }) }
+    }
+}
+$counts = @{}
+foreach ($f in $want) {
+    $file = Join-Path $PSScriptRoot ("iface\" + $f.extractor + ".ps1")
+    if (-not (Test-Path -LiteralPath $file)) { continue }
+    $spec = Get-Recs $f.extractor "spec" $f.name
+    if ($null -eq $spec) { [void]$errors.Add("仕様の側を抽出できない: 種類 $($f.name)"); continue }
+    $c = @{ spec = $spec.Count; win = "-" }
+    $impl = Get-Recs $f.extractor "win" $f.name
+    if ($null -eq $impl) { [void]$errors.Add("win の側を抽出できない: 種類 $($f.name)") }
+    else { $c.win = $impl.Count; Compare-Party $f.name "win" $spec $impl }
+    $counts[$f.name] = $c
+    # 抽出器が拾えなかった仕様の行（family = "_unextracted:<種類>"。仕様の側の取りこぼしは nem.win の検査の不成立）
+    $r = $cache[$f.extractor + "/spec"]
+    if ($r) { foreach ($u in @($r | Where-Object { $_.family -eq ("_unextracted:" + $f.name) })) { [void]$errors.Add("未抽出（仕様・$($f.name)）: $($u.id)") } }
+}
+
+# ---- 3. nem.win の宣言（osdepend）・基線・仕様が古い物
+$osdir = Join-Path $repo "docs\osdepend"
+$decls = New-Object System.Collections.ArrayList
+foreach ($file in @(Get-ChildItem -LiteralPath $osdir -Filter *.md -ErrorAction SilentlyContinue)) {
+    $inside = $false
+    foreach ($line in ((Read-Utf8 $file.FullName) -split "\r?\n")) {
+        if ($line -match "<!--\s*iface-diff:begin\s*-->") { $inside = $true; continue }
+        if ($line -match "<!--\s*iface-diff:end\s*-->") { $inside = $false; continue }
+        if (-not $inside -or $line -notmatch "^\s*\|") { continue }
+        $cells = @($line.Trim().Trim("|") -split "\|" | ForEach-Object { $_.Trim() })
+        if ($cells.Count -lt 5) { continue }
+        if ($cells[0] -eq "ID" -or $cells[0] -match "^:?-+:?$") { continue }
+        [void]$decls.Add(@{ id = $cells[0].Trim([char]96); iface = $cells[1]; content = $cells[2]; rationale = $cells[3]; source = $cells[4]; file = $file.Name })
+    }
+}
+$violations = New-Object System.Collections.ArrayList
+$winDiffs = @($diffs)
+function Test-Decl($d, [string]$id) { if ($d.id.EndsWith("*")) { $id.StartsWith($d.id.TrimEnd("*")) } else { $d.id -eq $id } }
+$usedDecl = @{}
+foreach ($d in $decls) {
+    if ($d.id -notmatch "^win:([a-z0-9-]+)\.") { [void]$violations.Add("宣言の ID の形が違う（win:<種類>.… の形）: $($d.id)（$($d.file)）"); continue }
+    if ($wantNames -notcontains $Matches[1]) { continue }   # 走らせていない種類の宣言は、その種類の回で確かめる
+    if ($d.rationale -eq "" -or $d.rationale -match "^(未記入|TODO|todo|tbd|TBD|-|なし|不明)$") { [void]$violations.Add("宣言の根拠が空・未記入: $($d.id)（$($d.file)）→ 根拠を書くか、宣言を消して差を直す"); continue }
+    if ($d.source -eq "" -or $d.source -match "^(未記入|-)$") { [void]$violations.Add("宣言の出典がない: $($d.id)（$($d.file)）"); continue }
+    $hit = @($winDiffs | Where-Object { Test-Decl $d $_.id })
+    if ($hit.Count -eq 0) { [void]$violations.Add("古い宣言（差が実在しない）: $($d.id)（$($d.file)）→ 宣言を消す"); continue }
+    foreach ($h in $hit) { $usedDecl[$h.id] = $d }
+}
+function Read-IdTable([string]$path, [int]$minCols, [string]$what) {
+    $res = @{}
+    if (-not (Test-Path -LiteralPath $path)) { return $res }
+    foreach ($line in (Read-Utf8 $path) -split "\r?\n") {
+        if ($line.Trim() -eq "" -or $line.TrimStart().StartsWith("#")) { continue }
+        $p = $line -split "`t"
+        if ($p.Count -lt $minCols -or $p[1] -notmatch "^#\d+$" -or $p[$minCols - 1].Trim() -eq "" -or ($minCols -eq 4 -and $p[2] -notmatch "^\d{4}-\d{2}-\d{2}$")) {
+            [void]$violations.Add("$what の行の形が違う: $line"); continue
+        }
+        $fam = if ($p[0] -match "^win:([a-z0-9-]+)\.") { $Matches[1] } else { "" }
+        if ($wantNames -notcontains $fam) { continue }
+        $res[$p[0]] = $p
+    }
+    $res
+}
+$debt = Read-IdTable (Join-Path $repo "docs\spec-audit\iface-diff-baseline.txt") 4 "基線（ID<TAB>#issue<TAB>期限 yyyy-mm-dd<TAB>理由）"
+foreach ($k in @($debt.Keys)) { if ($debt[$k][2] -lt $Today) { [void]$violations.Add("基線の期限切れ: $k ($($debt[$k][2]))") } }
+$specStale = Read-IdTable (Join-Path $repo "docs\spec-audit\iface-spec-stale.txt") 3 "仕様が古い物の一覧（ID<TAB>#nem.mac の issue<TAB>理由）"
+foreach ($k in @($debt.Keys)) { if (-not ($winDiffs | Where-Object { $_.id -eq $k })) { [void]$violations.Add("古い基線（差が実在しない。基線は減らす方向だけ）: $k") } }
+foreach ($k in @($specStale.Keys)) { if (-not ($winDiffs | Where-Object { $_.id -eq $k })) { [void]$violations.Add("古い「仕様が古い」の項（差が実在しない）: $k") } }
+
+# ---- 4. 判定（nem.win の差だけ）
+$results = New-Object System.Collections.ArrayList
+foreach ($d in $winDiffs) {
+    $cls = if ($usedDecl.ContainsKey($d.id)) { "declared" } elseif ($specStale.ContainsKey($d.id)) { "spec-stale" } elseif ($debt.ContainsKey($d.id)) { "debt" } else { "undeclared" }
+    $ref = switch ($cls) { "declared" { $usedDecl[$d.id].file } "debt" { $debt[$d.id][1] } "spec-stale" { $specStale[$d.id][1] } default { "" } }
+    [void]$results.Add(@{ id = $d.id; family = $d.family; kind = $d.kind; detail = $d.detail; class = $cls; ref = $ref })
+}
+$undeclared = @($results | Where-Object { $_.class -eq "undeclared" })
+$debtList = @($results | Where-Object { $_.class -eq "debt" })
+$staleList = @($results | Where-Object { $_.class -eq "spec-stale" })
+$declaredN = @($results | Where-Object { $_.class -eq "declared" }).Count
+$failed = $undeclared.Count -gt 0 -or $violations.Count -gt 0 -or $errors.Count -gt 0 -or ($debtList.Count -gt 0 -and -not $AcceptDebt)
+
+if ($Json) {
+    [pscustomobject]@{
+        ok = (-not $failed); today = $Today; families = $wantNames; counts = $counts
+        errors = @($errors); violations = @($violations)
+        winDiffs = @($results | ForEach-Object { [pscustomobject]$_ })
+    } | ConvertTo-Json -Depth 6
+} else {
+    foreach ($n in $wantNames) { if ($counts.ContainsKey($n)) { Write-Host ("[iface-diff] {0,-20} 仕様 {1} / win {2}" -f $n, $counts[$n].spec, $counts[$n].win) } }
+    foreach ($e in $errors) { Write-Host "ERROR $e" }
+    foreach ($v in $violations) { Write-Host "ERROR $v" }
+    foreach ($u in $undeclared) { Write-Host "ERROR 差（宣言なし＝バグ）: $($u.id)  $($u.detail)" }
+    foreach ($u in $debtList) { Write-Host "ERROR 負債（nem.win の基線 $($u.ref)）: $($u.id)  $($u.detail)" }
+    Write-Host ("[iface-diff] nem.win の差 {0} 件（宣言あり {1}・仕様が古い {2}・負債 {3}・宣言なし {4}）／検査の不成立 {5} 件／宣言・基線の違反 {6} 件" -f $results.Count, $declaredN, $staleList.Count, $debtList.Count, $undeclared.Count, $errors.Count, $violations.Count)
+    Write-Host $(if ($failed) { "[iface-diff] FAIL" } else { "[iface-diff] PASS" })
+}
+$bom = New-Object System.Text.UTF8Encoding($true)
+if ($Out) {
+    $L = New-Object System.Collections.ArrayList
+    [void]$L.Add("# iface-diff の結果（nem.win の実機 と 仕様。$Today）"); [void]$L.Add("")
+    [void]$L.Add("種類: $($wantNames -join '・')。実機: $(if ($Static) { '取らない（-Static）' } else { $Exe })。比べるのは nem.win の実機と仕様の二者だけ。"); [void]$L.Add("")
+    [void]$L.Add("| 種類 | 仕様 | win |"); [void]$L.Add("|---|---|---|")
+    foreach ($n in $wantNames) { if ($counts.ContainsKey($n)) { [void]$L.Add("| $n | $($counts[$n].spec) | $($counts[$n].win) |") } }
+    [void]$L.Add(""); [void]$L.Add("## エラー（検査の不成立・宣言の違反）"); [void]$L.Add("")
+    foreach ($e in (@($errors) + @($violations))) { [void]$L.Add("- $e") }
+    [void]$L.Add(""); [void]$L.Add("## nem.win と仕様の差（全件）"); [void]$L.Add(""); [void]$L.Add("| 判定 | ID | 内容 | 宣言・issue |"); [void]$L.Add("|---|---|---|---|")
+    foreach ($r in ($results | Sort-Object { $_.class }, { $_.id })) { [void]$L.Add("| $($r.class) | ``$($r.id)`` | $($r.detail -replace '\|', '\|') | $($r.ref) |") }
+    [void]$L.Add(""); [void]$L.Add("## 仕様が古い物（nem.mac の docs/spec を直す項目。nem.win の合否に入れない）"); [void]$L.Add("")
+    foreach ($r in $staleList) { [void]$L.Add("- ``$($r.id)`` $($r.ref): $($r.detail)") }
+    New-Item -ItemType Directory -Force -Path (Split-Path $Out -Parent) | Out-Null
+    [System.IO.File]::WriteAllText($Out, ($L -join "`n") + "`n", $bom)
+}
+exit $(if ($failed) { 1 } else { 0 })
