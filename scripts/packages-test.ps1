@@ -16,6 +16,7 @@ $work = Join-Path $repo ("out\pkg-test-" + $PID)
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 . (Join-Path $PSScriptRoot "lock.ps1")
+. (Join-Path $PSScriptRoot "webview-profile.ps1")
 
 $script:fail = 0
 $script:checks = 0
@@ -32,6 +33,9 @@ function Write-Text([string]$path, [string]$text) {
 function New-Home([string]$name) {
     $home1 = Join-Path $work $name
     New-Item -ItemType Directory -Force -Path (Join-Path $home1 "home\scripts"), (Join-Path $home1 "local") | Out-Null
+    # 空のプロファイルの初回起動は HDD が混むと 30 秒を超える（issue #72）。暖めた雛形を写して始める
+    if (-not $script:tplDone) { $script:tpl = Get-NemWebViewTemplate -Exe $Exe -Repo $repo; $script:tplDone = $true }
+    Copy-NemWebViewProfile -Template $script:tpl -LocalDir (Join-Path $home1 "local")
     $s = Join-Path $home1 "home\scripts"
     Write-Text (Join-Path $s "a.js") "// a --- 正しいヘッダの見本`n// Version: 1.2`n// Package-Requires: nem 0.1, generate 1`n// Keywords: sample, test`n// URL: https://example.invalid/a`n// Author: tester`nglobalThis.ORDER = (globalThis.ORDER || []).concat(['a']);`n"
     Write-Text (Join-Path $s "b.js") "globalThis.ORDER = (globalThis.ORDER || []).concat(['b']);`n"
