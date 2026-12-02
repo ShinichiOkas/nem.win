@@ -578,6 +578,54 @@ key C-g
         "| foo  bar    <cursor 4>    <region 3-4>    <isearch 3-4>", "echo: I-search:  "
     )
 
+    # エコーの接頭辞（Emacs の isearch-message-prefix。isearch.el 3538。独立レビュー N6）: Failing・Wrapped（失敗の後の C-s で端から探し直した）・
+    # Overwrapped（回り込んだ後に始めた位置を越えた）・Regexp・case-sensitive（失敗していて大小を区別）。共通仕様の台本はエコーを読めないのでここで見る
+    Run-Case "isearch-echo-prefix" @"
+sleep 1500
+key M-:
+type nem.setBufferText("*scratch*","foo bar foo\nbaz foo bar\n"); nem.call("goto-char",{position:12}); nem.call("set-mark",{position:12})
+key RET
+key C-s
+type foo
+dump ep-found
+key C-s
+dump ep-failing
+key C-s
+dump ep-wrapped1
+key C-s
+dump ep-wrapped2
+key C-s
+dump ep-over
+key C-g
+key C-g
+key M-:
+type nem.call("goto-char",{position:0})
+key RET
+key C-M-s
+type zzz
+dump ep-regexp
+key C-g
+key C-g
+key C-s
+type F
+dump ep-case
+key C-g
+key C-g
+key C-r
+type zzz
+dump ep-back
+key C-g
+key C-g
+"@ @(
+        "echo: I-search: foo",
+        "echo: Failing I-search: foo",
+        "echo: Wrapped I-search: foo",
+        "echo: Overwrapped I-search: foo",
+        "echo: Failing regexp I-search: zzz",
+        "echo: Failing case-sensitive I-search: F",
+        "echo: Failing I-search backward: zzz"
+    )
+
     # 検索中の文字キーは、下位のキーマップ（*Help* の n・q・SPC）に取られず検索語に入る（キー状態のキーマップが引き順の 0 番。ad1-commands §5.1）。割り当ての無いキーで検索を終えて普通に処理、前置引数は検索を終えない
     Run-Case "isearch-state-keys" @"
 sleep 1500

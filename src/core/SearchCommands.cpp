@@ -3,6 +3,7 @@
 #include <icu.h>
 
 #include <algorithm>
+#include <cwctype>
 #include <functional>
 #include <map>
 
@@ -65,8 +66,9 @@ std::wstring quoteRegex(const std::wstring& s) {
 
 bool isWordCodeUnit(wchar_t c) { return wordChar(std::wstring(1, c)); }
 
-// 空白の連なりを [ \t\n]+ にする（Emacs の search-whitespace-regexp。逃がした空白・文字クラスの中は触らない）
-std::wstring laxWhitespace(const std::wstring& pattern) {
+// 空白の連なりを [ \t]+ にする（Emacs の search-whitespace-regexp の既定 "[ \t]+"。改行は含めない。regex-emacs.c の ' ' の扱い: 逃がした空白・
+// 文字クラスの中は触らず、空白の連なりの後ろが繰り返し（* + ? \{）なら字面のまま。checkRepetition=false は文字列の検索〈regexp-quote 済み〉）
+std::wstring laxWhitespace(const std::wstring& pattern, bool checkRepetition = true) {
   std::wstring r;
   bool inClass = false;
   for (std::size_t i = 0; i < pattern.size(); ++i) {
@@ -79,8 +81,15 @@ std::wstring laxWhitespace(const std::wstring& pattern) {
     if (c == L'[') inClass = true;
     else if (c == L']') inClass = false;
     if (c == L' ' && !inClass) {
-      while (i + 1 < pattern.size() && pattern[i + 1] == L' ') ++i;
-      r += L"[ \\t\\n]+";
+      std::size_t j = i;
+      while (j + 1 < pattern.size() && pattern[j + 1] == L' ') ++j;
+      const std::size_t after = j + 1;
+      const bool repeat = checkRepetition && after < pattern.size() &&
+                          (pattern[after] == L'*' || pattern[after] == L'+' || pattern[after] == L'?' ||
+                           (pattern[after] == L'\\' && after + 1 < pattern.size() && pattern[after + 1] == L'{'));
+      if (repeat) r.append(j - i + 1, L' ');
+      else r += L"[ \\t]+";
+      i = j;
       continue;
     }
     r += c;
@@ -150,7 +159,7 @@ std::wstring charFoldRegexp(const std::wstring& q, bool lax) {
       r += L"[\"“”„‟]";
     } else if (lax && c == L' ') {
       while (i + 1 < q.size() && q[i + 1] == L' ') ++i;
-      r += L"[ \\t\\n]+";
+      r += L"[ \\t]+";
     } else if (auto it = variants.find(c); it != variants.end()) {
       r += L"[" + std::wstring(1, c) + it->second + L"]";
     } else if (c > 0x7f && U_SUCCESS(st) && nfd && !(c >= 0xD800 && c <= 0xDFFF)) {
@@ -180,7 +189,7 @@ void startISearch(Editor& e, const std::shared_ptr<LastSearch>& last, bool regex
 class ISearch final : public KeyState {
  public:
   ISearch(Editor& ed, bool regex, bool backward, std::shared_ptr<LastSearch> last)
-      : regex_(regex), backward_(backward), last_(std::move(last)), buffer_(ed.current().id), origin_(ed.current().point()) {}
+      : regex_(regex), backward_(backward), last_(std::move(last)), buffer_(ed.current().id), origin_(ed.current().point()), ed_(&ed) {}
 
   std::wstring keymapName() const override { return L"isearch"; }
   std::wstring printingCommand() const override { return L"isearch-printing-char"; }
@@ -573,7 +582,7 @@ class ISearch final : public KeyState {
  private:
   struct Flags {
     std::optional<bool> fold;
-    bool word = false, symbol = false, charFold = false, laxPlain = false, laxRegex = false, invisible = false;
+    bool word = false, symbol = false, charFold = false, laxPlain = true, laxRegex = false, invisible = false;
   };
   Flags flags_() const { return {fold_, word_, symbol_, charFold_, laxPlain_, laxRegex_, invisible_}; }
   void applyFlags(const Flags& f) {
@@ -588,14 +597,23 @@ class ISearch final : public KeyState {
 
   // エコーの頭（失敗・方式・I-search・向き）。withColon なら「: 語」まで
   std::wstring promptHead(bool withQuery = true) const {
+    // Emacs の isearch-message-prefix（isearch.el 3538）: 小文字で「failing [over]wrapped [case-sensitive ][regexp |word |symbol |char-fold ]I-search[ backward]」と
+    // 並べ、最後に先頭の 1 字を大文字にする。over は回り込んだ後にポイントが始めた位置を越えたとき
     std::wstring s;
-    if (failing_) s += L"Failing ";
-    if (regex_) s += L"Regexp ";
-    else if (word_) s += L"Word ";
-    else if (symbol_) s += L"Symbol ";
-    else if (charFold_) s += L"Char-fold ";
+    if (failing_) s += L"failing ";
+    if (wrapped_) {
+      Buffer* b = ed_ ? ed_->buffer(buffer_) : nullptr;
+      if (b && (backward_ ? b->point() < origin_ : b->point() > origin_)) s += L"over";
+      s += L"wrapped ";
+    }
+    if (failing_ && !foldingNow()) s += L"case-sensitive ";
+    if (regex_) s += L"regexp ";
+    else if (word_) s += L"word ";
+    else if (symbol_) s += L"symbol ";
+    else if (charFold_) s += L"char-fold ";
     s += L"I-search";
     if (backward_) s += L" backward";
+    s[0] = static_cast<wchar_t>(towupper(s[0]));
     if (!withQuery) return s;
     s += L": ";
     for (wchar_t c : query_) {  // C-w で改行・タブも足せる。エコーは 1 行なので Emacs と同じ ^J・^I で見せる
@@ -625,7 +643,7 @@ class ISearch final : public KeyState {
     if (word_) return wordRegexp(query_);
     if (symbol_) return L"(?<!\\w)" + quoteRegex(query_) + L"(?!\\w)";
     if (charFold_) return charFoldRegexp(query_, laxPlain_);
-    if (laxPlain_ && query_.find(L' ') != std::wstring::npos) return laxWhitespace(quoteRegex(query_));
+    if (laxPlain_ && query_.find(L' ') != std::wstring::npos) return laxWhitespace(quoteRegex(query_), false);
     return query_;
   }
   text::SearchSpec spec(bool backward) const {
@@ -673,6 +691,7 @@ class ISearch final : public KeyState {
     b->setPoint(origin_);
     b->isearchMatch.reset();
     failing_ = incomplete_ = false;
+    wrapped_ = false;
     repeats_ = 0;
     yankPrev_.reset();
     if (!query_.empty()) find(ed, origin_);
@@ -785,6 +804,7 @@ class ISearch final : public KeyState {
     if (turned) repeats_ = 0;
     else ++repeats_;
     if (failing_ && !turned) {
+      wrapped_ = true;
       find(ed, backward_ ? b->size() : 0);  // 回り込む
       return;
     }
@@ -839,7 +859,7 @@ class ISearch final : public KeyState {
   // 切り替え（M-s w・M-s _・M-s '・M-s SPC・M-c・M-r）を使った検索は、実効の正規表現（先頭に (?i)・(?-i)）の re-search-* で記録する
   void record(Editor& ed, Buffer& b) {
     if (cancelled_ || failing_ || incomplete_ || query_.empty() || !b.isearchMatch || !ed.commands().invocationObserver) return;
-    const bool switched = fold_ || word_ || symbol_ || charFold_ || (laxPlain_ && useRegex()) || (regex_ && laxRegex_);
+    const bool switched = fold_ || word_ || symbol_ || charFold_ || (regex_ && laxRegex_);
     const bool asRegex = regex_ || switched || useRegex();
     const std::wstring pattern = switched ? std::wstring(foldingNow() ? L"(?i)" : L"(?-i)") + effectivePattern() : (useRegex() ? effectivePattern() : query_);
     auto calls = std::make_shared<std::vector<Invocation>>();
@@ -904,13 +924,15 @@ class ISearch final : public KeyState {
   Pos origin_;
   std::wstring query_, good_;
   bool failing_ = false, incomplete_ = false, cancelled_ = false;
+  bool wrapped_ = false;  // 失敗の後の C-s／C-r で端から探し直した（Emacs の isearch-wrapped。エコーの接頭辞。DEL で探し直すと戻る）
+  Editor* ed_;            // エコーの「Overwrapped」（ポイントが始めた位置を越えたか）を引くため
   long long repeats_ = 0;
   std::vector<std::pair<std::size_t, std::size_t>> yanks_;  // 貼り付けた検索語の範囲 [始まり, 終わり)（DEL が 1 まとまりで戻す）
   std::optional<Pos> yankPrev_;                            // 検索が失敗している間の貼り付けの続き（isearch--yank-prev-point）
   // M-s の切り替え（Emacs の isearch-case-fold-search・isearch-regexp-function・isearch-lax-whitespace・isearch-invisible）
   std::optional<bool> fold_;                // 大小の区別の強制（M-c）。nullopt は検索語から決める
   bool word_ = false, symbol_ = false, charFold_ = false;
-  bool laxPlain_ = false, laxRegex_ = false, invisible_ = false;
+  bool laxPlain_ = true, laxRegex_ = false, invisible_ = false;  // isearch-lax-whitespace の既定は t・isearch-regexp-lax-whitespace は nil（Emacs。isearch.el 885-897）
   std::optional<long long> ringPos_, ringRegexPos_;  // M-p・M-n の履歴の位置（検索を始めるたびに nullopt）
 
 };
