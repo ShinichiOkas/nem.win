@@ -39,6 +39,22 @@ dump overwrite-ask
 type n
 dump overwrite-no
 "@ @("overwrite? (y or n) ", "ascii-input", "Canceled")
+    # y-or-n-p の中断のキー（ad1-commands §7.2。Emacs の y-or-n-p-map: quit の C-g・C-]）は質問を Quit で終える。ESC は Meta の前置きなので割り当てない（keys §4.3）
+    foreach ($qk in @("C-]", "C-g")) {
+        Run-Case "overwrite-quit-$qk" @"
+sleep 1500
+type x
+key C-x
+key C-s
+key C-a
+key C-k
+type {W}\dir\a.txt
+key RET
+dump overwrite-ask
+key $qk
+dump overwrite-quit
+"@ @("overwrite? (y or n) ", "Quit")
+    }
     Run-Case "ime-ascii-yesno" @"
 sleep 1500
 key C-x

@@ -334,7 +334,6 @@ view::SnapshotPtr Editor::buildSnapshot() {
       for (auto it = impl_->keyStates.rbegin(); it != impl_->keyStates.rend() && p.empty(); ++it) p = (*it)->prompt();
       if (impl_->keyStates.empty()) {
         if (!impl_->valueReaders.empty()) p = impl_->valueReaders.back()->prompt();
-        else if (!impl_->readers.empty()) p = impl_->readers.back()->prompt();
       }
       if (!p.empty()) fv.echo = p + (echo_.empty() ? L"" : L" " + echo_);
     }

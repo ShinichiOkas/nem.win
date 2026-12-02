@@ -137,7 +137,7 @@ AD-1: 「**機能はまずコマンドとして登録する。キー・メニュ
 |---|---|---|
 | `isearch` | `exit-and-process`。**ただし**前置引数のコマンド（`universal-argument`・`negative-argument`・`digit-argument`）に当たるキーは検索を終えず、前置引数だけを積んで状態を保つ（次の `isearch-*` が `count` に使う）。スクロール・移動のコマンドは終える | `search-exit-option` = t・`isearch-allow-prefix` = t（既定）・`isearch-allow-scroll`・`isearch-allow-motion` = nil（`isearch.el:3119`・`3195-3270`。`isearch-pre-command-hook`）。今の nem は前置引数でも終えるので**見える変更**（§11 の ⑶） |
 | `query-replace` | `exit-and-process`（状態を終え、そのキーを普通に処理する） | `replace.el:3674-3682`（割り当ての無いキーは `mode-exited` にして終え、`unread-command-events` で再入力する）。今の nem の「1 字は鳴らす・複数字は終えて処理」は Emacs と違うので**見える変更**（§11 の ⑷） |
-| `y-or-n-p` | 割り当ての既定が `y-or-n-p-insert-other`（`Please answer y or n.` を出して質問を続ける）。`y`・`SPC`→`y-or-n-p-insert-y`、`n`・`DEL`→`y-or-n-p-insert-n`、`C-g`→`keyboard-quit`（質問を `Quit` で終える） | `subr.el:4042-4065`（`y-or-n-p-map`: `[remap self-insert-command]`・`ignore`→`y-or-n-p-insert-other`、`quit`・`exit-prefix`・`[escape]`→`abort-recursive-edit`）。nem に再帰編集は無く、質問を `Quit` で終える `keyboard-quit` が同じ見える動き（`abort-recursive-edit` は足さない） |
+| `y-or-n-p` | 割り当ての既定が `y-or-n-p-insert-other`（`Please answer y or n.` を出して質問を続ける）。`y`・`SPC`→`y-or-n-p-insert-y`、`n`・`DEL`→`y-or-n-p-insert-n`、`C-g`・`C-]`→`keyboard-quit`（質問を `Quit` で終える） | `subr.el:4042-4065`（`y-or-n-p-map`: `[remap self-insert-command]`・`ignore`→`y-or-n-p-insert-other`、`quit`・`exit-prefix`・`[escape]`→`abort-recursive-edit`）。nem に再帰編集は無く、質問を `Quit` で終える `keyboard-quit` が同じ見える動き（`abort-recursive-edit` は足さない） |
 | `universal-argument` | `exit-and-process`（状態を終え、そのキーを前置引数つきで普通に処理する。`C-u 3 C-f` は `forward-char {count: 3}`） | `simple.el:5555-5557`（`set-transient-map universal-argument-map nil`＝`keep-pred` なし。割り当ての無いキーでマップが外れる） |
 | `kmacro-repeat` | `exit-and-process` | `kmacro.el`（`set-transient-map` を繰り返しのたびに積み直す。割り当ての無いキーでマップが外れ、そのキーは普通に実行される） |
 | `minibuffer-completion` | キーマップの継承: 親 `minibuffer` へ（さらに文字キーは自己挿入）。状態でなくミニバッファの要求が選ぶキーマップ | `minibuffer-local-completion-map`（`SPC`・`?` を足して親の `minibuffer-local-map` を引く） |
@@ -343,7 +343,7 @@ Emacs の `y-or-n-p-map`（`subr.el:4042-4065`）は `query-replace-map` の答�
 |---|---|---|
 | `y`・`SPC` | `y-or-n-p-insert-y` | はい（Emacs と同名） |
 | `n`・`DEL` | `y-or-n-p-insert-n` | いいえ（同名） |
-| `C-g` | `keyboard-quit` | 質問を `Quit` で終える。Emacs は `abort-recursive-edit` だが、nem に再帰編集は無く、質問を終える見える動きが同じ（内部の構造の違い。`abort-recursive-edit` は足さない） |
+| `C-g`・`C-]` | `keyboard-quit` | 質問を `Quit` で終える。Emacs の `y-or-n-p-map` は `quit`（`C-g`・`C-]`）を `abort-recursive-edit` にする。nem に再帰編集は無く、質問を終える見える動きが同じ（内部の構造の違い。`abort-recursive-edit` は足さない）。`C-]` は query-replace の `quit` と同じキー（段 2 の独立レビューで足した）。**`ESC` は割り当てない**: Emacs の `exit-prefix`・`[escape]`（GUI の `<escape>` キー）は、nem では `ESC` が Meta の前置き（keys §4.3。必須）なので別のキーにならない（`ESC` を割り当てると前置きの待ちになり質問は終わらない）。大原則（キーの意味は keys の仕様が決める）に従う |
 | 未割り当て（既定） | `y-or-n-p-insert-other` | `Please answer y or n.` を出して質問を続ける（Emacs の `[remap self-insert-command]`・`ignore` と同じ見える動き） |
 
 `y-or-n-p-insert-y`・`-n`・`-other` は Emacs と同名（追加ではない）。状態が無いとき誤り `y-or-n-p is not active`。`exit`（`RET`）は Emacs で `y-or-n-p-insert-other`: 既定の割り当てと同じ動き。
@@ -458,6 +458,7 @@ Emacs の `y-or-n-p-map`（`subr.el:4042-4065`）は `query-replace-map` の答�
 | クリックと検索（キー状態） | 押す系の事象は、キー状態に割り当てが無ければ状態を終えて普通に処理する。ホイール・ドラッグ・離しは終えない（**見える変更**: 検索中にクリックすると検索が終わる。今までは検索が残ったままポイントだけ動いた） | §5.1 の `exit-and-process`。Emacs はクリックで検索を終える（`isearch-pre-command-hook`。ホイールは `isearch-scroll` の扱いで終えない） |
 | マウスの 3 回押し | 押した行（改行を含む）を領域にする。3 回押しは 2 回押しの直後（2 回押しの時間の内・同じ窓・同じ位置）の 1 回押し | Emacs の `mouse-start-end`（mode 2 は行）。Windows は 3 回目を単独の押しとして送る |
 | メニュー・窓の閉じる・OS の open | `share-region`・`delete-frame {frame}`（最後の 1 つは `save-buffers-kill-terminal`）・`find-file {path, line?, column?}` を名前で呼ぶ。終了の前の対話の取りやめは `save-buffers-kill-terminal` が対話で呼ばれたときに行う | §8.1。呼び口に状態の判断を置かない（AD-1） |
+| 段 2 の独立レビューで決めた見える変更 3 点 | ⑴ `C-u 5 6 C-u M-4` は 4 でなく **564**（`M-4` は `digit-argument`。数字の後の `C-u` は数字の入力を終えるだけで前置引数は 56 のまま、続く `digit-argument` は整数の引数に桁を足す。続くキーが普通の数字のキー `4` なら足さず、普通に処理する）⑵ `C-u -` の後の `-` は「Negative repetition argument」の誤りでなく、**符号を戻す**（`C-u-` の状態に戻る。Emacs の `negative-argument`: `(eq arg '-)` なら `prefix-arg` を `nil` にする）⑶ query-replace の undo の粒度は、**一致ごとに 1 つ**（`!` は残りの一致の数だけ戻す。Emacs の `replace.el:3375` は一致ごとに `undo-boundary`。以前は query-replace 全体が 1 つの undo） | ⑴⑵ `simple.el` の `digit-argument`・`negative-argument`（`universal-argument--mode`）。⑶ `replace.el:3375`。どれも Emacs に近づく変更 |
 | **利用者の判断が要る点** | なし（上は全部、設計思想・AD-1・AD-2・AD-5・Emacs の一次資料から決まる）。**見える変更は 4 つ**: ⑴ 文字列の検索で `C-M-s`・`C-M-r` が「検索を終えて正規表現の検索を始める」でなく「繰り返す」 ⑵ 検索中の `C-j`・`TAB` が検索語に入る ⑶ 検索中の前置引数（`C-u`・`M-数字`）が検索を終えない ⑷ query-replace の割り当ての無いキーが「鳴らす」でなく「終えて普通に処理する」 | Emacs の一次資料 |
 | 確認できなかった点 | 公式マニュアルのウェブ版は読んでいない（ソースで足りた）。`isearch-other-control-char` は現行にない（§6.1）。`describe-bindings` の範囲の出力は Emacs の実機で確かめていない | — |
 

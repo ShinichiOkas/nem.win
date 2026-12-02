@@ -336,6 +336,7 @@
 
 | キー | コマンド |
 |---|---|
+| `C-]` | `keyboard-quit` |
 | `C-g` | `keyboard-quit` |
 | `DEL` | `y-or-n-p-insert-n` |
 | `SPC` | `y-or-n-p-insert-y` |

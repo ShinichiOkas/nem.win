@@ -182,22 +182,6 @@ struct MinibufferRequest {
   std::function<void(const std::wstring&)> changed;
 };
 
-// 打鍵の横取り（isearch・query-replace・1 文字の読み取り）。積んだ順の最後が先に受ける。
-class KeyReader {
- public:
-  virtual ~KeyReader() = default;
-  // 真なら食べた。偽なら Editor はこの読み取りを外し（onExit を呼ぶ）、同じキーを普通に処理する。
-  virtual bool onKey(Editor& ed, const std::wstring& key) = 0;
-  // IME の確定文字列。既定は onKey へ 1 回で渡す
-  virtual bool onText(Editor& ed, const std::wstring& text) { return onKey(ed, text); }
-  virtual void onExit(Editor&) {}
-  virtual std::wstring prompt() const { return {}; }  // エコーの行に出し続ける文字（空なら echo のまま）
-  bool wantsASCII = false;
-  // 読み取りを積んだときに有効だったキー状態の数（Editor::pushReader が入れる）。状態の最中に積んだ読み取り（検索中の describe-key など）は
-  // 状態より新しいので、次のキーを状態より先に受ける（Emacs の <f1> k が isearch-describe-key で状態のキーマップを引くのと同じ見え方。ad1-commands §5.1）
-  std::size_t keyStateDepth = 0;
-};
-
 // キー状態（ad1-commands §5.1）: キーマップを持つ一時の状態（isearch など。Emacs の overriding-terminal-local-map・set-transient-map と
 // 同じ作り）。キーはキー状態のキーマップ（登録簿の keymaps.<名前>）で引き、コマンドを呼ぶ。キーを受ける入口は持たない（A3・R2）。
 // 割り当ての無いキーは「終えて、そのキーを普通に処理する」（exit-and-process）。状態の中の操作はコマンド（状態のコマンドの本体は
@@ -218,7 +202,7 @@ class KeyState {
 };
 
 // 1 打を値として読む入力待ち（Emacs の read-char・read-key-sequence。ad1-commands §2.1・段 3）。キーの意味を決めない（キーそのものが値で、
-// 呼んだコマンドは読んだ値を使うだけ）。キーを横取りして操作を行う KeyReader（A3・R2）とは別の基底（名前も分ける。機械検査 R2 の対象外）。
+// 呼んだコマンドは読んだ値を使うだけ）。キーを横取りして操作を行う入口（旧 KeyReader。段 2 で廃止）は持たない（A3・R2）。
 // 中断（C-g）は Editor が鍵の層の関数（key::isQuitKey）で 1 か所で扱うので、読み取りは中断のキーを見ない。読み取りは自分で
 // popKeyValueReader して値を使う（使う中で次の読み取りを積んでよい）。キー名の比較・キー名を決めるキーマップへの割り当ては持たない。
 class KeyValueReader {
@@ -226,7 +210,6 @@ class KeyValueReader {
   virtual ~KeyValueReader() = default;
   virtual void take(Editor& ed, const std::wstring& key) = 0;  // 1 打（キー名。IME の確定文字列のときは文字列）を値として受ける
   virtual std::wstring prompt() const { return {}; }           // エコーの行に出し続ける文字
-  std::size_t keyStateDepth = 0;                               // 積んだときに有効だったキー状態の数（KeyReader と同じ。Editor::pushKeyValueReader が入れる）
 };
 
 // キー列を 1 打ずつ読んで引く読み取り（<f1> k・<f1> c）。引けたら done(列, コマンド名)、無ければ "<列> is undefined"
@@ -434,8 +417,6 @@ class Editor {
   Completer fileCompleter(bool directoriesOnly = false);
   static Completer listCompleter(std::vector<std::wstring> all);
 
-  void pushReader(std::shared_ptr<KeyReader> r);
-  void popReader(KeyReader* r);
   void pushKeyValueReader(std::shared_ptr<KeyValueReader> r);   // 1 打を値として読む入力待ち（read-char・read-key-sequence）
   void popKeyValueReader(KeyValueReader* r);
   // 動いているコマンド（runCommand）が戻った後に fn を走らせる（コマンドでないときはすぐ）。状態のコマンドが結果の記録（search-forward など）を
@@ -448,7 +429,6 @@ class Editor {
   std::shared_ptr<KeyState> topKeyState() const; // スタックの最上位（無ければ空）
   // 最上位にある T の状態だけ（終えた後・上に別の状態があるときは空。「検索中だけ」の定義）
   // いちばん新しい読み取りが、いまのキー状態より新しいか（状態の最中に積んだ読み取り）。真ならキーは読み取りが先に受ける
-  bool readerAboveKeyState() const;
   template <class T> std::shared_ptr<T> keyState() const { return std::dynamic_pointer_cast<T>(topKeyState()); }
   // いまのコマンドを呼んだキー（Emacs の last-command-event）。キーから呼ばれていなければ空
   const std::wstring& lastCommandEvent() const;

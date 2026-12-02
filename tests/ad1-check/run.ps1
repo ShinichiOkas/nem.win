@@ -2,7 +2,7 @@
 #   pwsh -File tests\ad1-check\run.ps1
 # 一時フォルダに小さな木（src・include）を作り、違反を足して ad1-check.ps1 -Root <木> が失敗することを確かめる。
 # 良い例（コメント・キー名でない比較・許す呼び元）は通ることも確かめる。製品の木は書き換えない。
-# 実際の木の写しでは、基線と同じ規則・同じファイルに別の違反を足して失敗すること、基線の行を消して失敗すること（古い基線）も確かめる。
+# 基線つきの合成の木（実際の木の行・基線に依存しない）では、基線と同じ規則・同じファイルに別の違反を足して失敗すること、基線の行を消して失敗すること（古い基線）も確かめる。
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -257,57 +257,52 @@ struct Y : KR { bool onKey(Editor& ed, const std::wstring& k) override { return 
     $script:total++
     if ([System.IO.File]::ReadAllText((Join-Path $root "scripts\ad1-baseline.txt"), $utf8).Contains("試験の理由")) { Write-Host "PASS 基線 理由が基線に入った" } else { $script:failed++; Write-Host "FAIL 基線に理由が入らない" }
 
-    # ---- 実際の木の写し: 基線と同じファイル・同じ規則に違反を足す／基線の行を消す
-    $copy = Join-Path $work "real"
-    New-Item -ItemType Directory -Force -Path (Join-Path $copy "scripts") | Out-Null
-    Copy-Item -Recurse -Force (Join-Path $repo "src") (Join-Path $copy "src")
-    Copy-Item -Recurse -Force (Join-Path $repo "include") (Join-Path $copy "include")
-    Copy-Item -Force (Join-Path $repo "scripts\ad1-baseline.txt") (Join-Path $copy "scripts\ad1-baseline.txt")
-    $r = Run-Check $copy; Expect "実木 いまの木は基線で通る" $r 0 "" ""
+    # ---- 基線つきの木（合成）: 実際の木のファイル名・規則と同じ置き場に、基線に載る違反を 1 件ずつ置く。
+    # 実際の木の行・基線には依存しない（是正のたびに基線が減っても、行がずれても、この試験は変わらない）。
+    # 基線は、違反を置いた木に ad1-check.ps1 -Update -Reason を走らせて作る（基線の作り方も確かめる）
+    $synth = @{
+        "src/core/SearchCommands.cpp" = "void a(const std::wstring& k) { if (k == L`"C-x`") {} }`n"
+        "src/core/View.cpp"           = "void Editor::handleMouse(int e) { selectWindow(1); }`n"
+        "src/core/Startup.cpp"        = "void a(Editor& ed) { findFile(L`"a`"); }`n"
+        "src/core/Keymap.cpp"         = "static const Binding kA[] = {{L`"C-x C-y`", L`"suspend-frame`"}};`n"
+        "src/app/Drive.cpp"           = "void a(Editor& ed, const std::wstring& key) { ed.handleKey(key); }`n"
+    }
+    $copy = New-Tree $synth "# 空`n"
+    $r = Run-Check $copy @("-Update", "-Reason", "合成の木の基線（試験）"); Expect "合成木 基線を作る（-Update -Reason）" $r 0 "" ""
+    $r = Run-Check $copy; Expect "合成木 基線のとおりなら通る" $r 0 "" ""
+    $script:total++
+    $blText = [System.IO.File]::ReadAllText((Join-Path $copy "scripts\ad1-baseline.txt"), $utf8)
+    if (($blText -split "`n" | Where-Object { $_ -and -not $_.StartsWith("#") }).Count -ge 4) { Write-Host "PASS 合成木 基線に違反の行が入った" } else { $script:failed++; Write-Host "FAIL 合成木 基線に違反の行が入らない: $blText" }
     $sc = Join-Path $copy "src\core\SearchCommands.cpp"
     $orig = [System.IO.File]::ReadAllText($sc, $utf8)
     [System.IO.File]::WriteAllText($sc, $orig + "`nvoid zzz(const std::wstring& k) { if (k == L`"C-x C-z`") {} }`n", $utf8)
-    $r = Run-Check $copy; Expect "実木 基線済みのファイル・同じ規則に別の違反を足すと失敗" $r 1 "R1" "src/core/SearchCommands.cpp"
+    $r = Run-Check $copy; Expect "合成木 基線済みのファイル・同じ規則に別の違反を足すと失敗" $r 1 "R1" "src/core/SearchCommands.cpp"
     [System.IO.File]::WriteAllText($sc, $orig, $utf8)
     $vw = Join-Path $copy "src\core\View.cpp"
     $origV = [System.IO.File]::ReadAllText($vw, $utf8)
     [System.IO.File]::WriteAllText($vw, $origV + "`nvoid Editor::zzz() { selectWindow(1); scrollRows(*this, *w, *b, 0, 3); findFile(L`"b`"); }`n", $utf8)
-    $r = Run-Check $copy; Expect "実木 View.cpp に接頭辞なしの selectWindow・scrollRows・findFile を足すと失敗" $r 1 "R6" "src/core/View.cpp"
+    $r = Run-Check $copy; Expect "合成木 View.cpp に接頭辞なしの selectWindow・scrollRows・findFile を足すと失敗" $r 1 "R6" "src/core/View.cpp"
     [System.IO.File]::WriteAllText($vw, $origV, $utf8)
     $st = Join-Path $copy "src\core\Startup.cpp"
     $origS = [System.IO.File]::ReadAllText($st, $utf8)
     [System.IO.File]::WriteAllText($st, $origS + "`nvoid zzz(Editor& ed) { findFile(L`"b`"); }`n", $utf8)
-    $r = Run-Check $copy; Expect "実木 Startup.cpp に findFile を足すと失敗（基線は 1 件だけ）" $r 1 "R6" "src/core/Startup.cpp"
+    $r = Run-Check $copy; Expect "合成木 Startup.cpp に findFile を足すと失敗（基線は 1 件だけ）" $r 1 "R6" "src/core/Startup.cpp"
     [System.IO.File]::WriteAllText($st, $origS, $utf8)
     $dr = Join-Path $copy "src\app\Drive.cpp"
     $origD = [System.IO.File]::ReadAllText($dr, $utf8)
     [System.IO.File]::WriteAllText($dr, $origD + "`nvoid zzz(Editor& ed) { ed.handleKey(L`"C-u`"); }`n", $utf8)
-    $r = Run-Check $copy; Expect "実木 Drive.cpp に handleKey(L`"C-u`") を足すと失敗" $r 1 "R3" "src/app/Drive.cpp"
+    $r = Run-Check $copy; Expect "合成木 Drive.cpp に handleKey(L`"C-u`") を足すと失敗" $r 1 "R3" "src/app/Drive.cpp"
     [System.IO.File]::WriteAllText($dr, $origD, $utf8)
-    # 基線の行が指す違反を直した（行を消した）→ 古い基線で失敗
-    # 基線は是正のたびに減るので、固定の行を決め打たず、いまの基線の src の行から、中身が一意に決まる 1 件を選んで消す
-    $mc = $null; $origM = $null; $fixed = $null
-    foreach ($bl in ([System.IO.File]::ReadAllLines((Join-Path $copy "scripts\ad1-baseline.txt"), $utf8) | Where-Object { $_ -and -not $_.StartsWith("#") })) {
-        $bp = $bl -split "`t"
-        if ($bp.Count -lt 4 -or -not $bp[0].StartsWith("src/")) { continue }
-        $cand = Join-Path $copy ($bp[0] -replace "/", "\")
-        if (-not (Test-Path -LiteralPath $cand)) { continue }
-        $txt = [System.IO.File]::ReadAllText($cand, $utf8)
-        $lines = $txt -split "`n"
-        $hit = @($lines | Where-Object { $_.Trim().StartsWith($bp[3].Trim(), [System.StringComparison]::Ordinal) })
-        if ($hit.Count -ne 1) { continue }
-        $mc = $cand; $origM = $txt; $fixed = (($lines | Where-Object { $_ -ne $hit[0] }) -join "`n"); break
-    }
-    if (-not $mc) { throw "基線に、行の中身が一意に決まる src の違反が無い（古い基線の試験の対象が無い）" }
-    [System.IO.File]::WriteAllText($mc, $fixed, $utf8)
-    $r = Run-Check $copy; Expect "実木 直した違反の基線が残っていると失敗" $r 1 "" ""
-    [System.IO.File]::WriteAllText($mc, $origM, $utf8)
+    # 基線の行が指す違反を直した（違反の行を消した）→ 古い基線で失敗
+    [System.IO.File]::WriteAllText($sc, "void a() {}`n", $utf8)
+    $r = Run-Check $copy; Expect "合成木 直した違反の基線が残っていると失敗" $r 1 "" ""
+    [System.IO.File]::WriteAllText($sc, $orig, $utf8)
     $km = Join-Path $copy "src\core\Keymap.cpp"
     $origK = [System.IO.File]::ReadAllText($km, $utf8)
     [System.IO.File]::WriteAllText($km, $origK + "`nstatic const Binding kMore[] = {{L`"C-x C-z`", L`"suspend-frame`"}};`n", $utf8)
-    $r = Run-Check $copy; Expect "実木 Keymap.cpp に表の行を足すと失敗（基線済みのファイル・同じ規則）" $r 1 "R7" "src/core/Keymap.cpp"
+    $r = Run-Check $copy; Expect "合成木 Keymap.cpp に表の行を足すと失敗（基線済みのファイル・同じ規則）" $r 1 "R7" "src/core/Keymap.cpp"
     [System.IO.File]::WriteAllText($km, $origK, $utf8)
-    $r = Run-Check $copy; Expect "実木 戻すと通る" $r 0 "" ""
+    $r = Run-Check $copy; Expect "合成木 戻すと通る" $r 0 "" ""
 
     # ---- R4: 登録簿（-Exe）。偽の exe が固定の registry.json を書く
     $cmd = [ordered]@{ name = "a"; doc = "d"; implemented = $true; interactive = $true; recordable = $true; remote = "write"; params = @(); returnType = "null" }

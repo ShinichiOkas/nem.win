@@ -109,11 +109,6 @@ void Editor::keyboardQuit() {
   impl_->dispatcher.reset();
   impl_->prefixActive = false;
   impl_->valueReaders.clear();
-  while (!impl_->readers.empty()) {
-    auto r = impl_->readers.back();
-    impl_->readers.pop_back();
-    r->onExit(*this);
-  }
   while (!impl_->keyStates.empty()) {  // キー状態（isearch など）も外す（結果の確定・記録はしない）
     auto s = impl_->keyStates.back();
     impl_->keyStates.pop_back();
@@ -127,7 +122,6 @@ void Editor::keyboardQuit() {
 }
 
 void Editor::pushKeyValueReader(std::shared_ptr<KeyValueReader> r) {
-  r->keyStateDepth = impl_->keyStates.size();
   impl_->valueReaders.push_back(std::move(r));
   dirty = true;
 }
@@ -135,23 +129,6 @@ void Editor::popKeyValueReader(KeyValueReader* r) {
   for (auto it = impl_->valueReaders.begin(); it != impl_->valueReaders.end(); ++it) {
     if (it->get() == r) {
       impl_->valueReaders.erase(it);
-      dirty = true;
-      return;
-    }
-  }
-}
-
-void Editor::pushReader(std::shared_ptr<KeyReader> r) {
-  r->keyStateDepth = impl_->keyStates.size();
-  impl_->readers.push_back(std::move(r));
-  dirty = true;
-}
-void Editor::popReader(KeyReader* r) {
-  for (auto it = impl_->readers.begin(); it != impl_->readers.end(); ++it) {
-    if (it->get() == r) {
-      auto keep = *it;
-      impl_->readers.erase(it);
-      keep->onExit(*this);
       dirty = true;
       return;
     }
@@ -178,13 +155,6 @@ void Editor::popKeyState(KeyState* s) {
       return;
     }
   }
-}
-
-bool Editor::readerAboveKeyState() const {
-  if (impl_->keyStates.empty()) return false;
-  const std::size_t depth = impl_->keyStates.size();
-  return (!impl_->valueReaders.empty() && impl_->valueReaders.back()->keyStateDepth == depth) ||
-         (!impl_->readers.empty() && impl_->readers.back()->keyStateDepth == depth);
 }
 
 std::shared_ptr<KeyState> Editor::topKeyState() const { return impl_->keyStates.empty() ? nullptr : impl_->keyStates.back(); }
@@ -216,7 +186,7 @@ void Editor::dispatchKey(const std::wstring& rawKey) {
   // ---- キー状態（引き順の 0 番。ad1-commands §5.1）: 状態のキーマップに割り当てがあれば、そのコマンドを呼ぶ。
   // 無いキーは、状態を終えて、そのキーを普通に処理する（exit-and-process）。前置引数だけは状態を保つ（isearch-allow-prefix）
   // 状態が積み重なっていても（前置引数の入力の下に isearch など）、上から順に引く。割り当ての無い状態は終えて、下の状態で同じキーをもう一度引く
-  std::shared_ptr<KeyState> state = readerAboveKeyState() ? nullptr : topKeyState();  // 状態の最中に積んだ読み取りが先
+  std::shared_ptr<KeyState> state = topKeyState();
   while (state && !impl_->dispatcher.pending()) {
     bool bound = false;
     if (const Keymap* m = keymaps_.find(state->keymapName())) {
@@ -248,18 +218,6 @@ void Editor::dispatchKey(const std::wstring& rawKey) {
     state->exitAndProcess(*this);
     popKeyState(state.get());
     state = topKeyState();
-  }
-  if (!state && !impl_->readers.empty()) {
-    auto r = impl_->readers.back();
-    bool used = false;
-    try {
-      used = r->onKey(*this, k);
-    } catch (const NemError& e) {
-      message(e.message);
-      used = true;
-    }
-    if (used) return;
-    popReader(r.get());
   }
   const bool midSequence = impl_->dispatcher.pending();
   if (!midSequence) {
@@ -369,10 +327,16 @@ void Editor::handleText(const std::wstring& s) {
   // 1 文字は打鍵と同じに扱う（前置き・C-u の途中・読み取りの途中）
   // 打鍵として扱うのは 1 つの字（1 コードポイント）。国旗・結合文字などの 1 書記素は文字列として入れる
   const bool single = s.size() == 1 || (s.size() == 2 && IS_HIGH_SURROGATE(s[0]) && IS_LOW_SURROGATE(s[1]));
-  const bool readerFirst = readerAboveKeyState();  // 状態の最中に積んだ読み取りが先
+  // 1 打を値として読む入力待ちは、キー状態より先に、確定した文字列（2 文字以上）もそのまま値として受ける（dispatchKey と同じ順。
+  // 状態の間に積んだ読み取りでも、状態が外れたあとでも、読み取りが先）。1 文字は下の dispatchKey が読み取りへキー名で渡す
+  if (!single && !impl_->valueReaders.empty()) {
+    auto r = impl_->valueReaders.back();
+    r->take(*this, s);
+    return;
+  }
   // 状態が積み重なっていれば（前置引数の入力の下に isearch など）、上から順に: 文字のコマンドを持つ状態はそれを呼び、
   // 既定のコマンドのある状態は質問を続け、ほかは終えて下の状態へ
-  while (auto state = (single || readerFirst ? nullptr : topKeyState())) {
+  while (auto state = (single ? nullptr : topKeyState())) {
     if (state->passesThrough()) break;  // 再帰編集の間は、確定列もそのまま入れる
     if (!state->printingCommand().empty()) {  // IME の確定列: 状態の文字のコマンド（文字キーと同じ暗黙の割り当て。§5.1）
       impl_->dispatcher.reset();
@@ -388,17 +352,6 @@ void Editor::handleText(const std::wstring& s) {
     state->exitAndProcess(*this);  // 文字のコマンドの無い状態は、終えてから普通に入れる
     popKeyState(state.get());
   }
-  if ((impl_->keyStates.empty() || readerFirst) && !impl_->valueReaders.empty()) {  // 1 打を値として読む入力待ちは、確定した文字列もそのまま値として受ける
-    auto r = impl_->valueReaders.back();
-    r->take(*this, s);
-    return;
-  }
-  if ((impl_->keyStates.empty() || readerFirst) && !impl_->readers.empty()) {  // 状態があるときの 1 文字は、下の handleKey が状態のキーマップで引く
-    auto r = impl_->readers.back();
-    if (r->onText(*this, s)) return;
-    popReader(r.get());
-  }
-
   if (single) {
     dispatchKey(key::fromText(s));  // 1 文字は打鍵と同じ入口（文字→キー名の翻訳は鍵の層）
     return;
@@ -496,11 +449,6 @@ bool Editor::minibufferInFrame(FrameId id) const {
 void Editor::leaveTransientInput() {
   impl_->dispatcher.reset();
   impl_->valueReaders.clear();
-  while (!impl_->readers.empty()) {
-    auto r = impl_->readers.back();
-    impl_->readers.pop_back();
-    r->onExit(*this);
-  }
   while (!impl_->keyStates.empty()) {
     auto s = impl_->keyStates.back();
     impl_->keyStates.pop_back();

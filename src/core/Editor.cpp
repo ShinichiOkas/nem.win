@@ -323,7 +323,7 @@ void Editor::withBuffer(Buffer& b, const std::function<void()>& body) {
 void Editor::insertFromScript(const std::wstring& s) {
   if (s.empty()) return;
   dirty = true;
-  const bool idle = impl_->keyStates.empty() && impl_->readers.empty() && !impl_->dispatcher.pending() && !impl_->prefixActive &&
+  const bool idle = impl_->keyStates.empty() && !impl_->dispatcher.pending() && !impl_->prefixActive &&
                     !minibufferSelected() && !current().cells;
   // 1 文字にモード（メジャー・マイナー）の割り当てがあれば、打った文字と同じにそれを呼ぶ（js-api §3.1「打った文字と同じ経路」。
   // 全体のキーマップは引かない: 割り当てを付け替えても nem.insert は文字を入れる）

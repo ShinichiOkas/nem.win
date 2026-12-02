@@ -175,7 +175,7 @@
 | `jump-to-register` | `C-x r j` | **register**:string | `null`  | write | ✓ | ✓ | レジスタに覚えた位置へ飛ぶ（C-x r j） |
 | `kbd-macro-contents` |  | name:string=null | `array` [{name, args}] | read |  |  | 最後のマクロ（または name のマクロ）の中身を返す。AI のツールコールと同じ形 |
 | `keyboard-escape-quit` | `M-ESC ESC` |  | `null`  | write |  |  | いまの「状態」を抜ける（ESC ESC ESC）: ミニバッファを閉じる・領域の強調をやめる・ほかの窓を閉じる、のどれか一つ（Emacs と同じ順） |
-| `keyboard-quit` | `C-g` `C-g (minibuffer)` `C-g (y-or-n-p)` |  | `null`  | write |  |  | いまの操作をやめる |
+| `keyboard-quit` | `C-] (y-or-n-p)` `C-g` `C-g (minibuffer)` `C-g (y-or-n-p)` |  | `null`  | write |  |  | いまの操作をやめる |
 | `kill-buffer` | `C-x k` | name:string=null | `null`  | write | ✓ | ✓ | バッファを閉じる（省略でいまのバッファ） |
 | `kill-compilation` | `C-c C-k (compilation-mode)` |  | `null`  | write | ✓ |  | 走っているコンパイルを止める（C-c C-k） |
 | `kill-line` | `C-k` | count:integer=null | `null`  | write | ✓ |  | 行末まで切り取る（行末なら改行を）。count を与えると count 行を改行ごと |
