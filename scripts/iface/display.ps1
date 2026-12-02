@@ -5,6 +5,60 @@ param([string]$Party, [hashtable]$Ctx)
 . (Join-Path $PSScriptRoot "_lib.ps1")
 . (Join-Path $PSScriptRoot "_dfam.ps1")
 $out = New-Object System.Collections.ArrayList
+# ---------- §11 罫線（表 11.1 と倍率）----------
+# 仕様: 11.1 の表（符号位置|字|上|右|下|左|破線|丸|字形）を全行取る。取れない行は未抽出。倍率は §11 の文（「太線は細線の N 倍」「細線の太さの N 倍ずつ」）。
+function Get-DBoxSpec($spec) {
+    $res = @()
+    $arm = @{ "無" = "0"; "細" = "1"; "太" = "2"; "二重" = "3" }
+    $sec = Get-DSection $spec "^11\."
+    $allTabs = Get-DTables $sec; $tab = @($allTabs | Where-Object { ($_.head -join "|") -eq "符号位置|字|上|右|下|左|破線|丸|字形" })
+    if ($tab.Count -ne 1) { return @(New-IfaceRec -Family "_unextracted:display" -Id "§11.1 の表（符号位置|字|上|右|下|左|破線|丸|字形）が取れない" -Attrs @{}) }
+    $n = 0
+    foreach ($row in $tab[0].rows) {
+        if ($row[0] -notmatch "^U\+([0-9A-F]{4})$" -or $row.Count -ne 9) { $res += New-IfaceRec -Family "_unextracted:display" -Id ("§11.1 の表の行: " + ($row -join "|")) -Attrs @{}; continue }
+        $cp = $Matches[1]; $bad = $false
+        foreach ($i in 2..5) { if (-not $arm.ContainsKey($row[$i])) { $bad = $true } }
+        if ($bad) { $res += New-IfaceRec -Family "_unextracted:display" -Id ("§11.1 の表の行（腕の語が不明）: " + ($row -join "|")) -Attrs @{}; continue }
+        $a = @{ up = $arm[$row[2]]; right = $arm[$row[3]]; down = $arm[$row[4]]; left = $arm[$row[5]]
+                dashes = $(if ($row[6] -eq "-") { "0" } else { $row[6] }); round = $(if ($row[7] -eq "丸") { "true" } else { "false" }); glyph = $(if ($row[8] -eq "字形") { "true" } else { "false" }) }
+        $res += New-IfaceRec -Family display -Id ("box:U+" + $cp) -Attrs $a
+        $n++
+    }
+    if ($n -ne 128) { $res += New-IfaceRec -Family "_unextracted:display" -Id "§11.1 の表が 128 行（U+2500〜257F）でない: $n 行" -Attrs @{} }
+    $heavy = $null; $dbl = $null
+    foreach ($l in $sec) {
+        if ($l -match "太線は細線の\s*(\d+(?:\.\d+)?)\s*倍") { $heavy = $Matches[1] }
+        if ($l -match "細線の太さの\s*(\d+(?:\.\d+)?)\s*倍") { $dbl = $Matches[1] }
+    }
+    if ($null -eq $heavy) { $res += New-IfaceRec -Family "_unextracted:display" -Id "§11 の「太線は細線の N 倍」が取れない" -Attrs @{} } else { $res += New-IfaceRec -Family display -Id "box:rule:heavy-ratio" -Attrs @{ ratio = (ConvertTo-Canon ([double]$heavy)) } }
+    if ($null -eq $dbl) { $res += New-IfaceRec -Family "_unextracted:display" -Id "§11 の「細線の太さの N 倍ずつ」が取れない" -Attrs @{} } else { $res += New-IfaceRec -Family display -Id "box:rule:double-offset" -Attrs @{ ratio = (ConvertTo-Canon ([double]$dbl)) } }
+    , $res
+}
+# 実機: nem.win の罫線の表（src\boundary\BoxDrawing.cpp の kTable。端末も文章のバッファもこの表から引く）と倍率の定数を読む
+function Get-DBoxWin([hashtable]$Ctx) {
+    $path = Join-Path $Ctx.Root "src\boundary\BoxDrawing.cpp"
+    if (-not (Test-Path -LiteralPath $path)) { throw "罫線の表のソースが無い: src\boundary\BoxDrawing.cpp" }
+    $src = Read-Utf8 $path
+    $m = [regex]::Match($src, "kTable\[0x80\]\s*=\s*\{(.*?)\};", [System.Text.RegularExpressions.RegexOptions]::Singleline)
+    if (-not $m.Success) { throw "kTable が取れない（src\boundary\BoxDrawing.cpp）" }
+    $ents = @([regex]::Matches($m.Groups[1].Value, '"([0-9a-z]*)"') | ForEach-Object { $_.Groups[1].Value })
+    if ($ents.Count -ne 128) { throw "kTable が 128 件でない: $($ents.Count)" }
+    $res = @()
+    for ($i = 0; $i -lt 128; $i++) {
+        $s = $ents[$i]; $id = "box:U+{0:X4}" -f (0x2500 + $i)
+        if ($s -eq "") { $res += New-IfaceRec -Family display -Id $id -Attrs @{ up = "0"; right = "0"; down = "0"; left = "0"; dashes = "0"; round = "false"; glyph = "true" }; continue }
+        $e = [regex]::Match($s, '^(\d)(\d)(\d)(\d)(?:d(\d)|(r))?$')
+        if (-not $e.Success) { throw "kTable の項目の形が違う: $id '$s'" }
+        $res += New-IfaceRec -Family display -Id $id -Attrs @{ up = $e.Groups[1].Value; right = $e.Groups[2].Value; down = $e.Groups[3].Value; left = $e.Groups[4].Value
+            dashes = $(if ($e.Groups[5].Success) { $e.Groups[5].Value } else { "0" }); round = $(if ($e.Groups[6].Success) { "true" } else { "false" }); glyph = "false" }
+    }
+    $d = [regex]::Match($src, "const float o = light \* ([0-9.]+)f;")
+    $h = [regex]::Match($src, "w == 2 \? light \* ([0-9.]+)")
+    if (-not $d.Success -or -not $h.Success) { throw "罫線の倍率の定数が取れない（BoxDrawing.cpp の o・thick）" }
+    $res += New-IfaceRec -Family display -Id "box:rule:heavy-ratio" -Attrs @{ ratio = (ConvertTo-Canon ([double]$h.Groups[1].Value)) }
+    $res += New-IfaceRec -Family display -Id "box:rule:double-offset" -Attrs @{ ratio = (ConvertTo-Canon ([double]$d.Groups[1].Value)) }
+    , $res
+}
 function Add([object]$r) { [void]$out.Add($r) }
 $emojiPres = @(0x231A, 0x231B, 0x23E9, 0x2614, 0x2615, 0x26BD, 0x1F680, 0x1F7E0, 0x1FA70)   # Emoji_Presentation の見本（全集合ではない）
 $bt = $script:BT
@@ -103,6 +157,8 @@ if ($Party -eq "spec") {
         Add (New-IfaceRec -Family display -Id ("linenum:lines$lines") -Attrs @{ rowChars = ($rows -join ",") })
     }
     Add (New-IfaceRec -Family display -Id "table:example" -Attrs @{ screen = (($screenLines | ForEach-Object { $_.TrimEnd() }) -join "`n") })
+    # §11 罫線: 各字の形の表（11.1）と、太線・二重線の倍率（§11 の文）。win は src\boundary\BoxDrawing.cpp の表と定数を静的に読む
+    foreach ($r in (Get-DBoxSpec $spec)) { Add $r }
     return $out.ToArray()
 }
 
@@ -230,4 +286,5 @@ Add (New-IfaceRec -Family display -Id "table:example" -Attrs @{ screen = ($scree
 # alignTables の実効（同梱の markdown-mode で表が揃ったか）は table:example の画面が示す。grammar-key の行は kind だけを実機の表の画面で確かめる
 $aligned = (@($tab | Where-Object { $_.fills.Count -gt 0 }).Count -gt 0)
 foreach ($it in $items) { if ($it.attrs.kind -eq "grammar-key") { Add (New-IfaceRec -Family display -Id ("item:" + $it.name) -Attrs @{ kind = "grammar-key"; aligned = [string]$aligned.ToString().ToLower() }) } }
+foreach ($r in (Get-DBoxWin $Ctx)) { Add $r }
 $out.ToArray()
