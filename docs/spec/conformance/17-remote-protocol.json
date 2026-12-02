@@ -1,0 +1,152 @@
+{
+  "doc" : "外部操作の口: 1 行 1 JSON の応答の形・既定は読むだけ・call-command で包んでも never を通さない・整数でない数は誤り（数の検査は許可の後）",
+  "name" : "17-remote-protocol",
+  "steps" : [
+    {
+      "args" : {
+        "text" : "alpha\nbeta\n"
+      },
+      "call" : "insert",
+      "expect" : 11
+    },
+    {
+      "expect" : {
+        "id" : 1,
+        "ok" : true,
+        "result" : "*scratch*: 2-2 行目 / 全 3 行\n2| beta\n"
+      },
+      "remote" : {
+        "args" : {
+          "count" : 1,
+          "start" : 2
+        },
+        "command" : "buffer-lines",
+        "id" : 1
+      }
+    },
+    {
+      "expect" : {
+        "id" : "s",
+        "ok" : true,
+        "result" : 11
+      },
+      "remote" : {
+        "command" : "point",
+        "id" : "s"
+      }
+    },
+    {
+      "expect" : {
+        "error" : "insert は外からは呼べません（読むだけのコマンドに限っています。書き換えを許すなら nem で M-x set-option remote-allow-write t）",
+        "id" : 2,
+        "ok" : false
+      },
+      "remote" : {
+        "args" : {
+          "text" : "x"
+        },
+        "command" : "insert",
+        "id" : 2
+      }
+    },
+    {
+      "expect" : {
+        "error" : "no-such は定義されていません",
+        "id" : 3,
+        "ok" : false
+      },
+      "remote" : {
+        "command" : "no-such",
+        "id" : 3
+      }
+    },
+    {
+      "expect" : {
+        "error" : "command が要ります",
+        "id" : 5,
+        "ok" : false
+      },
+      "remote" : {
+        "id" : 5
+      }
+    },
+    {
+      "args" : {
+        "name" : "remote-allow-write",
+        "value" : true
+      },
+      "call" : "set-option"
+    },
+    {
+      "expect" : {
+        "id" : 6,
+        "ok" : true,
+        "result" : 12
+      },
+      "remote" : {
+        "args" : {
+          "text" : "x"
+        },
+        "command" : "insert",
+        "id" : 6
+      }
+    },
+    {
+      "expect" : {
+        "error" : "goto-char: args が読めません（オブジェクトで、数は整数だけ）",
+        "id" : 10,
+        "ok" : false
+      },
+      "remote" : {
+        "args" : {
+          "position" : 1.5
+        },
+        "command" : "goto-char",
+        "id" : 10
+      }
+    },
+    {
+      "expect" : {
+        "error" : "save-buffers-kill-terminal は外からは呼べません",
+        "id" : 7,
+        "ok" : false
+      },
+      "remote" : {
+        "args" : {
+          "name" : "save-buffers-kill-terminal"
+        },
+        "command" : "call-command",
+        "id" : 7
+      }
+    },
+    {
+      "expect" : {
+        "error" : "save-buffers-kill-terminal は外からは呼べません（読むだけのコマンドに限っています。書き換えを許すなら nem で M-x set-option remote-allow-write t）",
+        "id" : 8,
+        "ok" : false
+      },
+      "remote" : {
+        "command" : "save-buffers-kill-terminal",
+        "id" : 8
+      }
+    },
+    {
+      "expect" : {
+        "id" : 9,
+        "ok" : true,
+        "result" : "*scratch*"
+      },
+      "remote" : {
+        "args" : {
+          "name" : "buffer-name"
+        },
+        "command" : "call-command",
+        "id" : 9
+      }
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "alpha\nbeta\nx"
+    }
+  ]
+}

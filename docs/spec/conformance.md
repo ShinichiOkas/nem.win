@@ -1,0 +1,213 @@
+# 揃っていることの確かめ方（適合）
+
+各実装が仕様を揃えているかは、目で比べず**機械で確かめる**。2 つの段がある。
+
+| 段 | 確かめること | 道具 | 規範 |
+|---|---|---|---|
+| 1. 登録簿の突き合わせ | 名前と形: コマンド・引数・設定項目・モード・キー・顔・外から呼べる集合 | `registry.json` ＋ `scripts/spec-diff.py` | **必須** |
+| 2. 振る舞いの台本 | 振る舞い: 位置の単位・kill と yank・取り消し・前置引数・引数の検査・検索と置換・部分編集・文字コードと改行・バッファ名・窓・設定とモード・マクロ・レジスタ・外部操作の口・JS の API・キー | `docs/spec/conformance/*.json` ＋ 各版の台本の実行器 | **必須** |
+
+どちらも、すべての実装がいつも基準を通っている状態に保つ。
+
+- 実装の道具で registry.json を作り直したときは、差分がないことを確かめる。
+- 台本の実行器は「全件合格」になっていること。
+
+各実装は CI でこの 2 つを回す。実装の道具の具体は各実装の文書（osdepend・実装メモ）。
+
+## 1. 登録簿の突き合わせ
+
+### registry.json の形（`format: "nem-registry/1"`）
+
+```jsonc
+{
+  "format": "nem-registry/1",
+  "implementation": "<実装の名前>",
+  "commands": [{
+    "name": "buffer-lines",
+    "doc": "…", "returns": "…",           // 文言は比べない
+    "returnType": "integer",               // 戻り値の型（比べる。下）
+    "params": [{"name": "start", "type": "integer", "doc": "…", "required": false, "default": 1}],
+    "implemented": true,                   // false なら「未実装: 名前」と答える骨格
+    "recordable": false,                   // キーボードマクロに記録するか
+    "interactive": true,                   // 対話で引数を集めるか（参考。spec-diff は比べない）
+    "remote": "read",                      // read: 既定で外から呼べる / write: remote-allow-write のとき / never
+    "keys": ["C-x C-f", "q (special-mode)"] // 参考（キーの比較は keymaps で行う）
+  }],
+  "options":    [{"name", "type", "default", "doc", "scope": "global|buffer", "group"}],
+  "majorModes": [{"name", "parent", "lighter", "doc", "readOnly", "indent", "syntax", "preview",
+                  "electricChars", "optionDefaults", "filePatterns", "keymap": [{"key", "command"}]}],
+  "minorModes": [{"name", "lighter", "doc", "global", "derived", "keymap"}],
+  "keymaps":    {"global": [{"key", "command"}], "minibuffer": [...], "terminal": [...]},
+  "faces":      [{"name", "style": {"fg": {"indexed": 2} | {"named": "link"} | "#rrggbb", "bg", "bold", "italic", "underline", "strike", "dim", "inverse"}}],
+  "hooks":      ["after-change-major-mode-hook", "after-save-hook", "find-file-hook", "<mode>-hook", ...],
+  "remote":     {"read": [...], "never": [...]}
+}
+```
+
+- 型の名前は `integer`・`string`・`boolean`・`array`・`object`・`any`。JSON Schema の名前と同じにしてある。
+- `returnType` は戻り値の型。上の型の名前と `null` を `|` でつなぐ（例 `"string|null"`・`"object|string"`）。実装は表で決め、表に無いコマンドは `returns` が空なら `null`、あれば `any`（commands.md §11.0）。
+- `remote.never` は**登録されたコマンドのうち**外から呼ばせないものだけ（`ui-key-event` など登録されていない名前は出さない）。
+- JSON の書き方（空白・鍵の順・非 ASCII）は commands.md §3.3 の正規形。
+- **各実装は同じ形の registry.json を出す道具を持つ**（必須）。
+  - 出し方（実行ファイルのオプション・テスト用の実行器など）は固有。
+  - 中身は、実装を画面なしで組み立て、同梱の JS を読み込んだ後の登録簿にする。
+  - 利用者の init.js は読み込まない。
+
+### 比べ方
+
+```sh
+python3 scripts/spec-diff.py docs/spec/generated/registry.json <比べる実装が出した registry.json> --allow <allow のファイル>
+```
+
+**MUST**（食い違うと終了コード 1）になるもの（`scripts/spec-diff.py` の冒頭の説明が正。ここはその写し）:
+
+| 対象 | 比べる鍵 |
+|---|---|
+| コマンド | 欠け・引数の名前／`type`／`required`／`default`・比べる側にだけある**必須の**引数・`recordable`・`remote`・`returnType` |
+| 設定項目 | 欠け・`type`・`default`・`scope`（範囲＝`global`／`buffer`） |
+| メジャーモード | 欠け・`parent`・`readOnly`・`indent`／`syntax`／`preview` の有無・`optionDefaults`・`electricChars`・`filePatterns`（順は問わない） |
+| マイナーモード | 欠け・`global`・`derived` |
+| キー割り当て | 全体・ミニバッファ・端末・各モードの `キー → コマンド` |
+| 顔 | 欠け・`style`（見た目） |
+| フック | 欠け |
+| 外から呼べる集合 | `remote.read`・`remote.never`（登録されたものだけ） |
+
+比べないもの: `doc`・`returns`（説明の文言）・`lighter`・`interactive`・`keys`（コマンドの側の参考の列。キーは keymaps で比べる）・`group`。
+
+**info**（報告するだけ）になるもの:
+
+- 比べる側にだけあるもの（拡張は許す）
+- 比べる側で未実装のもの
+
+基準の側で未実装のものは比べない。
+
+### 意図して違えるもの（allow）
+
+OS 固有のものだけを、理由を添えて allow に書く。
+
+```json
+{
+  "commands": [],
+  "options":  ["grep-command"],
+  "keys":     [],
+  "modes":    [],
+  "_why": {
+    "grep-command": "既定値が OS で違う"
+  }
+}
+```
+
+allow は「未実装で困っている」逃げ道にしない。未実装のものは `implemented: false` で登録する。そうすれば info に出るので、そのまま進捗の一覧になる。
+
+## 2. 振る舞いの台本
+
+### 台本の形
+
+`docs/spec/conformance/NN-名前.json`。1 本ごとに、新しいエディタで始める。
+
+```json
+{
+  "name": "08-partial-edit",
+  "doc": "部分編集: buffer-lines・search-lines・replace-text・apply-patch",
+  "setup": {"files": {"a.txt": "text", "sjis.txt": "base64:k/qWew0K"}},
+  "steps": [
+    {"type": "日本語"},
+    {"keys": "C-a C-k"},
+    {"call": "buffer-lines", "args": {"start": 2, "count": 2}, "expect": "*scratch*: 2-3 行目 / 全 6 行\n2| two\n3| three\n"},
+    {"call": "replace-text", "args": {"old": "o", "new": "0"}, "error": true},
+    {"readFile": "a.txt", "expect": "<中身の base64>"}
+  ]
+}
+```
+
+### 実行器が守ること（必須）
+
+1. **始まりの状態**
+   - 台本ごとに、新しいエディタを組み立てる。
+   - 同梱の JS を読み込み、AI のコマンドも登録する。
+   - **隔離する**（2026-11-29）: 状態の置き場を与えない（利用者の状態の置き場を読みも書きもしない。macros.json・history.json・custom.json・compile-commands.json に触れない）。クリップボードは OS のものでなくメモリ上のもの（空から始まる）にする。AI の鍵の環境変数 `ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`GEMINI_API_KEY`・`GOOGLE_API_KEY`・`XAI_API_KEY`・`OLLAMA_HOST` を消してから始める（利用者の環境で結果が変わらないように）。
+   - 空の一時ディレクトリを作り、`setup.files` を置いてから `cd` でそこへ移る。一時ディレクトリの**最後の名前は台本の名前**（拡張子なし。例 `19-keys`）にする（Dired のバッファ名などが両版で同じになるように）。
+   - いまのバッファは `*scratch*` で、中身を空、point を 0 にしておく。
+   - 窓は本文 80 桁 × 20 行（display.md §4.2）。
+2. **`setup.files`**: 値が `base64:` で始まれば、残りをバイト列として書く。ほかは UTF-8 の文字列として書く。サブディレクトリも作る。
+   - **`setup.llm`**（2026-12-02）: 偽の提供元の返事 `{"/<ホスト><パス>": [返事, …]}`（例 `/localhost/api/chat`・`/api.anthropic.com/v1/messages`）。返事は `{"body": {…提供元の形…}, "status": 200, "delay": 秒, "hold": true}`（`hold` は返さない）。パスごとに順に使い、尽きたら HTTP 500。`/api/tags`（GET）は返事が無ければ `fake-model` 1 つ。実行器は `nem.generate` の送り口をこれに差し替え、**本物の通信をしない**（`setup.llm` が無い台本でも差し替えて、返事は 500 にする）。全実装が同じ規則で差し替える。
+   - **`setup.llmKeys`**（同）: `{"anthropic": "test-key", …}`。実行器は資格情報の保管庫・環境変数を見ず、ここにある鍵だけを「設定済み」とみなす（無い台本では鍵は 1 つも無い）。LLM の設定（`llm.provider`・`llm.model.*`・`llm.ollama.host`）も利用者のものを読まず、空から始める（提供元の既定は端末内の提供元・ollama の接続先は `http://localhost:11434`）。
+3. **段の種類**
+   - `{"type": s}`: IME などで確定した文字列の入力。前置キーの途中なら、1 文字はキーとして扱う。
+   - `{"keys": "C-x C-f"}`: キー列を 1 つずつ流す。キーの書き方は keys.md。
+   - `{"call": name, "args": {...}}`: 構造化して呼ぶ（対話しない）。
+   - `{"sleep": ミリ秒}`: 主ループを回して待つ（タイマー・`nem.generate` の完了が届く。2026-12-02）。
+   - `{"readFile": path}`: 一時ディレクトリからの相対パスのファイルを読み、中身を base64 にして `expect` と比べる。
+   - `{"remote": {…}}`: 外部操作の口の 1 行（remote-mcp.md の要求のオブジェクト。例 `{"id": 1, "command": "point"}`）を、通信路を通さずに口の処理へ直接渡す。`expect` は**応答のオブジェクトを丸ごと**（`id`・`ok`・`result`・`error` など）比べる。許可（`remote-allow-write`）は台本の中で `set-option` で変える。
+4. **判定**
+   - `"error": true` のとき: 誤りになれば合格。誤りの文言は比べない（文言そのものは必須。§2 の「文言の扱い」。比べ方は今後足す）。
+   - `"expect"` の鍵があるとき: 戻り値を JSON の値として比べる。オブジェクトのキーの順は問わない。数は整数として比べる。**`"expect": null` は「null を返すこと」**の意味（記録していない段は `expect` の鍵そのものが無い）。
+   - どちらも無いとき: 誤りにならなければ合格。
+   - どの `call` の段でも、戻り値が registry.json のそのコマンドの `returnType` に合わなければ FAIL（`expect` の有無によらない）。
+5. **`{tmp}` の置き換え**
+   - 戻り値の文字列の中の一時ディレクトリのパスは `{tmp}` に置き換えてから比べる。
+   - `args` の中の `{tmp}` は、一時ディレクトリのパスに置き換えてから渡す。
+   - OS のパスの区切りが `/` でない実装は、比べる前に `/` にそろえてから置き換える（パスの表記は実装が決める。platform.md §2）。
+6. **報告**: 落ちた段を `FAIL <台本> #<段の番号>: …` の形で出す。1 本でも落ちれば終了コード 1。
+
+実行器の起動の仕方は各実装の文書による。
+
+### 台本の足し方
+
+- 台本の `expect` は手で書かない。次の手順で作る。
+  1. 段だけを書き、`expect` を `null` にしておく（記録の印。記録の後は実際の戻り値に置き換わる。戻り値が null の段は `null` のまま残り、「null を返すこと」を意味する）。
+  2. 実装の実行器の記録の道具（`--record`）で基準の実装の結果を書き込む。書き込むのは `expect` の鍵がある段だけ（比べたくない段には鍵を書かない）。
+  3. 書き込まれた結果を**目で確かめてから**コミットする。
+- 結果がおかしければ、それは実装のバグである。台本を合わせずに実装を直す。
+  - 例: 修飾の無い `SPC` で空白が入らなかった不具合は、この方法で見つかった（2026-11-29）。
+- 未実装のコマンドは `"error": true` で書き、台本の `doc` にそう添える。実装したら記録し直す。
+- **文言の扱い（必須／比べない）**: 台本に入る文言——コマンドの戻り値の文字列（`ok: …` など）・`buffer-lines`／`search-lines` の書式・`describe-command` の文・`*grep*`／`*compilation*`／`*AI*` の見出しと終わりの行・エコーの文言（誤りの文言を含む）——は**必須**（一字一句そろえる）。AI や外のエージェントが読む面だからである。それ以外の doc・説明・プロンプトの言い回しは比べない（揃えるのが望ましいが、互換の条件にしない）。この規則は commands.md §0・features.md §0 と同じ。
+  - 理由: AI のツールの戻り値は、エージェントにとっての画面であり、両版で同じに見えるべきだから。
+
+### いまの台本（27 本）
+
+| 台本 | 確かめること |
+|---|---|
+| 01-position-units | 位置は 0 始まりの書記素（grapheme）単位、行は 1 始まり、範囲外の goto-char は端に寄せる |
+| 02-motion-and-kill | C-p C-e・C-a C-k（行の中身 → 改行）・C-y・kill の結合 |
+| 03-undo | 連続する文字入力は 1 つの取り消し単位、insert は別の単位、SPC は空白 |
+| 04-prefix-arg | C-u 3・C-u（4）・C-u C-u（16）、端を越える移動は誤り |
+| 05-mark-region | C-SPC・M-w で領域が解ける・set-mark・C-w |
+| 06-args-validation | 型違い・必須の欠け・知らない引数・知らないコマンドは誤り、null は省略と同じ、call-command は入れ子にできない |
+| 07-search-replace | search-forward の count・re-search-backward・見つからなければ誤りで point は動かない・query-replace の answers・ICU の後方参照 `$1` |
+| 08-partial-edit | buffer-lines・search-lines の書式、replace-text は 1 か所に限る（all で全部）、apply-patch の照合 |
+| 09-files-coding | CRLF・CP932・BOM 付き UTF-8 の判定と保存、無いファイルを開く、set-buffer-file-coding-system |
+| 10-buffers-windows | 同じ名前のファイルは `<2>`、相対パスはいまのバッファのディレクトリから、窓の分割と選択、kill-buffer |
+| 11-options-modes | 設定項目の型の検査・ファイル名からのモード・モードの既定値・マイナーモードの arg・読み取り専用 |
+| 12-macros | マクロは `{name, args}` の列、既定値の引数は省く、count で繰り返す、名前付け |
+| 13-registers-misc | レジスタ（位置・文字列）・forward-word・未実装のコマンドは誤り |
+| 14-remote-surface | where-is・apropos-command・completing-read-candidates の形 |
+| 15-patch-dashes | apply-patch: 塊の中の `--- x`・`+++ x` は中身・塊の間のファイルの見出しは飛ばす・ずれは元の行で数える（2026-11-29） |
+| 16-coding-names | describe-coding-system の name を set-buffer-file-coding-system が受ける・BOM 付き・revert-buffer は指定した文字コードを覚え、ほかは判定し直す（2026-11-29） |
+| 17-remote-protocol | 外部操作の口: 1 行 1 JSON の応答の形・既定は読むだけ・`call-command` で包んでも never を通さない・整数でない数は誤り（数の検査は許可の後） |
+| 18-js-api | JS の API: `nem` と `ne` は同じ・`platform`・`call`・`defineCommand`・例外の伝わり方 |
+| 19-keys | キーの処理: ESC は Meta の前置き・前置きの途中の C-g・`M-C-` の正規化・モードの 1 文字キー（IME の経路） |
+| 20-macros-isearch | マクロ: isearch の結果は `search-forward {string, count}` で記録する・isearch の中の C-g は検索を取り消すだけで何も記録しない・向きを替えた検索は再生して同じ位置に着く 2 つの呼び出しで記録する（2026-11-30） |
+| 21-search-case | 大文字小文字: 小文字だけなら区別しない・大文字があれば区別する・エスケープの文字（`\S`・`\W`）は数えない |
+| `22-display` | 画面（display.md）: 折り返しの上下の移動・保つ桁は表示の桁・`truncate-lines`・`line-move-visual`・行番号の切り替え。表の桁揃えと印は画面だけなので台本に入らない（§3 で確かめる） |
+| `23-indent` | C 系の字下げ（options-modes.md §4.2）: C・C++・Java・「;」の無い JavaScript・ほかの言語の字下げを消して 1 行ずつ TAB、打つ流れの `electricWhen`（`:`・`{`）と `C-u 3 :` |
+| `24-version` | `version`（features.md §22）: 引数なしで呼べて戻り値が `string`。文は commit・日時・場所でビルドごとに違うので expect を書かない |
+| `25-js-generate` | `nem.generate`（js-api.md §3.11・2026-12-02）: 送る前の検査の順と文言・`js-generate`・偽の提供元（`setup.llm`）との往復（ollama・anthropic・openai・grok・gemini）・送信のエコー・`sleep-for` の間の完了・同時 4 件・tag と `C-g` と `load-file` の取り消し・鍵が漏れない。（24 は空けてある） |
+| `25b-js-generate-nokey` | `nem.generate`: 鍵が無いときの棄却の文言（`setup.llmKeys` なし） |
+| `26-packages` | パッケージ（js-api.md §3.12）: `nem.features()`・`nem.specVersion`・同梱の JS の記録と行の鍵の順・`list-packages`・`describe-package`。読み込みの順・`-q`・`package-load-list` は実行器の `setup.home`・`setup.args`（未）が要るので、実装の検査で確かめる |
+| `30-doctor` | 同梱の `doctor.js`（js-api.md §7.8）: 画面の文言・送信・待ち・改行・失敗・取り消し。偽の提供元（`setup.llm`） |
+
+### これから足す台本（未着手）
+
+- 端末: terminal-screen の形、制御列の解釈。疑似端末（PTY）を使わずに、エミュレータに列を食わせる段 `{"terminal-feed": "..."}` を足す。
+- 色付け: 顔の割り当てを読むコマンドが要る（未実装）。
+- Dired・compile・grep: 一時ディレクトリのファイルを使う。外のコマンドに頼るものは OS 固有になるので、出力の解析だけを台本にする。
+- JS: 18-js-api の続き。`load-file` で拡張を読み込み、モード・フック・`setFace` など残りの `nem.*` の振る舞いを確かめる。
+- ミニバッファの補完・履歴: 対話の経路（`keys`）で流す。
+
+## 3. 画面の確かめ（参考）
+
+画面は OS で描き方が違うので、台本では比べない。各実装で撮影の台本を持ち、AI が自分で撮って確かめる。
+
+- 撮影の道具は、台本の JS を流して画面を画像に書き出す（具体は各実装の文書）。
+- 撮影の台本の JS は `nem.*` の API で書く。そのため、同じものをどの実装でも流せることを目標にする。

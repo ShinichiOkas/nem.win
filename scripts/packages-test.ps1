@@ -48,7 +48,7 @@ function New-Home([string]$name) {
     Write-Text (Join-Path $s "w.txt") "globalThis.TEMP_RAN = true;`n"
     Write-Text (Join-Path $s "sub\s.js") "globalThis.TEMP_RAN = true;`n"
     # 同名（built-in と同じ名前）。doctor.js の写しにヘッダを付けない（バイトは同じ）
-    Copy-Item -LiteralPath (Join-Path $repo "resources\scripts\doctor.js") -Destination (Join-Path $s "doctor.js")
+    Copy-Item -LiteralPath (Join-Path $repo "external\nem.mac\Resources\modes\doctor.js") -Destination (Join-Path $s "doctor.js")
     Write-Text (Join-Path $home1 "home\init.js") "globalThis.ORDER = (globalThis.ORDER || []).concat(['init']);`n"
     return $home1
 }

@@ -1,0 +1,26 @@
+{
+ "_why": "nem.generate: 鍵が無いときの棄却（偽の提供元は要らない）",
+ "steps": [
+  {
+   "args": {
+    "code": "globalThis.R=[];globalThis.rec=function(l,p){return p.then(function(r){R.push(l+'=ok');},function(e){R.push(l+'!'+e.message);});};'ready'"
+   },
+   "call": "eval-expression",
+   "expect": "ready"
+  },
+  {
+   "args": {
+    "code": "rec('n1',nem.generate({provider:'anthropic',model:'claude-x',messages:[{role:'user',content:'u'}]}));rec('n2',nem.generate({provider:'gemini',model:'g',messages:[{role:'user',content:'u'}]}));rec('n3',nem.generate({provider:'openai',model:'gpt-x',messages:[{role:'user',content:'u'}]}));'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "args": {
+    "code": "R.join('\\n')"
+   },
+   "call": "eval-expression",
+   "expect": "n1!anthropic:claude-x: API キーが未設定です（M-x llm-set-api-key、または環境変数 ANTHROPIC_API_KEY）\nn2!gemini:g: API キーが未設定です（M-x llm-set-api-key、または環境変数 GEMINI_API_KEY/GOOGLE_API_KEY）\nn3!openai:gpt-x: API キーが未設定です（M-x llm-set-api-key、または環境変数 OPENAI_API_KEY）"
+  }
+ ]
+}

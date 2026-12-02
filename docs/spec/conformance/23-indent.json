@@ -1,0 +1,436 @@
+{
+  "doc" : "C 系のモードの字下げ（共有の c-family.js）: 引数の行・コメントの中の括弧・波括弧の無い if・続きの行・switch と case・C++ の並び・Java・「;」の無い JavaScript・Swift・打つ流れの electricWhen（options-modes.md §4.2）",
+  "name" : "23-indent",
+  "setup" : {
+    "files" : {
+      "a.c" : "#include <stdio.h>\nstatic int\nmain(int argc,\nchar **argv)\n{\n/* open {\n* text */\nprintf(\"%d %d\\n\",\nargc,\nargc);\nif (argc > 1)\nargc++;\nelse\nargc--;\ntotal = argc +\n1;\nswitch (argc) {\ncase 1:\nbreak;\ndefault:\nbreak;\n}\nreturn 0;\n}\n",
+      "b.cpp" : "class Foo : public Base,\npublic Other {\npublic:\nFoo()\n: a(1),\nb(2)\n{\n}\n};\n",
+      "C.java" : "public class A\nextends B {\n@Override\npublic void f()\nthrows IOException {\ng();\n}\n}\n",
+      "d.js" : "const a = 1\nfunction f(x) {\nif (x)\nreturn /[({]/\npromise\n.then(() => {\nx++\n})\n.catch(log)\ncall(a, {\ndefault: 2,\n}, function () {\nreturn `${x ? \"{\" : \"(\"}`\n})\n}\n",
+      "e.swift" : "func f(items: [Int],\nmore: Int?) -> Int {\nvar name: String?\nlet y = items.map { i in\n.some(i)\n}\nswitch more {\ncase .none:\nreturn 0\ndefault:\nbreak\n}\nif y.count > 0\n&& y.count < 9 {\nreturn 1\n}\nreturn y.count\n}\n"
+    }
+  },
+  "steps" : [
+    {
+      "args" : {
+        "path" : "a.c"
+      },
+      "call" : "find-file"
+    },
+    {
+      "keys" : "M-<"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "#include <stdio.h>\nstatic int\nmain(int argc,\n     char **argv)\n{\n    /* open {\n     * text */\n    printf(\"%d %d\\n\",\n           argc,\n           argc);\n    if (argc > 1)\n        argc++;\n    else\n        argc--;\n    total = argc +\n        1;\n    switch (argc) {\n    case 1:\n        break;\n    default:\n        break;\n    }\n    return 0;\n}\n"
+    },
+    {
+      "args" : {
+        "path" : "b.cpp"
+      },
+      "call" : "find-file"
+    },
+    {
+      "keys" : "M-<"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "class Foo : public Base,\n    public Other {\npublic:\n    Foo()\n        : a(1),\n          b(2)\n    {\n    }\n};\n"
+    },
+    {
+      "args" : {
+        "path" : "C.java"
+      },
+      "call" : "find-file"
+    },
+    {
+      "keys" : "M-<"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "public class A\n    extends B {\n    @Override\n    public void f()\n        throws IOException {\n        g();\n    }\n}\n"
+    },
+    {
+      "args" : {
+        "path" : "d.js"
+      },
+      "call" : "find-file"
+    },
+    {
+      "keys" : "M-<"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "const a = 1\nfunction f(x) {\n  if (x)\n    return /[({]/\n  promise\n    .then(() => {\n      x++\n    })\n    .catch(log)\n  call(a, {\n    default: 2,\n  }, function () {\n    return `${x ? \"{\" : \"(\"}`\n  })\n}\n"
+    },
+    {
+      "args" : {
+        "path" : "e.swift"
+      },
+      "call" : "find-file"
+    },
+    {
+      "keys" : "M-<"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "keys" : "C-a TAB C-n"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "func f(items: [Int],\n       more: Int?) -> Int {\n    var name: String?\n    let y = items.map { i in\n        .some(i)\n    }\n    switch more {\n    case .none:\n        return 0\n    default:\n        break\n    }\n    if y.count > 0\n        && y.count < 9 {\n        return 1\n    }\n    return y.count\n}\n"
+    },
+    {
+      "args" : {
+        "path" : "typed.cpp"
+      },
+      "call" : "find-file"
+    },
+    {
+      "type" : "class A "
+    },
+    {
+      "keys" : "{"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "public"
+    },
+    {
+      "keys" : ":"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "std"
+    },
+    {
+      "keys" : ":"
+    },
+    {
+      "keys" : ":"
+    },
+    {
+      "type" : "string s;"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "}"
+    },
+    {
+      "type" : ";"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "void f(int x) "
+    },
+    {
+      "keys" : "{"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "switch (x) "
+    },
+    {
+      "keys" : "{"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "case 1"
+    },
+    {
+      "keys" : ":"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "g();"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "}"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "if (x)"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "{"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "g();"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "}"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "}"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "class A {\npublic:\n    std::string s;\n};\nvoid f(int x) {\n    switch (x) {\n    case 1:\n        g();\n    }\n    if (x)\n    {\n        g();\n    }\n}"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "x"
+    },
+    {
+      "keys" : "C-u 3"
+    },
+    {
+      "keys" : ":"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "class A {\npublic:\n    std::string s;\n};\nvoid f(int x) {\n    switch (x) {\n    case 1:\n        g();\n    }\n    if (x)\n    {\n        g();\n    }\n}\nx:::"
+    }
+  ]
+}

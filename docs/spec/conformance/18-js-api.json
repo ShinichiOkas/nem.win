@@ -1,0 +1,81 @@
+{
+  "doc" : "JS の API: nem と ne は同じ・platform・call・defineCommand・例外の伝わり方",
+  "name" : "18-js-api",
+  "steps" : [
+    {
+      "args" : {
+        "code" : "nem === ne"
+      },
+      "call" : "eval-expression",
+      "expect" : "true"
+    },
+    {
+      "args" : {
+        "code" : "typeof nem.platform"
+      },
+      "call" : "eval-expression",
+      "expect" : "string"
+    },
+    {
+      "args" : {
+        "code" : "nem.call('insert', {text: 'héllo 🇯🇵'})"
+      },
+      "call" : "eval-expression",
+      "expect" : "7"
+    },
+    {
+      "args" : {
+        "code" : "nem.point()"
+      },
+      "call" : "eval-expression",
+      "expect" : "7"
+    },
+    {
+      "args" : {
+        "code" : "nem.charCount('🇯🇵a')"
+      },
+      "call" : "eval-expression",
+      "expect" : "2"
+    },
+    {
+      "args" : {
+        "code" : "nem.defineCommand('conf-test', function(a){ nem.insert('<' + (a.n || 0) + '>'); }); 'ok'"
+      },
+      "call" : "eval-expression",
+      "expect" : "ok"
+    },
+    {
+      "args" : {
+        "args" : {
+          "args" : {
+            "n" : 3
+          }
+        },
+        "name" : "conf-test"
+      },
+      "call" : "call-command"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "héllo 🇯🇵<3>"
+    },
+    {
+      "args" : {
+        "code" : "nem.call('forward-char', {count: 1.5})"
+      },
+      "call" : "eval-expression",
+      "expect" : "JS error: Error: forward-char: 引数 count の 1.5（数は整数だけ）"
+    },
+    {
+      "args" : {
+        "code" : "nem.defineCommand('conf-throw', function(){ throw new Error('boom'); }); 'ok'"
+      },
+      "call" : "eval-expression",
+      "expect" : "ok"
+    },
+    {
+      "call" : "conf-throw",
+      "error" : true
+    }
+  ]
+}

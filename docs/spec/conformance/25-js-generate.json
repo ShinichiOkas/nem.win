@@ -1,0 +1,678 @@
+{
+ "_why": "nem.generate（docs/spec/js-api.md §3.11）の確かめ。偽の提供元は setup.llm（返事。docs/spec/conformance.md §2）・鍵は setup.llmKeys。nem.win の tests/generate/25-js-generate.json と fake/replies.json を 1 つにし、v16 を OS に依らない形（知らない提供元）にした",
+ "setup": {
+  "files": {
+   "reload.js": "globalThis.RELOADED='yes';"
+  },
+  "llm": {
+   "/api.anthropic.com/v1/messages": [
+    {
+     "body": {
+      "content": [
+       {
+        "text": "calling",
+        "type": "text"
+       },
+       {
+        "id": "toolu_1",
+        "input": {
+         "a": 2.5
+        },
+        "name": "pwd",
+        "type": "tool_use"
+       },
+       {
+        "id": "toolu_2",
+        "input": {},
+        "name": "point",
+        "type": "tool_use"
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 3,
+       "output_tokens": 4
+      }
+     }
+    },
+    {
+     "body": {
+      "content": [
+       {
+        "text": "fin",
+        "type": "text"
+       }
+      ],
+      "stop_reason": "end_turn"
+     }
+    },
+    {
+     "body": {
+      "content": [
+       {
+        "text": "cut",
+        "type": "text"
+       }
+      ],
+      "stop_reason": "max_tokens"
+     }
+    },
+    {
+     "body": {
+      "content": [],
+      "stop_details": {
+       "explanation": "nope"
+      },
+      "stop_reason": "refusal"
+     }
+    },
+    {
+     "body": {
+      "content": [
+       {
+        "text": "k",
+        "type": "text"
+       }
+      ],
+      "stop_reason": "end_turn"
+     }
+    }
+   ],
+   "/api.openai.com/v1/chat/completions": [
+    {
+     "body": {
+      "choices": [
+       {
+        "finish_reason": "tool_calls",
+        "message": {
+         "content": null,
+         "role": "assistant",
+         "tool_calls": [
+          {
+           "function": {
+            "arguments": "{\"x\":1.5}",
+            "name": "pwd"
+           },
+           "id": "call_a",
+           "type": "function"
+          },
+          {
+           "function": {
+            "arguments": "not json",
+            "name": "point"
+           },
+           "id": "call_b",
+           "type": "function"
+          }
+         ]
+        }
+       }
+      ],
+      "usage": {
+       "completion_tokens": 8,
+       "prompt_tokens": 7
+      }
+     }
+    },
+    {
+     "body": {
+      "choices": [
+       {
+        "finish_reason": "content_filter",
+        "message": {
+         "content": "hi",
+         "role": "assistant"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "/api.x.ai/v1/chat/completions": [
+    {
+     "body": {
+      "choices": [
+       {
+        "finish_reason": "stop",
+        "message": {
+         "content": "grok",
+         "role": "assistant"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "/generativelanguage.googleapis.com/v1beta/models/gem-1:generateContent": [
+    {
+     "body": {
+      "candidates": [
+       {
+        "content": {
+         "parts": [
+          {
+           "text": "gem"
+          }
+         ]
+        },
+        "finishReason": "MAX_TOKENS"
+       }
+      ],
+      "usageMetadata": {
+       "candidatesTokenCount": 3,
+       "promptTokenCount": 2
+      }
+     }
+    }
+   ],
+   "/localhost/api/chat": [
+    {
+     "body": {
+      "done": true,
+      "done_reason": "stop",
+      "eval_count": 5,
+      "message": {
+       "content": "",
+       "role": "assistant",
+       "tool_calls": [
+        {
+         "function": {
+          "arguments": {
+           "x": 1.5
+          },
+          "name": "pwd"
+         }
+        }
+       ]
+      },
+      "model": "fake-model",
+      "prompt_eval_count": 10
+     }
+    },
+    {
+     "body": {
+      "done": true,
+      "done_reason": "stop",
+      "message": {
+       "content": "done",
+       "role": "assistant"
+      },
+      "model": "fake-model"
+     }
+    },
+    {
+     "body": {
+      "done": true,
+      "done_reason": "stop",
+      "message": {
+       "content": "tags ok",
+       "role": "assistant"
+      },
+      "model": "fake-model"
+     }
+    },
+    {
+     "body": {
+      "done": true,
+      "done_reason": "length",
+      "message": {
+       "content": "cut",
+       "role": "assistant"
+      },
+      "model": "fake-model"
+     }
+    },
+    {
+     "body": {
+      "error": "boom"
+     },
+     "status": 500
+    },
+    {
+     "body": {
+      "done": true,
+      "done_reason": "stop",
+      "message": {
+       "content": "",
+       "role": "assistant"
+      },
+      "model": "fake-model"
+     }
+    },
+    {
+     "body": {
+      "done": true,
+      "done_reason": "stop",
+      "message": {
+       "content": "echo",
+       "role": "assistant"
+      },
+      "model": "fake-model"
+     }
+    },
+    {
+     "body": {
+      "done": true,
+      "done_reason": "stop",
+      "message": {
+       "content": "late",
+       "role": "assistant"
+      },
+      "model": "fake-model"
+     },
+     "delay": 0.3
+    },
+    {
+     "body": {},
+     "hold": true
+    },
+    {
+     "body": {},
+     "hold": true
+    },
+    {
+     "body": {},
+     "hold": true
+    },
+    {
+     "body": {},
+     "hold": true
+    },
+    {
+     "body": {},
+     "hold": true
+    },
+    {
+     "body": {},
+     "hold": true
+    },
+    {
+     "body": {},
+     "hold": true
+    },
+    {
+     "body": {},
+     "hold": true
+    }
+   ]
+  },
+  "llmKeys": {
+   "anthropic": "test-key",
+   "gemini": "test-key",
+   "grok": "test-key",
+   "openai": "test-key"
+  }
+ },
+ "steps": [
+  {
+   "args": {
+    "code": "globalThis.R=[];globalThis.fmt=function(r){return r.text+'|'+r.stopReason+'|'+r.provider+':'+r.model+'|'+r.toolCalls.map(function(c){return c.id+':'+c.name+':'+JSON.stringify(c.arguments)}).join(',')+'|'+(r.usage?r.usage.inputTokens+'/'+r.usage.outputTokens:'-')};globalThis.rec=function(l,p){return p.then(function(r){R.push(l+'='+fmt(r));return r;},function(e){R.push(l+'!'+(e.cancelled?'[cancelled]':'')+e.message);});};globalThis.show=function(){var s=R.join('\\n');R=[];return s;};'ready'"
+   },
+   "call": "eval-expression",
+   "expect": "ready"
+  },
+  {
+   "args": {
+    "code": "rec('v1',nem.generate(undefined));rec('v2',nem.generate({}));rec('v3',nem.generate({foo:1,messages:[{role:'user',content:'u'}]}));rec('v4',nem.generate({messages:[{role:'user',content:'u'}],maxTokens:'x'}));rec('v5',nem.generate({messages:[]}));rec('v6',nem.generate({messages:[{role:'x',content:'a'}]}));rec('v7',nem.generate({messages:[{role:'user',content:'u'},{role:'assistant',content:'b'}]}));rec('v8',nem.generate({provider:'nope',messages:[{role:'user',content:'u'}]}));rec('v9',nem.generate({messages:[{role:'tool',content:'x'}]}));rec('v10',nem.generate({messages:[{role:'user',content:5}]}));rec('v11',nem.generate({messages:[{role:'assistant',content:'',toolCalls:'x'},{role:'user',content:'u'}]}));rec('v12',nem.generate({provider:'gemini',tools:['pwd'],messages:[{role:'user',content:'u'}]}));rec('v13',nem.generate({provider:'apple',messages:[{role:'user',content:'u'},{role:'assistant',content:'x'},{role:'user',content:'u'}]}));rec('v14',nem.generate({messages:[{role:'user',content:'u'}],tools:'pwd'}));rec('v15',nem.generate({messages:[{role:'user',content:'u'}],tag:7}));rec('v17',nem.generate({messages:[{role:'user',content:'u'}],tools:[1]}));rec('v16',nem.generate({provider:'nope2',messages:[{role:'user',content:'u'}],model:null,extra:undefined}));'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "args": {
+    "code": "show()"
+   },
+   "call": "eval-expression",
+   "expect": "v1!generate: 引数はオブジェクトで渡す\nv2!generate: 引数 messages が要ります\nv3!generate: 知らない引数 foo\nv4!generate: 引数 maxTokens は integer です（\"x\"）\nv5!generate: messages が空です\nv6!generate: messages[0] role は user・assistant・tool のどれかです\nv7!generate: messages の最後は assistant にできません\nv8!nope: 知らない提供元\nv9!generate: messages[0] tool には toolCallId と name が要ります\nv10!generate: messages[0] content は文字列です\nv11!generate: messages[0] toolCalls は {id, name, arguments} の配列です\nv12!未実装: gemini のツールコール（M-x llm-select-provider で ollama・anthropic・openai・grok を選ぶ）\nv13!Siri: apple は 1 回きりの文章の生成だけです（messages は user の発言 1 つ）\nv14!generate: 引数 tools は array です（\"pwd\"）\nv15!generate: 引数 tag は string です（7）\nv17!generate: 引数 tools は string の array です（[1]）\nv16!nope2: 知らない提供元"
+  },
+  {
+   "args": {
+    "code": "var a=[];[nem,ne].forEach(function(o){try{o.cancelGenerate();a.push('no')}catch(e){a.push(e.message)}});a.push(ne.generate===nem.generate);a.push(nem.cancelGenerate('none'));a.join('|')"
+   },
+   "call": "eval-expression",
+   "expect": "cancelGenerate: tag が要ります|cancelGenerate: tag が要ります|true|0"
+  },
+  {
+   "args": {
+    "code": "nem.setOption('js-generate',false);rec('off',nem.generate({provider:'ollama',model:'fake-model',messages:[{role:'user',content:'u'}]}));'set'"
+   },
+   "call": "eval-expression",
+   "expect": "set"
+  },
+  {
+   "args": {
+    "code": "nem.setOption('js-generate',true);show()"
+   },
+   "call": "eval-expression",
+   "expect": "off!generate: 設定 js-generate が nil です（M-x set-option js-generate t）"
+  },
+  {
+   "args": {
+    "code": "typeof nem.getOption('js-generate')+nem.getOption('js-generate')"
+   },
+   "call": "eval-expression",
+   "expect": "booleantrue"
+  },
+  {
+   "args": {
+    "code": "rec('O1',nem.generate({provider:'ollama',model:'fake-model',system:'sys',tools:['pwd','llm-set-api-key','no-such'],tag:'o',messages:[{role:'user',content:'where'}]})).then(function(r){return rec('O2',nem.generate({provider:'ollama',model:'fake-model',tools:['pwd'],messages:[{role:'user',content:'where'},{role:'assistant',content:r.text,toolCalls:r.toolCalls},{role:'tool',toolCallId:r.toolCalls[0].id,name:'pwd',content:'C:/work'}]}))});'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "sleep": 1500
+  },
+  {
+   "args": {
+    "code": "show()"
+   },
+   "call": "eval-expression",
+   "expect": "O1=|tool_use|ollama:fake-model|call_1_0:pwd:{\"x\":1.5}|10/5\nO2=done|end|ollama:fake-model||-"
+  },
+  {
+   "args": {
+    "code": "nem.setOption('llm-default-models',{});rec('O3',nem.generate({provider:'ollama',messages:[{role:'user',content:'u'}]}));'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "sleep": 800
+  },
+  {
+   "args": {
+    "code": "show()"
+   },
+   "call": "eval-expression",
+   "expect": "O3=tags ok|end|ollama:fake-model||-"
+  },
+  {
+   "args": {
+    "code": "rec('O4',nem.generate({provider:'ollama',model:'fake-model',maxTokens:50,messages:[{role:'user',content:'u'}]}));'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "sleep": 600
+  },
+  {
+   "args": {
+    "code": "rec('O5',nem.generate({provider:'ollama',model:'fake-model',messages:[{role:'user',content:'u'}]}));'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "sleep": 600
+  },
+  {
+   "args": {
+    "code": "rec('O6',nem.generate({provider:'ollama',model:'fake-model',messages:[{role:'user',content:'u'}]}));'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "sleep": 600
+  },
+  {
+   "args": {
+    "code": "show()"
+   },
+   "call": "eval-expression",
+   "expect": "O4=cut|max_tokens|ollama:fake-model||-\nO5!ollama:fake-model: HTTP 500: boom\nO6!ollama:fake-model: 応答に本文がありません"
+  },
+  {
+   "args": {
+    "code": "nem.defineCommand('gen-echo',function(){return rec('echo',nem.generate({provider:'ollama',model:'fake-model',system:'sys',messages:[{role:'user',content:'日本語🙂'},{role:'assistant',content:'',toolCalls:[{id:'x',name:'pwd',arguments:{n:1.5,m:[0.25]}}]},{role:'tool',toolCallId:'x',name:'pwd',content:'ok'}]}));},'t');'defined'"
+   },
+   "call": "eval-expression",
+   "expect": "defined"
+  },
+  {
+   "args": {
+    "name": "gen-echo"
+   },
+   "call": "call-command"
+  },
+  {
+   "call": "current-message",
+   "expect": "generate: ollama:fake-model に送信（9 文字）"
+  },
+  {
+   "sleep": 800
+  },
+  {
+   "args": {
+    "code": "show()"
+   },
+   "call": "eval-expression",
+   "expect": "echo=echo|end|ollama:fake-model||-"
+  },
+  {
+   "args": {
+    "code": "globalThis.D='no';globalThis.SNAP='unset';rec('sl',nem.generate({provider:'ollama',model:'fake-model',messages:[{role:'user',content:'u'}]})).then(function(){D='yes'});nem.setTimeout(function(){SNAP=D},900);'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "args": {
+    "seconds": 1
+   },
+   "call": "sleep-for"
+  },
+  {
+   "args": {
+    "code": "SNAP"
+   },
+   "call": "eval-expression",
+   "expect": "yes"
+  },
+  {
+   "args": {
+    "code": "show()"
+   },
+   "call": "eval-expression",
+   "expect": "sl=late|end|ollama:fake-model||-"
+  },
+  {
+   "args": {
+    "code": "[1,2,3,4,5].forEach(function(i){rec('h'+i,nem.generate({provider:'ollama',model:'fake-model',tag:'t',messages:[{role:'user',content:'u'}]}))});'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "args": {
+    "code": "show()"
+   },
+   "call": "eval-expression",
+   "expect": "h5!ollama:fake-model: 同時に走らせられる生成は 4 件までです"
+  },
+  {
+   "args": {
+    "code": "var n=nem.cancelGenerate('t');var m=nem.cancelGenerate('t');n+'/'+m"
+   },
+   "call": "eval-expression",
+   "expect": "4/0"
+  },
+  {
+   "sleep": 300
+  },
+  {
+   "args": {
+    "code": "R.sort().join('\\n')"
+   },
+   "call": "eval-expression",
+   "expect": "h1![cancelled]ollama:fake-model: 取り消されました\nh2![cancelled]ollama:fake-model: 取り消されました\nh3![cancelled]ollama:fake-model: 取り消されました\nh4![cancelled]ollama:fake-model: 取り消されました"
+  },
+  {
+   "args": {
+    "code": "R=[];'cleared'"
+   },
+   "call": "eval-expression",
+   "expect": "cleared"
+  },
+  {
+   "args": {
+    "code": "rec('k1',nem.generate({provider:'ollama',model:'fake-model',tag:'a',messages:[{role:'user',content:'u'}]}));rec('k2',nem.generate({provider:'ollama',model:'fake-model',tag:'b',messages:[{role:'user',content:'u'}]}));nem.cancelGenerate('a')+'/'+nem.cancelGenerate('zzz')"
+   },
+   "call": "eval-expression",
+   "expect": "1/0"
+  },
+  {
+   "keys": "C-g"
+  },
+  {
+   "sleep": 300
+  },
+  {
+   "args": {
+    "code": "R.sort().join('\\n')"
+   },
+   "call": "eval-expression",
+   "expect": "k1![cancelled]ollama:fake-model: 取り消されました\nk2![cancelled]ollama:fake-model: 取り消されました"
+  },
+  {
+   "args": {
+    "code": "R=[];'cleared'"
+   },
+   "call": "eval-expression",
+   "expect": "cleared"
+  },
+  {
+   "args": {
+    "code": "rec('lf',nem.generate({provider:'ollama',model:'fake-model',messages:[{role:'user',content:'u'}]}));'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "args": {
+    "path": "{tmp}/reload.js"
+   },
+   "call": "load-file"
+  },
+  {
+   "sleep": 300
+  },
+  {
+   "args": {
+    "code": "show()+'|'+globalThis.RELOADED"
+   },
+   "call": "eval-expression",
+   "expect": "lf![cancelled]ollama:fake-model: 取り消されました|yes"
+  },
+  {
+   "args": {
+    "code": "rec('A1',nem.generate({provider:'anthropic',model:'claude-x',system:'s',tools:['pwd','point'],messages:[{role:'user',content:'u'}]})).then(function(r){return rec('A2',nem.generate({provider:'anthropic',model:'claude-x',tools:['pwd','point'],messages:[{role:'user',content:'u'},{role:'assistant',content:r.text,toolCalls:r.toolCalls},{role:'tool',toolCallId:r.toolCalls[0].id,name:r.toolCalls[0].name,content:'p1'},{role:'tool',toolCallId:r.toolCalls[1].id,name:r.toolCalls[1].name,content:'p2',isError:true}]}))});'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "sleep": 1500
+  },
+  {
+   "args": {
+    "code": "rec('A3',nem.generate({provider:'anthropic',model:'claude-x',maxTokens:20,messages:[{role:'user',content:'u'}]}));'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "sleep": 600
+  },
+  {
+   "args": {
+    "code": "rec('A4',nem.generate({provider:'anthropic',model:'claude-x',messages:[{role:'user',content:'u'}]}));'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "sleep": 600
+  },
+  {
+   "args": {
+    "code": "show()"
+   },
+   "call": "eval-expression",
+   "expect": "A1=calling|tool_use|anthropic:claude-x|toolu_1:pwd:{\"a\":2.5},toolu_2:point:{}|3/4\nA2=fin|end|anthropic:claude-x||-\nA3=cut|max_tokens|anthropic:claude-x||-\nA4!anthropic:claude-x: 応答が拒否されました nope"
+  },
+  {
+   "args": {
+    "code": "rec('P1',nem.generate({provider:'openai',model:'gpt-x',tools:['pwd'],maxTokens:30,messages:[{role:'user',content:'u'}]}));'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "sleep": 600
+  },
+  {
+   "args": {
+    "code": "rec('P2',nem.generate({provider:'openai',model:'gpt-x',messages:[{role:'user',content:'u'},{role:'assistant',content:'',toolCalls:[{id:'call_a',name:'pwd',arguments:{x:1.5}}]},{role:'tool',toolCallId:'call_a',name:'pwd',content:'r'}]}));'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "sleep": 600
+  },
+  {
+   "args": {
+    "code": "rec('G1',nem.generate({provider:'grok',model:'grok-x',maxTokens:40,messages:[{role:'user',content:'u'}]}));'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "sleep": 600
+  },
+  {
+   "args": {
+    "code": "rec('M1',nem.generate({provider:'gemini',model:'gem-1',system:'sys',maxTokens:10,messages:[{role:'user',content:'u'},{role:'assistant',content:'a'},{role:'user',content:'u'}]}));'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "sleep": 600
+  },
+  {
+   "args": {
+    "code": "show()"
+   },
+   "call": "eval-expression",
+   "expect": "P1=|tool_use|openai:gpt-x|call_a:pwd:{\"x\":1.5},call_b:point:{}|7/8\nP2=hi|other|openai:gpt-x||-\nG1=grok|end|grok:grok-x||-\nM1=gem|max_tokens|gemini:gem-1||2/3"
+  },
+  {
+   "args": {
+    "code": "R.join('')+'|'+JSON.stringify(R)"
+   },
+   "call": "eval-expression",
+   "expect": "|[]"
+  },
+  {
+   "args": {
+    "code": "rec('K',nem.generate({provider:'anthropic',model:'claude-x',messages:[{role:'user',content:'u'}]}));'started'"
+   },
+   "call": "eval-expression",
+   "expect": "started"
+  },
+  {
+   "sleep": 600
+  },
+  {
+   "args": {
+    "code": "var s=show();s.indexOf('test-key')<0&&nem.call('current-message').indexOf('test-key')<0"
+   },
+   "call": "eval-expression",
+   "expect": "true"
+  }
+ ]
+}

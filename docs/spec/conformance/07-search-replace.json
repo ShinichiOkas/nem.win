@@ -1,0 +1,81 @@
+{
+  "doc" : "検索と置換（文字列・正規表現〈ICU〉）",
+  "name" : "07-search-replace",
+  "steps" : [
+    {
+      "args" : {
+        "text" : "foo bar foo\nbaz foo"
+      },
+      "call" : "insert",
+      "expect" : 19
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "args" : {
+        "count" : 2,
+        "string" : "foo"
+      },
+      "call" : "search-forward",
+      "expect" : 11
+    },
+    {
+      "args" : {
+        "regexp" : "b[a-z]r"
+      },
+      "call" : "re-search-backward",
+      "expect" : 4
+    },
+    {
+      "args" : {
+        "string" : "nothing"
+      },
+      "call" : "search-forward",
+      "error" : true
+    },
+    {
+      "call" : "point",
+      "expect" : 4
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "args" : {
+        "answers" : "yn!",
+        "from" : "foo",
+        "to" : "FOO"
+      },
+      "call" : "query-replace",
+      "expect" : 2
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "FOO bar foo\nbaz FOO"
+    },
+    {
+      "call" : "point",
+      "expect" : 19
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "args" : {
+        "from" : "(ba)([rz])",
+        "to" : "$2$1"
+      },
+      "call" : "query-replace-regexp",
+      "expect" : 2
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "FOO rba foo\nzba FOO"
+    },
+    {
+      "call" : "point",
+      "expect" : 15
+    }
+  ]
+}

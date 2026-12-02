@@ -1,0 +1,119 @@
+{
+  "doc" : "文字コードの名前の往復: describe-coding-system の name を set-buffer-file-coding-system がそのまま受ける・utf-8-with-signature で BOM 付き・revert-buffer は指定して読んだ文字コードを覚え、ほかは判定し直す（2026-11-29 に直した）",
+  "name" : "16-coding-names",
+  "setup" : {
+    "files" : {
+      "r.txt" : "日本\n",
+      "u.txt" : "abc\n"
+    }
+  },
+  "steps" : [
+    {
+      "args" : {
+        "path" : "u.txt"
+      },
+      "call" : "find-file",
+      "expect" : "u.txt"
+    },
+    {
+      "args" : {
+        "coding" : "utf-8-with-signature-dos"
+      },
+      "call" : "set-buffer-file-coding-system"
+    },
+    {
+      "call" : "describe-coding-system",
+      "expect" : {
+        "bom" : true,
+        "coding" : "utf-8",
+        "eol" : "crlf",
+        "name" : "utf-8-with-signature-dos"
+      }
+    },
+    {
+      "call" : "save-buffer"
+    },
+    {
+      "expect" : "77u/YWJjDQo=",
+      "readFile" : "u.txt"
+    },
+    {
+      "args" : {
+        "coding" : "utf-8-unix"
+      },
+      "call" : "set-buffer-file-coding-system"
+    },
+    {
+      "call" : "describe-coding-system",
+      "expect" : {
+        "bom" : false,
+        "coding" : "utf-8",
+        "eol" : "lf",
+        "name" : "utf-8-unix"
+      }
+    },
+    {
+      "args" : {
+        "coding" : "cp932-with-signature"
+      },
+      "call" : "set-buffer-file-coding-system",
+      "error" : true
+    },
+    {
+      "args" : {
+        "coding" : "cp932-dos"
+      },
+      "call" : "set-buffer-file-coding-system"
+    },
+    {
+      "call" : "describe-coding-system",
+      "expect" : {
+        "bom" : false,
+        "coding" : "cp932",
+        "eol" : "crlf",
+        "name" : "cp932-dos"
+      }
+    },
+    {
+      "args" : {
+        "path" : "r.txt"
+      },
+      "call" : "find-file",
+      "expect" : "r.txt"
+    },
+    {
+      "args" : {
+        "coding" : "cp932"
+      },
+      "call" : "revert-buffer-with-coding-system"
+    },
+    {
+      "call" : "revert-buffer"
+    },
+    {
+      "call" : "describe-coding-system",
+      "expect" : {
+        "bom" : false,
+        "coding" : "cp932",
+        "eol" : "lf",
+        "name" : "cp932-unix"
+      }
+    },
+    {
+      "call" : "revert-buffer-with-coding-system"
+    },
+    {
+      "call" : "describe-coding-system",
+      "expect" : {
+        "bom" : false,
+        "coding" : "utf-8",
+        "eol" : "lf",
+        "name" : "utf-8-unix"
+      }
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "日本\n"
+    }
+  ]
+}

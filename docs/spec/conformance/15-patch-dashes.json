@@ -1,0 +1,66 @@
+{
+  "doc" : "apply-patch: 塊の中の「--- x」「+++ x」は中身（-- で始まる行を消す・++ で始まる行を足す）。ファイルの見出しは塊の外でだけ飛ばす。ずれは元の行で数える（2026-11-29 に直した）",
+  "name" : "15-patch-dashes",
+  "steps" : [
+    {
+      "args" : {
+        "text" : "select 1;\n-- old comment\nselect 2;\n"
+      },
+      "call" : "insert",
+      "expect" : 35
+    },
+    {
+      "args" : {
+        "patch" : "--- a/q.sql\n+++ b/q.sql\n@@ -1,3 +1,3 @@\n select 1;\n--- old comment\n+++ new line\n select 2;\n"
+      },
+      "call" : "apply-patch",
+      "expect" : "ok: 1 行目: -3 +3（全 4 行）"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "select 1;\n++ new line\nselect 2;\n"
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : {
+        "text" : "a\nb\nc\nd\ne\n"
+      },
+      "call" : "insert",
+      "expect" : 10
+    },
+    {
+      "args" : {
+        "patch" : "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n a\n-b\n+B\ndiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -5,1 +5,1 @@\n-e\n+E\n"
+      },
+      "call" : "apply-patch",
+      "expect" : "ok: 1 行目: -2 +2, 5 行目: -1 +1（全 6 行）"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "a\nB\nc\nd\nE\n"
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : {
+        "text" : "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nX\nl11\nl12\nX\nl14\n"
+      },
+      "call" : "insert",
+      "expect" : 43
+    },
+    {
+      "args" : {
+        "patch" : "@@ -1,1 +1,4 @@\n l1\n+a\n+b\n+c\n@@ -10,1 +13,1 @@\n-X\n+Y\n"
+      },
+      "call" : "apply-patch",
+      "expect" : "ok: 1 行目: -1 +4, 10 行目: -1 +1（全 18 行）"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "l1\na\nb\nc\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nY\nl11\nl12\nX\nl14\n"
+    }
+  ]
+}

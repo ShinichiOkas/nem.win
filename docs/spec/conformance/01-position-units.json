@@ -1,0 +1,75 @@
+{
+  "doc" : "位置は 0 始まり・書記素（grapheme）単位。行は 1 始まり",
+  "name" : "01-position-units",
+  "steps" : [
+    {
+      "type" : "日本語\n🇯🇵x"
+    },
+    {
+      "call" : "point",
+      "expect" : 6
+    },
+    {
+      "call" : "buffer-info",
+      "expect" : {
+        "column" : 2,
+        "file" : null,
+        "line" : 2,
+        "lines" : 2,
+        "mark" : null,
+        "modified" : true,
+        "name" : "*scratch*",
+        "point" : 6,
+        "size" : 6
+      }
+    },
+    {
+      "args" : {
+        "position" : 4
+      },
+      "call" : "goto-char",
+      "expect" : 4
+    },
+    {
+      "call" : "point",
+      "expect" : 4
+    },
+    {
+      "call" : "forward-char"
+    },
+    {
+      "call" : "point",
+      "expect" : 5
+    },
+    {
+      "args" : {
+        "end" : 6,
+        "start" : 4
+      },
+      "call" : "buffer-substring",
+      "expect" : "🇯🇵x"
+    },
+    {
+      "args" : {
+        "line" : 2
+      },
+      "call" : "goto-line",
+      "expect" : 4
+    },
+    {
+      "call" : "point",
+      "expect" : 4
+    },
+    {
+      "args" : {
+        "position" : 100
+      },
+      "call" : "goto-char",
+      "expect" : 6
+    },
+    {
+      "call" : "point",
+      "expect" : 6
+    }
+  ]
+}

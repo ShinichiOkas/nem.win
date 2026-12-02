@@ -1,0 +1,116 @@
+{
+  "doc" : "キーボードマクロ: {name,args} の列で記録し、既定値の引数を省く",
+  "name" : "12-macros",
+  "steps" : [
+    {
+      "keys" : "C-x ("
+    },
+    {
+      "type" : "abc"
+    },
+    {
+      "keys" : "C-b C-b C-u 2 C-f RET"
+    },
+    {
+      "keys" : "C-x )"
+    },
+    {
+      "call" : "kbd-macro-contents",
+      "expect" : [
+        {
+          "args" : {
+            "text" : "abc"
+          },
+          "name" : "self-insert-command"
+        },
+        {
+          "args" : {
+
+          },
+          "name" : "backward-char"
+        },
+        {
+          "args" : {
+
+          },
+          "name" : "backward-char"
+        },
+        {
+          "args" : {
+            "count" : 2
+          },
+          "name" : "forward-char"
+        },
+        {
+          "args" : {
+
+          },
+          "name" : "newline"
+        }
+      ]
+    },
+    {
+      "args" : {
+        "count" : 2
+      },
+      "call" : "call-last-kbd-macro"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "abc\nabc\nabc\n"
+    },
+    {
+      "call" : "point",
+      "expect" : 12
+    },
+    {
+      "args" : {
+        "name" : "m1"
+      },
+      "call" : "name-last-kbd-macro"
+    },
+    {
+      "call" : "list-kbd-macros",
+      "expect" : {
+        "m1" : [
+          {
+            "args" : {
+              "text" : "abc"
+            },
+            "name" : "self-insert-command"
+          },
+          {
+            "args" : {
+
+            },
+            "name" : "backward-char"
+          },
+          {
+            "args" : {
+
+            },
+            "name" : "backward-char"
+          },
+          {
+            "args" : {
+              "count" : 2
+            },
+            "name" : "forward-char"
+          },
+          {
+            "args" : {
+
+            },
+            "name" : "newline"
+          }
+        ]
+      }
+    },
+    {
+      "args" : {
+        "name" : "m1"
+      },
+      "call" : "delete-kbd-macro"
+    }
+  ]
+}

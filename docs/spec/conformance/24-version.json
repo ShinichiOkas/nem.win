@@ -1,0 +1,9 @@
+{
+  "doc" : "M-x version: 引数なし・戻り値は文字列で誤りにならない（文は commit・日時・場所でビルドごとに違うので expect は書かない。features.md §22）",
+  "name" : "24-version",
+  "steps" : [
+    {
+      "call" : "version"
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "doc" : "バッファ名の <2>・窓の分割と選択",
+  "name" : "10-buffers-windows",
+  "setup" : {
+    "files" : {
+      "a/x.txt" : "a\n",
+      "b/x.txt" : "b\n"
+    }
+  },
+  "steps" : [
+    {
+      "args" : {
+        "path" : "a/x.txt"
+      },
+      "call" : "find-file",
+      "expect" : "x.txt"
+    },
+    {
+      "args" : {
+        "path" : "{tmp}/b/x.txt"
+      },
+      "call" : "find-file",
+      "expect" : "x.txt<2>"
+    },
+    {
+      "call" : "buffer-list",
+      "expect" : [
+        {
+          "file" : null,
+          "modified" : false,
+          "name" : "*scratch*",
+          "size" : 0
+        },
+        {
+          "file" : "{tmp}/a/x.txt",
+          "modified" : false,
+          "name" : "x.txt",
+          "size" : 2
+        },
+        {
+          "file" : "{tmp}/b/x.txt",
+          "modified" : false,
+          "name" : "x.txt<2>",
+          "size" : 2
+        }
+      ]
+    },
+    {
+      "call" : "split-window-below"
+    },
+    {
+      "call" : "window-list",
+      "expect" : [
+        {
+          "buffer" : "x.txt<2>",
+          "index" : 0,
+          "point" : 0,
+          "selected" : true
+        },
+        {
+          "buffer" : "x.txt<2>",
+          "index" : 1,
+          "point" : 0,
+          "selected" : false
+        }
+      ]
+    },
+    {
+      "call" : "other-window"
+    },
+    {
+      "call" : "window-list",
+      "expect" : [
+        {
+          "buffer" : "x.txt<2>",
+          "index" : 0,
+          "point" : 0,
+          "selected" : false
+        },
+        {
+          "buffer" : "x.txt<2>",
+          "index" : 1,
+          "point" : 0,
+          "selected" : true
+        }
+      ]
+    },
+    {
+      "args" : {
+        "name" : "*scratch*"
+      },
+      "call" : "switch-to-buffer",
+      "expect" : "*scratch*"
+    },
+    {
+      "call" : "delete-other-windows"
+    },
+    {
+      "call" : "window-list",
+      "expect" : [
+        {
+          "buffer" : "*scratch*",
+          "index" : 0,
+          "point" : 0,
+          "selected" : true
+        }
+      ]
+    },
+    {
+      "args" : {
+        "name" : "x.txt"
+      },
+      "call" : "kill-buffer"
+    },
+    {
+      "call" : "buffer-list",
+      "expect" : [
+        {
+          "file" : "{tmp}/b/x.txt",
+          "modified" : false,
+          "name" : "x.txt<2>",
+          "size" : 2
+        },
+        {
+          "file" : null,
+          "modified" : false,
+          "name" : "*scratch*",
+          "size" : 0
+        }
+      ]
+    }
+  ]
+}

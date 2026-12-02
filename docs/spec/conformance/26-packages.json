@@ -1,0 +1,84 @@
+{
+  "_why" : "パッケージ（S-71〜S-76・js-api.md §3.12）。利用者の置き場（setup.home）を使わずに確かめられる物: nem.features()・nem.specVersion・同梱の JS（built-in package）の記録・list-packages・describe-package。読み込みの順・-q・package-load-list は実行器の setup.home・setup.args が要る（nem.mac は selftest の packagesTests が確かめる）",
+  "steps" : [
+    {
+      "args" : {
+        "code" : "JSON.stringify(nem.features())"
+      },
+      "call" : "eval-expression",
+      "expect" : "{\"buffer\":\"1.0\",\"command\":\"1.0\",\"option\":\"1.0\",\"mode\":\"1.0\",\"hook\":\"1.0\",\"face\":\"1.0\",\"project\":\"1.0\",\"timer\":\"1.0\",\"ai-preset\":\"1.0\",\"platform\":\"1.0\",\"generate\":\"1.0\",\"package\":\"1.0\"}"
+    },
+    {
+      "args" : {
+        "code" : "nem.specVersion=9;nem.specVersion+'|'+typeof nem.specVersion+'|'+(ne.specVersion===nem.specVersion)"
+      },
+      "call" : "eval-expression",
+      "expect" : "0.1|string|true"
+    },
+    {
+      "args" : {
+        "code" : "var f=nem.features();f.buffer='9';nem.features().buffer+'|'+(f!==nem.features())"
+      },
+      "call" : "eval-expression",
+      "expect" : "1.0|true"
+    },
+    {
+      "args" : {
+        "code" : "nem.packages().map(function(p){return p.name+':'+p.origin+':'+p.status+':'+p.version}).join(',')"
+      },
+      "call" : "eval-expression",
+      "expect" : "ai-presets:built-in:loaded:null,c-family:built-in:loaded:null,doctor:built-in:loaded:null,grep:built-in:loaded:null,markdown:built-in:loaded:null,packages:built-in:loaded:1.0,project-types:built-in:loaded:null,survival-card:built-in:loaded:null,tetris:built-in:loaded:null"
+    },
+    {
+      "args" : {
+        "code" : "Object.keys(nem.packages()[0]).join(',')"
+      },
+      "call" : "eval-expression",
+      "expect" : "name,file,origin,version,description,requires,keywords,url,author,status,reason,notes"
+    },
+    {
+      "args" : {
+        "code" : "var p=nem.packages().filter(function(p){return p.name==='packages'})[0];JSON.stringify([p.description,p.requires,p.keywords,p.author,p.reason,p.notes])"
+      },
+      "call" : "eval-expression",
+      "expect" : "[\"パッケージの一覧と説明（M-x list-packages・M-x describe-package）\",[{\"name\":\"nem\",\"version\":\"0.1\"},{\"name\":\"package\",\"version\":\"1\"}],[\"package\",\"help\"],\"Claude Code\",null,[]]"
+    },
+    {
+      "args" : {
+        "code" : "typeof nem.packages+typeof ne.packages+typeof nem.features+(ne.features===nem.features)"
+      },
+      "call" : "eval-expression",
+      "expect" : "functionfunctionfunctiontrue"
+    },
+    {
+      "args" : {
+        "name" : "no-such-package"
+      },
+      "call" : "describe-package",
+      "error" : true
+    },
+    {
+      "call" : "list-packages"
+    },
+    {
+      "args" : {
+        "code" : "nem.bufferName()+'|'+nem.lineText(1).replace(/ +/g,' ')+'|'+nem.currentLine()"
+      },
+      "call" : "eval-expression",
+      "expect" : "*Packages*|名前 版 状態 由来 説明|2"
+    },
+    {
+      "args" : {
+        "name" : "tetris"
+      },
+      "call" : "describe-package"
+    },
+    {
+      "args" : {
+        "code" : "nem.bufferName()+'|'+nem.lineText(0)+'|'+nem.lineText(1)+'|'+nem.lineText(4)"
+      },
+      "call" : "eval-expression",
+      "expect" : "*Help*|パッケージ tetris（built-in・loaded）|  版: 不明（Version が無い）|  状態: loaded"
+    }
+  ]
+}

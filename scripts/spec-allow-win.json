@@ -2,5 +2,18 @@
   "options": ["grep-command"],
   "_why": {
     "grep-command": "既定値が OS で違う（conformance.md の allow の例・platform.md の W-5）。Windows には grep が無いので git grep を使う"
-  }
+  },
+  "macPendingRegistry": [
+    "MUST: command missing: package-menu-refresh",
+    "MUST: key package-menu-mode:g: package-menu-refresh != None",
+    "MUST: key package-menu-mode:q: quit-window != None",
+    "MUST: hook missing: doctor-mode-hook",
+    "MUST: hook missing: package-menu-mode-hook",
+    "MUST: hook missing: tetris-mode-hook"
+  ],
+  "macPendingScripts": {
+    "26-packages": [1, 4, 6, 10]
+  },
+  "needsFakeProvider": ["25-js-generate", "30-doctor"],
+  "_why_pending": "nem.win が正で nem.mac の側が追従する項目（nem.mac の台本・生成物は nem.mac の物なので書き換えない）。26-packages: packages.js 1.2（mode 1.1・revert・package-menu-refresh 廃止・置き場の行）に台本が未追従。登録簿: package-menu-refresh 廃止と mode-hook（doctor・package-menu・tetris）。nem.mac issue #1 と docs/spec-sync.md の追跡表。needsFakeProvider の台本は偽の提供元が要るので既定の走りでは外し、scripts\\generate-test.ps1・doctor-test.ps1 が通す"
 }

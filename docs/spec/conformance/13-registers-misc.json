@@ -1,0 +1,92 @@
+{
+  "doc" : "レジスタ・単語・大文字小文字・入れ替え（upcase-word・transpose-chars は未実装で「未実装: 名前」の誤りになる）",
+  "name" : "13-registers-misc",
+  "steps" : [
+    {
+      "args" : {
+        "text" : "hello world"
+      },
+      "call" : "insert",
+      "expect" : 11
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "args" : {
+        "register" : "a"
+      },
+      "call" : "point-to-register"
+    },
+    {
+      "call" : "end-of-buffer"
+    },
+    {
+      "args" : {
+        "register" : "a"
+      },
+      "call" : "jump-to-register"
+    },
+    {
+      "call" : "point",
+      "expect" : 0
+    },
+    {
+      "call" : "forward-word"
+    },
+    {
+      "call" : "point",
+      "expect" : 5
+    },
+    {
+      "call" : "upcase-word",
+      "error" : true
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "hello world"
+    },
+    {
+      "call" : "point",
+      "expect" : 5
+    },
+    {
+      "call" : "transpose-chars",
+      "error" : true
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "hello world"
+    },
+    {
+      "call" : "point",
+      "expect" : 5
+    },
+    {
+      "call" : "mark-whole-buffer"
+    },
+    {
+      "args" : {
+        "register" : "b"
+      },
+      "call" : "copy-to-register"
+    },
+    {
+      "call" : "end-of-buffer"
+    },
+    {
+      "args" : {
+        "register" : "b"
+      },
+      "call" : "insert-register"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "hello worldhello world"
+    },
+    {
+      "call" : "point",
+      "expect" : 11
+    }
+  ]
+}

@@ -1,0 +1,150 @@
+{
+  "doc" : "設定項目とモード",
+  "name" : "11-options-modes",
+  "setup" : {
+    "files" : {
+      "m.c" : "int main(){}\n",
+      "Makefile" : "all:\n",
+      "r.md" : "# t\n"
+    }
+  },
+  "steps" : [
+    {
+      "args" : {
+        "name" : "tab-width"
+      },
+      "call" : "get-option",
+      "expect" : 8
+    },
+    {
+      "args" : {
+        "name" : "tab-width",
+        "value" : 4
+      },
+      "call" : "set-option"
+    },
+    {
+      "args" : {
+        "name" : "tab-width"
+      },
+      "call" : "get-option",
+      "expect" : 4
+    },
+    {
+      "args" : {
+        "name" : "tab-width",
+        "value" : "x"
+      },
+      "call" : "set-option",
+      "error" : true
+    },
+    {
+      "args" : {
+        "name" : "no-such-option",
+        "value" : 1
+      },
+      "call" : "set-option",
+      "error" : true
+    },
+    {
+      "args" : {
+        "path" : "m.c"
+      },
+      "call" : "find-file",
+      "expect" : "m.c"
+    },
+    {
+      "call" : "mode-info",
+      "expect" : {
+        "lighter" : "C",
+        "major" : "c-mode",
+        "minor" : [
+
+        ]
+      }
+    },
+    {
+      "args" : {
+        "name" : "c-basic-offset"
+      },
+      "call" : "get-option",
+      "expect" : 4
+    },
+    {
+      "args" : {
+        "arg" : 1
+      },
+      "call" : "auto-fill-mode"
+    },
+    {
+      "call" : "mode-info",
+      "expect" : {
+        "lighter" : "C Fill",
+        "major" : "c-mode",
+        "minor" : [
+          "auto-fill-mode"
+        ]
+      }
+    },
+    {
+      "call" : "auto-fill-mode"
+    },
+    {
+      "call" : "mode-info",
+      "expect" : {
+        "lighter" : "C",
+        "major" : "c-mode",
+        "minor" : [
+
+        ]
+      }
+    },
+    {
+      "args" : {
+        "path" : "r.md"
+      },
+      "call" : "find-file",
+      "expect" : "r.md"
+    },
+    {
+      "call" : "mode-info",
+      "expect" : {
+        "lighter" : "Markdown",
+        "major" : "markdown-mode",
+        "minor" : [
+
+        ]
+      }
+    },
+    {
+      "args" : {
+        "path" : "Makefile"
+      },
+      "call" : "find-file",
+      "expect" : "Makefile"
+    },
+    {
+      "call" : "mode-info",
+      "expect" : {
+        "lighter" : "Fundamental",
+        "major" : "fundamental-mode",
+        "minor" : [
+
+        ]
+      }
+    },
+    {
+      "args" : {
+        "arg" : 1
+      },
+      "call" : "read-only-mode"
+    },
+    {
+      "args" : {
+        "text" : "x"
+      },
+      "call" : "insert",
+      "error" : true
+    }
+  ]
+}

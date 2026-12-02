@@ -1,0 +1,137 @@
+{
+  "doc" : "画面: 折り返しの上下の移動（本文 80 桁の環境）・保つ桁は表示の桁・truncate-lines と line-move-visual・行番号の切り替え（display.md）",
+  "name" : "22-display",
+  "steps" : [
+    {
+      "args" : {
+        "name" : "truncate-lines"
+      },
+      "call" : "get-option",
+      "expect" : false
+    },
+    {
+      "args" : {
+        "name" : "display-line-numbers"
+      },
+      "call" : "get-option",
+      "expect" : false
+    },
+    {
+      "args" : {
+        "name" : "line-move-visual"
+      },
+      "call" : "get-option",
+      "expect" : true
+    },
+    {
+      "type" : "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "short"
+    },
+    {
+      "keys" : "M-< C-f C-f C-f"
+    },
+    {
+      "keys" : "C-n"
+    },
+    {
+      "call" : "point",
+      "expect" : 82
+    },
+    {
+      "keys" : "C-n"
+    },
+    {
+      "call" : "point",
+      "expect" : 104
+    },
+    {
+      "keys" : "C-p"
+    },
+    {
+      "call" : "point",
+      "expect" : 82
+    },
+    {
+      "keys" : "C-a"
+    },
+    {
+      "call" : "point",
+      "expect" : 0
+    },
+    {
+      "call" : "toggle-truncate-lines",
+      "expect" : true
+    },
+    {
+      "keys" : "M-< C-f C-f C-f C-n"
+    },
+    {
+      "call" : "point",
+      "expect" : 104
+    },
+    {
+      "call" : "toggle-truncate-lines",
+      "expect" : false
+    },
+    {
+      "args" : {
+        "local" : true,
+        "name" : "line-move-visual",
+        "value" : false
+      },
+      "call" : "set-option"
+    },
+    {
+      "keys" : "M-< C-f C-f C-f C-n"
+    },
+    {
+      "call" : "point",
+      "expect" : 104
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "type" : "ああああ"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "abcdefgh"
+    },
+    {
+      "keys" : "M-< C-f C-f C-n"
+    },
+    {
+      "call" : "point",
+      "expect" : 9
+    },
+    {
+      "call" : "display-line-numbers-mode"
+    },
+    {
+      "args" : {
+        "name" : "display-line-numbers"
+      },
+      "call" : "get-option",
+      "expect" : true
+    },
+    {
+      "call" : "scroll-left",
+      "expect" : null
+    },
+    {
+      "args" : {
+        "columns" : 4
+      },
+      "call" : "scroll-right",
+      "expect" : null
+    }
+  ]
+}

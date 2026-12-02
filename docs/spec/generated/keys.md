@@ -1,0 +1,292 @@
+<!-- 生成物: swift run nem-spec で作る。手で直さない -->
+
+# キー割り当て
+
+キーの書き方は docs/spec/keys.md。
+
+## 全体（global）
+
+| キー | コマンド |
+|---|---|
+| `<deletechar>` | `delete-char` |
+| `<down>` | `next-line` |
+| `<end>` | `move-end-of-line` |
+| `<f1> <f1>` | `help-for-help` |
+| `<f1> ?` | `help-for-help` |
+| `<f1> P` | `describe-package` |
+| `<f1> a` | `apropos-command` |
+| `<f1> b` | `describe-bindings` |
+| `<f1> c` | `describe-key-briefly` |
+| `<f1> f` | `describe-command` |
+| `<f1> k` | `describe-key` |
+| `<f1> m` | `describe-mode` |
+| `<f1> o` | `describe-option` |
+| `<f1> t` | `help-with-tutorial` |
+| `<f1> v` | `describe-option` |
+| `<f1> w` | `where-is` |
+| `<f1> x` | `describe-command` |
+| `<f3>` | `kmacro-start-or-end` |
+| `<f4>` | `kmacro-end-or-call-macro` |
+| `<help>` | `help-for-help` |
+| `<home>` | `move-beginning-of-line` |
+| `<left>` | `backward-char` |
+| `<next>` | `scroll-up-command` |
+| `<prior>` | `scroll-down-command` |
+| `<right>` | `forward-char` |
+| `<up>` | `previous-line` |
+| `C-/` | `undo` |
+| `C-@` | `set-mark-command` |
+| `C-M-%` | `query-replace-regexp` |
+| `C-M-r` | `isearch-backward-regexp` |
+| `C-M-s` | `isearch-forward-regexp` |
+| `C-SPC` | `set-mark-command` |
+| `C-_` | `undo` |
+| `C-a` | `move-beginning-of-line` |
+| `C-b` | `backward-char` |
+| `C-d` | `delete-char` |
+| `C-e` | `move-end-of-line` |
+| `C-f` | `forward-char` |
+| `C-g` | `keyboard-quit` |
+| `C-h` | `delete-backward-char` |
+| `C-i` | `indent-for-tab-command` |
+| `C-j` | `newline` |
+| `C-k` | `kill-line` |
+| `C-l` | `recenter-top-bottom` |
+| `C-m` | `newline` |
+| `C-n` | `next-line` |
+| `C-o` | `open-line` |
+| `C-p` | `previous-line` |
+| `C-r` | `isearch-backward` |
+| `C-s` | `isearch-forward` |
+| `C-t` | `transpose-chars` |
+| `C-u` | `universal-argument` |
+| `C-v` | `scroll-up-command` |
+| `C-w` | `kill-region` |
+| `C-x (` | `start-kbd-macro` |
+| `C-x )` | `end-kbd-macro` |
+| `C-x 0` | `delete-window` |
+| `C-x 1` | `delete-other-windows` |
+| `C-x 2` | `split-window-below` |
+| `C-x 3` | `split-window-right` |
+| `C-x 5 0` | `delete-frame` |
+| `C-x 5 1` | `delete-other-frames` |
+| `C-x 5 2` | `make-frame` |
+| `C-x 5 C-f` | `find-file-other-frame` |
+| `C-x 5 b` | `switch-to-buffer-other-frame` |
+| `C-x 5 d` | `dired-other-frame` |
+| `C-x 5 f` | `find-file-other-frame` |
+| `C-x 5 o` | `other-frame` |
+| `C-x <` | `scroll-left` |
+| `C-x >` | `scroll-right` |
+| `C-x C-;` | `comment-line` |
+| `C-x C-b` | `list-buffers` |
+| `C-x C-c` | `save-buffers-kill-terminal` |
+| `C-x C-f` | `find-file` |
+| `C-x C-q` | `read-only-mode` |
+| `C-x C-s` | `save-buffer` |
+| `C-x C-w` | `write-file` |
+| `C-x C-x` | `exchange-point-and-mark` |
+| `C-x RET f` | `set-buffer-file-coding-system` |
+| `C-x RET r` | `revert-buffer-with-coding-system` |
+| `C-x `` | `next-error` |
+| `C-x b` | `switch-to-buffer` |
+| `C-x d` | `dired` |
+| `C-x e` | `call-last-kbd-macro` |
+| `C-x h` | `mark-whole-buffer` |
+| `C-x k` | `kill-buffer` |
+| `C-x o` | `other-window` |
+| `C-x r SPC` | `point-to-register` |
+| `C-x r g` | `insert-register` |
+| `C-x r i` | `insert-register` |
+| `C-x r j` | `jump-to-register` |
+| `C-x r s` | `copy-to-register` |
+| `C-x r x` | `copy-to-register` |
+| `C-x u` | `undo` |
+| `C-x x t` | `toggle-truncate-lines` |
+| `C-y` | `yank` |
+| `DEL` | `delete-backward-char` |
+| `M-!` | `shell-command` |
+| `M-%` | `query-replace` |
+| `M--` | `negative-argument` |
+| `M-/` | `dabbrev-expand` |
+| `M-0` | `digit-argument` |
+| `M-1` | `digit-argument` |
+| `M-2` | `digit-argument` |
+| `M-3` | `digit-argument` |
+| `M-4` | `digit-argument` |
+| `M-5` | `digit-argument` |
+| `M-6` | `digit-argument` |
+| `M-7` | `digit-argument` |
+| `M-8` | `digit-argument` |
+| `M-9` | `digit-argument` |
+| `M-:` | `eval-expression` |
+| `M-;` | `comment-dwim` |
+| `M-<` | `beginning-of-buffer` |
+| `M->` | `end-of-buffer` |
+| `M-DEL` | `backward-kill-word` |
+| `M-ESC :` | `eval-expression` |
+| `M-ESC ESC` | `keyboard-escape-quit` |
+| `M-b` | `backward-word` |
+| `M-c` | `capitalize-word` |
+| `M-d` | `kill-word` |
+| `M-f` | `forward-word` |
+| `M-g M-g` | `goto-line` |
+| `M-g M-n` | `next-error` |
+| `M-g M-p` | `previous-error` |
+| `M-g g` | `goto-line` |
+| `M-g n` | `next-error` |
+| `M-g p` | `previous-error` |
+| `M-h` | `mark-paragraph` |
+| `M-l` | `downcase-word` |
+| `M-q` | `fill-paragraph` |
+| `M-u` | `upcase-word` |
+| `M-v` | `scroll-down-command` |
+| `M-w` | `kill-ring-save` |
+| `M-x` | `execute-extended-command` |
+| `M-y` | `yank-pop` |
+| `M-\|` | `shell-command-on-region` |
+| `RET` | `newline` |
+| `S-RET` | `newline` |
+| `TAB` | `indent-for-tab-command` |
+
+## ミニバッファ
+
+| キー | コマンド |
+|---|---|
+| `<down>` | `next-history-element` |
+| `<up>` | `previous-history-element` |
+| `C-g` | `keyboard-quit` |
+| `C-j` | `exit-minibuffer` |
+| `C-m` | `exit-minibuffer` |
+| `M-n` | `next-history-element` |
+| `M-p` | `previous-history-element` |
+| `RET` | `exit-minibuffer` |
+| `SPC` | `minibuffer-complete-word` |
+| `TAB` | `minibuffer-complete` |
+
+## 端末（char モード）
+
+| キー | コマンド |
+|---|---|
+| `C-c C-c` | `terminal-interrupt` |
+| `C-c C-j` | `terminal-copy-mode` |
+| `C-c C-k` | `terminal-char-mode` |
+
+## メジャーモード buffer-menu-mode
+
+| キー | コマンド |
+|---|---|
+| `RET` | `buffer-menu-this-window` |
+| `f` | `buffer-menu-this-window` |
+
+## メジャーモード c-mode
+
+| キー | コマンド |
+|---|---|
+| `C-c C-b` | `c-insert-block` |
+
+## メジャーモード compilation-mode
+
+| キー | コマンド |
+|---|---|
+| `C-c C-c` | `compile-goto-error` |
+| `C-c C-k` | `kill-compilation` |
+| `RET` | `compile-goto-error` |
+| `n` | `compilation-next-error` |
+| `p` | `compilation-previous-error` |
+
+## メジャーモード customize-mode
+
+| キー | コマンド |
+|---|---|
+| `<backtab>` | `customize-previous` |
+| `C-c C-c` | `customize-save` |
+| `RET` | `customize-set` |
+| `TAB` | `customize-next` |
+| `n` | `customize-next` |
+| `p` | `customize-previous` |
+| `r` | `customize-reset` |
+| `s` | `customize-save` |
+
+## メジャーモード dired-mode
+
+| キー | コマンド |
+|---|---|
+| `<down>` | `dired-next-line` |
+| `<up>` | `dired-previous-line` |
+| `C` | `dired-do-copy` |
+| `C-n` | `dired-next-line` |
+| `C-p` | `dired-previous-line` |
+| `RET` | `dired-find-file` |
+| `SPC` | `dired-next-line` |
+| `^` | `dired-up-directory` |
+| `d` | `dired-flag-file-deletion` |
+| `f` | `dired-find-file` |
+| `n` | `dired-next-line` |
+| `p` | `dired-previous-line` |
+| `s` | `dired-sort-toggle-or-edit` |
+| `u` | `dired-unmark` |
+| `x` | `dired-do-flagged-delete` |
+
+## メジャーモード doctor-mode
+
+| キー | コマンド |
+|---|---|
+| `C-c C-c` | `doctor-cancel` |
+| `C-c C-k` | `doctor-clear` |
+| `C-c C-q` | `doctor-quit` |
+| `C-j` | `doctor-newline` |
+| `RET` | `doctor-send` |
+
+## メジャーモード markdown-mode
+
+| キー | コマンド |
+|---|---|
+| `C-c C-c p` | `preview-buffer` |
+| `C-c C-l` | `markdown-insert-link` |
+| `C-c C-n` | `markdown-next-heading` |
+| `C-c C-p` | `markdown-previous-heading` |
+| `C-c C-s b` | `markdown-insert-bold` |
+| `C-c C-s c` | `markdown-insert-code` |
+| `C-c C-s i` | `markdown-insert-italic` |
+| `C-c C-s s` | `markdown-insert-strike` |
+| `C-c C-x` | `markdown-toggle-checkbox` |
+| `RET` | `markdown-enter` |
+
+## メジャーモード package-menu-mode
+
+| キー | コマンド |
+|---|---|
+| `?` | `package-menu-describe-package` |
+| `RET` | `package-menu-describe-package` |
+| `U` | `package-menu-mark-upgrades` |
+| `d` | `package-menu-mark-delete` |
+| `g` | `package-menu-refresh` |
+| `i` | `package-menu-mark-install` |
+| `q` | `quit-window` |
+| `x` | `package-menu-execute` |
+
+## メジャーモード special-mode
+
+| キー | コマンド |
+|---|---|
+| `<` | `beginning-of-buffer` |
+| `>` | `end-of-buffer` |
+| `DEL` | `scroll-down-command` |
+| `SPC` | `scroll-up-command` |
+| `g` | `revert-buffer` |
+| `h` | `describe-mode` |
+| `q` | `quit-window` |
+
+## メジャーモード tetris-mode
+
+| キー | コマンド |
+|---|---|
+| `<down>` | `tetris-down` |
+| `<left>` | `tetris-left` |
+| `<right>` | `tetris-right` |
+| `<up>` | `tetris-rotate` |
+| `SPC` | `tetris-hard-drop` |
+| `n` | `tetris-new` |
+| `p` | `tetris-pause` |
+| `q` | `tetris-quit` |

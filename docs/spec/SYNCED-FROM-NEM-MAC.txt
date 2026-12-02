@@ -1,0 +1,2 @@
+このフォルダ docs/spec/ は nem.mac の docs/spec/ のバイト単位の完全な写し（external/nem.mac の pin から作る）。手で編集しない。直すのは nem.mac 側で、scripts\sync-spec.ps1 で同期する。
+(Byte-exact mirror of nem.mac docs/spec. Do not edit by hand; run scripts\sync-spec.ps1.)

@@ -1,0 +1,56 @@
+{
+  "doc" : "大文字小文字: 小文字だけなら区別しない・大文字があれば区別する・エスケープの文字（\\S・\\W）は数えない",
+  "name" : "21-search-case",
+  "steps" : [
+    {
+      "args" : {
+        "text" : "Foo foo FOO x-y"
+      },
+      "call" : "insert",
+      "expect" : 15
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "args" : {
+        "count" : 3,
+        "string" : "foo"
+      },
+      "call" : "search-forward",
+      "expect" : 11
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "args" : {
+        "count" : 2,
+        "string" : "Foo"
+      },
+      "call" : "search-forward",
+      "error" : true
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "args" : {
+        "count" : 3,
+        "regexp" : "f\\S+"
+      },
+      "call" : "re-search-forward",
+      "expect" : 11
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "args" : {
+        "regexp" : "x\\Wy"
+      },
+      "call" : "re-search-forward",
+      "expect" : 15
+    }
+  ]
+}

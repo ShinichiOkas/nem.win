@@ -1,0 +1,215 @@
+{
+  "doc" : "ファイル: 開く・保存・文字コード・改行・無いファイル",
+  "name" : "09-files-coding",
+  "setup" : {
+    "files" : {
+      "bom.txt" : "base64:77u/aGkK",
+      "crlf.txt" : "a\r\nb\r\n",
+      "sjis.txt" : "base64:k/qWew0K",
+      "sub/a.txt" : "A\n"
+    }
+  },
+  "steps" : [
+    {
+      "args" : {
+        "path" : "crlf.txt"
+      },
+      "call" : "find-file",
+      "expect" : "crlf.txt"
+    },
+    {
+      "call" : "describe-coding-system",
+      "expect" : {
+        "bom" : false,
+        "coding" : "utf-8",
+        "eol" : "crlf",
+        "name" : "utf-8-dos"
+      }
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "a\nb\n"
+    },
+    {
+      "call" : "end-of-buffer"
+    },
+    {
+      "args" : {
+        "text" : "c\n"
+      },
+      "call" : "insert",
+      "expect" : 6
+    },
+    {
+      "call" : "save-buffer"
+    },
+    {
+      "expect" : "YQ0KYg0KYw0K",
+      "readFile" : "crlf.txt"
+    },
+    {
+      "args" : {
+        "path" : "new.txt"
+      },
+      "call" : "find-file",
+      "expect" : "new.txt"
+    },
+    {
+      "call" : "buffer-info",
+      "expect" : {
+        "column" : 0,
+        "file" : "{tmp}/new.txt",
+        "line" : 1,
+        "lines" : 1,
+        "mark" : null,
+        "modified" : false,
+        "name" : "new.txt",
+        "point" : 0,
+        "size" : 0
+      }
+    },
+    {
+      "call" : "describe-coding-system",
+      "expect" : {
+        "bom" : false,
+        "coding" : "utf-8",
+        "eol" : "lf",
+        "name" : "utf-8-unix"
+      }
+    },
+    {
+      "args" : {
+        "text" : "x"
+      },
+      "call" : "insert",
+      "expect" : 1
+    },
+    {
+      "call" : "save-buffer"
+    },
+    {
+      "call" : "buffer-list",
+      "expect" : [
+        {
+          "file" : null,
+          "modified" : false,
+          "name" : "*scratch*",
+          "size" : 0
+        },
+        {
+          "file" : "{tmp}/crlf.txt",
+          "modified" : false,
+          "name" : "crlf.txt",
+          "size" : 6
+        },
+        {
+          "file" : "{tmp}/new.txt",
+          "modified" : false,
+          "name" : "new.txt",
+          "size" : 1
+        }
+      ]
+    },
+    {
+      "args" : {
+        "path" : "sub/a.txt"
+      },
+      "call" : "find-file",
+      "expect" : "a.txt"
+    },
+    {
+      "call" : "buffer-name",
+      "expect" : "a.txt"
+    },
+    {
+      "args" : {
+        "path" : "{tmp}/sjis.txt"
+      },
+      "call" : "find-file",
+      "expect" : "sjis.txt"
+    },
+    {
+      "call" : "describe-coding-system",
+      "expect" : {
+        "bom" : false,
+        "coding" : "cp932",
+        "eol" : "crlf",
+        "name" : "cp932-dos"
+      }
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "日本\n"
+    },
+    {
+      "call" : "end-of-buffer"
+    },
+    {
+      "args" : {
+        "text" : "語\n"
+      },
+      "call" : "insert",
+      "expect" : 5
+    },
+    {
+      "call" : "save-buffer"
+    },
+    {
+      "expect" : "k/qWew0KjOoNCg==",
+      "readFile" : "sjis.txt"
+    },
+    {
+      "args" : {
+        "path" : "{tmp}/bom.txt"
+      },
+      "call" : "find-file",
+      "expect" : "bom.txt"
+    },
+    {
+      "call" : "describe-coding-system",
+      "expect" : {
+        "bom" : true,
+        "coding" : "utf-8",
+        "eol" : "lf",
+        "name" : "utf-8-with-signature-unix"
+      }
+    },
+    {
+      "args" : {
+        "text" : "x"
+      },
+      "call" : "insert",
+      "expect" : 1
+    },
+    {
+      "call" : "save-buffer"
+    },
+    {
+      "expect" : "77u/eGhpCg==",
+      "readFile" : "bom.txt"
+    },
+    {
+      "args" : {
+        "coding" : "cp932",
+        "eol" : "crlf"
+      },
+      "call" : "set-buffer-file-coding-system"
+    },
+    {
+      "call" : "save-buffer"
+    },
+    {
+      "expect" : "eGhpDQo=",
+      "readFile" : "bom.txt"
+    },
+    {
+      "call" : "describe-coding-system",
+      "expect" : {
+        "bom" : false,
+        "coding" : "cp932",
+        "eol" : "crlf",
+        "name" : "cp932-dos"
+      }
+    }
+  ]
+}

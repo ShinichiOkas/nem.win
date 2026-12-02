@@ -1,0 +1,92 @@
+{
+  "doc" : "キーの処理: ESC は Meta の前置き・前置きの途中の C-g・M-C- の正規化・モードの 1 文字キー（IME の経路）",
+  "name" : "19-keys",
+  "setup" : {
+    "files" : {
+      "a.txt" : "",
+      "b.txt" : ""
+    }
+  },
+  "steps" : [
+    {
+      "type" : "abc def"
+    },
+    {
+      "keys" : "ESC b"
+    },
+    {
+      "call" : "point",
+      "expect" : 4
+    },
+    {
+      "keys" : "ESC <"
+    },
+    {
+      "call" : "point",
+      "expect" : 0
+    },
+    {
+      "keys" : "C-x C-g"
+    },
+    {
+      "call" : "current-message",
+      "expect" : "Quit"
+    },
+    {
+      "keys" : "C-x z"
+    },
+    {
+      "call" : "current-message",
+      "expect" : "C-x z is undefined"
+    },
+    {
+      "args" : {
+        "code" : "nem.bindKey('M-C-y', 'end-of-buffer'); 'ok'"
+      },
+      "call" : "eval-expression",
+      "expect" : "ok"
+    },
+    {
+      "keys" : "ESC C-y"
+    },
+    {
+      "call" : "point",
+      "expect" : 7
+    },
+    {
+      "args" : {
+        "directory" : "{tmp}"
+      },
+      "call" : "dired"
+    },
+    {
+      "args" : {
+        "line" : 2
+      },
+      "call" : "goto-line"
+    },
+    {
+      "type" : "n"
+    },
+    {
+      "args" : {
+        "code" : "nem.call('buffer-info').line"
+      },
+      "call" : "eval-expression",
+      "expect" : "3"
+    },
+    {
+      "type" : "q"
+    },
+    {
+      "call" : "mode-info",
+      "expect" : {
+        "lighter" : "Fundamental",
+        "major" : "fundamental-mode",
+        "minor" : [
+
+        ]
+      }
+    }
+  ]
+}

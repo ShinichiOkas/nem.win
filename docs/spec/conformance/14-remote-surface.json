@@ -1,0 +1,52 @@
+{
+  "doc" : "外から呼べるコマンドの宣言の例（ツールの宣言の形）",
+  "name" : "14-remote-surface",
+  "steps" : [
+    {
+      "args" : {
+        "name" : "buffer-lines"
+      },
+      "call" : "describe-command",
+      "expect" : "buffer-lines\n\nバッファの行を行番号（1 始まり）つきで一部だけ返す（大きなファイルを部分ごとに読む）\n\n引数:\n  start (integer, 省略可 既定 1) — 最初の行（1 始まり）\n  count (integer, 省略可 既定 200) — 行の数\n  buffer (string, 省略可) — バッファ名（省略でいまのバッファ）\n\n戻り値: 「行番号| 本文」の行と、全体の行数\n\nマクロに記録: しない\n\nツール定義:\n{\"description\":\"バッファの行を行番号（1 始まり）つきで一部だけ返す（大きなファイルを部分ごとに読む）\\n戻り値: 「行番号| 本文」の行と、全体の行数\",\"input_schema\":{\"properties\":{\"buffer\":{\"description\":\"バッファ名（省略でいまのバッファ）\",\"type\":\"string\"},\"count\":{\"default\":200,\"description\":\"行の数\",\"type\":\"integer\"},\"start\":{\"default\":1,\"description\":\"最初の行（1 始まり）\",\"type\":\"integer\"}},\"required\":[],\"type\":\"object\"},\"name\":\"buffer-lines\"}\n"
+    },
+    {
+      "args" : {
+        "name" : "find-file"
+      },
+      "call" : "where-is",
+      "expect" : "C-x C-f"
+    },
+    {
+      "args" : {
+        "name" : "buffer-lines"
+      },
+      "call" : "where-is",
+      "expect" : null
+    },
+    {
+      "args" : {
+        "pattern" : "^kill-"
+      },
+      "call" : "apropos-command",
+      "expect" : [
+        "kill-buffer",
+        "kill-compilation",
+        "kill-line",
+        "kill-region",
+        "kill-ring-save",
+        "kill-word"
+      ]
+    },
+    {
+      "args" : {
+        "input" : "kill-r",
+        "kind" : "command"
+      },
+      "call" : "completing-read-candidates",
+      "expect" : [
+        "kill-region",
+        "kill-ring-save"
+      ]
+    }
+  ]
+}

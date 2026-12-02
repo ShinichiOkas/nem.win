@@ -1,0 +1,6906 @@
+{
+  "commands" : [
+    {
+      "doc" : "AI にやってほしいことを渡し、nem のコマンドをツールとして呼びながら進めてもらう（経過は *AI*。C-g か M-x ai-stop で止める）",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "ai",
+      "params" : [
+        {
+          "doc" : "やってほしいこと",
+          "name" : "task",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "提供元（ollama・anthropic・openai・grok。省略で選んでいるもの）",
+          "name" : "provider",
+          "required" : false,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "モデル（省略で提供元の既定）",
+          "name" : "model",
+          "required" : false,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "組（指示とツール。省略で ai-preset）",
+          "name" : "preset",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "始めたか",
+      "returnType" : "boolean"
+    },
+    {
+      "doc" : "M-x ai の状態を返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "ai-status",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "{running, steps, provider, model}",
+      "returnType" : "object"
+    },
+    {
+      "doc" : "走っている M-x ai を止める",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "ai-stop",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "unified diff（@@ -行,数 +行,数 @@ と、行頭が空白・-・+ の行）でバッファを部分ごとに書き換える。行番号は目安で、文脈の行で場所を探す。全部の塊が当たったときだけ書き換える",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "apply-patch",
+      "params" : [
+        {
+          "doc" : "unified diff",
+          "name" : "patch",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "バッファ名（省略でいまのバッファ）",
+          "name" : "buffer",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "当てた塊の説明",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "名前か説明に pattern（正規表現）を含むコマンドを *Apropos* に並べる（<f1> a）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "<f1> a"
+      ],
+      "name" : "apropos-command",
+      "params" : [
+        {
+          "doc" : "探す語（正規表現・ICU）",
+          "name" : "pattern",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "[コマンド名]",
+      "returnType" : "array"
+    },
+    {
+      "doc" : "Fill を入り切りする（arg: 1 で入れる、0 で切る、省略で反転）。打ちながら fill-column の幅で行を折り返す（日本語は文字の境で）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "auto-fill-mode",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "1 で入れる、0 で切る",
+          "name" : "arg",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントを count 文字戻す",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<left>",
+        "C-b"
+      ],
+      "name" : "backward-char",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "前の count 語を切り取る（負なら後ろの語）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-DEL"
+      ],
+      "name" : "backward-kill-word",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "count 語戻す",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-b"
+      ],
+      "name" : "backward-word",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "バッファの先頭へ（元の位置にマークを置く）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-<",
+        "< (special-mode)"
+      ],
+      "name" : "beginning-of-buffer",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "いまのバッファの状態を返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "buffer-info",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "{name, file, modified, size, point, mark, line, column, lines}",
+      "returnType" : "object"
+    },
+    {
+      "doc" : "バッファの行を行番号（1 始まり）つきで一部だけ返す（大きなファイルを部分ごとに読む）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "buffer-lines",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "最初の行（1 始まり）",
+          "name" : "start",
+          "required" : false,
+          "type" : "integer"
+        },
+        {
+          "default" : 200,
+          "doc" : "行の数",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        },
+        {
+          "default" : null,
+          "doc" : "バッファ名（省略でいまのバッファ）",
+          "name" : "buffer",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "「行番号| 本文」の行と、全体の行数",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "開いているバッファの一覧を返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "buffer-list",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "[{name, file, modified, size}]",
+      "returnType" : "array"
+    },
+    {
+      "doc" : "Buffer Menu モードにする。C-x C-b のバッファの一覧。RET・f でその行のバッファへ、g 作り直す、q 閉じる",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "buffer-menu-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "*Buffer List* のポイントの行のバッファをこの窓に出す（RET・f）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "RET (buffer-menu-mode)",
+        "f (buffer-menu-mode)"
+      ],
+      "name" : "buffer-menu-this-window",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "バッファ名",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "いまのバッファの名前を返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "buffer-name",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "名前",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "バッファの全文を返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "buffer-string",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "全文",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "start から end までの文字列を返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "buffer-substring",
+      "params" : [
+        {
+          "doc" : "範囲の始め（0 始まりの文字位置）",
+          "name" : "start",
+          "required" : true,
+          "type" : "integer"
+        },
+        {
+          "doc" : "範囲の終わり（この位置の手前まで）",
+          "name" : "end",
+          "required" : true,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "文字列",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "C++ モードにする。C++ の編集。",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "c++-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-b (c-mode)"
+      ],
+      "name" : "c-insert-block",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "C モードにする。C 言語の編集。TAB・RET で字下げ、} で字下げし直す。",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "c-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "名前 name のコマンドを引数 args で呼び、戻り値を返す（ツールの一覧に無いコマンドを呼ぶとき）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "call-command",
+      "params" : [
+        {
+          "doc" : "コマンド名",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : {
+
+          },
+          "doc" : "引数（コマンドの宣言どおり）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "コマンドの戻り値",
+      "returnType" : "any"
+    },
+    {
+      "doc" : "最後に記録したマクロを count 回流す（C-x e。続けて e で繰り返す。C-u 0 で誤りが出るまで）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x e"
+      ],
+      "name" : "call-last-kbd-macro",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "未実装",
+      "implemented" : false,
+      "interactive" : false,
+      "keys" : [
+        "M-c"
+      ],
+      "name" : "capitalize-word",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "いまのバッファのカレントディレクトリ（default-directory）を directory にする",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "cd",
+      "params" : [
+        {
+          "doc" : "ディレクトリ（~ 可・相対ならいまのディレクトリから）",
+          "name" : "directory",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "新しいディレクトリ",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "ミニバッファの履歴を消す（name を省くと全部。保存した履歴からも）",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "clear-minibuffer-history",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "履歴の名前（command・file・buffer・shell-command・grep・ai など）",
+          "name" : "name",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "領域か今の行のコメントを付け外す（M-;）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-;"
+      ],
+      "name" : "comment-dwim",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "行を行コメントにする・戻す（C-x C-;。領域があれば領域の行。モードのコメントの書き方を使う）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x C-;"
+      ],
+      "name" : "comment-line",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Compilation モードにする。M-x compile の出力。RET・C-c C-c でエラーの場所へ、g で再実行、C-c C-k で止める",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "compilation-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "*compilation* の中で次のエラーの行へ移る（n）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "n (compilation-mode)"
+      ],
+      "name" : "compilation-next-error",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "*compilation* の中で前のエラーの行へ移る（p）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "p (compilation-mode)"
+      ],
+      "name" : "compilation-previous-error",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "プロジェクトのビルドのコマンドを裏で走らせ、出力を *compilation* に出す（既定はプロジェクトの種類から決める）",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "compile",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンド（省略でプロジェクトの既定）",
+          "name" : "command",
+          "required" : false,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "走らせる場所（省略でプロジェクトの根）",
+          "name" : "directory",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "{command, directory}",
+      "returnType" : "object"
+    },
+    {
+      "doc" : "*compilation* でポイントの行のエラーの場所へ（RET・C-c C-c）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-c (compilation-mode)",
+        "RET (compilation-mode)"
+      ],
+      "name" : "compile-goto-error",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "補完の候補を返す（kind: command・buffer・file）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "completing-read-candidates",
+      "params" : [
+        {
+          "doc" : "command・buffer・file",
+          "name" : "kind",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : "",
+          "doc" : "入力の頭",
+          "name" : "input",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "[候補]",
+      "returnType" : "array"
+    },
+    {
+      "doc" : "Completion List モードにする。*Completions*",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "completion-list-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "領域をレジスタに写す（C-x r s）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x r s",
+        "C-x r x"
+      ],
+      "name" : "copy-to-register",
+      "params" : [
+        {
+          "doc" : "レジスタの名前（1 文字）",
+          "name" : "register",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ファイル path の中身を text にして保存する（新しいファイル・小さなファイルを一度に書く。大きなファイルは apply-patch で部分を）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "create-file",
+      "params" : [
+        {
+          "doc" : "ファイルのパス（相対ならいまのディレクトリから）",
+          "name" : "path",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "doc" : "中身の全体",
+          "name" : "text",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "行数",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "エコー領域の文言を返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "current-message",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "文言",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "設定項目と顔（色）を *Customize* に並べて変える・保存する（M-x customize・⌘,）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "customize",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "グループの設定項目だけを並べる",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "customize-group",
+      "params" : [
+        {
+          "doc" : "グループ（display・editing・c・faces など）",
+          "name" : "group",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Custom モードにする。設定項目と顔の一覧。RET 変える・C-c C-c 保存・r 既定に戻す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "customize-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "次の項目へ（n・TAB）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "TAB (customize-mode)",
+        "n (customize-mode)"
+      ],
+      "name" : "customize-next",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "設定項目を一つだけ出す",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "customize-option",
+      "params" : [
+        {
+          "doc" : "設定項目の名前",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "前の項目へ（p・S-TAB）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<backtab> (customize-mode)",
+        "p (customize-mode)"
+      ],
+      "name" : "customize-previous",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "*Customize* を読み直す（g）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "customize-refresh",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントの項目を既定に戻す（r）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "r (customize-mode)"
+      ],
+      "name" : "customize-reset",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "変えた値を custom ファイル（~\/.nem\/custom.json）に保存する（C-c C-c）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-c (customize-mode)",
+        "s (customize-mode)"
+      ],
+      "name" : "customize-save",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントの項目の値を変える（真偽値は切り替え。顔は「fg=#c03030 bold」のように）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "RET (customize-mode)"
+      ],
+      "name" : "customize-set",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントの前の語を、バッファにある語で補う（M-\/。続けて押すと次の候補。近い順: 前 → 後ろ → ほかのバッファ）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-\/"
+      ],
+      "name" : "dabbrev-expand",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントの前の count 文字を消す",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-h",
+        "DEL"
+      ],
+      "name" : "delete-backward-char",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントの後ろの count 文字を消す（負なら前）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<deletechar>",
+        "C-d"
+      ],
+      "name" : "delete-char",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "いまのフレームを閉じる（C-x 5 0）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x 5 0"
+      ],
+      "name" : "delete-frame",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "名前を付けたマクロを消す（保存からも）",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "delete-kbd-macro",
+      "params" : [
+        {
+          "doc" : "マクロの名前",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "いまのフレームだけを残す（C-x 5 1）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x 5 1"
+      ],
+      "name" : "delete-other-frames",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "いまの窓だけにする",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x 1"
+      ],
+      "name" : "delete-other-windows",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "start から end までを消す（kill ring には入れない）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "delete-region",
+      "params" : [
+        {
+          "doc" : "範囲の始め（0 始まりの文字位置）",
+          "name" : "start",
+          "required" : true,
+          "type" : "integer"
+        },
+        {
+          "doc" : "範囲の終わり（この位置の手前まで）",
+          "name" : "end",
+          "required" : true,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "消した文字列",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "いまの窓を閉じる",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x 0"
+      ],
+      "name" : "delete-window",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "いまのバッファで効くキーの一覧を *Help* に出す（<f1> b）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<f1> b"
+      ],
+      "name" : "describe-bindings",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "いまのバッファの文字コード・改行を返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "describe-coding-system",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "{coding, eol, bom, name}",
+      "returnType" : "object"
+    },
+    {
+      "doc" : "コマンドの説明・引数・キーを返す。対話（<f1> x・M-x）では *Help* にも出す（外の口・JS から呼んだときは窓を変えない）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "<f1> f",
+        "<f1> x"
+      ],
+      "name" : "describe-command",
+      "params" : [
+        {
+          "doc" : "コマンド名",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "説明の文",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "最後のマクロの中身を *Help* に出す（コマンドと引数の列）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "describe-kbd-macro",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "キー列に割り当てられたコマンドの説明を *Help* に出す（<f1> k）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<f1> k"
+      ],
+      "name" : "describe-key",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "キー列に割り当てられたコマンドの名前をエコー領域に出す（<f1> c）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<f1> c"
+      ],
+      "name" : "describe-key-briefly",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "いまのバッファのモードの説明とキーを *Help* に出す",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<f1> m",
+        "h (special-mode)"
+      ],
+      "name" : "describe-mode",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "設定項目の説明を *Help* に出す",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "<f1> o",
+        "<f1> v"
+      ],
+      "name" : "describe-option",
+      "params" : [
+        {
+          "doc" : "設定項目の名前",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "パッケージの名前・版・由来・状態・理由・要求などを *Help* に出す。同名が 2 つ（built-in と user）あれば両方",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "<f1> P"
+      ],
+      "name" : "describe-package",
+      "params" : [
+        {
+          "doc" : "パッケージの名前（list-packages の名前の列）",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "前置引数の数字（M-0〜M-9）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-0",
+        "M-1",
+        "M-2",
+        "M-3",
+        "M-4",
+        "M-5",
+        "M-6",
+        "M-7",
+        "M-8",
+        "M-9"
+      ],
+      "name" : "digit-argument",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ディレクトリのファイルの一覧を開く（C-x d）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x d"
+      ],
+      "name" : "dired",
+      "params" : [
+        {
+          "doc" : "ディレクトリ（~ 可）",
+          "name" : "directory",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "バッファ名",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "ポイントの行のファイルを写す（C。行き先がディレクトリならその中へ）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C (dired-mode)"
+      ],
+      "name" : "dired-do-copy",
+      "params" : [
+        {
+          "doc" : "行き先のパス",
+          "name" : "to",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "消す印のあるファイルを消す（x。確かめてから。既定はゴミ箱へ移す）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "x (dired-mode)"
+      ],
+      "name" : "dired-do-flagged-delete",
+      "params" : [
+        {
+          "default" : false,
+          "doc" : "確かめずに消す（ツール・マクロ用）",
+          "name" : "confirm",
+          "required" : false,
+          "type" : "boolean"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "消した数",
+      "returnType" : "integer"
+    },
+    {
+      "doc" : "ポイントの行のファイルを開く（ディレクトリなら Dired で）（f・RET）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "RET (dired-mode)",
+        "f (dired-mode)"
+      ],
+      "name" : "dired-find-file",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントの行に消す印（D）を付けて次の行へ（d）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "d (dired-mode)"
+      ],
+      "name" : "dired-flag-file-deletion",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Dired の一覧を返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "dired-list",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "{directory, entries: [{name, dir, size, modified, flagged}]}",
+      "returnType" : "object"
+    },
+    {
+      "doc" : "Dired モードにする。ファイルの一覧。d 消す印・u 印を外す・x 印のものを消す・C 写す・RET\/f 開く・^ 上へ・s 並べ替え・g 読み直し・q 閉じる",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "dired-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "次の行のファイル名へ",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<down> (dired-mode)",
+        "C-n (dired-mode)",
+        "SPC (dired-mode)",
+        "n (dired-mode)"
+      ],
+      "name" : "dired-next-line",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Dired を新しいフレームで開く（C-x 5 d）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x 5 d"
+      ],
+      "name" : "dired-other-frame",
+      "params" : [
+        {
+          "doc" : "ディレクトリ",
+          "name" : "directory",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "バッファ名",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "前の行のファイル名へ",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<up> (dired-mode)",
+        "C-p (dired-mode)",
+        "p (dired-mode)"
+      ],
+      "name" : "dired-previous-line",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "名前順と日付順（新しい順）を切り替える（s）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "s (dired-mode)"
+      ],
+      "name" : "dired-sort-toggle-or-edit",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントの行の印を外して次の行へ（u）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "u (dired-mode)"
+      ],
+      "name" : "dired-unmark",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "一つ上のディレクトリの Dired へ（^）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "^ (dired-mode)"
+      ],
+      "name" : "dired-up-directory",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "display-line-numbers-mode を入り切りする（arg: 1 で入れる、0 で切る、省略で反転）。左の欄に行番号を出す・消す（このバッファ。全部のバッファは設定項目 display-line-numbers）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "display-line-numbers-mode",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "1 で入れる、0 で切る",
+          "name" : "arg",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "doctor: LLM とチャットする *doctor* を開く（あれば移る）。新しい会話は doctor-new",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "doctor",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "doctor: 送信中の生成を取り消す",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-c (doctor-mode)"
+      ],
+      "name" : "doctor-cancel",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "doctor: 会話を消して新しく始める",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-k (doctor-mode)"
+      ],
+      "name" : "doctor-clear",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Doctor モードにする。LLM とチャットする。RET で送信、C-j で改行",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "doctor-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "doctor: 会話を消して *doctor* を新しく始める",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "doctor-new",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "doctor: 入力欄で改行する（RET は送信）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-j (doctor-mode)"
+      ],
+      "name" : "doctor-newline",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "doctor: 会話を終えて *doctor* を閉じる",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-q (doctor-mode)"
+      ],
+      "name" : "doctor-quit",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "doctor: 入力欄の文を LLM へ送る",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "RET (doctor-mode)"
+      ],
+      "name" : "doctor-send",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "未実装",
+      "implemented" : false,
+      "interactive" : false,
+      "keys" : [
+        "M-l"
+      ],
+      "name" : "downcase-word",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "キーボードマクロの記録を終える（C-x )）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x )"
+      ],
+      "name" : "end-kbd-macro",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "記録したコマンドの数",
+      "returnType" : "integer"
+    },
+    {
+      "doc" : "バッファの末尾へ（元の位置にマークを置く）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M->",
+        "> (special-mode)"
+      ],
+      "name" : "end-of-buffer",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "いまのバッファを空にする",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "erase-buffer",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript の式 code を評価する",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "M-:",
+        "M-ESC :"
+      ],
+      "name" : "eval-expression",
+      "params" : [
+        {
+          "doc" : "JavaScript の式",
+          "name" : "code",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "結果の文字列",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "ポイントとマークを入れ替える",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x C-x"
+      ],
+      "name" : "exchange-point-and-mark",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "名前でコマンドを実行する（M-x）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "M-x"
+      ],
+      "name" : "execute-extended-command",
+      "params" : [
+        {
+          "doc" : "コマンド名",
+          "name" : "command",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "前置引数",
+          "name" : "prefix",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ミニバッファの入力を確定する",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-j (minibuffer)",
+        "C-m (minibuffer)",
+        "RET (minibuffer)"
+      ],
+      "name" : "exit-minibuffer",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "段落を fill-column の幅に詰め直す（M-q。行頭の \/\/ や # はそろえる）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-q"
+      ],
+      "name" : "fill-paragraph",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ファイルを開いて表示する（無ければ新しいバッファ）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x C-f"
+      ],
+      "name" : "find-file",
+      "params" : [
+        {
+          "doc" : "ファイルのパス（~ 可）",
+          "name" : "path",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "バッファ名",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "ファイルを新しいフレームで開く（C-x 5 f）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x 5 C-f",
+        "C-x 5 f"
+      ],
+      "name" : "find-file-other-frame",
+      "params" : [
+        {
+          "doc" : "ファイルのパス（~ 可）",
+          "name" : "path",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "バッファ名",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "ポイントを count 文字進める",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<right>",
+        "C-f"
+      ],
+      "name" : "forward-char",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "count 語進める",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-f"
+      ],
+      "name" : "forward-word",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "フレームの一覧を返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "frame-list",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "[{id, buffer, windows, selected}]",
+      "returnType" : "array"
+    },
+    {
+      "doc" : "Fundamental モードにする。特別な扱いの無いモード",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "fundamental-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "設定項目の値を返す（いまのバッファでの値）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "get-option",
+      "params" : [
+        {
+          "doc" : "設定項目の名前",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "値",
+      "returnType" : "any"
+    },
+    {
+      "doc" : "位置 position へ移る",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "goto-char",
+      "params" : [
+        {
+          "doc" : "0 始まりの文字位置",
+          "name" : "position",
+          "required" : true,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "移った位置（バッファの範囲に寄せたもの）",
+      "returnType" : "integer"
+    },
+    {
+      "doc" : "line 行目（1 始まり）の行頭へ移る",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "M-g M-g",
+        "M-g g"
+      ],
+      "name" : "goto-line",
+      "params" : [
+        {
+          "doc" : "1 始まりの行番号",
+          "name" : "line",
+          "required" : true,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "移った位置",
+      "returnType" : "integer"
+    },
+    {
+      "doc" : "ファイルの中を探して結果を *grep* に出す（C-x ` で次の結果へ）。pattern を渡すと待って結果の行（ファイル:行:本文）を返す（AI・MCP 向け）",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "grep",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "探す語（grep-command の書き方。既定の grep なら基本正規表現）",
+          "name" : "pattern",
+          "required" : false,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "探す場所（省略でいまのディレクトリ）",
+          "name" : "directory",
+          "required" : false,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "走らせるコマンドの全体（省略で grep-command ＋ pattern ＋ .）",
+          "name" : "command",
+          "required" : false,
+          "type" : "string"
+        },
+        {
+          "default" : 200,
+          "doc" : "返す行の数の上限（pattern を渡したとき）",
+          "name" : "limit",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "pattern を渡したとき: 結果の行と件数",
+      "returnType" : "string|null"
+    },
+    {
+      "doc" : "Grep モードにする。M-x grep の結果。RET・C-c C-c で場所へ、n \/ p で次・前の結果、g でもう一度",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "grep-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ヘルプのキーの一覧（<f1> <f1>）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<f1> <f1>",
+        "<f1> ?",
+        "<help>"
+      ],
+      "name" : "help-for-help",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Help モードにする。*Help*・*Apropos* など",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "help-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "nem の基本の操作の一覧（Survival Card と同じ粒度・<f1> t。本格的なチュートリアルは後で）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<f1> t"
+      ],
+      "name" : "help-with-tutorial",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "モードの規則で行を字下げする（モードに字下げが無ければタブを挿入する）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-i",
+        "TAB"
+      ],
+      "name" : "indent-for-tab-command",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントに text を挿入し、ポイントをその後ろへ",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "insert",
+      "params" : [
+        {
+          "doc" : "挿入する文字列",
+          "name" : "text",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "挿入した後の位置",
+      "returnType" : "integer"
+    },
+    {
+      "doc" : "レジスタの文字列をポイントに入れる（C-x r i）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x r g",
+        "C-x r i"
+      ],
+      "name" : "insert-register",
+      "params" : [
+        {
+          "doc" : "レジスタの名前（1 文字）",
+          "name" : "register",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "インクリメンタル検索（後方）。記録では search-backward になる",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-r"
+      ],
+      "name" : "isearch-backward",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "正規表現のインクリメンタル検索（後方・C-M-r）。記録では re-search-backward になる",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-M-r"
+      ],
+      "name" : "isearch-backward-regexp",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "インクリメンタル検索（前方）。記録では search-forward になる",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-s"
+      ],
+      "name" : "isearch-forward",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "正規表現のインクリメンタル検索（前方・C-M-s）。記録では re-search-forward になる",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-M-s"
+      ],
+      "name" : "isearch-forward-regexp",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Java モードにする。Java の編集。",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "java-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript モードにする。JavaScript・TypeScript の編集。",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "js-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "レジスタに覚えた位置へ飛ぶ（C-x r j）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x r j"
+      ],
+      "name" : "jump-to-register",
+      "params" : [
+        {
+          "doc" : "レジスタの名前（1 文字）",
+          "name" : "register",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "最後のマクロ（または name のマクロ）の中身を返す。AI のツールコールと同じ形",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "kbd-macro-contents",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "名前を付けたマクロ（省略で最後のマクロ）",
+          "name" : "name",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "[{name, args}]",
+      "returnType" : "array"
+    },
+    {
+      "doc" : "いまの「状態」を抜ける（ESC ESC ESC）: ミニバッファを閉じる・領域の強調をやめる・ほかの窓を閉じる、のどれか一つ（Emacs と同じ順）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-ESC ESC"
+      ],
+      "name" : "keyboard-escape-quit",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "いまの操作をやめる",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-g",
+        "C-g (minibuffer)"
+      ],
+      "name" : "keyboard-quit",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "バッファを閉じる（省略でいまのバッファ）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x k"
+      ],
+      "name" : "kill-buffer",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "バッファ名",
+          "name" : "name",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "走っているコンパイルを止める（C-c C-k）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-k (compilation-mode)"
+      ],
+      "name" : "kill-compilation",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "行末まで切り取る（行末なら改行を）。count を与えると count 行を改行ごと",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-k"
+      ],
+      "name" : "kill-line",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "切り取る行数（省略で行末まで）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "領域を切り取る",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-w"
+      ],
+      "name" : "kill-region",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "領域をコピーする",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-w"
+      ],
+      "name" : "kill-ring-save",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "count 語を切り取る（負なら前の語）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-d"
+      ],
+      "name" : "kill-word",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "記録中なら終え、そうでなければ最後のマクロを流す（F4）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<f4>"
+      ],
+      "name" : "kmacro-end-or-call-macro",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "記録していなければ始め、記録中なら終える（F3・F4 の口）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<f3>"
+      ],
+      "name" : "kmacro-start-or-end",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "バッファの一覧を *Buffer List* に出す（RET・f でその行のバッファへ）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x C-b"
+      ],
+      "name" : "list-buffers",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "名前を付けたマクロの一覧を返す（*Help* にも出す）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "list-kbd-macros",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "{名前: [{name, args}]}",
+      "returnType" : "object"
+    },
+    {
+      "doc" : "設定項目の一覧を返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "list-options",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "[{name, type, value, default, doc, scope, group, local}]",
+      "returnType" : "array"
+    },
+    {
+      "doc" : "パッケージの一覧 *Packages* を開く（読み込んだ built-in package と user package・状態・説明）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "list-packages",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "領域を LLM に渡し、応答で置き換える。provider を省くと選んでいる提供元（llm.provider）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "llm",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "提供元の名前（ollama・anthropic・openai・gemini・grok・apple）。省くと選んでいる提供元",
+          "name" : "provider",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "選んでいる LLM のモデル一覧をバッファに出す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "llm-list-models",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "M-x llm・M-x ai で使う LLM の提供元を選び、続けてモデルを選ぶ（どちらも TAB で補完）",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "llm-select-provider",
+      "params" : [
+        {
+          "doc" : "提供元（apple・ollama・anthropic・openai・gemini・grok）",
+          "name" : "provider",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "モデル（省略で今のもの）",
+          "name" : "model",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "提供元とモデルの表示",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "API キーをキーチェーンに保存する（提供元は TAB で補完）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "llm-set-api-key",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "never",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "選んでいる LLM のモデルを変える（提供元にあるモデルを TAB で補完）",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "llm-set-model",
+      "params" : [
+        {
+          "doc" : "モデル（空で既定に戻す）",
+          "name" : "model",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "提供元とモデルの表示",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "JavaScript のファイルを nem に読み込む（拡張。誤りがあれば投げる）",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "load-file",
+      "params" : [
+        {
+          "doc" : "ファイルのパス（~ 可・相対ならいまのディレクトリから）",
+          "name" : "path",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "ok",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "新しいフレーム（macOS の窓）を作り、いまのバッファを出す（C-x 5 2）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x 5 2"
+      ],
+      "name" : "make-frame",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "フレームの数",
+      "returnType" : "integer"
+    },
+    {
+      "doc" : "段落を領域にする（M-h）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-h"
+      ],
+      "name" : "mark-paragraph",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "バッファ全体を領域にする",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x h"
+      ],
+      "name" : "mark-whole-buffer",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "RET (markdown-mode)"
+      ],
+      "name" : "markdown-enter",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-s b (markdown-mode)"
+      ],
+      "name" : "markdown-insert-bold",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-s c (markdown-mode)"
+      ],
+      "name" : "markdown-insert-code",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-s i (markdown-mode)"
+      ],
+      "name" : "markdown-insert-italic",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-l (markdown-mode)"
+      ],
+      "name" : "markdown-insert-link",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-s s (markdown-mode)"
+      ],
+      "name" : "markdown-insert-strike",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Markdown モードにする。Markdown の編集。見出し・強調・コード（言語ごとに色付け）・リンク・リスト・表を見た目で出す。C-c C-c p でプレビュー",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "markdown-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-n (markdown-mode)"
+      ],
+      "name" : "markdown-next-heading",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-p (markdown-mode)"
+      ],
+      "name" : "markdown-previous-heading",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-x (markdown-mode)"
+      ],
+      "name" : "markdown-toggle-checkbox",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ミニバッファの入力を候補の共通の頭まで補完する。伸ばせなければ候補の一覧を出す（TAB）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "TAB (minibuffer)"
+      ],
+      "name" : "minibuffer-complete",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ミニバッファの入力を次の語の区切りまで補完する（SPC。補完の無いところでは空白を入れる）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "SPC (minibuffer)"
+      ],
+      "name" : "minibuffer-complete-word",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ミニバッファの入力に合う候補の一覧を *Completions* に出す（?）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "minibuffer-completion-help",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ミニバッファの履歴を返す（name: command・file・buffer・minibuffer など）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "minibuffer-history",
+      "params" : [
+        {
+          "default" : "minibuffer",
+          "doc" : "履歴の名前",
+          "name" : "name",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "[入力]（古い順）",
+      "returnType" : "array"
+    },
+    {
+      "doc" : "いまのバッファのモードを返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "mode-info",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "{major, lighter, minor: [名前]}",
+      "returnType" : "object"
+    },
+    {
+      "doc" : "行頭へ",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<home>",
+        "C-a"
+      ],
+      "name" : "move-beginning-of-line",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "行末へ",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<end>",
+        "C-e"
+      ],
+      "name" : "move-end-of-line",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "最後のマクロに名前を付けてコマンドにする（M-x で呼べ、AI のツールにもなる）",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "name-last-kbd-macro",
+      "params" : [
+        {
+          "doc" : "コマンド名",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "前置引数を負にする（M--）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M--"
+      ],
+      "name" : "negative-argument",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "改行を count 個挿入する",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-j",
+        "C-m",
+        "RET",
+        "S-RET"
+      ],
+      "name" : "newline",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数（C-u の前置引数）。0 なら何もしない。負は誤り（Emacs と同じ）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "次のエラーの場所へ（C-x `・M-g n）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x `",
+        "M-g M-n",
+        "M-g n"
+      ],
+      "name" : "next-error",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ミニバッファに履歴の一つ後の入力を出す（M-n・↓）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<down> (minibuffer)",
+        "M-n (minibuffer)"
+      ],
+      "name" : "next-history-element",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "count 行下へ（桁を保つ）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<down>",
+        "C-n"
+      ],
+      "name" : "next-line",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントの後ろに改行を count 個入れる（ポイントは動かない）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-o"
+      ],
+      "name" : "open-line",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数（C-u の前置引数）。0 なら何もしない。負は誤り（Emacs と同じ）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "count 個先のフレームへ（C-x 5 o）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x 5 o"
+      ],
+      "name" : "other-frame",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "count 個先の窓を選ぶ",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x o"
+      ],
+      "name" : "other-window",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "package-describe: 名前のパッケージを *Help* に説明する（M-x describe-package の表示）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "package-describe",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "package-menu: ポイントの行のパッケージを説明する",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "? (package-menu-mode)",
+        "RET (package-menu-mode)"
+      ],
+      "name" : "package-menu-describe-package",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "未実装（パッケージ管理は予約）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "x (package-menu-mode)"
+      ],
+      "name" : "package-menu-execute",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "未実装（パッケージ管理は予約）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "d (package-menu-mode)"
+      ],
+      "name" : "package-menu-mark-delete",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "未実装（パッケージ管理は予約）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "i (package-menu-mode)"
+      ],
+      "name" : "package-menu-mark-install",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "未実装（パッケージ管理は予約）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "U (package-menu-mode)"
+      ],
+      "name" : "package-menu-mark-upgrades",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Packages モードにする。パッケージの一覧。RET か ? でその行の説明、g で読み直し、q で閉じる",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "package-menu-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "package-menu: 一覧を読み直す",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "g (package-menu-mode)"
+      ],
+      "name" : "package-menu-refresh",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントの位置を返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "point",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "0 始まりの文字位置",
+      "returnType" : "integer"
+    },
+    {
+      "doc" : "ポイントの位置をレジスタに覚える（C-x r SPC）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x r SPC"
+      ],
+      "name" : "point-to-register",
+      "params" : [
+        {
+          "doc" : "レジスタの名前（1 文字）",
+          "name" : "register",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "バッファのプレビューを別の窓に出す（Markdown など。打つと追従する）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-c p (markdown-mode)"
+      ],
+      "name" : "preview-buffer",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "プレビューできたか",
+      "returnType" : "boolean"
+    },
+    {
+      "doc" : "前のエラーの場所へ（M-g p）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-g M-p",
+        "M-g p"
+      ],
+      "name" : "previous-error",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ミニバッファに履歴の一つ前の入力を出す（M-p・↑）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<up> (minibuffer)",
+        "M-p (minibuffer)"
+      ],
+      "name" : "previous-history-element",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "count 行上へ（桁を保つ）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<up>",
+        "C-p"
+      ],
+      "name" : "previous-line",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Prog モードにする。プログラム系のモードの親。prog-mode-hook は子のモードでも走る",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "prog-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "今のディレクトリのプロジェクト（根・種類・既定のコマンド）を返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "project-info",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "{root, type, command} か null",
+      "returnType" : "object|null"
+    },
+    {
+      "doc" : "いまのバッファのカレントディレクトリを示す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "pwd",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "ディレクトリ",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "一致を一つずつ確かめながら置き換える（M-%。領域があれば領域の中だけ）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "M-%"
+      ],
+      "name" : "query-replace",
+      "params" : [
+        {
+          "doc" : "探す文字列（regexp では ICU の正規表現）",
+          "name" : "from",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "doc" : "置き換える文字列（regexp では $1・$0 が使える）",
+          "name" : "to",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "応答の列（y 置換・n 飛ばす・! 残りすべて・. 置換して終わる・, 置換して留まる・^ 戻る・q 終わる）。省略で !（すべて）",
+          "name" : "answers",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "置き換えた数",
+      "returnType" : "integer"
+    },
+    {
+      "doc" : "正規表現の一致を一つずつ確かめながら置き換える（C-M-%）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-M-%"
+      ],
+      "name" : "query-replace-regexp",
+      "params" : [
+        {
+          "doc" : "探す文字列（regexp では ICU の正規表現）",
+          "name" : "from",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "doc" : "置き換える文字列（regexp では $1・$0 が使える）",
+          "name" : "to",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "応答の列（y 置換・n 飛ばす・! 残りすべて・. 置換して終わる・, 置換して留まる・^ 戻る・q 終わる）。省略で !（すべて）",
+          "name" : "answers",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "置き換えた数",
+      "returnType" : "integer"
+    },
+    {
+      "doc" : "この窓から今のバッファを外し、前のバッファを出す（q）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "q (package-menu-mode)",
+        "q (special-mode)"
+      ],
+      "name" : "quit-window",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントから前へ正規表現 regexp を探し、count 個目の一致の頭へ移る",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "re-search-backward",
+      "params" : [
+        {
+          "doc" : "正規表現（ICU の書き方。小文字だけなら大小を区別しない）",
+          "name" : "regexp",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "移った位置",
+      "returnType" : "integer"
+    },
+    {
+      "doc" : "ポイントから後ろへ正規表現 regexp を探し、count 個目の一致の後ろへ移る",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "re-search-forward",
+      "params" : [
+        {
+          "doc" : "正規表現（ICU の書き方。小文字だけなら大小を区別しない）",
+          "name" : "regexp",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "移った位置",
+      "returnType" : "integer"
+    },
+    {
+      "doc" : "read-only-mode を入り切りする（arg: 1 で入れる、0 で切る、省略で反転）。バッファを読み取り専用にする・戻す（C-x C-q）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x C-q"
+      ],
+      "name" : "read-only-mode",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "1 で入れる、0 で切る",
+          "name" : "arg",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントの行を窓の中央に",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-l"
+      ],
+      "name" : "recenter-top-bottom",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "最後のコンパイルをもう一度（*compilation* で g）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "recompile",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "未実装",
+      "implemented" : false,
+      "interactive" : false,
+      "name" : "redo",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "領域を返す（マークが無ければ null。active は強調されている＝使ってよい領域か）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "region",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "{start, end, text, active} か null",
+      "returnType" : "object|null"
+    },
+    {
+      "doc" : "文字列 old をちょうど 1 か所だけ new に置き換える（小さな修正。0 か所・複数なら書き換えずに行番号を返す。all が真なら全部）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "replace-text",
+      "params" : [
+        {
+          "doc" : "今の文字列（複数行でよい）",
+          "name" : "old",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "doc" : "置き換える文字列",
+          "name" : "new",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : false,
+          "doc" : "合うものを全部置き換える",
+          "name" : "all",
+          "required" : false,
+          "type" : "boolean"
+        },
+        {
+          "default" : null,
+          "doc" : "バッファ名（省略でいまのバッファ）",
+          "name" : "buffer",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "置き換えた数と行",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "ファイルの内容で読み直す（編集は捨てる。Dired では一覧を読み直す・g）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "g (special-mode)"
+      ],
+      "name" : "revert-buffer",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ファイルを文字コードを指定して読み直す（C-x RET r。省略なら判定し直す）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x RET r"
+      ],
+      "name" : "revert-buffer-with-coding-system",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "文字コード（utf-8・cp932）",
+          "name" : "coding",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "バッファを保存する。ファイルが無ければ path に",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x C-s"
+      ],
+      "name" : "save-buffer",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "保存先（ファイルの無いバッファだけ）",
+          "name" : "path",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "終了する（未保存があれば確かめる）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x C-c"
+      ],
+      "name" : "save-buffers-kill-terminal",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "never",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "設定（全体の値のうち既定と違うもの）を custom ファイル（~\/.nem\/custom.json）に保存する",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "save-options",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "保存したパス",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "上へスクロールする（M-v）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "<prior>",
+        "M-v",
+        "DEL (special-mode)"
+      ],
+      "name" : "scroll-down-command",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "スクロールする行数（省略で 1 画面）",
+          "name" : "lines",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "表示を左へ送り、右の方を見る（C-x <。横スクロールの表示か表の中で）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x <"
+      ],
+      "name" : "scroll-left",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "ずらす桁数（省略で窓の幅 − 2）",
+          "name" : "columns",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "表示を右へ送り、左の方を見る（C-x >。横スクロールの表示か表の中で）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x >"
+      ],
+      "name" : "scroll-right",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "ずらす桁数（省略で窓の幅 − 2）",
+          "name" : "columns",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "下へスクロールする（C-v）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "<next>",
+        "C-v",
+        "SPC (special-mode)"
+      ],
+      "name" : "scroll-up-command",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "スクロールする行数（省略で 1 画面）",
+          "name" : "lines",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントから前へ string を探し、count 個目の一致の頭へ移る",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "search-backward",
+      "params" : [
+        {
+          "doc" : "探す文字列（小文字だけなら大小を区別しない）",
+          "name" : "string",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "移った位置",
+      "returnType" : "integer"
+    },
+    {
+      "doc" : "ポイントから後ろへ string を探し、count 個目の一致の後ろへ移る",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "search-forward",
+      "params" : [
+        {
+          "doc" : "探す文字列（小文字だけなら大小を区別しない）",
+          "name" : "string",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "移った位置",
+      "returnType" : "integer"
+    },
+    {
+      "doc" : "正規表現（ICU）に合う行を行番号つきで返す（大きなファイルの中で場所を探す。Emacs の occur）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "search-lines",
+      "params" : [
+        {
+          "doc" : "正規表現",
+          "name" : "regexp",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : 100,
+          "doc" : "最大の件数",
+          "name" : "limit",
+          "required" : false,
+          "type" : "integer"
+        },
+        {
+          "default" : null,
+          "doc" : "バッファ名（省略でいまのバッファ）",
+          "name" : "buffer",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "「行番号| 本文」の行",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "打った文字 text を count 回挿入する",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "self-insert-command",
+      "params" : [
+        {
+          "doc" : "挿入する文字列",
+          "name" : "text",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数（C-u の前置引数）。0 なら何もしない。負は誤り（Emacs と同じ）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "保存するときの文字コード・改行を変える（C-x RET f。例: cp932-dos・utf-8-with-signature-unix で BOM 付き）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x RET f"
+      ],
+      "name" : "set-buffer-file-coding-system",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "文字コード（utf-8・cp932）",
+          "name" : "coding",
+          "required" : false,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "改行（lf・crlf）",
+          "name" : "eol",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "位置 position にマークを置き、領域を有効にする",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "set-mark",
+      "params" : [
+        {
+          "doc" : "0 始まりの文字位置",
+          "name" : "position",
+          "required" : true,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "ポイントにマークを置き、領域を有効にする",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-@",
+        "C-SPC"
+      ],
+      "name" : "set-mark-command",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "設定項目 name に value を設定する（local: いまのバッファにだけ）",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "set-option",
+      "params" : [
+        {
+          "doc" : "設定項目の名前",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "doc" : "値（項目の型に合わせる）",
+          "name" : "value",
+          "required" : true,
+          "type" : "any"
+        },
+        {
+          "default" : false,
+          "doc" : "いまのバッファにだけ効かせる（バッファごとの項目）",
+          "name" : "local",
+          "required" : false,
+          "type" : "boolean"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "バッファの中でシェルを開く（M-x terminal と同じ。行単位の shell-mode は保留）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "shell",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "バッファ名",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "シェルのコマンドを走らせて出力を見せる（M-!。insert が真ならポイントに入れる・C-u M-!）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "M-!"
+      ],
+      "name" : "shell-command",
+      "params" : [
+        {
+          "doc" : "シェルのコマンド（末尾が & なら端末のバッファで裏で走らせる）",
+          "name" : "command",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : false,
+          "doc" : "出力をポイントに入れる",
+          "name" : "insert",
+          "required" : false,
+          "type" : "boolean"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "{status, output, timedOut}（& のときは端末のバッファ名）",
+      "returnType" : "object|string"
+    },
+    {
+      "doc" : "領域を標準入力にしてシェルのコマンドを走らせる（M-|。replace が真なら領域を出力で置き換える・C-u M-|）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "M-|"
+      ],
+      "name" : "shell-command-on-region",
+      "params" : [
+        {
+          "doc" : "シェルのコマンド（末尾が & なら端末のバッファで裏で走らせる）",
+          "name" : "command",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : false,
+          "doc" : "領域を出力で置き換える",
+          "name" : "replace",
+          "required" : false,
+          "type" : "boolean"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "{status, output, timedOut}",
+      "returnType" : "object"
+    },
+    {
+      "doc" : "領域を端末内の AI（Apple Intelligence）に渡し、応答で置き換える。llm {provider: \"apple\"} と同じ",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "siri",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "seconds 秒待つ（タイマーやアニメーション・外の処理が進むのを待ってから確かめる。最大 10 秒）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "sleep-for",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "秒",
+          "name" : "seconds",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Special モードにする。読み取り専用の一覧・表示の親。q 閉じる・g 読み直す・SPC \/ DEL 頁を送る・戻す・< > 先頭・末尾・h モードの説明",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "special-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "窓を上下に分ける",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x 2"
+      ],
+      "name" : "split-window-below",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "窓を左右に分ける",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x 3"
+      ],
+      "name" : "split-window-right",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "キーボードマクロの記録を始める（C-x (。append が真なら直前のマクロに足す・C-u C-x (）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x ("
+      ],
+      "name" : "start-kbd-macro",
+      "params" : [
+        {
+          "default" : false,
+          "doc" : "直前のマクロの後ろに足す",
+          "name" : "append",
+          "required" : false,
+          "type" : "boolean"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Swift モードにする。Swift の編集。",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "swift-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "名前 name のバッファへ切り替える（無ければ作る）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x b"
+      ],
+      "name" : "switch-to-buffer",
+      "params" : [
+        {
+          "doc" : "バッファ名",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "バッファ名",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "バッファを新しいフレームで出す（C-x 5 b）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x 5 b"
+      ],
+      "name" : "switch-to-buffer-other-frame",
+      "params" : [
+        {
+          "doc" : "バッファ名",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "バッファ名",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "バッファの中で端末を開く（command を省くとログインシェル）",
+      "implemented" : true,
+      "interactive" : true,
+      "name" : "terminal",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "実行するコマンド（例: claude）",
+          "name" : "command",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "バッファ名",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "キーを端末へ送る状態に戻す",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-k (terminal)"
+      ],
+      "name" : "terminal-char-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "エディタ操作の状態にする（読み取り専用で移動・検索・コピー。C-c C-k で戻る）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-j (terminal)"
+      ],
+      "name" : "terminal-copy-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "端末へ C-c を送る（C-c C-c）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-c (terminal)"
+      ],
+      "name" : "terminal-interrupt",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "端末の中のアプリへマウスの事象を送る（アプリがマウスを求めているときだけ。求めていなければ false）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "terminal-mouse",
+      "params" : [
+        {
+          "doc" : "press・release・drag・move・wheel-up・wheel-down",
+          "name" : "event",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "doc" : "桁（0 始まり）",
+          "name" : "col",
+          "required" : true,
+          "type" : "integer"
+        },
+        {
+          "doc" : "画面の行（0 始まり）",
+          "name" : "row",
+          "required" : true,
+          "type" : "integer"
+        },
+        {
+          "default" : 0,
+          "doc" : "0 左・1 中・2 右",
+          "name" : "button",
+          "required" : false,
+          "type" : "integer"
+        },
+        {
+          "default" : "",
+          "doc" : "shift・meta・control を空白で区切って",
+          "name" : "modifiers",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "送ったか",
+      "returnType" : "boolean"
+    },
+    {
+      "doc" : "端末へ貼り付ける（相手が対応していれば bracketed paste で囲む）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "terminal-paste",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "貼る文字列（省略でクリップボード）",
+          "name" : "text",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "端末の画面を読む",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "terminal-screen",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "{lines, cursor: {row, col}, rows, cols, title, alt_screen, running}",
+      "returnType" : "object"
+    },
+    {
+      "doc" : "端末へキーを送る（Emacs の表記: RET、C-c、<up>、M-f など）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "terminal-send-key",
+      "params" : [
+        {
+          "doc" : "キー",
+          "name" : "key",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "端末へ文字列をそのまま送る（打鍵と同じ）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "terminal-send-string",
+      "params" : [
+        {
+          "doc" : "送る文字列",
+          "name" : "text",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Play Tetris",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "tetris",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<down> (tetris-mode)"
+      ],
+      "name" : "tetris-down",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "SPC (tetris-mode)"
+      ],
+      "name" : "tetris-hard-drop",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<left> (tetris-mode)"
+      ],
+      "name" : "tetris-left",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Tetris モードにする。",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "tetris-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "n (tetris-mode)"
+      ],
+      "name" : "tetris-new",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "p (tetris-mode)"
+      ],
+      "name" : "tetris-pause",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "q (tetris-mode)"
+      ],
+      "name" : "tetris-quit",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<right> (tetris-mode)"
+      ],
+      "name" : "tetris-right",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "JavaScript で定義",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<up> (tetris-mode)"
+      ],
+      "name" : "tetris-rotate",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
+          "name" : "args",
+          "required" : false,
+          "type" : "object"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "Text モードにする。文章の編集の親。M-q で段落を詰め直す。auto-fill-mode で打ちながら折り返せる",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "text-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "長い行の見せ方を、折り返しと横スクロールで切り替える（このバッファ。C-x x t）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x x t"
+      ],
+      "name" : "toggle-truncate-lines",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "横スクロール（truncate-lines）になったら true",
+      "returnType" : "any"
+    },
+    {
+      "doc" : "未実装",
+      "implemented" : false,
+      "interactive" : false,
+      "keys" : [
+        "C-t"
+      ],
+      "name" : "transpose-chars",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "count 回取り消す",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-\/",
+        "C-_",
+        "C-x u"
+      ],
+      "name" : "undo",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "取り消す回数（C-u の前置引数）。1 未満は 1（負の逆向きは無い）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "前置引数を始める（C-u: 4、C-u C-u: 16、C-u 数字）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-u"
+      ],
+      "name" : "universal-argument",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "未実装",
+      "implemented" : false,
+      "interactive" : false,
+      "keys" : [
+        "M-u"
+      ],
+      "name" : "upcase-word",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "動いている nem の版（版の番号・ビルドした commit と日時・nem.app の場所）と、起動の後に同じ場所の nem.app が置き換えられていないかを出す。置かれている版より後に作られた版があるかは分からない",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "version",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "エコーに出す文と同じ文字列",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "コマンドに割り当てられたキーを示す",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "<f1> w"
+      ],
+      "name" : "where-is",
+      "params" : [
+        {
+          "doc" : "コマンド名",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "キー列か null",
+      "returnType" : "string|null"
+    },
+    {
+      "doc" : "窓の一覧を返す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "window-list",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "read",
+      "returns" : "[{index, buffer, point, selected}]",
+      "returnType" : "array"
+    },
+    {
+      "doc" : "バッファを path に保存し、以後そのファイルにする",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x C-w"
+      ],
+      "name" : "write-file",
+      "params" : [
+        {
+          "doc" : "ファイルのパス（~ 可）",
+          "name" : "path",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "最後に切り取った（他のアプリでコピーした）文字列を貼る（端末では端末へ貼る）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-y"
+      ],
+      "name" : "yank",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "直前に貼った文字列を、kill ring の一つ前のものに入れ替える（M-y。C-y の直後だけ）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-y"
+      ],
+      "name" : "yank-pop",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    }
+  ],
+  "faces" : [
+    {
+      "name" : "bold",
+      "style" : {
+        "bold" : true
+      }
+    },
+    {
+      "name" : "bold-italic",
+      "style" : {
+        "bold" : true,
+        "italic" : true
+      }
+    },
+    {
+      "name" : "builtin",
+      "style" : {
+        "fg" : {
+          "indexed" : 6
+        }
+      }
+    },
+    {
+      "name" : "checkbox",
+      "style" : {
+        "bold" : true,
+        "fg" : {
+          "named" : "green"
+        }
+      }
+    },
+    {
+      "name" : "checkbox-done",
+      "style" : {
+        "fg" : {
+          "named" : "secondary"
+        },
+        "strike" : true
+      }
+    },
+    {
+      "name" : "code",
+      "style" : {
+        "bg" : {
+          "named" : "code-bg"
+        },
+        "fg" : {
+          "named" : "pink"
+        }
+      }
+    },
+    {
+      "name" : "code-block",
+      "style" : {
+        "bg" : {
+          "named" : "code-bg"
+        }
+      }
+    },
+    {
+      "name" : "comment",
+      "style" : {
+        "fg" : {
+          "indexed" : 8
+        },
+        "italic" : true
+      }
+    },
+    {
+      "name" : "constant",
+      "style" : {
+        "fg" : {
+          "indexed" : 3
+        }
+      }
+    },
+    {
+      "name" : "error",
+      "style" : {
+        "fg" : {
+          "indexed" : 1
+        }
+      }
+    },
+    {
+      "name" : "error-location",
+      "style" : {
+        "fg" : {
+          "indexed" : 4
+        },
+        "underline" : true
+      }
+    },
+    {
+      "name" : "function-name",
+      "style" : {
+        "fg" : {
+          "indexed" : 4
+        }
+      }
+    },
+    {
+      "name" : "heading-1",
+      "style" : {
+        "bold" : true,
+        "fg" : {
+          "named" : "blue"
+        },
+        "underline" : true
+      }
+    },
+    {
+      "name" : "heading-2",
+      "style" : {
+        "bold" : true,
+        "fg" : {
+          "named" : "purple"
+        }
+      }
+    },
+    {
+      "name" : "heading-3",
+      "style" : {
+        "bold" : true,
+        "fg" : {
+          "named" : "teal"
+        }
+      }
+    },
+    {
+      "name" : "heading-4",
+      "style" : {
+        "bold" : true,
+        "fg" : {
+          "named" : "indigo"
+        }
+      }
+    },
+    {
+      "name" : "hr",
+      "style" : {
+        "fg" : {
+          "named" : "tertiary"
+        },
+        "strike" : true
+      }
+    },
+    {
+      "name" : "italic",
+      "style" : {
+        "italic" : true
+      }
+    },
+    {
+      "name" : "keyword",
+      "style" : {
+        "fg" : {
+          "indexed" : 5
+        }
+      }
+    },
+    {
+      "name" : "link",
+      "style" : {
+        "fg" : {
+          "named" : "link"
+        },
+        "underline" : true
+      }
+    },
+    {
+      "name" : "list-marker",
+      "style" : {
+        "bold" : true,
+        "fg" : {
+          "named" : "orange"
+        }
+      }
+    },
+    {
+      "name" : "markup",
+      "style" : {
+        "fg" : {
+          "named" : "tertiary"
+        }
+      }
+    },
+    {
+      "name" : "number",
+      "style" : {
+        "fg" : {
+          "indexed" : 3
+        }
+      }
+    },
+    {
+      "name" : "preprocessor",
+      "style" : {
+        "fg" : {
+          "indexed" : 1
+        }
+      }
+    },
+    {
+      "name" : "quote",
+      "style" : {
+        "bg" : {
+          "named" : "quote-bg"
+        },
+        "fg" : {
+          "named" : "secondary"
+        },
+        "italic" : true
+      }
+    },
+    {
+      "name" : "strike",
+      "style" : {
+        "fg" : {
+          "named" : "secondary"
+        },
+        "strike" : true
+      }
+    },
+    {
+      "name" : "string",
+      "style" : {
+        "fg" : {
+          "indexed" : 2
+        }
+      }
+    },
+    {
+      "name" : "table",
+      "style" : {
+        "fg" : {
+          "named" : "tertiary"
+        }
+      }
+    },
+    {
+      "name" : "type",
+      "style" : {
+        "fg" : {
+          "indexed" : 6
+        }
+      }
+    },
+    {
+      "name" : "url",
+      "style" : {
+        "fg" : {
+          "named" : "secondary"
+        }
+      }
+    },
+    {
+      "name" : "variable",
+      "style" : {
+        "fg" : {
+          "indexed" : 4
+        }
+      }
+    },
+    {
+      "name" : "warning",
+      "style" : {
+        "fg" : {
+          "indexed" : 3
+        }
+      }
+    }
+  ],
+  "format" : "nem-registry\/1",
+  "hooks" : [
+    "after-change-major-mode-hook",
+    "after-save-hook",
+    "auto-fill-mode-hook",
+    "buffer-menu-mode-hook",
+    "c++-mode-hook",
+    "c-mode-hook",
+    "compilation-mode-hook",
+    "completion-list-mode-hook",
+    "customize-mode-hook",
+    "dired-mode-hook",
+    "display-line-numbers-mode-hook",
+    "doctor-mode-hook",
+    "find-file-hook",
+    "fundamental-mode-hook",
+    "grep-mode-hook",
+    "help-mode-hook",
+    "java-mode-hook",
+    "js-mode-hook",
+    "markdown-mode-hook",
+    "package-menu-mode-hook",
+    "prog-mode-hook",
+    "read-only-mode-hook",
+    "special-mode-hook",
+    "swift-mode-hook",
+    "tetris-mode-hook",
+    "text-mode-hook"
+  ],
+  "implementation" : "nem.mac",
+  "keymaps" : {
+    "global" : [
+      {
+        "command" : "delete-char",
+        "key" : "<deletechar>"
+      },
+      {
+        "command" : "next-line",
+        "key" : "<down>"
+      },
+      {
+        "command" : "move-end-of-line",
+        "key" : "<end>"
+      },
+      {
+        "command" : "help-for-help",
+        "key" : "<f1> <f1>"
+      },
+      {
+        "command" : "help-for-help",
+        "key" : "<f1> ?"
+      },
+      {
+        "command" : "describe-package",
+        "key" : "<f1> P"
+      },
+      {
+        "command" : "apropos-command",
+        "key" : "<f1> a"
+      },
+      {
+        "command" : "describe-bindings",
+        "key" : "<f1> b"
+      },
+      {
+        "command" : "describe-key-briefly",
+        "key" : "<f1> c"
+      },
+      {
+        "command" : "describe-command",
+        "key" : "<f1> f"
+      },
+      {
+        "command" : "describe-key",
+        "key" : "<f1> k"
+      },
+      {
+        "command" : "describe-mode",
+        "key" : "<f1> m"
+      },
+      {
+        "command" : "describe-option",
+        "key" : "<f1> o"
+      },
+      {
+        "command" : "help-with-tutorial",
+        "key" : "<f1> t"
+      },
+      {
+        "command" : "describe-option",
+        "key" : "<f1> v"
+      },
+      {
+        "command" : "where-is",
+        "key" : "<f1> w"
+      },
+      {
+        "command" : "describe-command",
+        "key" : "<f1> x"
+      },
+      {
+        "command" : "kmacro-start-or-end",
+        "key" : "<f3>"
+      },
+      {
+        "command" : "kmacro-end-or-call-macro",
+        "key" : "<f4>"
+      },
+      {
+        "command" : "help-for-help",
+        "key" : "<help>"
+      },
+      {
+        "command" : "move-beginning-of-line",
+        "key" : "<home>"
+      },
+      {
+        "command" : "backward-char",
+        "key" : "<left>"
+      },
+      {
+        "command" : "scroll-up-command",
+        "key" : "<next>"
+      },
+      {
+        "command" : "scroll-down-command",
+        "key" : "<prior>"
+      },
+      {
+        "command" : "forward-char",
+        "key" : "<right>"
+      },
+      {
+        "command" : "previous-line",
+        "key" : "<up>"
+      },
+      {
+        "command" : "undo",
+        "key" : "C-\/"
+      },
+      {
+        "command" : "set-mark-command",
+        "key" : "C-@"
+      },
+      {
+        "command" : "query-replace-regexp",
+        "key" : "C-M-%"
+      },
+      {
+        "command" : "isearch-backward-regexp",
+        "key" : "C-M-r"
+      },
+      {
+        "command" : "isearch-forward-regexp",
+        "key" : "C-M-s"
+      },
+      {
+        "command" : "set-mark-command",
+        "key" : "C-SPC"
+      },
+      {
+        "command" : "undo",
+        "key" : "C-_"
+      },
+      {
+        "command" : "move-beginning-of-line",
+        "key" : "C-a"
+      },
+      {
+        "command" : "backward-char",
+        "key" : "C-b"
+      },
+      {
+        "command" : "delete-char",
+        "key" : "C-d"
+      },
+      {
+        "command" : "move-end-of-line",
+        "key" : "C-e"
+      },
+      {
+        "command" : "forward-char",
+        "key" : "C-f"
+      },
+      {
+        "command" : "keyboard-quit",
+        "key" : "C-g"
+      },
+      {
+        "command" : "delete-backward-char",
+        "key" : "C-h"
+      },
+      {
+        "command" : "indent-for-tab-command",
+        "key" : "C-i"
+      },
+      {
+        "command" : "newline",
+        "key" : "C-j"
+      },
+      {
+        "command" : "kill-line",
+        "key" : "C-k"
+      },
+      {
+        "command" : "recenter-top-bottom",
+        "key" : "C-l"
+      },
+      {
+        "command" : "newline",
+        "key" : "C-m"
+      },
+      {
+        "command" : "next-line",
+        "key" : "C-n"
+      },
+      {
+        "command" : "open-line",
+        "key" : "C-o"
+      },
+      {
+        "command" : "previous-line",
+        "key" : "C-p"
+      },
+      {
+        "command" : "isearch-backward",
+        "key" : "C-r"
+      },
+      {
+        "command" : "isearch-forward",
+        "key" : "C-s"
+      },
+      {
+        "command" : "transpose-chars",
+        "key" : "C-t"
+      },
+      {
+        "command" : "universal-argument",
+        "key" : "C-u"
+      },
+      {
+        "command" : "scroll-up-command",
+        "key" : "C-v"
+      },
+      {
+        "command" : "kill-region",
+        "key" : "C-w"
+      },
+      {
+        "command" : "start-kbd-macro",
+        "key" : "C-x ("
+      },
+      {
+        "command" : "end-kbd-macro",
+        "key" : "C-x )"
+      },
+      {
+        "command" : "delete-window",
+        "key" : "C-x 0"
+      },
+      {
+        "command" : "delete-other-windows",
+        "key" : "C-x 1"
+      },
+      {
+        "command" : "split-window-below",
+        "key" : "C-x 2"
+      },
+      {
+        "command" : "split-window-right",
+        "key" : "C-x 3"
+      },
+      {
+        "command" : "delete-frame",
+        "key" : "C-x 5 0"
+      },
+      {
+        "command" : "delete-other-frames",
+        "key" : "C-x 5 1"
+      },
+      {
+        "command" : "make-frame",
+        "key" : "C-x 5 2"
+      },
+      {
+        "command" : "find-file-other-frame",
+        "key" : "C-x 5 C-f"
+      },
+      {
+        "command" : "switch-to-buffer-other-frame",
+        "key" : "C-x 5 b"
+      },
+      {
+        "command" : "dired-other-frame",
+        "key" : "C-x 5 d"
+      },
+      {
+        "command" : "find-file-other-frame",
+        "key" : "C-x 5 f"
+      },
+      {
+        "command" : "other-frame",
+        "key" : "C-x 5 o"
+      },
+      {
+        "command" : "scroll-left",
+        "key" : "C-x <"
+      },
+      {
+        "command" : "scroll-right",
+        "key" : "C-x >"
+      },
+      {
+        "command" : "comment-line",
+        "key" : "C-x C-;"
+      },
+      {
+        "command" : "list-buffers",
+        "key" : "C-x C-b"
+      },
+      {
+        "command" : "save-buffers-kill-terminal",
+        "key" : "C-x C-c"
+      },
+      {
+        "command" : "find-file",
+        "key" : "C-x C-f"
+      },
+      {
+        "command" : "read-only-mode",
+        "key" : "C-x C-q"
+      },
+      {
+        "command" : "save-buffer",
+        "key" : "C-x C-s"
+      },
+      {
+        "command" : "write-file",
+        "key" : "C-x C-w"
+      },
+      {
+        "command" : "exchange-point-and-mark",
+        "key" : "C-x C-x"
+      },
+      {
+        "command" : "set-buffer-file-coding-system",
+        "key" : "C-x RET f"
+      },
+      {
+        "command" : "revert-buffer-with-coding-system",
+        "key" : "C-x RET r"
+      },
+      {
+        "command" : "next-error",
+        "key" : "C-x `"
+      },
+      {
+        "command" : "switch-to-buffer",
+        "key" : "C-x b"
+      },
+      {
+        "command" : "dired",
+        "key" : "C-x d"
+      },
+      {
+        "command" : "call-last-kbd-macro",
+        "key" : "C-x e"
+      },
+      {
+        "command" : "mark-whole-buffer",
+        "key" : "C-x h"
+      },
+      {
+        "command" : "kill-buffer",
+        "key" : "C-x k"
+      },
+      {
+        "command" : "other-window",
+        "key" : "C-x o"
+      },
+      {
+        "command" : "point-to-register",
+        "key" : "C-x r SPC"
+      },
+      {
+        "command" : "insert-register",
+        "key" : "C-x r g"
+      },
+      {
+        "command" : "insert-register",
+        "key" : "C-x r i"
+      },
+      {
+        "command" : "jump-to-register",
+        "key" : "C-x r j"
+      },
+      {
+        "command" : "copy-to-register",
+        "key" : "C-x r s"
+      },
+      {
+        "command" : "copy-to-register",
+        "key" : "C-x r x"
+      },
+      {
+        "command" : "undo",
+        "key" : "C-x u"
+      },
+      {
+        "command" : "toggle-truncate-lines",
+        "key" : "C-x x t"
+      },
+      {
+        "command" : "yank",
+        "key" : "C-y"
+      },
+      {
+        "command" : "delete-backward-char",
+        "key" : "DEL"
+      },
+      {
+        "command" : "shell-command",
+        "key" : "M-!"
+      },
+      {
+        "command" : "query-replace",
+        "key" : "M-%"
+      },
+      {
+        "command" : "negative-argument",
+        "key" : "M--"
+      },
+      {
+        "command" : "dabbrev-expand",
+        "key" : "M-\/"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "M-0"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "M-1"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "M-2"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "M-3"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "M-4"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "M-5"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "M-6"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "M-7"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "M-8"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "M-9"
+      },
+      {
+        "command" : "eval-expression",
+        "key" : "M-:"
+      },
+      {
+        "command" : "comment-dwim",
+        "key" : "M-;"
+      },
+      {
+        "command" : "beginning-of-buffer",
+        "key" : "M-<"
+      },
+      {
+        "command" : "end-of-buffer",
+        "key" : "M->"
+      },
+      {
+        "command" : "backward-kill-word",
+        "key" : "M-DEL"
+      },
+      {
+        "command" : "eval-expression",
+        "key" : "M-ESC :"
+      },
+      {
+        "command" : "keyboard-escape-quit",
+        "key" : "M-ESC ESC"
+      },
+      {
+        "command" : "backward-word",
+        "key" : "M-b"
+      },
+      {
+        "command" : "capitalize-word",
+        "key" : "M-c"
+      },
+      {
+        "command" : "kill-word",
+        "key" : "M-d"
+      },
+      {
+        "command" : "forward-word",
+        "key" : "M-f"
+      },
+      {
+        "command" : "goto-line",
+        "key" : "M-g M-g"
+      },
+      {
+        "command" : "next-error",
+        "key" : "M-g M-n"
+      },
+      {
+        "command" : "previous-error",
+        "key" : "M-g M-p"
+      },
+      {
+        "command" : "goto-line",
+        "key" : "M-g g"
+      },
+      {
+        "command" : "next-error",
+        "key" : "M-g n"
+      },
+      {
+        "command" : "previous-error",
+        "key" : "M-g p"
+      },
+      {
+        "command" : "mark-paragraph",
+        "key" : "M-h"
+      },
+      {
+        "command" : "downcase-word",
+        "key" : "M-l"
+      },
+      {
+        "command" : "fill-paragraph",
+        "key" : "M-q"
+      },
+      {
+        "command" : "upcase-word",
+        "key" : "M-u"
+      },
+      {
+        "command" : "scroll-down-command",
+        "key" : "M-v"
+      },
+      {
+        "command" : "kill-ring-save",
+        "key" : "M-w"
+      },
+      {
+        "command" : "execute-extended-command",
+        "key" : "M-x"
+      },
+      {
+        "command" : "yank-pop",
+        "key" : "M-y"
+      },
+      {
+        "command" : "shell-command-on-region",
+        "key" : "M-|"
+      },
+      {
+        "command" : "newline",
+        "key" : "RET"
+      },
+      {
+        "command" : "newline",
+        "key" : "S-RET"
+      },
+      {
+        "command" : "indent-for-tab-command",
+        "key" : "TAB"
+      }
+    ],
+    "minibuffer" : [
+      {
+        "command" : "next-history-element",
+        "key" : "<down>"
+      },
+      {
+        "command" : "previous-history-element",
+        "key" : "<up>"
+      },
+      {
+        "command" : "keyboard-quit",
+        "key" : "C-g"
+      },
+      {
+        "command" : "exit-minibuffer",
+        "key" : "C-j"
+      },
+      {
+        "command" : "exit-minibuffer",
+        "key" : "C-m"
+      },
+      {
+        "command" : "next-history-element",
+        "key" : "M-n"
+      },
+      {
+        "command" : "previous-history-element",
+        "key" : "M-p"
+      },
+      {
+        "command" : "exit-minibuffer",
+        "key" : "RET"
+      },
+      {
+        "command" : "minibuffer-complete-word",
+        "key" : "SPC"
+      },
+      {
+        "command" : "minibuffer-complete",
+        "key" : "TAB"
+      }
+    ],
+    "terminal" : [
+      {
+        "command" : "terminal-interrupt",
+        "key" : "C-c C-c"
+      },
+      {
+        "command" : "terminal-copy-mode",
+        "key" : "C-c C-j"
+      },
+      {
+        "command" : "terminal-char-mode",
+        "key" : "C-c C-k"
+      }
+    ]
+  },
+  "majorModes" : [
+    {
+      "doc" : "C-x C-b のバッファの一覧。RET・f でその行のバッファへ、g 作り直す、q 閉じる",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+
+      ],
+      "indent" : false,
+      "keymap" : [
+        {
+          "command" : "buffer-menu-this-window",
+          "key" : "RET"
+        },
+        {
+          "command" : "buffer-menu-this-window",
+          "key" : "f"
+        }
+      ],
+      "lighter" : "Buffer Menu",
+      "name" : "buffer-menu-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "special-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : false
+    },
+    {
+      "doc" : "C++ の編集。",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+        "\\.cc$",
+        "\\.cpp$",
+        "\\.cxx$",
+        "\\.hpp$",
+        "\\.hh$"
+      ],
+      "indent" : true,
+      "keymap" : [
+
+      ],
+      "lighter" : "C++",
+      "name" : "c++-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "c-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : true
+    },
+    {
+      "doc" : "C 言語の編集。TAB・RET で字下げ、} で字下げし直す。",
+      "electricChars" : [
+        "}"
+      ],
+      "filePatterns" : [
+        "\\.c$",
+        "\\.h$"
+      ],
+      "indent" : true,
+      "keymap" : [
+        {
+          "command" : "c-insert-block",
+          "key" : "C-c C-b"
+        }
+      ],
+      "lighter" : "C",
+      "name" : "c-mode",
+      "optionDefaults" : {
+        "indent-tabs-mode" : false,
+        "tab-width" : 4
+      },
+      "parent" : "prog-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : true
+    },
+    {
+      "doc" : "M-x compile の出力。RET・C-c C-c でエラーの場所へ、g で再実行、C-c C-k で止める",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+
+      ],
+      "indent" : false,
+      "keymap" : [
+        {
+          "command" : "compile-goto-error",
+          "key" : "C-c C-c"
+        },
+        {
+          "command" : "kill-compilation",
+          "key" : "C-c C-k"
+        },
+        {
+          "command" : "compile-goto-error",
+          "key" : "RET"
+        },
+        {
+          "command" : "compilation-next-error",
+          "key" : "n"
+        },
+        {
+          "command" : "compilation-previous-error",
+          "key" : "p"
+        }
+      ],
+      "lighter" : "Compilation",
+      "name" : "compilation-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "special-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : true
+    },
+    {
+      "doc" : "*Completions*",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+
+      ],
+      "indent" : false,
+      "keymap" : [
+
+      ],
+      "lighter" : "Completion List",
+      "name" : "completion-list-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "special-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : false
+    },
+    {
+      "doc" : "設定項目と顔の一覧。RET 変える・C-c C-c 保存・r 既定に戻す",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+
+      ],
+      "indent" : false,
+      "keymap" : [
+        {
+          "command" : "customize-previous",
+          "key" : "<backtab>"
+        },
+        {
+          "command" : "customize-save",
+          "key" : "C-c C-c"
+        },
+        {
+          "command" : "customize-set",
+          "key" : "RET"
+        },
+        {
+          "command" : "customize-next",
+          "key" : "TAB"
+        },
+        {
+          "command" : "customize-next",
+          "key" : "n"
+        },
+        {
+          "command" : "customize-previous",
+          "key" : "p"
+        },
+        {
+          "command" : "customize-reset",
+          "key" : "r"
+        },
+        {
+          "command" : "customize-save",
+          "key" : "s"
+        }
+      ],
+      "lighter" : "Custom",
+      "name" : "customize-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "special-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : false
+    },
+    {
+      "doc" : "ファイルの一覧。d 消す印・u 印を外す・x 印のものを消す・C 写す・RET\/f 開く・^ 上へ・s 並べ替え・g 読み直し・q 閉じる",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+
+      ],
+      "indent" : false,
+      "keymap" : [
+        {
+          "command" : "dired-next-line",
+          "key" : "<down>"
+        },
+        {
+          "command" : "dired-previous-line",
+          "key" : "<up>"
+        },
+        {
+          "command" : "dired-do-copy",
+          "key" : "C"
+        },
+        {
+          "command" : "dired-next-line",
+          "key" : "C-n"
+        },
+        {
+          "command" : "dired-previous-line",
+          "key" : "C-p"
+        },
+        {
+          "command" : "dired-find-file",
+          "key" : "RET"
+        },
+        {
+          "command" : "dired-next-line",
+          "key" : "SPC"
+        },
+        {
+          "command" : "dired-up-directory",
+          "key" : "^"
+        },
+        {
+          "command" : "dired-flag-file-deletion",
+          "key" : "d"
+        },
+        {
+          "command" : "dired-find-file",
+          "key" : "f"
+        },
+        {
+          "command" : "dired-next-line",
+          "key" : "n"
+        },
+        {
+          "command" : "dired-previous-line",
+          "key" : "p"
+        },
+        {
+          "command" : "dired-sort-toggle-or-edit",
+          "key" : "s"
+        },
+        {
+          "command" : "dired-unmark",
+          "key" : "u"
+        },
+        {
+          "command" : "dired-do-flagged-delete",
+          "key" : "x"
+        }
+      ],
+      "lighter" : "Dired",
+      "name" : "dired-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "special-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : true
+    },
+    {
+      "doc" : "LLM とチャットする。RET で送信、C-j で改行",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+
+      ],
+      "indent" : false,
+      "keymap" : [
+        {
+          "command" : "doctor-cancel",
+          "key" : "C-c C-c"
+        },
+        {
+          "command" : "doctor-clear",
+          "key" : "C-c C-k"
+        },
+        {
+          "command" : "doctor-quit",
+          "key" : "C-c C-q"
+        },
+        {
+          "command" : "doctor-newline",
+          "key" : "C-j"
+        },
+        {
+          "command" : "doctor-send",
+          "key" : "RET"
+        }
+      ],
+      "lighter" : "Doctor",
+      "name" : "doctor-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "text-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : true
+    },
+    {
+      "doc" : "特別な扱いの無いモード",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+
+      ],
+      "indent" : false,
+      "keymap" : [
+
+      ],
+      "lighter" : "Fundamental",
+      "name" : "fundamental-mode",
+      "optionDefaults" : {
+
+      },
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : false
+    },
+    {
+      "doc" : "M-x grep の結果。RET・C-c C-c で場所へ、n \/ p で次・前の結果、g でもう一度",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+
+      ],
+      "indent" : false,
+      "keymap" : [
+
+      ],
+      "lighter" : "Grep",
+      "name" : "grep-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "compilation-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : true
+    },
+    {
+      "doc" : "*Help*・*Apropos* など",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+
+      ],
+      "indent" : false,
+      "keymap" : [
+
+      ],
+      "lighter" : "Help",
+      "name" : "help-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "special-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : false
+    },
+    {
+      "doc" : "Java の編集。",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+        "\\.java$"
+      ],
+      "indent" : true,
+      "keymap" : [
+
+      ],
+      "lighter" : "Java",
+      "name" : "java-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "c-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : true
+    },
+    {
+      "doc" : "JavaScript・TypeScript の編集。",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+        "\\.js$",
+        "\\.mjs$",
+        "\\.cjs$",
+        "\\.ts$",
+        "\\.tsx$",
+        "\\.jsx$"
+      ],
+      "indent" : true,
+      "keymap" : [
+
+      ],
+      "lighter" : "JavaScript",
+      "name" : "js-mode",
+      "optionDefaults" : {
+        "c-basic-offset" : 2
+      },
+      "parent" : "c-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : true
+    },
+    {
+      "doc" : "Markdown の編集。見出し・強調・コード（言語ごとに色付け）・リンク・リスト・表を見た目で出す。C-c C-c p でプレビュー",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+        "\\.md$",
+        "\\.markdown$",
+        "\\.mdown$",
+        "\\.mkd$",
+        "\\.mdx$"
+      ],
+      "indent" : false,
+      "keymap" : [
+        {
+          "command" : "preview-buffer",
+          "key" : "C-c C-c p"
+        },
+        {
+          "command" : "markdown-insert-link",
+          "key" : "C-c C-l"
+        },
+        {
+          "command" : "markdown-next-heading",
+          "key" : "C-c C-n"
+        },
+        {
+          "command" : "markdown-previous-heading",
+          "key" : "C-c C-p"
+        },
+        {
+          "command" : "markdown-insert-bold",
+          "key" : "C-c C-s b"
+        },
+        {
+          "command" : "markdown-insert-code",
+          "key" : "C-c C-s c"
+        },
+        {
+          "command" : "markdown-insert-italic",
+          "key" : "C-c C-s i"
+        },
+        {
+          "command" : "markdown-insert-strike",
+          "key" : "C-c C-s s"
+        },
+        {
+          "command" : "markdown-toggle-checkbox",
+          "key" : "C-c C-x"
+        },
+        {
+          "command" : "markdown-enter",
+          "key" : "RET"
+        }
+      ],
+      "lighter" : "Markdown",
+      "name" : "markdown-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "text-mode",
+      "preview" : true,
+      "readOnly" : false,
+      "syntax" : true
+    },
+    {
+      "doc" : "パッケージの一覧。RET か ? でその行の説明、g で読み直し、q で閉じる",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+
+      ],
+      "indent" : false,
+      "keymap" : [
+        {
+          "command" : "package-menu-describe-package",
+          "key" : "?"
+        },
+        {
+          "command" : "package-menu-describe-package",
+          "key" : "RET"
+        },
+        {
+          "command" : "package-menu-mark-upgrades",
+          "key" : "U"
+        },
+        {
+          "command" : "package-menu-mark-delete",
+          "key" : "d"
+        },
+        {
+          "command" : "package-menu-refresh",
+          "key" : "g"
+        },
+        {
+          "command" : "package-menu-mark-install",
+          "key" : "i"
+        },
+        {
+          "command" : "quit-window",
+          "key" : "q"
+        },
+        {
+          "command" : "package-menu-execute",
+          "key" : "x"
+        }
+      ],
+      "lighter" : "Packages",
+      "name" : "package-menu-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "special-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : true
+    },
+    {
+      "doc" : "プログラム系のモードの親。prog-mode-hook は子のモードでも走る",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+
+      ],
+      "indent" : false,
+      "keymap" : [
+
+      ],
+      "lighter" : "Prog",
+      "name" : "prog-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "fundamental-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : false
+    },
+    {
+      "doc" : "読み取り専用の一覧・表示の親。q 閉じる・g 読み直す・SPC \/ DEL 頁を送る・戻す・< > 先頭・末尾・h モードの説明",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+
+      ],
+      "indent" : false,
+      "keymap" : [
+        {
+          "command" : "beginning-of-buffer",
+          "key" : "<"
+        },
+        {
+          "command" : "end-of-buffer",
+          "key" : ">"
+        },
+        {
+          "command" : "scroll-down-command",
+          "key" : "DEL"
+        },
+        {
+          "command" : "scroll-up-command",
+          "key" : "SPC"
+        },
+        {
+          "command" : "revert-buffer",
+          "key" : "g"
+        },
+        {
+          "command" : "describe-mode",
+          "key" : "h"
+        },
+        {
+          "command" : "quit-window",
+          "key" : "q"
+        }
+      ],
+      "lighter" : "Special",
+      "name" : "special-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "fundamental-mode",
+      "preview" : false,
+      "readOnly" : true,
+      "syntax" : false
+    },
+    {
+      "doc" : "Swift の編集。",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+        "\\.swift$"
+      ],
+      "indent" : true,
+      "keymap" : [
+
+      ],
+      "lighter" : "Swift",
+      "name" : "swift-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "c-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : true
+    },
+    {
+      "doc" : "",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+
+      ],
+      "indent" : false,
+      "keymap" : [
+        {
+          "command" : "tetris-down",
+          "key" : "<down>"
+        },
+        {
+          "command" : "tetris-left",
+          "key" : "<left>"
+        },
+        {
+          "command" : "tetris-right",
+          "key" : "<right>"
+        },
+        {
+          "command" : "tetris-rotate",
+          "key" : "<up>"
+        },
+        {
+          "command" : "tetris-hard-drop",
+          "key" : "SPC"
+        },
+        {
+          "command" : "tetris-new",
+          "key" : "n"
+        },
+        {
+          "command" : "tetris-pause",
+          "key" : "p"
+        },
+        {
+          "command" : "tetris-quit",
+          "key" : "q"
+        }
+      ],
+      "lighter" : "Tetris",
+      "name" : "tetris-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "special-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : true
+    },
+    {
+      "doc" : "文章の編集の親。M-q で段落を詰め直す。auto-fill-mode で打ちながら折り返せる",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+        "\\.txt$",
+        "\\.text$"
+      ],
+      "indent" : false,
+      "keymap" : [
+
+      ],
+      "lighter" : "Text",
+      "name" : "text-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "fundamental-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : false
+    }
+  ],
+  "minorModes" : [
+    {
+      "derived" : false,
+      "doc" : "打ちながら fill-column の幅で行を折り返す（日本語は文字の境で）",
+      "global" : false,
+      "keymap" : [
+
+      ],
+      "lighter" : "Fill",
+      "name" : "auto-fill-mode"
+    },
+    {
+      "derived" : true,
+      "doc" : "左の欄に行番号を出す・消す（このバッファ。全部のバッファは設定項目 display-line-numbers）",
+      "global" : false,
+      "keymap" : [
+
+      ],
+      "lighter" : "",
+      "name" : "display-line-numbers-mode"
+    },
+    {
+      "derived" : true,
+      "doc" : "バッファを読み取り専用にする・戻す（C-x C-q）",
+      "global" : false,
+      "keymap" : [
+
+      ],
+      "lighter" : "",
+      "name" : "read-only-mode"
+    }
+  ],
+  "options" : [
+    {
+      "default" : 40,
+      "doc" : "M-x ai が LLM と往復する回数の上限",
+      "group" : "ai",
+      "name" : "ai-max-steps",
+      "scope" : "global",
+      "type" : "integer"
+    },
+    {
+      "default" : "default",
+      "doc" : "M-x ai の組（指示とツール。nem.defineAIPreset で定義。同梱は Resources\/modes\/ai-presets.js）",
+      "group" : "ai",
+      "name" : "ai-preset",
+      "scope" : "global",
+      "type" : "string"
+    },
+    {
+      "default" : 4,
+      "doc" : "C 系のモードの字下げの幅（桁数）",
+      "group" : "c",
+      "name" : "c-basic-offset",
+      "scope" : "buffer",
+      "type" : "integer"
+    },
+    {
+      "default" : "^(?:\\s*-->\\s*)?([^\\s:][^:\\n]*?):(\\d+)(?::(\\d+))?(?::|\\s|$)",
+      "doc" : "*compilation* でエラーの場所の行を見分ける正規表現（ICU）。組 1 ファイル・2 行・3 桁（任意）",
+      "group" : "compile",
+      "name" : "compilation-error-regexp",
+      "scope" : "global",
+      "type" : "string"
+    },
+    {
+      "default" : true,
+      "doc" : "Dired の x で消すとき、ゴミ箱へ移す（nil ならすぐ消す）",
+      "group" : "dired",
+      "name" : "delete-by-moving-to-trash",
+      "scope" : "global",
+      "type" : "boolean"
+    },
+    {
+      "default" : false,
+      "doc" : "左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけを切り替える）",
+      "group" : "display",
+      "name" : "display-line-numbers",
+      "scope" : "buffer",
+      "type" : "boolean"
+    },
+    {
+      "default" : 40,
+      "doc" : "M-x doctor が覚えておく発言の数の上限（利用者と AI の発言の合計）。超えた古い発言から落とす",
+      "group" : "doctor",
+      "name" : "doctor-max-history",
+      "scope" : "global",
+      "type" : "integer"
+    },
+    {
+      "default" : "あなたはテキストエディタ nem の中で会話する聞き役のアシスタントです。日本語で、短く簡潔に、親しみやすく答えてください。",
+      "doc" : "M-x doctor が LLM へ渡す指示（system）。空なら渡さない",
+      "group" : "doctor",
+      "name" : "doctor-system",
+      "scope" : "global",
+      "type" : "string"
+    },
+    {
+      "default" : 70,
+      "doc" : "M-q で詰め直す幅（桁数）",
+      "group" : "editing",
+      "name" : "fill-column",
+      "scope" : "buffer",
+      "type" : "integer"
+    },
+    {
+      "default" : "",
+      "doc" : "フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）",
+      "group" : "display",
+      "name" : "font-family",
+      "scope" : "global",
+      "type" : "string"
+    },
+    {
+      "default" : 13,
+      "doc" : "文字の大きさ（ポイント）",
+      "group" : "display",
+      "name" : "font-size",
+      "scope" : "global",
+      "type" : "integer"
+    },
+    {
+      "default" : "grep -rnHI --exclude-dir=.git -e",
+      "doc" : "M-x grep が走らせるコマンド（後ろに探す語と場所が付く。ripgrep なら rg -n --no-heading --color=never -e）",
+      "group" : "grep",
+      "name" : "grep-command",
+      "scope" : "global",
+      "type" : "string"
+    },
+    {
+      "default" : "^(?:\\s*-->\\s*)?([^\\s:][^:\\n]*?):(\\d+)(?::(\\d+))?(?::|\\s|$)",
+      "doc" : "*grep* で結果の行を見分ける正規表現（ICU）。組 1 ファイル・2 行・3 桁（任意）",
+      "group" : "grep",
+      "name" : "grep-result-regexp",
+      "scope" : "global",
+      "type" : "string"
+    },
+    {
+      "default" : false,
+      "doc" : "字下げにタブ文字を使う（nil なら空白だけ）",
+      "group" : "editing",
+      "name" : "indent-tabs-mode",
+      "scope" : "buffer",
+      "type" : "boolean"
+    },
+    {
+      "default" : true,
+      "doc" : "JS の nem.generate（LLM を 1 回呼ぶ）を許す。nil なら棄却する。送るたびにエコーと *Generate* に出る",
+      "group" : "ai",
+      "name" : "js-generate",
+      "scope" : "global",
+      "type" : "boolean"
+    },
+    {
+      "default" : true,
+      "doc" : "C-n・C-p を画面の行で動かす（折り返した行の中も動く。nil なら論理行）",
+      "group" : "editing",
+      "name" : "line-move-visual",
+      "scope" : "buffer",
+      "type" : "boolean"
+    },
+    {
+      "default" : {
+        "anthropic" : "claude-opus-5-5",
+        "apple" : "system",
+        "gemini" : "gemini-2.5-pro",
+        "grok" : "grok-4",
+        "ollama" : "gemma4:31b-cloud",
+        "openai" : "gpt-5"
+      },
+      "doc" : "提供元ごとの既定のモデル（提供元 → モデル名）。M-x llm-set-model で選んだモデルが優先する。空なら ollama は最初のモデル",
+      "group" : "ai",
+      "name" : "llm-default-models",
+      "scope" : "global",
+      "type" : "object"
+    },
+    {
+      "default" : "あなたはテキストエディタに組み込まれたアシスタントです。利用者が渡したテキストに応答してください。\n応答は、エディタ上でそのテキストと置き換えられます。前置き・説明・引用符を付けず、置き換える本文だけを返してください。",
+      "doc" : "M-x llm（M-x siri）が領域と一緒に渡す指示（system）。応答で領域を置き換える前提で書く",
+      "group" : "ai",
+      "name" : "llm-instructions",
+      "scope" : "global",
+      "type" : "string"
+    },
+    {
+      "default" : [
+        "all"
+      ],
+      "doc" : "読む user package。\"all\"（全部）・\"名前\"（その名前を読む）・\"!名前\"（読まない）の文字列の配列（変えたら nem を起動し直す。built-in package には効かない）",
+      "group" : "package",
+      "name" : "package-load-list",
+      "scope" : "global",
+      "type" : "array"
+    },
+    {
+      "default" : false,
+      "doc" : "外（nem-mcp・Claude Code など）から、バッファを書き換えるコマンドも呼べるようにする（nil なら読むだけ）",
+      "group" : "remote",
+      "name" : "remote-allow-write",
+      "scope" : "global",
+      "type" : "boolean"
+    },
+    {
+      "default" : true,
+      "doc" : "起動時に ~\/.nem\/nem.sock を開いて外からのコマンドを受ける（変えたら nem を起動し直す）",
+      "group" : "remote",
+      "name" : "remote-enabled",
+      "scope" : "global",
+      "type" : "boolean"
+    },
+    {
+      "default" : true,
+      "doc" : "ミニバッファの履歴（M-x・ファイル名・grep・AI の依頼など）を ~\/.nem\/history.json に残し、次に起動したときも M-p で使えるようにする",
+      "group" : "editing",
+      "name" : "savehist-mode",
+      "scope" : "global",
+      "type" : "boolean"
+    },
+    {
+      "default" : 30,
+      "doc" : "M-! と M-| がコマンドの終わりを待つ秒数（過ぎたら止める）",
+      "group" : "shell",
+      "name" : "shell-command-timeout",
+      "scope" : "global",
+      "type" : "integer"
+    },
+    {
+      "default" : 8,
+      "doc" : "タブ文字の幅（桁数）",
+      "group" : "editing",
+      "name" : "tab-width",
+      "scope" : "buffer",
+      "type" : "integer"
+    },
+    {
+      "default" : false,
+      "doc" : "長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t で切り替え）",
+      "group" : "display",
+      "name" : "truncate-lines",
+      "scope" : "buffer",
+      "type" : "boolean"
+    },
+    {
+      "default" : "~\/.nem\/scripts",
+      "doc" : "利用者の JS（user package）を置く場所。直下の *.js を名前順に起動時に読む（変えたら nem を起動し直す。custom.json の値だけが効く）",
+      "group" : "package",
+      "name" : "user-scripts-directory",
+      "scope" : "global",
+      "type" : "string"
+    }
+  ],
+  "remote" : {
+    "never" : [
+      "llm-set-api-key",
+      "save-buffers-kill-terminal"
+    ],
+    "read" : [
+      "ai-status",
+      "buffer-info",
+      "buffer-lines",
+      "buffer-list",
+      "buffer-name",
+      "buffer-string",
+      "buffer-substring",
+      "completing-read-candidates",
+      "current-message",
+      "describe-coding-system",
+      "describe-command",
+      "dired-list",
+      "frame-list",
+      "get-option",
+      "kbd-macro-contents",
+      "list-options",
+      "minibuffer-history",
+      "mode-info",
+      "point",
+      "project-info",
+      "pwd",
+      "region",
+      "search-lines",
+      "sleep-for",
+      "terminal-screen",
+      "window-list"
+    ]
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "doc" : "部分編集: buffer-lines・search-lines・replace-text・apply-patch",
+  "name" : "08-partial-edit",
+  "steps" : [
+    {
+      "args" : {
+        "text" : "one\ntwo\nthree\nfour\nfive\n"
+      },
+      "call" : "insert",
+      "expect" : 24
+    },
+    {
+      "args" : {
+        "count" : 2,
+        "start" : 2
+      },
+      "call" : "buffer-lines",
+      "expect" : "*scratch*: 2-3 行目 / 全 6 行\n2| two\n3| three\n"
+    },
+    {
+      "args" : {
+        "regexp" : "^t"
+      },
+      "call" : "search-lines",
+      "expect" : "2| two\n3| three\n（2 件 / 全 6 行）"
+    },
+    {
+      "args" : {
+        "new" : "THREE",
+        "old" : "three"
+      },
+      "call" : "replace-text",
+      "expect" : "ok: 1 か所（3 行目）"
+    },
+    {
+      "args" : {
+        "new" : "0",
+        "old" : "o"
+      },
+      "call" : "replace-text",
+      "error" : true
+    },
+    {
+      "args" : {
+        "all" : true,
+        "new" : "0",
+        "old" : "o"
+      },
+      "call" : "replace-text",
+      "expect" : "ok: 3 か所（1 行目・2 行目・4 行目）"
+    },
+    {
+      "args" : {
+        "patch" : "@@ -1,3 +1,3 @@\n 0ne\n-tw0\n+TWO\n THREE\n"
+      },
+      "call" : "apply-patch",
+      "expect" : "ok: 1 行目: -3 +3（全 6 行）"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "0ne\nTWO\nTHREE\nf0ur\nfive\n"
+    },
+    {
+      "call" : "point",
+      "expect" : 24
+    },
+    {
+      "args" : {
+        "patch" : "@@ -1,2 +1,2 @@\n nothere\n-x\n+y\n"
+      },
+      "call" : "apply-patch",
+      "error" : true
+    }
+  ]
+}

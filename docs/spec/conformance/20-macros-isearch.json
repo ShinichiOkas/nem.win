@@ -1,0 +1,121 @@
+{
+  "doc" : "マクロ: isearch の結果は search-forward {string, count} で記録する・isearch の中の C-g は検索を取り消すだけで何も記録しない（その後の C-x ) は空のマクロで終わる）・向きを替えた検索（C-s two C-s C-r）は、始めた位置から再生して同じ位置に着く 2 つの呼び出し（search-forward {count 2}・search-backward）で記録する（2026-11-30 に直した）",
+  "name" : "20-macros-isearch",
+  "steps" : [
+    {
+      "args" : {
+        "text" : "one two two two end"
+      },
+      "call" : "insert",
+      "expect" : 19
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-x ("
+    },
+    {
+      "keys" : "C-s"
+    },
+    {
+      "type" : "two"
+    },
+    {
+      "keys" : "C-s C-s RET"
+    },
+    {
+      "keys" : "C-x )"
+    },
+    {
+      "call" : "kbd-macro-contents",
+      "expect" : [
+        {
+          "args" : {
+            "count" : 3,
+            "string" : "two"
+          },
+          "name" : "search-forward"
+        }
+      ]
+    },
+    {
+      "call" : "point",
+      "expect" : 15
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-x ("
+    },
+    {
+      "keys" : "C-s"
+    },
+    {
+      "type" : "tw"
+    },
+    {
+      "keys" : "C-g"
+    },
+    {
+      "keys" : "C-x )"
+    },
+    {
+      "call" : "kbd-macro-contents",
+      "expect" : [
+
+      ]
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-x ("
+    },
+    {
+      "keys" : "C-s"
+    },
+    {
+      "type" : "two"
+    },
+    {
+      "keys" : "C-s C-r RET"
+    },
+    {
+      "keys" : "C-x )"
+    },
+    {
+      "call" : "point",
+      "expect" : 8
+    },
+    {
+      "call" : "kbd-macro-contents",
+      "expect" : [
+        {
+          "args" : {
+            "count" : 2,
+            "string" : "two"
+          },
+          "name" : "search-forward"
+        },
+        {
+          "args" : {
+            "string" : "two"
+          },
+          "name" : "search-backward"
+        }
+      ]
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "call" : "call-last-kbd-macro"
+    },
+    {
+      "call" : "point",
+      "expect" : 8
+    }
+  ]
+}

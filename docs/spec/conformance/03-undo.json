@@ -1,0 +1,55 @@
+{
+  "doc" : "取り消しの単位（連続する文字入力は 1 単位・SPC は空白 1 文字）",
+  "name" : "03-undo",
+  "steps" : [
+    {
+      "type" : "a"
+    },
+    {
+      "type" : "b"
+    },
+    {
+      "type" : "c"
+    },
+    {
+      "keys" : "SPC"
+    },
+    {
+      "args" : {
+        "text" : "XYZ"
+      },
+      "call" : "insert",
+      "expect" : 7
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "abc XYZ"
+    },
+    {
+      "call" : "point",
+      "expect" : 7
+    },
+    {
+      "keys" : "C-/"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "abc "
+    },
+    {
+      "call" : "point",
+      "expect" : 4
+    },
+    {
+      "keys" : "C-/"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : ""
+    },
+    {
+      "call" : "point",
+      "expect" : 0
+    }
+  ]
+}

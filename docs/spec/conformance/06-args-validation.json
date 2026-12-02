@@ -1,0 +1,65 @@
+{
+  "doc" : "引数の検査: 知らない引数・型違い・必須の欠け・null は省略と同じ",
+  "name" : "06-args-validation",
+  "steps" : [
+    {
+      "args" : {
+        "position" : "x"
+      },
+      "call" : "goto-char",
+      "error" : true
+    },
+    {
+      "call" : "goto-char",
+      "error" : true
+    },
+    {
+      "args" : {
+        "cnt" : 1
+      },
+      "call" : "forward-char",
+      "error" : true
+    },
+    {
+      "call" : "no-such-command",
+      "error" : true
+    },
+    {
+      "args" : {
+        "text" : "ab"
+      },
+      "call" : "insert",
+      "expect" : 2
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "args" : {
+        "count" : null
+      },
+      "call" : "forward-char"
+    },
+    {
+      "call" : "point",
+      "expect" : 1
+    },
+    {
+      "args" : {
+        "name" : "point"
+      },
+      "call" : "call-command",
+      "expect" : 1
+    },
+    {
+      "args" : {
+        "args" : {
+          "name" : "point"
+        },
+        "name" : "call-command"
+      },
+      "call" : "call-command",
+      "error" : true
+    }
+  ]
+}

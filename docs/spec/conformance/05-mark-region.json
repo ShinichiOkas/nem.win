@@ -1,0 +1,80 @@
+{
+  "doc" : "mark と領域・transient-mark",
+  "name" : "05-mark-region",
+  "steps" : [
+    {
+      "type" : "abcdef"
+    },
+    {
+      "args" : {
+        "position" : 1
+      },
+      "call" : "goto-char",
+      "expect" : 1
+    },
+    {
+      "keys" : "C-SPC C-f C-f"
+    },
+    {
+      "call" : "region",
+      "expect" : {
+        "active" : true,
+        "end" : 3,
+        "start" : 1,
+        "text" : "bc"
+      }
+    },
+    {
+      "keys" : "M-w"
+    },
+    {
+      "call" : "region",
+      "expect" : {
+        "active" : false,
+        "end" : 3,
+        "start" : 1,
+        "text" : "bc"
+      }
+    },
+    {
+      "call" : "end-of-buffer"
+    },
+    {
+      "keys" : "C-y"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "abcdefbc"
+    },
+    {
+      "call" : "point",
+      "expect" : 8
+    },
+    {
+      "args" : {
+        "position" : 0
+      },
+      "call" : "set-mark"
+    },
+    {
+      "call" : "region",
+      "expect" : {
+        "active" : true,
+        "end" : 8,
+        "start" : 0,
+        "text" : "abcdefbc"
+      }
+    },
+    {
+      "keys" : "C-w"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : ""
+    },
+    {
+      "call" : "point",
+      "expect" : 0
+    }
+  ]
+}
