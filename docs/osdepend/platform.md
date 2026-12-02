@@ -83,3 +83,28 @@ AD-5 の線では同梱の JS の宣言になるが、**今はコアの宣言の
 |---|---|---|
 | D | 全体・ミニバッファのキー割り当て（Survival Card のキーほか） | `generated/keys.md`・registry.json。コアのソースにキー名とコマンド名の組の表を置かない（`scripts/ad1-check` の R7。基線は Keymap.cpp・Modes.cpp） |
 | E | 組み込みの顔の既定の見た目（テーマ） | `generated/modes.md`「既定の顔」・registry.json |
+
+## iface-diff の宣言（cli: 起動の引数・環境変数・インストーラの引数）
+
+仕様に無い起動の引数・環境変数・インストーラの引数のうち、OS の機能を使う入口（OS 連携の登録・解除・窓なしの実機検査）の宣言。出典の `仕様 platform.md §1` は「自己検査: 実装が持つ検査と撮影の道具」を実装ごとに決めてよいとする固有の領域。判定の規則は `docs/spec-audit/iface-families.md` §3。
+
+<!-- iface-diff:begin -->
+| ID | IF 名 | 差の内容 | OS の性能を生かす根拠 | 出典 |
+|---|---|---|---|---|
+| `win:cli.extra.flag/--drive` | `nem.exe --drive <台本> <出力>` | 窓なしで台本（打鍵・撮影）を実行する入口 | DWM・Direct2D・TSF・WebView2・ConPTY の実機を画面の外で通せる（利用者の窓・入力を奪わず、本物の OS 部品の上で検査できる） | 仕様 platform.md §1 自己検査・W-1 |
+| `win:cli.extra.flag/--conformance` | `nem.exe --conformance <台本…>` | 振る舞いの台本の実行器（conformance.md）の入口 | 同上（台本を実機の上で通す。実行器は実装ごとに持つと conformance.md が定める） | 仕様 platform.md §1 自己検査・conformance.md §3 |
+| `win:cli.extra.flag/--dump-registry` | `nem.exe --dump-registry <出力>` | 登録簿（registry.json）を書き出す入口 | 実機が持つ名前と形を機械で突き合わせる（conformance.md §1）。窓を作らずに済む | 仕様 conformance.md §1・platform.md §1 自己検査 |
+| `win:cli.extra.flag/--unregister-shell` | `nem.exe --unregister-shell` | HKCU への OS 連携の登録（「プログラムから開く」・右クリックの項目・nemac: スキーム・ジャンプリスト）を消す入口 | エクスプローラー・ジャンプリストへの Windows の OS 連携（os-integration.md）を、取り除くときに残さず消す | W-24 |
+| `win:cli.extra.env/NEM_TEST_*` | `NEM_TEST_…` | 試験の形だけで効く入力・描画・端末・AI の置き換え（IME の組み立て・ドロップ・偽の ConPTY・窓の状態・拡大率・受け渡し・偽の AI の口） | TSF・OLE ドロップ・ConPTY・DPI・単一インスタンスの受け渡しなど Windows の OS 部品を、利用者の環境に触れずに実機で確かめられる | 仕様 platform.md §1 自己検査 |
+| `win:cli.extra.env/NEM_SHELL_*` | `NEM_SHELL_OFFSCREEN` ほか | 窓を画面の外に置く・テーマを固定する・OS 連携の登録を書かずに写す・窓の記録 | 同上（DWM の窓を前面・キー入力を取らずに撮影できる） | 仕様 platform.md §1 自己検査 |
+| `win:cli.extra.env/NEM_NO_*` | `NEM_NO_ACTIVATE` ほか | 試験の起動で、前面化・クリップボード・資格情報マネージャー・レジストリ／スタートメニューへの登録に触れない | 利用者の本物の OS の状態（資格情報・クリップボード・HKCU）を試験が壊さない | 仕様 platform.md §1 自己検査・W-24 |
+| `win:cli.extra.env/NEM_PREVIEW_*` | `NEM_PREVIEW_SNAPSHOT` ほか | プレビューの窓（WebView2）の撮影・クリック・隠しの確かめ | WebView2 のプレビューを画面の外で通す | 仕様 platform.md §1 自己検査 |
+| `win:cli.extra.env/NEM_PERF_LOG` | `NEM_PERF_LOG` | 起動の段の時間の記録の出力先 | 起動の性能（WebView2・Direct2D の準備）を測って最適化するため | docs/performance.md |
+| `win:cli.extra.env/NEM_OS_DUMP` | `NEM_OS_DUMP` | OS 連携（シェル登録）の結果の書き出し | OS 連携の登録の中身を機械で確かめる | W-24 |
+| `win:cli.extra.env/NEM_DRIVE_FULL_HTML` | `NEM_DRIVE_FULL_HTML` | `--drive` で WebView2 のプレビューの HTML 全体を書き出す | プレビュー（WebView2）の描画結果を機械で確かめる | 仕様 platform.md §1 自己検査 |
+| `win:cli.extra.install.param/-BuildDir` | `install.ps1 -BuildDir` | ビルドの出力先の指定 | MSVC・CMake のビルド出力を置き場から分けて並列に使える | 仕様 files-state.md §5.1（インストーラは固有） |
+| `win:cli.extra.install.param/-NoBuild` | `install.ps1 -NoBuild` | ビルドを省いて置くだけ | 同上（置き直しだけを速く回す） | 仕様 files-state.md §5.1（インストーラは固有） |
+| `win:cli.extra.install.param/-NoShortcut` | `install.ps1 -NoShortcut` | スタートメニューのショートカット（.lnk）を作らない | スタートメニュー・検索への登録は Windows の OS 連携（os-integration.md）。作らない入口が要る | W-24 |
+| `win:cli.extra.install.param/-StartMenuDir` | `install.ps1 -StartMenuDir` | ショートカットを置くスタートメニューの場所 | 同上（検査で本物のスタートメニューを汚さない） | W-24 |
+| `win:cli.extra.install.param/-Unregister` | `install.ps1 -Unregister` | 登録（ショートカット・レジストリ・ジャンプリスト）を消す | 同上 | W-24 |
+<!-- iface-diff:end -->

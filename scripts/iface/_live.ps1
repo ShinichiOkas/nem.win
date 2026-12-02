@@ -152,3 +152,15 @@ function ConvertTo-CanonH($v) {
     if ($v -is [System.Collections.IEnumerable]) { return "[" + ((@($v) | ForEach-Object { ConvertTo-CanonH $_ }) -join ",") + "]" }
     return (ConvertTo-Canon $v)
 }
+
+# 実機の登録簿（nem.exe --dump-registry を隔離して直接動かす。conformance.ps1 は python の spec-diff を走らせるので使わない）
+function Get-IfaceDumpRegistry([hashtable]$Ctx) {
+    $sb = New-IfaceSandbox $Ctx "reg"
+    try {
+        $dst = Join-Path $sb.Dir "registry.json"
+        $lock = Enter-NemLock
+        try { $r = Invoke-IfaceExe $Ctx.Exe @("--dump-registry", $dst) @() $sb @{} 90000 } finally { Exit-NemLock $lock }
+        if (-not (Test-Path -LiteralPath $dst)) { throw "--dump-registry が登録簿を書かない（終了 $($r.Code)）" }
+        ConvertFrom-Json (Read-Utf8 $dst)
+    } finally { Remove-IfaceSandbox $sb }
+}

@@ -65,6 +65,8 @@ void finished(Editor& ed, Buffer& b, State& st, int status, bool killed) {
       firstOutput = whole.substring(0, std::min<Pos>(200, whole.size()));
     }
   }
+  // git が管理外で失敗したときの原因は、git の英文でなく仕様の文言（external-tools.md §3）にする
+  if (firstOutput.find(L"not a git repository") != std::wstring::npos) firstOutput = L"git の管理外です";
   append(ed, b, L"\n");
   if (st.isGrep) {
     const bool failed = !killed && (status >= 2 || status < 0);

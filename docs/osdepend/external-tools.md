@@ -12,7 +12,7 @@
 | シェルのコマンド（`shell`） | `shell-command`（M-!）・`shell-command-on-region`（M-\|） | `cmd.exe` | 場所と版、起こし方 |
 | 端末（`terminal`） | `terminal`・`shell`・`shell-command` の末尾 `&`・`terminal-*` | ConPTY（OS）・`pwsh.exe` → `powershell.exe` → `%ComSpec%` | 選んだシェルの場所と版 |
 | ビルド（`compile`） | `compile`・`recompile`・`next-error` | `cmd.exe`・プロジェクトの種類ごとの道具（`cmake`・`make`・`cargo`・`go`・`npm`・`pnpm`・`yarn`・`swift`・`gradlew.bat`） | この場所の既定のコマンドと理由（種類・覚えたコマンド・make）、先頭の道具の有無、道具の一覧 |
-| JS エンジン（共通仕様の id は `js-engine`。nem.win の現状の id は `webview2`） | `init.js`・同梱の JS（色付け・字下げ・プロジェクトの種類・AI の組・`grep.js`）・`eval-expression`・`load-file`・`preview-buffer` | WebView2 ランタイム・同梱の `Resources/modes/*.js` | ランタイムの版、JS が動いているか、同梱の JS の置き場と本数、読み込みの誤り |
+| JS エンジン（id は `js-engine`。2026-12-03 に `webview2` から直した） | `init.js`・同梱の JS（色付け・字下げ・プロジェクトの種類・AI の組・`grep.js`）・`eval-expression`・`load-file`・`preview-buffer` | WebView2 ランタイム・同梱の `Resources/modes/*.js` | ランタイムの版、JS が動いているか、同梱の JS の置き場と本数、読み込みの誤り |
 | AI の提供元（`llm`） | `llm`・`ai`・`llm-select-provider`・`llm-set-model`・`llm-list-models` | `~/.nem/llm.json` の提供元とモデル | 提供元・モデル・ツール呼び出しの可否・鍵の有無・（ollama なら）接続 |
 | ollama（`ollama`） | 提供元を ollama にした `llm`・`ai` | ローカルの ollama | 接続先（利用者名と合言葉は伏せる）、`ollama` コマンドの有無、接続と選んでいるモデルの有無 |
 | クラウドの鍵（`llm-keys`） | `llm-set-api-key`、anthropic・openai・gemini・grok の `llm`・`ai` | 資格情報マネージャー・環境変数 | 提供元ごとの有無と置き場の名前だけ |
@@ -46,4 +46,4 @@
 ## 5. 実装の現状の直し（nem.win）
 
 - 共通仕様 §3 の「標準の文言は変えず、案内は別の行」に合わせて、grep・M-!・compile の標準の文言を置き換えている箇所を直す（`docs/deviations.md` G-08。追跡表 S-16）。
-- JS エンジンの行の id を `webview2` から `js-engine` に直す。
+- JS エンジンの行の id は `js-engine`（2026-12-03 に直した。iface-diff の external-open が見つけた）。

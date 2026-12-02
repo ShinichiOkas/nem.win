@@ -506,7 +506,7 @@ std::vector<ToolEntry> toolEntries(const std::wstring& coreGrepDefault) {
       {L"shell", L"シェルのコマンド（cmd.exe）", L"shell-command（M-!）、shell-command-on-region（M-|）", probeShell},
       {L"terminal", L"端末（ConPTY とシェル）", L"terminal、shell、shell-command の末尾 &、terminal-*", probeTerminal},
       {L"compile", L"ビルド（compile の既定コマンドと道具）", L"compile、recompile、next-error", probeCompile},
-      {L"webview2", L"WebView2 ランタイム（JavaScript）", L"init.js と built-in の JS（色付け・字下げ・AI の組）、eval-expression、load-file、preview-buffer",
+      {L"js-engine", L"WebView2 ランタイム（JavaScript）", L"init.js と built-in の JS（色付け・字下げ・AI の組）、eval-expression、load-file、preview-buffer",
        probeWebView2},
       {L"llm", L"AI の提供元（選択中）", L"llm、ai、llm-select-provider、llm-set-model、llm-list-models", probeProvider},
       {L"ollama", L"ollama（ローカルの LLM）", L"提供元を ollama にした llm、ai", probeOllama},
