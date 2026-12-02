@@ -23,6 +23,7 @@ public:
     struct Lookup {
         Kind kind = Kind::None;
         std::wstring command; // kind == Command のとき
+        std::wstring origin;  // kind == Command のとき、割り当てを宣言した所（"built-in: bindings.js"・"user: foo.js"・"init.js"。不明は空）
     };
     // 割り当ての 1 行（キー列・コマンド名・条件）。条件 when は閉じた語彙（keymapWhenKnown）で、空は無条件。
     struct Entry {
@@ -43,8 +44,9 @@ public:
     // "C-c C-s b" のように割り当てる。途中のキーに前置きを作り（既にあれば使い、コマンドなら前置きで置き換え）、
     // 最後のキーにコマンド名を置く（前置きがあればコマンドで置き換え、下の割り当ては消える）。各キーは正規化する。
     // when（任意）が付いた割り当ては、条件が偽のとき割り当てが無い物として引く（ad1-commands §5.1）。
-    void bind(const std::wstring& sequence, const std::wstring& command, const std::wstring& when = L"");
-    void bind(const std::vector<std::wstring>& keys, const std::wstring& command, const std::wstring& when = L"");
+    // origin（任意）は割り当てを宣言した所（describe-key の「定義した場所」。ad1-commands §5.5 の 7）。
+    void bind(const std::wstring& sequence, const std::wstring& command, const std::wstring& when = L"", const std::wstring& origin = L"");
+    void bind(const std::vector<std::wstring>& keys, const std::wstring& command, const std::wstring& when = L"", const std::wstring& origin = L"");
 
     // 割り当てを外す（前置きの下もまとめて消える）。無ければ何もしない。
     void unbind(const std::vector<std::wstring>& keys);
@@ -156,6 +158,8 @@ public:
     std::function<bool(const std::wstring&)> keyWhen;  // キーマップの when の判定（Editor が入れる）。KeymapStack へ渡る
     // 有効なキー状態のキーマップ名と、文字のコマンド（Editor が入れる。状態が無ければ空の名前）。KeymapStack へ渡る
     std::function<std::pair<std::wstring, std::wstring>()> activeKeyState;
+    // 起動で JS を読んでいる間だけ入る「いま宣言している所」（nem.defineKeymap・nem.bindKey が割り当てに付ける。describe-key の「定義した場所」）
+    std::wstring declaringOrigin;
 
     KeymapService();
 

@@ -187,15 +187,16 @@ void registerHelpFeature(Editor& ed) {
 
   Command& dk = *plain(L"describe-key", [e](const CallContext&) {
     // *Help* には describe-command の文を出す
-    e->pushReader(makeKeySequenceReader(L"Describe the following key: ", [](Editor& ed, const std::wstring& seq, const std::wstring& command) {
+    e->pushReader(makeKeySequenceReader(L"Describe the following key: ", [](Editor& ed, const std::wstring& seq, const std::wstring& command, const std::wstring& origin) {
       ed.message(seq + L" runs the command " + command);
-      if (const Command* c = ed.commands().find(command)) ed.showText(L"*Help*", describeCommandText(ed, *c));
+      if (const Command* c = ed.commands().find(command))
+        ed.showText(L"*Help*", describeCommandText(ed, *c) + (origin.empty() ? L"" : L"\n定義した場所: " + origin + L"\n"));
     }));
     return Value::null();
   });
   dk.params.clear();
   Command& dkb = *plain(L"describe-key-briefly", [e](const CallContext&) {
-    e->pushReader(makeKeySequenceReader(L"Describe key briefly: ", [](Editor& ed, const std::wstring& seq, const std::wstring& command) {
+    e->pushReader(makeKeySequenceReader(L"Describe key briefly: ", [](Editor& ed, const std::wstring& seq, const std::wstring& command, const std::wstring&) {
       ed.message(seq + L" runs the command " + command);
     }));
     return Value::null();

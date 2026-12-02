@@ -29,10 +29,13 @@ class KeySequenceReader final : public KeyReader {
     if (o.kind == KeyDispatcher::Kind::Command || o.kind == KeyDispatcher::Kind::KeyboardQuit) command = o.command;
     if (o.kind == KeyDispatcher::Kind::SelfInsert) command = L"self-insert-command";
     const std::wstring seq = key::joinSequence(o.sequence);
+    // 割り当てを宣言した所（引いた結果の節が持つ。文字の自己挿入・キーボードの C-g は空）
+    std::wstring origin;
+    if (o.kind == KeyDispatcher::Kind::Command) origin = resolveKey(stack, o.sequence).origin;
     auto done = done_;
     ed.popReader(this);
     if (command.empty()) ed.message(seq + L" is undefined");
-    else done(ed, seq, command);
+    else done(ed, seq, command, origin);
     return true;
   }
 
@@ -68,12 +71,13 @@ void registerHelpBasics(Editor& ed) {
   // 載せ替えた KeymapService の定義は引数でキー列を受ける形なので、registry の形（引数なし・打って読む）に直す
   auto readsKey = [e](const std::wstring& name, bool brief) {
     Command& c = e->implement(name, [e, brief](const CallContext&) {
-      e->pushReader(makeKeySequenceReader(brief ? L"Describe key briefly: " : L"Describe the following key: ", [brief](Editor& ed, const std::wstring& seq, const std::wstring& command) {
+      e->pushReader(makeKeySequenceReader(brief ? L"Describe key briefly: " : L"Describe the following key: ", [brief](Editor& ed, const std::wstring& seq, const std::wstring& command, const std::wstring& origin) {
         const std::wstring line = seq + L" runs the command " + command;
         ed.message(line);
         if (!brief) {
           const Command* c = ed.commands().find(command);
-          ed.showText(L"*Help*", line + L"\n\n" + (c ? c->doc : L"") + (c && !c->implemented ? L"\n\n（未実装）" : L"") + L"\n");
+          ed.showText(L"*Help*", line + L"\n\n" + (c ? c->doc : L"") + (c && !c->implemented ? L"\n\n（未実装）" : L"") +
+                                     (origin.empty() ? L"" : L"\n\n定義した場所: " + origin) + L"\n");
         }
       }));
       return Value::null();

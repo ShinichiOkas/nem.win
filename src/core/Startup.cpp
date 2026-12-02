@@ -101,6 +101,9 @@ void Editor::startup() {
   }
   startupTrace("core.state");
   // built-in package → user package → init.js（利用者の ~/.nem は読むだけ）
+  // 割り当ての宣言（built-in の bindings.js）を最後まで読めたか。global に 1 行でもあるか（packages.js の <f1> P など別の built-in が
+  // 足す）では決めない（ad1-commands §5.5 の 5）
+  bool declarationsLoaded = false;
   if (js && config.loadStartup) {
     // 撮影の起動は利用者の ~/.nem を読まない（files-state §1.1）。NEM_HOME で置き場を分けた撮影は、場面を作る init.js を読む
     const bool userFiles = config.loadUserFiles && (!isSnapshotLaunch() || GetEnvironmentVariableW(L"NEM_HOME", nullptr, 0) > 0);
@@ -140,8 +143,11 @@ void Editor::startup() {
         e.status = L"skipped";
         e.reason = why;
       } else {
+        keymaps_.declaringOrigin = std::wstring(origin) + L": " + path.filename().wstring();
         const auto r = js->loadStartupSource(path.wstring(), source);
+        keymaps_.declaringOrigin.clear();
         startupTrace(("js." + wideToUtf8(path.filename().wstring())).c_str());
+        if (r.error.empty() && std::wstring(origin) == L"built-in" &&path.filename() == L"bindings.js") declarationsLoaded = true;
         e.status = r.error.empty() ? L"loaded" : L"error";
         if (!r.error.empty()) {
           e.reason = r.error;
@@ -187,7 +193,9 @@ void Editor::startup() {
       std::error_code ec;
       std::wstring source;
       if (fs::is_regular_file(init, ec) && readSource(init, source)) {
+        keymaps_.declaringOrigin = L"init.js";
         const auto r = js->loadStartupSource(init, source);
+        keymaps_.declaringOrigin.clear();
         startupTrace("js.init.js");
         if (!r.error.empty()) errors.push_back(fs::path(init).filename().wstring() + L": " + r.error);
       }
@@ -205,7 +213,7 @@ void Editor::startup() {
   }
   // キーの割り当ては built-in の宣言（bindings.js）だけが入れる（コアに最小の表は残さない）。読めなければ起動の誤り。
   // メニュー（F10・マウス）と窓の閉じるはコマンドを名前で呼ぶので動き、利用者は終了できる
-  if (config.loadStartup && keymaps_.global.empty()) {
+  if (config.loadStartup && !declarationsLoaded) {
     const std::wstring m = L"built-in の宣言（bindings.js）を読めない。インストールの破損。nem を入れ直してください";
     others.insert(others.begin(), m);
     if (platform.showError) platform.showError(L"nem", m);

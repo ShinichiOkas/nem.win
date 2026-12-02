@@ -65,6 +65,9 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL conformance-setup（setup.home・set
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL generate-test（25-js-generate。scripts\generate-test.ps1 の出力を見る）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "doctor-test.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL doctor-test（30-doctor。scripts\doctor-test.ps1 の出力を見る）"; exit 1 }
+# 割り当ての宣言（bindings.js）: 抜いた・壊れた資源で起動の誤りが出る・describe-key の定義した場所（ad1-commands §5.5 の 5・7）
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "bindings-test.ps1") -Exe $Exe
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL bindings-test（bindings.js の読み込み・起動の誤り・定義した場所。scripts\bindings-test.ps1 の出力を見る）"; exit 1 }
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-regress-" + $PID)
 New-Item -ItemType Directory -Force -Path $work, (Join-Path $work "dir\sub") | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)

@@ -406,7 +406,7 @@ class NemApiImpl final : public NemApi {
     const Keymap* oldParent = existed ? svc.find(name)->parent() : nullptr;
     try {
       Keymap& m = svc.define(name, parent && parent->isString() ? parent->s : L"");
-      for (const auto& [k, c] : keys) m.bind(k, c);
+      for (const auto& [k, c] : keys) m.bind(k, c, L"", svc.declaringOrigin);
     } catch (...) {
       if (existed) svc.find(name)->setParent(oldParent);
       throw;

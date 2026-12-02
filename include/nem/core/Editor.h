@@ -196,7 +196,8 @@ class KeyState {
 };
 
 // キー列を 1 打ずつ読んで引く読み取り（<f1> k・<f1> c）。引けたら done(列, コマンド名)、無ければ "<列> is undefined"
-using KeySequenceDone = std::function<void(Editor&, const std::wstring& sequence, const std::wstring& command)>;
+// origin は割り当てを宣言した所（"built-in: bindings.js"・"user: foo.js"・"init.js"。文字の自己挿入や不明は空。describe-key の「定義した場所」）
+using KeySequenceDone = std::function<void(Editor&, const std::wstring& sequence, const std::wstring& command, const std::wstring& origin)>;
 std::shared_ptr<KeyReader> makeKeySequenceReader(std::wstring prompt, KeySequenceDone done);
 
 // ---------------------------------------------------------------- 色付け（役 C が実装して差し込む）

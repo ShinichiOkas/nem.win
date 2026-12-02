@@ -14,6 +14,7 @@ struct Keymap::Node {
     Kind kind = Kind::Prefix;
     std::wstring command;
     std::wstring when;  // 割り当ての条件（空は無条件）。Command の節だけが持つ
+    std::wstring origin;  // 割り当てを宣言した所（空は不明）。Command の節だけが持つ
     std::map<std::wstring, std::unique_ptr<Node>> children;
 };
 
@@ -24,11 +25,11 @@ Keymap::~Keymap() = default;
 
 bool keymapWhenKnown(const std::wstring& when) { return when.empty() || when == L"prefix-not-integer"; }
 
-void Keymap::bind(const std::wstring& sequence, const std::wstring& command, const std::wstring& when) {
-    bind(key::splitSequence(sequence), command, when);
+void Keymap::bind(const std::wstring& sequence, const std::wstring& command, const std::wstring& when, const std::wstring& origin) {
+    bind(key::splitSequence(sequence), command, when, origin);
 }
 
-void Keymap::bind(const std::vector<std::wstring>& keys, const std::wstring& command, const std::wstring& when) {
+void Keymap::bind(const std::vector<std::wstring>& keys, const std::wstring& command, const std::wstring& when, const std::wstring& origin) {
     if (keys.empty()) return;
     Node* n = root_.get();
     for (size_t i = 0; i < keys.size(); ++i) {
@@ -38,13 +39,14 @@ void Keymap::bind(const std::vector<std::wstring>& keys, const std::wstring& com
         Node* child = it->second.get();
         if (i + 1 < keys.size()) {
             // 途中: コマンドなら前置きで置き換える
-            if (child->kind == Kind::Command) { child->kind = Kind::Prefix; child->command.clear(); child->when.clear(); }
+            if (child->kind == Kind::Command) { child->kind = Kind::Prefix; child->command.clear(); child->when.clear(); child->origin.clear(); }
         } else {
             // 最後: 前置きならコマンドで置き換え（下の割り当ては消える）
             child->children.clear();
             child->kind = Kind::Command;
             child->command = command;
             child->when = when;
+            child->origin = origin;
         }
         n = child;
     }
@@ -77,7 +79,7 @@ Keymap::Lookup Keymap::lookup(const std::vector<std::wstring>& keys, const WhenF
         if (n->kind == Kind::Command && !n->when.empty() && when && *when && !(*when)(n->when)) found = false;
         else {
             r.kind = n->kind;
-            if (n->kind == Kind::Command) r.command = n->command;
+            if (n->kind == Kind::Command) { r.command = n->command; r.origin = n->origin; }
             return r;
         }
     }
@@ -308,7 +310,7 @@ std::wstring KeymapService::bindKey(const std::wstring& sequence, const std::wst
     if (!keymapWhenKnown(when)) throw NemError(L"bindKey: when は prefix-not-integer だけです: " + when);
     auto keys = key::splitSequence(sequence);
     if (keys.empty()) return L"キー列が空です";
-    m->bind(keys, command, when);
+    m->bind(keys, command, when, declaringOrigin);
     return L"";
 }
 
