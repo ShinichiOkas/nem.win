@@ -320,7 +320,6 @@
   const id3 = nem.setTimeout(function () { order.push("b"); }, -5);
   eq("timer ids increase", [id2 - id1, id3 - id2], [1, 1]);
   nem.clearTimeout(id2); nem.clearTimeout(99999);
-  nem.setTimeout(function () { throw new Error("tboom"); }, 60);
   globalThis.late = null; globalThis.late2 = null;
   nem.defineCommand("js-late-boom", async function () { await new Promise(function (r, j) { globalThis.late = j; }); });
   eq("late async returns", nem.call("js-late-boom"), null);
@@ -335,6 +334,8 @@
 //@step {"call": "call-command", "args": {"name": "js-async-boom"}, "error": true}
 //@step {"call": "set-option", "args": {"name": "remote-allow-write", "value": true}}
 //@step {"remote": {"id": 1, "command": "js-async-boom"}, "expect": {"id": 1, "ok": false, "error": "JS error（async）: Error: async bad"}}
+// 3 つの step（set-option のエコーなど）より後に張る（先に張ると、step が遅いとき timer の誤りのエコーが step のエコーに上書きされる）
+nem.setTimeout(function () { throw new Error("tboom"); }, 60);
 //@sleep 400
 TT.eq("timer order", tOrder.slice(), ["b", "a:0", "after-await"]);
 TT.eq("timer error echo", TT.echo(), "JS error（setTimeout）: Error: tboom");
