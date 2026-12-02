@@ -161,4 +161,5 @@ if (-not (($env:PATH -split ';') | Where-Object { $_.TrimEnd('\') -ieq $InstallD
     Write-Host "[install] WARN: $InstallDir is not on PATH"
 }
 Step "OK: nem installed to $InstallDir"
+Step "Claude Code: claude mcp add nem -- $(Join-Path $InstallDir 'nem-mcp.exe')"   # files-state.md §5.1: OK の行と登録の例
 exit 0

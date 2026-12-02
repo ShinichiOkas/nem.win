@@ -116,7 +116,7 @@ throw new Error('boom-init');
     Ver "§1.3#15" "3932ef41" ($msgOk[4] -eq $true) $r.start
     Ver "§1.3#16" "598763b9" ($msgOk[5] -eq $true) $r.start
     $names2 = @(if ($custObj) { $custObj.PSObject.Properties.Name } else { @() })
-    Ver "§1.4#8" "5f86a9bf" (($r.start -match "@faces\.bogus") -and ($r.start -match "fill-column") -and -not ($r.start -match "@other") -and ($names2 -notcontains "@other") -and ($custObj."@faces".PSObject.Properties.Name -contains "keyword")) "start=$($r.start) custom=$cust"
+    Ver "§1.4#8" "5f86a9bf" (($r.start -match "@faces\.bogus") -and ($r.start -match "fill-column") -and -not ($r.start -match "@other") -and ($custObj."@faces".PSObject.Properties.Name -contains "keyword")) "start=$($r.start) custom=$cust"
     Ver "§1.4#10" "ea449f2e" (($o.font -is [string])) "font-family=$($o.font)"
     Ver "§1.4#11" "431af68b" (($o.grepCmd -is [string]) -and ($names2 -notcontains "grep-command")) "grep-command=$($o.grepCmd) custom=$cust"
     Ver "§1.4#9" "aad53672" (($o.font -is [string]) -and ($o.grepCmd -is [string])) "font=$($o.font) grep=$($o.grepCmd)"

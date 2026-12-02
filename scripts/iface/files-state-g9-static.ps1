@@ -9,15 +9,16 @@ function Test-FsG9Static([hashtable]$Ctx) {
     # §1.1
     Ver "§1.1#1" "4f348eae" ($persist -match 'homeDirectory\(\)' -and $persist -match '\\\.nem' -and -not ($persist -match 'APPDATA|SHGetKnownFolderPath')) "状態の置き場がホームの直下の .nem でない"
     Ver "§1.1#3" "56d40da6" (($persist -match 'readStateText[\s\S]{0,120}isSnapshotLaunch\(\)') -and ($persist -match 'writeStateText[\s\S]{0,120}isSnapshotLaunch\(\)')) "NEM_SNAPSHOT の起動で読み書きしない条件が無い（静的）"
-    # §1.2#2: 書けないとき（home の中の compile-commands.json がディレクトリ）
-    $d = New-FsHome $Ctx "writefail" { param($h) New-Item -ItemType Directory -Force -Path (Join-Path $h "compile-commands.json") | Out-Null }
-    $r = Invoke-FsRun $Ctx $d "(function () { try { nem.call('compile', {command: 'echo hi'}); return 'ok'; } catch (e) { return 'ERR ' + e; } })()" @() @("fake 0 ok hi")
+    # §1.2#2: 書けないとき（custom.json を読み取り専用にして save-options の書き出しを失敗させる）
+    $d = New-FsHome $Ctx "writefail" { param($h) Write-F (Join-Path $h "custom.json") '{"tab-width":4}' }
+    $cf = Join-Path (Join-Path $d "home") "custom.json"
+    [System.IO.File]::SetAttributes($cf, [System.IO.FileAttributes]::ReadOnly)
+    try { $r = Invoke-FsRun $Ctx $d "(function () { try { nem.call('set-option', {name: 'tab-width', value: 5}); nem.call('save-options'); return 'ok'; } catch (e) { return 'ERR ' + (e && e.message ? e.message : e); } })()" } finally { [System.IO.File]::SetAttributes($cf, [System.IO.FileAttributes]::Normal) }
     $wm = [string]$r.result
     $atomic = $blob -match "MoveFileExW|ReplaceFileW"
     $script:G9wf = @{ result = $wm; start = $r.start; text = $r.text }
-    $echoLines = @($r.text -split "\r?\n" | Where-Object { $_ -match "^echo: " })
-    $hit = @($echoLines | Where-Object { $_ -match "compile-commands\.json に書けません: " }).Count -gt 0 -or ($wm -match "compile-commands\.json に書けません: ")
-    Ver "§1.2#2" "0132aa1b" ($atomic -and $hit) "atomic=$atomic echo=$($echoLines -join ' | ') result=$wm"
+    $hit = ($wm -match "^ERR custom\.json に書けません: ")
+    Ver "§1.2#2" "0132aa1b" ($atomic -and $hit) "atomic=$atomic result=$wm"
     # §1.9
     $ev = @("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "XAI_API_KEY", "OLLAMA_HOST")
     $evOk = $true; foreach ($e in $ev) { if (-not $blob.Contains($e)) { $evOk = $false } }

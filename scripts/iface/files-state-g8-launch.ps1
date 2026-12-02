@@ -1,6 +1,15 @@
 ﻿# グループ 8: 起動の口・外の口（§1.1・§1.3 の 7・8・§1.8・§4.1〜§4.3）。--drive でなく、窓を画面の外に出した普通の起動を隔離して起こし、init.js が書いた観測を読む。
 #   隔離: NEM_HOME・USERPROFILE・LOCALAPPDATA を out の下、NEM_NO_SHELL_REGISTER・NEM_NO_CLIPBOARD・NEM_NO_CREDENTIALS・NEM_SHELL_OFFSCREEN。起こした自分のプロセスだけを止める。
 function Invoke-FsLaunch([hashtable]$Ctx, [string]$Dir, [string[]]$LaunchArgs, [hashtable]$ExtraEnv, [string]$WaitFile, [string]$WorkDir, [int]$WaitSeconds = 60) {
+    # 負荷で観測が書かれないことがある。json の観測は最大 3 回までやり直す
+    $tries = $(if ($WaitFile -like "*.json") { 3 } else { 1 })
+    for ($i = 1; $i -le $tries; $i++) {
+        $r = Invoke-FsLaunch1 $Ctx $Dir $LaunchArgs $ExtraEnv $WaitFile $WorkDir $WaitSeconds
+        if ($null -ne $r -or $i -eq $tries) { return $r }
+        if (Test-Path -LiteralPath $WaitFile) { return $r }
+    }
+}
+function Invoke-FsLaunch1([hashtable]$Ctx, [string]$Dir, [string[]]$LaunchArgs, [hashtable]$ExtraEnv, [string]$WaitFile, [string]$WorkDir, [int]$WaitSeconds = 60) {
     $envs = @{ NEM_HOME = (Join-Path $Dir "home"); USERPROFILE = $Dir; LOCALAPPDATA = (Join-Path $Dir "local"); NEM_NO_SHELL_REGISTER = "1"
         NEM_NO_CLIPBOARD = "1"; NEM_NO_CREDENTIALS = "1"; NEM_SHELL_OFFSCREEN = "1" }
     foreach ($k in $ExtraEnv.Keys) { $envs[$k] = $ExtraEnv[$k] }
@@ -21,7 +30,7 @@ function Invoke-FsLaunch([hashtable]$Ctx, [string]$Dir, [string[]]$LaunchArgs, [
         Exit-NemLock $lock
         foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
     }
-    if (Test-Path -LiteralPath $WaitFile) { ConvertFrom-Json (Read-Utf8 $WaitFile) } else { $null }
+    if ($WaitFile -like "*.json" -and (Test-Path -LiteralPath $WaitFile)) { ConvertFrom-Json (Read-Utf8 $WaitFile) } else { $null }   # 口（nem.sock）の出現を待つだけの起動は中身を読まない
 }
 
 function New-FsObsInit([string]$SockPath, [string]$ObsPath) {

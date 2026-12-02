@@ -336,7 +336,10 @@ void rememberCommand(Editor& ed, const std::wstring& directory, const std::wstri
   if (!ed.config.loadUserFiles) return;
   try {
     Value v = Value::obj();
-    if (const auto old = readStateObject(StateFile::CompileCommandsJson)) v = *old;
+    // 値が文字列でない鍵は黙って捨てる（files-state §1.6）
+    if (const auto old = readStateObject(StateFile::CompileCommandsJson))
+      for (const auto& kv : old->object)
+        if (kv.second.isString()) v.set(kv.first, kv.second);
     v.set(directory, Value::string(command));
     writeStateObject(StateFile::CompileCommandsJson, v);
   } catch (const NemError& e) {

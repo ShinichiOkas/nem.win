@@ -5,3 +5,4 @@ win:js-api.extra.key:setFace.dim	#3	js-api.md §3.6 の鍵の表に dim が無�
 win:js-api.extra.key:setFace.inverse	#3	js-api.md §3.6 の鍵の表に inverse が無い（同上）
 win:cli.missing.install.param/-AppDir	#6	files-state.md §5.1 の見出しは「インストーラ（固有）」なのに書式が -AppDir（macOS の .app の置き場）を共通の引数に挙げている。nem.win は自己完結した 1 つのフォルダに置く（nem.mac #6）
 win:files-state.attr.install:params.params	#6	files-state.md §5.1 の書式が -AppDir（macOS の .app の置き場）を共通の引数に挙げている（見出しは「インストーラ（固有）」）。cli の同じ項と同じ原因
+win:files-state.missing.rule:§5.1:row:nem 本体	#6	files-state.md §5.1 の表の「nem 本体」は -AppDir（macOS の .app の置き場）を共通の引数にしている。nem.win の置き先は -InstallDir の 1 つ（見出しは「インストーラ（固有）」）
