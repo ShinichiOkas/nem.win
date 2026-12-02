@@ -165,6 +165,10 @@ void registerBasicCommands(Editor& ed) {
     b.insertAtPoint(c.string(L"text"));
     return Value::integer(b.point());
   });
+  // nem.message の本体（js-api §3.1・ad1-commands §8.1）。エコー領域に出すだけ
+  ed.implement(L"message", v([e](const CallContext& c) { e->message(c.string(L"text")); }));
+  // nem.setBufferText の本体（同）。名前のバッファを丸ごと置き換える。無ければ作る。選んでいるバッファ・窓・ポイントは変えない。読み取り専用でも書く
+  ed.implement(L"set-buffer-text", v([e](const CallContext& c) { e->getOrCreate(c.string(L"name")).setTextKeepingUndo(c.string(L"text")); }));
   ed.implement(L"newline", v([e](const CallContext& c) {
                  Buffer& b = e->working();
                  for (long long i = 0, n = repeatOf(c); i < n; ++i) {

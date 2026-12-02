@@ -293,6 +293,20 @@ void Editor::withBuffer(Buffer& b, const std::function<void()>& body) {
   body();
 }
 
+// JS の nem.insert（ad1-commands §8.1）。待機中は self-insert-command {text} を対話の経路で呼ぶ。キーの割り当てを引かない
+void Editor::insertFromScript(const std::wstring& s) {
+  if (s.empty()) return;
+  dirty = true;
+  const bool idle = impl_->keyStates.empty() && impl_->readers.empty() && !impl_->dispatcher.pending() && !impl_->prefixActive &&
+                    !minibufferSelected() && !current().cells;
+  if (!idle) {
+    handleText(s);  // 前置き・前置引数・キー状態・読み取り・ミニバッファ・端末 char モードの途中は、文字の入力として状態の処理へ
+    return;
+  }
+  clearMessage();
+  runCommand(L"self-insert-command", std::nullopt, s);  // 誤り（読み取り専用）は runCommand がエコーに出す
+}
+
 Buffer& Editor::current() {
   if (impl_->mb && !impl_->mbAway) {
     Buffer* m = buffer(BufferId{impl_->minibufferId});

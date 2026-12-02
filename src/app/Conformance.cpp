@@ -248,11 +248,11 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
         try {
           ed.call(L"cd", Value::obj({{L"directory", Value::string(tmpNative)}}));
           core::Buffer& b = ed.getOrCreate(L"*scratch*");
-          ed.switchToBuffer(b);
           b.directory = tmpNative;
-          if (b.size() > 0) b.erase(0, b.size());
-          b.setPoint(0);
-          b.setModified(false);
+          // 始まりの状態も登録簿のコマンドで作る（*scratch* を選び・空にし・ポイントを 0 に・変更なしにする）
+          ed.call(L"switch-to-buffer", Value::obj({{L"name", Value::string(L"*scratch*")}}));
+          ed.call(L"set-buffer-text", Value::obj({{L"name", Value::string(L"*scratch*")}, {L"text", Value::string(L"")}}));
+          ed.call(L"goto-char", Value::obj({{L"position", Value::integer(0)}}));
           ed.clearMessage();
         } catch (const NemError& e) {
           setupError = e.message;

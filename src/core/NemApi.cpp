@@ -528,19 +528,17 @@ class NemApiImpl final : public NemApi {
   Value dispatch(const std::wstring& op, const std::vector<Value>& a) {
     Buffer& cur = ed_.current();
     Buffer& b = ed_.workingBuffer();
+    // 操作を行う API は、登録簿のコマンドを名前で呼ぶ（AD-1。ad1-commands §8.1）。直接バッファ・エコーを変えない
     if (op == L"message") {
-      ed_.message(str(a, 0));
+      ed_.call(L"message", Value::obj({{L"text", Value::string(str(a, 0))}}));
     } else if (op == L"insert") {
-      // 打った文字と同じ経路（js-api §3.1。electric・auto-fill・前置きの途中・読み取り専用はエコーだけ）
-      try {
-        ed_.handleText(str(a, 0));
-      } catch (const NemError& e) {
-        ed_.message(e.message);
-      }
+      // self-insert-command {text} を対話の経路で（js-api §3.1。electric・auto-fill・前置きの途中・読み取り専用はエコーだけ）
+      ed_.insertFromScript(str(a, 0));
     } else if (op == L"point") {
       return Value::integer(cur.point());
     } else if (op == L"gotoChar") {
-      cur.setPoint(std::clamp<Pos>(num(a, 0), 0, cur.size()));
+      // goto-char {position}（範囲の外は丸める）。対象は選ばれている窓のバッファ（js-api §3.0）
+      ed_.withBuffer(cur, [&] { ed_.call(L"goto-char", Value::obj({{L"position", Value::integer(num(a, 0))}})); });
     } else if (op == L"bufferString") {
       return Value::string(cur.allText());
     } else if (op == L"bufferName") {
@@ -556,7 +554,7 @@ class NemApiImpl final : public NemApi {
     } else if (op == L"charCount") {
       return Value::integer(text::graphemeCount(str(a, 0)));
     } else if (op == L"setBufferText") {
-      ed_.getOrCreate(str(a, 0)).setTextKeepingUndo(str(a, 1));
+      ed_.call(L"set-buffer-text", Value::obj({{L"name", Value::string(str(a, 0))}, {L"text", Value::string(str(a, 1))}}));
     } else if (op == L"findFile") {
       try {
         ed_.call(L"find-file", Value::obj({{L"path", Value::string(str(a, 0))}}));

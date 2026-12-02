@@ -69,13 +69,13 @@
 | OS 連携（OS からの open・nemac:・ジャンプリスト・関連付け） | `OpenRequest.cpp:186-208`（`openRequests`）← `main.cpp:202-207`・`Shell.cpp:618-631`（2 つ目の起動の WM_COPYDATA） | `ed.findFile(path)` ＋ `setPoint`・`recenter` を直接。`find-file`（`Commands.cpp:470`）は `path` しか持たず `line`・`column` を受けない。`parseOpenArgs`（`FileIO.cpp:458`）は**どこからも呼ばれていない** | ③逸脱 | `find-file {path,line,column}` または `find-file`＋`goto-line` | 小 | 5 |
 | 起動（コマンドラインのファイル） | `Startup.cpp:215-221` | `findFile(f)` を直接 | ③逸脱（軽） | `find-file` | 小 | 5 |
 | D&D（ファイル・文字） | `Shell.cpp:633-645`・`:657-672` | `find-file`・`insert` を `pushCommand`（ポイント移動はマウス経由で上に従属） | ②適合 | - | - | - |
-| JS API（直接） | `NemApi.cpp:521`（`gotoChar` が `cur.setPoint` を直接）・`:537`（`setBufferText`）・`:510`（`message`） | 登録簿を経ない（js-api §3.1 の仕様どおりで nem.mac も同じ）。`goto-char`・`insert`・`replace-text` で同じことはできるが、`setBufferText` は等価な単一コマンドが無い（「バッファ作成＋取り消し履歴を保つ全置換」）。`message` コマンドは無い | ③逸脱（軽） | `goto-char`・`message`・`set-buffer-text`（新設） | 小 | 6 |
+| JS API（直接） | `NemApi.cpp` の `dispatch`（`gotoChar`・`setBufferText`・`message`・`insert`） | **段 6 で直した（0.1.PIN）**。`gotoChar`→`goto-char {position}`（`withBuffer(いまのバッファ)` の中。範囲外は丸める）・`message`→`message {text}`・`setBufferText`→`set-buffer-text {name,text}`（`message`・`set-buffer-text` は新設。いずれも `quiet`＝last-command・取り消しの区切りに触れない）・`insert`→`Editor::insertFromScript`（待機中は `self-insert-command {text}` を対話の経路で。前置き・前置引数・キー状態・読み取り・ミニバッファ・端末 char モードの途中は `handleText` で状態の処理へ）・`findFile`→`find-file`（元から） | ②適合 | `goto-char`・`message`・`set-buffer-text`・`self-insert-command` | 小 | 6（済） |
 | JS API（キー・挿入・呼び出し） | `NemApi.cpp:512`（`insert`→`handleText`）・`:555`（`keys`→`handleKey`）・`:539-557`（`findFile`・`call`・`commands`・`runCommand`・`bindKey`） | 打鍵と同じ経路か `ed_.call`・`runCommand` | ②適合 | - | - | - |
 | JS のモード | `doctor.js:49-55`・`packages.js:34-43`・`tetris.js:206-215`・同梱 nem.mac 由来の JS | キーは `keys:` でコマンド名へ。`nem.defineCommand` で登録 | ②適合 | - | - | - |
 | 外の口・AI | `RemoteCommands.cpp:41`・`RemoteServer.cpp:353-361`・`AiCommands.cpp:517-560` | `ed_.call(name, args)`（`call-command` の包みも never を検査） | ②適合 | - | - | - |
 | 端末の char モードのキー | `Terminal.cpp:91-106`・`TerminalSession.cpp:403-408` | 先頭の `C-x`・`M-x`・`C-c`・`<f10>` はエディタ、`C-y`・`S-<insert>` は貼り付け、残りは `terminal-send-key`・`terminal-send-string`（`ed.call`）。振り分けの表はコード直書き（`Keymap.cpp:284` の端末のキーマップとは別） | 対象外（terminal.md §6.2・§7）。表は端末のキーマップへ（段 4） | - | 小 | 4 |
 | プレビュー窓 | `src/features/preview/window/PreviewWindow.cpp:589-596`・`:364-397` | 別窓の WebView2 の閉じる・リンクを押した事象 | 対象外（エディタの操作面の外）。ただしプレビューを閉じるコマンドが無い | `kill-buffer` 系 | 小 | 5 |
-| デッドコード | `Modes.cpp:560-593`（`registerBundledModes`）・`FileIO.cpp:458`（`parseOpenArgs`） | どこからも呼ばれていない。前者は言語モードをコアに直書き（AD-5 の逸脱。言語モードは JS） | AD-5 の逸脱（未使用） | - | 小 | 6 |
+| デッドコード | `Modes.cpp:560-593`（`registerBundledModes`）・`FileIO.cpp:458`（`parseOpenArgs`） | `registerBundledModes` は 8a で削除済み。`parseOpenArgs` はどこからも呼ばれていない（段 5 の OS 連携で `find-file {path,line,column}` に置き換えるとき消す） | AD-5 の逸脱（未使用） | - | 小 | 6（前者済）・5（後者） |
 
 登録簿に**無い操作**（コマンドにする）: マウス（`mouse-set-point`・`mouse-set-region`・`mouse-select-window`・`mwheel-scroll`）・`share-region`・`drag-region`・`delete-frame {frame}`・`find-file {line,column}`・`message`・`set-buffer-text`・プレビューを閉じる。
 
@@ -146,7 +146,7 @@ nem.mac には AppleScript・サービス・Dock メニュー・ドラッグ＆�
 | 3 | `Run.cpp`・`Help.cpp`・`Registers.cpp`・`KeyName.cpp`・`scripts/ad1-check.ps1`（`OneChar`・`KeySequenceReader` の基底を R2 の対象外の名前にする） | regress | R1（`Help.cpp`・`Registers.cpp`・`Run.cpp` の `C-g`・`SPC`）・R2（`OneChar`・`KeySequenceReader`）を消す |
 | 4 | `TerminalSession.cpp`・`Terminal.cpp`・`bindings.js`（`terminal-char`） | 台本 14・19・端末の試験 | R1（`Terminal.cpp`・`TerminalSession.cpp`）・R2（`Terminal.cpp` の `key`・`text`）を消す |
 | 5 | `src/shell/*`・`src/app/*`・`src/core/View.cpp`・`Core.cpp`・`src/features/os/OpenRequest.cpp`・`Startup.cpp`・`bindings.js` | 撮影・合成のマウス・台本 22・29 | R6（`View.cpp`・`Core.cpp`・`OpenRequest.cpp`・`Startup.cpp`）・R1（`View.cpp`）・R2（`Terminal.cpp` の `mouse`）を消す |
-| 6 | `NemApi.cpp`・`js/worker.js`・`CoreCommands.cpp`・`Modes.cpp`（`registerBundledModes` を消す） | 台本 18 | R7（`Modes.cpp`）を消す |
+| **6（済 0.1.PIN・2026-12-03）** | `src/core/NemApi.cpp`（`dispatch`）・`src/core/Commands.cpp`（`message`・`set-buffer-text`）・`src/core/Run.cpp`/`include/nem/core/Editor.h`（`insertFromScript`）・`src/app/Conformance.cpp`（始まりの状態をコマンドで作る）。`js/worker.js`（JS→ホストの op の名前はそのまま）・`CoreCommands.cpp`・`Modes.cpp` は変更なし（`registerBundledModes` は 8a で削除済み・`Modes.cpp` の R7 は恒久の行だけ） | 台本 18＋新しい台本 31（`31-js-api-commands`） | R5（`Conformance.cpp` の 4 行）を消す。`NemApi.cpp` に基線の行は元から無い（`handleKey(k)` は許す呼び元の `nem.keys` だけ） |
 | 7 | 同上 | 台本の追加 | （基線に影響しない） |
 | **8b** | `resources/scripts/faces.js`（新規。nem.mac の同じファイルを使う）・顔の既定を持つコア（`src/core/Display.cpp` ほか）・機能のモードのキーの出どころの監査 | 明暗の見た目・台本 | R7 を恒久の行だけにする |
 

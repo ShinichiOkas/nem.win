@@ -407,6 +407,10 @@ class Editor {
   // 打ちかけの前置引数（C-u・M-数字）を取り出して消す（nem.runCommand が M-x と同じく消費する。CommandSystem.swift consumePrefix）
   std::optional<long long> consumePendingPrefix();
   void handleText(const std::wstring& text);   // IME の確定文字列（keys §2.4）
+  // JS の nem.insert（js-api §3.1・ad1-commands §8.1）: self-insert-command {text} を対話の経路で走らせる（electric・auto-fill が効く。
+  // 読み取り専用はエコーだけ）。前置き・前置引数・キー状態（isearch など）・読み取り・ミニバッファ・端末の char モードの途中は、
+  // 文字の入力としてその状態の処理へ渡す（handleText）
+  void insertFromScript(const std::wstring& text);
   void insertText(const std::wstring& text, long long count = 1);   // 対話の self-insert（electric を含む）。count 回分
   const std::wstring& lastCommand() const { return lastCommand_; }
   const std::wstring& thisCommand() const { return thisCommand_; }
