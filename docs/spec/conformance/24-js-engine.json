@@ -1,0 +1,69 @@
+{
+  "doc" : "JS エンジンの作りに依らない振る舞い（js-api.md §1.2・§1.3・§3.0 の引数の型の変換）: 入れ子の中の async の即時の失敗は null で後からエコー・入れ子の同期の失敗は例外・型付きの引数の橋の端の値・大域に Web の名前が無いこと。エンジンのメッセージの文字列と、入れ子の内側の失敗を外が捕まえた後のエコーは比べない（conformance-js-engine.md）",
+  "name" : "24-js-engine",
+  "steps" : [
+    {
+      "args" : {
+        "code" : "nem.defineCommand('t-async-boom', async function(){ throw new Error('async bad'); }); nem.defineCommand('t-boom', function(){ throw new Error('bad'); }); nem.defineCommand('t-outer-async', function(){ try { var r = nem.call('t-async-boom'); return 'returned ' + JSON.stringify(r); } catch (e) { return String(e); } }); nem.defineCommand('t-outer-sync', function(){ try { nem.call('t-boom'); return 'returned'; } catch (e) { return String(e); } }); nem.defineCommand('t-frac', function(){ return 1.5; }); nem.defineCommand('t-msg', function(){ nem.message(undefined); }); 'ok'"
+      },
+      "call" : "eval-expression",
+      "expect" : "ok"
+    },
+    {
+      "args" : {
+        "name" : "t-outer-async"
+      },
+      "call" : "call-command",
+      "expect" : "returned null"
+    },
+    {
+      "call" : "current-message",
+      "expect" : "JS error（async）: Error: async bad"
+    },
+    {
+      "args" : {
+        "name" : "t-outer-sync"
+      },
+      "call" : "call-command",
+      "expect" : "Error: JS error: Error: bad"
+    },
+    {
+      "args" : {
+        "name" : "t-frac"
+      },
+      "call" : "call-command",
+      "expect" : null
+    },
+    {
+      "args" : {
+        "name" : "t-msg"
+      },
+      "call" : "call-command"
+    },
+    {
+      "call" : "current-message",
+      "expect" : "undefined"
+    },
+    {
+      "args" : {
+        "code" : "nem.insert('abcdef'); nem.gotoChar('x'); var a = nem.point(); nem.gotoChar(1.7); [a, nem.point()].join(',')"
+      },
+      "call" : "eval-expression",
+      "expect" : "0,1"
+    },
+    {
+      "args" : {
+        "code" : "['window','document','location','name','top','self','setTimeout','clearTimeout','setInterval','queueMicrotask','require','process','fetch','XMLHttpRequest'].map(function(n){ return n + ':' + typeof globalThis[n]; }).join(' ')"
+      },
+      "call" : "eval-expression",
+      "expect" : "window:undefined document:undefined location:undefined name:undefined top:undefined self:undefined setTimeout:undefined clearTimeout:undefined setInterval:undefined queueMicrotask:undefined require:undefined process:undefined fetch:undefined XMLHttpRequest:undefined"
+    },
+    {
+      "args" : {
+        "code" : "[nem === ne, Object.keys(console).join('+'), typeof Promise, (async function(){})() instanceof Promise, /(?<=a)b/.test('ab')].join(' ')"
+      },
+      "call" : "eval-expression",
+      "expect" : "true log+error function true true"
+    }
+  ]
+}

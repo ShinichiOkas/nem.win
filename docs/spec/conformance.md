@@ -165,7 +165,7 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 - **文言の扱い（必須／比べない）**: 台本に入る文言——コマンドの戻り値の文字列（`ok: …` など）・`buffer-lines`／`search-lines` の書式・`describe-command` の文・`*grep*`／`*compilation*`／`*AI*` の見出しと終わりの行・エコーの文言（誤りの文言を含む）——は**必須**（一字一句そろえる）。AI や外のエージェントが読む面だからである。それ以外の doc・説明・プロンプトの言い回しは比べない（揃えるのが望ましいが、互換の条件にしない）。この規則は commands.md §0・features.md §0 と同じ。
   - 理由: AI のツールの戻り値は、エージェントにとっての画面であり、両版で同じに見えるべきだから。
 
-### いまの台本（28 本）
+### いまの台本（38 本）
 
 | 台本 | 確かめること |
 |---|---|
@@ -192,8 +192,9 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 | 21-search-case | 大文字小文字: 小文字だけなら区別しない・大文字があれば区別する・エスケープの文字（`\S`・`\W`）は数えない |
 | `22-display` | 画面（display.md）: 折り返しの上下の移動・保つ桁は表示の桁・`truncate-lines`・`line-move-visual`・行番号の切り替え。表の桁揃えと印は画面だけなので台本に入らない（§3 で確かめる） |
 | `23-indent` | C 系の字下げ（options-modes.md §4.2）: C・C++・Java・「;」の無い JavaScript・ほかの言語の字下げを消して 1 行ずつ TAB、打つ流れの `electricWhen`（`:`・`{`）と `C-u 3 :` |
+| `24-js-engine` | JS エンジンの作りに依らない振る舞い（conformance-js-engine.md・2026-12-03）: 入れ子の中の `async` の即時の失敗は null で、一番外が戻るときにエコー・入れ子の同期の失敗は外の JS の例外・型付きの引数の橋の端の値（`gotoChar("x")`・`gotoChar(1.7)`・`message(undefined)`）・戻り値が小数のコマンドは null・大域に Web の名前（`window`・`setTimeout` など）が無い・`nem === ne`・`console` は `log`・`error` だけ。エンジンのメッセージは比べない |
 | `24-version` | `version`（features.md §22）: 引数なしで呼べて戻り値が `string`。文は commit・日時・場所でビルドごとに違うので expect を書かない |
-| `25-js-generate` | `nem.generate`（js-api.md §3.11・2026-12-02）: 送る前の検査の順と文言・`js-generate`・偽の提供元（`setup.llm`）との往復（ollama・anthropic・openai・grok・gemini）・送信のエコー・`sleep-for` の間の完了・同時 4 件・tag と `C-g` と `load-file` の取り消し・鍵が漏れない。（24 は空けてある） |
+| `25-js-generate` | `nem.generate`（js-api.md §3.11・2026-12-02）: 送る前の検査の順と文言・`js-generate`・偽の提供元（`setup.llm`）との往復（ollama・anthropic・openai・grok・gemini）・送信のエコー・`sleep-for` の間の完了・同時 4 件・tag と `C-g` と `load-file` の取り消し・鍵が漏れない。（24 は `24-js-engine`・`24-version`） |
 | `25b-js-generate-nokey` | `nem.generate`: 鍵が無いときの棄却の文言（`setup.llmKeys` なし） |
 | `26b-isearch-extra-keys` | isearch の残りのキー（ad1-commands §6.7）: `M-s SPC`（ゆるい空白）・`C-q`・`C-y`・`M-c`・`M-s r`・`M-s w`・`ESC ESC ESC`・`C-M-y`・`C-M-d`・`M-s C-e`・`M-s M->`・`M-s M-<`・`M-s o`（occur の一覧）・`M-%`（検索から置換へ）・`highlight-regexp`・`unhighlight-regexp` |
 | `26c-isearch-extra-more` | isearch の残りのキー（続き。ad1-commands §6.7）: `M-p`（履歴をミニバッファで編集して続ける）・`M-s _`（記号）・`M-s '`（文字の折り畳み）・`M-s w`（語）・`C-M-z`・`C-h b`・`C-h C-h` の画面（割り当ての無いキーは鳴らして続け、`q` で閉じる）・検索外の呼び出しは誤り・`help-quit` |
