@@ -6,3 +6,5 @@
 # built-in の JS（nem.win が足した物）はバイトのまま持つ
 resources/scripts/*.js -text
 *.ico binary
+# 共通仕様の写し（nem.mac の docs/spec のバイト単位の完全コピー。改行・BOM を git に変えさせない）
+docs/spec/** -text

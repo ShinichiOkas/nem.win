@@ -21,6 +21,12 @@ if errorlevel 1 goto :fail_submodule
 if not exist "external\nem.mac\docs\spec\README.md" goto :fail_submodule_empty
 REM nem.mac keeps its built-in JavaScript under Resources\modes (nem.mac repository fact); nem.win installs it as nem-resources\scripts.
 if not exist "external\nem.mac\Resources\modes\*.js" goto :fail_submodule_empty
+REM docs\spec is a byte-exact mirror of nem.mac docs/spec (see docs\spec\SYNCED-FROM-NEM-MAC.txt). Sync it from the pinned submodule commit.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\sync-spec.ps1"
+if errorlevel 1 goto :fail_spec
+REM pre-commit hook: refuses a commit whose submodule pin and docs\spec disagree.
+git config core.hooksPath scripts/hooks
+if errorlevel 1 goto :fail_hooks
 
 echo [3/%N%] WebView2 SDK %WV2_VER% (NuGet Microsoft.Web.WebView2 into %WV2_DIR%, required: nem needs it to run JavaScript)
 REM Windows SDK does not ship WebView2.h; fetch the .nupkg (zip) from nuget.org and expand it.
@@ -73,6 +79,12 @@ echo FAIL: git submodule update failed (check network and .gitmodules)
 exit /b 1
 :fail_submodule_empty
 echo FAIL: external\nem.mac is empty. Run: git submodule update --init --recursive
+exit /b 1
+:fail_spec
+echo FAIL: scripts\sync-spec.ps1 failed (docs\spec could not be synced from the nem.mac submodule)
+exit /b 1
+:fail_hooks
+echo FAIL: git config core.hooksPath failed
 exit /b 1
 :fail_no_vs
 echo FAIL: MSVC (cl.exe) not found. Install Visual Studio 2022 Build Tools with the C++ workload:
