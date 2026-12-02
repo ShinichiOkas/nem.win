@@ -1,0 +1,84 @@
+{
+ "/localhost/api/chat": [
+  {
+   "body": {
+    "model": "fake-model",
+    "message": {
+     "role": "assistant",
+     "content": "はい、こんにちは。\n何かお話ししますか？"
+    },
+    "done": true,
+    "done_reason": "stop"
+   }
+  },
+  {
+   "body": {
+    "model": "fake-model",
+    "message": {
+     "role": "assistant",
+     "content": "了解です。"
+    },
+    "done": true,
+    "done_reason": "stop"
+   }
+  },
+  {
+   "status": 500,
+   "body": {
+    "error": "boom"
+   }
+  },
+  {
+   "body": {
+    "model": "fake-model",
+    "message": {
+     "role": "assistant",
+     "content": "三つ目への返事です。"
+    },
+    "done": true,
+    "done_reason": "stop"
+   }
+  },
+  {
+   "hold": true,
+   "body": {}
+  },
+  {
+   "body": {
+    "model": "fake-model",
+    "message": {
+     "role": "assistant",
+     "content": "新しい会話ですね。"
+    },
+    "done": true,
+    "done_reason": "stop"
+   }
+  },
+  {
+   "body": {
+    "model": "fake-model",
+    "message": {
+     "role": "assistant",
+     "content": "返事 a"
+    },
+    "done": true,
+    "done_reason": "stop"
+   }
+  },
+  {
+   "body": {
+    "model": "fake-model",
+    "message": {
+     "role": "assistant",
+     "content": "返事 b"
+    },
+    "done": true,
+    "done_reason": "stop"
+   }
+  },
+  {
+   "hold": true,
+   "body": {}
+  }
+ ]
+}

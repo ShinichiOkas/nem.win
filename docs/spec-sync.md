@@ -8,7 +8,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 |---|---|
 | nem.mac の最新（この表が調べた所まで） | `main` の [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637) |
 | nem.win が合わせている nem.mac の版 | [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637)（`main` の submodule） |
-| nem.win の起動版 | `nem 0.1.6`（`nem.generate` を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
+| nem.win の起動版 | `nem 0.1.7`（`nem.generate` と `M-x doctor` を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
 
@@ -17,7 +17,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | 向き | 件数 | 表 |
 |---|---:|---|
 | **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
-| **Win → Mac**（nem.win で足した・違えた。nem.mac は未反映） | 20 | [2](#2-win--mac-の反映が要る) |
+| **Win → Mac**（nem.win で足した・違えた。nem.mac は未反映） | 21 | [2](#2-win--mac-の反映が要る) |
 | **相談・提案中**（どちらもまだ変えていない） | 21 | [3](#3-相談提案中どちらもまだ変えていない) |
 | 反映が済んでいるもの | 18 | [4](#4-反映が済んでいるもの) |
 | Windows 固有（nem.mac は対象外） | 10 | [5](#5-windows-固有nemmac-は対象外) |
@@ -54,6 +54,7 @@ nem.win の側に今ある違い。「提案中」は nem.win の記録に案と
 | [S-67](#s-67) | 12-02 | Win | 版の表記 `nem 大版.小版.修正番号 (commit, 日時)`。大版.小版が同じなら同じ共通仕様に対応 | [版の表記](spec-versioning.md) | 起動版（`nem 0.1.1` から） | 未反映（[提案](spec-versioning.md#nemmac-への提案)） | [#38][i38] | 0.2 候補 |
 | [S-68](#s-68) | 12-02 | Win | Win で追加: 同梱の拡張 `M-x tetris`（AI が作成）。nem.mac は未反映（同じファイルを置けば動く想定。Mac での確かめは未実施） | 仕様書なし（[作った記録](ai-tetris.md)） | 起動版（実物のキーボードでは未確認） | 未反映 | [#45][i45]・[3e4daed][w-3e4daed] | 0.2 候補 |
 | S-69 | 12-02 | Win | JS から LLM を 1 回呼ぶ `nem.generate(request)`（Promise）と `nem.cancelGenerate(tag)`。ツールは実行せず JS が往復する。設定項目 `js-generate`（既定オン・利用者の決定 J-1）を 1 つ | [提案の文書][prop-gen]・[W-35][wdec] | 起動版（0.1.6。本物の確認は ollama だけ。鍵の要る提供元は偽の応答のみ） | 提案中（nem.mac は未実装） | [#47][i47] | 未定 |
+| [S-70](#s-70) | 12-02 | Win | Win で追加: 同梱の拡張 `M-x doctor`（LLM とチャットする。Claude Code が作成）。名前だけ GNU Emacs の同名コマンドから借りた（中身は LLM とのチャット）。`nem.generate`（S-69）に依存するので、nem.mac は S-69 が入るまで動かない | 仕様書なし（`modes/doctor.js`・`tests/doctor/`） | 起動版（`nem 0.1.7`。実物のキーボードでは未確認） | 未反映（S-69 に依存） | [#49][i49] | 未定 |
 
 ## 3. 相談・提案中（どちらもまだ変えていない）
 
@@ -272,6 +273,9 @@ nem.mac のメニューの項目は「nem を隠す」を除いてそろえ、�
 #### S-68
 nem.win の同梱の置き場は根の `modes/`（nem.mac の submodule の分とは別。`scripts/copy-modes.ps1` が両方を写し、名前が衝突したら失敗にする）。使っているのは共通仕様の `nem.*` の API だけ。顔は `M-x tetris` の時に定義する。
 
+#### S-70
+`modes/doctor.js` 1 本だけ（コアは変えていない）。使っているのは共通仕様の `nem.*` だけ（`defineCommand`・`defineMajorMode`・`defineOption`・`setBufferText`・`setTimeout`・`getOption` ほか）と、提案中の `nem.generate`・`nem.cancelGenerate`（S-69）。`nem.generate` が無い版では、送ろうとしたときに画面へ「この nem には nem.generate がありません」と出し、落ちない。コマンドは `doctor`・`doctor-new`・`doctor-send`・`doctor-newline`・`doctor-cancel`・`doctor-clear`・`doctor-quit` とモード `doctor-mode`、設定項目 `doctor-system`・`doctor-max-history`。`M-x doctor` は前置引数（C-u）を JS へ渡さない仕様（js-api §3.2）なので、新しい会話は `doctor-new` か `C-c C-k`。
+
 ## 追記の仕方
 
 **いつ書くか。** 外から見える面の仕様を足す・変える・違える commit と同じときに、行を足すか直す。nem.mac の版（submodule）を進めるときは、進める前に nem.mac の[変更の記録][readme-log]の新しい行を、この表に 1 件ずつ足す。相手側に反映されたら、状態を書き換えて行を「反映が済んでいるもの」へ移す。冒頭の基準の版と件数も直す。
@@ -282,7 +286,7 @@ nem.win の同梱の置き場は根の `modes/`（nem.mac の submodule の分�
 
 **何を書くか。**
 
-- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-70。
+- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-71。
 - 日付は、変更した日（提案は記録した日）。2026 年は月日だけを書く。
 - 「側」は **Win**（nem.win で変えた・気づいて違えた）、**Mac**（nem.mac で変えた）、**両方で相談**（どちらもまだ変えていない）。根拠（commit か文書）が無ければ「不明」と書き、推測で埋めない。
 - 仕様書があれば、節までのリンクを付ける。nem.mac の文書は commit を固定した URL、nem.win の文書は相対リンク。無ければ「仕様書なし」。
@@ -434,3 +438,4 @@ nem.win の同梱の置き場は根の `modes/`（nem.mac の submodule の分�
 [i45]: https://github.com/ShinichiOkas/nem.win/issues/45
 [w-3e4daed]: https://github.com/ShinichiOkas/nem.win/commit/3e4daed
 [i47]: https://github.com/ShinichiOkas/nem.win/issues/47
+[i49]: https://github.com/ShinichiOkas/nem.win/issues/49
