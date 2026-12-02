@@ -43,7 +43,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 - **作るのを止める関門を作らない**（2026-12-01 師匠「一個を完璧にするよりまず全仕様をさっさと作り終わってくれないか？一日無駄にしたんだぞ」）。通らないものは GitHub Issues に起票して、ほかを作る。止めて聞くのは、作り全体が成り立たないと分かった場合だけ。利用者に手で試してもらうのは、起動して使えるアプリができてから
 ## 正はどこか
 
-- **共通仕様の正は nem.mac**（`../nem.mac/docs/spec/`・`docs/architecture.md` AD-1〜AD-6・`docs/survival.md`・同梱の JS `Resources/modes/*.js`）。nem.win はこれを読んで作る。食い違いがバグなら nem.mac を直す提案を出す（片方だけ変えない）
+- **共通仕様の正は nem.mac**（`../nem.mac/docs/spec/`・`docs/architecture.md` AD-1〜AD-6・`docs/survival.md`・built-in の JS〈nem.mac では今 `Resources/modes/*.js`。`scripts` に改める決定済みの同期項目 S-79〉）。nem.win はこれを読んで作る。食い違いがバグなら nem.mac を直す項目を追跡表（`docs/spec-sync.md`）に載せる（片方だけ変えない）
 - **nem.win で決定・実装した共通仕様は、nem.mac でも決定である**（2026-12-03 師匠「spec-sync.mdに書いてあることは提案ではないよ、提案を書いてくれといった覚えは無い。winで実装を決定したことはmacでも決定でなくてはならない。誤解のある書き方はしないで」）。追跡表（`docs/spec-sync.md`）・仕様の文書・issue・commit に「提案」「提案中」と書かない。決まったことは「決定」（nem.mac の欄は「未反映（決定済み。Mac も同じにする）」）、利用者の判断待ちだけを「未決」と書く
 - 揃っていることの確かめは `generated/registry.json` との突き合わせ（`external/nem.mac/scripts/spec-diff.py`。`scripts/conformance.ps1` から走る）と、台本 `conformance/*.json` を nem.win の実行器で通すこと（conformance.md）
 - Windows 固有の決定は本リポジトリの `docs/decisions.md`（W-1〜W-30。platform.md §4 の番号を引き継ぐ）
@@ -69,7 +69,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 | `src/nem-mcp/`・`src/nem-agent/` | 標準入出力の MCP サーバー（nem の口へ取り次ぐ）ほか | `Sources/nem-mcp` |
 | `tests/`・`scripts/` | 試験と、確かめ・起動版を置く台本 | `Sources/nem-selftest`・`Sources/nem-spec` |
 | `version.txt` | 版の番号（形と上げ方は `docs/spec-versioning.md`） | `Info.plist` |
-| `Resources/modes/` | **nem.mac の `Resources/modes/` を git submodule で取り込む**（W-9。手で写さない） | 同じファイル |
+| `nem-resources\scripts\`（配布）・`resources/scripts/` | **built-in package（JS）**。nem.mac の `Resources/modes/*.js` を git submodule で取り込み（W-9。手で写さない・1 バイトも変えない）、配布の `nem-resources\scripts\` へ写す。nem.win だけの built-in は `resources/scripts/`。利用者の物は `~/.nem/scripts/`。名前は `scripts` に一本化（`modes` は撤廃。Mac も改める決定済みの同期項目 S-79。W-37） | `Resources/modes/`（Mac も `scripts` へ） |
 | `install.bat` / `build.ps1` | 環境と ビルド・配置（exe の置き先は ① `-InstallDir` ② `AGENT_INSTALL_DIR` ③ `%USERPROFILE%\.local\bin`） | `install.sh` |
 
 ## 作業の約束
