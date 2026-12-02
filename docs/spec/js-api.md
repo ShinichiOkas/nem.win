@@ -274,7 +274,7 @@ nem.call("forward-char", {count: "x"});     // 例外: forward-char: 引数 coun
 誤り: **エコーだけ**。
 
 #### `nem.bindKey(sequence: string, command: string, options?: {keymap?: string, when?: string}): void`
-キー表に割り当てる。`keymap` の省略は **`global`（全体の**キー表。モードのキー表より優先が低い。優先順位はモードの章）。前置き（`C-c`）の下の表は必要なら作る。同じキーは上書き。`command` が存在するかは**検めない**（打ったときに `"<名前> は定義されていません"`）。空のキー列は何もしない。
+キー表に割り当てる。`keymap` の省略は **`global`**（全体のキー表。モードのキー表より優先が低い。優先順位はモードの章）。前置き（`C-c`）の下の表は必要なら作る。同じキーは上書き。`command` が存在するかは**検めない**（打ったときに `"<名前> は定義されていません"`）。空のキー列は何もしない。
 - `keymap`: キーマップの名前（`global`・`minibuffer`・`terminal`、`nem.defineKeymap` で作った名前）。無い名前は例外 `"bindKey: キーマップ <名前> がありません（nem.defineKeymap で作る）"`。
 - `when`: 割り当ての条件（閉じた語彙。いまは `prefix-not-integer`＝前置引数がまだ整数でないとき）。偽のとき、その行は割り当てが無い物として引く。知らない語は例外 `"bindKey: when は prefix-not-integer だけです: <語>"`。
 - 第 3 引数を省いた呼び出しは今までどおり（機能 `command` 1.1 での追加。小版）。
