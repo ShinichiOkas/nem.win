@@ -83,10 +83,101 @@ if ($Party -eq "spec") {
     return $out.ToArray()
 }
 
+
+# 版の文の状態 2〜4（置かれた版が新しい・古い・読めない）: 実行ファイルの写しを隔離した場所で起こし、走っている間に置かれた物を替えて version の文を見る
+#（手順は scripts\version-test.ps1 と同じ。--drive の touch/waitfile の握手。起こすのは最初の写しだけ。版の情報を書き換えた物は起こさない）
+function Get-VersionStates([hashtable]$Ctx) {
+    $keep = Join-Path $Ctx.OutDir "drive-help-output-versions.json"
+    if ($Ctx.Static) {
+        if (-not (Test-Path -LiteralPath $keep)) { throw "実機を取れない（-Static。直近の記録 $keep が無い）" }
+        $t0 = (Get-Item -LiteralPath $keep).LastWriteTimeUtc
+        foreach ($dep in @($Ctx.Exe, (Join-Path $PSScriptRoot "help-output.ps1"))) {
+            if ((Test-Path -LiteralPath $dep) -and (Get-Item -LiteralPath $dep).LastWriteTimeUtc -gt $t0) { throw "実機の記録が古い（$keep より $dep が新しい）。-Static を付けずに取り直す" }
+        }
+        $o = ConvertFrom-Json (Read-Utf8 $keep); $h = @{}; foreach ($pr in $o.PSObject.Properties) { $h[$pr.Name] = $pr.Value }; return $h
+    }
+    $exe = (Resolve-Path $Ctx.Exe).Path
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ifver-" + $PID)
+    $app = Join-Path $tmp "app"; $work = Join-Path $tmp "work"
+    New-Item -ItemType Directory -Force -Path $app, $work | Out-Null
+    $exeCopy = Join-Path $app "nem.exe"
+    Copy-Item -LiteralPath $exe -Destination $exeCopy
+    Copy-Item -LiteralPath (Join-Path (Split-Path $exe -Parent) "nem-resources") -Destination (Join-Path $app "nem-resources") -Recurse
+    $pv = [string](Get-Item -LiteralPath $exeCopy).VersionInfo.ProductVersion
+    if ($pv -notmatch '^(\S+) \((\S+), (\d{4}-\d\d-\d\d \d\d:\d\d)\)$') { throw "版の情報が読めない: $pv" }
+    $time = $Matches[3]
+    $text = [System.Text.Encoding]::Unicode.GetString([System.IO.File]::ReadAllBytes($exeCopy))
+    $m = [regex]::Match($text, [regex]::Escape($time) + ':\d\d')
+    if (-not $m.Success) { $text = [System.Text.Encoding]::Unicode.GetString([System.IO.File]::ReadAllBytes($exeCopy), 1, (Get-Item -LiteralPath $exeCopy).Length - 1); $m = [regex]::Match($text, [regex]::Escape($time) + ':\d\d') }
+    if (-not $m.Success) { throw "NemBuildTime が読めない" }
+    $full = $m.Value
+    $latin = [System.Text.Encoding]::GetEncoding(28591)
+    function Write-Restamped([string]$to, [string]$newTime) {
+        $s = $latin.GetString([System.IO.File]::ReadAllBytes($exe))
+        $a = $latin.GetString([System.Text.Encoding]::Unicode.GetBytes($full)); $b = $latin.GetString([System.Text.Encoding]::Unicode.GetBytes($newTime))
+        [System.IO.File]::WriteAllBytes($to, $latin.GetBytes($s.Replace($a, $b)))
+    }
+    $names = @("newer", "older", "missing")
+    $lines = @($script:DReady.Replace("sleep 6000", "sleep 9000"), "key M-x", "dump __ready", "key C-g")
+    foreach ($n in $names) { $lines += "touch $work\s$n", "waitfile $work\g$n", "key M-:", "type nem.call(`"version`")", "key RET", "dump $n" }
+    $steps = Join-Path $work "steps.txt"; $outf = Join-Path $work "out.txt"
+    [System.IO.File]::WriteAllText($steps, (($lines -join "`n") + "`n"), $script:DUtf8)
+    $envs = @{ NEM_HOME = (Join-Path $tmp "nemhome"); USERPROFILE = $tmp; LOCALAPPDATA = (Join-Path $tmp "local"); NEM_NO_SHELL_REGISTER = "1"; NEM_NO_CLIPBOARD = "1"; NEM_SHELL_OFFSCREEN = "1" }
+    $saved = @{}
+    foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
+    . (Join-Path $Ctx.Root "scripts\lock.ps1")
+    $lock = Enter-NemLock
+    $p = $null; $aside = 0; $res = @{}
+    try {
+        $p = Start-Process -FilePath $exeCopy -ArgumentList "--drive", ('"' + $steps + '"'), ('"' + $outf + '"') -WorkingDirectory $work -PassThru
+        $null = $p.Handle
+        foreach ($n in $names) {
+            $until = (Get-Date).AddSeconds(120)
+            while (-not (Test-Path -LiteralPath "$work\s$n") -and -not $p.HasExited -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 50 }
+            if (-not (Test-Path -LiteralPath "$work\s$n")) { throw "段 $n の合図が来ない（exited=$($p.HasExited)）" }
+            switch ($n) {
+                "newer" { $aside++; [System.IO.File]::Move($exeCopy, "$exeCopy.$aside.deleteme"); Write-Restamped $exeCopy ("2999" + $full.Substring(4)) }
+                "older" { Write-Restamped $exeCopy ("1999" + $full.Substring(4)) }
+                "missing" { $aside++; [System.IO.File]::Move($exeCopy, "$exeCopy.$aside.deleteme") }
+            }
+            [System.IO.File]::WriteAllText("$work\g$n", "")
+        }
+        if (-not $p.WaitForExit(120000)) { throw "終わらない" }
+        $txt = [System.IO.File]::ReadAllText($outf, $script:DUtf8)
+        foreach ($part in ($txt -split "##### ")) {
+            $head = ($part -split "`r?`n")[0].Trim()
+            $mm = [regex]::Match($part, '(?m)^echo: (.*?)\r?$')
+            if ($head -like "dump *" -and $mm.Success) { $res[$head.Substring(5)] = $mm.Groups[1].Value }
+        }
+    } finally {
+        if ($p -and -not $p.HasExited) { $p.Kill(); $null = $p.WaitForExit(5000) }
+        Exit-NemLock $lock
+        foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
+        for ($i = 0; $i -lt 30 -and (Test-Path -LiteralPath $tmp); $i++) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath $tmp) { Start-Sleep -Milliseconds 500 } }
+    }
+    $res["__path"] = $exeCopy
+    New-Item -ItemType Directory -Force -Path $Ctx.OutDir | Out-Null
+    [System.IO.File]::WriteAllText($keep, ($res | ConvertTo-Json), $script:DUtf8)
+    $res
+}
+# 観測した version の文を、仕様の雛形（<版>・<置かれた版>・<場所>・<理由>）に戻す
+function ConvertTo-VersionState([string]$Text, [string]$Path) {
+    $s = $Text.Replace($Path, "<場所>")
+    $stampRe = "\d+\.\d+\.\d+ \(.+?, \d{4}-\d\d-\d\d \d\d:\d\d\)"
+    if ($s -match "^nem ") {
+        $s = [regex]::Replace($s, "^nem $stampRe", "nem <版>")
+        $s = [regex]::Replace($s, "読めません（[^）]*）", "読めません（<理由>）")
+        return $s
+    }
+    $first = $true
+    $s = [regex]::Replace($s, $stampRe, { param($m) if ($script:vFirst) { $script:vFirst = $false; "<置かれた版>" } else { "<版>" } })
+    $s
+}
+
 # ---------- 実機 ----------
 $reg = Get-WinRegistry $Ctx
 foreach ($k in $keys.Keys) {
-    $b = @($reg.keymaps.global | Where-Object { $_.key -eq $k })
+    $b = @($reg.keymaps.global | Where-Object { $_.key -ceq $k })
     if ($b.Count -gt 0) { Add (New-IfaceRec -Family help-output -Id ("key:" + $k) -Attrs @{ command = $b[0].command }) }
 }
 $s = New-Object System.Text.StringBuilder
@@ -144,4 +235,14 @@ $v = Get-ObsEcho "version"
 if ($v -match "^nem \d+\.\d+\.\d+ \([^,]+, \d{4}-\d\d-\d\d \d\d:\d\d\)") { Add (New-IfaceRec -Family help-output -Id "version:format" -Attrs @{ template = (ConvertTo-VerTemplate ($Matches[0])) }) }
 # 状態 1（同じ版）: 動いている版と置かれた版が同じ。<版>・<場所> を雛形に戻す
 if ($v -match "^nem (\d+\.\d+\.\d+ \([^,]+, \d{4}-\d\d-\d\d \d\d:\d\d\)) 置かれた版と同じ (.+)$") { Add (New-IfaceRec -Family help-output -Id "version:state1" -Attrs @{ template = "nem <版> 置かれた版と同じ <場所>" }) }
+# 版の文の状態 2〜4（実行ファイルの差し替えを --drive の握手で作る）
+$vs = Get-VersionStates $Ctx
+$vp = [string]$vs["__path"]
+$stateOf = @{ newer = "version:state2"; older = "version:state3"; missing = "version:state4" }
+foreach ($n in "newer", "older", "missing") {
+    if (-not $vs.ContainsKey($n)) { continue }
+    $script:vFirst = $true
+    $tpl = ConvertTo-VersionState ([string]$vs[$n]) $vp
+    Add (New-IfaceRec -Family help-output -Id $stateOf[$n] -Attrs @{ template = $tpl })
+}
 $out.ToArray()

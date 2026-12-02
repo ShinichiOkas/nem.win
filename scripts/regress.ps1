@@ -40,6 +40,11 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（ai・terminal。宣言�
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験 B（ai・terminal の抽出器が差を見逃す）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験（検査が差を見逃す）"; exit 1 }
+# display・minibuffer・macros-registers・help-output（隔離した nem --drive で実機を観測する種類。実機つきで走らせる）と、その変異試験（実機の記録の写しで検査）
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "iface-diff.ps1") -Exe $Exe -Family display,minibuffer,macros-registers,help-output
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（display・minibuffer・macros-registers・help-output。宣言のない差はバグ）"; exit 1 }
+& $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run-D.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験（display・minibuffer・macros-registers・help-output）"; exit 1 }
 # 共通仕様との適合（nem.win と docs\spec の二者だけ。nem.mac は見ない。差は全部エラー）: 振る舞いの台本（scripts\conformance.ps1。登録簿の突き合わせは上の iface-diff）。
 # 偽の提供元が要る台本（25-js-generate・30-doctor）は偽の提供元を立てて通す（scripts\generate-test.ps1・doctor-test.ps1。隔離環境・127.0.0.1 だけ）
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe

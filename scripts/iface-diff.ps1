@@ -94,8 +94,8 @@ function Get-Recs([string]$ex, [string]$party, [string]$fam) {
 # ---- 2. 比較（種類の全レコードを突き合わせる）
 $diffs = New-Object System.Collections.ArrayList
 function Compare-Party([string]$fam, [string]$party, $spec, $impl) {
-    $si = @{}; foreach ($r in $spec) { $si[$r.id] = $r }
-    $ii = @{}; foreach ($r in $impl) { $ii[$r.id] = $r }
+    $si = New-Object System.Collections.Hashtable; foreach ($r in $spec) { $si[$r.id] = $r }   # 大文字小文字を区別する（@{} は区別しない。C-x e と C-x E を同じと見ない）
+    $ii = New-Object System.Collections.Hashtable; foreach ($r in $impl) { $ii[$r.id] = $r }
     foreach ($id in ($si.psbase.Keys | Sort-Object)) {
         if (-not $ii.ContainsKey($id)) {
             if (-not $si[$id].planned) { [void]$diffs.Add(@{ id = "${party}:${fam}.missing.$id"; party = $party; family = $fam; kind = "missing"; detail = "仕様にあって $party に無い: $id" }) }
@@ -105,7 +105,7 @@ function Compare-Party([string]$fam, [string]$party, $spec, $impl) {
         foreach ($k in (@($sa.psbase.Keys) + @($ia.psbase.Keys) | Sort-Object -Unique)) {
             $sv = if ($sa.Contains($k)) { $sa[$k] } else { "<無>" }
             $iv = if ($ia.Contains($k)) { $ia[$k] } else { "<無>" }
-            if ($sv -ne $iv) { [void]$diffs.Add(@{ id = "${party}:${fam}.attr.$id.$k"; party = $party; family = $fam; kind = "attr"; detail = "$id の ${k}: 仕様=$sv / $party=$iv" }) }
+            if ($sv -cne $iv) { [void]$diffs.Add(@{ id = "${party}:${fam}.attr.$id.$k"; party = $party; family = $fam; kind = "attr"; detail = "$id の ${k}: 仕様=$sv / $party=$iv" }) }
         }
     }
     foreach ($id in ($ii.psbase.Keys | Sort-Object)) {

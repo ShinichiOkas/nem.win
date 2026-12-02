@@ -1,0 +1,404 @@
+##### dump __ready
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x 
+ascii-input
+echo: 
+beeps: 0
+##### dump n-nomatch
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x zzzq [No match]
+ascii-input
+echo: 
+beeps: 1
+##### dump n-quit
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: Quit
+beeps: 2
+##### dump n-sole
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x toggle-truncate-lines [Sole completion]
+ascii-input
+echo: 
+beeps: 2
+##### dump n-notunique
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+| 2 possible completions:
+| find-file              find-file-other-frame
+| 
+=  U:%%  *Completions*    All  L1  C0    (Completion List)
+mb: M-x find-file [Complete, but not unique]
+ascii-input
+echo: 
+beeps: 3
+##### dump n-incomplete
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+| 6 possible completions:
+| kill-buffer       kill-compilation  kill-line         kill-region
+| kill-ring-save    kill-word
+| 
+=  U:%%  *Completions*    All  L1  C0    (Completion List)
+mb: M-x kill- [Incomplete]
+ascii-input
+echo: 
+beeps: 4
+##### dump n-completions
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+| 6 possible completions:
+| kill-buffer       kill-compilation  kill-line         kill-region
+| kill-ring-save    kill-word
+| 
+=  U:%%  *Completions*    All  L1  C0    (Completion List)
+mb: M-x kill-
+ascii-input
+echo: 
+beeps: 5
+##### dump n-nested
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x 
+ascii-input
+echo: Command attempted to use minibuffer while in minibuffer
+beeps: 7
+##### dump n-histbegin
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x  [Beginning of history; no preceding item]
+ascii-input
+echo: 
+beeps: 8
+##### dump n-histend
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x  [End of history; no default available]
+ascii-input
+echo: 
+beeps: 8
+##### dump n-nohistory
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: API key for anthropic（空で削除）:  [No history]
+echo: 
+beeps: 9
+##### dump t1-spc
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x zzzq1 [No match]
+ascii-input
+echo: 
+beeps: 11
+##### dump t1-ret
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x zzzq1 [No match]
+ascii-input
+echo: 
+beeps: 11
+##### dump t2-spc
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: Describe option: zzzq2 [No match]
+ascii-input
+echo: 
+beeps: 13
+##### dump t2-ret
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: Describe option: zzzq2 [No match]
+ascii-input
+echo: 
+beeps: 13
+##### dump t3-spc
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: Switch to buffer (default *scratch*): zzzq3 
+echo: 
+beeps: 15
+##### dump t3-ret
+font:  13pt
+--- frame 1 * title=zzzq3 
+|     <cursor 0>
+=  U:--  zzzq3     All  L1  C0    (Fundamental)
+echo: 
+beeps: 15
+##### dump t4-spc
+font:  13pt
+--- frame 1 * title=zzzq3 
+|     <cursor 0>
+=  U:--  zzzq3     All  L1  C0    (Fundamental)
+mb: Kill buffer (default zzzq3 ): zzzq4 
+echo: 
+beeps: 17
+##### dump t4-ret
+font:  13pt
+--- frame 1 * title=zzzq3 
+|     <cursor 0>
+=  U:--  zzzq3     All  L1  C0    (Fundamental)
+mb: Kill buffer (default zzzq3 ): zzzq4  [No match]
+echo: 
+beeps: 17
+##### dump t5-spc
+font:  13pt
+--- frame 1 * title=zzzq3 
+|     <cursor 0>
+=  U:--  zzzq3     All  L1  C0    (Fundamental)
+mb: Find file: ~\zzzq5 
+echo: 
+beeps: 19
+##### dump t5-ret
+font:  13pt
+--- frame 1 * title=zzzq5
+|     <cursor 0>
+=  U:--  zzzq5    All  L1  C0    (Fundamental)
+echo: (New file)
+beeps: 19
+##### dump t6-spc
+font:  13pt
+--- frame 1 * title=zzzq5
+|     <cursor 0>
+=  U:--  zzzq5    All  L1  C0    (Fundamental)
+mb: Customize group: zzzq6 
+echo: 
+beeps: 21
+##### dump t6-ret
+font:  13pt
+--- frame 1 * title=zzzq5
+|     <cursor 0>
+=  U:--  zzzq5    All  L1  C0    (Fundamental)
+mb: Customize group: zzzq6  [No match]
+echo: 
+beeps: 21
+##### dump h-command
+font:  13pt
+--- frame 1 * title=*Customize Group: display*
+| Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・\    { 0-9:keyword 9-57:comment }
+| 前・g 読み直し・q 閉じる    { 0-14:comment }
+| 保存先: ~/nemhome/custom.json    { 0-26:comment }
+| 
+| ■ display    { 0-9:keyword }
+|   display-line-numbers: nil                     [既定]    <cursor 2>    { 0-24:function-name 48-52:comment }
+|       左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけ\    { 0-57:comment }
+| を切り替える）（boolean・バッファごとに上書きできる）    { 0-30:comment }
+|   font-family: ""                               [既定]    { 0-15:function-name 48-52:comment }
+|       フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）（st\    { 0-52:comment }
+| ring）    { 0-5:comment }
+=  U:%%  *Customize Group: display*    Top  L5  C2    (Custom)
+| truncate-lines  (boolean・バッファごと・display)
+| 
+| 値: nil
+| 既定値: nil
+| 
+| 長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t で切り\
+| 替え）
+| 
+| M-x set-option で変える（C-u をつけるとこのバッファだけ）。
+| 
+=  U:%%  *Help*    All  L1  C0    (Help)
+echo: llm-set-api-key,version,customize-group
+beeps: 23
+##### dump h-option
+font:  13pt
+--- frame 1 * title=*Customize Group: display*
+| Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・\    { 0-9:keyword 9-57:comment }
+| 前・g 読み直し・q 閉じる    { 0-14:comment }
+| 保存先: ~/nemhome/custom.json    { 0-26:comment }
+| 
+| ■ display    { 0-9:keyword }
+|   display-line-numbers: nil                     [既定]    <cursor 2>    { 0-24:function-name 48-52:comment }
+|       左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけ\    { 0-57:comment }
+| を切り替える）（boolean・バッファごとに上書きできる）    { 0-30:comment }
+|   font-family: ""                               [既定]    { 0-15:function-name 48-52:comment }
+|       フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）（st\    { 0-52:comment }
+| ring）    { 0-5:comment }
+=  U:%%  *Customize Group: display*    Top  L5  C2    (Custom)
+| truncate-lines  (boolean・バッファごと・display)
+| 
+| 値: nil
+| 既定値: nil
+| 
+| 長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t で切り\
+| 替え）
+| 
+| M-x set-option で変える（C-u をつけるとこのバッファだけ）。
+| 
+=  U:%%  *Help*    All  L1  C0    (Help)
+echo: truncate-lines
+beeps: 23
+##### dump h-buffer
+font:  13pt
+--- frame 1 * title=*Customize Group: display*
+| Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・\    { 0-9:keyword 9-57:comment }
+| 前・g 読み直し・q 閉じる    { 0-14:comment }
+| 保存先: ~/nemhome/custom.json    { 0-26:comment }
+| 
+| ■ display    { 0-9:keyword }
+|   display-line-numbers: nil                     [既定]    <cursor 2>    { 0-24:function-name 48-52:comment }
+|       左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけ\    { 0-57:comment }
+| を切り替える）（boolean・バッファごとに上書きできる）    { 0-30:comment }
+|   font-family: ""                               [既定]    { 0-15:function-name 48-52:comment }
+|       フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）（st\    { 0-52:comment }
+| ring）    { 0-5:comment }
+=  U:%%  *Customize Group: display*    Top  L5  C2    (Custom)
+| truncate-lines  (boolean・バッファごと・display)
+| 
+| 値: nil
+| 既定値: nil
+| 
+| 長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t で切り\
+| 替え）
+| 
+| M-x set-option で変える（C-u をつけるとこのバッファだけ）。
+| 
+=  U:%%  *Help*    All  L1  C0    (Help)
+echo: zzzq3 ,zzq1,zzq3
+beeps: 23
+##### dump h-file
+font:  13pt
+--- frame 1 * title=*Customize Group: display*
+| Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・\    { 0-9:keyword 9-57:comment }
+| 前・g 読み直し・q 閉じる    { 0-14:comment }
+| 保存先: ~/nemhome/custom.json    { 0-26:comment }
+| 
+| ■ display    { 0-9:keyword }
+|   display-line-numbers: nil                     [既定]    <cursor 2>    { 0-24:function-name 48-52:comment }
+|       左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけ\    { 0-57:comment }
+| を切り替える）（boolean・バッファごとに上書きできる）    { 0-30:comment }
+|   font-family: ""                               [既定]    { 0-15:function-name 48-52:comment }
+|       フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）（st\    { 0-52:comment }
+| ring）    { 0-5:comment }
+=  U:%%  *Customize Group: display*    Top  L5  C2    (Custom)
+| truncate-lines  (boolean・バッファごと・display)
+| 
+| 値: nil
+| 既定値: nil
+| 
+| 長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t で切り\
+| 替え）
+| 
+| M-x set-option で変える（C-u をつけるとこのバッファだけ）。
+| 
+=  U:%%  *Help*    All  L1  C0    (Help)
+echo: ~\zzzq5 ,zzq2
+beeps: 23
+##### dump h-replace
+font:  13pt
+--- frame 1 * title=*Customize Group: display*
+| Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・\    { 0-9:keyword 9-57:comment }
+| 前・g 読み直し・q 閉じる    { 0-14:comment }
+| 保存先: ~/nemhome/custom.json    { 0-26:comment }
+| 
+| ■ display    { 0-9:keyword }
+|   display-line-numbers: nil                     [既定]    <cursor 2>    { 0-24:function-name 48-52:comment }
+|       左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけ\    { 0-57:comment }
+| を切り替える）（boolean・バッファごとに上書きできる）    { 0-30:comment }
+|   font-family: ""                               [既定]    { 0-15:function-name 48-52:comment }
+|       フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）（st\    { 0-52:comment }
+| ring）    { 0-5:comment }
+=  U:%%  *Customize Group: display*    Top  L5  C2    (Custom)
+| truncate-lines  (boolean・バッファごと・display)
+| 
+| 値: nil
+| 既定値: nil
+| 
+| 長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t で切り\
+| 替え）
+| 
+| M-x set-option で変える（C-u をつけるとこのバッファだけ）。
+| 
+=  U:%%  *Help*    All  L1  C0    (Help)
+echo: qrx1,qry1
+beeps: 23
+##### dump h-replace-regexp
+font:  13pt
+--- frame 1 * title=*Customize Group: display*
+| Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・\    { 0-9:keyword 9-57:comment }
+| 前・g 読み直し・q 閉じる    { 0-14:comment }
+| 保存先: ~/nemhome/custom.json    { 0-26:comment }
+| 
+| ■ display    { 0-9:keyword }
+|   display-line-numbers: nil                     [既定]    <cursor 2>    { 0-24:function-name 48-52:comment }
+|       左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけ\    { 0-57:comment }
+| を切り替える）（boolean・バッファごとに上書きできる）    { 0-30:comment }
+|   font-family: ""                               [既定]    { 0-15:function-name 48-52:comment }
+|       フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）（st\    { 0-52:comment }
+| ring）    { 0-5:comment }
+=  U:%%  *Customize Group: display*    Top  L5  C2    (Custom)
+| truncate-lines  (boolean・バッファごと・display)
+| 
+| 値: nil
+| 既定値: nil
+| 
+| 長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t で切り\
+| 替え）
+| 
+| M-x set-option で変える（C-u をつけるとこのバッファだけ）。
+| 
+=  U:%%  *Help*    All  L1  C0    (Help)
+echo: qrx2,qry2
+beeps: 23
+##### dump h-minibuffer
+font:  13pt
+--- frame 1 * title=*Customize Group: display*
+| Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・\    { 0-9:keyword 9-57:comment }
+| 前・g 読み直し・q 閉じる    { 0-14:comment }
+| 保存先: ~/nemhome/custom.json    { 0-26:comment }
+| 
+| ■ display    { 0-9:keyword }
+|   display-line-numbers: nil                     [既定]    <cursor 2>    { 0-24:function-name 48-52:comment }
+|       左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけ\    { 0-57:comment }
+| を切り替える）（boolean・バッファごとに上書きできる）    { 0-30:comment }
+|   font-family: ""                               [既定]    { 0-15:function-name 48-52:comment }
+|       フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）（st\    { 0-52:comment }
+| ring）    { 0-5:comment }
+=  U:%%  *Customize Group: display*    Top  L5  C2    (Custom)
+| truncate-lines  (boolean・バッファごと・display)
+| 
+| 値: nil
+| 既定値: nil
+| 
+| 長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t で切り\
+| 替え）
+| 
+| M-x set-option で変える（C-u をつけるとこのバッファだけ）。
+| 
+=  U:%%  *Help*    All  L1  C0    (Help)
+echo: display,nem.call("minibuffer-history",{name:"command"}),nem.call("minibuffer-history",{name:"option"}),nem.call("minibuffer-history",{name:"buffer"}),nem.call("minibuffer-history",{name:"file"}),nem.call("minibuffer-history",{name:"replace"}),nem.call("minibuffer-history",{name:"replace-regexp"}),nem.call("minibuffer-history",{name:"minibuffer"})
+beeps: 23

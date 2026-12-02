@@ -1,0 +1,7 @@
+{
+    "__path":  "C:\\Users\\shini\\AppData\\Local\\Temp\\nem-ifver-13564\\app\\nem.exe",
+    "__ready":  "",
+    "newer":  "この起動より新しい版が置かれています（0.1.12 (c1f8492, 2999-12-03 03:23)）。閉じて起動し直してください 起動中: 0.1.12 (c1f8492, 2026-12-03 03:23) C:\\Users\\shini\\AppData\\Local\\Temp\\nem-ifver-13564\\app\\nem.exe",
+    "missing":  "nem 0.1.12 (c1f8492, 2026-12-03 03:23)・置かれている版は読めません（起動した場所に実行ファイルがありません） C:\\Users\\shini\\AppData\\Local\\Temp\\nem-ifver-13564\\app\\nem.exe",
+    "older":  "この起動と違う版（起動中より前のビルド）が置かれています（0.1.12 (c1f8492, 1999-12-03 03:23)）。閉じて起動し直してください 起動中: 0.1.12 (c1f8492, 2026-12-03 03:23) C:\\Users\\shini\\AppData\\Local\\Temp\\nem-ifver-13564\\app\\nem.exe"
+}

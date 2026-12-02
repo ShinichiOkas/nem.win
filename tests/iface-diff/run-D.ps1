@@ -1,6 +1,7 @@
-# display・minibuffer・macros-registers・help-output の抽出器と判定の変異試験（nem は起こさない＝-Static。実機の記録は tests\iface-diff\fixtures-D\ の写し）。
+﻿# display・minibuffer・macros-registers・help-output の抽出器と判定の変異試験（nem は起こさない＝-Static。実機の記録は tests\iface-diff\fixtures-D\ の写し）。
 #   確かめること: 差の見逃し・宣言の欠落・古い宣言・根拠なし・実機の記録の変異・仕様の変異・抽出器の失敗が、どれも失敗になる。
 #   powershell -File tests\iface-diff\run-D.ps1
+param([string[]]$Only = @())
 $ErrorActionPreference = "Continue"
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -25,7 +26,7 @@ function Fresh([string]$name) {
     New-Item -ItemType Directory -Force -Path (Join-Path $r "docs\spec\generated"), (Join-Path $r "docs\osdepend"), (Join-Path $r "docs\spec-audit"), (Join-Path $r "out\nem"), (Join-Path $r "build\iface-diff") | Out-Null
     foreach ($f in "display.md", "concepts.md", "features.md", "commands.md", "generated\registry.json") { Copy-Item -LiteralPath (Join-Path $repo "docs\spec\$f") -Destination (Join-Path $r "docs\spec\$f") }
     Copy-Item -LiteralPath (Join-Path $fix "registry.json") -Destination (Join-Path $r "out\nem\registry.json")
-    foreach ($d in Get-ChildItem -LiteralPath $fix -Filter "drive-*.out") { Copy-Item -LiteralPath $d.FullName -Destination (Join-Path $r "build\iface-diff\$($d.Name)") }
+    foreach ($d in Get-ChildItem -LiteralPath $fix -Filter "drive-*") { Copy-Item -LiteralPath $d.FullName -Destination (Join-Path $r "build\iface-diff\$($d.Name)"); (Get-Item -LiteralPath (Join-Path $r "build\iface-diff\$($d.Name)")).LastWriteTime = Get-Date }   # 実機の記録は「今取った」物として扱う（古い記録の検査を通す）
     Copy-Item -LiteralPath (Join-Path $repo "src") -Destination (Join-Path $r "src") -Recurse
     Copy-Item -LiteralPath (Join-Path $repo "version.txt") -Destination (Join-Path $r "version.txt") -ErrorAction SilentlyContinue
     return $r
@@ -61,47 +62,48 @@ $specMutations = @{
 }
 try {
     foreach ($f in $families) {
+        if ($Only.Count -gt 0 -and $Only -notcontains $f.name) { continue }
         $fam = $f.name; $ch = $f.chapter
         $r = Fresh $fam
         # 0. 実物と同じ状態の差を全部数える
         $ids = @(DiffIds $r $fam)
-        Ok ($script:out -notmatch "抽出器の不在" -and $ids.Count -ge 0) "$fam: 実機の記録から差を取れる（$($ids.Count) 件）"
+        Ok ($script:out -notmatch "抽出器の不在" -and $ids.Count -ge 0) "${fam}: 実機の記録から差を取れる（$($ids.Count) 件）"
         $rc = Run $r @("-Family", $fam)
-        Ok (($ids.Count -gt 0 -and $rc -eq 1) -or ($ids.Count -eq 0 -and $rc -eq 0)) "$fam: 宣言なしの差があれば失敗・無ければ合格（exit $rc）"
+        Ok (($ids.Count -gt 0 -and $rc -eq 1) -or ($ids.Count -eq 0 -and $rc -eq 0)) "${fam}: 宣言なしの差があれば失敗・無ければ合格（exit $rc）"
         # 1. 全部を根拠つきで宣言すれば合格
         Decls $r $ch @($ids | ForEach-Object { Row $_ })
-        Ok ((Run $r @("-Family", $fam)) -eq 0) "$fam: 根拠つきの宣言があれば合格"
+        Ok ((Run $r @("-Family", $fam)) -eq 0) "${fam}: 根拠つきの宣言があれば合格"
         if ($ids.Count -gt 0) {
             # 2. 宣言を 1 つ欠かすと失敗
-            Decls $r $ch @($ids[1..($ids.Count - 1)] | ForEach-Object { Row $_ })
-            Ok ((Run $r @("-Family", $fam)) -eq 1 -and $out -match "宣言なし＝バグ）") "$fam: 宣言の欠落を検出する"
+            Decls $r $ch @($ids | Select-Object -Skip 1 | ForEach-Object { Row $_ })
+            Ok ((Run $r @("-Family", $fam)) -eq 1 -and $out -match "宣言なし＝バグ）") "${fam}: 宣言の欠落を検出する"
             # 3. 根拠が空・未記入・出典なし
             foreach ($bad in @("", "未記入")) {
-                Decls $r $ch (@(Row $ids[0] $bad) + @($ids[1..($ids.Count - 1)] | ForEach-Object { Row $_ }))
-                Ok ((Run $r @("-Family", $fam)) -eq 1 -and $out -match "根拠が空・未記入") "$fam: 根拠「$bad」を検出する"
+                Decls $r $ch (@(Row $ids[0] $bad) + @($ids | Select-Object -Skip 1 | ForEach-Object { Row $_ }))
+                Ok ((Run $r @("-Family", $fam)) -eq 1 -and $out -match "根拠が空・未記入") "${fam}: 根拠「$bad」を検出する"
             }
-            Decls $r $ch (@(Row $ids[0] "根拠あり" "") + @($ids[1..($ids.Count - 1)] | ForEach-Object { Row $_ }))
-            Ok ((Run $r @("-Family", $fam)) -eq 1 -and $out -match "出典がない") "$fam: 出典なしを検出する"
+            Decls $r $ch (@(Row $ids[0] "根拠あり" "") + @($ids | Select-Object -Skip 1 | ForEach-Object { Row $_ }))
+            Ok ((Run $r @("-Family", $fam)) -eq 1 -and $out -match "出典がない") "${fam}: 出典なしを検出する"
         }
         # 4. 古い宣言（差が実在しない）
         Decls $r $ch (@($ids | ForEach-Object { Row $_ }) + (Row "win:$fam.missing.zz-no-such-id"))
-        Ok ((Run $r @("-Family", $fam)) -eq 1 -and $out -match "古い宣言") "$fam: 古い宣言（差が無い）を検出する"
+        Ok ((Run $r @("-Family", $fam)) -eq 1 -and $out -match "古い宣言") "${fam}: 古い宣言（差が無い）を検出する"
         # 5. 実機の記録の変異: 新しい差（宣言なし）
         Decls $r $ch @($ids | ForEach-Object { Row $_ })
         $m = $driveMutations[$fam]
         Edit (Join-Path $r "build\iface-diff\drive-$($f.drive).out") $m[0] $m[1]
-        Ok ((Run $r @("-Family", $fam)) -eq 1 -and $out -match "宣言なし＝バグ）: win:$fam\.") "$fam: 実機の振る舞いが変わると新しい差として失敗する"
+        Ok ((Run $r @("-Family", $fam)) -eq 1 -and $out -match "宣言なし＝バグ）: win:$fam\.") "${fam}: 実機の振る舞いが変わると新しい差として失敗する"
         # 6. 仕様の変異
         $r2 = Fresh ($fam + "-spec")
         Decls $r2 $ch @($ids | ForEach-Object { Row $_ })
         $sm = $specMutations[$fam]
         Edit (Join-Path $r2 "docs\spec\$($sm[0])") $sm[1] $sm[2]
-        Ok ((Run $r2 @("-Family", $fam)) -eq 1) "$fam: 仕様が変わる（実機と合わない）と失敗する"
+        Ok ((Run $r2 @("-Family", $fam)) -eq 1) "${fam}: 仕様が変わる（実機と合わない）と失敗する"
         # 7. 実機の記録が無ければ失敗（黙って合格にしない）
         $r3 = Fresh ($fam + "-nodrive")
         Decls $r3 $ch @($ids | ForEach-Object { Row $_ })
         Remove-Item -LiteralPath (Join-Path $r3 "build\iface-diff\drive-$($f.drive).out")
-        Ok ((Run $r3 @("-Family", $fam)) -eq 1 -and $out -match "抽出器の失敗") "$fam: 実機の記録が無ければ抽出器の失敗として失敗する"
+        Ok ((Run $r3 @("-Family", $fam)) -eq 1 -and $out -match "抽出器の失敗") "${fam}: 実機の記録が無ければ抽出器の失敗として失敗する"
     }
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue

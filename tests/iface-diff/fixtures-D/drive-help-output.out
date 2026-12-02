@@ -1,0 +1,104 @@
+##### dump __ready
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x 
+ascii-input
+echo: 
+beeps: 0
+##### dump echo-briefly
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: C-f runs the command forward-char
+beeps: 1
+##### dump echo-undefined
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: <f9> is undefined
+beeps: 1
+##### dump echo-whereis
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: forward-char is on <right>
+beeps: 1
+##### dump echo-whereis-none
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: exit-minibuffer is not on any key
+beeps: 1
+##### dump echo-whereis-undef
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: zzz-no-such は定義されていません
+beeps: 1
+##### dump help-option
+font:  13pt
+--- frame 1 * title=*Help*
+| truncate-lines  (boolean・バッファごと・display)    <cursor 0>
+| 
+| 値: nil
+| 既定値: nil
+| 
+| 長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t で切り\
+| 替え）
+| 
+| M-x set-option で変える（C-u をつけるとこのバッファだけ）。
+| 
+=  U:%%  *Help*    All  L1  C0    (Help)
+echo: 
+beeps: 1
+##### dump help-command
+font:  13pt
+--- frame 1 * title=*Help*
+| forward-char    <cursor 0>
+| 
+| ポイントを count 文字進める
+| 
+| キー: <right>
+| 
+| 引数:
+|   count (integer, 省略可 既定 1) — 繰り返し回数。負なら逆向き（C-u の前置引数）
+| 
+| マクロに記録: する
+| 
+| ツール定義:
+| {"description":"ポイントを count 文字進める","input_schema":{"properties":{"cou\
+| nt":{"default":1,"description":"繰り返し回数。負なら逆向き（C-u の前置引数）","\
+| type":"integer"}},"required":[],"type":"object"},"name":"forward-char"}
+| 
+=  U:%%  *Help*    All  L1  C0    (Help)
+echo: 
+beeps: 1
+##### dump version
+font:  13pt
+--- frame 1 * title=*Help*
+| forward-char    <cursor 0>
+| 
+| ポイントを count 文字進める
+| 
+| キー: <right>
+| 
+| 引数:
+|   count (integer, 省略可 既定 1) — 繰り返し回数。負なら逆向き（C-u の前置引数）
+| 
+| マクロに記録: する
+| 
+| ツール定義:
+| {"description":"ポイントを count 文字進める","input_schema":{"properties":{"cou\
+| nt":{"default":1,"description":"繰り返し回数。負なら逆向き（C-u の前置引数）","\
+| type":"integer"}},"required":[],"type":"object"},"name":"forward-char"}
+| 
+=  U:%%  *Help*    All  L1  C0    (Help)
+echo: nem 0.1.12 (c1f8492, 2026-12-03 03:23) 置かれた版と同じ S:\work\develop\nem.win\out\nem\nem.exe
+beeps: 1

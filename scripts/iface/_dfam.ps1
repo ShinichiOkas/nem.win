@@ -88,6 +88,11 @@ function Invoke-DDriveOnce([hashtable]$Ctx, [string]$Name, [string]$Script) {
     $keep = Join-Path $Ctx.OutDir ("drive-" + $Name + ".out")
     if ($Ctx.Static) {
         if (-not (Test-Path -LiteralPath $keep)) { throw "実機を取れない（-Static。直近の実機の記録 $keep が無い。-Static を付けずに 1 回走らせる）" }
+        # 古い記録は使わない（実行ファイル・抽出器が記録より新しければ取り直す。偽の合格・偽の差を出さない）
+        $t0 = (Get-Item -LiteralPath $keep).LastWriteTimeUtc
+        foreach ($dep in @($Ctx.Exe, (Join-Path $PSScriptRoot ($Name + ".ps1")), (Join-Path $PSScriptRoot "_dfam.ps1"))) {
+            if ((Test-Path -LiteralPath $dep) -and (Get-Item -LiteralPath $dep).LastWriteTimeUtc -gt $t0) { throw "実機の記録が古い（$keep より $dep が新しい）。-Static を付けずに取り直す" }
+        }
         $text = Read-Utf8 $keep
     } else {
         if (-not (Test-Path -LiteralPath $Ctx.Exe)) { throw "実機（$($Ctx.Exe)）が無い" }

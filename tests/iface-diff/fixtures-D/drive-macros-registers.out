@@ -1,0 +1,128 @@
+##### dump __ready
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x 
+ascii-input
+echo: 
+beeps: 0
+##### dump p1
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: Not defining kbd macro
+beeps: 2
+##### dump p2
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: No kbd macro has been defined
+beeps: 3
+##### dump p3
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental Def)
+echo: Defining kbd macro...
+beeps: 3
+##### dump p4
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental Def)
+echo: Already defining keyboard macro
+beeps: 4
+##### dump p5
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental Def)
+echo: Can't execute anonymous macro while defining one
+beeps: 5
+##### dump p6
+font:  13pt
+--- frame 1 * title=*scratch*
+| ab    <cursor 2>
+=  U:**  *scratch*    All  L1  C2    (Fundamental)
+echo: Keyboard macro defined
+beeps: 5
+##### dump p7
+font:  13pt
+--- frame 1 * title=*scratch*
+| abab    <cursor 4>
+=  U:**  *scratch*    All  L1  C4    (Fundamental)
+echo: (Type e to repeat macro)
+beeps: 5
+##### dump p8
+font:  13pt
+--- frame 1 * title=*scratch*
+| abab    <cursor 4>
+=  U:**  *scratch*    All  L1  C4    (Fundamental Def)
+echo: Appending to kbd macro...
+beeps: 5
+##### dump p9
+font:  13pt
+--- frame 1 * title=*scratch*
+| abab    <cursor 4>
+=  U:**  *scratch*    All  L1  C4    (Fundamental)
+echo: 名前に空白は使えません: a b
+beeps: 5
+##### dump p10
+font:  13pt
+--- frame 1 * title=*scratch*
+| abab    <cursor 4>
+=  U:**  *scratch*    All  L1  C4    (Fundamental)
+echo: forward-char は既にあるコマンドです
+beeps: 5
+##### dump p11
+font:  13pt
+--- frame 1 * title=*scratch*
+| abab    <cursor 4>
+=  U:**  *scratch*    All  L1  C4    (Fundamental)
+echo: Macro named mymac（保存しました）
+beeps: 5
+##### dump p12
+font:  13pt
+--- frame 1 * title=*scratch*
+| abab    <cursor 4>
+=  U:**  *scratch*    All  L1  C4    (Fundamental)
+echo: The mark is not set now, so there is no region
+beeps: 6
+##### dump p13
+font:  13pt
+--- frame 1 * title=*scratch*
+| abab    <cursor 4>
+=  U:**  *scratch*    All  L1  C4    (Fundamental)
+echo: レジスタには 1 文字を使います: <f1>
+beeps: 7
+##### dump p14
+font:  13pt
+--- frame 1 * title=*scratch*
+| abab    <cursor 4>
+=  U:**  *scratch*    All  L1  C4    (Fundamental)
+echo: Register does not contain text
+beeps: 8
+##### dump p15
+font:  13pt
+--- frame 1 * title=*scratch*
+| abab    <cursor 4>
+=  U:**  *scratch*    All  L1  C4    (Fundamental)
+echo: Copied to register a
+beeps: 8
+##### dump p16
+font:  13pt
+--- frame 1 * title=*scratch*
+| abab    <cursor 4>
+=  U:**  *scratch*    All  L1  C4    (Fundamental)
+echo: Register doesn't contain a buffer position
+beeps: 9
+##### dump p17
+font:  13pt
+--- frame 1 * title=*scratch*
+| abab    <cursor 4>
+=  U:**  *scratch*    All  L1  C4    (Fundamental)
+echo: That register's buffer no longer exists
+beeps: 10
