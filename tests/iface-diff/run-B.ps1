@@ -15,7 +15,7 @@ function Run([string]$root, [string[]]$fam) {
 }
 function Fresh([string]$name) {
     $r = Join-Path $tmp $name
-    $files = @("docs\spec\ai.md", "docs\spec\terminal.md", "docs\osdepend\terminal.md", "src\features\ai\LLM.cpp", "src\features\ai\AiCommands.cpp", "src\features\ai\Http.h",
+    $files = @("docs\spec\ai.md", "docs\spec\generate.md", "docs\spec\terminal.md", "docs\osdepend\terminal.md", "src\features\ai\LLM.cpp", "src\features\ai\AiCommands.cpp", "src\features\ai\Http.h",
         "src\features\terminal\TerminalEmulator.cpp", "src\features\terminal\TerminalEmulator.h", "src\features\terminal\ConPtyProcess.cpp", "src\features\terminal\Terminal.cpp",
         "src\shell\ShellKeys.cpp", "src\boundary\ShellRules.cpp")
     foreach ($f in $files) {
