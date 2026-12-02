@@ -1,4 +1,4 @@
-// NemCore: パッケージ（docs/proposal-packages.md）。ヘッダの解析・要求の判定・package-load-list の判定。
+// NemCore: パッケージ（docs/spec-packages.md）。ヘッダの解析・要求の判定・package-load-list の判定。
 // Win32 に依存しない（AD-5: 読み込みの処理・ヘッダの解析・要求の判定はコア。同じ入力から同じ出力が出る関数。tests\packages で単体に確かめる）。
 #pragma once
 

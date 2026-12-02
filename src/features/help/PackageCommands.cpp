@@ -1,4 +1,4 @@
-// M-x describe-package（docs/proposal-packages.md §7.2）。名前を尋ねる（補完つき）・知らない名前の誤りは中核が持ち、
+// M-x describe-package（docs/spec-packages.md §7.2）。名前を尋ねる（補完つき）・知らない名前の誤りは中核が持ち、
 // 表示は同梱の packages.js（built-in package）の package-describe が *Help* に出す（AD-5: 宣言と表示は JS・読み込みの記録は本体）。
 #include <algorithm>
 

@@ -66,7 +66,7 @@ public:
     std::wstring describeOption(const std::wstring& name, BufferId buffer) const; // *Help* の本文。未登録は NemError
 
     // ---- custom.json（§1.6） ----
-    std::wstring customFileRefusal;                  // 空でなければ save-options はこの文言の誤り（-q・proposal-packages §6.2）
+    std::wstring customFileRefusal;                  // 空でなければ save-options はこの文言の誤り（-q・spec-packages §6.2）
     std::optional<std::wstring> customFilePath;      // 無ければ save-options は誤り「custom ファイルの場所が決まっていません」
     // @faces の読み書きは顔の仕組み（features/customize）が差し込む。
     //   facesForSave: いまディスクにある @faces（無ければ空の object）を土台に、書く @faces を返す（知らない顔・読めない顔は残す）。

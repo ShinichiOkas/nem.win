@@ -397,7 +397,7 @@ void registerCoreOptions(OptionRegistry& o) {
     o.define({L"grep-command", L"string", Value::string(L"git grep -n"),
               L"M-x grep が走らせるコマンド（後ろに探す語と場所が付く。ripgrep なら rg -n --no-heading --color=never -e）", S::Global, L"grep"});
     o.define({L"indent-tabs-mode", L"boolean", Value::boolean(false), L"字下げにタブ文字を使う（nil なら空白だけ）", S::Buffer, L"editing"});
-    // proposal-packages §3.4・§6.3（nem.mac には無い追加。群 package）。user package・init.js より前に要るので、効くのは custom.json の値だけ
+    // spec-packages §3.4・§6.3（nem.mac には無い追加。群 package）。user package・init.js より前に要るので、効くのは custom.json の値だけ
     o.define({L"user-scripts-directory", L"string", Value::string(L"~/.nem/scripts"),
               L"利用者の JS（user package）を置く場所。直下の *.js を名前順に起動時に読む（変えたら nem を起動し直す。custom.json の値だけが効く）", S::Global, L"package"});
     o.define({L"package-load-list", L"array", Value::array({Value::string(L"all")}),

@@ -239,7 +239,7 @@ struct EditorConfig {
   bool loadStartup = true;          // 同梱の JS と init.js を読む
   std::wstring scratchText;         // 起動の *scratch* の初期の本文（窓のある起動だけ。concepts §2.3）
   bool loadUserFiles = true;        // custom.json と init.js も読み、外の口を開く（nem-agent は偽・ai.md §7）
-  bool quick = false;               // -q・--no-init-file: custom.json・user package・init.js を読まない（proposal-packages §6.2）
+  bool quick = false;               // -q・--no-init-file: custom.json・user package・init.js を読まない（spec-packages §6.2）
 };
 
 // ---------------------------------------------------------------- Editor
@@ -356,7 +356,7 @@ class Editor {
   std::vector<std::function<void(std::vector<std::wstring>& problems)>> onStartupLoad;
   // 同梱の JS と init.js を読んだ後。起動の知らせに足す文を notes に積む（W-21）
   std::vector<std::function<void(std::vector<std::wstring>& notes)>> onStartupAfterJs;
-  // パッケージの表（nem.packages()。読んだ順。起動の読み込みが作る。proposal-packages §4.2）
+  // パッケージの表（nem.packages()。読んだ順。起動の読み込みが作る。spec-packages §4.2）
   std::vector<packages::PackageEntry> packages;
   // user package の置き場（user-scripts-directory を絶対パスにした物。読むだけで、フォルダは作らない）
   std::wstring userScriptsDirectory();
@@ -426,7 +426,7 @@ class Editor {
   std::vector<Value> projectTypes;             // nem.defineProjectType の spec（定義の順・同じ name は置き換え）
   std::vector<Value> aiPresets;                // nem.defineAIPreset の spec
   Value survivalCard;                          // nem.setSurvivalCard の spec
-  // nem.generate（js-api §3.11・docs/proposal-generate.md）。features/ai/GenerateCommands.cpp が入れる
+  // nem.generate（js-api §3.11・docs/spec-generate.md）。features/ai/GenerateCommands.cpp が入れる
   std::function<void(const std::wstring& requestJson, const Value& done)> generateStart;  // 誤りは NemError（nem.generate が棄却に変える）
   std::function<std::int64_t(const std::wstring& tag)> generateCancel;                    // tag の付いた物を取り消した件数
   std::function<void()> generateCancelAll;                                                // C-g・load-file

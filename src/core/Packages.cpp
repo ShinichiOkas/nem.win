@@ -1,4 +1,4 @@
-// パッケージのヘッダの解析と要求の判定（docs/proposal-packages.md §4・§5・§6.3）。標準ライブラリだけ（Win32 に依存しない）。
+// パッケージのヘッダの解析と要求の判定（docs/spec-packages.md §4・§5・§6.3）。標準ライブラリだけ（Win32 に依存しない）。
 #include "nem/core/Packages.h"
 
 #include <algorithm>

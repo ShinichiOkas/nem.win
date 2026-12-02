@@ -22,7 +22,7 @@ void registerPreview(Editor& ed);
 void registerExternalTools(Editor& ed);
 void registerDisplayCommands(Editor& ed);
 void registerVersion(Editor& ed);  // M-x version（W-34）
-void registerPackageCommands(Editor& ed);  // M-x describe-package（docs/proposal-packages.md）
+void registerPackageCommands(Editor& ed);  // M-x describe-package（docs/spec-packages.md）
 
 void registerAllFeatures(Editor& ed) {
   registerBasicCommands(ed);
