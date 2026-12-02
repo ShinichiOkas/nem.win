@@ -30,7 +30,7 @@ function Invoke-IfaceDrive1([hashtable]$Ctx, [string]$Dir, [string[]]$Lines, [st
         $a = @("--drive", ('"' + $scriptFile + '"'), ('"' + $outFile + '"')) + $ExtraArgs
         $p = Start-Process -FilePath $Ctx.Exe -ArgumentList $a -WorkingDirectory $Dir -PassThru -WindowStyle Hidden
         $null = $p.Handle
-        if (-not $p.WaitForExit(90000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; throw "nem --drive が 90 秒で終わらない" }
+        if (-not $p.WaitForExit(300000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; throw "nem --drive が 300 秒で終わらない" }
     } finally {
         Exit-NemLock $lock
         foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
