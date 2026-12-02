@@ -27,7 +27,6 @@ void registerPackageCommands(Editor& ed) {
       if (std::find(names.begin(), names.end(), p.name) == names.end()) names.push_back(p.name);
     MinibufferRequest r;
     r.prompt = L"Describe package: ";
-    r.history = L"package";
     r.complete = Editor::listCompleter(std::move(names));
     return r;
   });

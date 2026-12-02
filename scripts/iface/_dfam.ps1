@@ -68,6 +68,17 @@ function Get-DWidth([string]$Grapheme, $Ranges, $EmojiPres) {
 }
 
 # ---------- 実機の側（nem --drive）----------
+# 実機の記録・結果に残る PC・利用者の場所（実行ファイル・リポジトリ・TEMP・利用者の ProfilePath）を汎用の名前に直す（記録・フィクスチャは公開リポジトリに入る）
+function Hide-DLocal([string]$s, [hashtable]$Ctx) {
+    $b = [string][char]92
+    $pairs = @(@($Ctx.Exe, "C:" + $b + "nem" + $b + "nem.exe"), @($Ctx.Root, "C:" + $b + "repo"), @([System.IO.Path]::GetTempPath().TrimEnd([char]92), "C:" + $b + "tmp"), @($env:USERPROFILE, "C:" + $b + "home"))
+    foreach ($p in $pairs) {
+        if (-not $p[0]) { continue }
+        $s = $s.Replace([string]$p[0], [string]$p[1])
+        try { $s = $s.Replace((Resolve-Path -LiteralPath $p[0] -ErrorAction Stop).Path, [string]$p[1]) } catch {}
+    }
+    $s
+}
 # 台本（1 行 1 手）を走らせ、dump の節を { 札 = 本文の行の配列 } で返す。-Static のときは直近の実機の記録（build\iface-diff\drive-<Name>.out）を読む
 function Invoke-DDrive([hashtable]$Ctx, [string]$Name, [string]$Script) {
     if (-not $Ctx.Static) {
@@ -114,7 +125,7 @@ function Invoke-DDriveOnce([hashtable]$Ctx, [string]$Name, [string]$Script) {
             foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
         }
         if (-not (Test-Path -LiteralPath $out)) { throw "実機の台本の出力が無い（$Name）" }
-        $text = Read-Utf8 $out
+        $text = Hide-DLocal (Read-Utf8 $out) $Ctx
         New-Item -ItemType Directory -Force -Path $Ctx.OutDir | Out-Null
         [System.IO.File]::WriteAllText($keep, $text, $script:DUtf8)
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue

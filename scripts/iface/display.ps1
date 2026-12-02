@@ -57,6 +57,10 @@ $sec63 = Get-DSection $spec "^6\.3"
 $fences = Get-DFences $sec63
 if ($fences.Count -ge 2) { $bufferLines = @($fences[$fences.Count - 2].lines); $screenLines = @($fences[$fences.Count - 1].lines) }
 else { Add (New-IfaceRec -Family "_unextracted:display" -Id "§6.3 の例（バッファ・画面のコードの段落）が取れない" -Attrs @{}) }
+# §5 行番号の欄の桁数: 「欄の桁数 = `max(2, バッファの行数の 10 進の桁数) + 2`」の定数を抜く
+$lnMin = 0; $lnAdd = 0
+foreach ($l in (Get-DSection $spec "^5\.")) { if ($l -match 'max\((\d+), [^)]*\)\s*\+\s*(\d+)') { $lnMin = [int]$Matches[1]; $lnAdd = [int]$Matches[2] } }
+if ($lnMin -eq 0) { Add (New-IfaceRec -Family "_unextracted:display" -Id "§5 の欄の桁数の式（max(2, 桁数) + 2）が取れない" -Attrs @{}) }
 # §3 のエコーの文
 $echoes = @()
 foreach ($l in (Get-DSection $spec "^3\.")) {
@@ -91,6 +95,13 @@ if ($Party -eq "spec") {
         Add (New-IfaceRec -Family display -Id ("hscroll:eol$len") -Attrs @{ H = $H })
     }
     foreach ($e in $echoes) { Add (New-IfaceRec -Family display -Id ("echo:" + $e) -Attrs @{ shown = "true" }) }
+    # §5: 行番号の欄の分だけ本文の幅 C が狭くなる（C = 80 - 欄の桁数）。折り返す行の 1 行の字数は C-1（§2）
+    foreach ($lines in 1, 120) {
+        $gut = [Math]::Max($lnMin, ([string]$lines).Length) + $lnAdd
+        $per = $colsC - $gut - 1; $rows = @(); $left = 200
+        while ($left -gt 0) { $take = [Math]::Min($per, $left); $rows += $take; $left -= $take }
+        Add (New-IfaceRec -Family display -Id ("linenum:lines$lines") -Attrs @{ rowChars = ($rows -join ",") })
+    }
     Add (New-IfaceRec -Family display -Id "table:example" -Attrs @{ screen = (($screenLines | ForEach-Object { $_.TrimEnd() }) -join "`n") })
     return $out.ToArray()
 }
@@ -141,6 +152,11 @@ foreach ($ch in $chunks) {
 L "key C-x"; L "key x"; L "key t"; L "dump echo-toggle-on"
 foreach ($len in 100, 79, 70) { L ("commit " + ("a" * $len)); L "dump cells hscroll$len"; EraseBuf }
 L "key C-x"; L "key x"; L "key t"; L "dump echo-toggle-off"
+# 行番号（display-line-numbers-mode。1 行のバッファと 120 行のバッファで 200 字の行の折り返しの字数を見る）
+L "key M-x"; L "type display-line-numbers-mode"; L "key RET"
+L ("commit " + ("a" * 200)); L "dump cells ln1"; EraseBuf
+L (New-DJsEval 'nem.setBufferText("*scratch*", ("x" + String.fromCharCode(10)).repeat(119) + "a".repeat(200)); nem.call("goto-char", {position: 99999})'); L "dump cells ln120"; EraseBuf
+L "key M-x"; L "type display-line-numbers-mode"; L "key RET"
 # 表（fundamental で入れてから markdown-mode）
 foreach ($i in 0..($bufferLines.Count - 1)) { L ("commit " + $bufferLines[$i]); if ($i -lt $bufferLines.Count - 1) { L "key RET" } }
 L "key M-x"; L "type markdown-mode"; L "key RET"; L "dump cells table"
@@ -178,6 +194,12 @@ foreach ($len in 100, 79, 70) {
     $rows = Rows "hscroll$len"
     $H = 0; if ($rows.Count -gt 0) { $H = $rows[0].H }
     Add (New-IfaceRec -Family display -Id ("hscroll:eol$len") -Attrs @{ H = $H })
+}
+# --- 行番号の欄（本文の幅が欄の分だけ狭くなる。折り返す行の字数で見る）
+foreach ($lines in 1, 120) {
+    $rows = Rows "ln$lines"
+    $counts = @(); foreach ($r in $rows) { if ($r.text -match '^a+\\?$' -and $r.x.Count -gt 1) { $counts += ($r.x.Count - 1) } }
+    Add (New-IfaceRec -Family display -Id ("linenum:lines$lines") -Attrs @{ rowChars = ($counts -join ",") })
 }
 # --- エコー（観測した文だけを返す。無い文は win に無い＝差）
 $seen = @{

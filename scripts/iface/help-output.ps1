@@ -86,7 +86,7 @@ if ($Party -eq "spec") {
 
 # 版の文の状態 2〜4（置かれた版が新しい・古い・読めない）: 実行ファイルの写しを隔離した場所で起こし、走っている間に置かれた物を替えて version の文を見る
 #（手順は scripts\version-test.ps1 と同じ。--drive の touch/waitfile の握手。起こすのは最初の写しだけ。版の情報を書き換えた物は起こさない）
-function Get-VersionStates([hashtable]$Ctx) {
+function Get-VersionStates([hashtable]$Ctx, [int]$Wait = 9000) {
     $keep = Join-Path $Ctx.OutDir "drive-help-output-versions.json"
     if ($Ctx.Static) {
         if (-not (Test-Path -LiteralPath $keep)) { throw "実機を取れない（-Static。直近の記録 $keep が無い）" }
@@ -118,7 +118,7 @@ function Get-VersionStates([hashtable]$Ctx) {
         [System.IO.File]::WriteAllBytes($to, $latin.GetBytes($s.Replace($a, $b)))
     }
     $names = @("newer", "older", "missing")
-    $lines = @($script:DReady.Replace("sleep 6000", "sleep 9000"), "key M-x", "dump __ready", "key C-g")
+    $lines = @("sleep $Wait", "key M-x", "dump __ready", "key C-g")
     foreach ($n in $names) { $lines += "touch $work\s$n", "waitfile $work\g$n", "key M-:", "type nem.call(`"version`")", "key RET", "dump $n" }
     $steps = Join-Path $work "steps.txt"; $outf = Join-Path $work "out.txt"
     [System.IO.File]::WriteAllText($steps, (($lines -join "`n") + "`n"), $script:DUtf8)
@@ -127,7 +127,7 @@ function Get-VersionStates([hashtable]$Ctx) {
     foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
     . (Join-Path $Ctx.Root "scripts\lock.ps1")
     $lock = Enter-NemLock
-    $p = $null; $aside = 0; $res = @{}
+    $p = $null; $aside = 0; $res = @{}; $notReady = $false
     try {
         $p = Start-Process -FilePath $exeCopy -ArgumentList "--drive", ('"' + $steps + '"'), ('"' + $outf + '"') -WorkingDirectory $work -PassThru
         $null = $p.Handle
@@ -144,18 +144,23 @@ function Get-VersionStates([hashtable]$Ctx) {
         }
         if (-not $p.WaitForExit(120000)) { throw "終わらない" }
         $txt = [System.IO.File]::ReadAllText($outf, $script:DUtf8)
+        $ready = $false
         foreach ($part in ($txt -split "##### ")) {
             $head = ($part -split "`r?`n")[0].Trim()
             $mm = [regex]::Match($part, '(?m)^echo: (.*?)\r?$')
+            if ($head -eq "dump __ready" -and $part -match "(?m)^mb: ") { $ready = $true }
             if ($head -like "dump *" -and $mm.Success) { $res[$head.Substring(5)] = $mm.Groups[1].Value }
         }
+        if (-not $ready) { $notReady = $true }
     } finally {
         if ($p -and -not $p.HasExited) { $p.Kill(); $null = $p.WaitForExit(5000) }
         Exit-NemLock $lock
         foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
         for ($i = 0; $i -lt 30 -and (Test-Path -LiteralPath $tmp); $i++) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath $tmp) { Start-Sleep -Milliseconds 500 } }
     }
-    $res["__path"] = $exeCopy
+    if ($notReady) { return $null }   # 同梱の JS の読み込みが済む前に走った（待ちを延ばして撮り直す）
+    foreach ($k in @($res.Keys)) { $res[$k] = Hide-DLocal ([string]$res[$k]) $Ctx }
+    $res["__path"] = Hide-DLocal $exeCopy $Ctx
     New-Item -ItemType Directory -Force -Path $Ctx.OutDir | Out-Null
     [System.IO.File]::WriteAllText($keep, ($res | ConvertTo-Json), $script:DUtf8)
     $res
@@ -236,7 +241,9 @@ if ($v -match "^nem \d+\.\d+\.\d+ \([^,]+, \d{4}-\d\d-\d\d \d\d:\d\d\)") { Add (
 # 状態 1（同じ版）: 動いている版と置かれた版が同じ。<版>・<場所> を雛形に戻す
 if ($v -match "^nem (\d+\.\d+\.\d+ \([^,]+, \d{4}-\d\d-\d\d \d\d:\d\d\)) 置かれた版と同じ (.+)$") { Add (New-IfaceRec -Family help-output -Id "version:state1" -Attrs @{ template = "nem <版> 置かれた版と同じ <場所>" }) }
 # 版の文の状態 2〜4（実行ファイルの差し替えを --drive の握手で作る）
-$vs = Get-VersionStates $Ctx
+$vs = $null
+foreach ($w in 9000, 20000, 45000) { $vs = Get-VersionStates $Ctx $w; if ($vs) { break } }
+if (-not $vs) { throw "版の文の観測で同梱の JS の読み込みが済まない（待ち 45 秒まで試した）" }
 $vp = [string]$vs["__path"]
 $stateOf = @{ newer = "version:state2"; older = "version:state3"; missing = "version:state4" }
 foreach ($n in "newer", "older", "missing") {

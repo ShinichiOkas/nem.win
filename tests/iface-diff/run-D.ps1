@@ -57,8 +57,8 @@ $driveMutations = @{
 $specMutations = @{
     "display"          = @("display.md", '`C-x x t`', '`C-x x u`')
     "minibuffer"       = @("concepts.md", "上限は 100", "上限は 99")
-    "macros-registers" = @("features.md", '`C-x e`', '`C-x E`')
-    "help-output"      = @("features.md", '`<f1> w` | `where-is`', '`<f1> W` | `where-is`')
+    "macros-registers" = @("features.md", '`C-x e`', '`C-x z`')
+    "help-output"      = @("features.md", '`<f1> w` | `where-is`', '`<f1> j` | `where-is`')
 }
 try {
     foreach ($f in $families) {

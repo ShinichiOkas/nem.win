@@ -100,5 +100,5 @@ font:  13pt
 | type":"integer"}},"required":[],"type":"object"},"name":"forward-char"}
 | 
 =  U:%%  *Help*    All  L1  C0    (Help)
-echo: nem 0.1.12 (c1f8492, 2026-12-03 03:23) 置かれた版と同じ S:\work\develop\nem.win\out\nem\nem.exe
+echo: nem 0.1.12 (c1f8492, 2026-12-03 03:23) 置かれた版と同じ C:
 beeps: 1
