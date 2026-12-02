@@ -1,0 +1,250 @@
+﻿# scripts\ad1-check.ps1 の変異試験（検査自体の再実行できる試験。docs\spec-ad1-commands.md §3・#57）
+#   pwsh -File tests\ad1-check\run.ps1
+# 一時フォルダに小さな木（src・include）を作り、違反を足して ad1-check.ps1 -Root <木> が失敗することを確かめる。
+# 良い例（コメント・キー名でない比較・許す呼び元）は通ることも確かめる。製品の木は書き換えない。
+# 実際の木の写しでは、基線と同じ規則・同じファイルに別の違反を足して失敗すること、基線の行を消して失敗すること（古い基線）も確かめる。
+$ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$check = Join-Path $repo "scripts\ad1-check.ps1"
+$ps = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+$work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ad1-mut-" + $PID)
+New-Item -ItemType Directory -Force -Path $work | Out-Null
+$script:total = 0
+$script:failed = 0
+$script:n = 0
+
+function New-Tree([hashtable]$files, [string]$baseline = $null) {
+    $script:n++
+    $root = Join-Path $work ("t" + $script:n)
+    New-Item -ItemType Directory -Force -Path (Join-Path $root "scripts") | Out-Null
+    foreach ($k in $files.Keys) {
+        $p = Join-Path $root $k
+        New-Item -ItemType Directory -Force -Path (Split-Path $p -Parent) | Out-Null
+        [System.IO.File]::WriteAllText($p, $files[$k], $utf8)
+    }
+    if ($null -ne $baseline) { [System.IO.File]::WriteAllText((Join-Path $root "scripts\ad1-baseline.txt"), $baseline, $utf8) }
+    return $root
+}
+function Run-Check([string]$root, [string[]]$extra = @()) {
+    $out = (& $ps -NoProfile -File $check -Root $root @extra 2>&1 | Out-String)
+    return [pscustomobject]@{ Exit = $LASTEXITCODE; Out = $out }
+}
+function Expect([string]$name, $r, [int]$exit, [string]$rule, [string]$file) {
+    $script:total++
+    $ok = ($r.Exit -eq $exit)
+    if ($ok -and $rule) { $ok = $r.Out.Contains("$file") -and ($r.Out -match ("\b" + $rule + ":")) }
+    if ($ok) { Write-Host "PASS $name" }
+    else { $script:failed++; Write-Host ("FAIL {0}（終了コード {1}・期待 {2} {3} {4}）" -f $name, $r.Exit, $exit, $rule, $file); Write-Host $r.Out }
+}
+# 1 ファイルの木を作って走らせる。$expect は "R1" などの規則（失敗を期待）か "pass"（通ることを期待）
+function Case([string]$name, [string]$file, [string]$code, [string]$expect) {
+    $root = New-Tree @{ $file = $code }
+    $r = Run-Check $root
+    if ($expect -eq "pass") { Expect $name $r 0 "" "" } else { Expect $name $r 1 $expect $file }
+}
+$ctx = "struct KeyReader;`n"   # キーを扱うファイルの目印（1 字の比較・case も数える）
+
+try {
+    # ---- R1: キー名・1 字の直接比較
+    $f = "src/core/Foo.cpp"
+    Case "R1 キー列（空白を含む）==" $f 'void f(const std::wstring& k) { if (k == L"C-x C-z") {} }' "R1"
+    Case "R1 キー列 !=" $f 'void f(const std::wstring& seq) { if (seq != L"C-x C-s") {} }' "R1"
+    Case "R1 compare" $f 'void f(const std::wstring& k) { if (k.compare(L"C-x") == 0) {} }' "R1"
+    Case "R1 starts_with" $f 'void f(const std::wstring& k) { if (k.starts_with(L"C-x")) {} }' "R1"
+    Case "R1 rfind の接頭辞" $f 'void f(const std::wstring& k) { if (k.rfind(L"M-", 0) == 0) {} }' "R1"
+    Case "R1 compare(0, 2, ...) の接頭辞" $f 'void f(const std::wstring& k) { if (k.compare(0, 2, L"S-") == 0) {} }' "R1"
+    Case "R1 find(S-)" $f 'void f(const Ev& e) { if (e.modifiers.find(L"S-") != std::wstring::npos) {} }' "R1"
+    Case "R1 リテラルが左" $f 'void f(const std::wstring& x) { if (L"RET" == x) {} }' "R1"
+    Case "R1 L`"C-x`"s == k" $f 'void f(const std::wstring& k) { if (L"C-x"s == k) {} }' "R1"
+    Case "R1 std::wstring(...) との比較" $f 'void f(const std::wstring& k) { if (std::wstring(L"C-x") == k) {} }' "R1"
+    Case "R1 2 行にまたがる比較" $f "void f(const std::wstring& k) {`n  if (k ==`n      L`"RET`") {}`n}" "R1"
+    Case "R1 行頭の /* */ のあとの比較" $f 'void f(const std::wstring& k) {
+  /* c */ if (k == L"RET") {}
+}' "R1"
+    Case "R1 #if 0 の中" $f 'void f(const std::wstring& k) {
+#if 0
+  if (k == L"C-x") {}
+#endif
+}' "R1"
+    Case "R1 <f1>" $f 'void f(const std::wstring& key) { if (key == L"<f1>") {} }' "R1"
+    Case "R1 S-<insert>" $f 'void f(const std::wstring& rawKey) { if (rawKey == L"S-<insert>") {} }' "R1"
+    Case "R1 変数名が k でない 1 字（キーを扱うファイル）" $f ($ctx + 'void f(const std::wstring& name) { if (name == L"q") {} }') "R1"
+    Case "R1 text == L`"y`"（キーを扱うファイル）" $f ($ctx + 'void f(const std::wstring& text) { if (text == L"y") {} }') "R1"
+    Case "R1 key 変数の 1 字" $f 'void f(const std::wstring& keyName) { if (keyName == L"q") {} }' "R1"
+    Case "R1 switch の case（キーを扱うファイル）" $f ($ctx + 'void f(wchar_t c) { switch (c) { case L''q'': break; } }') "R1"
+    Case "R1 k[0] == L'C'（キーを扱うファイル）" $f ($ctx + 'void f(const std::wstring& k) { if (k[0] == L''C'') {} }') "R1"
+    Case "R1 key[0] == L'C'" $f 'void f(const std::wstring& key) { if (key[0] == L''C'') {} }' "R1"
+    Case "R1 キー名の表（std::map）" $f 'static const std::map<std::wstring, int> kTable = {{L"C-x", 1}, {L"C-c", 2}};' "R1"
+    Case "R1 キー名の表（static const の配列）" $f 'static const wchar_t* const kKeys[] = {L"C-x", L"M-x"};' "R1"
+    Case "R1 キー名の定数" $f 'static const wchar_t* kQuit = L"C-g";' "R1"
+    Case "R1 .cxx の新しいファイル" "src/core/Bar.cxx" 'void f(const std::wstring& k) { if (k == L"C-x") {} }' "R1"
+    Case "R1 .inl の新しいファイル" "include/nem/core/Bar.inl" 'inline bool g(const std::wstring& k) { return k == L"C-x"; }' "R1"
+    Case "R1 .hpp の新しいファイル" "include/nem/core/Bar.hpp" 'inline bool g(const std::wstring& k) { return k != L"RET"; }' "R1"
+    Case "R1 shell の層でも" "src/shell/Foo.cpp" 'void f(const std::wstring& k) { if (k == L"C-x") {} }' "R1"
+    Case "R1 検査の実行器（Drive.cpp）は R1 だけ免除" "src/app/Drive.cpp" 'void f(const std::wstring& k) { if (k == L"C-x") {} }' "pass"
+    Case "R1 キーの翻訳層（Keymap.cpp）は免除" "src/core/Keymap.cpp" 'void f(const std::wstring& k) { if (k == L"C-x") {} }' "pass"
+    # 通ること（偽陽性）
+    Case "良 コメントの中" $f '// if (k == L"C-x") {}
+/* if (k == L"RET") {} */
+void f() {}' "pass"
+    Case "良 キー名でない比較" $f 'void f(const std::wstring& n, int k) { if (n == L"term:" || k == 3 || n == L".") {} }' "pass"
+    Case "良 メッセージの文字列" $f 'void f(Editor& ed) { ed.message(L"C-x C-f で開く"); }' "pass"
+    Case "良 キーを扱わないファイルの 1 字の比較" $f 'void f(const std::wstring& n) { if (n == L".") {} if (n == L"/") {} }' "pass"
+    Case "良 環境変数の比較（キーを扱うファイル）" $f ($ctx + 'void f() { bool b = envValue(L"X") == L"1"; }') "pass"
+
+    # ---- R2: キーの入口の実装
+    Case "R2 KeyReader の派生と onKey" $f 'class X final : public KeyReader { public: bool onKey(Editor& ed, const std::wstring& k) override { return false; } };' "R2"
+    Case "R2 KeyReader の派生だけ" $f 'class Y : public KeyReader {};' "R2"
+    Case "R2 auto onKey(...) -> bool" $f 'struct Z { auto onKey(Editor& ed, const std::wstring& k) -> bool override { return false; } };' "R2"
+    Case "R2 onText の override" $f 'struct Z { bool onText(Editor& ed, const std::wstring& t) override { return false; } };' "R2"
+    Case "R2 CellSource の key" $f 'struct T { bool key(Editor& ed, const std::wstring& rawKey) override { return false; } };' "R2"
+    Case "R2 CellSource の text" $f 'struct T { bool text(Editor& ed, const std::wstring& s) override { return false; } };' "R2"
+
+    # ---- R3: handleKey
+    Case "R3 コマンドが handleKey(L`"C-u`")" $f 'void f(Editor* e) { e->handleKey(L"C-u"); }' "R3"
+    Case "R3 handleKey(k)（リテラルでない呼び出し）" $f 'void f(Editor& e, const std::wstring& k) { e.handleKey(k); }' "R3"
+    Case "R3 handleKey(std::wstring(L`"..`"))" "src/core/NemApi.cpp" 'void f(Editor& e) { e.handleKey(std::wstring(L"C-u")); }' "R3"
+    Case "R3 免除でない呼び元（Run.cpp）が呼ぶ" "src/core/Run.cpp" 'void f(Editor& e, const std::wstring& s) { e.handleKey(s); }' "R3"
+    Case "R3 検査の実行器（Drive.cpp）に handleKey(L`"C-u`")" "src/app/Drive.cpp" 'void f(Editor& ed) { ed.handleKey(L"C-u"); }' "R3"
+    Case "R3 Conformance.cpp に handleKey(L`"C-u`")" "src/app/Conformance.cpp" 'void f(Editor& ed) { ed.handleKey(L"C-u"); }' "R3"
+    Case "良 許す呼び元（Core.cpp）の handleKey(x)" "src/core/Core.cpp" 'void f(Editor& e, const std::wstring& x) { e.handleKey(x); }' "pass"
+    Case "良 許す呼び元（Drive.cpp）の handleKey(key)" "src/app/Drive.cpp" 'void f(Editor& ed, const std::wstring& key) { ed.handleKey(key); }' "pass"
+    Case "良 handleKey の定義・宣言" "src/core/Run.cpp" 'void Editor::handleKey(const std::wstring& rawKey) {}
+struct E { void handleKey(const std::wstring& key); };' "pass"
+
+    # ---- R5: 窓・OS の層がバッファを直に変える
+    foreach ($d in @("src/shell/A.cpp", "src/app/A.cpp", "src/jshost/A.cpp", "src/boundary/A.cpp")) {
+        Case ("R5 setPoint（$d）") $d 'void f(Buffer* b) { b->setPoint(0); }' "R5"
+    }
+    Case "R5 deleteRegion" "src/shell/A.cpp" 'void f(Editor& ed) { ed.deleteRegion(); }' "R5"
+    Case "R5 killNew" "src/app/A.cpp" 'void f(Editor& ed) { ed.killNew(L"x"); }' "R5"
+    Case "R5 setContent" "src/jshost/A.cpp" 'void f(Buffer& b) { b.setContent(L"x"); }' "R5"
+    Case "良 中核の層の setPoint" "src/features/edit/A.cpp" 'void f(Buffer* b) { b->setPoint(0); }' "pass"
+
+    # ---- R6: 窓・OS の事象の入口
+    foreach ($w in @("selectWindow(1);", "scrollRows(a, 3);", "scrollColumns(a, 4);", "findFile(L`"b`");", "setWindowPoint(w, 3);", "leaveMinibuffer(2);", "selectMinibuffer();", "b->setPoint(3);", "b->setMark(3);")) {
+        Case ("R6 View.cpp の接頭辞なし/あり: " + $w) "src/core/View.cpp" ("void Editor::handleMouse(int e) { " + $w + " }") "R6"
+    }
+    Case "R6 Startup.cpp の findFile" "src/core/Startup.cpp" 'void f(Editor& ed) { findFile(L"b"); }' "R6"
+    Case "R6 Startup.cpp の ed.findFile" "src/core/Startup.cpp" 'void f(Editor& ed) { ed.findFile(L"b"); }' "R6"
+    Case "R6 Core.cpp の deleteFrame" "src/core/Core.cpp" 'void f(Editor& editor) { editor.deleteFrame(1); }' "R6"
+    Case "R6 OpenRequest.cpp の findFile" "src/features/os/OpenRequest.cpp" 'void f(Editor& ed) { ed.findFile(L"b"); }' "R6"
+    Case "良 Startup.cpp の *scratch* の初期化（setPoint）" "src/core/Startup.cpp" 'void f(Buffer* s) { s->setPoint(1); }' "pass"
+    Case "良 Core.cpp の selectFrame（フォーカスの通知）" "src/core/Core.cpp" 'void f(Editor& editor) { editor.selectFrame(1); }' "pass"
+    Case "良 View.cpp の定義（Editor::selectWindow）" "src/core/View.cpp" 'void Editor::selectWindow(WindowId id) {}' "pass"
+
+    # ---- 基線の作り（件数でなく場所を見る）
+    $v1 = 'void f(const std::wstring& k) {
+  if (k == L"C-x") {}
+}'
+    $h = "src/core/Foo.cpp"
+    $line = "if (k == L`"C-x`") {}"
+    $bl = "# 試験用`n" + $h + "`t2`tR1`t" + $line + "`t理由あり。段 1 で直す`n"
+    $r = Run-Check (New-Tree @{ $h = $v1 } $bl); Expect "基線 基線にある違反は通る" $r 0 "" ""
+    $v2 = 'void f(const std::wstring& k) {
+  if (k == L"C-x") {}
+  if (k == L"C-z") {}
+}'
+    $r = Run-Check (New-Tree @{ $h = $v2 } $bl); Expect "基線 同じファイル・同じ規則の別の違反を足すと失敗" $r 1 "R1" $h
+    $v3 = 'void f(const std::wstring& k) {
+  if (k == L"C-x") {}
+  if (k == L"C-x") {}
+}'
+    $r = Run-Check (New-Tree @{ $h = $v3 } $bl); Expect "基線 同じ内容の行をもう 1 つ足すと失敗（数で数える）" $r 1 "R1" $h
+    $v4 = 'void f(const std::wstring& k) {
+
+  // 行がずれた
+
+  if (k == L"C-x") {}
+}'
+    $r = Run-Check (New-Tree @{ $h = $v4 } $bl); Expect "基線 行がずれても内容で追える" $r 0 "" ""
+    $r = Run-Check (New-Tree @{ $h = 'void f() {}' } $bl); Expect "基線 直したのに基線に残っていると失敗（古い基線）" $r 1 "" ""
+    $blNoReason = "$h`t2`tR1`t$line`t未記入`n"
+    $r = Run-Check (New-Tree @{ $h = $v1 } $blNoReason); Expect "基線 理由が未記入だと失敗" $r 1 "" ""
+    $blEmptyReason = "$h`t2`tR1`t$line`t`n"
+    $r = Run-Check (New-Tree @{ $h = $v1 } $blEmptyReason); Expect "基線 理由が空だと失敗" $r 1 "" ""
+    $root = New-Tree @{ $h = $v1 } "# 空`n"
+    $r = Run-Check $root @("-Update")
+    $bt = [System.IO.File]::ReadAllText((Join-Path $root "scripts\ad1-baseline.txt"), $utf8)
+    Expect "基線 -Update は理由が無いと拒否（書き換えない）" $r 1 "" ""
+    $script:total++
+    if ($bt -eq "# 空`n") { Write-Host "PASS 基線 -Update の拒否で基線が変わらない" } else { $script:failed++; Write-Host "FAIL 基線 -Update が拒否のとき基線を書き換えた" }
+    $r = Run-Check $root @("-Update", "-Reason", "試験の理由"); Expect "基線 -Update -Reason は書く" $r 0 "" ""
+    $r = Run-Check $root; Expect "基線 -Update のあとは通る" $r 0 "" ""
+    $script:total++
+    if ([System.IO.File]::ReadAllText((Join-Path $root "scripts\ad1-baseline.txt"), $utf8).Contains("試験の理由")) { Write-Host "PASS 基線 理由が基線に入った" } else { $script:failed++; Write-Host "FAIL 基線に理由が入らない" }
+
+    # ---- 実際の木の写し: 基線と同じファイル・同じ規則に違反を足す／基線の行を消す
+    $copy = Join-Path $work "real"
+    New-Item -ItemType Directory -Force -Path (Join-Path $copy "scripts") | Out-Null
+    Copy-Item -Recurse -Force (Join-Path $repo "src") (Join-Path $copy "src")
+    Copy-Item -Recurse -Force (Join-Path $repo "include") (Join-Path $copy "include")
+    Copy-Item -Force (Join-Path $repo "scripts\ad1-baseline.txt") (Join-Path $copy "scripts\ad1-baseline.txt")
+    $r = Run-Check $copy; Expect "実木 いまの木は基線で通る" $r 0 "" ""
+    $sc = Join-Path $copy "src\core\SearchCommands.cpp"
+    $orig = [System.IO.File]::ReadAllText($sc, $utf8)
+    [System.IO.File]::WriteAllText($sc, $orig + "`nvoid zzz(const std::wstring& k) { if (k == L`"C-x C-z`") {} }`n", $utf8)
+    $r = Run-Check $copy; Expect "実木 基線済みのファイル・同じ規則に別の違反を足すと失敗" $r 1 "R1" "src/core/SearchCommands.cpp"
+    [System.IO.File]::WriteAllText($sc, $orig, $utf8)
+    $vw = Join-Path $copy "src\core\View.cpp"
+    $origV = [System.IO.File]::ReadAllText($vw, $utf8)
+    [System.IO.File]::WriteAllText($vw, $origV + "`nvoid Editor::zzz() { selectWindow(1); scrollRows(*this, *w, *b, 0, 3); findFile(L`"b`"); }`n", $utf8)
+    $r = Run-Check $copy; Expect "実木 View.cpp に接頭辞なしの selectWindow・scrollRows・findFile を足すと失敗" $r 1 "R6" "src/core/View.cpp"
+    [System.IO.File]::WriteAllText($vw, $origV, $utf8)
+    $st = Join-Path $copy "src\core\Startup.cpp"
+    $origS = [System.IO.File]::ReadAllText($st, $utf8)
+    [System.IO.File]::WriteAllText($st, $origS + "`nvoid zzz(Editor& ed) { findFile(L`"b`"); }`n", $utf8)
+    $r = Run-Check $copy; Expect "実木 Startup.cpp に findFile を足すと失敗（基線は 1 件だけ）" $r 1 "R6" "src/core/Startup.cpp"
+    [System.IO.File]::WriteAllText($st, $origS, $utf8)
+    $dr = Join-Path $copy "src\app\Drive.cpp"
+    $origD = [System.IO.File]::ReadAllText($dr, $utf8)
+    [System.IO.File]::WriteAllText($dr, $origD + "`nvoid zzz(Editor& ed) { ed.handleKey(L`"C-u`"); }`n", $utf8)
+    $r = Run-Check $copy; Expect "実木 Drive.cpp に handleKey(L`"C-u`") を足すと失敗" $r 1 "R3" "src/app/Drive.cpp"
+    [System.IO.File]::WriteAllText($dr, $origD, $utf8)
+    # 基線の行が指す違反を直した（行を消した）→ 古い基線で失敗
+    $mc = Join-Path $copy "src\features\edit\Macros.cpp"
+    $origM = [System.IO.File]::ReadAllText($mc, $utf8)
+    $fixed = ($origM -split "`n" | Where-Object { $_ -notmatch 'if \(key != L"e"\) return false;' }) -join "`n"
+    [System.IO.File]::WriteAllText($mc, $fixed, $utf8)
+    $r = Run-Check $copy; Expect "実木 直した違反の基線が残っていると失敗" $r 1 "" ""
+    [System.IO.File]::WriteAllText($mc, $origM, $utf8)
+    $r = Run-Check $copy; Expect "実木 戻すと通る" $r 0 "" ""
+
+    # ---- R4: 登録簿（-Exe）。偽の exe が固定の registry.json を書く
+    $cmd = [ordered]@{ name = "a"; doc = "d"; implemented = $true; interactive = $true; recordable = $true; remote = "write"; params = @(); returnType = "null" }
+    function Run-R4([string]$name, $reg, [int]$exit, [string]$expectText) {
+        $dir = Join-Path $work ("r4-" + $name.GetHashCode())
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $json = Join-Path $dir "registry.json"
+        [System.IO.File]::WriteAllText($json, ($reg | ConvertTo-Json -Depth 8), $utf8)
+        $bat = Join-Path $dir "fake.cmd"
+        [System.IO.File]::WriteAllText($bat, "@echo off`r`ncopy /y `"$json`" `"%~2`" >nul`r`n", (New-Object System.Text.UTF8Encoding($false)))
+        $root = New-Tree @{ "src/core/Foo.cpp" = "void f() {}" } "# 空`n"
+        Copy-Item -Force (Join-Path $repo "scripts\lock.ps1") (Join-Path $root "scripts\lock.ps1")
+        Copy-Item -Force $check (Join-Path $root "scripts\ad1-check.ps1")
+        $out = (& $ps -NoProfile -File (Join-Path $root "scripts\ad1-check.ps1") -Root $root -Exe $bat 2>&1 | Out-String)
+        $code = $LASTEXITCODE
+        $script:total++
+        if ($code -eq $exit -and ((-not $expectText) -or $out.Contains($expectText))) { Write-Host "PASS $name" } else { $script:failed++; Write-Host "FAIL $name（終了コード $code・期待 $exit $expectText）"; Write-Host $out }
+    }
+    function Mut([hashtable]$over) { $c = [ordered]@{}; foreach ($k in $cmd.Keys) { $c[$k] = $cmd[$k] }; foreach ($k in $over.Keys) { if ($null -eq $over[$k] -or $over[$k] -eq "__remove__") { $c.Remove($k) } else { $c[$k] = $over[$k] } }; return $c }
+    function Reg($c, $maps) { return [ordered]@{ commands = @($c); keymaps = $maps } }
+    $okMaps = [ordered]@{ global = @([ordered]@{ key = "C-a"; command = "a" }) }
+    Run-R4 "R4 良い登録簿は通る" (Reg $cmd $okMaps) 0 ""
+    Run-R4 "R4 doc が空" (Reg (Mut @{ doc = "" }) $okMaps) 1 "doc が空"
+    Run-R4 "R4 remote が不正" (Reg (Mut @{ remote = "maybe" }) $okMaps) 1 "remote"
+    Run-R4 "R4 rec が無い" (Reg (Mut @{ recordable = "__remove__" }) $okMaps) 1 "rec"
+    Run-R4 "R4 int が無い" (Reg (Mut @{ interactive = "__remove__" }) $okMaps) 1 "int"
+    Run-R4 "R4 params が無い" (Reg (Mut @{ params = "__remove__" }) $okMaps) 1 "引数"
+    Run-R4 "R4 引数の doc が無い" (Reg (Mut @{ params = @([ordered]@{ name = "x"; type = "string"; required = $true }) }) $okMaps) 1 "name・type・doc"
+    Run-R4 "R4 returnType が無い" (Reg (Mut @{ returnType = "__remove__" }) $okMaps) 1 "戻り値"
+    Run-R4 "R4 戻り値の説明が無い" (Reg (Mut @{ returnType = "string" }) $okMaps) 1 "returns"
+    Run-R4 "R4 keymaps が指すコマンドが無い" (Reg $cmd ([ordered]@{ global = @([ordered]@{ key = "C-a"; command = "nothing" }) })) 1 "登録簿にコマンドが無い"
+}
+finally {
+    Remove-Item -Recurse -Force -LiteralPath $work -ErrorAction SilentlyContinue
+}
+Write-Host ("ad1-check 変異試験: {0} 件中 {1} 件が失敗" -f $script:total, $script:failed)
+exit $(if ($script:failed) { 1 } else { 0 })

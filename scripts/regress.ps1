@@ -9,6 +9,9 @@ if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 $ps = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "ad1-check.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL ad1-check（AD-1 の違反。scripts\ad1-check.ps1 の出力を見る）"; exit 1 }
+# 検査自体の変異試験（違反を足して失敗することを確かめる。tests\ad1-check\run.ps1。約 100 秒）
+& $ps -NoProfile -File (Join-Path $root "tests\ad1-check\run.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL ad1-check の変異試験（検査が違反を見逃す）"; exit 1 }
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-regress-" + $PID)
 New-Item -ItemType Directory -Force -Path $work, (Join-Path $work "dir\sub") | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)
