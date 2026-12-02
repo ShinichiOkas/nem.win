@@ -458,7 +458,7 @@ JS の拡張は**すでに** `nem.call("shell-command", {…})` で外へ何で�
 - **`maxTokens` の欄**: ollama は `options.num_predict`、openai は `max_completion_tokens`、grok は `max_tokens`、gemini は `generationConfig.maxOutputTokens`、anthropic は `max_tokens`（省略時 16000）。
 - **検査 1〜5 の置き場**: nem.win は JS の値（鍵の順・`undefined`・`Date` など）が見える包みの JS（`js/worker.js`）で済ませ、6 以降をコアが見る。見える結果（文言・順）は §2.5 のとおり。
 - **鍵の扱い**: 値が `null` の鍵は、知らない鍵でも「渡さない」と同じ（誤りにしない）。
-- **文言を足した所**: `tools` の要素が文字列でない → `generate: 引数 tools は string の array です（<JSON>）`（`tools` 自体が配列でないときは §2.5 の型の文言）。`toolCalls[].arguments` に JSON にできない値（関数・`Date`・非有限の数）→ `generate: 引数の messages[<i>].toolCalls[].arguments に JSON にできない値があります…`（`generate: ` で始まる）。`tool` の `toolCallId`・`name` は空文字も「要ります」の誤り。
+- **文言を足した所**: `tools` の要素が文字列でない → `generate: 引数 tools は string の array です（<JSON>）`（`tools` 自体が配列でないときは §2.5 の型の文言）。`toolCalls[].arguments` に JSON にできない値（関数・`Date`・非有限の数）→ `generate: messages[<i>].toolCalls[].arguments に JSON にできない値があります（<typeof>）`（数なら `…に JSON にできない数があります`）。`tool` の `toolCallId`・`name` は空文字も「要ります」の誤り。
 - **表示名**: モデルが決まっていない（ollama の `/api/tags` の前・モデルが決まっていない誤り）ときは `<提供元>`（`anthropic:` のようにしない）。
 - **apple**: Windows には端末内モデルが無いので、`messages` が user 1 つのときも `Siri: Apple Intelligence が使えません（…）`（`llm` の文と同じ）で棄却する。
 - **取り消された Promise の `Error`**: `message` は `<表示名>: 取り消されました`・`cancelled === true`。棄却は入口の中でなく、完了の列を通して後で届く（`cancelGenerate` が入口の中から呼ばれても、その場で続きが走らない）。
