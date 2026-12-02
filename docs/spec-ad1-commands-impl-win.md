@@ -34,7 +34,7 @@
 
 | 区分 | 場所 | 何をしているか | 状態 | Emacs の対応する作り | 大きさ | 段 |
 |---|---|---|---|---|---|---|
-| isearch | `SearchCommands.cpp:84`（`ISearch::onKey`） | `C-s`・`C-r`・`C-M-s/r`（正規表現のときだけ）・`DEL`・`RET`・`C-g`・`C-w`・`SPC`・自己挿入を直接処理。ほかは検索を終えて普通に処理する | ③直接処理（コマンド `isearch-*` は入口の 4 つだけ） | `isearch-mode-map`＋`isearch-*` | 中 | 1 |
+| isearch | `SearchCommands.cpp`（`ISearch`＝`KeyState`。キーを受けない。コマンドが `Editor::keyState<ISearch>()` を操作） | **段 1 で直した（0.1.14）**。キーは `keymaps.isearch`（`bindings.js`）→ コマンド 7 つ。割り当ての無いキーは検索を終えて普通に処理（前置引数だけ状態を保つ） | ②適合 | `isearch-mode-map`＋`isearch-*` | 中 | 1（済） |
 | query-replace | `SearchCommands.cpp:480`（`QueryReplaceReader::onKey`） | `SPC/y`・`DEL/n`・`RET/q`・`,`・`!`・`.`・`^`・`C-g`・`?` を直接処理 | ③ | `query-replace-map`（`act`・`skip`・`act-and-show`・`automatic`・`backup`・`exit`・`act-and-exit`・`quit`・`help`） | 中 | 2 |
 | y/n | `Run.cpp:719`（`YesNoKey`） | `y`・`SPC`・`n`・`DEL`・`C-g` | ③ | `y-or-n-p-map`（`y-or-n-p-insert-y/n/other`） | 小 | 2 |
 | yes/no | ミニバッファの読み取り（`yes-or-no-p`） | ミニバッファの文字入力＋確定の文字列の比較 | ②（ミニバッファ。キーの比較ではない） | `yes-or-no-p`（ミニバッファ） | - | - |
@@ -141,7 +141,7 @@ nem.mac には AppleScript・サービス・Dock メニュー・ドラッグ＆�
 |---|---|---|---|
 | **0（済）** | `scripts/ad1-check.ps1`・`scripts/ad1-baseline.txt`・`tests/ad1-check/run.ps1`・`scripts/regress.ps1` | `tests/ad1-check/run.ps1`（変異試験 161 件） | 基線 149 件（R1 〜 R7。理由つき・場所で照合） |
 | **8a（済 0.1.12・2026-12-03）** | `src/core/Keymap.cpp`（`installDefault*` の表を消し、登録簿・引きの仕組みだけ）・`resources/scripts/bindings.js`（新規。nem.mac の同じファイルを使う）・`src/core/NemApi.cpp`・`src/core/JsPort.cpp`・`include/nem/JsPort.h`・`js/worker.js`（`nem.defineKeymap`・`nem.bindKey` の第 3 引数）・`src/core/Startup.cpp`（読み込みの順序）・`src/core/Run.cpp`（入力の待ち行列）・`src/core/RegistryDump.cpp`（`when`・`keymaps` の新しい名前）・`src/core/Help.cpp`（`describe-key` の「定義した場所」）・`tests/builtin-bytes` | 台本 30・起動の測定（今のコアの表との差。W-40 は仮のまま実測で確定）・`tests/builtin-bytes` | R7（`Keymap.cpp`）の行を全部消す |
-| **1** | `include/nem/core/Editor.h`・`src/core/Run.cpp`（`handleKey`）・`Keymap.cpp`/`.h`（`KeymapStack`）・`SearchCommands.cpp`・`RegistryDump.cpp`・`Help.cpp`・`resources/scripts/bindings.js`（割り当て） | `regress.ps1` の isearch 一式（`isearch-cw` ほか）・台本 07・20＋26・`ad1-check`・registry の突き合わせ | R1（`SearchCommands.cpp` の isearch の行）・R2（`ISearch`）を消す |
+| **1（済 0.1.14・2026-12-03）** | `include/nem/core/Editor.h`・`src/core/Run.cpp`（`handleKey`）・`Keymap.cpp`/`.h`（`KeymapStack`）・`SearchCommands.cpp`・`RegistryDump.cpp`・`Help.cpp`・`resources/scripts/bindings.js`（割り当て） | `regress.ps1` の isearch 一式（`isearch-cw` ほか）・台本 07・20＋26・`ad1-check`・registry の突き合わせ | R1（`SearchCommands.cpp` の isearch の行）・R2（`ISearch`）を消す |
 | **2** | `SearchCommands.cpp`・`Run.cpp`・`CoreCommands.cpp`・`Macros.cpp`・`bindings.js` | 台本 04・07・12・19・27・28＋ regress | R1・R2（`QueryReplaceReader`・`YesNoKey`・`AgainReader`）・R3（`CoreCommands.cpp`・`Run.cpp:292`）を消す |
 | 3 | `Run.cpp`・`Help.cpp`・`Registers.cpp`・`KeyName.cpp`・`scripts/ad1-check.ps1`（`OneChar`・`KeySequenceReader` の基底を R2 の対象外の名前にする） | regress | R1（`Help.cpp`・`Registers.cpp`・`Run.cpp` の `C-g`・`SPC`）・R2（`OneChar`・`KeySequenceReader`）を消す |
 | 4 | `TerminalSession.cpp`・`Terminal.cpp`・`bindings.js`（`terminal-char`） | 台本 14・19・端末の試験 | R1（`Terminal.cpp`・`TerminalSession.cpp`）・R2（`Terminal.cpp` の `key`・`text`）を消す |

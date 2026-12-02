@@ -226,6 +226,18 @@ KeyDispatcher::Outcome KeyDispatcher::feed(const std::wstring& keyNameIn, const 
         return o;
     }
 
+    // キー状態の文字キーの暗黙の割り当て（isearch-printing-char。§5.1）は、引き順の 0 番（状態）の中で決める: 状態のキーマップに無い
+    // 文字キーは、下位のキーマップ（dired の n・q・SPC、ミニバッファの SPC など）に取られず、状態の文字のコマンドへ引く
+    if (pending_.empty() && !stack.keyStatePrinting.empty()) {
+        const bool inState = stack.keyState && stack.keyState->lookup({k}, stack.when ? &stack.when : nullptr).kind != Keymap::Kind::None;
+        if (!inState) {
+            if (auto t = key::eventText(k)) {
+                o.kind = Kind::SelfInsert; o.text = *t; o.command = stack.keyStatePrinting; o.sequence = {k};
+                return o;
+            }
+        }
+    }
+
     pending_.push_back(k);
     auto r = resolveKey(stack, pending_);
     if (r.kind == Keymap::Kind::Prefix) {
@@ -240,10 +252,6 @@ KeyDispatcher::Outcome KeyDispatcher::feed(const std::wstring& keyNameIn, const 
     }
     // 割り当て無し
     if (o.sequence.size() == 1) {
-        // キー状態の文字キーの暗黙の割り当て（isearch-printing-char。状態のキーマップに無い文字キー。§5.1）
-        if (!stack.keyStatePrinting.empty()) {
-            if (auto t = key::eventText(k)) { o.kind = Kind::SelfInsert; o.text = *t; o.command = stack.keyStatePrinting; return o; }
-        }
         if (k == L"C-g") { o.kind = Kind::KeyboardQuit; o.command = L"keyboard-quit"; return o; }
         if (auto t = key::insertedText(k)) { o.kind = Kind::SelfInsert; o.text = *t; o.command = L"self-insert-command"; return o; }
     }

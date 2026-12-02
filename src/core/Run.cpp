@@ -361,7 +361,7 @@ void Editor::handleText(const std::wstring& s) {
     if (r->onText(*this, s)) return;
     popReader(r.get());
   }
-  if (single && !impl_->dispatcher.pending() && !impl_->prefixActive && completionKey(s)) return;
+  if (single && impl_->keyStates.empty() && !impl_->dispatcher.pending() && !impl_->prefixActive && completionKey(s)) return;
   if (single) {
     handleKey(s == L" " ? std::wstring(L"SPC") : s);
     return;
