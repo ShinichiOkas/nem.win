@@ -85,6 +85,7 @@
 - `customize-mode-hook`
 - `dired-mode-hook`
 - `display-line-numbers-mode-hook`
+- `doctor-mode-hook`
 - `find-file-hook`
 - `fundamental-mode-hook`
 - `grep-mode-hook`
@@ -92,8 +93,10 @@
 - `java-mode-hook`
 - `js-mode-hook`
 - `markdown-mode-hook`
+- `package-menu-mode-hook`
 - `prog-mode-hook`
 - `read-only-mode-hook`
 - `special-mode-hook`
 - `swift-mode-hook`
+- `tetris-mode-hook`
 - `text-mode-hook`

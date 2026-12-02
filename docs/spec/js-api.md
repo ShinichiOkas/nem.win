@@ -442,6 +442,8 @@ nem.defineOption({name: "c-basic-offset", type: "integer", default: 4, scope: "b
 | `after-change-major-mode-hook` | 上の後に、どのモードでも |
 | `<マイナーモード名>-hook` | 入り切りした後（入れたときも切ったときも） |
 
+JS が `nem.defineMajorMode`・`nem.defineMinorMode` で定義したモードの `<mode>-hook` も、組み込みのモードと同じく走り、登録簿（`generated/registry.json`）の `hooks` に載る（**必須**。例: `doctor-mode-hook`・`package-menu-mode-hook`・`tetris-mode-hook`）。
+
 誤りを投げたフックは**その場で外す**（§2.2）。コマンドの前後・変更の前後・アイドルのフックは**未実装**（AD-5 界面 4 に予定）。
 
 ```js
