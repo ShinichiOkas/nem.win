@@ -178,6 +178,7 @@ void registerBasicCommands(Editor& ed) {
     });
     c.params = {Param{L"flag", L"boolean", L"変更の印（true で変更あり・false で変更なし）", std::nullopt}};
     c.returnType = L"boolean";
+    c.returns = L"設定した flag";
     c.recordable = false;
   }
   ed.implement(L"newline", v([e](const CallContext& c) {
