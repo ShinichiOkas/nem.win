@@ -2,7 +2,7 @@
 function Test-FsG1Startup([hashtable]$Ctx) {
     $d = New-FsHome $Ctx "startup" {
         param($h)
-        Write-F (Join-Path $h "custom.json") '{"tab-width":7,"fill-column":"bad","zzz-unknown":5,"zzz-bad":"x","@faces":{"keyword":{"bold":true,"fg":"#C03030"},"bogus":{"fg":999}}}'
+        Write-F (Join-Path $h "custom.json") '{"tab-width":7,"fill-column":"bad","zzz-unknown":5,"zzz-bad":"x","@other":5,"@faces":{"keyword":{"bold":true,"fg":"#C03030"},"bogus":{"fg":999}}}'
         Write-F (Join-Path $h "macros.json") '{"insert-ab":[{"name":"self-insert-command","args":{"text":"ab"}}],"forward-char":[{"name":"forward-char"}],"bad":"x","skipname":[{"args":{}},{"name":"self-insert-command","args":{"text":"Z"}}],"noargs":[{"name":"forward-char"}]}'
         Write-F (Join-Path $h "history.json") '{"command":["h1","h2"]}'
         Write-F (Join-Path $h "compile-commands.json") '{"X:/a":"make","Y:/b":5}'
@@ -47,6 +47,7 @@ throw new Error('boom-init');
     tetris: (function () { try { return nem.call('tetris'); } catch (e) { return 'ERR ' + e; } })(),
     hist: nem.call('minibuffer-history', {name: 'command'}),
     macroAb: (function () { try { nem.call('insert-ab', {count: 2}); return nem.bufferString(); } catch (e) { return 'ERR ' + e; } })(),
+    font: nem.getOption('font-family'), grepCmd: nem.getOption('grep-command'),
     comp: comp, saved: saved
   };
   return JSON.stringify(out);
@@ -114,5 +115,11 @@ throw new Error('boom-init');
     Ver "§1.3#14" "7129079c" ($msgOk[3] -eq $true -and $r.start -match " / ") $r.start
     Ver "§1.3#15" "3932ef41" ($msgOk[4] -eq $true) $r.start
     Ver "§1.3#16" "598763b9" ($msgOk[5] -eq $true) $r.start
+    $names2 = @(if ($custObj) { $custObj.PSObject.Properties.Name } else { @() })
+    Ver "§1.4#8" "5f86a9bf" (($r.start -match "@faces\.bogus") -and ($r.start -match "fill-column") -and -not ($r.start -match "@other") -and ($names2 -notcontains "@other") -and ($custObj."@faces".PSObject.Properties.Name -contains "keyword")) "start=$($r.start) custom=$cust"
+    Ver "§1.4#10" "ea449f2e" (($o.font -is [string])) "font-family=$($o.font)"
+    Ver "§1.4#11" "431af68b" (($o.grepCmd -is [string]) -and ($names2 -notcontains "grep-command")) "grep-command=$($o.grepCmd) custom=$cust"
+    Ver "§1.4#9" "aad53672" (($o.font -is [string]) -and ($o.grepCmd -is [string])) "font=$($o.font) grep=$($o.grepCmd)"
+    Ver "§1.6#3" "ce6c512c" ($compObj -and ($compObj.PSObject.Properties.Name -notcontains "Y:/b") -and -not ($r.start -match "compile-commands")) "compile=$compText start=$($r.start)"
     Ver "§1.5#3" "ee9c103d" ($r.start -match "macros\.json: bad" -and $r.start -match "macros\.json: forward-char（既にあるコマンド）" -and $o.macroAb -match "abab") "msg=$($r.start) macro=$($o.macroAb)"
 }

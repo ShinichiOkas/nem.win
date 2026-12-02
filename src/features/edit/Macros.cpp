@@ -110,7 +110,12 @@ bool takenByCommand(Editor& ed, const MacroState& s, const std::wstring& name) {
 void loadNamed(Editor& ed, const StatePtr& s, std::vector<std::wstring>& problems) {
   if (isSnapshotLaunch() || !ed.config.loadUserFiles) return;  // 状態の置き場を使わない起動（nem-agent・台本）
   try {
-    const auto object = readStateObject(StateFile::MacrosJson);
+    std::vector<std::wstring> unreadable;  // JSON でない・オブジェクトでない（files-state §1.3 の 18）
+    const auto object = readStateObject(StateFile::MacrosJson, &unreadable);
+    if (!unreadable.empty()) {
+      problems.push_back(L"読めなかったもの: macros.json");
+      return;
+    }
     if (!object) return;
     for (const auto& [name, list] : object->object) {
       if (!list.isList()) {
