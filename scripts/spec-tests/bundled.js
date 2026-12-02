@@ -154,7 +154,7 @@
   const errors = [];
   for (let i = 0; i < 2; i++) {
     ["ai-presets.js", "c-family.js", "grep.js", "markdown.js", "project-types.js", "survival-card.js"].forEach(function (f) {
-      const r = call("load-file", {path: "{modes}/" + f});
+      const r = call("load-file", {path: "{builtin}/" + f});
       if (r !== "ok") errors.push(f + ": " + r);
     });
   }

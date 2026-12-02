@@ -556,7 +556,7 @@ void registerCoreModes(ModeRegistry& modes) {
     }
 }
 
-// 同梱の JS（Resources/modes/*.js）が宣言するもの。JS の橋が繋がるまでは、registry.json と同じ内容をここで宣言する。
+// built-in package（nem-resources/scripts/*.js）が宣言するもの。JS の橋が繋がるまでは、registry.json と同じ内容をここで宣言する。
 void registerBundledModes(ModeRegistry& modes) {
     auto major = [&](const wchar_t* name, const wchar_t* parent, const wchar_t* lighter, const wchar_t* doc,
                      std::vector<std::wstring> patterns,

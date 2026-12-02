@@ -148,9 +148,14 @@ void Editor::startup() {
       packages.push_back(std::move(e));
     };
 
-    const std::wstring modesDir = config.resourceDirectory + L"\\modes";
-    const std::vector<fs::path> builtin = listScripts(modesDir, false);
-    if (builtin.empty()) errors.push_back(L"同梱の JS がありません: " + modesDir);
+    const std::wstring builtinDir = config.resourceDirectory + L"\\scripts";
+    const std::vector<fs::path> builtin = listScripts(builtinDir, false);
+    if (builtin.empty()) {
+      std::wstring m = L"built-in の JS がありません: " + builtinDir;
+      std::error_code ec;
+      if (fs::is_directory(config.resourceDirectory + L"\\modes", ec)) m += L"（旧い nem-resources\\modes は読まない。install.bat で入れ直す）";
+      errors.push_back(std::move(m));
+    }
     for (const fs::path& p : builtin) {
       if (dead) break;
       load(p, L"built-in", L"");

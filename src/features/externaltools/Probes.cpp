@@ -253,12 +253,12 @@ ToolReport probeWebView2(Editor& ed, const std::wstring&) {
   r.add(L"JavaScript", running ? std::wstring(L"動いている")
                                 : L"起こせていない（色付け・字下げ・init.js・eval-expression・preview-buffer が使えない）" +
                                       (dead.empty() ? std::wstring() : L": " + dead));
-  const std::wstring modes = ed.config.resourceDirectory + L"\\modes";
+  const std::wstring scripts = ed.config.resourceDirectory + L"\\scripts";
   int files = 0;
-  if (isDirectory(modes))
-    for (const auto& entry : listDirectory(modes))
+  if (isDirectory(scripts))
+    for (const auto& entry : listDirectory(scripts))
       if (lowerCase(entry.first).ends_with(L".js")) ++files;
-  r.add(L"同梱の JS", files ? displayPath(modes) + L"（" + std::to_wstring(files) + L" 本）" : L"見つかりません（exe の隣の nem-resources\\modes）");
+  r.add(L"built-in の JS", files ? displayPath(scripts) + L"（" + std::to_wstring(files) + L" 本）" : L"見つかりません（exe の隣の nem-resources\\scripts）");
   const std::wstring init = stateFilePath(StateFile::InitJs);
   r.add(L"init.js", displayPath(init) + (fileExists(init) ? L"" : L"（無し。無くてよい）"));
   r.add(L"設定", L"変える設定項目はありません");
@@ -268,7 +268,7 @@ ToolReport probeWebView2(Editor& ed, const std::wstring&) {
     r.fixes.push_back(L"WebView2 Runtime（Evergreen）を入れるか修復して、nem を起こし直す: https://developer.microsoft.com/microsoft-edge/webview2/");
   } else if (!files) {
     r.state = ToolState::Partial;
-    r.fixes.push_back(L"同梱の JS を exe の隣の nem-resources\\modes に置いて、nem を起こし直す（install.bat が置く）");
+    r.fixes.push_back(L"built-in の JS を exe の隣の nem-resources\\scripts に置いて、nem を起こし直す（install.bat が置く）");
   }
   return r;
 }

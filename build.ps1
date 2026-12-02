@@ -113,11 +113,11 @@ try {
     if ($Target) { $extra = @("--target", $Target) }
     & cmake --build $BuildDir --parallel $Jobs @extra
     if ($LASTEXITCODE -ne 0) { exit 1 }
-    # 同梱の JS（nem.mac の blob と同じバイト）を exe の隣へ
-    $modes = Join-Path $BuildDir "nem-resources\modes"
-    New-Item -ItemType Directory -Force -Path $modes | Out-Null
-    . (Join-Path $root "scripts\copy-modes.ps1")
-    foreach ($n in @(Copy-NemModes (Join-Path $root "external\nem.mac") $modes)) { Write-Host "[build] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
+    # built-in の JS（nem.mac の blob と同じバイト）を exe の隣へ
+    $scripts = Join-Path $BuildDir "nem-resources\scripts"
+    New-Item -ItemType Directory -Force -Path $scripts | Out-Null
+    . (Join-Path $root "scripts\copy-builtin-scripts.ps1")
+    foreach ($n in @(Copy-NemBuiltinScripts (Join-Path $root "external\nem.mac") $scripts)) { Write-Host "[build] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
 } finally {
     if ($oldCp -and $oldCp[1]) {
         $null = [NemBuild.Console]::SetConsoleCP($oldCp[0])

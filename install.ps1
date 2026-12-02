@@ -1,4 +1,4 @@
-﻿# nem.win のインストール。ビルドして、nem.exe と同梱の JS を置き先へ置く。
+﻿# nem.win のインストール。ビルドして、nem.exe と built-in の JS を置き先へ置く。
 #   powershell -File install.ps1 [-InstallDir <dir>] [-BuildDir <dir>] [-NoBuild] [-StartMenuDir <dir>] [-NoShortcut] [-Unregister]
 # 置き先: 1. -InstallDir  2. 環境変数 AGENT_INSTALL_DIR  3. %USERPROFILE%\.local\bin
 # 置くのは nem.exe・nem-mcp.exe・nem-agent.exe と nem-resources\ だけ。作り直し前の nem が同じ置き先にあれば置き換える。
@@ -59,16 +59,16 @@ if (-not $NoBuild) {
 Step "[2/4] check"
 $files = [ordered]@{ "nem.exe" = "nem.exe"; "nem-mcp.exe" = "nem-mcp.exe"; "nem-agent.exe" = "nem-agent.exe" }
 if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "nem.exe") -PathType Leaf)) { Fail "nem.exe was not built under $BuildDir; nothing installed" }
-$modesSource = Join-Path $repo "external\nem.mac\Resources\modes"
-$modeFiles = @(Get-ChildItem -LiteralPath $modesSource -File -Filter "*.js" -ErrorAction SilentlyContinue)
-if ($modeFiles.Count -eq 0) { Fail "no bundled JavaScript under $modesSource (git submodule update --init); nothing installed" }
-. (Join-Path $root "scripts\copy-modes.ps1")
-$modeFiles += @(Get-NemWinModeFiles)   # nem.win が足した同梱（根の modes\）
-$clash = @($modeFiles | Group-Object Name | Where-Object { $_.Count -gt 1 })
-if ($clash.Count) { Fail "bundled JavaScript names collide: $($clash.Name -join ', '); nothing installed" }
+$macScriptsSource = Join-Path $repo "external\nem.mac\Resources\modes"   # nem.mac のリポジトリの側の今の置き場の名前（docs/spec-sync.md S-79 で scripts に改める）
+$builtinFiles = @(Get-ChildItem -LiteralPath $macScriptsSource -File -Filter "*.js" -ErrorAction SilentlyContinue)
+if ($builtinFiles.Count -eq 0) { Fail "no built-in JavaScript under $macScriptsSource (git submodule update --init); nothing installed" }
+. (Join-Path $root "scripts\copy-builtin-scripts.ps1")
+$builtinFiles += @(Get-NemWinBuiltinScripts)   # nem.win が足した built-in（resources\scripts\）
+$clash = @($builtinFiles | Group-Object Name | Where-Object { $_.Count -gt 1 })
+if ($clash.Count) { Fail "built-in JavaScript names collide: $($clash.Name -join ', '); nothing installed" }
 $resourceDir = Join-Path $InstallDir "nem-resources"
 $manifest = Join-Path $resourceDir "nem-install-manifest.txt"
-# 目録の形は作り直し前の build.ps1 と同じ（見出しの 1 行と modes\<名前>.js）。前の nem の置き場をそのまま引き継ぐ
+# 目録の形は作り直し前の build.ps1 と同じ（見出しの 1 行と scripts\<名前>.js。前の版は modes\<名前>.js で、Remove-LegacyModesDir が移して消す）。前の nem の置き場をそのまま引き継ぐ
 $manifestHeader = "# nem.win install manifest v1: files placed by build.ps1 (only these are removed on reinstall)"
 if ((Test-Path -LiteralPath $resourceDir) -and -not (Test-Path -LiteralPath $manifest) -and
     @(Get-ChildItem -LiteralPath $resourceDir -Force).Count -gt 0) {
@@ -76,8 +76,8 @@ if ((Test-Path -LiteralPath $resourceDir) -and -not (Test-Path -LiteralPath $man
 }
 
 Step "[3/4] copy -> $InstallDir"
-$modesDir = Join-Path $resourceDir "modes"
-New-Item -ItemType Directory -Force -Path $modesDir | Out-Null
+$scriptsDir = Join-Path $resourceDir "scripts"
+New-Item -ItemType Directory -Force -Path $scriptsDir | Out-Null
 $stamp = (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + $PID
 # 前に退けた物は、消せる物だけ消す（自分の名前の物だけ）
 # 置き先はほかの道具と共有する。名前がこの形の物だけ
@@ -99,20 +99,26 @@ foreach ($name in $files.Keys) {
     if ($backup) { try { [System.IO.File]::Delete($backup) } catch { } }
     Step "OK: $dest"
 }
-# 同梱の JS。前にこの台本が置いて、上流で無くなった物は消す（nem は *.js を全部読む）
+# built-in の JS。前にこの台本が置いて、上流で無くなった物は消す（nem は *.js を全部読む）
+$legacyNames = @()
 if (Test-Path -LiteralPath $manifest) {
     foreach ($line in @([System.IO.File]::ReadAllLines($manifest))) {
-        # 消してよいのは modes の直下の .js の名前だけ（目録が壊れていても外は消さない）
-        if ($line -match '^modes\\([^\\/:*?"<>|]+\.js)$' -and -not ($modeFiles.Name -contains $Matches[1])) {
-            $stale = Join-Path $modesDir $Matches[1]
+        # 消してよいのは scripts の直下の .js の名前だけ（目録が壊れていても外は消さない）。前の版の modes\ の行は覚えておく
+        if ($line -match '^modes\\([^\\/:*?"<>|]+\.js)$') { $legacyNames += $Matches[1] }
+        if ($line -match '^scripts\\([^\\/:*?"<>|]+\.js)$' -and -not ($builtinFiles.Name -contains $Matches[1])) {
+            $stale = Join-Path $scriptsDir $Matches[1]
             if (Test-Path -LiteralPath $stale -PathType Leaf) { Remove-Item -LiteralPath $stale -Force; Step "removed stale: $stale" }
         }
     }
 }
-[System.IO.File]::WriteAllLines($manifest, [string[]](@($manifestHeader) + @($modeFiles | ForEach-Object { "modes\" + $_.Name })))
-$modifiedModes = @(Copy-NemModes (Join-Path $repo "external\nem.mac") $modesDir)
-foreach ($n in $modifiedModes) { Write-Host "[install] WARN: $n differs from external\nem.mac HEAD; copied as it is" }
-Step "OK: $modesDir ($($modeFiles.Count) files)"
+[System.IO.File]::WriteAllLines($manifest, [string[]](@($manifestHeader) + @($builtinFiles | ForEach-Object { "scripts\" + $_.Name })))
+$modifiedBuiltin = @(Copy-NemBuiltinScripts (Join-Path $repo "external\nem.mac") $scriptsDir)
+foreach ($n in $modifiedBuiltin) { Write-Host "[install] WARN: $n differs from external\nem.mac HEAD; copied as it is" }
+Step "OK: $scriptsDir ($($builtinFiles.Count) files)"
+# 前の版が置いた modes\（scripts に一本化した）。移した後に消す。見知らぬ物は消さず知らせる
+$leftover = @(Remove-LegacyModesDir $resourceDir (@($legacyNames) + @($builtinFiles | ForEach-Object { $_.Name })))
+if ($leftover.Count) { Write-Host "[install] WARN: $resourceDir\modes に自分が置いた物でない物が残っている（消さない・nem は読まない）: $($leftover -join ', ')" }
+elseif ($legacyNames.Count) { Step "migrated: old nem-resources\modes -> scripts (old folder removed)" }
 # 自己検査: 置いた物がビルドの物・submodule の物と同じか（SHA-256）。違えば失敗にする
 # Get-FileHash は使わない（pwsh から起こした Windows PowerShell 5.1 では見つからないことがある）
 function Hash([string]$p) { [Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($p))) }
@@ -121,10 +127,10 @@ foreach ($name in $files.Keys) {
     $source = Join-Path $BuildDir $files[$name]
     if ((Test-Path -LiteralPath $source -PathType Leaf) -and -not (Same $source (Join-Path $InstallDir $name))) { Fail "$name differs from the build" }
 }
-$modeBlobs = Get-NemModeBlobs (Join-Path $repo "external\nem.mac")
-foreach ($f in $modeFiles) {
-    $placed = Join-Path $modesDir $f.Name
-    $asBlob = $modeBlobs.ContainsKey($f.Name) -and (Get-NemBlobId ([IO.File]::ReadAllBytes($placed))) -eq $modeBlobs[$f.Name]
+$builtinBlobs = Get-NemBuiltinBlobs (Join-Path $repo "external\nem.mac")
+foreach ($f in $builtinFiles) {
+    $placed = Join-Path $scriptsDir $f.Name
+    $asBlob = $builtinBlobs.ContainsKey($f.Name) -and (Get-NemBlobId ([IO.File]::ReadAllBytes($placed))) -eq $builtinBlobs[$f.Name]
     if (-not $asBlob -and -not (Same $f.FullName $placed)) { Fail "$($f.Name) differs from its source $($f.FullName)" }
 }
 Step "OK: installed files match the build (SHA-256)"

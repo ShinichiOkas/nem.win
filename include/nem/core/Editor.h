@@ -233,7 +233,7 @@ struct Platform {
 };
 
 struct EditorConfig {
-  std::wstring resourceDirectory;   // modes/ のある場所（exe の隣の nem-resources）
+  std::wstring resourceDirectory;   // scripts/（built-in package）のある場所（exe の隣の nem-resources）
   std::wstring startDirectory;      // *scratch* のディレクトリ
   std::vector<std::wstring> openFiles;  // コマンドラインのファイル
   bool loadStartup = true;          // 同梱の JS と init.js を読む

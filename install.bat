@@ -19,6 +19,7 @@ echo [2/%N%] git submodule update --init --recursive
 git submodule update --init --recursive
 if errorlevel 1 goto :fail_submodule
 if not exist "external\nem.mac\docs\spec\README.md" goto :fail_submodule_empty
+REM nem.mac keeps its built-in JavaScript under Resources\modes (nem.mac repository fact); nem.win installs it as nem-resources\scripts.
 if not exist "external\nem.mac\Resources\modes\*.js" goto :fail_submodule_empty
 
 echo [3/%N%] WebView2 SDK %WV2_VER% (NuGet Microsoft.Web.WebView2 into %WV2_DIR%, required: nem needs it to run JavaScript)

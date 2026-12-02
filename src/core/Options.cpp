@@ -385,7 +385,7 @@ void registerCoreOptions(OptionRegistry& o) {
     o.define({L"js-generate", L"boolean", Value::boolean(true),
               L"JS の nem.generate（LLM を 1 回呼ぶ）を許す。nil なら棄却する。送るたびにエコーと *Generate* に出る", S::Global, L"ai"});
     o.define({L"ai-preset", L"string", Value::string(L"default"),
-              L"M-x ai の組（指示とツール。nem.defineAIPreset で定義。同梱は Resources/modes/ai-presets.js）", S::Global, L"ai"});
+              L"M-x ai の組（指示とツール。nem.defineAIPreset で定義。built-in は ai-presets.js）", S::Global, L"ai"});
     o.define({L"delete-by-moving-to-trash", L"boolean", Value::boolean(true),
               L"Dired の x で消すとき、ゴミ箱へ移す（nil ならすぐ消す）", S::Global, L"dired"});
     o.define({L"fill-column", L"integer", Value::integer(70), L"M-q で詰め直す幅（桁数）", S::Buffer, L"editing"});

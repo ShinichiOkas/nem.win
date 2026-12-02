@@ -108,7 +108,7 @@ private:
 
 // コアが宣言する設定項目（registry.json の options のうち c-basic-offset を除く 13 件）。
 void registerCoreOptions(OptionRegistry& opts);
-// 同梱の JS（modes/c.js）が宣言する項目（c-basic-offset）。JS が無い間はここで宣言する。
+// built-in package（c-family.js）が宣言する項目（c-basic-offset）。JS が無い間はここで宣言する。
 void registerBundledModeOptions(OptionRegistry& opts);
 
 } // namespace nem::core

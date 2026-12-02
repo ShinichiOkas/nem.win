@@ -1,6 +1,6 @@
 ﻿# 起動版を利用者の起動する場所（本体の checkout の out\nem\）へ置く。起動中の exe は殺さず、名前を変えて退ける。
-#   powershell -File scripts\deploy.ps1 [-Dest <置き場>] [-BuildDir build] [-NoteFile <txt>] [-ModesOnly]
-# -ModesOnly: JS（modes\*.js）だけを <置き場>\nem-resources\modes へ写して終わる。ビルドも exe の置き換えも版（修正番号）の更新もしない
+#   powershell -File scripts\deploy.ps1 [-Dest <置き場>] [-BuildDir build] [-NoteFile <txt>] [-ScriptsOnly]
+# -ScriptsOnly: built-in の JS（resources\scripts\*.js と nem.mac 由来の物）だけを <置き場>\nem-resources\scripts へ写して終わる。ビルドも exe の置き換えも版（修正番号）の更新もしない
 #   （JS の追加・更新だけでは実行ファイルを作り直さない。docs\spec-versioning.md の「実行ファイルと JS の分離」）。
 # 順: exe を置き換える → 置いた物がビルドの物と同じか SHA-256 で確かめる → CHANGES.txt に足す → 置いた exe に登録簿を書かせる。
 # exe の置き換えか確かめに失敗したら前の版に戻し、CHANGES.txt と registry.json は書かない。
@@ -8,7 +8,7 @@ param(
     [string]$Dest = "",
     [string]$BuildDir = "",
     [string]$NoteFile = "",
-    [switch]$ModesOnly
+    [switch]$ScriptsOnly
 )
 $ErrorActionPreference = "Stop"
 $repo = Split-Path $PSScriptRoot -Parent
@@ -18,19 +18,21 @@ if (-not $Dest) {
     $common = (& git -C $repo rev-parse --path-format=absolute --git-common-dir).Trim()
     $Dest = Join-Path (Split-Path $common -Parent) "out\nem"
 }
-if ($ModesOnly) {
-    $modes = Join-Path $Dest "nem-resources\modes"
-    New-Item -ItemType Directory -Force -Path $modes | Out-Null
-    . (Join-Path $PSScriptRoot "copy-modes.ps1")
-    foreach ($n in @(Copy-NemModes (Join-Path $repo "external\nem.mac") $modes)) { Write-Host "[deploy] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
-    foreach ($f in Get-ChildItem -LiteralPath $modes -File -Filter "*.js") { Write-Host ("[deploy] modes\{0} {1}" -f $f.Name, (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.Substring(0, 12)) }
-    Write-Host "[deploy] OK: modes だけ $modes（exe・版は変えていない）"
+if ($ScriptsOnly) {
+    $scripts = Join-Path $Dest "nem-resources\scripts"
+    New-Item -ItemType Directory -Force -Path $scripts | Out-Null
+    . (Join-Path $PSScriptRoot "copy-builtin-scripts.ps1")
+    foreach ($n in @(Copy-NemBuiltinScripts (Join-Path $repo "external\nem.mac") $scripts)) { Write-Host "[deploy] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
+    $legacy = @(Remove-LegacyModesDir (Join-Path $Dest "nem-resources") @(Get-ChildItem -LiteralPath $scripts -File | ForEach-Object { $_.Name }))
+    if ($legacy.Count) { Write-Host "[deploy] WARN: nem-resources\modes に自分が置いた物でない物が残っている（消さない・nem は読まない）: $($legacy -join ', ')" }
+    foreach ($f in Get-ChildItem -LiteralPath $scripts -File -Filter "*.js") { Write-Host ("[deploy] scripts\{0} {1}" -f $f.Name, (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.Substring(0, 12)) }
+    Write-Host "[deploy] OK: scripts だけ $scripts（exe・版は変えていない）"
     exit 0
 }
 if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "nem.exe"))) { Write-Host "[deploy] FAIL: $BuildDir\nem.exe がない"; exit 1 }
 
-$modes = Join-Path $Dest "nem-resources\modes"
-New-Item -ItemType Directory -Force -Path $modes | Out-Null
+$scripts = Join-Path $Dest "nem-resources\scripts"
+New-Item -ItemType Directory -Force -Path $scripts | Out-Null
 $stamp = (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + $PID
 # 前に退けた物は消せる物だけ消す（使用中の物は残る）
 Get-ChildItem -LiteralPath $Dest -File -Filter "nem*.exe.*.deleteme" | ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
@@ -65,8 +67,10 @@ try {
 Get-ChildItem -LiteralPath $Dest -File -Filter "nem*.exe.*.deleteme" | ForEach-Object { try { [System.IO.File]::Delete($_.FullName) } catch { } }
 foreach ($name in $names) { Write-Host ("[deploy] {0} sha256={1} (ビルドの物と一致)" -f $name, $hashes[$name].Substring(0, 16)) }
 
-. (Join-Path $PSScriptRoot "copy-modes.ps1")
-foreach ($n in @(Copy-NemModes (Join-Path $repo "external\nem.mac") $modes)) { Write-Host "[deploy] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
+. (Join-Path $PSScriptRoot "copy-builtin-scripts.ps1")
+foreach ($n in @(Copy-NemBuiltinScripts (Join-Path $repo "external\nem.mac") $scripts)) { Write-Host "[deploy] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
+$legacy = @(Remove-LegacyModesDir (Join-Path $Dest "nem-resources") @(Get-ChildItem -LiteralPath $scripts -File | ForEach-Object { $_.Name }))
+if ($legacy.Count) { Write-Host "[deploy] WARN: nem-resources\modes に自分が置いた物でない物が残っている（消さない・nem は読まない）: $($legacy -join ', ')" }
 # JS の橋の頁と包み（exe に埋め込まれていなければ隣に置く）
 $js = Join-Path $repo "js"
 if (Test-Path -LiteralPath $js) {

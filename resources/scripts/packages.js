@@ -6,7 +6,7 @@
 // URL: https://github.com/ShinichiOkas/nem.win/blob/main/docs/proposal-packages.md
 //
 // Commentary: nem.win の built-in package（M-x describe-package の名前の確認と補完は本体。ここの package-describe が表示する）（docs/proposal-packages.md §7.2）。読み込みの記録は本体が持ち、ここは nem.packages() の値を表にして見せるだけ。
-// 共通仕様の nem.* だけを使う（nem.mac が採るときは同じファイルを Resources/modes に置く）。
+// 共通仕様の nem.* だけを使う（nem.mac が採るときは同じファイルを nem.mac の built-in の置き場に置く（nem.mac も置き場を scripts に改める。docs/spec-sync.md S-79））。
 (function () {
   const BUF = "*Packages*";
   const FIRST_ROW = 2;   // 0 行目は要約・1 行目は列の見出し・2 行目から 1 行 1 パッケージ
