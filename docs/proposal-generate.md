@@ -57,6 +57,7 @@ const r = await nem.generate({
 | `maxTokens` | integer | | 応答の長さの上限（トークン）。anthropic だけ省略時 16000（ai.md §5.2 と同じ）。ほかの提供元は省略すれば送らない（提供元の既定） |
 | `tag` | string | | 取り消しの目印（§2.5）。同じ tag を何件に付けてもよい |
 
+- **別名**: `ne.generate`・`ne.cancelGenerate` も同じ関数（`ne` は `nem` と同じオブジェクト・js-api §1.2）。
 - **知らない鍵は誤り**（`generate: 知らない引数 <k>`。`nem.call` の検査と同じ。js-api §3.2）。型の違いは `generate: 引数 <k> は <型> です（<値の JSON>）`、`messages` が無ければ `generate: 引数 messages が要ります`。値が `null` の鍵は「渡さない」と同じ（§3.0.1）。
 - **温度（`temperature`）・`top_p`・停止語・ストリーミングは入れない**。理由: ① 数は**整数だけ**（js-api §3.0.1。温度は小数で、そもそも渡せない）② 新しいモデルは温度を拒む・無視するものがあり、提供元ごとに範囲も違う（anthropic 0〜1、openai 0〜2）③ ai.md の `llm`・`ai` も送っていない。要る人が出たら、鍵を足すだけで互換を壊さない（知らない鍵は誤りにしてあるので、足したことを古い版が黙って無視しない）。
 - **数の制限の例外（必須）**: request は JSON として本体へ渡す。`messages[].toolCalls[].arguments` の中の**小数はそのまま通す**（モデルが返した引数を履歴に戻すときに、小数で失敗しないため。§3.0.1 の「整数だけ」はここでは当てない）。ほかの場所の小数は引数の誤り。`undefined` のプロパティは落とす。関数・`Date` などは引数の誤り。
@@ -122,7 +123,7 @@ const r = await nem.generate({
 
 - ollama・anthropic・openai・grok: 文章・ツールとも対応（ai.md §5.1 手順 4 と同じ）。
 - gemini: **文章だけ**（`tools` なし・`tool` の発言なし・`toolCalls` 付きの `assistant` なし）。ツールが絡むと `未実装: gemini のツールコール（M-x llm-select-provider で ollama・anthropic・openai・grok を選ぶ）`（ai.md §5.1 手順 4 の文。`<提供元>` に入れる）。gemini の `functionDeclarations`・`functionCall`・`functionResponse` は ai.md §8・W-20 の未決のまま。
-- apple（端末内モデル）: `Assistant.respond(prompt, instructions)` が**単発**なので、`messages` が `user` の発言 1 つだけで `tools` が無いときだけ。そうでなければ `Siri: apple は 1 回きりの文章の生成だけです（messages は user の発言 1 つ・tools なし）`。`llm` が使える 6 つの提供元のうち、**5 つで文章の生成が使える**（apple は 1 回きりだけ）。
+- apple（端末内モデル）: `Assistant.respond(prompt, instructions)` が**単発**で、ツールを持たない。`tools`・`tool` の発言・`toolCalls` 付きの `assistant` があれば `未実装: apple のツールコール（M-x llm-select-provider で ollama・anthropic・openai・grok を選ぶ）`（ai.md §5.1 手順 4 の文。gemini と同じ）。文章だけでも `messages` が `user` の発言 1 つでなければ `Siri: apple は 1 回きりの文章の生成だけです（messages は user の発言 1 つ）`。`llm` が使える 6 つの提供元のうち、**5 つで複数回の文章の生成が使える**（apple は 1 回きりだけ）。
 - anthropic の `fallbacks`・`anthropic-beta` は付けない（**ai.md §5.2 と同じ形**。単発の `llm` だけが付ける〈ai.md §8 の未決〉。拒否のときは次の誤り）。
 
 ### 2.5 失敗と取り消し
@@ -131,12 +132,26 @@ const r = await nem.generate({
 
 | 場面 | 文言（`Error` の `message`。必須） |
 |---|---|
-| 引数の検査 | `generate: <文>`（§2.1。`messages[<i>]` の中の誤りは `generate: messages[<i>] <文>`。最後が assistant なら `generate: messages の最後は assistant にできません`） |
+| 引数の検査 | `generate: <文>`。文は §2.5 の「検査の順」に列挙（`messages[<i>]` の中は `generate: messages[<i>] <文>`。**台本は `<文>` の全文まで比べる**） |
 | 設定が切ってある | `generate: 設定 js-generate が nil です（M-x set-option js-generate t）`（§5） |
 | 知らない提供元 | `<名前>: 知らない提供元`（`llm` と同じ） |
 | 同時の上限 | `<表示名>: 同時に走らせられる生成は <N> 件までです`（§2.6） |
 | 鍵・モデル・通信・HTTP・拒否・空 | `<表示名>: <理由>`。理由は ai.md の既存の文: `API キーが未設定です（…）`・`モデルが決まっていません: <提供元>（…）`・`Ollama にモデルがありません（ollama pull で入れる）`・`通信できません: <理由>`・`HTTP <状態>: <文>`・`応答が拒否されました <説明>`（anthropic の `refusal`。**値でなく誤り**。`ai` と `llm` が誤りにしているのと同じ）・`応答に本文がありません`（**文章もツール呼び出しも無いときだけ**。ツール呼び出しだけで文章が空なのは正常） |
 | 取り消し | `<表示名>: 取り消されました`。この `Error` に **`cancelled: true`** を付ける（文言の比べ合いに頼らず、ループが見分けて止まれるように） |
+
+**検査の順（必須。ai.md §5.1 と同じく番号の順に見て、最初に当たった誤りで棄却する）**:
+
+1. `request` がオブジェクトでない → `generate: 引数はオブジェクトで渡す`
+2. 知らない鍵 → `generate: 知らない引数 <k>`（鍵の順は JS のオブジェクトの順）
+3. 型の違い → `generate: 引数 <k> は <型> です（<値の JSON>）`（型の名前は `string`・`integer`・`array`）
+4. `messages` が無い → `generate: 引数 messages が要ります`。空 → `generate: messages が空です`
+5. 発言の形（前置き `generate: messages[<i>] `。**以下の 5 つが全部**）: `は object です`・`role は user・assistant・tool のどれかです`・`content は文字列です`・`toolCalls は {id, name, arguments} の配列です`（`assistant` だけ）・`tool には toolCallId と name が要ります`。続けて、最後が `assistant` → `generate: messages の最後は assistant にできません`
+6. `js-generate` が `nil` → `generate: 設定 js-generate が nil です（M-x set-option js-generate t）`
+7. 知らない提供元 → `<名前>: 知らない提供元`
+8. 提供元の制限（gemini・apple のツール・複数回など。§2.4）
+9. 同時の上限 → `<表示名>: 同時に走らせられる生成は <N> 件までです`
+10. 鍵が無い → `<表示名>: API キーが未設定です（…）` → モデルが空（ollama 以外）→ `<表示名>: モデルが決まっていません: <提供元>（…）`（`llm` と同じ順・ai.md §1.2）
+11. 送る（エコー）。以降の失敗は上の表のとおり
 
 - `<表示名>` は ai.md §4.1 の推奨（apple → `Siri`、ollama → `ollama:<model>`〈モデルが空なら `ollama`〉、ほか `<提供元>:<model>`）。
 - **JS から API キーは読めない。鍵・認証のヘッダは、応答・`Error` の文・エコー・記録のどこにも出さない**（ai.md §2.4・js-api §3.9）。HTTP の誤りの本体は ai.md §1.2 の規則（`error.message` ＞ `error` ＞ 先頭 300 バイト）で切り、要求のヘッダは含めない。
@@ -157,8 +172,8 @@ const r = await nem.generate({
 
 ### 2.6 非同期・マイクロタスク・上限
 
-- **エディタを止めない。** 待つあいだも操作・タイマー・描画は動く。`nem.generate` が戻った時点で要求は走り出している（送信は次の主ループでもよい）。
-- **解決・棄却は新しい JS の入口**（js-api §1.3 の入口の 7 つめ）。必須: ① 入口が戻る前にマイクロタスクを流し切る（`await` の続きが同じ入口の中で走る）② 走った後で画面を描き直す（`nem.setTimeout` と同じ。§3.8）③ 入口の中の同期の誤りは、その続きの Promise の連なりの失敗として扱う（§2.2 の既存の行。`nem.generate` 自体に新しい行は要らない）。JS が走っている最中（`sleep-for` を `nem.call` で呼んで主ループを回している最中）に解決しない（次の入口まで待つ。推奨）。
+- **エディタを止めない。** 待つあいだも操作・タイマー・描画は動く。**要求は `nem.generate` の呼び出しの中で送り口へ渡す**（必須。ollama でモデルが空のときの `/api/tags` の先行の問い合わせだけは例外。§5.4 の送信のエコーはこの時点＝呼び出しの中で出す）。応答を待つのは非同期。
+- **解決・棄却は新しい JS の入口**（js-api §1.3 の入口の 7 つめ）。必須: ① 入口が戻る前にマイクロタスクを流し切る（`await` の続きが同じ入口の中で走る）② 走った後で画面を描き直す（`nem.setTimeout` と同じ。§3.8）③ 入口の中の同期の誤りは、その続きの Promise の連なりの失敗として扱う（§2.2 の既存の行。`nem.generate` 自体に新しい行は要らない）。**`sleep-for` の待ちの間も、`nem.setTimeout` のコールバックと同じく届く**（js-api §3.8 の「`sleep-for` の間もタイマーは走る」と同じ扱い。generate だけ違える理由が無い。入口の外〈台本の `call`・M-x〉から呼んだ `sleep-for` でも、JS の中から `nem.call` した `sleep-for` でも同じ。後者は入れ子で続きが走るので書き手は避ける・§5.5）。
 - **JS の時間の上限との関係（nem.win の不具合 [#17](https://github.com/ShinichiOkas/nem.win/issues/17)・AD-5 界面 12）**: 上限は「1 回の入口の返事待ち」に当たる（nem.win は 1 回の入口を 30 秒で打ち切る）。`await nem.generate(…)` の待ちは JS が走っていない時間なので、**上限に数えない**（必須）。入口ごとの続き（応答を受けて次の `nem.generate` を撃つまで）だけが数えられる。したがって 600 秒かかる生成も、上限の設計（AD-5 界面 12）と衝突しない。
 - **同時に走らせる数は少数**（推奨 4・エディタ全体）。超える `nem.generate` は待たせず、すぐ棄却する（待ち行列を作らない: JS の暴走で件数が無限にたまり、課金と通信が止まらなくなるのを避ける）。**`M-x ai` の「同時に 1 つ」とは独立**（`ai` を走らせたまま `nem.generate` を撃てる。数え方も別）。
 
@@ -222,14 +237,14 @@ JS の拡張は**すでに** `nem.call("shell-command", {…})` で外へ何で�
 | 利用者の `init.js`・`load-file`・同梱の JS | 利用者が書いた・読んだ物 | 届く（利用者自身の拡張） |
 | `M-x ai` の AI（組のツールの `eval-expression`・`load-file`） | モデルが書いた JS | 届く。ただし `shell-command` も持つので、新しい道ではない |
 | 外のエージェント（MCP・ソケット） | `eval-expression`・`load-file`・JS のコマンドの `call-command` | **既定では届かない**: readCommands の 26 個（remote-mcp.md §2.4）にこれらは無く、`remote-allow-write` が `t` のときだけ届く。許せば `shell-command` も届くので、同じ |
-| `nem-agent`（画面なし） | 同梱の JS だけ（`init.js` を読まない） | 同梱の JS に `nem.generate` を呼ぶ物は無い |
+| `nem-agent`（画面なし） | `ai` を走らせるので、組のツールの `eval-expression`・`load-file` 経由で届く（`init.js` は読まない・同梱の JS に `nem.generate` を呼ぶ物は無い） | 届く（`M-x ai` の行と同じ扱い） |
 
 ### 5.3 対策案の比べ
 
 | 案 | 効き | 手間・害 |
 |---|---|---|
 | ① 送るたびに必ず利用者に見せる | 静かさ（2）を消す。気づける | 小さい。エコーは 1 つで上書きされるので**記録も要る** |
-| ② 設定項目 `js-generate`（boolean） | 切れる。課金（1）を止められる | 既定オフにすると**安全の境界にはならない**（`shell-command` で同じことができる）上に、依頼の目的（JS でハーネス）が既定で動かない |
+| ② 設定項目 `js-generate`（boolean） | 行儀のよい拡張には効く（切れる・課金を止められる）。**JS 自身も AI も `nem.setOption`・`set-option` で入れ直せる**（js-api §3.3 に守られた項目は無い）ので、**悪意のある JS・AI への守りにはならない** | 既定オフにすると、依頼の目的（JS でハーネス）が既定で動かない。`shell-command` でも同じ送信ができるので、いずれにしても境界ではない |
 | ③ 鍵を設定した提供元だけ | 自然に満たされる（鍵が要る提供元は鍵が無ければ誤り。ollama・apple は鍵が要らない） | 追加の仕組みは不要 |
 | ④ リモートの経路を別に切る | 既に切れている（上の表）。`remote-allow-write` の一括の許可に従う | 追加は不要 |
 | ⑤ ツールの結果の中身 | LLM に返す内容の責任は**ハーネスの書き手**にある（プロンプトに混ざった指示〈間接の命令〉で、モデルが別のツールを呼ばせようとしても、**実行するかを決めるのは JS**） | 書き手向けの注意として書く（§5.5） |
@@ -250,9 +265,9 @@ JS の拡張は**すでに** `nem.call("shell-command", {…})` で外へ何で�
 
 ### 5.6 利用者の判断が要る点
 
-**J-1: `js-generate` の既定を「オン」にするか「オフ」にするか。推奨は「オン」＋送信の表示（5.4 の 1・2）。**
-- オンの理由: ① `shell-command` で同じ送信がすでにできるので、オフにしても境界にならない ② 利用者の目的（JS でハーネス）が既定で動く ③ 鍵を設定していない提供元は動かない（鍵が無ければ誤り）。④ 経路のうち外のエージェントは `remote-allow-write` の一括の許可で別に守られている。
-- オフにする場合の費用: 使う人が 1 度 `M-x set-option js-generate t`（か `init.js` の 1 行）を足す。誤りの文がその方法を言う。安全が増えるのは「課金（1）の不意打ち」と「ローカルだけのつもりのモデルからの持ち出し（3）」だけ。
+**J-1: `js-generate` の既定を「オン」にするか「オフ」にするか。推奨は「オン」＋送信の表示（5.4 の 1・2）。** この設定は**行儀のよい拡張にだけ効く切り口**で、守りの境界ではない（JS・AI が自分で入れ直せる）。
+- オンの理由: ① `shell-command` で同じ送信がすでにできるので、オフにしても境界にならない ② 利用者の目的（JS でハーネス）が既定で動く ③ 鍵を設定していない提供元は動かない（鍵が無ければ誤り）④ 外のエージェントは `remote-allow-write` の一括の許可で別に守られている。
+- オフにする場合の費用と得: 使う人が 1 度 `M-x set-option js-generate t`（か `init.js` の 1 行）を足す。誤りの文がその方法を言う。得られるのは、行儀のよい拡張による「課金の不意打ち」と「ローカルだけのつもりのモデルからの持ち出し」の抑えだけ（JS・AI が `set-option` で入れ直せるので、守りにはならない）。**守りにするなら、JS・AI から変えられない項目の仕組み（宣言で `protected` にして `nem.setOption`・`set-option` の呼び元が JS・AI のときは拒む、など）が要る**。今は無く、本提案の外（§9 の 13）。
 - **将来 `shell-command` の JS からの呼び出しに許可の仕組みが入るなら、`nem.generate` も同じ許可に入れる**（今の基線が動いたとき、この規則を見直す）。
 
 ## 6. 使い方の例（仕様の API だけで書ける。実行は未確認・読んで整合を確かめた）
@@ -357,10 +372,10 @@ JS の拡張は**すでに** `nem.call("shell-command", {…})` で外へ何で�
 
 ### 7.2 台本に入れるもの（データだけ）
 
-- **送る前の検査**（偽の提供元なし。棄却はマイクロタスクで済むので、`eval-expression` の戻りで次の段から見える）: 台本の書き方は `{"call":"eval-expression","args":{"code":"globalThis.g1='';nem.generate({}).catch(function(e){g1=e.message});'started'"},"expect":"started"}` の次に `g1` を読む段。
+- **送る前の検査**（偽の提供元なし。棄却はマイクロタスクで済むので、`eval-expression` の戻りで次の段から見える）: `{"call":"eval-expression","args":{"code":"globalThis.g1='';nem.generate({}).catch(function(e){g1=e.message});'started'"},"expect":"started"}` の次に `g1` を読む段。文言は §2.5 の「検査の順」の列挙どおり: `generate: 引数 messages が要ります`・`generate: 知らない引数 foo`・`generate: 引数 maxTokens は integer です（"x"）`・`generate: messages が空です`・`generate: messages[0] role は user・assistant・tool のどれかです`・`generate: messages の最後は assistant にできません`・`nope: 知らない提供元`・`js-generate` を `nil` にしたときの文・`cancelGenerate: tag が要ります`（`nem.cancelGenerate()` と `ne.cancelGenerate()` の例外。別名も同じ）。`toolCalls[].arguments` の小数 `1.5` を含む `assistant` は引数の誤りにならない（§2.1 の例外）。
   - `generate: 引数 messages が要ります`・`generate: 知らない引数 foo`・`generate: 引数 maxTokens は integer です（"x"）`・`generate: messages が空です`・`generate: messages の最後は assistant にできません`・`知らない提供元`（`nope: 知らない提供元`）・`js-generate` を `nil` にしたときの文・`cancelGenerate: tag が要ります`（`nem.cancelGenerate()` の例外）。
   - `toolCalls[].arguments` の小数 `1.5` を含む `assistant` を入れても引数の誤りにならない（§2.1 の例外）。
-- **偽の ollama**（1 台本の中で）: ① 文章だけの応答 → `text`・`toolCalls: []`・`stopReason: "end"`・`provider`・`model`・（偽が返せば）`usage`。② `tools: ["pwd", "llm-set-api-key", "no-such"]` を渡し、`{"llm-request": 0}` の `tools` に **`pwd` だけ**が入ること（never と無い名前が落ちる）。③ ツール呼び出しの応答 → `toolCalls[0].id` が `call_1_0`・`stopReason: "tool_use"`・`text` が空でも解決する。④ それを `tool` の発言で戻した 2 回目の要求（`{"llm-request": 1}`）が §4 の ollama の形（`tool_name`・`tool_calls[].function.arguments` がオブジェクト・id を送らない）。⑤ `current-message` が `generate: ollama:<モデル> に送信（<N> 文字）`（`<N>` を手で数えて一致）。
+- **偽の ollama**（1 台本の中で。要求の番号は偽の送り口が受けた順の 0 始まり、`call_<n>_<i>` の `n` は応答の通し番号）: ① **ツール呼び出しの応答**（要求 0・`tools` に `pwd`）→ `toolCalls[0].id` が `call_1_0`・`stopReason: "tool_use"`・`text` が空でも解決する。② それを `tool` の発言で戻した 2 回目（要求 1）が §4 の ollama の形（`tool_name`・`tool_calls[].function.arguments` がオブジェクト・id を送らない）で、応答は文章だけ → `text`・`toolCalls: []`・`stopReason: "end"`・`provider`・`model`・`usage` の型。③ `tools: ["pwd", "llm-set-api-key", "no-such"]`（要求 2）の `tools` に **`pwd` だけ**が入る（never と無い名前が落ちる）。④ **送信のエコー**: JS のコマンド（`defineCommand` で `nem.generate` を撃って Promise を返すだけ）を `{"call":"call-command",…}` で呼び、直後の `current-message` が `generate: ollama:<モデル> に送信（<N> 文字）`（`<N>` を手で数えて一致。`eval-expression` は自分の結果をエコーに出して上書きするので使わない。呼び出しの中でエコーが出る必須〈§2.6〉に頼る）。
 - **偽の anthropic**: 連続する 2 つの `tool` が **1 つの** `user` 発言（`tool_result` が 2 つ）にまとまる／`max_tokens` が 16000（省略時）／`anthropic-beta`・`fallbacks` が無い／`stop_reason: "max_tokens"` → `"max_tokens"`／`stop_reason: "refusal"` → `応答が拒否されました …` で棄却。
 - **偽の openai**: 応答の `arguments` の JSON の文字列が `arguments` のオブジェクトになる（読めない文字列は `{}`）／要求の `tool_calls[].function.arguments` が**文字列**。
 - **取り消し・上限**: `{"hold": true}` を 4 件走らせ、5 件目が `同時に走らせられる生成は 4 件までです`（上限の**数そのものは推奨**なので、台本は「上限を超えた件が棄却される」まで。数を入れるなら 4 を必須にする必要がある〈未決 §9 の 1〉）。`nem.cancelGenerate("t")` の戻り値が走っている件数・棄却の `e.cancelled === true`・同じ tag をもう一度止めると 0。`load-file` が走っている生成を止める。
@@ -372,7 +387,7 @@ JS の拡張は**すでに** `nem.call("shell-command", {…})` で外へ何で�
 
 ### 8.1 nem.mac（Swift）— 大きさ: **中**
 
-- **要求の組み立てと応答の読み取りを、状態を持たない形にして使い回す。** `Sources/NemAssist/Agent.swift` の `AIAgent.request()`・`toolSchemas()`・`handle()`・`runCalls()` は、提供元ごとのツールの形（ai.md §5.3）を会話の履歴ごと `AIAgent` の中に持っている。これを `LLMClient`（`LLM.swift`）の側へ「統一の `messages` → 提供元の `URLRequest`」と「提供元の JSON → `{text, toolCalls, stopReason, usage}`」に切り出し、`AIAgent` も同じ関数を呼ぶようにする（動きは変えない。`nem-selftest` と台本の 17〜18 が守りになる）。`LLMClient.complete` は単発の `system`＋`prompt` 専用なので、**拡張するより別の入口（`generate`）を足す**ほうが安全。
+- **要求の組み立てと応答の読み取りを、状態を持たない形にして使い回す。** `Sources/NemAssist/Agent.swift` の `AIAgent.request()`・`toolSchemas()`・`handle()`・`runCalls()` は、提供元ごとのツールの形（ai.md §5.3）を会話の履歴ごと `AIAgent` の中に持っている。これを `LLMClient`（`LLM.swift`）の側へ「統一の `messages` → 提供元の `URLRequest`」と「提供元の JSON → `{text, toolCalls, stopReason, usage}`」に切り出し、`AIAgent` も同じ関数を呼ぶようにする（動きは変えない。`nem-selftest` が守りになる（台本の 17・18 は外の口と JS の API の台本で、`AIAgent` の要求の形は見ていない））。`LLMClient.complete` は単発の `system`＋`prompt` 専用なので、**拡張するより別の入口（`generate`）を足す**ほうが安全。
 - **JS の口**: `Sources/NemScript/Scripting.swift` の `fn("setTimeout", …)`（l.425 付近）と同じ形で `fn("generate", …)`・`fn("cancelGenerate", …)` を足す。Promise は `JSValue(newPromiseIn: context, fromExecutor:)`（`JavaScriptCore` の Promise を作る API。**この呼び出しの名前と使える版は nem.mac で確かめる**）で作り、`resolve`・`reject` を `JSManagedValue` で持つ。完了は main キューで `resolve.call(withArguments:)`。JavaScriptCore は API の呼び出しが戻るときにマイクロタスクを流す（js-api §1.3 の実測）ので、§2.6 の ① は自然に満たされる。解決の後に `editor.redisplayHandler?()`（`setTimeout` のコールバックと同じ描き直し）。
 - 取り消しは `URLSessionDataTask.cancel()`（`LLMClient.send` が task を返すようにする。今は `.resume()` して捨てている）。キャンセルの誤り（`NSURLErrorCancelled`）は `取り消されました` に読み替える。tag → 走っている生成の表と、同時の数。`C-g`（`keyboard-quit`）と `load-file`（`loadFileHandler` でタイマーを止める所）から全部を取り消す。
 - 設定項目 `js-generate` を `Options.swift` の既定の登録に足す。`nem-spec` の出力（`generated/options.md`・`registry.json`）が 1 件増える。
@@ -411,14 +426,14 @@ JS の拡張は**すでに** `nem.call("shell-command", {…})` で外へ何で�
 2. `*Generate*`（記録）を必須の書式にするか（推奨: **しない**。台本に入れる必須はエコーの文言だけ）。
 3. `tools` にコマンド名でなく定義（`{name, description, input_schema}`）を渡せるか（推奨: v1 は無し。`nem.defineCommand` で足りる。必要になったら、鍵の型を文字列／オブジェクトで見分けて足す）。
 4. ツールの結果の規則（ai.md §5.4 の `ERROR:`・8000 文字・`ok`）を JS の補助関数にするか（推奨: v1 は出さない。例 1 の 10 行で足りる。書き手が増えてから）。
-5. `sleep-for` の最中に生成が解決してよいか（推奨: してはいけない。§2.6。Mac は `RunLoop.main.run` が完了のブロックを実行してしまうので、`generate` の解決は「JS が走っていないとき」に限る実装が要る）。
+5. `sleep-for` の最中に生成が解決してよいか（推奨: **してよい。タイマーと同じ扱い**〈§2.6〉。Mac は `RunLoop.main.run` が完了のブロックを実行し、Win は `sleep-for` の本体が生成の完了も回す〈§7.1 の 2〉）。入れ子で続きが走る点は書き手が避ける〈§5.5〉。
 6. `C-g` が生成の合間に押された場合の扱い（推奨: v1 は「何もしない」で、§2.5 の限界として書く。起きて困る実例が出たら票にする）。
 7. anthropic の `fallbacks`: `generate` は `ai` の形（付けない）に揃えた。単発の `llm` との差は ai.md §8 の未決のまま。
 8. ollama でモデルが空のとき: `llm` の規則（`/api/tags` の最初）に従った（`ai` は始める前に誤り）。`response.model` で実際が分かる。
 9. ollama の `-cloud` のモデル（`gemma4:31b-cloud` など、ローカルの ollama が外へ回す物）は「ローカル」ではないが、通信の宛先は loopback なので本体からは区別しない（利用者の ollama の選択）。表示名にモデル名が出る。
 10. 要求の大きさの上限（本体の件数）: 設けない。送信の表示の `<N> 文字`で利用者が気づける。
 11. 解決の続きで走る JS が 30 秒を超える問題（nem.win #17）はこの提案の外。
-12. nem.win の `spec-sync.md` の欄の語: 依頼の指定は「側 Win（提案）・nem.win 未着手」だが、追記の仕方の語（Win・両方で相談・未反映・未実装）に合わせて**側 `両方で相談`・nem.win `未実装`・nem.mac `提案中`**と書いた。
+13. `js-generate` を JS・AI から変えられなくする仕組み（`protected` な設定項目）を足すか（推奨: **本提案の外**。`shell-command` の許可と同じ議論になるので、そちらが決まるときに一緒に決める。§5.6）。
 
 ## 10. 記録（根拠にした仕様と実装）
 
