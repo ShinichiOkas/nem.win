@@ -177,6 +177,7 @@ void registerVersion(Editor& ed) {
   c.doc = L"動いている nem の版（版の番号・ビルドした commit と日時・実行ファイルの場所）と、起動の後に同じ場所の実行ファイルが"
           L"置き換えられていないかを出す。置かれている版より後に作られた版があるかは分からない。";
   c.returnType = L"string";
+  c.returns = L"版の文面（版の番号・ビルドした commit と日時・実行ファイルの場所・置き換えの有無）";
 }
 
 }  // namespace nem::core
