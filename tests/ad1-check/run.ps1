@@ -174,6 +174,28 @@ struct Y : KR { bool onKey(Editor& ed, const std::wstring& k) override { return 
     Case "R6 switchToBuffer" "src/core/View.cpp" 'void Editor::handleMouse(int e) { switchToBuffer(*b); }' "R6"
     Case "R6 splitWindow" "src/core/View.cpp" 'void Editor::handleMouse(int e) { splitWindow(*w, true); }' "R6"
 
+    # ---- 再々レビューで見つかった穴: R3 のメンバ関数ポインタ・R2 の戻り値の型・R7 の項数と順序・R5 の窓操作
+    Case "R3 (ed.*fn)(k)（メンバ関数ポインタの呼び出し）" $f ($ctx + 'void f(Editor& ed, void (Editor::*fn)(const std::wstring&), const std::wstring& k) { (ed.*fn)(k); }') "R3"
+    Case "R3 (p->*fn)(k)" $f ($ctx + 'void f(Editor* p, void (Editor::*fn)(const std::wstring&), const std::wstring& k) { (p->*fn)(k); }') "R3"
+    Case "良 R3 乗算 p.x*2" $f ($ctx + 'int g(P p) { return p.x*2; }') "pass"
+    Case "良 R3 キーを扱わないファイルの pointer-to-member" $f 'int g(N& n, int N::* member) { return n.*member; }' "pass"
+    Case "良 R3 文字列の中の .*（正規表現）" $f ($ctx + 'auto r = L"^ .*:$";') "pass"
+    Case "R2 LRESULT onKeyDown" $f 'struct W { LRESULT onKeyDown(Frame& f, int k, long lp) { return 0; } };' "R2"
+    Case "R2 int onKeyDown" $f 'struct W { int onKeyDown(Frame& f, int k) { return 0; } };' "R2"
+    Case "R2 LRESULT Foo::onKeyDown（外の定義）" $f 'LRESULT Foo::onKeyDown(Frame& f, int k) { return 0; }' "R2"
+    Case "R2 std::function の onKey メンバ" $f 'struct H { std::function<bool(Editor&, const std::wstring&)> onKey; };' "R2"
+    Case "良 R2 onKey の呼び出し（return・else）" $f 'bool g(Editor& ed, const std::wstring& k) { return onKey(ed, k); }' "pass"
+    Case "R2 名前つきの免除（Shell.cpp の onKeyDown）は通る" "src/shell/Shell.cpp" 'struct W { void onKeyDown(Frame& f, int k) {} };' "pass"
+    Case "R2 免除は Shell.cpp の onKeyDown だけ（ほかのファイルは失敗）" "src/shell/Other.cpp" 'struct W { void onKeyDown(Frame& f, int k) {} };' "R2"
+    Case "R7 3 項目 {キー, コマンド, doc}" $f 'auto t = {{L"C-x", L"save-buffer", L"doc text"}};' "R7"
+    Case "R7 Binding b{key, cmd, doc}" $f 'void f() { Binding b{L"C-x C-s", L"save-buffer", L"d"}; }' "R7"
+    Case "R7 逆順 {コマンド, キー}" $f 'auto t = {{L"save-buffer", L"C-x C-s"}};' "R7"
+    Case "R7 bindKey(コマンド, キー)" $f 'void f(R& r) { r.bindKey(L"save-buffer", L"C-x C-s"); }' "R7"
+    Case "良 R7 逆順の偽陽性（コマンドらしい語と 1 字）" $f 'auto t = {{L"foo-bar", L"x"}};' "pass"
+    foreach ($w in @("ed.selectWindow(1);", "ed.splitWindow(w, true);", "ed.deleteFrame(1);", "ed.findFile(L`"a`");", "ed.switchToBuffer(b);")) {
+        Case ("R5 shell 層の窓操作: " + $w) "src/shell/A.cpp" ("void f(Editor& ed) { " + $w + " }") "R5"
+    }
+
     # ---- 基線の作り（件数でなく場所を見る）
     $v1 = 'void f(const std::wstring& k) {
   if (k == L"C-x") {}

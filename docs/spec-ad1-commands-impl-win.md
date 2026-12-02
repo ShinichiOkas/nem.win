@@ -139,7 +139,7 @@ nem.mac には AppleScript・サービス・Dock メニュー・ドラッグ＆�
 
 | 段 | 対象ファイル（nem.win） | 試験 | 基線の行の動き |
 |---|---|---|---|
-| **0（済）** | `scripts/ad1-check.ps1`・`scripts/ad1-baseline.txt`・`tests/ad1-check/run.ps1`・`scripts/regress.ps1` | `tests/ad1-check/run.ps1`（変異試験 139 件） | 基線 149 件（R1 〜 R7。理由つき・場所で照合） |
+| **0（済）** | `scripts/ad1-check.ps1`・`scripts/ad1-baseline.txt`・`tests/ad1-check/run.ps1`・`scripts/regress.ps1` | `tests/ad1-check/run.ps1`（変異試験 161 件） | 基線 149 件（R1 〜 R7。理由つき・場所で照合） |
 | **8a** | `src/core/Keymap.cpp`（`installDefault*` の表を消し、登録簿・引きの仕組みだけ）・`resources/scripts/bindings.js`（新規。nem.mac の同じファイルを使う）・`src/core/NemApi.cpp`・`src/core/JsPort.cpp`・`include/nem/JsPort.h`・`js/worker.js`（`nem.defineKeymap`・`nem.bindKey` の第 3 引数）・`src/core/Startup.cpp`（読み込みの順序）・`src/core/Run.cpp`（入力の待ち行列）・`src/core/RegistryDump.cpp`（`when`・`keymaps` の新しい名前）・`src/core/Help.cpp`（`describe-key` の「定義した場所」）・`tests/builtin-bytes` | 台本 30・起動の測定（今のコアの表との差。W-40 は仮のまま実測で確定）・`tests/builtin-bytes` | R7（`Keymap.cpp`）の行を全部消す |
 | **1** | `include/nem/core/Editor.h`・`src/core/Run.cpp`（`handleKey`）・`Keymap.cpp`/`.h`（`KeymapStack`）・`SearchCommands.cpp`・`RegistryDump.cpp`・`Help.cpp`・`resources/scripts/bindings.js`（割り当て） | `regress.ps1` の isearch 一式（`isearch-cw` ほか）・台本 07・20＋26・`ad1-check`・registry の突き合わせ | R1（`SearchCommands.cpp` の isearch の行）・R2（`ISearch`）を消す |
 | **2** | `SearchCommands.cpp`・`Run.cpp`・`CoreCommands.cpp`・`Macros.cpp`・`bindings.js` | 台本 04・07・12・19・27・28＋ regress | R1・R2（`QueryReplaceReader`・`YesNoKey`・`AgainReader`）・R3（`CoreCommands.cpp`・`Run.cpp:292`）を消す |

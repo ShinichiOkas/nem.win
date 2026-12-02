@@ -25,6 +25,10 @@
 #   - R2 の別名は「using X = KeyReader」「typedef … KeyReader X」の形だけ。テンプレートの引数・継承の連鎖の先は見ない
 #   - R5 の insert・erase・replace は std の容器と紛れるので、Editor・Buffer らしい受け手（ed・editor・b・buf・buffer・cur）に限る
 #   - 文字列の中の JSON・独自書式の表（"{\"C-x\": \"cmd\"}" のような）。raw 文字列の 1 行ずつの表は見る
+#   - R3 の `.*`・`->*`（メンバ関数ポインタの呼び出し）は字面だけで見る（乗算の `a.*b` は書かれない前提）
+#   - 受け手・初期化の形: `Editor& e`・別名の変数・`ed.buffer()` の戻り値・`kq(L"C-g")`・`isKey(k, L"C-x")` のような関数の包みは見ない（GitHub issue にまとめた）
+#   - 偽陽性: R7 は 色の表・`join(L"/", L"abc")`・文字列リテラルの中の語に当たりうる（基線に理由つきで置く）
+#   - NUL を含むファイル（UTF-16 のソースなど）は読まない。除外したファイル名は出力に出す
 #   - JS・資源のスクリプトは走査しない（割り当ての宣言は JS が持つ）
 param(
     [string]$Exe = "",
@@ -46,6 +50,8 @@ $exemptR1 = @(
     "src/shell/ShellKeys.cpp", "src/features/terminal/TerminalKeys.cpp",
     "src/app/Conformance.cpp", "src/app/Drive.cpp"   # 検査用の打鍵の実行器（台本の語を比べる）
 )
+# R2 の名前つきの免除（ファイル → 関数名）。OS のキー事象をキー名へ翻訳する層の入口（共通仕様 §2.1「OS のキー事象からキー名への翻訳」）。キー名を決めて中核へ流すだけで操作は行わない
+$exemptR2Names = @{ "src/shell/Shell.cpp" = @("onKeyDown") }
 # handleKey を非リテラルで呼んでよい呼び元（窓の事象・JS の keys・検査用の実行器）
 $handleKeyCallers = @("src/core/Core.cpp", "src/core/NemApi.cpp", "src/app/Conformance.cpp", "src/app/Drive.cpp")
 # 走査する物: src・include の全ファイルのうちテキスト（NUL を含まない）。バイナリの拡張子だけ除く（.inc・.def・.tbl・.rc ほかの新しい種類も走査する）
@@ -83,20 +89,23 @@ $reKeyConst = Rx ('(?:\b(?:static|const|constexpr)\b[^;(){}=]*?|\b(?:std::w?stri
 $reKeyDefine = Rx ('^[ \t]*#\s*define\s+\w+\s+(?:' + $lit + ')')   # #define QUITKEY L"C-g"（マクロ経由の比較）
 $reKeyCtx = Rx '\b(?:KeyReader|onKey|onText|handleKey|handleText|rawKey|keyName|KeyDispatcher|KeyEvent|Keymap|keymap)\b|\bkey::'
 $reR2Alias = Rx '\busing\s+(\w+)\s*=[^;]*?\bKeyReader\b|\btypedef\b[^;]*?\bKeyReader\b[^;]*?(\w+)\s*;'   # KeyReader の別名（using KR = KeyReader）
-$reR2Entry = Rx '\b(?:bool|auto|void)\s+(?:\w+::)?on(?:Key|Text|Char)\w*\s*\('
-$reR2Cells = Rx '\b(?:bool|auto|virtual\s+bool)\s+(?:\w+::)?(?:key|text|mouse|keyDown|keyPress|keyUp|char)\s*\(\s*(?:\w+::)*Editor\s*&'
+$reR2Entry = Rx '(?<![\w.>])(?!return\b|else\b|case\b|co_return\b|new\b)[\w:<>,*&]+\s+(?:\w+::)*on(?:Key|Text|Char)\w*\s*\(|\bstd::function\s*<[^;{}]*>\s*(?:\w+::)*on(?:Key|Text|Char)\w*\b'
+$reR2Cells = Rx '(?<![\w.>])(?!return\b|else\b|case\b)[\w:<>,*&]+\s+(?:\w+::)?(?:key|text|mouse|keyDown|keyPress|keyUp|char)\s*\(\s*(?:\w+::)*Editor\s*&'
 $reHandleKey = Rx '(?<!\bvoid\s)(?<![\w:~])handleKey\s*\('
 $reHandleKeyLit = Rx ('(?<!\bvoid\s)(?<![\w:~])handleKey\s*\(\s*(?:std::w?string(?:_view)?\s*[({]\s*)?' + $strp + '"')
-$reHandleKeyPtr = Rx '&\s*(?:\w+::)*handleKey\b|->\*|\..\*'   # メンバ関数ポインタ経由（&Editor::handleKey）
+$reHandleKeyPtr = Rx '&\s*(?:\w+::)*handleKey\b'
+$reMemberPtrCall = Rx '->\*|\.\*'   # メンバ関数ポインタの呼び出し（(ed.*fn)(k)）。文字列の中身は空白にした版に掛け、キーを扱うファイルだけで見る
+$reStrBody = Rx '"(?:\\.|[^"\\\r\n])*"'   # メンバ関数ポインタ経由（&Editor::handleKey）
 $kLit = '(?:' + $strp + '"(?:' + $keySeq + '|[^"\s\\])")'      # キー（キー列か 1 字。狭い文字列も）
 $cLit = '(?:' + $strp + '"[a-z][a-z0-9+\-]{2,}")'              # コマンド名らしい文字列
-$reKeyCmpPair = '\{\s*' + $kLit + '\s*,\s*' + $cLit + '\s*\}'                                                          # {"C-x C-s", "save-buffer"}
-$reKeyCmpCall = '[\w>\]]\s*\(\s*\{?\s*' + $kLit + '\s*,\s*' + $cLit + '|\bbind\w*\s*\(\s*' + $kLit + '\s*,\s*' + $cLit  # f(key, cmd)・bind(…)・addBinding(…)・emplace_back(…)
+$kSeqLit = '(?:' + $strp + '"' + $keySeq + '")'                                       # キー列（1 字を含まない。逆順の形の偽陽性を避ける）
+$reKeyCmpPair = '\{\s*' + $kLit + '\s*,\s*' + $cLit + '\s*(?:,[^{}]*)?\}|\{\s*' + $cLit + '\s*,\s*' + $kSeqLit + '\s*(?:,[^{}]*)?\}'                                                          # {"C-x C-s", "save-buffer"}
+$reKeyCmpCall = '[\w>\]]\s*\(\s*\{?\s*' + $kLit + '\s*,\s*' + $cLit + '|\bbind\w*\s*\(\s*' + $kLit + '\s*,\s*' + $cLit + '|[\w>\]]\s*\(\s*\{?\s*' + $cLit + '\s*,\s*' + $kSeqLit + '|\bbind\w*\s*\(\s*' + $cLit + '\s*,\s*' + $kSeqLit  # f(key, cmd)・bind(…)・addBinding(…)・emplace_back(…)
 $reKeyCmpIdx = '\[\s*' + $kLit + '\s*\]\s*=\s*' + $cLit + '|' + '(?:' + $strp + '"' + $keySeq + '")' + '\s*:\s*' + $cLit                              # m["C-x"] = "cmd"・"C-x": "cmd"
 $reKeyCmdPair = Rx ($reKeyCmpPair + '|' + $reKeyCmpCall + '|' + $reKeyCmpIdx)
 $reRawString = Rx '(?:L|u8|u|U)?R"(?<d>[^()\\\s"]{0,16})\((?<body>(?s:.*?))\)\k<d>"'
 $reRawRow = Rx ('(?m)^[ \t]*"?(?:' + $keySeq.Replace('(?<!\w)', '') + ')"?[ \t]*[:=,\t ][ \t]*"?[a-z][a-z0-9+\-]{2,}"?[ \t]*,?[ \t]*$')   # raw 文字列の表の 1 行
-$words5 = 'setPoint|setMark|clearMark|setContent|setTextKeepingUndo|insertText|insertAtPoint|deleteRegion|killNew|killAppend|setReadOnly|setMajorMode|killBuffer|appendOutput|setModified'
+$words5 = 'setPoint|setMark|clearMark|setContent|setTextKeepingUndo|insertText|insertAtPoint|deleteRegion|killNew|killAppend|setReadOnly|setMajorMode|killBuffer|appendOutput|setModified|selectWindow|deleteWindow|deleteOtherWindows|deleteFrame|findFile|scrollRows|scrollColumns|setWindowPoint|leaveMinibuffer|selectMinibuffer|setMinibufferInput|switchToBuffer|splitWindow|otherWindow'
 $reShellEdit = Rx ('(?<![\w:~])(?:' + $words5 + ')\s*\(|\b(?:ed|ed_|editor|b|buf|buffer|cur|buf_|buffer_)\s*(?:->|\.)\s*(?:insert|erase|replace)\s*\(')   # insert・erase・replace は std の容器と紛れるので、Editor・Buffer らしい受け手に限る
 $words6 = 'setPoint|setMark|clearMark|selectWindow|deleteWindow|deleteOtherWindows|deleteFrame|findFile|scrollRows|scrollColumns|setWindowPoint|leaveMinibuffer|selectMinibuffer|setMinibufferInput|killBuffer|insertText|setContent|killNew|killAppend|switchToBuffer|splitWindow|otherWindow'
 $words6Open = 'selectWindow|deleteWindow|deleteOtherWindows|deleteFrame|findFile|scrollRows|scrollColumns|setWindowPoint|leaveMinibuffer|selectMinibuffer|killBuffer|switchToBuffer|splitWindow|otherWindow'   # 起動（コマンドラインのファイル）: *scratch* の初期化（setPoint）は対象外
@@ -140,7 +149,7 @@ $krNames = New-Object System.Collections.Generic.List[string]
 $krNames.Add("KeyReader")
 foreach ($f in $files) {
     $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
-    if ([Array]::IndexOf($bytes, [byte]0) -ge 0) { continue }
+    if ([Array]::IndexOf($bytes, [byte]0) -ge 0) { Write-Host ("[ad1] 走査から除外（NUL を含む）: " + $f.FullName.Substring($repo.Length + 1)); continue }
     $raw = $utf8.GetString($bytes)
     $stripped = $reStrip.Replace($raw, $evalStrip)
     foreach ($m in $reR2Alias.Matches($stripped)) { foreach ($gi in 1, 2) { if ($m.Groups[$gi].Success) { $krNames.Add($m.Groups[$gi].Value) } } }
@@ -183,10 +192,12 @@ foreach ($doc in $docs) {
     $r2 += $reR2Entry.Matches($stripped)
     $r2 += $reR2Alias.Matches($stripped)
     $r2 += $reR2Cells.Matches($stripped)
+    if ($exemptR2Names.ContainsKey($rel)) { $nm = $exemptR2Names[$rel]; $r2 = @($r2 | Where-Object { $v = $_.Value; -not ($nm | Where-Object { $v -match [regex]::Escape($_) }) }) }
     if ($r2.Count) { Add-Hits $rel "R2" $stripped $rawLines $ls $r2 }
 
     if ($handleKeyCallers -contains $rel) { $r3 = $reHandleKeyLit.Matches($stripped) } else { $r3 = $reHandleKey.Matches($stripped) }
     $r3 = @($r3) + @($reHandleKeyPtr.Matches($stripped))
+    if ($keyCtx) { $codeOnly = $reStrBody.Replace($stripped, [System.Text.RegularExpressions.MatchEvaluator] { param($m) '"' + (' ' * ($m.Length - 2)) + '"' }); $r3 = @($r3) + @($reMemberPtrCall.Matches($codeOnly)) }
     if ($r3.Count) { Add-Hits $rel "R3" $stripped $rawLines $ls $r3 }
 
     foreach ($sd in $shellDirs) {
