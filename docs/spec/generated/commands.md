@@ -1,6 +1,6 @@
 <!-- 生成物: swift run nem-spec で作る。手で直さない -->
 
-# コマンドの登録簿（260 個）
+# コマンドの登録簿（263 個）
 
 列の意味は docs/spec/commands.md。remote: read＝既定で外から呼べる／write＝remote-allow-write のときだけ／never＝外からは呼べない。rec＝キーボードマクロに記録する。int＝対話で引数を集める。
 
@@ -45,6 +45,7 @@
 | `create-file` |  | **path**:string<br>**text**:string | `string` 行数 | write | ✓ |  | ファイル path の中身を text にして保存する（新しいファイル・小さなファイルを一度に書く。大きなファイルは apply-patch で部分を） |
 | `current-message` |  |  | `string` 文言 | read |  |  | エコー領域の文言を返す |
 | `customize` |  |  | `null`  | write |  |  | 設定項目と顔（色）を *Customize* に並べて変える・保存する（M-x customize・⌘,） |
+| `customize-external-tools` |  |  | `null`  | write |  |  | 外部ツール（grep・シェル・端末・compile・WebView2・AI・外からの口）の状態を調べて並べる（g で調べ直す） |
 | `customize-group` |  | **group**:string | `null`  | write |  | ✓ | グループの設定項目だけを並べる |
 | `customize-mode` |  |  | `null`  | write | ✓ |  | Custom モードにする。設定項目と顔の一覧。RET 変える・C-c C-c 保存・r 既定に戻す |
 | `customize-next` | `TAB (customize-mode)` `n (customize-mode)` |  | `null`  | write |  |  | 次の項目へ（n・TAB） |
@@ -111,6 +112,7 @@
 | `frame-list` |  |  | `array` [{id, buffer, windows, selected}] | read |  |  | フレームの一覧を返す |
 | `fundamental-mode` |  |  | `null`  | write | ✓ |  | Fundamental モードにする。特別な扱いの無いモード |
 | `get-option` |  | **name**:string | `any` 値 | read |  |  | 設定項目の値を返す（いまのバッファでの値） |
+| `global-set-key` |  | **key**:string<br>**command**:string | `null`  | write |  |  | 全体のキーマップにキー列を割り当てる |
 | `goto-char` |  | **position**:integer | `integer` 移った位置（バッファの範囲に寄せたもの） | write | ✓ | ✓ | 位置 position へ移る |
 | `goto-line` | `M-g M-g` `M-g g` | **line**:integer | `integer` 移った位置 | write | ✓ | ✓ | line 行目（1 始まり）の行頭へ移る |
 | `grep` |  | pattern:string=null<br>directory:string=null<br>command:string=null<br>limit:integer=`200` | `string\|null` pattern を渡したとき: 結果の行と件数 | write | ✓ | ✓ | ファイルの中を探して結果を *grep* に出す（C-x ` で次の結果へ）。pattern を渡すと待って結果の行（ファイル:行:本文）を返す（AI・MCP 向け） |
@@ -149,6 +151,7 @@
 | `llm-set-api-key` |  |  | `null`  | never | ✓ |  | API キーをキーチェーンに保存する（提供元は TAB で補完） |
 | `llm-set-model` |  | **model**:string | `string` 提供元とモデルの表示 | write |  | ✓ | 選んでいる LLM のモデルを変える（提供元にあるモデルを TAB で補完） |
 | `load-file` |  | **path**:string | `string` ok | write | ✓ | ✓ | JavaScript のファイルを nem に読み込む（拡張。誤りがあれば投げる） |
+| `local-set-key` |  | **key**:string<br>**command**:string | `null`  | write |  |  | いまのメジャーモードのキーマップにキー列を割り当てる |
 | `make-frame` | `C-x 5 2` |  | `integer` フレームの数 | write | ✓ |  | 新しいフレーム（macOS の窓）を作り、いまのバッファを出す（C-x 5 2） |
 | `mark-paragraph` | `M-h` |  | `null`  | write | ✓ |  | 段落を領域にする（M-h） |
 | `mark-whole-buffer` | `C-x h` |  | `null`  | write | ✓ |  | バッファ全体を領域にする |
@@ -180,12 +183,12 @@
 | `other-window` | `C-x o` | count:integer=`1` | `null`  | write | ✓ |  | count 個先の窓を選ぶ |
 | `package-describe` |  | args:object=null | `null`  | write | ✓ |  | package-describe: 名前のパッケージを *Help* に説明する（M-x describe-package の表示） |
 | `package-menu-describe-package` | `? (package-menu-mode)` `RET (package-menu-mode)` | args:object=null | `null`  | write | ✓ |  | package-menu: ポイントの行のパッケージを説明する |
-| `package-menu-execute` | `x (package-menu-mode)` | args:object=null | `null`  | write | ✓ |  | 未実装（パッケージ管理は予約） |
-| `package-menu-mark-delete` | `d (package-menu-mode)` | args:object=null | `null`  | write | ✓ |  | 未実装（パッケージ管理は予約） |
-| `package-menu-mark-install` | `i (package-menu-mode)` | args:object=null | `null`  | write | ✓ |  | 未実装（パッケージ管理は予約） |
-| `package-menu-mark-upgrades` | `U (package-menu-mode)` | args:object=null | `null`  | write | ✓ |  | 未実装（パッケージ管理は予約） |
-| `package-menu-mode` |  |  | `null`  | write | ✓ |  | Packages モードにする。パッケージの一覧。RET か ? でその行の説明、g で読み直し、q で閉じる |
-| `package-menu-refresh` | `g (package-menu-mode)` | args:object=null | `null`  | write | ✓ |  | package-menu: 一覧を読み直す |
+| `package-menu-execute` | `x (package-menu-mode)` |  | `null`  | write |  |  | （未実装）未実装（パッケージ管理は予約）: 印の付いた操作を実行する（x） |
+| `package-menu-mark-delete` | `d (package-menu-mode)` |  | `null`  | write |  |  | （未実装）未実装（パッケージ管理は予約）: 削除の印を付ける（d） |
+| `package-menu-mark-install` | `i (package-menu-mode)` |  | `null`  | write |  |  | （未実装）未実装（パッケージ管理は予約）: インストールの印を付ける（i） |
+| `package-menu-mark-upgrades` | `U (package-menu-mode)` |  | `null`  | write |  |  | （未実装）未実装（パッケージ管理は予約）: 更新できるものに印を付ける（U） |
+| `package-menu-mode` |  |  | `null`  | write | ✓ |  | Packages モードにする。パッケージの一覧。RET か ? でその行の説明、g か r で読み直し（revert-buffer）、q で閉じる |
+| `package-user-directory` |  |  | `string` user-scripts-directory を絶対パスにした文字列 | write | ✓ |  | user package の置き場（user-scripts-directory を絶対パスにした物）を返す。フォルダは作らない |
 | `point` |  |  | `integer` 0 始まりの文字位置 | read |  |  | ポイントの位置を返す |
 | `point-to-register` | `C-x r SPC` | **register**:string | `null`  | write | ✓ | ✓ | ポイントの位置をレジスタに覚える（C-x r SPC） |
 | `preview-buffer` | `C-c C-c p (markdown-mode)` |  | `boolean` プレビューできたか | write |  |  | バッファのプレビューを別の窓に出す（Markdown など。打つと追従する） |
@@ -197,7 +200,7 @@
 | `pwd` |  |  | `string` ディレクトリ | read |  |  | いまのバッファのカレントディレクトリを示す |
 | `query-replace` | `M-%` | **from**:string<br>**to**:string<br>answers:string=null | `integer` 置き換えた数 | write |  | ✓ | 一致を一つずつ確かめながら置き換える（M-%。領域があれば領域の中だけ） |
 | `query-replace-regexp` | `C-M-%` | **from**:string<br>**to**:string<br>answers:string=null | `integer` 置き換えた数 | write |  | ✓ | 正規表現の一致を一つずつ確かめながら置き換える（C-M-%） |
-| `quit-window` | `q (package-menu-mode)` `q (special-mode)` |  | `null`  | write | ✓ |  | この窓から今のバッファを外し、前のバッファを出す（q） |
+| `quit-window` | `q (special-mode)` |  | `null`  | write | ✓ |  | この窓から今のバッファを外し、前のバッファを出す（q） |
 | `re-search-backward` |  | **regexp**:string<br>count:integer=`1` | `integer` 移った位置 | write | ✓ | ✓ | ポイントから前へ正規表現 regexp を探し、count 個目の一致の頭へ移る |
 | `re-search-forward` |  | **regexp**:string<br>count:integer=`1` | `integer` 移った位置 | write | ✓ | ✓ | ポイントから後ろへ正規表現 regexp を探し、count 個目の一致の後ろへ移る |
 | `read-only-mode` | `C-x C-q` | arg:integer=null | `null`  | write | ✓ |  | read-only-mode を入り切りする（arg: 1 で入れる、0 で切る、省略で反転）。バッファを読み取り専用にする・戻す（C-x C-q） |
@@ -206,7 +209,7 @@
 | `redo` |  |  | `null`  | write |  |  | （未実装）未実装 |
 | `region` |  |  | `object\|null` {start, end, text, active} か null | read |  |  | 領域を返す（マークが無ければ null。active は強調されている＝使ってよい領域か） |
 | `replace-text` |  | **old**:string<br>**new**:string<br>all:boolean=`false`<br>buffer:string=null | `string` 置き換えた数と行 | write | ✓ |  | 文字列 old をちょうど 1 か所だけ new に置き換える（小さな修正。0 か所・複数なら書き換えずに行番号を返す。all が真なら全部） |
-| `revert-buffer` | `g (special-mode)` |  | `null`  | write | ✓ |  | ファイルの内容で読み直す（編集は捨てる。Dired では一覧を読み直す・g） |
+| `revert-buffer` | `g (special-mode)` `r (package-menu-mode)` |  | `null`  | write | ✓ |  | ファイルの内容で読み直す（編集は捨てる。Dired では一覧を読み直す・g） |
 | `revert-buffer-with-coding-system` | `C-x RET r` | coding:string=null | `null`  | write | ✓ | ✓ | ファイルを文字コードを指定して読み直す（C-x RET r。省略なら判定し直す） |
 | `save-buffer` | `C-x C-s` | path:string=null | `null`  | write | ✓ | ✓ | バッファを保存する。ファイルが無ければ path に |
 | `save-buffers-kill-terminal` | `C-x C-c` |  | `null`  | never |  |  | 終了する（未保存があれば確かめる） |

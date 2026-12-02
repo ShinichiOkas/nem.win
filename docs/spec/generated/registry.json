@@ -740,6 +740,19 @@
       "returnType" : "null"
     },
     {
+      "doc" : "外部ツール（grep・シェル・端末・compile・WebView2・AI・外からの口）の状態を調べて並べる（g で調べ直す）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "customize-external-tools",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "グループの設定項目だけを並べる",
       "implemented" : true,
       "interactive" : true,
@@ -1961,6 +1974,30 @@
       "returnType" : "any"
     },
     {
+      "doc" : "全体のキーマップにキー列を割り当てる",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "global-set-key",
+      "params" : [
+        {
+          "doc" : "キー列",
+          "name" : "key",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "doc" : "コマンド名",
+          "name" : "command",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "位置 position へ移る",
       "implemented" : true,
       "interactive" : true,
@@ -2640,6 +2677,30 @@
       "returnType" : "string"
     },
     {
+      "doc" : "いまのメジャーモードのキーマップにキー列を割り当てる",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "local-set-key",
+      "params" : [
+        {
+          "doc" : "キー列",
+          "name" : "key",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "doc" : "コマンド名",
+          "name" : "command",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "新しいフレーム（macOS の窓）を作り、いまのバッファを出す（C-x 5 2）",
       "implemented" : true,
       "interactive" : false,
@@ -3241,95 +3302,71 @@
       "returnType" : "null"
     },
     {
-      "doc" : "未実装（パッケージ管理は予約）",
-      "implemented" : true,
+      "doc" : "未実装（パッケージ管理は予約）: 印の付いた操作を実行する（x）",
+      "implemented" : false,
       "interactive" : false,
       "keys" : [
         "x (package-menu-mode)"
       ],
       "name" : "package-menu-execute",
       "params" : [
-        {
-          "default" : null,
-          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
-          "name" : "args",
-          "required" : false,
-          "type" : "object"
-        }
+
       ],
-      "recordable" : true,
+      "recordable" : false,
       "remote" : "write",
       "returns" : "",
       "returnType" : "null"
     },
     {
-      "doc" : "未実装（パッケージ管理は予約）",
-      "implemented" : true,
+      "doc" : "未実装（パッケージ管理は予約）: 削除の印を付ける（d）",
+      "implemented" : false,
       "interactive" : false,
       "keys" : [
         "d (package-menu-mode)"
       ],
       "name" : "package-menu-mark-delete",
       "params" : [
-        {
-          "default" : null,
-          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
-          "name" : "args",
-          "required" : false,
-          "type" : "object"
-        }
+
       ],
-      "recordable" : true,
+      "recordable" : false,
       "remote" : "write",
       "returns" : "",
       "returnType" : "null"
     },
     {
-      "doc" : "未実装（パッケージ管理は予約）",
-      "implemented" : true,
+      "doc" : "未実装（パッケージ管理は予約）: インストールの印を付ける（i）",
+      "implemented" : false,
       "interactive" : false,
       "keys" : [
         "i (package-menu-mode)"
       ],
       "name" : "package-menu-mark-install",
       "params" : [
-        {
-          "default" : null,
-          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
-          "name" : "args",
-          "required" : false,
-          "type" : "object"
-        }
+
       ],
-      "recordable" : true,
+      "recordable" : false,
       "remote" : "write",
       "returns" : "",
       "returnType" : "null"
     },
     {
-      "doc" : "未実装（パッケージ管理は予約）",
-      "implemented" : true,
+      "doc" : "未実装（パッケージ管理は予約）: 更新できるものに印を付ける（U）",
+      "implemented" : false,
       "interactive" : false,
       "keys" : [
         "U (package-menu-mode)"
       ],
       "name" : "package-menu-mark-upgrades",
       "params" : [
-        {
-          "default" : null,
-          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
-          "name" : "args",
-          "required" : false,
-          "type" : "object"
-        }
+
       ],
-      "recordable" : true,
+      "recordable" : false,
       "remote" : "write",
       "returns" : "",
       "returnType" : "null"
     },
     {
-      "doc" : "Packages モードにする。パッケージの一覧。RET か ? でその行の説明、g で読み直し、q で閉じる",
+      "doc" : "Packages モードにする。パッケージの一覧。RET か ? でその行の説明、g か r で読み直し（revert-buffer）、q で閉じる",
       "implemented" : true,
       "interactive" : false,
       "name" : "package-menu-mode",
@@ -3342,26 +3379,17 @@
       "returnType" : "null"
     },
     {
-      "doc" : "package-menu: 一覧を読み直す",
+      "doc" : "user package の置き場（user-scripts-directory を絶対パスにした物）を返す。フォルダは作らない",
       "implemented" : true,
       "interactive" : false,
-      "keys" : [
-        "g (package-menu-mode)"
-      ],
-      "name" : "package-menu-refresh",
+      "name" : "package-user-directory",
       "params" : [
-        {
-          "default" : null,
-          "doc" : "コマンドに渡す引数（JS の関数の第 1 引数）",
-          "name" : "args",
-          "required" : false,
-          "type" : "object"
-        }
+
       ],
       "recordable" : true,
       "remote" : "write",
-      "returns" : "",
-      "returnType" : "null"
+      "returns" : "user-scripts-directory を絶対パスにした文字列",
+      "returnType" : "string"
     },
     {
       "doc" : "ポイントの位置を返す",
@@ -3588,7 +3616,6 @@
       "implemented" : true,
       "interactive" : false,
       "keys" : [
-        "q (package-menu-mode)",
         "q (special-mode)"
       ],
       "name" : "quit-window",
@@ -3770,7 +3797,8 @@
       "implemented" : true,
       "interactive" : false,
       "keys" : [
-        "g (special-mode)"
+        "g (special-mode)",
+        "r (package-menu-mode)"
       ],
       "name" : "revert-buffer",
       "params" : [
@@ -6396,7 +6424,7 @@
       "syntax" : true
     },
     {
-      "doc" : "パッケージの一覧。RET か ? でその行の説明、g で読み直し、q で閉じる",
+      "doc" : "パッケージの一覧。RET か ? でその行の説明、g か r で読み直し（revert-buffer）、q で閉じる",
       "electricChars" : [
 
       ],
@@ -6422,16 +6450,12 @@
           "key" : "d"
         },
         {
-          "command" : "package-menu-refresh",
-          "key" : "g"
-        },
-        {
           "command" : "package-menu-mark-install",
           "key" : "i"
         },
         {
-          "command" : "quit-window",
-          "key" : "q"
+          "command" : "revert-buffer",
+          "key" : "r"
         },
         {
           "command" : "package-menu-execute",

@@ -261,9 +261,8 @@
 | `RET` | `package-menu-describe-package` |
 | `U` | `package-menu-mark-upgrades` |
 | `d` | `package-menu-mark-delete` |
-| `g` | `package-menu-refresh` |
 | `i` | `package-menu-mark-install` |
-| `q` | `quit-window` |
+| `r` | `revert-buffer` |
 | `x` | `package-menu-execute` |
 
 ## メジャーモード special-mode

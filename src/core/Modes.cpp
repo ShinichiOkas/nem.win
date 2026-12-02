@@ -97,6 +97,8 @@ void ModeRegistry::defineMajorMode(MajorModeDecl d) {
 
     const std::wstring name = d.name;
     const bool redefine = majors_.count(name) > 0;
+    // 全てのメジャーモードは <mode>-hook を持つ（js-api §3.5。登録簿 hooks にも載る。JS が定義したモードも同じ）
+    hooks_.declare(name + L"-hook");
 
     // 古い規則を表から除き、新しい規則を末尾（最も優先）に足す。
     autoModeRules_.erase(std::remove_if(autoModeRules_.begin(), autoModeRules_.end(),
@@ -266,6 +268,7 @@ void ModeRegistry::defineMinorMode(MinorModeDecl d) {
     auto keymap = std::make_unique<Keymap>();
     for (const auto& [seq, cmd] : d.keys) keymap->bind(seq, cmd);
     const std::wstring name = d.name;
+    hooks_.declare(name + L"-hook");   // マイナーモードも <mode>-hook を持つ（登録簿 hooks に載る）
     MinorEntry& e = minors_[name];
     e.decl = std::move(d);
     e.keymap = std::move(keymap);
