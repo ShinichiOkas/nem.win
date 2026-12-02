@@ -53,7 +53,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 ## 確かめと記録
 
 - 共通仕様の写し `docs/spec` は nem.mac の pin と常に一致させる（`scripts\sync-spec.ps1`。`-Check` が `build.ps1`・`scripts\regress.ps1`・pre-commit〔`install.bat` が `core.hooksPath` を設定〕で走る）。pin を上げる commit には `docs/spec` の同期を含める。共有の built-in JS の正は nem.mac の `Resources/modes/`（W-9）
-- 揃っていることの確かめは `generated/registry.json` との突き合わせ（`external/nem.mac/scripts/spec-diff.py`。`scripts/conformance.ps1` から走る）と、台本 `conformance/*.json` を nem.win の実行器で通すこと（conformance.md）
+- 揃っていることの確かめは、nem.win の実機と `docs/spec/` の機械比較（`scripts/iface-diff.ps1`。差は全部エラー。許される差は `docs/osdepend/` の根拠つき宣言だけ）と、台本 `docs/spec/conformance/*.json` を nem.win の実行器で通すこと（`scripts/conformance.ps1`。conformance.md）。nem.mac とは比較しない
 - Windows 固有の決定は本リポジトリの `docs/decisions.md`（W-* の番号）
 ## 方針（2026-11-30 師匠の決定）
 
