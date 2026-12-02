@@ -18,7 +18,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 |---|---:|---|
 | **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
 | **Win → Mac**（nem.win で足した・違えた。nem.mac は未反映） | 21 | [2](#2-win--mac-の反映が要る) |
-| **相談・提案中**（どちらもまだ変えていない） | 21 | [3](#3-相談提案中どちらもまだ変えていない) |
+| **相談・提案中**（どちらもまだ変えていない） | 29 | [3](#3-相談提案中どちらもまだ変えていない) |
 | 反映が済んでいるもの | 18 | [4](#4-反映が済んでいるもの) |
 | Windows 固有（nem.mac は対象外） | 10 | [5](#5-windows-固有nemmac-は対象外) |
 
@@ -52,9 +52,9 @@ nem.win の側に今ある違い。「提案中」は nem.win の記録に案と
 | [S-61](#s-61) | 12-01 | Win | JS のコマンドが保存したマクロを置き換えたら、起動の知らせに出す | [platform §4 W-21][p4] | 起動版 | 提案中 | [a392aee][w-a392aee] | 0.2 候補 |
 | [S-66](#s-66) | 12-02 | Win | `M-x version`（今動いているバイナリが最新かを確かめる） | [W-34][wdec] | 起動版 | 未反映（72bc637 の登録簿に無い） | [#35][i35]・[9e8d507][w-9e8d507] | 0.2 候補 |
 | [S-67](#s-67) | 12-02 | Win | 版の表記 `nem 大版.小版.修正番号 (commit, 日時)`。大版.小版が同じなら同じ共通仕様に対応 | [版の表記](spec-versioning.md) | 起動版（`nem 0.1.1` から） | 未反映（[提案](spec-versioning.md#nemmac-への提案)） | [#38][i38] | 0.2 候補 |
-| [S-68](#s-68) | 12-02 | Win | Win で追加: 同梱の拡張 `M-x tetris`（AI が作成）。nem.mac は未反映（同じファイルを置けば動く想定。Mac での確かめは未実施） | 仕様書なし（[作った記録](ai-tetris.md)） | 起動版（実物のキーボードでは未確認） | 未反映 | [#45][i45]・[3e4daed][w-3e4daed] | 0.2 候補 |
+| [S-68](#s-68) | 12-02 | Win | Win で追加: 同梱のパッケージ（built-in package）`M-x tetris`（AI が作成）。nem.mac は未反映（同じファイルを置けば動く想定。Mac での確かめは未実施） | 仕様書なし（[作った記録](ai-tetris.md)） | 起動版（実物のキーボードでは未確認） | 未反映 | [#45][i45]・[3e4daed][w-3e4daed] | 0.2 候補 |
 | S-69 | 12-02 | Win | JS から LLM を 1 回呼ぶ `nem.generate(request)`（Promise）と `nem.cancelGenerate(tag)`。ツールは実行せず JS が往復する。設定項目 `js-generate`（既定オン・利用者の決定 J-1）を 1 つ | [提案の文書][prop-gen]・[W-35][wdec] | 起動版（0.1.6。本物の確認は ollama だけ。鍵の要る提供元は偽の応答のみ） | 提案中（nem.mac は未実装） | [#47][i47] | 未定 |
-| [S-70](#s-70) | 12-02 | Win | Win で追加: 同梱の拡張 `M-x doctor`（LLM とチャットする。Claude Code が作成）。名前だけ GNU Emacs の同名コマンドから借りた（中身は LLM とのチャット）。`nem.generate`（S-69）に依存するので、nem.mac は S-69 が入るまで動かない | 仕様書なし（`modes/doctor.js`・`tests/doctor/`） | 起動版（`nem 0.1.7`。実物のキーボードでは未確認） | 未反映（S-69 に依存） | [#49][i49] | 未定 |
+| [S-70](#s-70) | 12-02 | Win | Win で追加: 同梱のパッケージ（built-in package）`M-x doctor`（LLM とチャットする。Claude Code が作成）。名前だけ GNU Emacs の同名コマンドから借りた（中身は LLM とのチャット）。`nem.generate`（S-69）に依存するので、nem.mac は S-69 が入るまで動かない | 仕様書なし（`modes/doctor.js`・`tests/doctor/`） | 起動版（`nem 0.1.7`。実物のキーボードでは未確認） | 未反映（S-69 に依存） | [#49][i49] | 未定 |
 
 ## 3. 相談・提案中（どちらもまだ変えていない）
 
@@ -83,6 +83,14 @@ nem.win の側に今ある違い。「提案中」は nem.win の記録に案と
 | [S-60](#s-60) | 12-01 | 両方で相談 | 端末への貼り付けで、貼り付けの終わりの制御列を取り除いていない | [terminal §7.5][t75] | 今の動きのまま | 提案中 | [#7][i7] | 未定 |
 | S-62 | 12-01 | 両方で相談 | y/n・yes/no の問いで日本語入力を閉じない | [keys §7.2][k72] | 今の仕様のまま | 提案中 | [#10][i10] | 未定 |
 | [S-63](#s-63) | 12-01 | 両方で相談 | 仕様の文の直し: 画面の章で、書いていない・読みが分かれる所 | [display][d] | nem.mac のコードに合わせた | 提案中 | [提案の覚え][prop-wrap] | 未定 |
+| [S-71](#s-71) | 12-02 | 両方で相談 | 利用者の JS の置き場 `~/.nem/scripts/`（設定項目 `user-scripts-directory`）と、起動の順（既定値 → custom.json → built-in package → **user package** → init.js → コマンドラインのファイル）。`custom.json` にだけ効く設定項目 `package-load-list` も同じ層 | [提案の文書 §3][prop-pkg] | 未実装 | 提案中 | [#51][i51] | 未定 |
+| [S-72](#s-72) | 12-02 | 両方で相談 | パッケージのヘッダ（先頭の `//` コメントに `Version:`・`Package-Requires:`・`Keywords:`・`URL:`・`Author:`。Emacs の規約に倣う。ヘッダ無しの JS も有効） | [提案の文書 §4][prop-pkg] | 未実装 | 提案中 | [#51][i51] | 未定 |
+| [S-73](#s-73) | 12-02 | 両方で相談 | 必要な機能と版の宣言: `nem.features()`・`nem.specVersion`・機能ごとの版（`generate 1` のように。共通仕様の一部）。満たさないパッケージは読まず理由を出す | [提案の文書 §5][prop-pkg] | 未実装 | 提案中 | [#51][i51] | 未定 |
+| [S-74](#s-74) | 12-02 | 両方で相談 | `nem.packages()`・`M-x list-packages`・`M-x describe-package`（`C-h P`）。同梱の JS `packages.js` | [提案の文書 §4.2・§7][prop-pkg] | 未実装 | 提案中 | [#51][i51] | 未定 |
+| [S-75](#s-75) | 12-02 | 両方で相談 | 起動の引数 `-q`・`--no-init-file`（init.js・custom.json・user package を読まない。Emacs と同じ名前）と、一部だけ止める設定項目 `package-load-list` | [提案の文書 §6][prop-pkg] | 未実装 | 提案中 | [#51][i51] | 未定 |
+| [S-76](#s-76) | 12-02 | 両方で相談 | **分離設計**: 実行ファイル・共通仕様・機能・built-in package・user package・設定の版と更新の方法を分ける。**JS の追加・更新だけでは実行ファイルを作り直さず、修正番号も上げない** | [提案の文書 §8][prop-pkg]・[版の表記](spec-versioning.md) | 決まりは書いた（spec-versioning.md）。以降の JS だけの追加では修正番号を上げない | 提案中 | [#51][i51] | 未定 |
+| [S-77](#s-77) | 12-02 | 両方で相談 | パッケージ管理（Emacs の `package-install`・`package-archives`・`package-check-signature`・`package-upgrade`）は **v1 の範囲外**。名前・置き場（`package-user-dir`）だけ将来に予約 | [提案の文書 §9][prop-pkg] | 未実装（将来） | 提案中 | [#51][i51] | 未定 |
+| [S-78](#s-78) | 12-02 | 両方で相談 | **用語の統一**（Emacs 文化に揃える）: library・package・built-in package・user package・feature。「拡張」「extension」「user-mode」を使わない | [提案の文書 §2][prop-pkg] | 文書は直した | 提案中 | [#51][i51] | 未定 |
 
 ## 4. 反映が済んでいるもの
 
@@ -250,6 +258,30 @@ CP932 と読めるバイナリも、同じ形でバイトが変わる。S-12 に
 #### S-63
 挙げた点は、(1) 横スクロールの右の `$` を出す条件の式が無い (2) 本文の最後の行より下を押した扱いが無い (3) 桁の幅より広い字形の扱いが無い (4) 台本 22 は横のずれを確かめていない。72bc637 の画面の章に足されたのは罫線の §11 で、この 4 点の追記は無い。
 
+#### S-71
+`user-scripts-directory`（既定 `~/.nem/scripts`）の直下の `*.js` を、built-in package の後・`init.js` の前に名前順で読む。下位のフォルダ・`.`/`#`/`~` で始まる名前は読まない。同名のファイルは両方読み、後が勝つ。`package-load-list`（既定 `["all"]`）はこの層にだけ効き、**どちらも `custom.json` からだけ効く**（init.js より前に要るため）。Emacs の User Lisp ディレクトリ（`user-lisp-directory`・init より前）に当たる。nem.win の実装の足がかり: `Startup.cpp` と `JsPort::loadStartup`。
+
+#### S-72
+ヘッダは JS のコメントなので、古い nem・nem.mac の古い版では無視され動作が変わらない。同梱の `doctor.js`・`tetris.js` と nem.mac 共通の `Resources/modes` は、この提案でバイトを変えない（ヘッダ無しの JS として有効）。
+
+#### S-73
+仕様の版 0.2 は中身が未確定なので、`nem.generate` を実装済みの nem.win も仕様の版は 0.1 のまま。仕様の版だけを要求の単位にすると `doctor.js` が読めなくなるので、機能ごとの版を持つ。機能は js-api §3 の節のまとまり（`buffer`・`command`・`option`・`mode`・`hook`・`face`・`project`・`timer`・`ai-preset`・`platform`・`generate`・`package`）で、出発は全部 1.0。互換を保つ追加は小版・壊す変更は大版。要求の判定は `nem`＝以上、機能＝大版が同じで小版が以上。**機能 `generate` は nem.mac が S-69 を取り込むまで nem.mac の `nem.features()` に無い。**
+
+#### S-74
+`list-packages` は読み取り専用の `*Packages*`（`package-menu-mode`）。Emacs の `i`・`d`・`x`・`U` は予約（v1 は未実装）。`M-x version` は実行ファイルの版だけ（変えない）。
+
+#### S-75
+nem には今 `-q` が無い。Emacs の `-q` は init ファイルとインストール済みパッケージの自動有効化を止める（Startup Summary の手順 7・8・14）。`-Q`・`--no-site-lisp` は nem に site-lisp も起動の画面も無いので作らない。`-q` の起動では `custom.json` へ保存しない案（推奨）。
+
+#### S-76
+nem.win の決まりは [spec-versioning.md](spec-versioning.md) に書いた。0.1.5（`tetris`）・0.1.7（`doctor`）は JS だけの追加でも修正番号を上げていたが、この決まり以降は上げない。nem.mac の built-in package は署名したアプリの中なので、更新はアプリの更新（固有）。
+
+#### S-77
+Emacs の `package.el` に当たる物。ダウンロードして実行する形になるので、署名・信頼の方針が先。置き場の推奨: 管理される物は `~/.nem/packages/<名前>-<版>/`（`package-user-dir`）、手で置く物は `scripts/`。
+
+#### S-78
+Emacs の用語との対応表は [提案の文書 §2][prop-pkg]。既存の文書の直し: この追跡表の S-68・S-70、[proposal-generate.md](proposal-generate.md)、[spec-versioning.md](spec-versioning.md)、issue #51。built-in package のディレクトリ名 `modes` は変えない（未決 9）。
+
 ### Windows 固有
 
 #### S-03
@@ -286,7 +318,7 @@ nem.win の同梱の置き場は根の `modes/`（nem.mac の submodule の分�
 
 **何を書くか。**
 
-- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-71。
+- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-79。
 - 日付は、変更した日（提案は記録した日）。2026 年は月日だけを書く。
 - 「側」は **Win**（nem.win で変えた・気づいて違えた）、**Mac**（nem.mac で変えた）、**両方で相談**（どちらもまだ変えていない）。根拠（commit か文書）が無ければ「不明」と書き、推測で埋めない。
 - 仕様書があれば、節までのリンクを付ける。nem.mac の文書は commit を固定した URL、nem.win の文書は相対リンク。無ければ「仕様書なし」。
@@ -375,6 +407,7 @@ nem.win の同梱の置き場は根の `modes/`（nem.mac の submodule の分�
 [prop-table]: proposal-markdown-table.md
 [prop-wrap]: proposal-wrap-linenumbers.md
 [prop-gen]: proposal-generate.md
+[prop-pkg]: proposal-packages.md
 [i1]: https://github.com/ShinichiOkas/nem.win/issues/1
 [i2]: https://github.com/ShinichiOkas/nem.win/issues/2
 [i3]: https://github.com/ShinichiOkas/nem.win/issues/3
@@ -439,3 +472,4 @@ nem.win の同梱の置き場は根の `modes/`（nem.mac の submodule の分�
 [w-3e4daed]: https://github.com/ShinichiOkas/nem.win/commit/3e4daed
 [i47]: https://github.com/ShinichiOkas/nem.win/issues/47
 [i49]: https://github.com/ShinichiOkas/nem.win/issues/49
+[i51]: https://github.com/ShinichiOkas/nem.win/issues/51
