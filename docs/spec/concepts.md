@@ -467,7 +467,7 @@ Editor（1 つ）
 
 - **必須**: 履歴は**名前ごと**に持つ。中身は確定した入力の列で、**古い順**（最新が末尾）。上限は 100（超えたら古いものから捨てる）。
 - **必須**: 確定した入力を足すとき、同じ文字列があれば前から除いて末尾へ移す。空の入力・中止した入力・伏せ字の入力は足さない。
-- **必須**: 履歴の名前: `command`（M-x）・`file`・`buffer`・`option`・`shell-command`・`grep`・`compile`・`ai`・`llm-provider`・`llm-model`・`replace`・`replace-regexp`・`occur`（`occur` の正規表現）・`face`（`highlight-regexp` などの顔の名前。Emacs の `face-name-history` に当たる）・`minibuffer`（指定の無いもの）。
+- **必須**: 履歴の名前: `command`（M-x）・`file`・`buffer`・`option`・`shell-command`・`grep`・`compile`・`ai`・`llm-provider`・`llm-model`・`replace`・`replace-regexp`・`occur`（occur の正規表現）・`face`（highlight-regexp などの顔の名前。Emacs の face-name-history に当たる）・`minibuffer`（指定の無いもの）。
 - **必須**: `M-p`・`<up>`（`previous-history-element`）で古い方へ、`M-n`・`<down>`（`next-history-element`）で新しい方へ。
   - 最初の `M-p` の前に、打ちかけの入力を退避する。新しい側の端を越えると、退避した入力へ戻る。
   - 古い側の端では ` [Beginning of history; no preceding item]`、新しい側の端を越えようとすると ` [End of history; no default available]`。履歴を使わない読み込み（伏せ字）では ` [No history]`。
