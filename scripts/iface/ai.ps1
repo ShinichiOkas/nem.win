@@ -1,0 +1,242 @@
+﻿# 抽出器: ai（docs\spec\ai.md。LLM の提供元・鍵の保管・設定・M-x ai・AI の組）
+#   種類: ai
+#   spec 側 = docs\spec\ai.md だけ（表・インライン・コード・番号つきの規則を規則で取る。取れなかった表は _unextracted:ai）
+#   win 側  = ソースの静的な読み（LLM.cpp・AiCommands.cpp・同梱の ai-presets.js）。
+#             要求の形（パス・ヘッダ名・本体の鍵）は偽の提供元で実機から取る（-Static では両側とも出さない。ai-probe.ps1）
+param([string]$Party, [hashtable]$Ctx)
+. (Join-Path $PSScriptRoot "_lib.ps1")
+. (Join-Path $PSScriptRoot "_spec.ps1")
+. (Join-Path $PSScriptRoot "_aiprobe.ps1")
+$fam = "ai"
+$out = New-Object System.Collections.ArrayList
+function Add([object]$r) { [void]$out.Add($r) }
+function Unex([string]$what) { Add (New-IfaceRec -Family "_unextracted:ai" -Id $what) }
+
+$lines = Get-SpecLines $Ctx "ai.md"
+$tables = Get-SpecTables $lines
+$providers = @("apple", "ollama", "anthropic", "openai", "gemini", "grok")
+
+# ---------------------------------------------------------------- 仕様の側
+$prov = @{}        # 名前 → @{ aiSupport }
+$cells11 = @{}      # 名前 → 生成の端点・認証・一覧の端点の欄
+$envNames = @{}    # 名前 → "A,B"
+$settings = New-Object System.Collections.ArrayList
+$msgs = New-Object System.Collections.Generic.HashSet[string]
+$prompts = New-Object System.Collections.Generic.HashSet[string]
+$buffers = New-Object System.Collections.Generic.HashSet[string]
+$presetCtx = New-Object System.Collections.ArrayList
+$statusKeys = New-Object System.Collections.ArrayList
+$defaultTools = New-Object System.Collections.ArrayList
+$fallbackTools = New-Object System.Collections.ArrayList
+$consts = @{}
+
+foreach ($t in $tables) {
+    switch ($t.no) {
+        "1.1" {
+            foreach ($r in $t.rows) {
+                $n = Remove-Md $r[0]
+                if ($providers -notcontains $n) { Unex ("§1.1 の提供元が 6 つの名前にない: " + $n); continue }
+                $prov[$n] = @{ aiSupport = [string]((Remove-Md $r[6]) -eq "対応") }
+                $cells11[$n] = @{ gen = (Remove-Md $r[1]); auth = $r[2]; list = (Remove-Md $r[4]) }
+            }
+        }
+        "1.2" { }   # 応答から本文を取る規則の表: 取り方は実装の中（振る舞い）。誤りの文言は msg で引く
+        "2.1" {
+            foreach ($r in $t.rows) {
+                $names = (Remove-Md $r[0]) -split '・'
+                $vars = Get-InlineCode $r[1]
+                foreach ($n in $names) { $envNames[$n.Trim()] = ($vars -join ",") }
+            }
+        }
+        "3" {
+            foreach ($r in $t.rows) { [void]$settings.Add((Remove-Md $r[0])) }
+        }
+        "5.1" { }   # コマンドの表は登録簿（commands の種類）
+        "5.3" { }   # 応答の読み方・結果の形: 実機の要求・応答の往復で見る（ai-probe）
+        default { Unex ("表 §" + $t.no + "（" + $t.heading + "）: " + ($t.header -join " | ")) }
+    }
+}
+
+# 文言（インライン・コードのうち日本語を含む物。コードの柵の中は除く）と、バッファ名・状態の鍵・組の ctx・ツールの一覧
+$fence = $false; $sec = ""
+for ($i = 0; $i -lt $lines.Count; $i++) {
+    $l = $lines[$i]
+    if ($l.TrimStart() -match '^(```|~~~)') { $fence = -not $fence; continue }
+    if ($fence) { continue }
+    if ($l -match '^#{1,6}\s+(\d+(?:\.\d+)*)') { $sec = $Matches[1] }
+    if ($l.Contains('\`')) { continue }   # 見出しの中のバッククォートの書き換え（\`）がある行は文の見本でない
+    foreach ($c in (Get-InlineCode $l)) {
+        if ($c -match '^\*[A-Za-z ]+\*$') { [void]$buffers.Add($c); continue }
+        if ($c -notmatch '[\u3040-\u30ff\u4e00-\u9fff]' -and $c -notmatch '^(API key for|LLM provider|Model for)') { continue }
+        if ($c.Length -lt 4 -or $c -match '[{}]' -or $c -match '^(M-x|C-|cd )' -or $c -match '^[→（）、。・]' -or $c.Contains(' = ') -or $c.Contains('.js')) { continue }
+        $t = $c.Trim()
+        if ($t -match '^未実装: [a-z\-]+$') { $t = '未実装: ' }   # 名前は実行時に足す
+        if ($t -match '^(API key for|LLM provider|Model for)' -or $t -match '^…(削除|保存)|API キーを<保管庫の名前>に保存しました') { [void]$prompts.Add($t); continue }   # ミニバッファの問い（実機の確かめで引く）
+        if ((Get-MessageFragments $t).Count -eq 0) { continue }   # 確かめる語が無い（<提供元>: <理由> など）
+        [void]$msgs.Add($t)
+    }
+    if ($sec -eq "5.1" -and $l -match '`ai-status`.*`\{"running": false\}`') {
+        foreach ($m in [regex]::Matches($l, '"(\w+)":')) { if ($statusKeys -notcontains $m.Groups[1].Value) { [void]$statusKeys.Add($m.Groups[1].Value) } }
+    }
+    if ($sec -eq "6.1" -and $l -match '^\s*-\s*`(cwd|buffer)`:') { [void]$presetCtx.Add($Matches[1]) }
+    if ($l -match '^-\s*ツール: `([a-z\- ]+)`\s*$' -and $sec -eq "6.3") { foreach ($x in ($Matches[1] -split '\s+')) { [void]$fallbackTools.Add($x) } }
+    if ($l -match '16000' -and $l -match 'max_tokens') { $consts["max_tokens"] = "16000" }
+    if ($l -match '^- 要求の待ち時間: (\d+) 秒') { $consts["request-timeout-sec"] = $Matches[1] }
+}
+# §6.2 の default のツール（コードの柵の中。「ツール（24 個）:」の次の柵）
+for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($lines[$i] -match '^ツール（(\d+) 個）:') {
+        $consts["default-tool-count"] = $Matches[1]
+        $j = $i + 1
+        while ($j -lt $lines.Count -and $lines[$j].TrimStart() -notmatch '^```') { $j++ }
+        $j++
+        while ($j -lt $lines.Count -and $lines[$j].TrimStart() -notmatch '^```') { foreach ($x in ($lines[$j] -split '\s+')) { if ($x) { [void]$defaultTools.Add($x) } }; $j++ }
+        break
+    }
+}
+foreach ($n in "max_tokens", "request-timeout-sec", "default-tool-count") { if (-not $consts.ContainsKey($n)) { Unex ("文から定数を取れない: $n") } }
+if ($defaultTools.Count -eq 0) { Unex "§6.2 の default のツールの一覧を取れない" }
+if ($fallbackTools.Count -eq 0) { Unex "§6.3 の fallback のツールの一覧を取れない" }
+if ($statusKeys.Count -eq 0) { Unex "§5.1 の ai-status の鍵を取れない" }
+
+if ($Party -eq "spec") {
+    foreach ($n in ($prov.Keys | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("provider:" + $n) -Attrs $prov[$n]) }
+    foreach ($n in ($envNames.Keys | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("env:" + $n) -Attrs @{ names = $envNames[$n] }) }
+    foreach ($s in $settings) { Add (New-IfaceRec -Family $fam -Id ("setting:" + $s)) }
+    foreach ($m in ($msgs | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("msg:" + $m) -Attrs @{ inImpl = "True" }) }
+    foreach ($b in ($buffers | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("buffer:" + $b) -Attrs @{ inImpl = "True" }) }
+    foreach ($c in $presetCtx) { Add (New-IfaceRec -Family $fam -Id ("presetctx:" + $c)) }
+    foreach ($k in $statusKeys) { Add (New-IfaceRec -Family $fam -Id ("statuskey:" + $k)) }
+    foreach ($x in $defaultTools) { Add (New-IfaceRec -Family $fam -Id ("preset-tool:default/" + $x)) }
+    foreach ($x in $fallbackTools) { Add (New-IfaceRec -Family $fam -Id ("preset-tool:fallback/" + $x)) }
+    foreach ($k in ($consts.Keys | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("const:" + $k) -Attrs @{ value = $consts[$k] }) }
+    if (-not $Ctx.Static) {
+        foreach ($m in ($prompts | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("rtmsg:" + $m) -Attrs @{ inImpl = "True" }) }
+        $one = Get-BodyKeysByProvider (Get-SpecFence $lines "1.2" 0)
+        $agt = Get-BodyKeysByProvider (Get-SpecFence $lines "5.3" 0)
+        $hasCt = $false
+        foreach ($l in $lines) { if ($l -match '^- すべての要求に `Content-Type:') { $hasCt = $true } }
+        if (-not $hasCt) { Unex "§1.1 の「すべての要求に Content-Type」の文を取れない" }
+        foreach ($n in $providers) {
+            if (-not $cells11.ContainsKey($n) -or $cells11[$n].gen -notmatch '^(POST|GET)\s') { continue }
+            $auth = [string[]](Get-HeaderNamesFromText ($cells11[$n].auth)); $auth = $auth + "content-type"
+            $gen = Get-SpecEndpoint $cells11[$n].gen
+            $lst = Get-SpecEndpoint $cells11[$n].list
+            $beta = @(); if ($one.hdrs[$n] -and $one.hdrs[$n] -match 'anthropic-beta') { $beta = @("anthropic-beta") }
+            Add (New-IfaceRec -Family $fam -Id ("req:oneshot:" + $n) -Attrs @{ method = $gen.method; path = $gen.path; headers = ((@($auth) + $beta | Sort-Object -Unique) -join ","); bodyKeys = ($one[$n] -join ",") })
+            if ($prov[$n].aiSupport -eq "True") { Add (New-IfaceRec -Family $fam -Id ("req:agent:" + $n) -Attrs @{ method = $gen.method; path = $gen.path; headers = ((@($auth) | Sort-Object -Unique) -join ","); bodyKeys = ($agt[$n] -join ",") }) }
+            Add (New-IfaceRec -Family $fam -Id ("req:list:" + $n) -Attrs @{ method = $lst.method; path = $lst.path; headers = ((@($auth) | Sort-Object -Unique) -join ","); bodyKeys = "" })
+        }
+    }
+    return $out.ToArray()
+}
+
+# ---------------------------------------------------------------- win の側（ソースの静的な読み）
+$llm = Read-Utf8 (Join-Path $Ctx.Root "src\features\ai\LLM.cpp")
+$aiCmd = Read-Utf8 (Join-Path $Ctx.Root "src\features\ai\AiCommands.cpp")
+$corpus = Get-ImplCorpus $Ctx @("src", "include", "js", "resources")
+
+# 提供元（providerNames の並びと supportsToolCalls）
+$pn = [regex]::Match($llm, 'providerNames\(\)\s*\{\s*static const std::vector<std::wstring> n = \{([^}]*)\}')
+$implProv = @([regex]::Matches($pn.Groups[1].Value, 'L"([a-z]+)"') | ForEach-Object { $_.Groups[1].Value })
+$tc = Get-CppFunctionBody $llm "supportsToolCalls"
+$tcProv = @([regex]::Matches($tc, 'p == Provider::(\w+)') | ForEach-Object { $_.Groups[1].Value.ToLower() })
+$tcProv = @($tcProv | ForEach-Object { if ($_ -eq "openai") { "openai" } else { $_ } })
+foreach ($n in $implProv) { Add (New-IfaceRec -Family $fam -Id ("provider:" + $n) -Attrs @{ aiSupport = [string]($tcProv -contains $n) }) }
+
+# 環境変数（envKeyNames の case）
+$ek = Get-CppFunctionBody $llm "envKeyNames"
+$envImpl = @{}
+foreach ($n in $implProv) { $envImpl[$n] = "" }
+foreach ($m in [regex]::Matches($ek, 'case Provider::(\w+): return \{([^}]*)\}')) {
+    $pname = $m.Groups[1].Value.ToLower()
+    $envImpl[$pname] = (@([regex]::Matches($m.Groups[2].Value, 'L"([^"]+)"') | ForEach-Object { $_.Groups[1].Value }) -join ",")
+}
+foreach ($n in ($envImpl.Keys | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("env:" + $n) -Attrs @{ names = $envImpl[$n] }) }
+
+# 設定のキー（ソースの文字列。<…> を含むキーは前置きで探す）。実装にあるものだけ出す
+foreach ($s in $settings) {
+    $probe = ($s -replace '<[^<>]*>.*$', '')
+    if ($corpus.Contains('L"' + $probe)) { Add (New-IfaceRec -Family $fam -Id ("setting:" + $s)) }
+}
+# 文言・バッファ名: 仕様の文言の断片が、実装のどこかに全部ある（仕様の語彙を実装が持つか）
+foreach ($m in ($msgs | Sort-Object)) {
+    $frags = Get-MessageFragments $m
+    $ok = $frags.Count -gt 0
+    foreach ($f in $frags) { if (-not $corpus.Contains($f)) { $ok = $false; break } }
+    Add (New-IfaceRec -Family $fam -Id ("msg:" + $m) -Attrs @{ inImpl = [string]$ok })
+}
+foreach ($b in ($buffers | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("buffer:" + $b) -Attrs @{ inImpl = [string]($corpus.Contains('L"' + $b + '"')) }) }
+
+# 組の ctx・状態の鍵
+foreach ($c in $presetCtx) { if ($aiCmd -match ('\{L"' + $c + '",\s*Value::string')) { Add (New-IfaceRec -Family $fam -Id ("presetctx:" + $c)) } }
+$st = Get-CppFunctionBody $aiCmd "status"
+foreach ($m in [regex]::Matches($st, 'L"(\w+)"')) { Add (New-IfaceRec -Family $fam -Id ("statuskey:" + $m.Groups[1].Value)) }
+
+# 同梱の組 default のツール（実機が持つ ai-presets.js）と JS が無いときの組（AiCommands.cpp）
+$presetFile = $null
+foreach ($c in @((Join-Path (Split-Path $Ctx.Exe -Parent) "nem-resources\scripts\ai-presets.js"), (Join-Path $Ctx.Root "out\nem\nem-resources\scripts\ai-presets.js"), (Join-Path $Ctx.Root "resources\scripts\ai-presets.js"), (Join-Path $Ctx.Root "external\nem.mac\Resources\modes\ai-presets.js"))) {
+    if (Test-Path -LiteralPath $c) { $presetFile = $c; break }
+}
+if (-not $presetFile) { throw "同梱の ai-presets.js が見つからない（nem-resources\scripts か external\nem.mac\Resources\modes）" }
+$pj = Read-Utf8 $presetFile
+$dm = [regex]::Match($pj, '(?s)name:\s*"default".*?tools:\s*\[(.*?)\]')
+if (-not $dm.Success) { throw "ai-presets.js に default の tools が無い" }
+$jsTools = @([regex]::Matches($dm.Groups[1].Value, '"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+foreach ($x in $jsTools) { Add (New-IfaceRec -Family $fam -Id ("preset-tool:default/" + $x)) }
+$fb = [regex]::Match($aiCmd, '(?s)name == L"default"\)\s*\{[^}]*?p\.tools = \{(.*?)\};')
+if (-not $fb.Success) { throw "AiCommands.cpp に JS が無いときの組の tools が無い" }
+foreach ($m in [regex]::Matches($fb.Groups[1].Value, 'L"([^"]+)"')) { Add (New-IfaceRec -Family $fam -Id ("preset-tool:fallback/" + $m.Groups[1].Value)) }
+
+# 定数
+$mt = [regex]::Match($llm, 'Json::integer\((\d+)\)\)') ; if ($mt.Success -and $llm -match '"max_tokens", Json::integer\((\d+)\)') { Add (New-IfaceRec -Family $fam -Id "const:max_tokens" -Attrs @{ value = $Matches[1] }) }
+$http = Read-Utf8 (Join-Path $Ctx.Root "src\features\ai\Http.h")
+$to = [regex]::Match($http, 'timeoutSeconds\s*=\s*(\d+)')
+if ($to.Success) { Add (New-IfaceRec -Family $fam -Id "const:request-timeout-sec" -Attrs @{ value = $to.Groups[1].Value }) }
+Add (New-IfaceRec -Family $fam -Id "const:default-tool-count" -Attrs @{ value = [string]$jsTools.Count })
+
+# ---------------------------------------------------------------- win の実機（偽の提供元。-Static では取らない）
+if (-not $Ctx.Static) {
+    $js = New-Object System.Text.StringBuilder
+    [void]$js.Append("sleep 1500`n")
+    foreach ($n in "ollama", "anthropic", "openai", "gemini", "grok") {
+        [void]$js.Append((Get-DriveEval ('nem.call("switch-to-buffer",{name:"*o-' + $n + '*"});nem.insert("hi");nem.call("mark-whole-buffer");nem.call("llm",{provider:"' + $n + '"});1')))
+        if ($n -ne "gemini") { [void]$js.Append((Get-DriveEval ('nem.call("ai",{task:"x",provider:"' + $n + '"});1') 1500)) }
+        [void]$js.Append((Get-DriveEval ('nem.call("llm-select-provider",{provider:"' + $n + '"});nem.call("llm-list-models");1')))
+    }
+    [void]$js.Append("sleep 1500`n")
+    [void]$js.Append("key M-x`ntype llm-set-api-key`nkey RET`ndump rt1`ntype anthropic`nkey RET`ndump rt2`ntype secret`nkey RET`ndump rt3`n")
+    [void]$js.Append("key M-x`ntype llm-set-api-key`nkey RET`ntype anthropic`nkey RET`nkey RET`ndump rt4`n")
+    [void]$js.Append("key M-x`ntype llm-select-provider`nkey RET`ndump rt5`nkey C-g`n")
+    [void]$js.Append("key M-x`ntype llm-set-model`nkey RET`nsleep 1500`ndump rt6`nkey C-g`n")
+    $pr = Invoke-AiFakeProbe $Ctx $js.ToString()
+    # 受けた要求 → 提供元・流れ
+    $hostProv = @{ "localhost" = "ollama"; "api.anthropic.com" = "anthropic"; "api.openai.com" = "openai"; "api.x.ai" = "grok"; "generativelanguage.googleapis.com" = "gemini" }
+    $interesting = New-Object System.Collections.Generic.HashSet[string]
+    foreach ($n in $cells11.Keys) { foreach ($h in (Get-HeaderNamesFromText $cells11[$n].auth)) { [void]$interesting.Add($h) } }
+    [void]$interesting.Add("content-type"); [void]$interesting.Add("anthropic-beta")
+    $seen = @{}
+    foreach ($r in $pr.requests) {
+        $m = [regex]::Match([string]$r.path, '^/([^/]+)(/.*)$')
+        if (-not $m.Success -or -not $hostProv.ContainsKey($m.Groups[1].Value)) { continue }
+        $prv = $hostProv[$m.Groups[1].Value]
+        $path = $m.Groups[2].Value -replace '/models/[^/:]+:', '/models/<model>:'
+        $keys = @(); $isAgent = $false
+        if ($null -ne $r.body) { $keys = @($r.body.PSObject.Properties.Name | Sort-Object); $isAgent = $keys -contains "tools" }
+        $flow = if ($r.method -eq "GET") { "list" } elseif ($isAgent) { "agent" } else { "oneshot" }
+        $id = "req:" + $flow + ":" + $prv
+        if ($seen.ContainsKey($id)) { continue }
+        $seen[$id] = $true
+        $hs = @($r.headers | Where-Object { $interesting.Contains($_) } | Sort-Object -Unique)
+        Add (New-IfaceRec -Family $fam -Id $id -Attrs @{ method = $r.method; path = $path; headers = ($hs -join ","); bodyKeys = ($keys -join ",") })
+    }
+    # 実行時に組み立てる文言（ミニバッファの問い・結果）: 台本の画面の行に雛形が当たるか
+    [System.IO.File]::WriteAllText((Join-Path $Ctx.OutDir "ai-probe\drive.txt"), $pr.drive, $script:Utf8)
+    $screen = @($pr.drive -split "`n" | Where-Object { $_ -match '^(mb|echo): ' } | ForEach-Object { ($_ -replace '^(mb|echo): ', '').Trim() })
+    foreach ($m in ($prompts | Sort-Object)) {
+        $rx = (([regex]::Escape($m) -replace '<[^>]*>', '.*') -replace '…', '.*')
+        $hit = @($screen | Where-Object { $_ -match $rx }).Count -gt 0
+        Add (New-IfaceRec -Family $fam -Id ("rtmsg:" + $m) -Attrs @{ inImpl = [string]$hit })
+    }
+}
+$out.ToArray()
