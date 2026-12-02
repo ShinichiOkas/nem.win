@@ -1,4 +1,4 @@
-// 画面の表示行（external/nem.mac/docs/spec/display.md。nem.mac の Display.swift の WindowLines と同じ）。
+// 画面の表示行（docs/spec/display.md。nem.mac の Display.swift の WindowLines と同じ）。
 // 描画・カーソル・マウス・上下の移動・スクロールは、すべて ScreenLines の結果を使う（桁の計算は Cells.h）。
 #pragma once
 #include <map>

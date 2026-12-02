@@ -30,7 +30,7 @@
 | D-17 | `compile` の既定のコマンドはプロジェクトの種類から決める（`make -k` ではない） | `make -k` | 種類から | 2026-11-29 利用者（features.md の compile の項・`project-types.js`） | features.md の compile の項 |
 | D-18 | `<f1> t` は簡易な操作の一覧（Emacs の `TUTORIAL` は後） | チュートリアル | `*nem Survival Card*` | 2026-11-29 利用者（features.md の Survival Card の項） | features.md の Survival Card の項 |
 | D-20 | JS の置き場の名前は `scripts` に一本化（nem.mac の `Resources/modes` を改める） | — | `nem-resources\scripts`・`~/.nem/scripts` | 2026-12-03 利用者「同じ種類のものを入れるのにmodesとscriptsが両方あるのはおかしい」「もちろんmac側もmodesはやめなくてはならない」 | W-37・S-79・#52 |
-| D-21 | パッケージ管理（`package-install` など）は v1 の範囲外。`list-packages` は読み取りだけ | `package.el` 一式 | 範囲外 | 2026-12-02 利用者（U-1・U-2。ほかの未決は推奨のとおり。[../external/nem.mac/docs/spec/packages.md](../external/nem.mac/docs/spec/packages.md)・#51） | S-74・S-77 |
+| D-21 | パッケージ管理（`package-install` など）は v1 の範囲外。`list-packages` は読み取りだけ | `package.el` 一式 | 範囲外 | 2026-12-02 利用者（U-1・U-2。ほかの未決は推奨のとおり。[spec/packages.md](spec/packages.md)・#51） | S-74・S-77 |
 | D-22 | 設定・パッケージ・モード・フック・戻り値の宣言は JS（`defineOption`・`custom.json`・`init.js`・パッケージのヘッダ・`defineMajorMode`・`returnType`）。Lisp の変数・関数が無いので、`set-variable`・`describe-variable`・`describe-function` に当たる物は `set-option`・`describe-option`・`describe-command`。マイナーモードの `toggled` の誤りは入り切りを戻してコマンドの誤りにする（options-modes §2.7） | Emacs Lisp（`defcustom`・`custom-file`・`init.el`・`Package-Requires`・`define-minor-mode` など） | JS（`nem.*`）。モードとフックの界面は AD-5 の 2・4・6 | 大原則 1（「lispを捨てている時点でEmacsとは全く異なる」）・2（コアと JS の界面）。2026-11-30 利用者「JSで行きましょう」（D-19 を含めた。番号は使い回さない） | W-2・S-56・S-57 |
 
 ## 追加（Emacs・nem.mac に無い名前・引数・事象名を足した物。大原則 3（AD-1・AD-2）の帰結）
@@ -57,5 +57,5 @@
 | G-05 | JS の API が登録簿を通さず直接操作（nem.mac の `Scripting.swift` の `nem.gotoChar`・`findFile`・`message`・`setBufferText`・`insert`） | nem.mac | S-85 | #54 |
 | G-06 | 共通仕様の文が G-01〜G-05 を前提に書かれている（features §9 の検索のキーの表・query-replace のキー・keys §4 など）。仕様の誤り。直す箇所は [spec/ad1-commands.md](spec/ad1-commands.md) | nem.mac（仕様の文） | S-81・S-82 | #54 |
 | G-07 | 同じ型の逸脱が nem.win にもある（`scripts/ad1-baseline.txt` の基線。検索中のキー・マウス・窓/OS の入口・JS の API の直接操作など） | nem.win | S-81〜S-86（`ad1-check` の基線を減らして最後に空にする） | #54・#57 |
-| G-08 | `grep`・`M-!`・`compile` の失敗のエコーで、標準の文言（`exited abnormally with code N` など）を変え、案内を同じ行に混ぜている（[../external/nem.mac/docs/spec/external-tools.md §3](../external/nem.mac/docs/spec/external-tools.md)）。大原則 4 に反する | nem.win | S-16（標準の文言は変えず、案内は別の行） | — |
+| G-08 | `grep`・`M-!`・`compile` の失敗のエコーで、標準の文言（`exited abnormally with code N` など）を変え、案内を同じ行に混ぜている（[spec/external-tools.md §3](spec/external-tools.md)）。大原則 4 に反する | nem.win | S-16（標準の文言は変えず、案内は別の行） | — |
 | G-09 | 選んだ範囲の中から引くと、選び直しにならず文字が外へ出る。大原則 4 に反する | nem.win | S-33 | #13 |

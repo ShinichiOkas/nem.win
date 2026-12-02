@@ -1,7 +1,7 @@
 // 境目 2: 描画の写し（docs/architecture-win.md「境目の固定」②）。中核が作り、UI（Shell）が描くだけ。
 // 不変・版つき。中核は作ったら手放し（shared_ptr<const>）、UI は最新の 1 つだけを描く。中核は UI を待たない。
 //
-// 形は docs/mac-behavior.md §4 と共通仕様の画面の章（external/nem.mac/docs/spec/display.md）による: 比べる単位は「行ごとの文字列と、
+// 形は docs/mac-behavior.md §4 と共通仕様の画面の章（docs/spec/display.md）による: 比べる単位は「行ごとの文字列と、
 // 書記素の位置の区間ごとの顔」。**文章のバッファは桁のマス目**（Line は表示行 1 本。書記素の左端の桁を中核が Line::cellX に入れる。
 // 折り返し・横のずれ・行番号の欄も中核が決める）。端末のバッファはエミュレータの幅の格子（Layout::Cells）。画素は Shell が決める。
 // 守る仕様: display.md、mac-behavior.md §4（顔の既定・色の解決・重なり・背景の順・領域・isearch・カーソル・モードライン・ミニバッファ・エコー）、

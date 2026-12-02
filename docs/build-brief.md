@@ -22,7 +22,7 @@
 - **関門を作らない。作るのを止めない。** 通らないものは `docs/known-issues.md` に 1 行足して、先へ進む。調べ込まない。止めて報告するのは、作り全体が成り立たないと分かった場合だけ。
 - 中身が間に合わないコマンドも登録し、「未実装: 名前」と答えさせる。落とさない・黙らない。registry.json の全コマンドが M-x に出る状態を早く作る。
 - 確かめは最小: ビルドが通る・起動する・正常系を 1 回。試験の数を増やさない。今日の nem-selftest は物差しにしない。
-- 出発点は仕様の章（`external/nem.mac/docs/spec/`。版は 083963f。README の「変更の記録」の「nem.win が追うこと」を含む）。見え方と振る舞いの補いは `docs/mac-behavior.md`（古い版 abb8b0b から読んだもの。食い違えば仕様が正）。
+- 出発点は仕様の章（`docs/spec/`。版は 083963f。README の「変更の記録」の「nem.win が追うこと」を含む）。見え方と振る舞いの補いは `docs/mac-behavior.md`（古い版 abb8b0b から読んだもの。食い違えば仕様が正）。
 - 同梱の JS 6 本は 1 バイトも変えない。
 - 作りは `docs/architecture-win.md` に従う。コアと JS の分担は nem.mac の AD-1〜AD-6。技術の選択は変えない（C++20・Win32・DirectWrite/D2D・CMake＋MSVC・WebView2 の V8・外部依存なし）。
 - 残すと決めた部品は main の `src/` から載せ替える（書き直さない）: Command 登録簿・Keymap・Options・Modes・Hooks・Coding/FileIO/Persist・Dired/Compile/Grep・Terminal のキー・RemoteServer・nem-mcp・LLM/Secrets。確かめていない部品で疑わしければ書き直してよい。

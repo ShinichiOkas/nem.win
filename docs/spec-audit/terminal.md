@@ -1,4 +1,4 @@
-# 仕様の必須の監査: 端末の章（external/nem.mac/docs/spec/terminal.md・版 0bd73ac）
+# 仕様の必須の監査: 端末の章（docs/spec/terminal.md・版 0bd73ac）
 
 役「仕様の監査: 端末」。2026-12-01。期待値は仕様と nem.mac のソース（`TerminalEmulator.swift`・`TerminalSession.swift`・`TerminalCommands.swift`・`Editor.swift`・`FrameView.swift`）。Mac の実機は無い。
 

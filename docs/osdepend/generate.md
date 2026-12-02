@@ -1,6 +1,6 @@
 # generate（`nem.generate`）の Windows 差分
 
-共通の規則は nem.mac の `docs/spec/generate.md`（`external/nem.mac/docs/spec/generate.md`）。ここには Windows 実装の差分だけを書く。決定の本体は `docs/spec-generate.md`（実装の記録は §11）。
+共通の規則は `docs/spec/generate.md`。ここには Windows 実装の差分だけを書く。決定の本体は共通仕様 `docs/spec/generate.md`、Windows の決定は `docs/decisions.md` の W-35。
 
 ## 端末内モデルの提供元（固有）
 

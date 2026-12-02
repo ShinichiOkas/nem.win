@@ -1,6 +1,6 @@
 # packages.md の Windows 差分（nem.win）
 
-共通仕様 `docs/spec/packages.md`（nem.mac の `docs/spec/`）に対する Windows 版の差分だけを書く。節の番号は共通仕様に合わせる。決定番号 W-36 の本体は `docs/decisions.md`、実装の足がかり・実装して分かった点は `docs/spec-packages.md` §13。
+共通仕様 `docs/spec/packages.md`（nem.mac の `docs/spec/`）に対する Windows 版の差分だけを書く。節の番号は共通仕様に合わせる。決定番号 W-36 の本体は `docs/decisions.md`、実装の経緯は `docs/spec-sync.md` の S-71〜S-76・S-91（旧 `spec-packages.md` §13 の実装メモは共通仕様へ移さず、この文書と追跡表に分けた。ソースの足がかりは `src/core/Packages.cpp`・`Startup.cpp`・`src/features/help/PackageCommands.cpp`）。
 
 ## 用語・置き場（§1・§2.1・§2.4）
 

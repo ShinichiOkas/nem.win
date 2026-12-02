@@ -1,6 +1,6 @@
 # keys.md の Windows 差分
 
-この文書は nem.win（Windows）だけの差分を書く。共通仕様は nem.mac の `docs/spec/keys.md`（`external/nem.mac/docs/spec/keys.md`）。節番号はそちらに合わせる。決定の本体は [decisions.md](../decisions.md)（W-*）。
+この文書は nem.win（Windows）だけの差分を書く。共通仕様は `docs/spec/keys.md`。節番号はそちらに合わせる。決定の本体は [decisions.md](../decisions.md)（W-*）。
 
 ## §1.2 キー名
 

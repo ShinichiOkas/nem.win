@@ -1,6 +1,6 @@
 # 仕様の必須の監査: 設定とモード・JS の API・状態とファイル（役 Z）
 
-対象: `external/nem.mac/docs/spec/` の options-modes.md・js-api.md・files-state.md（版 0bd73ac）。2026-12-01。
+対象: `docs/spec/` の options-modes.md・js-api.md・files-state.md（版 0bd73ac）。2026-12-01。
 
 ## 確かめ方
 

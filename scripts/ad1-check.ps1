@@ -1,4 +1,4 @@
-﻿# AD-1・AD-2 の適合の検査（再発防止。docs\spec-ad1-commands.md §3）。製品の動作は変えない。
+﻿# AD-1・AD-2 の適合の検査（再発防止。docs\spec\ad1-commands.md §3）。製品の動作は変えない。
 #   pwsh -File scripts\ad1-check.ps1 [-Exe build\nem.exe] [-Root <木の根>] [-Update [-Reason "理由"]]
 # 静的な検出（src と include の全部。コメントを落とし、ファイル全体を 1 つの文字列として見る。2 行にまたがる式も数える）:
 #   R1 keylit    キー名・1 字のリテラルを直接比べる／キー名の表・定数を持つ

@@ -1,4 +1,4 @@
-﻿# scripts\ad1-check.ps1 の変異試験（検査自体の再実行できる試験。docs\spec-ad1-commands.md §3・#57）
+﻿# scripts\ad1-check.ps1 の変異試験（検査自体の再実行できる試験。docs\spec\ad1-commands.md §3・#57）
 #   pwsh -File tests\ad1-check\run.ps1
 # 一時フォルダに小さな木（src・include）を作り、違反を足して ad1-check.ps1 -Root <木> が失敗することを確かめる。
 # 良い例（コメント・キー名でない比較・許す呼び元）は通ることも確かめる。製品の木は書き換えない。

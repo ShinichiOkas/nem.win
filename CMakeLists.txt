@@ -78,7 +78,7 @@ add_executable(nem-agent src/nem-agent/main.cpp)
 target_link_libraries(nem-agent PRIVATE NemCore NemJsHost)
 
 # registry.json（共通仕様の生成物）を中核に埋め込む（コマンド・キー・顔・設定項目の正）
-set(nem_registry "${CMAKE_CURRENT_SOURCE_DIR}/external/nem.mac/docs/spec/generated/registry.json")
+set(nem_registry "${CMAKE_CURRENT_SOURCE_DIR}/docs/spec/generated/registry.json")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${nem_registry}")
 file(READ "${nem_registry}" nem_registry_hex HEX)
 string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," nem_registry_bytes "${nem_registry_hex}")

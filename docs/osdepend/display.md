@@ -1,6 +1,6 @@
 # display.md の Windows 差分
 
-この文書は nem.win（Windows）だけの差分を書く。共通仕様は nem.mac の `docs/spec/display.md`（`external/nem.mac/docs/spec/display.md`）。節番号はそちらに合わせる。
+この文書は nem.win（Windows）だけの差分を書く。共通仕様は `docs/spec/display.md`。節番号はそちらに合わせる。
 
 ## §10 実装ごとの注意
 

@@ -1,6 +1,6 @@
 # js-api.md の Windows 差分
 
-この文書は nem.win（Windows）だけの差分を書く。共通仕様は nem.mac の `docs/spec/js-api.md`（`external/nem.mac/docs/spec/js-api.md`）。節番号はそちらに合わせる。W-n は `docs/decisions.md` の決定番号。
+この文書は nem.win（Windows）だけの差分を書く。共通仕様は `docs/spec/js-api.md`。節番号はそちらに合わせる。W-n は `docs/decisions.md` の決定番号。
 
 ## 冒頭 状態の置き場・ホームの省略記法
 

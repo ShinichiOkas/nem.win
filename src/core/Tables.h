@@ -1,4 +1,4 @@
-// 表（| で区切る Markdown の表）の桁揃え（external/nem.mac/docs/spec/display.md §6。nem.mac の Tables.swift と同じ）。
+// 表（| で区切る Markdown の表）の桁揃え（docs/spec/display.md §6。nem.mac の Tables.swift と同じ）。
 // ファイルは書き換えず、画面に置くときに足りない桁を空けるだけ。どのモードで揃えるかは色付けの規則の alignTables で宣言する（AD-5）。
 // 詰め物を入れた桁の計算は Cells.h の layoutLine（描画・カーソル・マウス・上下の移動が同じ結果を使う）。
 #pragma once

@@ -1,4 +1,4 @@
-// 画面の桁の計算（external/nem.mac/docs/spec/display.md。nem.mac の Display.swift の TextCells・LineLayout と同じ）。
+// 画面の桁の計算（docs/spec/display.md。nem.mac の Display.swift の TextCells・LineLayout と同じ）。
 // 論理行を、画面の表示行と桁に置く。描画・カーソル・マウス・上下の移動・スクロールは、すべてここの結果を使う（別々に数えない）。
 // 文字の桁数はフォントや OS に聞かず、§1.1 の規則で決める。
 #pragma once

@@ -156,7 +156,7 @@ class JsPort {
   // Load* の誤りは error = "JS error: " + String(e)、line は取れた時だけ。eval-expression の成功の value は String(結果)。
   // LoadFile は評価の前にタイマーを全部止める。Command の引数は args[0]（Object でなければ {} を渡す）。
   EntryOutcome enter(const EntryCall& call);
-  // 起動時の読み込み 1 本（js-api §5・packages §3.2）。ファイルの中身は呼び手が読んで渡す（ヘッダの解析と要求の判定が先にあるため）。
+  // 起動時の読み込み 1 本（js-api §5・packages §2.2）。ファイルの中身は呼び手が読んで渡す（ヘッダの解析と要求の判定が先にあるため）。
   // 成功なら error は空。誤りは例外の文言（呼び手が "<ファイル名>: <誤り>" にまとめ、"JS の読み込みで誤り: a / b" にする・§2.2）。
   // dead が真なら JS の場が使えなくなった（続きを読まない）。
   struct StartupLoad {

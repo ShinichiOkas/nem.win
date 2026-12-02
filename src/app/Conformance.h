@@ -1,4 +1,4 @@
-// 共通仕様の振る舞いの台本（external/nem.mac/docs/spec/conformance/*.json・conformance.md §2）の実行器。窓を出さない。
+// 共通仕様の振る舞いの台本（docs/spec/conformance/*.json・conformance.md §2）の実行器。窓を出さない。
 #pragma once
 #include <string>
 #include <vector>

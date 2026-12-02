@@ -1,4 +1,4 @@
-﻿# パッケージ（external/nem.mac/docs/spec/packages.md）の確かめ: 隔離した NEM_HOME の scripts\ に見本のパッケージを置き、nem --drive（窓なし）で
+﻿# パッケージ（docs/spec/packages.md）の確かめ: 隔離した NEM_HOME の scripts\ に見本のパッケージを置き、nem --drive（窓なし）で
 # 読み込みの順・ヘッダの解析・要求の判定・誤りの表示・-q・package-load-list・user-scripts-directory・list-packages・describe-package を調べる。
 # 利用者の ~/.nem は読まない・書かない（NEM_HOME・USERPROFILE・LOCALAPPDATA を本体の out\ の下へ向ける）。クリップボード・OS への登録・窓には触れない。
 # 先に tests\packages の単体の確かめ（nem-package-test.exe）も走らせる。pwsh 7 で走らせる。

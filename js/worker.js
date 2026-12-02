@@ -277,7 +277,7 @@
     } catch (e) { return "EJS error: " + String(e); }
   }
 
-  // ---- nem.generate（js-api §3.11・external/nem.mac/docs/spec/generate.md §2）。検査の 1〜5（鍵の順・型・messages の形）は JS の値を見るここで済ませ、
+  // ---- nem.generate（js-api §3.11・docs/spec/generate.md §2）。検査の 1〜5（鍵の順・型・messages の形）は JS の値を見るここで済ませ、
   // 6 以降（設定・提供元・上限・鍵・送信）は中核。request は JSON の文字列で運ぶ（arguments の小数をそのまま通すため）。
   // 完了は中核が入口（Entry::Generate）で fn(ok, 応答の JSON の文字列) を呼ぶ。1 回きりの札。
   const GEN_KEYS = ["provider", "model", "system", "messages", "tools", "maxTokens", "tag"];
@@ -401,7 +401,7 @@
     }
   }
 
-  // ---- nem.*（js-api §3。41 個の関数と platform・specVersion。generate・cancelGenerate は external/nem.mac/docs/spec/generate.md §3.11・packages・features・specVersion は external/nem.mac/docs/spec/packages.md）。引数の型を揃えて中核へ渡す
+  // ---- nem.*（js-api §3。41 個の関数と platform・specVersion。generate・cancelGenerate は docs/spec/js-api.md §3.11・packages・features・specVersion は docs/spec/packages.md）。引数の型を揃えて中核へ渡す
   const call0 = function (op) { return function () { return inv(op, []); }; };
   const voidS = function (op) { return function (a) { inv(op, [S(a)]); }; };
   const voidSS = function (op) { return function (a, b) { inv(op, [S(a), S(b)]); }; };
@@ -469,7 +469,7 @@
     defineAIPreset: function (s) { inv("defineAIPreset", [spec(s, ["system"])]); },
     generate: generate,
     cancelGenerate: cancelGenerate,
-    // パッケージ（external/nem.mac/docs/spec/packages.md §4.2・§5.5）。読み込みの記録と機能の版は本体が持ち、ここは問い合わせるだけ
+    // パッケージ（docs/spec/packages.md §3.2・§4.5）。読み込みの記録と機能の版は本体が持ち、ここは問い合わせるだけ
     packages: call0("packages"),
     features: call0("features"),
   };

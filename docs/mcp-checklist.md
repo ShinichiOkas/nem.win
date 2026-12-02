@@ -1,6 +1,6 @@
 # 外部操作の口と MCP の確かめの一覧（remote-mcp.md の「必須」）
 
-仕様: `external/nem.mac/docs/spec/remote-mcp.md`。持ち主: 役 G。
+仕様: `docs/spec/remote-mcp.md`。持ち主: 役 G。
 状態の書き方: **OK**／**未対応**／**未確認**。「台本」は確かめの名前。
 
 ## 結果（2026-12-01）

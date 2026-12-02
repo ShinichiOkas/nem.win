@@ -1,4 +1,4 @@
-// NemAssist: nem.generate（js-api §3.11・external/nem.mac/docs/spec/generate.md §2.2〜§2.4）の提供元ごとの形。
+// NemAssist: nem.generate（js-api §3.11・docs/spec/generate.md §2.2〜§2.4）の提供元ごとの形。
 //   統一の messages（JS が渡した形）→ 提供元の要求の本体、提供元の応答 → {text, toolCalls, stopReason, provider, model, usage?}。
 //   HTTP にも Editor にも依存しない（検査できるように分ける）。M-x ai（LLM.cpp の buildAgentBody ほか）とは別の入口で、履歴は統一の形のまま持つ。
 #pragma once

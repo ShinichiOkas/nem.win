@@ -1,6 +1,6 @@
 # 外部ツールの状態の画面（Windows の差分）
 
-共通仕様は nem.mac の `docs/spec/external-tools.md`（nem.win では `external/nem.mac/docs/spec/external-tools.md`）。この文書は Windows の差分だけを書く。決定の経緯・状態は [../spec-external-tools.md](../spec-external-tools.md)・`docs/decisions.md` の W-28。
+共通仕様は `docs/spec/external-tools.md`。この文書は Windows の差分だけを書く。決定の経緯・状態は `docs/decisions.md` の W-28 と追跡表 S-16（[../spec-sync.md](../spec-sync.md)）。
 
 ## 1. 依存の棚卸し（2026-11-30 にコードから）
 

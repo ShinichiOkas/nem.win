@@ -1,6 +1,6 @@
 # concepts の Windows の差分
 
-この文書は Windows 版（nem.win）の差分だけを書く。共通の仕様は nem.mac の `docs/spec/concepts.md`（`external/nem.mac/docs/spec/concepts.md`）。決定の本体は [../decisions.md](../decisions.md)（W-n）。
+この文書は Windows 版（nem.win）の差分だけを書く。共通の仕様は `docs/spec/concepts.md`。決定の本体は [../decisions.md](../decisions.md)（W-n）。
 
 ## 状態の置き場（章の頭）
 

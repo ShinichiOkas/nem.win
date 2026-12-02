@@ -1,6 +1,6 @@
 # ai.md の Windows 差分
 
-この文書は nem.win（Windows）だけの差分を書く。共通仕様は nem.mac の `docs/spec/ai.md`（`external/nem.mac/docs/spec/ai.md`）。節番号はそちらに合わせる。決定の本体は [decisions.md](../decisions.md)（W-*）。
+この文書は nem.win（Windows）だけの差分を書く。共通仕様は `docs/spec/ai.md`。節番号はそちらに合わせる。決定の本体は [decisions.md](../decisions.md)（W-*）。
 
 ## 状態の置き場
 

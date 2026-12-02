@@ -1,4 +1,4 @@
-// 起動の土台: registry.json（external/nem.mac/docs/spec/generated。ビルドのときに埋め込む）から全コマンドを「未実装」で登録し、
+// 起動の土台: registry.json（docs/spec/generated。ビルドのときに埋め込む）から全コマンドを「未実装」で登録し、
 // 既定の割り当て・顔・設定項目・コアのモードをそろえる。
 #include <algorithm>
 

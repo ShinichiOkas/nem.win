@@ -1,5 +1,5 @@
 {
- "_why": "nem.generate（docs/spec-generate.md §7）の確かめ。偽の提供元（tests/generate/fake_provider.py）と NEM_TEST_AI_ENDPOINT が要る。scripts/generate-test.ps1 が走らせる",
+ "_why": "nem.generate（docs/spec/generate.md §7）の確かめ。偽の提供元（tests/generate/fake/fake_provider.py）と NEM_TEST_AI_ENDPOINT が要る。scripts/generate-test.ps1 が走らせる",
  "setup": {
   "files": {
    "reload.js": "globalThis.RELOADED='yes';"

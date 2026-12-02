@@ -1,4 +1,4 @@
-// 端末の仕様（external/nem.mac/docs/spec/terminal.md）の必須の単体の確かめ。
+// 端末の仕様（docs/spec/terminal.md）の必須の単体の確かめ。
 // 解析器・キーの表・セッション（startDetached / injectOutput / injectExit / pump）にバイト列を直接渡すだけで、
 // プロセス・シェル・ConPTY は 1 つも起こさない。念のため main の最初に偽の実行を入れ、ConPTY の起動を手前で止める。
 //   powershell -File build.ps1 -Target nem-term-spec; build\nem-term-spec.exe

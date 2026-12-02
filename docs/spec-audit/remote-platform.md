@@ -1,8 +1,8 @@
 # 外部操作の口と残りの章（remote-mcp.md・platform.md・conformance.md・README.md）の監査（役「口の監査」2026-12-01）
 
-仕様は `external/nem.mac/docs/spec/`（0bd73ac）。Mac の側の確かめは `Sources/NemCore/RemoteServer.swift`・`Sources/nem-mcp/main.swift`・`Sources/nem-spec/Conformance.swift`・`Sources/nem-selftest/main.swift` を読んで突き合わせた。
+仕様は `docs/spec/`（0bd73ac）。Mac の側の確かめは `Sources/NemCore/RemoteServer.swift`・`Sources/nem-mcp/main.swift`・`Sources/nem-spec/Conformance.swift`・`Sources/nem-selftest/main.swift` を読んで突き合わせた。
 
-結果の書き方: **合格**／**直した**（この監査で直し、確かめた）／**残り**（違いや抜けがある）／**未確認**。根拠の「台本」は `external/nem.mac/docs/spec/conformance/`、「30」は `next/tests/remote/30-mac-selftest-remote.json`、「口」は `next/tests/remote/socket-check.ps1`、M-xx は `docs/mcp-checklist.md`（別の役の確かめ。流し直していない行はそう読む）。
+結果の書き方: **合格**／**直した**（この監査で直し、確かめた）／**残り**（違いや抜けがある）／**未確認**。根拠の「台本」は `docs/spec/conformance/`、「30」は `next/tests/remote/30-mac-selftest-remote.json`、「口」は `next/tests/remote/socket-check.ps1`、M-xx は `docs/mcp-checklist.md`（別の役の確かめ。流し直していない行はそう読む）。
 
 確かめはどれも、NEM_HOME・USERPROFILE・LOCALAPPDATA を一時フォルダに向け、窓なしか画面の外の窓で行った。外のコマンドは走らせていない（機能の確かめは偽の子）。クラウドの LLM は呼んでいない。`claude mcp add` は実行していない。
 

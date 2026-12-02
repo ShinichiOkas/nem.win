@@ -140,7 +140,7 @@ void checkSurvivalCard(const Value& card) {
 
 Value optionalString(const std::optional<std::wstring>& s) { return s ? Value::string(*s) : Value::null(); }
 
-// nem.packages() の 1 行（packages §4.2。notes はヘッダの注記）
+// nem.packages() の 1 行（packages §3.2。notes はヘッダの注記）
 Value packageValue(const packages::PackageEntry& e) {
   Value needs = Value::array();
   for (const auto& r : e.needs) needs.list.push_back(Value::obj({{L"name", Value::string(r.name)}, {L"version", Value::string(r.version)}}));
@@ -626,12 +626,12 @@ class NemApiImpl final : public NemApi {
       if (!sys || !(sys->isString() || sys->isFunction())) throw NemError(L"defineAIPreset: system は文字列か関数");
       upsert(ed_.aiPresets, spec);
     } else if (op == L"generate") {
-      // js-api §3.11（決定。external/nem.mac/docs/spec/generate.md）: 検査の 1〜5 は包みの JS が済ませてある。中核は 6 以降（登録して即戻る。応答は入口で届く）
+      // js-api §3.11（決定。docs/spec/generate.md）: 検査の 1〜5 は包みの JS が済ませてある。中核は 6 以降（登録して即戻る。応答は入口で届く）
       if (!ed_.generateStart) throw NemError(L"未実装: nem.generate");
       ed_.generateStart(str(a, 0), at(a, 1));
     } else if (op == L"cancelGenerate") {
       return Value::integer(ed_.generateCancel ? ed_.generateCancel(str(a, 0)) : 0);
-    } else if (op == L"packages") {  // packages §4.2（読み込みの記録は本体が持つ。JS は問い合わせるだけ）
+    } else if (op == L"packages") {  // packages §3.2（読み込みの記録は本体が持つ。JS は問い合わせるだけ）
       Value list = Value::array();
       for (const packages::PackageEntry& e : ed_.packages) list.list.push_back(packageValue(e));
       return list;
