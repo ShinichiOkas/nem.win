@@ -90,7 +90,9 @@ Probe "Not defining kbd macro" "Not defining kbd macro" "key C-x`nkey )"
 Probe "No kbd macro has been defined" "No kbd macro has been defined" "key C-x`nkey e"
 Probe "Defining kbd macro..." "Defining kbd macro..." "key C-x`nkey ("
 Probe "Already defining keyboard macro" "Already defining keyboard macro" "key C-x`nkey ("
+L "key C-x"; L "key ("   # 誤りは定義も終える（W-16・S-90 の 5。Emacs の discard-input）ので、続きの確かめのために定義を始め直す
 Probe "Can't execute anonymous macro while defining one" "Can't execute anonymous macro while defining one" "key C-x`nkey e"
+L "key C-x"; L "key ("   # 同じ（この誤りでも定義が終わる）
 L "type ab"
 Probe "Keyboard macro defined" "Keyboard macro defined" "key C-x`nkey )"
 Probe "(Type e to repeat macro)" "(Type e to repeat macro)" "key C-x`nkey e"
