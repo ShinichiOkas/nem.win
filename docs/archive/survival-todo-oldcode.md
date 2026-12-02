@@ -276,14 +276,14 @@
 | 2 回押しで語を選ばない（nem.mac は mouseDown の clickCount 2 で語を選ぶ）。2 回目も 1 回の押下と同じ | コードを読んで確認（窓のクラスに `CS_DBLCLKS` が無く、語を選ぶ処理も無い） |
 | ZWJ で結んだ絵文字（家族など）は 3 つの字に分けて 6 桁に描かれ、カーソルは先頭の 1 つの上にだけ出る（位置の上では 1 字） | 撮影（役I） |
 | 描画は設定の `tab-width` を見ず、TAB の幅はいつも 8 桁（nem.mac はバッファの tab-width。マウスの位置も描画と同じ 8 桁で数える） | コードを読んで確認（`BuildFrameModel` は `FrameModel::tabWidth` を入れていない） |
-| nem.mac の端末のホイールは、指している窓でなくいまのバッファのコマンド（terminal-mouse・terminal-send-key）へ送ると見られる（nem.mac への提案: 指している窓の端末へ送る。nem.win はそうした） | コードを読んで確認（`FrameView.swift` の scrollWheel）。nem.mac を動かしてはいない |
+| nem.mac の端末のホイールは、指している窓でなくいまのバッファのコマンド（terminal-mouse・terminal-send-key）へ送ると見られる（決定済み。nem.mac も同じにする: 指している窓の端末へ送る。nem.win はそうした） | コードを読んで確認（`FrameView.swift` の scrollWheel）。nem.mac を動かしてはいない |
 | 【解消・役H】M-x grep の既定 `git grep -n` が git の外で終了コード 128 になり、エコーが「Grep: 見つかりません」と出る（W-5）。既定のままなら git の外は `git grep --no-index -n`（git が無ければ findstr）にし、失敗は終了コードと原因を言う | 窓で確認（git の外の M-x grep で日本語と空白を含む語が見つかる。`git grep -n` を打つと「失敗しました（終了コード 128）: git の管理外です」） |
 | 【解消・役G】起動の途中（JS の読み込み中）に届いた打鍵は、起動の要求のファイルが開く前の *scratch* で処理される。起動の要求のファイルを開き終えるまで、JS の読み込みが内側で回すメッセージの輪はキーのメッセージを取り出さずキューに残し（`ScriptHost::setHoldKeyboardInput`）、本体の輪が打った順に受ける | 撮影の待たない送り方（`scripts/snapshot.ps1 -NoWait`。nem.ready の前に送る）で直す前は `ZZZ` が *scratch* に入るのを再現し、直した後は開いたファイルに入ることを確認（続けて打った M-x forward-word RET と文字も順に効く）。順と取り出さないことは selftest（ScriptTests）でも確認。待たずに送る撮影は修飾の無いキーだけ（起動中の Ctrl・Alt の組と、実機の IME を通る打鍵は未確認） |
 | 【解消・役I】OS の窓を閉じるボタン（主窓の WM_CLOSE）は、未保存のファイルがあっても確かめずに終了する（concepts.md §8 は `save-buffers-kill-terminal` を対話で呼ぶことを必須にしている） | 直す前のビルドで再現（打ち足した後に WM_CLOSE を送ると exit=0 で終わり、ファイルは元のまま）。直した内容と確かめは下の「終了時の確認とマウス」の I-1 |
 | Windows の強制の終了（OS の画面で「このまま続ける」・`ENDSESSION_CRITICAL`・時間切れ）では未保存の変更が失われる。復旧用の写し（自動保存）は無い | コードを読んで確認（W-29。`WM_ENDSESSION` の TRUE では何も書かない）。起こして確かめてはいない |
-| nem.mac は `applicationShouldTerminate` が無く、ログアウト・システム終了では未保存を確かめずに終わると見られる（nem.mac への提案） | コードを読んで確認（`AppDelegate.swift`）。nem.mac を動かしてはいない |
+| nem.mac は `applicationShouldTerminate` が無く、ログアウト・システム終了では未保存を確かめずに終わると見られる（決定済み。nem.mac も同じにする） | コードを読んで確認（`AppDelegate.swift`）。nem.mac を動かしてはいない |
 | nem.win の OS の窓は 1 つだけで、`C-x 5 2`（make-frame）のフレームは同じ窓に出る（nem.mac はフレームごとに窓を開く）。閉じるボタンはいまのフレームを消して、同じ窓に残りのフレームを出す | コードを読んで確認（`main.cpp` は `frameCreated`・`frameDeleted` を差していない）。閉じるボタンの動きは撮影で確認 |
-| nem.mac は isearch・query-replace の打鍵をミニバッファより先に扱うので、検索の最中に閉じるボタンを押すと、終了の問いへの答えが検索に入ると見られる（nem.mac への提案: 問いの前に対話を終える。nem.win はそうした） | コードを読んで確認（`Editor.swift` の handleKey の順）。nem.mac を動かしてはいない |
+| nem.mac は isearch・query-replace の打鍵をミニバッファより先に扱うので、検索の最中に閉じるボタンを押すと、終了の問いへの答えが検索に入ると見られる（決定済み。nem.mac も同じにする: 問いの前に対話を終える。nem.win はそうした） | コードを読んで確認（`Editor.swift` の handleKey の順）。nem.mac を動かしてはいない |
 | `C-t`・`M-c`・`M-u`・`M-l` を打つと「<コマンド名> は定義されていません」と出る（nem.mac は未実装として登録していて「未実装: <名前>」と答える。commands.md の未実装の節） | `M-u` は中核の検査で文言を確認。ほかは登録が無いことをコードで確認 |
 | ミニバッファの中の領域（C-SPC の後の移動）は塗られない（C-w・M-w は効く。nem.mac もミニバッファの行は塗らない） | コードを読んで確認（`BuildFrameModel` はミニバッファの行に領域を渡さない。nem.mac は FrameView.swift の drawMinibuffer） |
 | 伏せ字の入力（API キー）で C-k・C-w した文字は kill ring と OS のクリップボードに入る（nem.mac と同じ作り。合わせたままにしてある） | コードを読んで確認（kill ring へ入る道は伏せ字で分けていない）。撮影・クリップボードの確認はしていない |
@@ -334,7 +334,7 @@
 | H-F5 | 失敗の表示: M-!・M-\| のコマンドが無い | 済 | 窓で確認（M-!）と中核の検査（M-\| も） |
 | H-F6 | 失敗の表示: AI の提供元が使えない（apple・ollama に届かない） | 済 | 窓で確認（提供元が apple の M-x llm は直し方を言う）と中核の検査（ollama の直し方の文言）。実物の ollama を止めた状態の M-x llm は未確認 |
 | H-F7 | 失敗の表示: WebView2 を起こせないときの eval-expression・load-file | 済 | 中核の検査（原因を言うコマンドの登録）。ランタイムの無い PC で起動する経路は未確認 |
-| H-P | 共通仕様（nem.mac）への提案の文書と decisions.md の W-28 | 済 | `docs/proposal-external-tools.md`（依存の棚卸し・画面・必須の文言の変更）。decisions.md に W-28（仮）、W-5 を実測で書き直し。`external/nem.mac` は書き換えていない。spec-diff の変化は info の 1 行だけ |
+| H-P | 共通仕様（nem.mac）の文書と decisions.md の W-28 | 済 | `docs/spec-external-tools.md`（依存の棚卸し・画面・必須の文言の変更）。decisions.md に W-28（仮）、W-5 を実測で書き直し。`external/nem.mac` は書き換えていない。spec-diff の変化は info の 1 行だけ |
 
 **起こせない exe の扱い（2026-11-30。利用者の画面に Windows の「お使いの PC ではこのアプリは実行できません」の趣旨のダイアログが出た事故と、その直し）**: 原因の推定: 検査が中身の空の `git.exe` を PATH に置いて状態を調べ、版の確認がそれを `cmd.exe` 経由で起こした（cmd は起こせないファイルをシェルに回し、ダイアログが出る）。コードの経路と時刻の重なりからの推定で、ダイアログは再現しておらず、画面の実物も見ていない。直し: 版の確認は起こす前にファイルの頭（MZ・PE・x64 か x86・DLL でない・節が欠けていない）を読み、起こせない物は「壊れている／この PC で動かない」と行に出す。起こすのは `.exe` だけで、cmd を通さず `CreateProcessW` で直接起こし、エラーモードを立てて失敗を戻り値で受ける（`runProgram`）。壊れた `git.exe` は grep の既定に選ばない。検査は偽の道具を `.cmd` にし、壊れた exe（空・文字列・MZ だけ・ARM64・途中で切れた）は起こす予定が無いことを確かめてから先へ進み、状態の画面を開く検査の PATH は System32 と自分の一時フォルダだけにした。直した後に確かめたこと: `nem-selftest` を、実行中 200 ms ごとと実行後に画面の窓の一覧を前と比べながら走らせて、新しい窓 0 件・WerFault 0・System の Application Popup のイベント 0・自分の検査のプロセスの残り 0（直した後の全ての回と、nem の撮影の前後）。
 
@@ -342,3 +342,5 @@
 
 - ⏸ 保留: Tags（M-. / M-,・後で LSP）、Rectangles（C-x r r k y t o c）、`~`（Dired のバックアップ印）、Info（C-h i）、C-z、query-replace の C-r、入力方式（C-\）、Emacs 流の正規表現、ispell 系、ほかの文字コード・find-file-literally・set-language-environment
 - ⛔ 基本から外す: Mail（rmail）
+
+（2026-12-03 に `proposal-<主題>.md` を `spec-<主題>.md` に改めた。この文書の中の旧いファイル名は新しい名前に直した。文の中身は変えていない。）
