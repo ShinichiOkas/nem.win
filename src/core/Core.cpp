@@ -78,8 +78,13 @@ struct Core::Impl {
           } else if constexpr (std::is_same_v<T, input::MouseEvent>) {
             editor.processedSeq = x.seq;
             // マウスは「事象名＋事象の持ち物」に翻訳して、キー事象と同じキーマップ引きでコマンドを呼ぶ（AD-1。ad1-commands §8.1）
-            if (auto ev = editor.mouseEvent(x)) editor.handleEvent(*ev);
-            else editor.dirty = true;
+            if (auto ev = editor.mouseEvent(x)) {
+              // 束ねたホイール（Inbox::take）の刻みの数。端末のアプリへ送る事象は 1 刻みずつなので、刻みの数だけ送る
+              const int repeat = x.kind == input::MouseEvent::Kind::Wheel && ev->context.get(L"event") ? std::max(1, std::abs(x.wheelDelta) / 120) : 1;
+              for (int i = 0; i < repeat; ++i) editor.handleEvent(*ev);
+            } else {
+              editor.dirty = true;
+            }
           } else if constexpr (std::is_same_v<T, input::ResizeEvent>) {
             editor.processedSeq = x.seq;
             editor.handleResize(x);

@@ -385,11 +385,14 @@ std::optional<Editor::PositionedEvent> Editor::mouseEvent(const input::MouseEven
     if (auto cells = b->cells; cells && !minibufferActive() && e.lineIndex != -2 && cells->charInput()) cell = cells->mouseCell(*w, e);
     if (e.kind == Kind::Wheel) {
       // 上へ回すと前の行（rows・columns は符号つき。縦は表示行の単位・横は桁。display.md §8）
+      // 束ねた事象は刻み（120）の合計を持つ（Inbox::take）。合計が 0（上と下が打ち消した）なら何も起きない
+      if (e.wheelDelta == 0) return std::nullopt;
       const bool back = e.wheelDelta > 0;
+      const int ticks = cell ? 1 : std::max(1, std::abs(e.wheelDelta) / 120);  // 端末のアプリへの事象は 1 刻みずつ（Core が刻みの数だけ送る）
       ev.name = named(back ? L"<wheel-up>" : L"<wheel-down>");
       const auto parsed = key::parse(ev.name);
-      if (parsed && parsed->shift) ev.context.set(L"columns", Value::integer(back ? -4 : 4));  // 横のホイール（Shift+ホイールも）
-      else ev.context.set(L"rows", Value::integer(back ? -3 : 3));
+      if (parsed && parsed->shift) ev.context.set(L"columns", Value::integer((back ? -4 : 4) * ticks));  // 横のホイール（Shift+ホイールも）
+      else ev.context.set(L"rows", Value::integer((back ? -3 : 3) * ticks));
       if (cell) addTerminalContext(back ? L"wheel-up" : L"wheel-down");
       return ev;
     }
@@ -443,8 +446,18 @@ std::optional<Editor::PositionedEvent> Editor::mouseEvent(const input::MouseEven
     ev.context.set(L"click-count", Value::integer(clicks));
     return ev;
   }
-  // 押した後の動き・離した: 押した位置（start）を持ち物にする
-  if (track.start && track.window == ev.window) ev.context.set(L"start", Value::integer(*track.start));
+  // 押した後の動き・離した: 押した位置（start）を持ち物にする。押した場所が窓の本文でなかった（モードライン・窓の外など。start が
+  // 無い）ドラッグ・離しは事象にならない（捨てる。ad1-commands §8.1・keys.md §1.3）。mouse-set-region は start が必須で、誤りと
+  // ビープを出してしまうため。離しでは押し始めからの覚えを片付ける
+  if (!(track.start && track.window == ev.window)) {
+    if (e.kind != Kind::Drag) {
+      track.start.reset();
+      track.dragged = false;
+      track.clicks = 0;
+    }
+    return std::nullopt;
+  }
+  ev.context.set(L"start", Value::integer(*track.start));
   if (e.kind == Kind::Drag) {
     track.dragged = true;
     ev.name = named(L"<drag-motion-mouse-" + n + L">");

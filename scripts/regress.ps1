@@ -634,6 +634,28 @@ dump copy-region
         "<region 2-9>", "(Term:copy)"
     )
 
+    # マウスの本文でない所のドラッグ・離し（AD-1 段 5・6 の独立レビュー）: モードラインを押したまま動かして離しても、事象にならない
+    # （誤り「mouse-set-region: 引数 start が要ります」もビープも出ない）。本文のドラッグは今までどおり領域にする
+    Run-Case "mouse-modeline-drag" @"
+sleep 800
+type hello world
+mouse down -2 0
+mouse drag 0 5
+mouse drag 0 6
+mouse up 0 6
+mouse down 0 2
+mouse drag 0 8
+mouse up 0 8
+dump modeline-drag
+"@ @(
+        "| hello world    <cursor 8>    <region 2-8>", "beeps: 0"
+    )
+
+    # ホイールは溜まった分を束ねても、刻みの合計は変わらない（10 刻みで 30 行。ad1-commands §8.1・S-84）
+    $wheelSteps = "sleep 800" + [char]10 + ((1..60 | ForEach-Object { "type line$_" + [char]10 + "key RET" + [char]10 }) -join "") + "key M-<" + [char]10 + "sleep 300" + [char]10 +
+        ((1..10 | ForEach-Object { "mouse wheeldown 0 0" + [char]10 }) -join "") + "sleep 300" + [char]10 + "dump wheel-10"
+    Run-Case "mouse-wheel-coalesce" $wheelSteps @("L31 ", "beeps: 0")
+
     # 端末の char モードの where-is（commands §11.5。ad1-commands §5.2）: 効くキーは「先頭のキーを terminal-char が取る（割り当て・null の印）列」だけ。
     # コアにエディタキーの表は無く、terminal-char の登録簿から導く。C-y・S-<insert> は terminal-paste、nem.bindKey で足した C-t も出る。
     # 打つキーの文字列も同じ表で決まるので、cursor の物でなく where-is の結果（echo）で見る

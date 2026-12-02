@@ -148,7 +148,7 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
       }
       if (pressArmed_ && c.has(L"start") && position != c.integer(L"start")) {
         pressArmed_ = false;
-        session_->setInputMode(TerminalSession::InputMode::Copy);  // 以後の引きは copy モードの mouse-set-region が続ける
+        ed.call(L"terminal-copy-mode", Value::obj());  // 以後の引きは copy モードの mouse-set-region が続ける（モードの切り替えも名前で呼ぶ。AD-1）
         ed.call(L"mouse-set-region", Value::obj({{L"window", Value::integer(id.v)}, {L"start", Value::integer(c.integer(L"start"))}, {L"position", Value::integer(position)}}));
       }
       return false;

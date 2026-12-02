@@ -1,0 +1,176 @@
+{
+  "doc": "isearch の残りのキー（続き。ad1-commands 段 7）: M-p（履歴をミニバッファで編集）・M-s _・M-s '・M-s w・C-q の 8 進・C-M-z・C-h b・C-h C-h（ヘルプの画面）・検索外の呼び出し",
+  "name": "26c-isearch-extra-more",
+  "steps": [
+    {
+      "args": {
+        "text": "foo_bar foo café cafe Foo\nfoo bar foo\n"
+      },
+      "call": "insert",
+      "expect": 38
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "bar"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "C-s M-p"
+    },
+    {
+      "keys": "DEL DEL DEL"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 11
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "keys": "M-s _"
+    },
+    {
+      "call": "point",
+      "expect": 11
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "keys": "M-s '"
+    },
+    {
+      "type": "cafe"
+    },
+    {
+      "call": "point",
+      "expect": 16
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 21
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "bar foo"
+    },
+    {
+      "keys": "M-s w"
+    },
+    {
+      "call": "point",
+      "expect": 37
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "C-s C-M-z"
+    },
+    {
+      "type": "r"
+    },
+    {
+      "call": "point",
+      "expect": 6
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "keys": "C-s C-h b"
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "var t = nem.call('buffer-lines',{start:0,count:3,buffer:'*Help*'}); (t.indexOf('Isearch Mode Bindings:') >= 0 && t.indexOf('isearch-printing-char') >= 0) ? 'ok' : 'NG: ' + t"
+      },
+      "expect": "ok"
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "keys": "C-s C-h C-h"
+    },
+    {
+      "keys": "z"
+    },
+    {
+      "keys": "q"
+    },
+    {
+      "call": "isearch-printing-char",
+      "args": {
+        "text": "x"
+      },
+      "expect": null
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "call": "isearch-help-for-help"
+    },
+    {
+      "keys": "q"
+    },
+    {
+      "call": "help-quit",
+      "error": true
+    }
+  ]
+}

@@ -34,6 +34,20 @@ std::optional<Event> Inbox::take(std::optional<std::chrono::steady_clock::time_p
   }
   Event e = std::move(impl_->q.front());
   impl_->q.pop_front();
+  // ドラッグとホイールは、溜まった分を 1 つに束ねる（ad1-commands §8.1・S-84「1 画面の更新に 1 回」）。中核が描画や重い処理で遅れている間に
+  // 積まれた、続くドラッグ（同じフレーム・窓・ボタン・修飾）は最後の位置だけ、続くホイール（同じフレーム・窓・修飾）は刻みの合計だけを
+  // 処理する。間に別の事象が挟まれば束ねない（順は崩さない）。seq は最後の事象のもの（処理済みの印は遅れない）
+  if (auto* m = std::get_if<MouseEvent>(&e); m && (m->kind == MouseEvent::Kind::Drag || m->kind == MouseEvent::Kind::Wheel)) {
+    while (!impl_->q.empty()) {
+      auto* n = std::get_if<MouseEvent>(&impl_->q.front());
+      if (!n || n->kind != m->kind || n->frame.v != m->frame.v || n->window.v != m->window.v || n->modifiers != m->modifiers) break;
+      if (m->kind == MouseEvent::Kind::Drag && n->button != m->button) break;
+      const int total = m->wheelDelta + n->wheelDelta;
+      *m = std::move(*n);
+      m->wheelDelta = m->kind == MouseEvent::Kind::Wheel ? total : 0;
+      impl_->q.pop_front();
+    }
+  }
   return e;
 }
 
