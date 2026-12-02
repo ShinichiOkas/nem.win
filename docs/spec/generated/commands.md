@@ -1,4 +1,4 @@
-<!-- 生成物: swift run nem-spec で作る。手で直さない -->
+<!-- 生成物: 各実装の登録簿を出す道具で作る。手で直さない -->
 
 # コマンドの登録簿（263 個）
 
@@ -44,8 +44,8 @@
 | `copy-to-register` | `C-x r s` `C-x r x` | **register**:string | `null`  | write | ✓ | ✓ | 領域をレジスタに写す（C-x r s） |
 | `create-file` |  | **path**:string<br>**text**:string | `string` 行数 | write | ✓ |  | ファイル path の中身を text にして保存する（新しいファイル・小さなファイルを一度に書く。大きなファイルは apply-patch で部分を） |
 | `current-message` |  |  | `string` 文言 | read |  |  | エコー領域の文言を返す |
-| `customize` |  |  | `null`  | write |  |  | 設定項目と顔（色）を *Customize* に並べて変える・保存する（M-x customize・⌘,） |
-| `customize-external-tools` |  |  | `null`  | write |  |  | 外部ツール（grep・シェル・端末・compile・WebView2・AI・外からの口）の状態を調べて並べる（g で調べ直す） |
+| `customize` |  |  | `null`  | write |  |  | 設定項目と顔（色）を *Customize* に並べて変える・保存する（M-x customize） |
+| `customize-external-tools` |  |  | `null`  | write |  |  | 外部ツール（grep・シェル・端末・compile・組み込みの Web 表示・AI・外からの口）の状態を調べて並べる（g で調べ直す） |
 | `customize-group` |  | **group**:string | `null`  | write |  | ✓ | グループの設定項目だけを並べる |
 | `customize-mode` |  |  | `null`  | write | ✓ |  | Custom モードにする。設定項目と顔の一覧。RET 変える・C-c C-c 保存・r 既定に戻す |
 | `customize-next` | `TAB (customize-mode)` `n (customize-mode)` |  | `null`  | write |  |  | 次の項目へ（n・TAB） |
@@ -53,7 +53,7 @@
 | `customize-previous` | `<backtab> (customize-mode)` `p (customize-mode)` |  | `null`  | write |  |  | 前の項目へ（p・S-TAB） |
 | `customize-refresh` |  |  | `null`  | write |  |  | *Customize* を読み直す（g） |
 | `customize-reset` | `r (customize-mode)` |  | `null`  | write |  |  | ポイントの項目を既定に戻す（r） |
-| `customize-save` | `C-c C-c (customize-mode)` `s (customize-mode)` |  | `null`  | write |  |  | 変えた値を custom ファイル（~/.nem/custom.json）に保存する（C-c C-c） |
+| `customize-save` | `C-c C-c (customize-mode)` `s (customize-mode)` |  | `null`  | write |  |  | 変えた値を custom ファイル（状態の置き場の custom.json）に保存する（C-c C-c） |
 | `customize-set` | `RET (customize-mode)` |  | `null`  | write |  |  | ポイントの項目の値を変える（真偽値は切り替え。顔は「fg=#c03030 bold」のように） |
 | `dabbrev-expand` | `M-/` |  | `null`  | write | ✓ |  | ポイントの前の語を、バッファにある語で補う（M-/。続けて押すと次の候補。近い順: 前 → 後ろ → ほかのバッファ） |
 | `delete-backward-char` | `C-h` `DEL` | count:integer=`1` | `null`  | write | ✓ |  | ポイントの前の count 文字を消す |
@@ -148,11 +148,11 @@
 | `llm` |  | provider:string=null | `null`  | write | ✓ |  | 領域を LLM に渡し、応答で置き換える。provider を省くと選んでいる提供元（llm.provider） |
 | `llm-list-models` |  |  | `null`  | write | ✓ |  | 選んでいる LLM のモデル一覧をバッファに出す |
 | `llm-select-provider` |  | **provider**:string<br>model:string=null | `string` 提供元とモデルの表示 | write |  | ✓ | M-x llm・M-x ai で使う LLM の提供元を選び、続けてモデルを選ぶ（どちらも TAB で補完） |
-| `llm-set-api-key` |  |  | `null`  | never | ✓ |  | API キーをキーチェーンに保存する（提供元は TAB で補完） |
+| `llm-set-api-key` |  |  | `null`  | never | ✓ |  | API キーを OS の秘密情報の保管庫に保存する（提供元は TAB で補完） |
 | `llm-set-model` |  | **model**:string | `string` 提供元とモデルの表示 | write |  | ✓ | 選んでいる LLM のモデルを変える（提供元にあるモデルを TAB で補完） |
 | `load-file` |  | **path**:string | `string` ok | write | ✓ | ✓ | JavaScript のファイルを nem に読み込む（拡張。誤りがあれば投げる） |
 | `local-set-key` |  | **key**:string<br>**command**:string | `null`  | write |  |  | いまのメジャーモードのキーマップにキー列を割り当てる |
-| `make-frame` | `C-x 5 2` |  | `integer` フレームの数 | write | ✓ |  | 新しいフレーム（macOS の窓）を作り、いまのバッファを出す（C-x 5 2） |
+| `make-frame` | `C-x 5 2` |  | `integer` フレームの数 | write | ✓ |  | 新しいフレーム（OS の窓）を作り、いまのバッファを出す（C-x 5 2） |
 | `mark-paragraph` | `M-h` |  | `null`  | write | ✓ |  | 段落を領域にする（M-h） |
 | `mark-whole-buffer` | `C-x h` |  | `null`  | write | ✓ |  | バッファ全体を領域にする |
 | `markdown-enter` | `RET (markdown-mode)` | args:object=null | `null`  | write | ✓ |  | JavaScript で定義 |
@@ -213,7 +213,7 @@
 | `revert-buffer-with-coding-system` | `C-x RET r` | coding:string=null | `null`  | write | ✓ | ✓ | ファイルを文字コードを指定して読み直す（C-x RET r。省略なら判定し直す） |
 | `save-buffer` | `C-x C-s` | path:string=null | `null`  | write | ✓ | ✓ | バッファを保存する。ファイルが無ければ path に |
 | `save-buffers-kill-terminal` | `C-x C-c` |  | `null`  | never |  |  | 終了する（未保存があれば確かめる） |
-| `save-options` |  |  | `string` 保存したパス | write | ✓ |  | 設定（全体の値のうち既定と違うもの）を custom ファイル（~/.nem/custom.json）に保存する |
+| `save-options` |  |  | `string` 保存したパス | write | ✓ |  | 設定（全体の値のうち既定と違うもの）を custom ファイル（状態の置き場の custom.json）に保存する |
 | `scroll-down-command` | `<prior>` `M-v` `DEL (special-mode)` | lines:integer=null | `null`  | write | ✓ | ✓ | 上へスクロールする（M-v） |
 | `scroll-left` | `C-x <` | columns:integer=null | `null`  | write | ✓ | ✓ | 表示を左へ送り、右の方を見る（C-x <。横スクロールの表示か表の中で） |
 | `scroll-right` | `C-x >` | columns:integer=null | `null`  | write | ✓ | ✓ | 表示を右へ送り、左の方を見る（C-x >。横スクロールの表示か表の中で） |
@@ -229,7 +229,7 @@
 | `shell` |  |  | `string` バッファ名 | write | ✓ |  | バッファの中でシェルを開く（M-x terminal と同じ。行単位の shell-mode は保留） |
 | `shell-command` | `M-!` | **command**:string<br>insert:boolean=`false` | `object\|string` {status, output, timedOut}（& のときは端末のバッファ名） | write | ✓ | ✓ | シェルのコマンドを走らせて出力を見せる（M-!。insert が真ならポイントに入れる・C-u M-!） |
 | `shell-command-on-region` | `M-\|` | **command**:string<br>replace:boolean=`false` | `object` {status, output, timedOut} | write | ✓ | ✓ | 領域を標準入力にしてシェルのコマンドを走らせる（M-\|。replace が真なら領域を出力で置き換える・C-u M-\|） |
-| `siri` |  | args:object=null | `null`  | write | ✓ |  | 領域を端末内の AI（Apple Intelligence）に渡し、応答で置き換える。llm {provider: "apple"} と同じ |
+| `siri` |  | args:object=null | `null`  | write | ✓ |  | 領域を端末内の AI（OS が持つ組み込みの AI）に渡し、応答で置き換える。llm {provider: "apple"} と同じ |
 | `sleep-for` |  | seconds:integer=`1` | `null`  | read |  |  | seconds 秒待つ（タイマーやアニメーション・外の処理が進むのを待ってから確かめる。最大 10 秒） |
 | `special-mode` |  |  | `null`  | write | ✓ |  | Special モードにする。読み取り専用の一覧・表示の親。q 閉じる・g 読み直す・SPC / DEL 頁を送る・戻す・< > 先頭・末尾・h モードの説明 |
 | `split-window-below` | `C-x 2` |  | `null`  | write | ✓ |  | 窓を上下に分ける |
@@ -263,7 +263,7 @@
 | `undo` | `C-/` `C-_` `C-x u` | count:integer=`1` | `null`  | write | ✓ |  | count 回取り消す |
 | `universal-argument` | `C-u` |  | `null`  | write |  |  | 前置引数を始める（C-u: 4、C-u C-u: 16、C-u 数字） |
 | `upcase-word` | `M-u` |  | `null`  | write |  |  | （未実装）未実装 |
-| `version` |  |  | `string` エコーに出す文と同じ文字列 | write | ✓ |  | 動いている nem の版（版の番号・ビルドした commit と日時・nem.app の場所）と、起動の後に同じ場所の nem.app が置き換えられていないかを出す。置かれている版より後に作られた版があるかは分からない |
+| `version` |  |  | `string` エコーに出す文と同じ文字列 | write | ✓ |  | 動いている nem の版（版の番号・ビルドした commit と日時・実行ファイルの場所）と、起動の後に同じ場所の実行ファイルが置き換えられていないかを出す。置かれている版より後に作られた版があるかは分からない |
 | `where-is` | `<f1> w` | **name**:string | `string\|null` キー列か null | write |  | ✓ | コマンドに割り当てられたキーを示す |
 | `window-list` |  |  | `array` [{index, buffer, point, selected}] | read |  |  | 窓の一覧を返す |
 | `write-file` | `C-x C-w` | **path**:string | `null`  | write | ✓ | ✓ | バッファを path に保存し、以後そのファイルにする |

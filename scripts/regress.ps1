@@ -31,6 +31,14 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（features・packages・f
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験 C（features・packages・files-state・conformance-scripts の抽出器が差を見逃す）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験（検査が差を見逃す）"; exit 1 }
+# 共通仕様との適合（nem.win と docs\spec の二者だけ。nem.mac は見ない。差は全部エラー）: 振る舞いの台本（scripts\conformance.ps1。登録簿の突き合わせは上の iface-diff）。
+# 偽の提供元が要る台本（25-js-generate・30-doctor）は偽の提供元を立てて通す（scripts\generate-test.ps1・doctor-test.ps1。隔離環境・127.0.0.1 だけ）
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL conformance（共通仕様との差。scripts\conformance.ps1 の出力を見る）"; exit 1 }
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "generate-test.ps1") -Exe $Exe
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL generate-test（25-js-generate。scripts\generate-test.ps1 の出力を見る）"; exit 1 }
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "doctor-test.ps1") -Exe $Exe
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL doctor-test（30-doctor。scripts\doctor-test.ps1 の出力を見る）"; exit 1 }
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-regress-" + $PID)
 New-Item -ItemType Directory -Force -Path $work, (Join-Path $work "dir\sub") | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)

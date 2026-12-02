@@ -473,7 +473,7 @@
       "name" : "cd",
       "params" : [
         {
-          "doc" : "ディレクトリ（~ 可・相対ならいまのディレクトリから）",
+          "doc" : "ディレクトリ（ホームの省略記法可・相対ならいまのディレクトリから）",
           "name" : "directory",
           "required" : true,
           "type" : "string"
@@ -727,7 +727,7 @@
       "returnType" : "string"
     },
     {
-      "doc" : "設定項目と顔（色）を *Customize* に並べて変える・保存する（M-x customize・⌘,）",
+      "doc" : "設定項目と顔（色）を *Customize* に並べて変える・保存する（M-x customize）",
       "implemented" : true,
       "interactive" : false,
       "name" : "customize",
@@ -740,7 +740,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "外部ツール（grep・シェル・端末・compile・WebView2・AI・外からの口）の状態を調べて並べる（g で調べ直す）",
+      "doc" : "外部ツール（grep・シェル・端末・compile・組み込みの Web 表示・AI・外からの口）の状態を調べて並べる（g で調べ直す）",
       "implemented" : true,
       "interactive" : false,
       "name" : "customize-external-tools",
@@ -865,7 +865,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "変えた値を custom ファイル（~\/.nem\/custom.json）に保存する（C-c C-c）",
+      "doc" : "変えた値を custom ファイル（状態の置き場の custom.json）に保存する（C-c C-c）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -1256,7 +1256,7 @@
       "name" : "dired",
       "params" : [
         {
-          "doc" : "ディレクトリ（~ 可）",
+          "doc" : "ディレクトリ（ホームの省略記法可）",
           "name" : "directory",
           "required" : true,
           "type" : "string"
@@ -1851,7 +1851,7 @@
       "name" : "find-file",
       "params" : [
         {
-          "doc" : "ファイルのパス（~ 可）",
+          "doc" : "ファイルのパス（ホームの省略記法可）",
           "name" : "path",
           "required" : true,
           "type" : "string"
@@ -1873,7 +1873,7 @@
       "name" : "find-file-other-frame",
       "params" : [
         {
-          "doc" : "ファイルのパス（~ 可）",
+          "doc" : "ファイルのパス（ホームの省略記法可）",
           "name" : "path",
           "required" : true,
           "type" : "string"
@@ -2628,7 +2628,7 @@
       "returnType" : "string"
     },
     {
-      "doc" : "API キーをキーチェーンに保存する（提供元は TAB で補完）",
+      "doc" : "API キーを OS の秘密情報の保管庫に保存する（提供元は TAB で補完）",
       "implemented" : true,
       "interactive" : false,
       "name" : "llm-set-api-key",
@@ -2665,7 +2665,7 @@
       "name" : "load-file",
       "params" : [
         {
-          "doc" : "ファイルのパス（~ 可・相対ならいまのディレクトリから）",
+          "doc" : "ファイルのパス（ホームの省略記法可・相対ならいまのディレクトリから）",
           "name" : "path",
           "required" : true,
           "type" : "string"
@@ -2701,7 +2701,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "新しいフレーム（macOS の窓）を作り、いまのバッファを出す（C-x 5 2）",
+      "doc" : "新しいフレーム（OS の窓）を作り、いまのバッファを出す（C-x 5 2）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -3870,7 +3870,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "設定（全体の値のうち既定と違うもの）を custom ファイル（~\/.nem\/custom.json）に保存する",
+      "doc" : "設定（全体の値のうち既定と違うもの）を custom ファイル（状態の置き場の custom.json）に保存する",
       "implemented" : true,
       "interactive" : false,
       "name" : "save-options",
@@ -4246,7 +4246,7 @@
       "returnType" : "object"
     },
     {
-      "doc" : "領域を端末内の AI（Apple Intelligence）に渡し、応答で置き換える。llm {provider: \"apple\"} と同じ",
+      "doc" : "領域を端末内の AI（OS が持つ組み込みの AI）に渡し、応答で置き換える。llm {provider: \"apple\"} と同じ",
       "implemented" : true,
       "interactive" : false,
       "name" : "siri",
@@ -4894,7 +4894,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "動いている nem の版（版の番号・ビルドした commit と日時・nem.app の場所）と、起動の後に同じ場所の nem.app が置き換えられていないかを出す。置かれている版より後に作られた版があるかは分からない",
+      "doc" : "動いている nem の版（版の番号・ビルドした commit と日時・実行ファイルの場所）と、起動の後に同じ場所の実行ファイルが置き換えられていないかを出す。置かれている版より後に作られた版があるかは分からない",
       "implemented" : true,
       "interactive" : false,
       "name" : "version",
@@ -4950,7 +4950,7 @@
       "name" : "write-file",
       "params" : [
         {
-          "doc" : "ファイルのパス（~ 可）",
+          "doc" : "ファイルのパス（ホームの省略記法可）",
           "name" : "path",
           "required" : true,
           "type" : "string"
@@ -5286,7 +5286,6 @@
     "customize-mode-hook",
     "dired-mode-hook",
     "display-line-numbers-mode-hook",
-    "doctor-mode-hook",
     "find-file-hook",
     "fundamental-mode-hook",
     "grep-mode-hook",
@@ -5294,12 +5293,10 @@
     "java-mode-hook",
     "js-mode-hook",
     "markdown-mode-hook",
-    "package-menu-mode-hook",
     "prog-mode-hook",
     "read-only-mode-hook",
     "special-mode-hook",
     "swift-mode-hook",
-    "tetris-mode-hook",
     "text-mode-hook"
   ],
   "implementation" : "nem.mac",
@@ -6846,7 +6843,7 @@
     },
     {
       "default" : true,
-      "doc" : "起動時に ~\/.nem\/nem.sock を開いて外からのコマンドを受ける（変えたら nem を起動し直す）",
+      "doc" : "起動時に状態の置き場の nem.sock を開いて外からのコマンドを受ける（変えたら nem を起動し直す）",
       "group" : "remote",
       "name" : "remote-enabled",
       "scope" : "global",
@@ -6854,7 +6851,7 @@
     },
     {
       "default" : true,
-      "doc" : "ミニバッファの履歴（M-x・ファイル名・grep・AI の依頼など）を ~\/.nem\/history.json に残し、次に起動したときも M-p で使えるようにする",
+      "doc" : "ミニバッファの履歴（M-x・ファイル名・grep・AI の依頼など）を状態の置き場の history.json に残し、次に起動したときも M-p で使えるようにする",
       "group" : "editing",
       "name" : "savehist-mode",
       "scope" : "global",

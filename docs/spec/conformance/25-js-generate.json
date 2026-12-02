@@ -1,5 +1,5 @@
 {
- "_why": "nem.generate（docs/spec/js-api.md §3.11）の確かめ。偽の提供元は setup.llm（返事。docs/spec/conformance.md §2）・鍵は setup.llmKeys。nem.win の tests/generate/25-js-generate.json と fake/replies.json を 1 つにし、v16 を OS に依らない形（知らない提供元）にした",
+ "_why": "nem.generate（docs/spec/js-api.md §3.11）の確かめ。偽の提供元は setup.llm（返事。docs/spec/conformance.md §2）・鍵は setup.llmKeys。偽の提供元の返事と台本を 1 つにまとめ、v16 を OS に依らない形（知らない提供元）にした",
  "setup": {
   "files": {
    "reload.js": "globalThis.RELOADED='yes';"

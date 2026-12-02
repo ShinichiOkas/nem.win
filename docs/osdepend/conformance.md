@@ -16,4 +16,4 @@
 
 ## CI
 
-- ビルドと試験は `scripts/lock.ps1` を通す。registry.json の突き合わせ（`spec-diff.py`）と台本の実行を `scripts/conformance.ps1` から回す。
+- ビルドと試験は `scripts/lock.ps1` を通す。registry.json の突き合わせ（`scripts/iface-diff.ps1` の registry 系）と台本の実行（`scripts/conformance.ps1`）は、どちらも `scripts/regress.ps1` から回す。比べるのは nem.win と `docs/spec/` の二者だけ。

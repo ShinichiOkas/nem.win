@@ -1,4 +1,4 @@
-// 登録簿（nem-registry/1。conformance.md §1）を組み立てる。external/nem.mac/scripts/spec-diff.py で nem.mac の物と比べる。
+// 登録簿（nem-registry/1。conformance.md §1）を組み立てる。docs/spec/generated/registry.json（共通仕様の写し）と scripts/iface-diff.ps1 の registry 系で比べる。
 // 中身は中核を起こして同梱の JS を読み込んだ後の登録簿。中核のスレッドで呼ぶ。
 #include "nem/core/RegistryDump.h"
 

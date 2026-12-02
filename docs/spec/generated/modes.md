@@ -1,4 +1,4 @@
-<!-- 生成物: swift run nem-spec で作る。手で直さない -->
+<!-- 生成物: 各実装の登録簿を出す道具で作る。手で直さない -->
 
 # モード
 
@@ -85,7 +85,6 @@
 - `customize-mode-hook`
 - `dired-mode-hook`
 - `display-line-numbers-mode-hook`
-- `doctor-mode-hook`
 - `find-file-hook`
 - `fundamental-mode-hook`
 - `grep-mode-hook`
@@ -93,10 +92,8 @@
 - `java-mode-hook`
 - `js-mode-hook`
 - `markdown-mode-hook`
-- `package-menu-mode-hook`
 - `prog-mode-hook`
 - `read-only-mode-hook`
 - `special-mode-hook`
 - `swift-mode-hook`
-- `tetris-mode-hook`
 - `text-mode-hook`

@@ -1,13 +1,14 @@
-﻿# 共通仕様の確かめ（conformance.md の 2 段）: 隔離した環境で nem を窓なしで走らせる。
-#   1) 登録簿の突き合わせ: --dump-registry → external\nem.mac\scripts\spec-diff.py（Python は OS にある物。パッケージは要らない）
-#   2) 振る舞いの台本: --conformance
+﻿# 共通仕様の振る舞いの台本（conformance.md §2）: 隔離した環境で nem を窓なしで走らせ、docs\spec\conformance\*.json を実行器（nem --conformance）で通す。
+# 比べるのは nem.win と共通仕様の写し docs\spec\ の二者だけ（nem.mac のソース・Resources は見ない。Mac が仕様に追いついているかは nem.mac 側の検査と issue が持つ）。
+# 差は全部エラー（終了コード 1）。許容の一覧は持たない（OS の性能を活かすための差は docs\osdepend\<章>.md の根拠つき宣言で、scripts\iface-diff.ps1 が見る）。
+# 登録簿（generated\registry.json）の突き合わせは scripts\iface-diff.ps1 の registry 系（commands・options・modes・keymaps・faces・hooks・remote）が持つ。
 #   powershell -File scripts\conformance.ps1 [-Exe build\nem.exe] [-Out <出力のディレクトリ>] [-Only 01*,07*]
 param(
     [string]$Exe = "",
     [string]$Out = "",
     [string[]]$Only = @(),
     [string]$ScriptDir = "",   # 台本の置き場（省けば共通仕様の台本）
-    [switch]$SkipRegistry,
+    [switch]$SkipRegistry,   # 呼び出し側の互換。登録簿の突き合わせは iface-diff が持つので、ここでは何もしない（付けても付けなくても同じ）
     [switch]$SkipScripts
 )
 $ErrorActionPreference = "Stop"
@@ -24,7 +25,8 @@ foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable(
 . (Join-Path $PSScriptRoot "lock.ps1")
 $lock = Enter-NemLock
 $code = 0
-$registryFailed = $false   # 食い違い（固有を除く）があれば終了コード 1（conformance.md §1）
+# 偽の提供元が要る台本（共通仕様の既定の走りでは外す。scripts\generate-test.ps1・doctor-test.ps1 が偽の提供元を立てて通す）
+$needsFakeProvider = @("25-js-generate", "30-doctor")
 try {
     function Invoke-Nem([string[]]$ArgList, [int]$Seconds) {
         $p = Start-Process -FilePath (Resolve-Path $Exe).Path -ArgumentList $ArgList -WorkingDirectory $tmp -PassThru
@@ -32,31 +34,12 @@ try {
         if (-not $p.WaitForExit($Seconds * 1000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; Write-Host "[spec] FAIL: timeout"; return 124 }
         return $p.ExitCode
     }
-    # 固有と決めた物・Mac 追従待ちの既知（scripts\spec-allow-win.json）
-    $allow = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot "spec-allow-win.json") | ConvertFrom-Json
-    if (-not $SkipRegistry) {
-        $reg = Join-Path $Out "registry.json"
-        $null = Invoke-Nem @("--dump-registry", ('"' + $reg + '"')) 90
-        $env:PYTHONIOENCODING = "utf-8"
-        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-        $diff = & python -I (Join-Path $repo "external\nem.mac\scripts\spec-diff.py") (Join-Path $repo "external\nem.mac\docs\spec\generated\registry.json") $reg
-        [System.IO.File]::WriteAllLines((Join-Path $Out "spec-diff.txt"), [string[]]$diff)
-        # spec-diff.py は --allow を渡すと使い方を出すだけになる（K-SPEC-1）ので、固有と決めた物（scripts\spec-allow-win.json の options）はここで除く
-        $must = @($diff | Where-Object { $_ -like "MUST:*" } | Where-Object { $line = $_; @($allow.options | Where-Object { $line -like "MUST: option $_.*" }).Count -eq 0 })
-        # nem.win が正で nem.mac が追従する既知の食い違い（macPendingRegistry）は一覧で出すだけにして、失敗にしない
-        $pending = @($must | Where-Object { $allow.macPendingRegistry -contains $_ })
-        $must = @($must | Where-Object { $allow.macPendingRegistry -notcontains $_ })
-        $pending | ForEach-Object { Write-Host "[spec] Mac 追従待ちの既知: $_" }
-        $must | ForEach-Object { Write-Host $_ }
-        if (-not ($diff | Where-Object { $_ -like "--- *" })) { Write-Host "[spec] FAIL: spec-diff.py が結果を出さない"; $registryFailed = $true }
-        else { Write-Host ("--- registry: {0} must（固有として除いた後・Mac 追従待ちの既知 {1} 件を除く）" -f $must.Count, $pending.Count); $registryFailed = $must.Count -gt 0 }
-    }
     if (-not $SkipScripts) {
         $sharedDefault = $false
-        if (-not $ScriptDir) { $ScriptDir = Join-Path $repo "external\nem.mac\docs\spec\conformance"; $sharedDefault = $true }
+        if (-not $ScriptDir) { $ScriptDir = Join-Path $repo "docs\spec\conformance"; $sharedDefault = $true }
         $scripts = @(Get-ChildItem -LiteralPath $ScriptDir -Filter *.json | Sort-Object Name)
         # 偽の提供元が要る台本（needsFakeProvider）は、共通仕様の台本の既定の走りでは外す。scripts\generate-test.ps1・doctor-test.ps1 が偽の提供元を立てて通す
-        if ($sharedDefault) { $scripts = @($scripts | Where-Object { $allow.needsFakeProvider -notcontains $_.BaseName }) }
+        if ($sharedDefault) { $scripts = @($scripts | Where-Object { $needsFakeProvider -notcontains $_.BaseName }) }
         $Only = @($Only | ForEach-Object { $_ -split "," } | Where-Object { $_ })   # powershell -File は "a,b" を 1 つで渡す
         if ($Only.Count -gt 0) { $scripts = @($scripts | Where-Object { $n = $_.Name; @($Only | Where-Object { $n -like $_ }).Count -gt 0 }) }
         if ($scripts.Count -eq 0) { Write-Host "[spec] FAIL: no scripts"; exit 1 }   # 台本が 0 本なら nem を起こさない
@@ -64,19 +47,23 @@ try {
         if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log }
         $argList = @("--conformance", ('"' + $log + '"')) + @($scripts | ForEach-Object { '"' + $_.FullName + '"' })
         $code = Invoke-Nem $argList 480
+        # 結果の行（実行器の出力: 台本ごとに PASS 名前 か FAIL 名前 #n:）を数える。FAIL が 1 行でもあれば・終了コードが非 0 なら・
+        # 走らせた台本の数と PASS の数が合わなければ（途中で落ちた・例外・exe が無い）エラー
+        $passN = 0; $failN = 0
         if (Test-Path -LiteralPath $log) {
-            $knownFail = 0; $unknownFail = 0
             foreach ($l in @(Get-Content -Encoding UTF8 -LiteralPath $log)) {
-                if ($sharedDefault -and $l -match '^FAIL (\S+) #(\d+):' -and $allow.macPendingScripts.PSObject.Properties.Name -contains $Matches[1] -and @($allow.macPendingScripts.($Matches[1])) -contains [int]$Matches[2]) {
-                    $knownFail++; Write-Host ("[spec] Mac 追従待ちの既知: " + $l.Substring(0, [Math]::Min($l.Length, 160)))
-                } else {
-                    if ($l -like "FAIL *") { $unknownFail++ }
-                    Write-Host $l
-                }
+                if ($l -like "PASS *") { $passN++ }
+                elseif ($l -like "FAIL *") { $failN++; Write-Host "ERROR $l" }
+                else { Write-Host $l }
             }
-            # 失敗が Mac 追従待ちの既知だけなら失敗にしない（タイムアウトなど FAIL の行が無い失敗・知らない FAIL は残す）
-            if ($code -ne 0 -and $code -ne 124 -and $knownFail -gt 0 -and $unknownFail -eq 0) { Write-Host "[spec] 失敗は Mac 追従待ちの既知 $knownFail 件だけ（nem.mac issue #1・docs/spec-sync.md）"; $code = 0 }
+        } else { Write-Host "[spec] FAIL: 実行器が結果を書かなかった（$log）" }
+        $failedScripts = @($scripts).Count - $passN
+        if ($code -eq 0 -and ($failN -gt 0 -or $failedScripts -ne 0 -or -not (Test-Path -LiteralPath $log))) {
+            Write-Host ("[spec] FAIL: 台本 {0} 本のうち PASS {1}・FAIL の行 {2}（終了コード 0 でも合格とは認めない）" -f @($scripts).Count, $passN, $failN)
+            $code = 1
         }
+        elseif ($code -ne 0) { Write-Host ("[spec] FAIL: 実行器の終了コード {0}（台本 {1} 本のうち PASS {2}・FAIL の行 {3}）" -f $code, @($scripts).Count, $passN, $failN) }
+        else { Write-Host ("--- scripts: {0} 本すべて PASS" -f $passN) }
     }
 } finally {
     Exit-NemLock $lock
@@ -87,5 +74,4 @@ try {
         if (Test-Path -LiteralPath $tmp) { Start-Sleep -Milliseconds 500 }
     }
 }
-if ($registryFailed -and $code -eq 0) { $code = 1 }
 exit $code

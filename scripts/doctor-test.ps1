@@ -1,4 +1,4 @@
-﻿# M-x doctor（resources\scripts\doctor.js）の確かめ: 偽の提供元（127.0.0.1 だけ・tests\generate\fake\fake_provider.py）に NEM_TEST_AI_ENDPOINT を向け、
+﻿# M-x doctor（共有 JS external\nem.mac\Resources\modes\doctor.js。build.ps1 が build\nem-resources\scripts へ写す）の確かめ: 偽の提供元（127.0.0.1 だけ・tests\generate\fake\fake_provider.py）に NEM_TEST_AI_ENDPOINT を向け、
 # 台本 tests\doctor\*.json を実行器（nem --conformance）で通し、偽の提供元が受けた要求の形を tests\doctor\check_requests.py で調べる。
 # クラウドも本物の LLM も呼ばない。build\nem-resources\scripts に doctor.js が置いてあること（build.ps1 -NoInstall が置く）。pwsh 7 で走らせる。
 #   pwsh -NoProfile -File scripts\doctor-test.ps1 [-Exe build\nem.exe] [-Only 30*]

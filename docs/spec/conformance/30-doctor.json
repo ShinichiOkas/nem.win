@@ -1,5 +1,5 @@
 {
- "_why": "M-x doctor（同梱の doctor.js・S-70）の確かめ。偽の提供元は setup.llm（docs/spec/conformance.md §2）。nem.win の tests/doctor/30-doctor.json と replies.json を 1 つにした",
+ "_why": "M-x doctor（同梱の doctor.js・S-70）の確かめ。偽の提供元は setup.llm（docs/spec/conformance.md §2）。台本と偽の提供元の返事を 1 つにまとめた",
  "setup": {
   "llm": {
    "/localhost/api/chat": [
