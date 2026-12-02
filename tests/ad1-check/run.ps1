@@ -285,9 +285,20 @@ struct Y : KR { bool onKey(Editor& ed, const std::wstring& k) override { return 
     $r = Run-Check $copy; Expect "実木 Drive.cpp に handleKey(L`"C-u`") を足すと失敗" $r 1 "R3" "src/app/Drive.cpp"
     [System.IO.File]::WriteAllText($dr, $origD, $utf8)
     # 基線の行が指す違反を直した（行を消した）→ 古い基線で失敗
-    $mc = Join-Path $copy "src\core\View.cpp"
-    $origM = [System.IO.File]::ReadAllText($mc, $utf8)
-    $fixed = ($origM -split "`n" | Where-Object { $_ -notmatch 'e\.modifiers\.find\(L"S-"\)' }) -join "`n"
+    # 基線は是正のたびに減るので、固定の行を決め打たず、いまの基線の src の行から、中身が一意に決まる 1 件を選んで消す
+    $mc = $null; $origM = $null; $fixed = $null
+    foreach ($bl in ([System.IO.File]::ReadAllLines((Join-Path $copy "scripts\ad1-baseline.txt"), $utf8) | Where-Object { $_ -and -not $_.StartsWith("#") })) {
+        $bp = $bl -split "`t"
+        if ($bp.Count -lt 4 -or -not $bp[0].StartsWith("src/")) { continue }
+        $cand = Join-Path $copy ($bp[0] -replace "/", "\")
+        if (-not (Test-Path -LiteralPath $cand)) { continue }
+        $txt = [System.IO.File]::ReadAllText($cand, $utf8)
+        $lines = $txt -split "`n"
+        $hit = @($lines | Where-Object { $_.Trim().StartsWith($bp[3].Trim(), [System.StringComparison]::Ordinal) })
+        if ($hit.Count -ne 1) { continue }
+        $mc = $cand; $origM = $txt; $fixed = (($lines | Where-Object { $_ -ne $hit[0] }) -join "`n"); break
+    }
+    if (-not $mc) { throw "基線に、行の中身が一意に決まる src の違反が無い（古い基線の試験の対象が無い）" }
     [System.IO.File]::WriteAllText($mc, $fixed, $utf8)
     $r = Run-Check $copy; Expect "実木 直した違反の基線が残っていると失敗" $r 1 "" ""
     [System.IO.File]::WriteAllText($mc, $origM, $utf8)
