@@ -401,7 +401,7 @@
     }
   }
 
-  // ---- nem.*（js-api §3。41 個の関数と platform・specVersion。generate・cancelGenerate は docs/spec/js-api.md §3.11・packages・features・specVersion は docs/spec/packages.md）。引数の型を揃えて中核へ渡す
+  // ---- nem.*（js-api §3。42 個の関数と platform・specVersion。generate・cancelGenerate は docs/spec/js-api.md §3.11・packages・features・specVersion は docs/spec/packages.md）。引数の型を揃えて中核へ渡す
   const call0 = function (op) { return function () { return inv(op, []); }; };
   const voidS = function (op) { return function (a) { inv(op, [S(a)]); }; };
   const voidSS = function (op) { return function (a, b) { inv(op, [S(a), S(b)]); }; };
@@ -438,7 +438,8 @@
     commands: call0("commands"),
     runCommand: voidS("runCommand"),
     keys: voidS("keys"),
-    bindKey: voidSS("bindKey"),
+    bindKey: function (seq, command, o) { inv("bindKey", [S(seq), S(command), spec(o, [])]); },   // 第 3 引数 {keymap?, when?}（js-api §3.2）
+    defineKeymap: function (name, s) { inv("defineKeymap", [S(name), spec(s, [])]); },
     defineCommand: function (name, fn, doc) {
       inv("defineCommand", [S(name), typeof fn === "function" ? fnTag(fn) : null,
                             typeof doc === "string" ? doc : "JavaScript で定義"]);

@@ -14,10 +14,10 @@
       "crypto", "TextEncoder", "URL", "Blob", "structuredClone", "atob", "btoa", "indexedDB", "caches", "addEventListener", "close", "name", "top"]
       .filter(function (n) { return typeof globalThis[n] !== "undefined"; }), []);
   const fnNames = ["message", "insert", "point", "gotoChar", "bufferString", "bufferName", "lineText", "lineCount", "currentLine", "charCount",
-    "lineStart", "setBufferText", "findFile", "call", "commands", "runCommand", "keys", "bindKey", "defineCommand", "defineOption", "setOption",
+    "lineStart", "setBufferText", "findFile", "call", "commands", "runCommand", "keys", "bindKey", "defineKeymap", "defineCommand", "defineOption", "setOption",
     "getOption", "defineMajorMode", "defineMinorMode", "highlight", "addHook", "removeHook", "setFace", "setModeSyntax", "setSurvivalCard",
     "defineProjectType", "fileExists", "readFile", "setTimeout", "clearTimeout", "clearAllTimers", "defineAIPreset", "generate", "cancelGenerate", "packages", "features"];
-  eq("41 functions", [fnNames.length, Object.keys(nem).filter(function (k) { return typeof nem[k] === "function"; }).sort()], [41, fnNames.slice().sort()]);
+  eq("42 functions", [fnNames.length, Object.keys(nem).filter(function (k) { return typeof nem[k] === "function"; }).sort()], [42, fnNames.slice().sort()]);
   eq("only platform and specVersion values", Object.keys(nem).filter(function (k) { return typeof nem[k] !== "function"; }).sort(), ["platform", "specVersion"]);
   eq("specVersion", nem.specVersion, "0.1");
   nem.specVersion = "x";
@@ -137,6 +137,30 @@
   nem.bindKey("C-c u", "not-defined-yet");
   nem.keys("C-c u");
   eq("bind unknown command", TT.echo(), "not-defined-yet は定義されていません");
+
+  // §3.2 bindKey の第 3 引数 {keymap?, when?}・defineKeymap（ad1-commands §5.5）
+  eq("bindKey unknown keymap", err(function () { nem.bindKey("C-c 7", "js-hello", {keymap: "no-such-map"}); }),
+     "Error: bindKey: キーマップ no-such-map がありません（nem.defineKeymap で作る）");
+  eq("bindKey unknown when", err(function () { nem.bindKey("C-c 7", "js-hello", {when: "bogus"}); }),
+     "Error: bindKey: when は prefix-not-integer だけです: bogus");
+  nem.bindKey("C-c 6", "js-hello", {keymap: "global"});
+  TT.buffer("c3");
+  nem.keys("C-c 6");
+  eq("bindKey keymap global", nem.bufferString(), "hi");
+  nem.defineKeymap("global", {keys: {"C-c 5": "js-hello"}});
+  TT.buffer("c4");
+  nem.keys("C-c 5");
+  eq("defineKeymap adds to global", nem.bufferString(), "hi");
+  nem.defineKeymap("jsapi-map", {keys: {"C-c 8": "js-hello"}});
+  nem.bindKey("C-c 9", "js-hello", {keymap: "jsapi-map"});
+  TT.buffer("c5");
+  nem.keys("C-c 8");
+  eq("custom keymap is off the stack", nem.bufferString(), "");
+  eq("defineKeymap bad value", err(function () { nem.defineKeymap("jsapi-map", {keys: {"C-c 4": 1}}); }),
+     "Error: defineKeymap jsapi-map: keys の値はコマンド名（文字列）: C-c 4 = 1");
+  eq("defineKeymap no parent", err(function () { nem.defineKeymap("jsapi-map2", {parent: "no-such-map", keys: {}}); }),
+     "Error: defineKeymap: 親のキーマップ no-such-map がありません");
+  eq("defineKeymap no name", err(function () { nem.defineKeymap("", {keys: {}}); }), "Error: defineKeymap: name が要ります");
 
   // §3.2 defineCommand
   nem.defineCommand("js-args", function (args) { return "n=" + (args.n || 3); }, "doc of js-args");

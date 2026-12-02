@@ -13,10 +13,11 @@ namespace {
 Value bindingsValue(const Keymap* m) {
   Value arr = Value::array();
   if (!m) return arr;
-  for (const auto& [key, command] : m->bindings()) {
+  for (const auto& en : m->entries()) {
     Value e = Value::obj();
-    e.set(L"key", Value::string(key));
-    e.set(L"command", Value::string(command));
+    e.set(L"key", Value::string(en.key));
+    e.set(L"command", Value::string(en.command));
+    if (!en.when.empty()) e.set(L"when", Value::string(en.when));  // 任意（ad1-commands §5.2）。条件つきの行だけ
     arr.list.push_back(std::move(e));
   }
   return arr;
@@ -126,9 +127,7 @@ Value fullRegistry(Editor& ed) {
   root.set(L"minorModes", minors);
 
   Value keymaps = Value::obj();
-  keymaps.set(L"global", bindingsValue(&ed.keymaps().global));
-  keymaps.set(L"minibuffer", bindingsValue(&ed.keymaps().minibuffer));
-  keymaps.set(L"terminal", bindingsValue(&ed.keymaps().terminal));
+  for (const std::wstring& n : ed.keymaps().names()) keymaps.set(n, bindingsValue(ed.keymaps().find(n)));
   root.set(L"keymaps", keymaps);
 
   Value faces = Value::array();

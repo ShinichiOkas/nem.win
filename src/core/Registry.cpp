@@ -99,6 +99,7 @@ void setupRegistry(Editor& ed) {
     const BufferModeState* s = e->modes().findState(e->working().id);
     return e->modes().majorKeymap(s ? s->major : L"fundamental-mode");
   };
+  ed.keymaps().keyWhen = [e](const std::wstring& when) { return e->keyWhenHolds(when); };
   ed.keymaps().registerCommands(ed.commands());
   ed.options().registerCommands(ed.commands(), [e] { return e->workingBuffer().id; });
   ed.modes().registerCommands(ed.commands(), [e] { return e->working().id; });
@@ -110,17 +111,7 @@ void setupRegistry(Editor& ed) {
   // 宣言の時点で捨てた設定の値は、その場でもエコーに出す（files-state §1.3・Options.swift defineOption）
   ed.options().onDropped = [e](const std::wstring& note) { e->message(L"型の合わない設定の値を捨てました: " + note); };
 
-  // 4. 既定の割り当て（registry.json が正）
-  if (const Value* maps = reg.get(L"keymaps")) {
-    auto fill = [](Keymap& m, const Value* list) {
-      if (!list) return;
-      m.clear();
-      for (const Value& k : list->list) m.bind(str(k, L"key"), str(k, L"command"));
-    };
-    fill(ed.keymaps().global, maps->get(L"global"));
-    fill(ed.keymaps().minibuffer, maps->get(L"minibuffer"));
-    fill(ed.keymaps().terminal, maps->get(L"terminal"));
-  }
+  // 4. 全体・ミニバッファ・端末のキーの既定の割り当ては、コアに持たない（ad1-commands §5.5）。built-in の JS（bindings.js）の宣言が入れる
   // コアのモードのキーマップで registry に在って無いものを足す
   if (const Value* modes = reg.get(L"majorModes")) {
     for (const Value& m : modes->list) {

@@ -182,7 +182,7 @@ js-api.md §3 の節のまとまりを機能にする。**この名前と版は�
 | 機能 | 含む API | js-api.md の節 | 版 |
 |---|---|---|---|
 | `buffer` | `message`・`insert`・`point`・`gotoChar`・`bufferString`・`bufferName`・`lineText`・`lineCount`・`currentLine`・`charCount`・`lineStart`・`setBufferText`・`findFile` | 3.1 | 1.0 |
-| `command` | `call`・`commands`・`runCommand`・`keys`・`bindKey`・`defineCommand` | 3.2 | 1.0 |
+| `command` | `call`・`commands`・`runCommand`・`keys`・`bindKey`・`defineKeymap`・`defineCommand` | 3.2 | **1.1**（`bindKey` の第 3 引数と `defineKeymap` を足した小版。ad1-commands §5.5） |
 | `option` | `defineOption`・`setOption`・`getOption` | 3.3 | 1.0 |
 | `mode` | `defineMajorMode`・`defineMinorMode`・`highlight` | 3.4 | **1.1**（`defineMajorMode` の鍵 `revert` を足した小版。§6.2） |
 | `hook` | `addHook`・`removeHook` | 3.5 | 1.0 |

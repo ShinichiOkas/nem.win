@@ -414,6 +414,7 @@ KeymapStack ModeRegistry::keymapStack(BufferId buffer, bool minibufferSelected) 
     s.minibufferSelected = minibufferSelected;
     s.minibuffer = &keymaps_.minibuffer;
     s.global = &keymaps_.global;
+    s.when = keymaps_.keyWhen;
     const BufferModeState* st = findState(buffer);
     if (st && st->terminal) s.terminal = &keymaps_.terminal;
     for (const auto& n : enabledMinorModes(buffer)) {
@@ -554,42 +555,6 @@ void registerCoreModes(ModeRegistry& modes) {
         };
         modes.defineMinorMode(std::move(d));
     }
-}
-
-// built-in package（nem-resources/scripts/*.js）が宣言するもの。JS の橋が繋がるまでは、registry.json と同じ内容をここで宣言する。
-void registerBundledModes(ModeRegistry& modes) {
-    auto major = [&](const wchar_t* name, const wchar_t* parent, const wchar_t* lighter, const wchar_t* doc,
-                     std::vector<std::wstring> patterns,
-                     std::vector<std::pair<std::wstring, std::wstring>> keys,
-                     std::map<std::wstring, Value> optionDefaults) {
-        MajorModeDecl d;
-        d.name = name;
-        d.parent = parent;
-        d.lighter = lighter;
-        d.doc = doc;
-        d.filePatterns = std::move(patterns);
-        d.keys = std::move(keys);
-        d.optionDefaults = std::move(optionDefaults);
-        modes.defineMajorMode(std::move(d));
-    };
-
-    major(L"markdown-mode", L"text-mode", L"Markdown",
-          L"Markdown の編集。見出し・強調・コード（言語ごとに色付け）・リンク・リスト・表を見た目で出す。C-c C-c p でプレビュー",
-          {L"\\.md$", L"\\.markdown$", L"\\.mdown$", L"\\.mkd$", L"\\.mdx$"},
-          {{L"C-c C-c p", L"preview-buffer"}, {L"C-c C-l", L"markdown-insert-link"}, {L"C-c C-n", L"markdown-next-heading"},
-           {L"C-c C-p", L"markdown-previous-heading"}, {L"C-c C-s b", L"markdown-insert-bold"}, {L"C-c C-s c", L"markdown-insert-code"},
-           {L"C-c C-s i", L"markdown-insert-italic"}, {L"C-c C-s s", L"markdown-insert-strike"}, {L"C-c C-x", L"markdown-toggle-checkbox"},
-           {L"RET", L"markdown-enter"}},
-          {});
-    major(L"c-mode", L"prog-mode", L"C", L"C 言語の編集。TAB・RET で字下げ、} で字下げし直す。",
-          {L"\\.c$", L"\\.h$"}, {{L"C-c C-b", L"c-insert-block"}},
-          {{L"indent-tabs-mode", Value::boolean(false)}, {L"tab-width", Value::integer(4)}});
-    major(L"c++-mode", L"c-mode", L"C++", L"C++ の編集。", {L"\\.cc$", L"\\.cpp$", L"\\.cxx$", L"\\.hpp$", L"\\.hh$"}, {}, {});
-    major(L"java-mode", L"c-mode", L"Java", L"Java の編集。", {L"\\.java$"}, {}, {});
-    major(L"js-mode", L"c-mode", L"JavaScript", L"JavaScript・TypeScript の編集。",
-          {L"\\.js$", L"\\.mjs$", L"\\.cjs$", L"\\.ts$", L"\\.tsx$", L"\\.jsx$"}, {},
-          {{L"c-basic-offset", Value::integer(2)}});
-    major(L"swift-mode", L"c-mode", L"Swift", L"Swift の編集。", {L"\\.swift$"}, {}, {});
 }
 
 } // namespace nem::core

@@ -153,7 +153,10 @@ void Editor::startup() {
     };
 
     const std::wstring builtinDir = config.resourceDirectory + L"\\scripts";
-    const std::vector<fs::path> builtin = listScripts(builtinDir, false);
+    std::vector<fs::path> builtin = listScripts(builtinDir, false);
+    // 割り当ての宣言（bindings.js）は built-in の最初に読む（ad1-commands §5.5 の 6）。ほかの built-in や init.js の
+    // nem.bindKey・モードの keys が、宣言の後に読まれて付け替えが勝つ
+    std::stable_partition(builtin.begin(), builtin.end(), [](const fs::path& p) { return p.filename() == L"bindings.js"; });
     if (builtin.empty()) {
       std::wstring m = L"built-in の JS がありません: " + builtinDir;
       std::error_code ec;
@@ -199,6 +202,13 @@ void Editor::startup() {
     for (const auto& e : packages)
       if (e.status == L"skipped") skipped += (skipped.empty() ? L"" : L", ") + e.name + L"（" + e.reason + L"）";
     if (!skipped.empty()) others.push_back(L"パッケージを読み込まなかった: " + skipped);
+  }
+  // キーの割り当ては built-in の宣言（bindings.js）だけが入れる（コアに最小の表は残さない）。読めなければ起動の誤り。
+  // メニュー（F10・マウス）と窓の閉じるはコマンドを名前で呼ぶので動き、利用者は終了できる
+  if (config.loadStartup && keymaps_.global.empty()) {
+    const std::wstring m = L"built-in の宣言（bindings.js）を読めない。インストールの破損。nem を入れ直してください";
+    others.insert(others.begin(), m);
+    if (platform.showError) platform.showError(L"nem", m);
   }
   for (const auto& after : onStartupAfterJs) after(others);
   startupTrace("core.js");

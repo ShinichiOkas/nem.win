@@ -228,6 +228,7 @@ struct Platform {
   std::function<void(const std::wstring& title, const std::wstring& body)> notify;  // 長い処理の終わり。前面かは UI が決める
   std::function<void(FrameId, const std::wstring& title, const std::wstring& text)> shareText;  // Windows の共有の画面
   std::function<void(FrameId, const std::wstring& text)> dragText;                             // 外へのドラッグを始める
+  std::function<void(const std::wstring& title, const std::wstring& text)> showError;  // 起動の誤りのダイアログ（built-in の宣言が読めない）。無ければ何もしない
   std::function<std::wstring()> webView2Version;  // WebView2 ランタイムの版（無ければ空）。状態の画面が使う（役 N が追加）
   bool previewWindows = false;  // プレビューの窓を出す表示側がある（無ければ preview-buffer は誤り。features §18・役 Y が追加）
 };
@@ -383,6 +384,9 @@ class Editor {
   const std::wstring& thisCommand() const { return thisCommand_; }
   void setThisCommand(const std::wstring& n) { thisCommand_ = n; }
   std::optional<long long> prefixArgument() const { return prefix_; }
+  // キーマップの割り当ての条件 when（ad1-commands §5.1。語彙は keymapWhenKnown）が今成り立つか。prefix-not-integer は
+  // 前置引数がまだ整数でない（C-u だけ・- だけ・無い）とき真（Emacs の (integerp prefix-arg) の否定）
+  bool keyWhenHolds(const std::wstring& when) const;
   void keyboardQuit();
   std::vector<std::wstring> lastKeys;          // 直前に打ったキー列（describe-key 等）
 

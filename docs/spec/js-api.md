@@ -132,7 +132,7 @@ nem.defineCommand("js-async-boom", async function () { throw new Error("async ba
 ### 3.0 全体の約束
 
 
-- 関数は **41 個**（§3.1〜§3.9・§3.11・§3.12）と、値のプロパティ **`platform`**（§3.10。2026-11-29 に足した）・**`specVersion`**（§3.12。2026-12-02 に足した）の 2 つ。ここに無い名前は無い。API の版は機能ごとの版（`nem.features()`・§3.12）で表す。
+- 関数は **42 個**（§3.1〜§3.9・§3.11・§3.12。2026-12-03 に `defineKeymap` を足した）と、値のプロパティ **`platform`**（§3.10。2026-11-29 に足した）・**`specVersion`**（§3.12。2026-12-02 に足した）の 2 つ。ここに無い名前は無い。API の版は機能ごとの版（`nem.features()`・§3.12）で表す。
 - **位置の単位（必須）**: `nem.point()`・`nem.gotoChar(n)`・`nem.lineStart(n)`、およびコマンドの `start`/`end`/`pos` などの位置は、**バッファの先頭からの文字の数（0 始まり）**。ここでの「文字」は Unicode の**拡張書記素クラスタ**（`é`〈e＋結合アクセント〉も 👨‍👩‍👧 も 1 文字）。UTF-16 の単位**ではない**。
   - JS の文字列の添字・`.length` は UTF-16 の単位なので、書記素クラスタが 2 単位以上になる文字（サロゲート対・結合文字・絵文字の連結）を含む行では、`nem.point() - nem.lineStart(l)` と `nem.lineText(l).length` が食い違う。どの実装も書記素クラスタで数える（OS の文字列の内部の単位に寄せない）。ASCII と BMP の普通の文字（日本語の大半）では両者は一致する。
   - **必須**: JS の文字列の長さを位置に足す・位置と比べるときは `nem.charCount(text)`（§3.1）で数える。同梱の `markdown.js` はそうしている（2026-11-29 に直した）。
@@ -273,12 +273,23 @@ nem.call("forward-char", {count: "x"});     // 例外: forward-char: 引数 coun
 キー列を 1 つずつ打ったものとして流す（台本・テスト用）。キー列の書き方は `generated/keys.md` とキーの章（`"C-x 2"`、`"M-x"`、`"RET"`、`"C-c C-c p"`）。文字を打つには `nem.insert` を使う（`nem.keys` に普通の文字を書いた場合も 1 文字のキーとして流れる）。
 誤り: **エコーだけ**。
 
-#### `nem.bindKey(sequence: string, command: string): void`
-**全体の**キー表に割り当てる（モードのキー表より優先が低い。優先順位はモードの章）。前置き（`C-c`）の下の表は必要なら作る。同じキーは上書き。`command` が存在するかは**検めない**（打ったときに `"<名前> は定義されていません"`）。空のキー列は何もしない。誤り: なし。
+#### `nem.bindKey(sequence: string, command: string, options?: {keymap?: string, when?: string}): void`
+キー表に割り当てる。`keymap` の省略は **`global`（全体の**キー表。モードのキー表より優先が低い。優先順位はモードの章）。前置き（`C-c`）の下の表は必要なら作る。同じキーは上書き。`command` が存在するかは**検めない**（打ったときに `"<名前> は定義されていません"`）。空のキー列は何もしない。
+- `keymap`: キーマップの名前（`global`・`minibuffer`・`terminal`、`nem.defineKeymap` で作った名前）。無い名前は例外 `"bindKey: キーマップ <名前> がありません（nem.defineKeymap で作る）"`。
+- `when`: 割り当ての条件（閉じた語彙。いまは `prefix-not-integer`＝前置引数がまだ整数でないとき）。偽のとき、その行は割り当てが無い物として引く。知らない語は例外 `"bindKey: when は prefix-not-integer だけです: <語>"`。
+- 第 3 引数を省いた呼び出しは今までどおり（機能 `command` 1.1 での追加。小版）。
 
 ```js
 nem.bindKey("C-c h", "hello");
+nem.bindKey("C-c h", "hello", {keymap: "global"});
 ```
+
+#### `nem.defineKeymap(name: string, spec: {parent?: string, keys?: object}): void`
+キーマップを作り、割り当てを足す（AD-1・AD-5。キーの割り当てはコアでなく宣言）。同じ名前を後から呼ぶと足す・上書きする（`parent` は付け替わる）。`keys` は `{キー列: コマンド名}`。
+- `parent`: 既にあるキーマップの名前。引きは、このキーマップに無ければ親へ続く。無い親・自分自身・輪になる親は例外。
+- `keys` の値が文字列でない・`name` が空・どれか 1 つでも読めないときは例外で、キーは何も足さない。
+- 起動時、同梱の `bindings.js`（§7.11）が `global`・`minibuffer`・`terminal` の既定の割り当てをこれで宣言する。宣言は起動時に 1 回評価されて本体のキーマップに入り、打鍵のたびに JS は呼ばれない。利用者の `init.js` は同じ API で付け替える（宣言の後に読まれるので勝つ）。
+- 機能 `command` 1.1（小版）。
 
 #### `nem.defineCommand(name: string, fn: (args: object) => any, doc?: string): void`
 JS の関数をコマンドとして登録する（M-x・キー・`nem.call`・MCP・AI のツール・キーボードマクロ、すべてから呼べる。AD-1・AD-2）。同じ名前は置き換える（組み込みのコマンドも置き換えられる）。
@@ -670,7 +681,7 @@ const r = await nem.generate({provider: "anthropic", model: "claude-opus-5-5", s
 
 ---
 
-## 4. 関数の一覧（41 個と `platform`・`specVersion`）
+## 4. 関数の一覧（42 個と `platform`・`specVersion`）
 
 | 関数 | 戻り値 | 誤りの出し方 | 節 |
 |---|---|---|---|
@@ -691,7 +702,8 @@ const r = await nem.generate({provider: "anthropic", model: "claude-opus-5-5", s
 | `commands()` | object[] | なし | 3.2 |
 | `runCommand(name)` | – | エコーだけ | 3.2 |
 | `keys(sequence)` | – | エコーだけ | 3.2 |
-| `bindKey(sequence, command)` | – | なし | 3.2 |
+| `bindKey(sequence, command, options?)` | – | 例外（知らない `keymap`・`when`）。空のキー列は何もしない | 3.2 |
+| `defineKeymap(name, spec)` | – | 例外 | 3.2 |
 | `defineCommand(name, fn, doc?)` | – | なし（本体の誤りはコマンドの誤り） | 3.2 |
 | `defineOption(spec)` | – | 例外 | 3.3 |
 | `setOption(name, value, local?)` | – | 例外 | 3.3 |
@@ -838,6 +850,11 @@ const r = await nem.generate({provider: "anthropic", model: "claude-opus-5-5", s
 ### 7.10 `packages.js`（2026-12-02・S-74・最初のヘッダの実例）
 - `// Package-Requires: nem 0.1, package 1`。`M-x list-packages`: `*Packages*`（`package-menu-mode`・親 `special-mode`・読み取り専用）。先頭の行 `nem <版>（共通仕様 <大.小>）  built-in <n>・user <m>`（版は `version` コマンドの答えから。無ければ `nem`）、列の順は 名前・版（無ければ `-`）・状態・由来・説明（読んでいない物は `※ 理由` を足す）。キー: `RET`・`?` その行を説明・`g` 読み直し・`q` 閉じる（`quit-window`）・`i`・`d`・`x`・`U` は予約（`未実装: <名前>`）。
 - `package-describe`（`describe-package` の表示）: `*Help*` に `パッケージ <名前>（<由来>・<状態>）`・版・説明・ファイル・状態・理由・要求（満たすかを `✓`・`✗`）・Keywords・URL・Author・注記。同名（built-in と user）は両方。`<f1> P` を `describe-package` に割り当てる。
+
+### 7.11 `bindings.js`（2026-12-03・S-92。標準のキーの割り当て）
+- `// Package-Requires: nem 0.1`。`nem.defineKeymap` で `global`（140 件）・`minibuffer`（10）・`terminal`（3）を宣言する。**最初に読む**（ほかの同梱の JS・利用者の JS より前。`nem.packages()` の先頭）。
+- **`nem.defineKeymap` が無い実装（追従前）では何もしない**（`typeof nem.defineKeymap !== "function"` なら戻る）。その実装のキーの表がそのまま効く。
+- 宣言が読めない（`global` が空のまま）のは起動の誤り（インストールの破損）。メニューと窓の閉じるは動く。
 
 ---
 

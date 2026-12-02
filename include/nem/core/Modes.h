@@ -180,7 +180,5 @@ std::optional<bool> regexFinds(const std::wstring& pattern, const std::wstring& 
 // コアが宣言するメジャーモード 11 件（fundamental/special/text/prog/help/completion-list/customize/dired/buffer-menu/compilation/grep）と
 // マイナーモード 2 件（auto-fill-mode・read-only-mode）。
 void registerCoreModes(ModeRegistry& modes);
-// built-in package（nem-resources/scripts/*.js）が宣言するメジャーモード（markdown/c/c++/java/js/swift）。JS が無い間はここで宣言する。
-void registerBundledModes(ModeRegistry& modes);
 
 } // namespace nem::core
