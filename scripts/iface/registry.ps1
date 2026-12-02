@@ -8,7 +8,7 @@ function Add([object]$r) { [void]$out.Add($r) }
 $nul = "<無>"
 foreach ($c in $reg.commands) {
     $a = @{ returnType = [string]$c.returnType; recordable = [string]$c.recordable; remote = [string]$c.remote }
-    if ($Party -eq "spec") { $a.implemented = "true" } else { $a.implemented = [string]$c.implemented }
+    $a.implemented = [string]$c.implemented
     foreach ($p in $c.params) {
         $def = if ($null -ne $p.PSObject.Properties["default"]) { ConvertTo-Canon $p.default } else { $nul }
         $a["param." + $p.name] = "type=" + $p.type + " required=" + [string]$p.required + " default=" + $def

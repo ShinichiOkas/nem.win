@@ -43,3 +43,12 @@
 
 - AI の組の派生コマンド `siri`（ai-presets.js）の提供元は、Windows では `local-os`（仮・W-18）。
 - プロジェクトの種類 `xcode` は mac だけで有効。`gradle` などの目印の違いは `docs/decisions.md` 参照。
+
+## 差の宣言（機械検査。形式は docs/spec-audit/iface-families.md §3）
+
+<!-- iface-diff:begin -->
+| ID | IF 名 | 差の内容 | OS の性能を生かす根拠 | 出典 |
+|---|---|---|---|---|
+| `win:options.attr.grep-command.default` | 設定項目 `grep-command` | 既定値が `grep -rnHI --exclude-dir=.git -e` でなく `git grep -n`（git の管理外は `git grep --no-index -n`、git が無ければ `findstr /s /n`） | Windows に標準の `grep` は無く、外部の grep は同梱しない（コアは OS 同梱の物だけを使う）。Git for Windows 同梱の `git grep` はネイティブ C 実装で、複数スレッドで走り、インデックスと `.gitignore` を使って走査を減らす（OS 標準の `findstr` は語ごとの OR になる・終了コードが不正確で代替にしかならない。2026-11-30 実測）。大きい非 git の木での速さの測定は未（W-5 を確定する前に取る） | W-5 |
+<!-- iface-diff:end -->
+
