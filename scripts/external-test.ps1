@@ -140,6 +140,23 @@ key C-x
 key ``
 dump e3
 "@ @("echo: Compilation exited abnormally（エラー・警告 3 件。C-x `` で次へ）", "echo: {W}\proj\src\a.c:2:3: error: abs", "echo: src\a.c(3,1): error C2065: msvc", "echo: src\a.c(1): warning C4: nocol") @()
+
+    # S-14（W-18）: 提供元の名前 local-os は apple（端末内モデル）の別名。引数にも設定にも書ける（選ぶ前の既定の apple と同じ扱い）。偽の提供元・本物の API は使わない
+    Run-Case "provider-alias" @"
+sleep 2500
+key M-:
+type nem.call("llm-select-provider",{provider:"local-os"})
+key RET
+dump select
+key M-:
+type try{nem.call("ai",{task:"x",provider:"local-os"})}catch(e){e.message}
+key RET
+dump ai
+key M-:
+type try{nem.call("ai",{task:"x",provider:"nosuch-os"})}catch(e){e.message}
+key RET
+dump unknown
+"@ @("echo: Siri", "echo: 未実装: apple のツールコール", "echo: 提供元が読めません: nosuch-os") @("提供元が読めません: local-os")
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }

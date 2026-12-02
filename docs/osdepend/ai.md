@@ -8,7 +8,7 @@
 
 ## §1.4 提供元 `apple`（端末内モデル）
 
-- 端末内モデルの相当（Windows の端末内 AI の API。Phi Silica など）が使える環境なら、提供元 `apple` の位置に置く。提供元の名前を `apple` のままにするか、Windows 用の名前を足すかは未決 W-18（decisions.md。仮: 提供元 `local-os` を両版に足し、mac では `apple` の別名にする）。使えなければ、使えない理由を共通仕様の形の誤りで返す。
+- 端末内モデルの相当（Windows の端末内 AI の API。Phi Silica など）が使える環境なら、提供元 `apple` の位置に置く。提供元の名前を `apple` のままにするか、Windows 用の名前を足すかは未決 W-18（decisions.md。仮: 提供元 `local-os` を両版に足し、mac では `apple` の別名にする）。使えなければ、使えない理由を共通仕様の形の誤りで返す。**2026-12-03 に実装した最小の形（S-14）**: 提供元の名前 `local-os` を、引数（`llm {provider}`・`ai {provider}`・`llm-select-provider {provider}`）と `llm.json` の `llm.provider` で `apple` の別名として受ける。選ぶと表示・補完・保存の名前は共通仕様の `apple` のまま（共通仕様 ai.md §1 の 6 つの名前を変えない）。Windows には端末内モデルの口が無いので、使うと `apple` と同じ誤り。共通仕様に別名を足すのは nem.mac の仕様の変更で、nem.win の pin が追いついてから（追跡表 S-14）。
 - コマンド `siri` は同梱の JS（ai.md §4.1）なので両版に同じ名前で在る。
 - 表示名（§4.1）は実装が決める。
 

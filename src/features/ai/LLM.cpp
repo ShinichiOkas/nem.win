@@ -69,6 +69,8 @@ const std::vector<std::wstring>& providerNames() {
 }
 
 std::optional<Provider> providerFromName(const std::wstring& name) {
+    // S-14（W-18）: 端末内モデルの提供元の別名。引数・llm.json に書ける。表示・補完の名前は apple のまま（共通仕様の名前は apple）
+    if (name == L"local-os") return Provider::Apple;
     static const Provider all[] = {Provider::Apple, Provider::Ollama, Provider::Anthropic, Provider::OpenAI, Provider::Gemini, Provider::Grok};
     const auto& names = providerNames();
     for (size_t i = 0; i < names.size(); ++i) if (names[i] == name) return all[i];
