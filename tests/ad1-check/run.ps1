@@ -278,9 +278,9 @@ struct Y : KR { bool onKey(Editor& ed, const std::wstring& k) override { return 
     $r = Run-Check $copy; Expect "実木 Drive.cpp に handleKey(L`"C-u`") を足すと失敗" $r 1 "R3" "src/app/Drive.cpp"
     [System.IO.File]::WriteAllText($dr, $origD, $utf8)
     # 基線の行が指す違反を直した（行を消した）→ 古い基線で失敗
-    $mc = Join-Path $copy "src\features\edit\Macros.cpp"
+    $mc = Join-Path $copy "src\core\View.cpp"
     $origM = [System.IO.File]::ReadAllText($mc, $utf8)
-    $fixed = ($origM -split "`n" | Where-Object { $_ -notmatch 'if \(key != L"e"\) return false;' }) -join "`n"
+    $fixed = ($origM -split "`n" | Where-Object { $_ -notmatch 'e\.modifiers\.find\(L"S-"\)' }) -join "`n"
     [System.IO.File]::WriteAllText($mc, $fixed, $utf8)
     $r = Run-Check $copy; Expect "実木 直した違反の基線が残っていると失敗" $r 1 "" ""
     [System.IO.File]::WriteAllText($mc, $origM, $utf8)
