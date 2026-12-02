@@ -1,6 +1,6 @@
 # nem.mac への提案: `nem.generate`（JS から LLM を 1 回呼ぶ共通仕様）
 
-状態: **提案中**（nem.win も nem.mac も実装していない。`external/nem.mac` は書き換えていない。追跡表は S-69）
+状態: **nem.win は実装済み（起動版 0.1.6）。nem.mac は提案中**（`external/nem.mac` は書き換えていない。追跡表は S-69。実装の記録は §11）
 
 利用者の依頼（2026-12-02）: 「nem.completeを提案してください。名前はnem.genelateの方が良いです。」
 （`genelate` は `generate` のつづりの誤りと読み、`nem.generate` で書く。）
@@ -417,8 +417,8 @@ JS の拡張は**すでに** `nem.call("shell-command", {…})` で外へ何で�
 
 **利用者の判断**
 
-- **J-1** `js-generate` の既定: **オン**（＋送信の表示と記録）。理由は §5.6。
-- **J-2**（小）取り消しの形: **tag ＋ `nem.cancelGenerate(tag)`**（§2.5 の A）。推奨を採るのに支障は無いので、覆したいときだけ。
+- **J-1** `js-generate` の既定: **オン**（＋送信の表示と記録）。理由は §5.6。**決定（利用者 2026-12-02「デフォルトONでよいです。実装してください」）。**
+- **J-2**（小）取り消しの形: **tag ＋ `nem.cancelGenerate(tag)`**（§2.5 の A）。推奨を採るのに支障は無いので、覆したいときだけ。**決定: 推奨のまま（A）。**
 
 **仕様の未決（推奨で書いた）**
 
@@ -439,3 +439,32 @@ JS の拡張は**すでに** `nem.call("shell-command", {…})` で外へ何で�
 
 仕様（nem.mac 72bc637）: [js-api](https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/js-api.md)（§1.2 グローバル・§1.3 マイクロタスク・§2.2 誤りの伝わり方・§3.0.1 値の変換・§3.2 `nem.call`・§3.8 タイマー・§3.9 AI の組・§4 一覧・§8.4 読み直し）・[ai](https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/ai.md)（§1 提供元・§1.2 要求・§2.4 秘密・§4.1 `llm`・§5 `ai`・§5.3 提供元ごとの形・§5.4 ツールの実行・§8 未決）・[remote-mcp](https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/remote-mcp.md)（§2.4 許可・§2.5 `sleep-for`）・[conformance](https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/conformance.md)（§2 台本）・[architecture](https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/architecture.md)（AD-5・AD-6）。
 実装を読んだ場所: nem.mac の `Sources/NemAssist/LLM.swift`・`Agent.swift`・`Assistant.swift`、`Sources/NemScript/Scripting.swift`、`Sources/NemCore/PartialEdit.swift`（`sleep-for`）。nem.win の `src/features/ai/LLM.{h,cpp}`・`Http.h`・`AiCommands.cpp`、`js/worker.js`・`js/relay.js`、`src/core/JsPort.cpp`。
+
+## 11. 実装の記録（nem.win 0.1.6・2026-12-02）
+
+**作った範囲**: v1（§8.3 の「入れる」）全部。ストリーミング・画像・温度・gemini のツール・ツール定義を JS が直に書く形は作っていない。確かめは `scripts/generate-test.ps1`（偽の提供元 `tests/generate/fake/fake_provider.py`＋台本 `tests/generate/25-js-generate.json`・`25b-js-generate-nokey.json`＋要求の形の検査 `check_requests.py`）と、画面の外の窓の撮影（`tests/generate/capture.ps1`）。本物のモデル（ollama の `gemma4:31b-cloud`）では §6 の例の形のハーネス（許可リストは `buffer-lines`・`insert`・`replace-text`・`switch-to-buffer`）で 3 往復し、読んでから置き換えるところまで動いた。**鍵の要る提供元（anthropic・openai・grok・gemini）は偽の応答でだけ確かめた**（本物は未確認。`maxTokens` の欄の名前も本物では未確認）。
+
+**提案の推奨で決めた物**（§9 の未決。仕様の版に入れるときの出発点）:
+
+- 1（上限の数）: 4 を実装。台本は「5 件目が棄却される」と、その文言まで見ている（数を必須にするかは nem.mac と相談）。
+- 2: `*Generate*` の書式は必須にしない。実装の形は `HH:mm:ss <表示名> 送信 <N> 文字 [tag=…]`／`完了 in=<n> out=<n>`／`失敗: <文言>`／`取り消し`。外へ出る ollama（`llm.ollama.host` が localhost 以外）だけ送信の行に ` 宛先=<ホスト名>` を足す。
+- 3・4: v1 は無し（推奨どおり）。
+- 5: `sleep-for` の最中にも完了が届く（`sleep-for` の本体が完了の列を空にする。台本で、同じ `sleep-for` の間に切れる `nem.setTimeout` のコールバックの時点で既に届いていることを確かめた）。
+- 6: `C-g` が生成の合間に押されたときは何もしない（限界として §2.5 のとおり）。
+- 7・8・9・10・11・13: 推奨どおり。
+
+**提案に書いていなかったので決めた物**（nem.mac で実装するときは同じにする）:
+
+- **`maxTokens` の欄**: ollama は `options.num_predict`、openai は `max_completion_tokens`、grok は `max_tokens`、gemini は `generationConfig.maxOutputTokens`、anthropic は `max_tokens`（省略時 16000）。
+- **検査 1〜5 の置き場**: nem.win は JS の値（鍵の順・`undefined`・`Date` など）が見える包みの JS（`js/worker.js`）で済ませ、6 以降をコアが見る。見える結果（文言・順）は §2.5 のとおり。
+- **鍵の扱い**: 値が `null` の鍵は、知らない鍵でも「渡さない」と同じ（誤りにしない）。
+- **文言を足した所**: `tools` の要素が文字列でない → `generate: 引数 tools は string の array です（<JSON>）`（`tools` 自体が配列でないときは §2.5 の型の文言）。`toolCalls[].arguments` に JSON にできない値（関数・`Date`・非有限の数）→ `generate: 引数の messages[<i>].toolCalls[].arguments に JSON にできない値があります…`（`generate: ` で始まる）。`tool` の `toolCallId`・`name` は空文字も「要ります」の誤り。
+- **表示名**: モデルが決まっていない（ollama の `/api/tags` の前・モデルが決まっていない誤り）ときは `<提供元>`（`anthropic:` のようにしない）。
+- **apple**: Windows には端末内モデルが無いので、`messages` が user 1 つのときも `Siri: Apple Intelligence が使えません（…）`（`llm` の文と同じ）で棄却する。
+- **取り消された Promise の `Error`**: `message` は `<表示名>: 取り消されました`・`cancelled === true`。棄却は入口の中でなく、完了の列を通して後で届く（`cancelGenerate` が入口の中から呼ばれても、その場で続きが走らない）。
+- **応答の通し番号**（ollama の `call_<n>_<i>` の `n`）は、応答を読んだ回ごとに 1 つ進む（失敗した応答も数える）。
+- **`usage`**: 提供元が入力・出力のどちらかを返したときだけ付ける（片方が無ければ 0）。
+- **JS の個数**: `nem` の関数は 39 個（`scripts/spec-tests/jsapi.js` も 39 に直した）。
+
+**現実のコードと合わなかった所**: §7.1 の `{"llm-request": n}` の段・偽の提供元の差し込み（`Http::transport`）は使わず、nem.win の既存の `NEM_TEST_AI_ENDPOINT`（127.0.0.1 だけ）と別プロセスの偽の提供元で通した（共通の台本にはしない、という §7.1 の注の側）。台本の実行器には nem.win だけの拡張として `setup.llmKeys`（試験の形のときだけ、メモリ上の鍵を入れる）を足した。
+
