@@ -1,12 +1,68 @@
-// 起動の順（js-api §5）: コアの設定項目とモード（Registry.cpp）→ custom.json → 同梱の JS → init.js → コマンドラインのファイル。
+// 起動の順（js-api §5・proposal-packages §3.2）: コアの設定項目とモード（Registry.cpp）→ custom.json → built-in package（同梱の JS）
+// → user package（user-scripts-directory の JS）→ init.js → コマンドラインのファイル。-q では custom.json・user package・init.js を読まない。
 #include <windows.h>
 
+#include <algorithm>
+#include <filesystem>
+
 #include "nem/core/Editor.h"
+#include "nem/core/Packages.h"
 #include "nem/core/Persist.h"
 #include "nem/StartupTrace.h"
+#include "nem_version.h"
 
+
+#define NEM_WIDE2(s) L##s
+#define NEM_WIDE(s) NEM_WIDE2(s)
+#define NEM_VERSION_WIDE NEM_WIDE(NEM_VERSION)
 
 namespace nem::core {
+namespace {
+
+namespace fs = std::filesystem;
+
+// user-scripts-directory の値を絶対パスにする（~/.nem は NEM_HOME に従う。相対は ~/.nem からの相対。/ も \ も受ける）
+std::wstring resolveScriptsDirectory(std::wstring p) {
+  std::replace(p.begin(), p.end(), L'/', L'\\');
+  const std::wstring nem = nemDirectory();
+  const std::wstring dot = L"~\\.nem";
+  if (p.compare(0, dot.size(), dot) == 0 && (p.size() == dot.size() || p[dot.size()] == L'\\')) p = nem + p.substr(dot.size());
+  return absolutePath(p, nem);
+}
+
+// 直下の *.js をファイル名の順（バイトの順）に。.・#・~ で始まる名前（エディタの一時ファイル）は飛ばす。ディレクトリが無ければ空
+std::vector<fs::path> listScripts(const std::wstring& dir, bool skipTemporary) {
+  std::vector<fs::path> files;
+  std::error_code ec;
+  for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+    const fs::path& p = it->path();
+    if (p.extension() != L".js") continue;
+    std::error_code e2;
+    if (!it->is_regular_file(e2)) continue;
+    const std::wstring name = p.filename().wstring();
+    if (skipTemporary && (name[0] == L'.' || name[0] == L'#' || name[0] == L'~')) continue;
+    files.push_back(p);
+  }
+  std::sort(files.begin(), files.end(),
+            [](const fs::path& a, const fs::path& b) { return a.filename().u8string() < b.filename().u8string(); });
+  return files;
+}
+
+// UTF-8 の中身（BOM は外す）。読めない・UTF-8 でないなら false（黙って飛ばす・§5）
+bool readSource(const fs::path& path, std::wstring& out) {
+  try {
+    const auto bytes = readFileBytes(path.wstring());
+    if (!bytes) return false;
+    std::string u8(bytes->begin(), bytes->end());
+    if (u8.rfind("\xEF\xBB\xBF", 0) == 0) u8.erase(0, 3);
+    out = utf8ToWide(u8);
+    return wideToUtf8(out) == u8;
+  } catch (const NemError&) {
+    return false;
+  }
+}
+
+}  // namespace
 
 void Editor::startup() {
   // *scratch* の初期の本文（ポイントは末尾。変更の印なし・取り消しの記録なし）
@@ -32,28 +88,108 @@ void Editor::startup() {
     else others.push_back(m);
   };
   for (const auto& m : problems) sortProblem(m);
-  if (config.loadUserFiles) try {
+  if (config.quick) options_.customFileRefusal = L"-q で起動しているので custom.json に保存しません";
+  if (config.loadUserFiles && !config.quick) try {
     options_.customFilePath = stateFilePath(StateFile::CustomJson);
     for (const auto& m : options_.loadCustomJsonFile()) sortProblem(m);
   } catch (const NemError& e) {
     others.push_back(e.message);
   }
   startupTrace("core.state");
-  // 同梱の JS → init.js（利用者の ~/.nem/init.js は読むだけ）
+  // built-in package → user package → init.js（利用者の ~/.nem は読むだけ）
   if (js && config.loadStartup) {
+    // 撮影の起動は利用者の ~/.nem を読まない（files-state §1.1）。NEM_HOME で置き場を分けた撮影は、場面を作る init.js を読む
+    const bool userFiles = config.loadUserFiles && (!isSnapshotLaunch() || GetEnvironmentVariableW(L"NEM_HOME", nullptr, 0) > 0);
     std::wstring init;
     try {
-      // 撮影の起動は利用者の ~/.nem を読まない（files-state §1.1）。NEM_HOME で置き場を分けた撮影は、場面を作る init.js を読む
-      if (config.loadUserFiles && (!isSnapshotLaunch() || GetEnvironmentVariableW(L"NEM_HOME", nullptr, 0) > 0))
-        init = stateFilePath(StateFile::InitJs);
+      if (userFiles && !config.quick) init = stateFilePath(StateFile::InitJs);
     } catch (const NemError&) {
     }
-    const std::vector<std::wstring> errors = js->loadStartup(config.resourceDirectory + L"\\modes", init);
+    packages.clear();
+    std::vector<std::wstring> errors;  // 「<ファイル名>: <誤り>」
+    bool dead = false;
+    const std::wstring spec = packages::specVersionOf(NEM_VERSION_WIDE);
+    auto asSlash = [](std::wstring p) {
+      std::replace(p.begin(), p.end(), L'\\', L'/');
+      return p;
+    };
+    // 1 本を（要求を確かめてから）読んで表に足す。disabledReason があれば中身は読まず disabled で足す（-q・package-load-list）
+    auto load = [&](const fs::path& path, const wchar_t* origin, const std::wstring& disabledReason) {
+      packages::PackageEntry e;
+      e.name = path.stem().wstring();
+      e.file = asSlash(path.wstring());
+      e.origin = origin;
+      if (!disabledReason.empty()) {
+        e.status = L"disabled";
+        e.reason = disabledReason;
+        packages.push_back(std::move(e));
+        return;
+      }
+      std::wstring source;
+      if (!readSource(path, source)) return;
+      const packages::Header h = packages::parseHeader(source);
+      packages::fillFromHeader(e, h);
+      if (h.requiresBroken) {
+        e.status = L"skipped";
+        e.reason = L"Package-Requires の形が読めない: " + h.requiresRaw.substr(0, 40) + (h.requiresRaw.size() > 40 ? L"…" : L"");
+      } else if (const std::wstring why = packages::unmetReason(h.needs, spec, packages::featureTable()); !why.empty()) {
+        e.status = L"skipped";
+        e.reason = why;
+      } else {
+        const auto r = js->loadStartupSource(path.wstring(), source);
+        startupTrace(("js." + wideToUtf8(path.filename().wstring())).c_str());
+        e.status = r.error.empty() ? L"loaded" : L"error";
+        if (!r.error.empty()) {
+          e.reason = r.error;
+          errors.push_back(path.filename().wstring() + L": " + r.error);
+        }
+        dead = r.dead;
+      }
+      packages.push_back(std::move(e));
+    };
+
+    const std::wstring modesDir = config.resourceDirectory + L"\\modes";
+    const std::vector<fs::path> builtin = listScripts(modesDir, false);
+    if (builtin.empty()) errors.push_back(L"同梱の JS がありません: " + modesDir);
+    for (const fs::path& p : builtin) {
+      if (dead) break;
+      load(p, L"built-in", L"");
+    }
+
+    if (userFiles && !dead) {
+      std::vector<std::wstring> loadList = {L"all"};
+      if (const Value v = option(L"package-load-list"); v.isList()) {
+        loadList.clear();
+        for (const Value& x : v.list)
+          if (x.isString()) loadList.push_back(x.s);
+      }
+      for (const fs::path& p : listScripts(resolveScriptsDirectory(optionString(L"user-scripts-directory", L"~/.nem/scripts")), true)) {
+        if (dead) break;
+        std::wstring why;
+        if (config.quick) why = L"-q で起動しているので読まない";
+        else packages::loadListAllows(loadList, p.stem().wstring(), why);
+        load(p, L"user", why);
+      }
+    }
+    if (!init.empty() && !dead) {
+      std::error_code ec;
+      std::wstring source;
+      if (fs::is_regular_file(init, ec) && readSource(init, source)) {
+        const auto r = js->loadStartupSource(init, source);
+        startupTrace("js.init.js");
+        if (!r.error.empty()) errors.push_back(fs::path(init).filename().wstring() + L": " + r.error);
+      }
+    }
     if (!errors.empty()) {
       std::wstring m = L"JS の読み込みで誤り: ";
       for (std::size_t i = 0; i < errors.size(); ++i) m += (i ? L" / " : L"") + errors[i];
       others.push_back(m);
     }
+    // 読まなかったパッケージ（要求を満たさない物。-q・package-load-list で意図して読まなかった物は出さない・§3.3）
+    std::wstring skipped;
+    for (const auto& e : packages)
+      if (e.status == L"skipped") skipped += (skipped.empty() ? L"" : L", ") + e.name + L"（" + e.reason + L"）";
+    if (!skipped.empty()) others.push_back(L"パッケージを読み込まなかった: " + skipped);
   }
   for (const auto& after : onStartupAfterJs) after(others);
   startupTrace("core.js");

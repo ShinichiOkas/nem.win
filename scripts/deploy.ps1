@@ -1,11 +1,14 @@
 ﻿# 起動版を利用者の起動する場所（本体の checkout の out\nem\）へ置く。起動中の exe は殺さず、名前を変えて退ける。
-#   powershell -File scripts\deploy.ps1 [-Dest <置き場>] [-BuildDir build] [-NoteFile <txt>]
+#   powershell -File scripts\deploy.ps1 [-Dest <置き場>] [-BuildDir build] [-NoteFile <txt>] [-ModesOnly]
+# -ModesOnly: JS（modes\*.js）だけを <置き場>\nem-resources\modes へ写して終わる。ビルドも exe の置き換えも版（修正番号）の更新もしない
+#   （JS の追加・更新だけでは実行ファイルを作り直さない。docs\spec-versioning.md の「実行ファイルと JS の分離」）。
 # 順: exe を置き換える → 置いた物がビルドの物と同じか SHA-256 で確かめる → CHANGES.txt に足す → 置いた exe に登録簿を書かせる。
 # exe の置き換えか確かめに失敗したら前の版に戻し、CHANGES.txt と registry.json は書かない。
 param(
     [string]$Dest = "",
     [string]$BuildDir = "",
-    [string]$NoteFile = ""
+    [string]$NoteFile = "",
+    [switch]$ModesOnly
 )
 $ErrorActionPreference = "Stop"
 $repo = Split-Path $PSScriptRoot -Parent
@@ -14,6 +17,15 @@ if (-not $Dest) {
     # 作業ツリーからでも本体の checkout の out\nem に置く
     $common = (& git -C $repo rev-parse --path-format=absolute --git-common-dir).Trim()
     $Dest = Join-Path (Split-Path $common -Parent) "out\nem"
+}
+if ($ModesOnly) {
+    $modes = Join-Path $Dest "nem-resources\modes"
+    New-Item -ItemType Directory -Force -Path $modes | Out-Null
+    . (Join-Path $PSScriptRoot "copy-modes.ps1")
+    foreach ($n in @(Copy-NemModes (Join-Path $repo "external\nem.mac") $modes)) { Write-Host "[deploy] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
+    foreach ($f in Get-ChildItem -LiteralPath $modes -File -Filter "*.js") { Write-Host ("[deploy] modes\{0} {1}" -f $f.Name, (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.Substring(0, 12)) }
+    Write-Host "[deploy] OK: modes だけ $modes（exe・版は変えていない）"
+    exit 0
 }
 if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "nem.exe"))) { Write-Host "[deploy] FAIL: $BuildDir\nem.exe がない"; exit 1 }
 

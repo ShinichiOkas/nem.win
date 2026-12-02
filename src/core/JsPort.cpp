@@ -220,22 +220,6 @@ Value intValue(std::int64_t i) {
   return v;
 }
 
-bool readUtf8File(const std::filesystem::path& path, std::wstring& out) {
-  std::ifstream f(path, std::ios::binary);
-  if (!f) return false;
-  std::ostringstream ss;
-  ss << f.rdbuf();
-  std::string u8 = ss.str();
-  if (u8.size() >= 3 && u8.compare(0, 3, "\xEF\xBB\xBF") == 0) u8.erase(0, 3);
-  out.clear();
-  if (u8.empty()) return true;
-  int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, u8.data(), static_cast<int>(u8.size()), nullptr, 0);
-  if (n <= 0) return false;
-  out.resize(n);
-  MultiByteToWideChar(CP_UTF8, 0, u8.data(), static_cast<int>(u8.size()), out.data(), n);
-  return true;
-}
-
 wchar_t kindLetter(Entry e) {
   switch (e) {
     case Entry::Command: return L'c';
@@ -454,33 +438,16 @@ Status JsPort::resetRealm() {
   return Status::ok();
 }
 
-std::vector<std::wstring> JsPort::loadStartup(const std::wstring& modesDir, const std::wstring& initFile) {
-  namespace fs = std::filesystem;
-  std::vector<fs::path> files;
-  std::error_code ec;
-  for (fs::directory_iterator it(modesDir, ec), end; !ec && it != end; it.increment(ec)) {
-    if (it->path().extension() == L".js") files.push_back(it->path());
-  }
-  // ファイル名の順（バイトの順・§5）
-  std::sort(files.begin(), files.end(),
-            [](const fs::path& a, const fs::path& b) { return a.filename().u8string() < b.filename().u8string(); });
-  std::vector<std::wstring> errors;
-  if (files.empty()) errors.push_back(L"同梱の JS がありません: " + modesDir);
-  if (!initFile.empty() && fs::is_regular_file(initFile, ec)) files.push_back(initFile);
-  for (const auto& path : files) {
-    EntryCall call;
-    call.entry = Entry::LoadStartup;
-    call.sourceName = path.wstring();
-    if (!readUtf8File(path, call.source)) continue;  // 読めなければ黙って飛ばす（§5）
-    EntryOutcome o = impl_->enter(call);
-    startupTrace(("js." + wideToUtf8(path.filename().wstring())).c_str());
-    if (o.kind != EntryOutcome::Kind::Ok) {
-      std::wstring why = o.error.rfind(L"JS error: ", 0) == 0 ? o.error.substr(10) : o.error;
-      errors.push_back(path.filename().wstring() + L": " + why);
-      if (!impl_->dead.empty()) break;
-    }
-  }
-  return errors;
+JsPort::StartupLoad JsPort::loadStartupSource(const std::wstring& path, const std::wstring& source) {
+  EntryCall call;
+  call.entry = Entry::LoadStartup;
+  call.sourceName = path;
+  call.source = source;
+  const EntryOutcome o = impl_->enter(call);
+  StartupLoad r;
+  if (o.kind != EntryOutcome::Kind::Ok) r.error = o.error.rfind(L"JS error: ", 0) == 0 ? o.error.substr(10) : o.error;
+  r.dead = !impl_->dead.empty();
+  return r;
 }
 
 std::uint64_t JsPort::setTimeout(FnRef fn, std::int64_t ms) { return impl_->addTimer(fn, ms); }

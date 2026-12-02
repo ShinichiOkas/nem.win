@@ -5,7 +5,13 @@
 #include <algorithm>
 #include <set>
 
+#include "nem/core/Packages.h"
 #include "nem/core/Persist.h"
+#include "nem_version.h"
+
+#define NEM_WIDE2(s) L##s
+#define NEM_WIDE(s) NEM_WIDE2(s)
+#define NEM_VERSION_WIDE NEM_WIDE(NEM_VERSION)
 
 namespace nem::core {
 namespace {
@@ -130,6 +136,30 @@ void checkSurvivalCard(const Value& card) {
     for (const Value& k : keys.list)
       if (!k.isString()) fail(bad);
   }
+}
+
+Value optionalString(const std::optional<std::wstring>& s) { return s ? Value::string(*s) : Value::null(); }
+
+// nem.packages() の 1 行（proposal-packages §4.2。notes はヘッダの注記）
+Value packageValue(const packages::PackageEntry& e) {
+  Value needs = Value::array();
+  for (const auto& r : e.needs) needs.list.push_back(Value::obj({{L"name", Value::string(r.name)}, {L"version", Value::string(r.version)}}));
+  Value keywords = Value::array();
+  for (const auto& k : e.keywords) keywords.list.push_back(Value::string(k));
+  Value notes = Value::array();
+  for (const auto& n : e.notes) notes.list.push_back(Value::string(n));
+  return Value::obj({{L"name", Value::string(e.name)},
+                     {L"file", Value::string(e.file)},
+                     {L"origin", Value::string(e.origin)},
+                     {L"version", optionalString(e.version)},
+                     {L"description", optionalString(e.description)},
+                     {L"requires", std::move(needs)},
+                     {L"keywords", std::move(keywords)},
+                     {L"url", optionalString(e.url)},
+                     {L"author", optionalString(e.author)},
+                     {L"status", Value::string(e.status)},
+                     {L"reason", e.reason.empty() ? Value::null() : Value::string(e.reason)},
+                     {L"notes", std::move(notes)}});
 }
 
 class NemApiImpl final : public NemApi {
@@ -591,6 +621,16 @@ class NemApiImpl final : public NemApi {
       ed_.generateStart(str(a, 0), at(a, 1));
     } else if (op == L"cancelGenerate") {
       return Value::integer(ed_.generateCancel ? ed_.generateCancel(str(a, 0)) : 0);
+    } else if (op == L"packages") {  // proposal-packages §4.2（読み込みの記録は本体が持つ。JS は問い合わせるだけ）
+      Value list = Value::array();
+      for (const packages::PackageEntry& e : ed_.packages) list.list.push_back(packageValue(e));
+      return list;
+    } else if (op == L"features") {
+      Value o = Value::obj();
+      for (const auto& [name, version] : packages::featureTable()) o.set(name, Value::string(version));
+      return o;
+    } else if (op == L"specVersion") {
+      return Value::string(packages::specVersionOf(NEM_VERSION_WIDE));
     } else if (op == L"fileExists") {
       return Value::boolean(fileExists(resolvePath(str(a, 0))));
     } else if (op == L"readFile") {

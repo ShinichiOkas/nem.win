@@ -155,9 +155,14 @@ class JsPort {
   // Load* の誤りは error = "JS error: " + String(e)、line は取れた時だけ。eval-expression の成功の value は String(結果)。
   // LoadFile は評価の前にタイマーを全部止める。Command の引数は args[0]（Object でなければ {} を渡す）。
   EntryOutcome enter(const EntryCall& call);
-  // 起動時の読み込み（js-api §5）: modesDir の *.js をファイル名の順（バイトの順）に、続けて initFile（空・無ければ読まない）。
-  // 1 本の誤りで次を止めない。返すのは「<ファイル名>: <例外>」の一覧（呼び手が "JS の読み込みで誤り: a / b" にまとめる・§2.2）。
-  std::vector<std::wstring> loadStartup(const std::wstring& modesDir, const std::wstring& initFile);
+  // 起動時の読み込み 1 本（js-api §5・proposal-packages §3.2）。ファイルの中身は呼び手が読んで渡す（ヘッダの解析と要求の判定が先にあるため）。
+  // 成功なら error は空。誤りは例外の文言（呼び手が "<ファイル名>: <誤り>" にまとめ、"JS の読み込みで誤り: a / b" にする・§2.2）。
+  // dead が真なら JS の場が使えなくなった（続きを読まない）。
+  struct StartupLoad {
+    std::wstring error;
+    bool dead = false;
+  };
+  StartupLoad loadStartupSource(const std::wstring& path, const std::wstring& source);
   // realm を作り直す（関数の札とタイマーは無効になる。台本ごと・時間切れの後）。JsHost::newRealm を直に呼ばずにこれを使う。
   Status resetRealm();
   // JS の場が使えないならその理由（立ち上げの失敗・時間切れ）。使えるなら空。状態の画面と eval-expression の誤りが使う（役 N が追加）

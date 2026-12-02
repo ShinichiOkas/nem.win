@@ -16,9 +16,12 @@
   const fnNames = ["message", "insert", "point", "gotoChar", "bufferString", "bufferName", "lineText", "lineCount", "currentLine", "charCount",
     "lineStart", "setBufferText", "findFile", "call", "commands", "runCommand", "keys", "bindKey", "defineCommand", "defineOption", "setOption",
     "getOption", "defineMajorMode", "defineMinorMode", "highlight", "addHook", "removeHook", "setFace", "setModeSyntax", "setSurvivalCard",
-    "defineProjectType", "fileExists", "readFile", "setTimeout", "clearTimeout", "clearAllTimers", "defineAIPreset", "generate", "cancelGenerate"];
-  eq("39 functions", [fnNames.length, Object.keys(nem).filter(function (k) { return typeof nem[k] === "function"; }).sort()], [39, fnNames.slice().sort()]);
-  eq("only platform value", Object.keys(nem).filter(function (k) { return typeof nem[k] !== "function"; }), ["platform"]);
+    "defineProjectType", "fileExists", "readFile", "setTimeout", "clearTimeout", "clearAllTimers", "defineAIPreset", "generate", "cancelGenerate", "packages", "features"];
+  eq("41 functions", [fnNames.length, Object.keys(nem).filter(function (k) { return typeof nem[k] === "function"; }).sort()], [41, fnNames.slice().sort()]);
+  eq("only platform and specVersion values", Object.keys(nem).filter(function (k) { return typeof nem[k] !== "function"; }).sort(), ["platform", "specVersion"]);
+  eq("specVersion", nem.specVersion, "0.1");
+  nem.specVersion = "x";
+  eq("specVersion read-only", nem.specVersion, "0.1");
 
   // §1.4 console
   console.log("from", "console");

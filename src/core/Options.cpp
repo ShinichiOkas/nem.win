@@ -302,6 +302,7 @@ std::vector<std::wstring> OptionRegistry::loadCustomJsonFile() {
 }
 
 std::wstring OptionRegistry::saveOptions() {
+    if (!customFileRefusal.empty()) throw NemError(customFileRefusal);
     if (!customFilePath) throw NemError(L"custom ファイルの場所が決まっていません");
     if (isSnapshotLaunch()) return *customFilePath;
     if (customBroken_) throw NemError(L"custom.json に書けません: 起動のときに読めなかったので上書きしません（直して nem を起動し直す）");
@@ -396,6 +397,11 @@ void registerCoreOptions(OptionRegistry& o) {
     o.define({L"grep-command", L"string", Value::string(L"git grep -n"),
               L"M-x grep が走らせるコマンド（後ろに探す語と場所が付く。ripgrep なら rg -n --no-heading --color=never -e）", S::Global, L"grep"});
     o.define({L"indent-tabs-mode", L"boolean", Value::boolean(false), L"字下げにタブ文字を使う（nil なら空白だけ）", S::Buffer, L"editing"});
+    // proposal-packages §3.4・§6.3（nem.mac には無い追加。群 package）。user package・init.js より前に要るので、効くのは custom.json の値だけ
+    o.define({L"user-scripts-directory", L"string", Value::string(L"~/.nem/scripts"),
+              L"利用者の JS（user package）を置く場所。直下の *.js を名前順に起動時に読む（変えたら nem を起動し直す。custom.json の値だけが効く）", S::Global, L"package"});
+    o.define({L"package-load-list", L"array", Value::array({Value::string(L"all")}),
+              L"読む user package。\"all\"（全部）・\"名前\"（その名前を読む）・\"!名前\"（読まない）の文字列の配列（変えたら nem を起動し直す。built-in package には効かない）", S::Global, L"package"});
     o.define({L"remote-allow-write", L"boolean", Value::boolean(false),
               L"外（nem-mcp・Claude Code など）から、バッファを書き換えるコマンドも呼べるようにする（nil なら読むだけ）", S::Global, L"remote"});
     o.define({L"remote-enabled", L"boolean", Value::boolean(true),

@@ -58,7 +58,7 @@ add_library(NemCore STATIC src/core/Core.cpp src/core/JsPort.cpp
   src/core/Command.cpp src/core/KeyName.cpp src/core/Keymap.cpp src/core/Options.cpp src/core/Hooks.cpp src/core/Modes.cpp
   src/core/Coding.cpp src/core/FileIO.cpp src/core/Persist.cpp
   src/core/Editor.cpp src/core/Run.cpp src/core/View.cpp src/core/Commands.cpp src/core/Registry.cpp src/core/Features.cpp src/core/Startup.cpp src/core/Display.cpp src/core/Tables.cpp
-  src/core/RegistryDump.cpp
+  src/core/RegistryDump.cpp src/core/Packages.cpp
   src/core/Help.cpp src/core/NemApi.cpp src/core/SearchCommands.cpp src/core/CoreCommands.cpp src/core/PartialEdit.cpp
   src/text/CoreHighlighter.cpp)  # 色付けの本体を中核の口につなぐ（役 C）
 target_link_libraries(NemCore PUBLIC NemText NemBoundary PRIVATE shell32 ole32 uuid advapi32 user32 shlwapi)
@@ -176,6 +176,10 @@ target_link_libraries(nem-term-test PRIVATE NemBoundary icu)
 add_executable(nem-term-spec EXCLUDE_FROM_ALL tests/term-spec/main.cpp src/features/terminal/TerminalEmulator.cpp
   src/features/terminal/TerminalKeys.cpp src/features/terminal/TerminalSession.cpp src/features/terminal/ConPtyProcess.cpp)
 target_link_libraries(nem-term-spec PRIVATE NemBoundary icu)
+
+# パッケージのヘッダの解析・要求の判定・package-load-list の単体の確かめ（Win32 も窓も JS も要らない）。build.ps1 -Target nem-package-test の時だけ作る
+add_executable(nem-package-test EXCLUDE_FROM_ALL tests/packages/main.cpp src/core/Packages.cpp)
+target_include_directories(nem-package-test PRIVATE "${NEM_INCLUDE}")
 
 # ヘッダーの依存が取れない状態（configure と build でコンソールのコードページが違う）でコンパイルしない。cmake/check-deps-prefix.cmake
 if(CMAKE_GENERATOR MATCHES "Ninja")

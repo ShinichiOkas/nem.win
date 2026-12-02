@@ -401,7 +401,7 @@
     }
   }
 
-  // ---- nem.*（js-api §3。39 個の関数と platform。generate・cancelGenerate は提案 §3.11）。引数の型を揃えて中核へ渡す
+  // ---- nem.*（js-api §3。41 個の関数と platform・specVersion。generate・cancelGenerate は提案 §3.11・packages・features・specVersion は docs/proposal-packages.md）。引数の型を揃えて中核へ渡す
   const call0 = function (op) { return function () { return inv(op, []); }; };
   const voidS = function (op) { return function (a) { inv(op, [S(a)]); }; };
   const voidSS = function (op) { return function (a, b) { inv(op, [S(a), S(b)]); }; };
@@ -469,7 +469,15 @@
     defineAIPreset: function (s) { inv("defineAIPreset", [spec(s, ["system"])]); },
     generate: generate,
     cancelGenerate: cancelGenerate,
+    // パッケージ（docs/proposal-packages.md §4.2・§5.5）。読み込みの記録と機能の版は本体が持ち、ここは問い合わせるだけ
+    packages: call0("packages"),
+    features: call0("features"),
   };
+  // 共通仕様の版（値のプロパティ。書き換えられない・nem.platform と同じ）。初めて読むときに本体へ聞く
+  let specVersionCache = null;
+  Object.defineProperty(nem, "specVersion", {
+    get: function () { if (specVersionCache === null) specVersionCache = inv("specVersion", []); return specVersionCache; },
+    set: function () {}, enumerable: true, configurable: false });
   const logger = function () { message(Array.prototype.join.call(arguments, " ")); };
   Object.defineProperty(g, "nem", {value: nem, writable: true, enumerable: true, configurable: true});
   Object.defineProperty(g, "ne", {value: nem, writable: true, enumerable: true, configurable: true});

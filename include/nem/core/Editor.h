@@ -28,6 +28,7 @@
 #include "nem/Text.h"
 #include "nem/core/Command.h"
 #include "nem/core/FileIO.h"
+#include "nem/core/Packages.h"
 #include "nem/core/Hooks.h"
 #include "nem/core/KeyName.h"
 #include "nem/core/Keymap.h"
@@ -238,6 +239,7 @@ struct EditorConfig {
   bool loadStartup = true;          // 同梱の JS と init.js を読む
   std::wstring scratchText;         // 起動の *scratch* の初期の本文（窓のある起動だけ。concepts §2.3）
   bool loadUserFiles = true;        // custom.json と init.js も読み、外の口を開く（nem-agent は偽・ai.md §7）
+  bool quick = false;               // -q・--no-init-file: custom.json・user package・init.js を読まない（proposal-packages §6.2）
 };
 
 // ---------------------------------------------------------------- Editor
@@ -354,6 +356,8 @@ class Editor {
   std::vector<std::function<void(std::vector<std::wstring>& problems)>> onStartupLoad;
   // 同梱の JS と init.js を読んだ後。起動の知らせに足す文を notes に積む（W-21）
   std::vector<std::function<void(std::vector<std::wstring>& notes)>> onStartupAfterJs;
+  // パッケージの表（nem.packages()。読んだ順。起動の読み込みが作る。proposal-packages §4.2）
+  std::vector<packages::PackageEntry> packages;
   Completer commandCompleter();
   Completer bufferCompleter();
   Completer fileCompleter(bool directoriesOnly = false);

@@ -22,6 +22,7 @@ void registerPreview(Editor& ed);
 void registerExternalTools(Editor& ed);
 void registerDisplayCommands(Editor& ed);
 void registerVersion(Editor& ed);  // M-x version（W-34）
+void registerPackageCommands(Editor& ed);  // M-x describe-package（docs/proposal-packages.md）
 
 void registerAllFeatures(Editor& ed) {
   registerBasicCommands(ed);
@@ -41,6 +42,7 @@ void registerAllFeatures(Editor& ed) {
   registerPreview(ed);
   registerDisplayCommands(ed);  // W-32
   registerVersion(ed);
+  registerPackageCommands(ed);
   registerExternalTools(ed);  // customize のコマンドを差し替えるので customize より後
 }
 

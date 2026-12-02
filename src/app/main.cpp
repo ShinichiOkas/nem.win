@@ -1,10 +1,11 @@
 // nem の入口: 部品をつなぐだけ（窓 = Shell・中核 = Core・JS = JsHost）。
-//   nem [ファイル…]
+//   nem [-q|--no-init-file] [ファイル…]   -q は custom.json・user package・init.js を読まない（proposal-packages §6.2）
 //   nem --conformance <出力> <台本.json…>  共通仕様の振る舞いの台本を流す（窓を出さない。scripts\conformance.ps1）
 //   nem --dump-registry <パス>   登録簿（commands[] の name・implemented など）を JSON で書いて終わる（窓を出さない）
 #include <windows.h>
 #include <shellapi.h>
 
+#include <algorithm>
 #include <atomic>
 #include <optional>
 #include <string>
@@ -116,9 +117,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     return nem::app::conformance(args[1], std::vector<std::wstring>(args.begin() + 2, args.end()), resourceDirectory());
   // 引数の足りない確かめの口は、ここで誤りで終わる（普通の起動に落ちて、画面に窓を出さない）
   if (!args.empty() && (args[0] == L"--conformance" || args[0] == L"--dump-registry" || (args[0] == L"--drive" && args.size() < 3))) return 2;
+  // -q・--no-init-file（proposal-packages §6.2）: custom.json・user package・init.js を読まずに起動する（Emacs と同じ名前）
+  const bool quick = std::any_of(args.begin(), args.end(), [](const std::wstring& a) { return a == L"-q" || a == L"--no-init-file"; });
   if (args.size() >= 3 && args[0] == L"--drive") {
     auto driven = nem::js::createWebView2Host();
     nem::core::EditorConfig c;
+    c.quick = quick;
     c.resourceDirectory = resourceDirectory();
     c.startDirectory = nem::core::startupDirectory();
     return nem::app::drive(args[1], args[2], c, *driven);
@@ -132,7 +136,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   // 起動の口（files-state §4.2）: nem が起動していれば、そこへ渡して終わる。
   // 試験の形では受け渡しをしない（ほかの試験の窓に渡さない）。確かめる時は NEM_HOME を分けて NEM_TEST_HANDOFF=1。
   const bool testShape = hasEnv(L"NEM_SHELL_OFFSCREEN") || hasEnv(L"NEM_NO_ACTIVATE") || hasEnv(L"NEM_SNAPSHOT");
-  const bool handoff = !testShape || (hasEnv(L"NEM_TEST_HANDOFF") && hasEnv(L"NEM_HOME"));
+  // -q は切り分けの起動なので、動いている nem へ渡さず自分で起動する
+  const bool handoff = !quick && (!testShape || (hasEnv(L"NEM_TEST_HANDOFF") && hasEnv(L"NEM_HOME")));
   // 試験の形だけ: NEM_TEST_FAKE_PTY=<ファイル> で、子プロセスを 1 つも起こさない偽の端末にする（端末の描画の撮影）
   if (testShape && hasEnv(L"NEM_TEST_FAKE_PTY")) installFakeTerminal(L"NEM_TEST_FAKE_PTY", cwd);
   const std::wstring launchName = nem::shell::instanceName();
@@ -150,6 +155,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   nem::core::EditorConfig config;
   config.resourceDirectory = resourceDirectory();
   config.startDirectory = nem::core::startupDirectory();
+  config.quick = quick;
   config.scratchText = L"// nem — Windows ネイティブの Emacs 系エディタ\n// M-x でコマンド、M-: で JavaScript を評価します。\n\n";
 
   // エクスプローラー・タスクバーの連携（起動の時に登録する。窓を作る前に呼ぶ。NEM_NO_SHELL_REGISTER と試験の形では何もしない）
