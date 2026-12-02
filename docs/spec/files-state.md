@@ -193,7 +193,15 @@
   - `save-buffer` は、変更があり、**開いた・保存した後でファイルが外で書き換わっている**（ファイルの最終更新時刻が、開いた・保存したときに覚えた時刻と違う。ファイルが無くなっているときは確かめない）とき、書く前に `yes-or-no-p`「`<ファイル名（ディレクトリを除く）> has changed since visited or saved.  Save anyway? `」と聞く（`(yes or no) ` が付く）。`no` ならエコー「`Save not confirmed`」で書かない。**対話でない呼び出し**（JS の `nem.call`・外の口・台本の `call`）は問えないので、誤り「`<ファイル名> has changed since visited or saved; save not confirmed`」にして書かない。
   - **対話の `write-file`**（`C-x C-w`・`M-x write-file`）と、ファイルの無いバッファの保存先の問い（「`File to save in: `」）は、指したファイルが**すでに在れば**書く前に `y-or-n-p`「`File `<絶対パス>' exists; overwrite? `」と聞く（`(y or n) ` が付く。いま訪れているファイルと同じでも聞く）。`n` ならエコー「`Canceled`」で、名前・ファイル・モードを変えない。対話でない `write-file` は聞かない（Emacs は `confirm` を対話の呼び出しでだけ真にする）。
   - これらの問いの間は、入力ソースを英字にする（keys §7.2）。
-  - 訪れているバッファを**最初に変更するとき**の確認（Emacs の `ask-user-about-supersession-threat`）は未実装（第 2 段）。
+  - **最初の変更の前の確認（必須。2026-12-03。追跡表 S-37 の第 2 段。GNU Emacs の `prepare_to_modify_buffer` → `lock_file` → `ask-user-about-supersession-threat`〔lisp/userlock.el〕）**: ファイルを訪れているバッファの**最初の変更**（変更の印がまだ立っていないバッファを書き換える最初のコマンド）の前に、開いた・保存した後でファイルが外で書き換わっている（上の `save-buffer` と同じ判定）なら、**ファイルの中身を読んでバッファの本文と比べ、同じなら問わない**（`userlock--check-content-unchanged`。覚えた時刻だけを更新する）。違えば 1 打の問い「`<ファイル名（ディレクトリを除く）> changed on disk; really edit the buffer? (y, n, r or C-h) `」を出す（入力ソースを英字にする。keys §7.2）。
+    - `y`: そのまま編集する（問いの前のコマンドを実行し直す。同じバッファへの続きの編集では、変更の印が立つので問わない）。Emacs が出す「`File on disk now will become a backup file if you save these changes.`」は出さない（nem はバックアップファイルを作らない）。
+    - `n`: 編集しない。誤り「`File changed on disk: <絶対パス>`」。
+    - `r`: ディスクから読み直し（`revert-buffer`。変更が無いので確認なし）、編集はしない。誤り「`File reverted: <絶対パス>`」。
+    - `?`・`C-h`: 説明を `*Help*` に出して問いを続ける。`C-g`・`C-]`: 問いをやめる（編集しない）。そのほかのキーは何もせず問いを続ける。
+    - キー状態のキーマップ `supersession-threat`（ad1-commands §7.2.1）とコマンド `supersession-threat-yes`・`-no`・`-revert`・`-help`・`-other` が持つ（キー名の直接処理は無い）。
+    - 確かめは**書き換えるコマンド全般の共通の入口**（コマンドの実行の手順。`modifying` のコマンド）に 1 か所持つ。編集のコマンドごとには書かない。
+    - **対話でない呼び出し**（JS の `nem.call`・外の口・台本の `call`・キーボードマクロの再生）は問えないので、誤り「`<ファイル名> changed on disk; edit not confirmed`」にして編集しない（Emacs の batch では `Cannot resolve conflict in batch mode`）。
+    - 変更の印が立った後（`y` で編集した後）は問わない。保存・読み直しで印が下りれば、次の最初の変更でまた確かめる。
 - `save-buffer` は変更が無ければ書かずに「`(No changes need to be saved)`」。ファイルの無いバッファは対話なら保存先を尋ね（「`File to save in: `」）、構造化の呼び出しでは引数 `path` が要る（無ければ誤り「`Buffer has no file（path を与える）`」）。`path` を与えるとそのファイルにし、バッファ名をファイル名に変え（重なれば `名前<2>`）、モードをファイル名から決め直す。
 - `write-file`（引数 `path`）は常にそのファイルへ保存し、以後そのファイルのバッファにする。
 - **バックアップファイル（名前の末尾に印を付けた複製）は作らない**。自動保存（名前を `#` で囲んだファイル）も作らない（docs/survival.md: Dired のバックアップの印は保留「バックアップファイルを作らない」）。

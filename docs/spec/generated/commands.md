@@ -108,7 +108,7 @@
 | `exit-minibuffer` | `C-j (minibuffer)` `C-m (minibuffer)` `RET (minibuffer)` |  | `null`  | write |  |  | ミニバッファの入力を確定する |
 | `exit-recursive-edit` | `C-M-c (recursive-edit)` |  | `null`  | write |  |  | 再帰編集の間だけ。再帰編集を終えて、元の操作（query-replace の質問）に戻る（C-M-c） |
 | `fill-paragraph` | `M-q` |  | `null`  | write | ✓ |  | 段落を fill-column の幅に詰め直す（M-q。行頭の // や # はそろえる） |
-| `find-file` | `C-x C-f` | **path**:string<br>line:integer=null<br>column:integer=null | `string` バッファ名 | write | ✓ | ✓ | ファイルを開いて表示する（無ければ新しいバッファ）。line があればその行（column があればその桁）へ移り、窓の中央に寄せる（OS から行つきで開く・ジャンプリスト・コマンドラインの +行 もこのコマンドを呼ぶ） |
+| `find-file` | `C-x C-f` | **path**:string<br>line:integer=null<br>column:integer=null | `string` バッファ名 | write | ✓ | ✓ | ファイルを開いて表示する（無ければ新しいバッファ）。line があればその行（column があればその桁）へ移り、窓の中央に寄せる（OS の「開く」の操作・コマンドラインの +行 もこのコマンドを呼ぶ） |
 | `find-file-other-frame` | `C-x 5 C-f` `C-x 5 f` | **path**:string | `string` バッファ名 | write | ✓ | ✓ | ファイルを新しいフレームで開く（C-x 5 f） |
 | `forward-char` | `<right>` `C-f` | count:integer=`1` | `null`  | write | ✓ |  | ポイントを count 文字進める |
 | `forward-word` | `M-f` | count:integer=`1` | `null`  | write | ✓ |  | count 語進める |
@@ -175,7 +175,7 @@
 | `jump-to-register` | `C-x r j` | **register**:string | `null`  | write | ✓ | ✓ | レジスタに覚えた位置へ飛ぶ（C-x r j） |
 | `kbd-macro-contents` |  | name:string=null | `array` [{name, args}] | read |  |  | 最後のマクロ（または name のマクロ）の中身を返す。AI のツールコールと同じ形 |
 | `keyboard-escape-quit` | `M-ESC ESC` |  | `null`  | write |  |  | いまの「状態」を抜ける（ESC ESC ESC）: ミニバッファを閉じる・領域の強調をやめる・ほかの窓を閉じる、のどれか一つ（Emacs と同じ順） |
-| `keyboard-quit` | `C-] (y-or-n-p)` `C-g` `C-g (minibuffer)` `C-g (y-or-n-p)` |  | `null`  | write |  |  | いまの操作をやめる |
+| `keyboard-quit` | `C-] (supersession-threat)` `C-] (y-or-n-p)` `C-g` `C-g (minibuffer)` `C-g (supersession-threat)` `C-g (y-or-n-p)` |  | `null`  | write |  |  | いまの操作をやめる |
 | `kill-buffer` | `C-x k` | name:string=null | `null`  | write | ✓ | ✓ | バッファを閉じる（省略でいまのバッファ） |
 | `kill-compilation` | `C-c C-k (compilation-mode)` |  | `null`  | write | ✓ |  | 走っているコンパイルを止める（C-c C-k） |
 | `kill-line` | `C-k` | count:integer=null | `null`  | write | ✓ |  | 行末まで切り取る（行末なら改行を）。count を与えると count 行を改行ごと |
@@ -312,6 +312,11 @@
 | `split-window-below` | `C-x 2` |  | `null`  | write | ✓ |  | 窓を上下に分ける |
 | `split-window-right` | `C-x 3` |  | `null`  | write | ✓ |  | 窓を左右に分ける |
 | `start-kbd-macro` | `C-x (` | append:boolean=`false` | `null`  | write |  | ✓ | キーボードマクロの記録を始める（C-x (。append が真なら直前のマクロに足す・C-u C-x (） |
+| `supersession-threat-help` | `? (supersession-threat)` `C-h (supersession-threat)` |  | `null`  | write |  |  | 外で書き換わったファイルの最初の編集の問い（「changed on disk; really edit the buffer?」）の途中だけ。説明を *Help* に出して質問を続ける（?・C-h） |
+| `supersession-threat-no` | `n (supersession-threat)` |  | `null`  | write |  |  | 外で書き換わったファイルの最初の編集の問いの途中だけ。編集しない（n）。誤り「File changed on disk: <ファイル>」 |
+| `supersession-threat-other` |  |  | `null`  | write |  |  | 外で書き換わったファイルの最初の編集の問いの途中だけ。y・n・r・?・C-h 以外のキー。何もせず質問を続ける |
+| `supersession-threat-revert` | `r (supersession-threat)` |  | `null`  | write |  |  | 外で書き換わったファイルの最初の編集の問いの途中だけ。ディスクから読み直して編集はしない（r）。誤り「File reverted: <ファイル>」 |
+| `supersession-threat-yes` | `y (supersession-threat)` |  | `null`  | write |  |  | 外で書き換わったファイルの最初の編集の問いの途中だけ。そのまま編集する（y） |
 | `swift-mode` |  |  | `null`  | write | ✓ |  | Swift モードにする。Swift の編集。 |
 | `switch-to-buffer` | `C-x b` | **name**:string | `string` バッファ名 | write | ✓ | ✓ | 名前 name のバッファへ切り替える（無ければ作る） |
 | `switch-to-buffer-other-frame` | `C-x 5 b` | **name**:string | `string` バッファ名 | write | ✓ | ✓ | バッファを新しいフレームで出す（C-x 5 b） |

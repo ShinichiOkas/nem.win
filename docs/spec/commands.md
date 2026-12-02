@@ -340,7 +340,7 @@ Param {
 - **必須**: 前置引数は引数として記録する: `C-u 3 C-f` → `forward-char {"count": 3}`。
 - **必須**: **既定値と等しい引数は記録しない**（読みやすく、AI のツールコールと同じ形に）。`C-f` は `forward-char {}`（`{"count": 1}` ではない）。既定値が null の引数は、渡さなければもともと無い。
 - **必須**: 続けて打った文字は 1 つにまとめる: 直前の記録も `self-insert-command` で、どちらも `count` が 1（省略）なら、`text` をつないだ 1 つの呼び出しにする。`a` `b` → `self-insert-command {"text": "ab"}`。`C-u 3 a` のように count のあるものはまとめない。
-- **必須**: 記録は本体の実行の**前**に行う。ただし、対話（キー・M-x）で走らせたコマンドが**誤りで終わったら**、そのコマンドを記録から取り除き、**記録も終える**（定義中のマクロは、そこまでの記録で定義済みになり、最後のマクロになる。モードラインの ` Def` は消える。エコーの誤りの文はそのまま）。Emacs の `command-error-default-function` が呼ぶ `discard-input` が、定義中なら `cancel-kbd-macro-events`（最後のコマンドを捨てる）に続けて `end_kbd_macro`（定義を終える）を呼ぶのと同じ（src/keyboard.c・src/macros.c）。たとえば `C-x (` `a` `C-f`（末尾）の後、マクロは `a` だけで、記録は止まっている。ミニバッファの `C-g`（中断。誤りではない）では定義を終えない。読み取り専用・未実装で拒まれたコマンドも誤りなので同じ（そのコマンドは記録に無く、記録は終わる）。誤りで終わらないコマンドの記録は今までどおり。2026-12-03 に決定（W-16・S-90 の 5。nem.win が先に実装）。
+- **必須**: 記録は本体の実行の**前**に行う。ただし、対話（キー・M-x）で走らせたコマンドが**誤りで終わったら**、そのコマンドを記録から取り除き、**記録も終える**（定義中のマクロは、そこまでの記録で定義済みになり、最後のマクロになる。モードラインの ` Def` は消える。エコーの誤りの文はそのまま）。Emacs の `command-error-default-function` が呼ぶ `discard-input` が、定義中なら `cancel-kbd-macro-events`（最後のコマンドを捨てる）に続けて `end_kbd_macro`（定義を終える）を呼ぶのと同じ（src/keyboard.c・src/macros.c）。たとえば `C-x (` `a` `C-f`（末尾）の後、マクロは `a` だけで、記録は止まっている。ミニバッファの `C-g`（中断。誤りではない）では定義を終えない。読み取り専用・未実装で拒まれたコマンドも誤りなので同じ（そのコマンドは記録に無く、記録は終わる）。誤りで終わらないコマンドの記録は今までどおり。2026-12-03 に決定。
 - **必須**: 記録しないもの（`recordable: false`）の主なもの:
   - マクロのコマンドそのもの（`start-kbd-macro`・`end-kbd-macro`・`call-last-kbd-macro`・`kmacro-*`・`name-last-kbd-macro` ほか）
   - 前置引数（`universal-argument`・`universal-argument-more`・`digit-argument`・`negative-argument`）・`keyboard-quit`
@@ -404,6 +404,7 @@ Param {
 | `keyboard-quit` | `C-g` | ミニバッファの外で記録中なら記録をやめる（最後のマクロは前のまま）。`Keyboard macro aborted` |
 
 - **必須**: 記録中はモードラインのモード名の後ろに ` Def` を出す。
+- **必須**: 記録中に**対話で走らせたコマンドが誤りで終わったら**、そのコマンドを記録から捨て、**定義も終える**（最後のマクロは捨てた後の記録になる。`Keyboard macro defined` は出さない）。たとえば記録中の 2 度目の `C-x (`（`Already defining keyboard macro`）で定義は終わり、その後の打鍵は記録されない。Emacs の `command-error-default-function` は `Fdiscard_input` を呼び、`Fdiscard_input` は定義中なら `Fcancel_kbd_macro_events`（最後のコマンドを捨てる）に続けて `end_kbd_macro` を呼ぶ（src/keyboard.c・src/macros.c）。ただしミニバッファの `C-g`（`minibuffer-quit`）では定義を終えない。2026-12-03 に決定（S-90 の 5）。
 
 ### 9.5 再生
 
@@ -412,7 +413,7 @@ Param {
   - `count` が 1 以上なら、誤りが出たらそこで止め、誤りを返す。
   - マクロが空なら誤り `No kbd macro has been defined`。記録中に呼ぶと誤り `Can't execute anonymous macro while defining one`。
   - 終えたら `(Type e to repeat macro)` を出し、**直後に `e` を打つと同じマクロをもう一度流す**。待ちの間の `e` は `call-last-kbd-macro` を run するが、記録しない（`recordable: false`）。ほかのキーは待ちを解くだけで飲み込まず、そのキーとして普通に処理・記録する。待ちとエコーは**対話で呼んだとき**（キー・M-x。本体から見て「対話で呼ばれた」）だけ立てる。外の口・JS・call（`kmacro-end-or-call-macro` の中を含む）から呼んだときは立てないので、利用者が次に打つ `e` は普通の文字になる（2026-11-30 に直した。以前は本体が常に立て、通信路から呼んだ後に利用者の `e` でマクロが流れた）。
-- **必須**: 再生の中の呼び出しは call なので、前置引数・ミニバッファを使わず、記録もしない。ただし「直前のコマンド」（`last-command`）は**1 つ 1 つの呼び出しが変える**（Emacs の `execute-kbd-macro` はマクロの 1 つ 1 つを `command_loop_1` で走らせる。src/macros.c）。したがって再生の中でも、連続 kill の結合・`yank-pop`・連続入力の取り消しの束・上下移動の桁の保持が、対話で打ったときと同じに働く。再生を終えたあとの直前のコマンドは `call-last-kbd-macro`（いちばん外側）。2026-12-03 に決定（W-16・S-90 の 6。nem.win が先に実装）。
+- **必須**: 再生の中の呼び出しは call なので、前置引数・ミニバッファを使わず、記録もしない。ただし「直前のコマンド」（`last-command`）は**1 つ 1 つの呼び出しが変える**（Emacs の `execute-kbd-macro` はマクロの 1 つ 1 つを `command_loop_1` で走らせる。src/macros.c）。したがって再生の中でも、連続 kill の結合・`yank-pop`・連続入力の取り消しの束・上下移動の桁の保持が、対話で打ったときと同じに働く。再生を終えたあとの直前のコマンドは `call-last-kbd-macro`（いちばん外側）。2026-12-03 に決定。
 - **必須**: 再生の中の各呼び出しの前に取り消しの区切りが入る（呼び出しごとに 1 回）。
 
 ### 9.6 名前を付けたマクロ（保存）
@@ -552,7 +553,7 @@ Param {
 | `re-search-forward {regexp, count}`・`re-search-backward` | integer | 正規表現は ICU（`^`・`$` は行の頭・終わり）。空の一致で止まらないよう 1 文字進める。マークは search-* と同じ規則（対話でだけ置く。以前は置かなかった） |
 | `delete-region {start, end}` | string: 消した文字列 | kill ring に入れない。`{"start": 5, "end": 11}` → `" world"` |
 | `forward-char {count}` ほか移動 | null | 端を越えると端まで動いて誤り |
-| `find-file {path, line?, column?}` | string: バッファ名 | ディレクトリなら Dired のバッファ名。無いファイルは新しいバッファ（`(New file)`）。`line`（1 始まり。範囲の外は端に丸める）があればその行の `column`（1 始まり。省略で 1。行の端に丸める）へ移り、窓の中央に寄せる。**OS から行つきで開く・ジャンプリスト・コマンドラインのファイルの口が呼ぶ**（ad1-commands §8.1。`line`・`column` は Emacs の `find-file` に無い**追加**の引数） |
+| `find-file {path, line?, column?}` | string: バッファ名 | ディレクトリなら Dired のバッファ名。無いファイルは新しいバッファ（`(New file)`）。`line`（1 始まり。範囲の外は端に丸める）があればその行の `column`（1 始まり。省略で 1。行の端に丸める）へ移り、窓の中央に寄せる。**外の口（OS の「開く」の操作・コマンドラインのファイル）が呼ぶ**（ad1-commands §8.1。`line`・`column` は Emacs の `find-file` に無い**追加**の引数） |
 | `switch-to-buffer {name}` | string: バッファ名 | 無ければ作る |
 | `message {text}` | null | エコー領域に text を出す（前の文言を置き換える）。`nem.message` の本体（AD-1。ad1-commands §8.1）。`rec: false`・`int: false`。Emacs の `message` は format 文字列を取るが、nem は文字列をそのまま出す（追加） |
 | `set-buffer-text {name, text}` | null | 名前 name のバッファの中身を text で丸ごと置き換える。無ければ作る（新しいバッファのディレクトリは作業のバッファから）。いまのバッファ・窓・ポイントの選択を変えない。読み取り専用でも書く。書いた後の変更の印は、ファイルを訪れているバッファは変更あり・ファイルの無い特殊なバッファは変更なし（S-48。js-api §3.1）。`nem.setBufferText` の本体（AD-1。ad1-commands §8.1）。`rec: false`。Emacs に無い名前（追加） |

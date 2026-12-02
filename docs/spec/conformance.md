@@ -201,7 +201,7 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 | `27b-query-replace-extra-keys` | query-replace の残りのキー（ad1-commands §7.4）: `u`・`U`・`e`・`C-r` と `C-M-c`・`C-]`・`C-w`・`d`（diff）・`C-l`・`C-v`・状態が無いときの誤り |
 | `26-packages` | パッケージ（js-api.md §3.12）: `nem.features()`・`nem.specVersion`・同梱の JS の記録と行の鍵の順・`list-packages`・`describe-package`。読み込みの順・`-q`・`package-load-list` は実行器の `setup.home`・`setup.args`（未）が要るので、実装の検査で確かめる |
 | `31-js-api-commands` | JS の API が登録簿のコマンドを呼ぶこと（ad1-commands §8.1）: `nem.insert` はキーの割り当てを引かず `self-insert-command`・`nem.gotoChar` は `goto-char`（範囲外は丸める）・`nem.message` は `message`・`nem.setBufferText` は `set-buffer-text`（いまのバッファを変えない・読み取り専用でも書く）。読み取り専用で `nem.insert` はエコーだけ（例外にならない） |
-| `35-decided-c` | W-16・S-90・S-33・S-39・S-48・S-88 の決定の手（2026-12-03）: 改行の判定（最初の 3 つの改行。files-state §3.2）・ファイルのバッファの `set-buffer-text` は変更あり・`set-buffer-modified-p`・mark ring（`C-u C-SPC`。concepts §4.2）・`*Messages*`（同じ文言は `[N times]`） |
+| `35-decided-c` | 2026-12-03 に決定した手: 改行の判定（最初の 3 つの改行。files-state §3.2）・ファイルのバッファの `set-buffer-text` は変更あり・`set-buffer-modified-p`・mark ring（`C-u C-SPC`。concepts §4.2）・`*Messages*`（同じ文言は `[N times]`） |
 | `29-mouse-events` | マウスの事象（ad1-commands §8.1・keys.md §1.3）: 事象名（`<down-mouse-1>` ほか）が `mouse-*`・`mwheel-scroll` に引かれる（`describe-key-briefly`）・押す・ドラッグ・離す・2 回押しの語・3 回押しの行・離しで領域が消えない・修飾つきのクリックは捨てる・押す系の事象は isearch を終える・窓の指定の誤り・ホイールの縦 |
 | `30-doctor` | 同梱の `doctor.js`（js-api.md §7.8）: 画面の文言・送信・待ち・改行・失敗・取り消し。偽の提供元（`setup.llm`） |
 

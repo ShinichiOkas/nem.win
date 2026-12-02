@@ -332,6 +332,18 @@
 | `C-M-c` | `exit-recursive-edit` |
 | `C-]` | `abort-recursive-edit` |
 
+## 外で書き換わったファイルの最初の編集の問いの途中（supersession-threat。キー状態のキーマップ）
+
+| キー | コマンド |
+|---|---|
+| `?` | `supersession-threat-help` |
+| `C-]` | `keyboard-quit` |
+| `C-g` | `keyboard-quit` |
+| `C-h` | `supersession-threat-help` |
+| `n` | `supersession-threat-no` |
+| `r` | `supersession-threat-revert` |
+| `y` | `supersession-threat-yes` |
+
 ## 質問の途中（y-or-n-p。キー状態のキーマップ）
 
 | キー | コマンド |

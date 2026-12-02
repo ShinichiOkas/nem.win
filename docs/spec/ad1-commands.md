@@ -184,8 +184,8 @@ AD-1: 「**機能はまずコマンドとして登録する。キー・メニュ
 1. **コアは仕組みだけを持つ**: キーマップの登録簿・優先順位（キー状態 → ミニバッファ → 端末 → マイナー → メジャー → 親 → 全体。§5.1）・キー列の引き・キーの翻訳（`KeyName`・`ShellKeys`）・文字キーを `self-insert-command` に引く**規則**（表でなく規則）・コマンドの呼び出し。
 2. **割り当て（キー名とコマンド名の組＝データ）は、built-in の JS の宣言**にする。新しい built-in の JS を足す（**どの実装も同じファイルを使う**。実装によって 1 バイトも違わない共通の built-in。配置は built-in の JS の置き場 `scripts`）:
    - **`scripts/bindings.js`**（Emacs の `bindings.el`「標準のキーの割り当て」に倣う名前）: キーマップ `global`・`minibuffer`・`minibuffer-completion`・`terminal`・`terminal-char`（段 4）・キー状態の `isearch`・`query-replace`・`y-or-n-p`・`universal-argument`・`kmacro-repeat`（§5.1〜）の割り当て。**AD-1 の新しいキーマップ（段 1〜4 で足す物）も最初からここに置く**（コアの表に足さない。R7 が止める）
-   - **`scripts/faces.js`**（Emacs の `faces.el` に倣う）: 顔の既定（テーマ。明暗の両方）。AD-5 の保留 E の解除（根拠は AD-5 の本文。利用者の指示はキーバインドだけ）。顔の**名前の登録簿と描画**はコア、**値の宣言**が JS。**決定（段 8b。nem.win が先に実装）**: ① `faces.js` は `nem.setFace` を既定の顔の数（32）だけ呼ぶ宣言で、色は 0〜15・`"@名前"` だけを書く（実装ごとに違う本物の色の値〔`@secondary`・`@code-bg`・16 色の明暗の値など〕は実装の描画の層が持つ。OS の色に合わせる値で、共通の宣言には入らない。js-api §3.6）。② 新しい API は足さない。`nem.setFace` を**同梱の JS の評価の中で呼ぶと「既定の宣言」になる**（customize の `[既定]`・`r`・保存する `@faces` の比べる相手）。機能 `face` を **1.1**（小版）にする（packages.md §4.4）。③ `custom.json` の `@faces` は **`faces.js` の直後に当てる**（顔の既定の宣言が先・利用者の保存値が後。さもないと保存した顔が既定で上書きされる。`@faces` の読めない顔の知らせの順は今のまま）。④ 宣言の仕組み（`face` 1.1）を持たない実装では `faces.js` は何もしない（自分の顔の表が効く。`nem.features()` で判定）
-3. **機能のモード**（Dired・compilation・grep・help・buffer-menu・customize などの機能と一体のモード）のキーは、AD-5「2026-11-30 の整理」の「コアのままでよいと判断: Dired・compilation・grep・help などの機能のモードとそのキー（処理の本体と一体）」に従い**コアのまま**。ただし R7 に当たるなら基線に理由つきで残す（恒久。空にしない）。言語モード・markdown は JS の built-in が宣言する（AD-5。ネイティブに言語モードを直書きした未使用の定義は、段 6 で消す）。今の機能のモードのキーの出どころ（コアの表か・JS か）は段 8 の監査で確かめる。**監査の結果（段 8b。nem.win が先に実装）**: コアにキー名とコマンド名の表を持つのは、モードの基本の形と機能のモードだけ（`special-mode`〔AD-5 の「モードの基本の形」。q・g・SPC・DEL・< >・h〕・`customize-mode`・`dired-mode`・`buffer-menu-mode`・`compilation-mode`）。言語モード・markdown・doctor・packages・tetris・grep などは JS が宣言する。コアの表は登録簿の `majorModes` の `keymap` と同じ（出どころは 1 つ。登録簿を読んで同じ割り当てをもう 1 度入れる経路は消した）。この表は恒久の例外（基線の理由は「恒久: AD-5 …」）
+   - **`scripts/faces.js`**（Emacs の `faces.el` に倣う）: 顔の既定（テーマ。明暗の両方）。AD-5 の保留 E の解除（根拠は AD-5 の本文。利用者の指示はキーバインドだけ）。顔の**名前の登録簿と描画**はコア、**値の宣言**が JS。**決定（段 8b。先行実装済み）**: ① `faces.js` は `nem.setFace` を既定の顔の数（32）だけ呼ぶ宣言で、色は 0〜15・`"@名前"` だけを書く（実装ごとに違う本物の色の値〔`@secondary`・`@code-bg`・16 色の明暗の値など〕は実装の描画の層が持つ。OS の色に合わせる値で、共通の宣言には入らない。js-api §3.6）。② 新しい API は足さない。`nem.setFace` を**同梱の JS の評価の中で呼ぶと「既定の宣言」になる**（customize の `[既定]`・`r`・保存する `@faces` の比べる相手）。機能 `face` を **1.1**（小版）にする（packages.md §4.4）。③ `custom.json` の `@faces` は **`faces.js` の直後に当てる**（顔の既定の宣言が先・利用者の保存値が後。さもないと保存した顔が既定で上書きされる。`@faces` の読めない顔の知らせの順は今のまま）。④ 宣言の仕組み（`face` 1.1）を持たない実装では `faces.js` は何もしない（自分の顔の表が効く。`nem.features()` で判定）
+3. **機能のモード**（Dired・compilation・grep・help・buffer-menu・customize などの機能と一体のモード）のキーは、AD-5「2026-11-30 の整理」の「コアのままでよいと判断: Dired・compilation・grep・help などの機能のモードとそのキー（処理の本体と一体）」に従い**コアのまま**。ただし R7 に当たるなら基線に理由つきで残す（恒久。空にしない）。言語モード・markdown は JS の built-in が宣言する（AD-5。ネイティブに言語モードを直書きした未使用の定義は、段 6 で消す）。今の機能のモードのキーの出どころ（コアの表か・JS か）は段 8 の監査で確かめる。**監査の結果（段 8b。先行実装済み）**: コアにキー名とコマンド名の表を持つのは、モードの基本の形と機能のモードだけ（`special-mode`〔AD-5 の「モードの基本の形」。q・g・SPC・DEL・< >・h〕・`customize-mode`・`dired-mode`・`buffer-menu-mode`・`compilation-mode`）。言語モード・markdown・doctor・packages・tetris・grep などは JS が宣言する。コアの表は登録簿の `majorModes` の `keymap` と同じ（出どころは 1 つ。登録簿を読んで同じ割り当てをもう 1 度入れる経路は消した）。この表は恒久の例外（基線の理由は「恒久: AD-5 …」）
 4. **JS の API**（`docs/spec/js-api.md` の変更。**API の版を上げる**＝AD-5 界面 12）: `nem.defineKeymap(name, {parent?, keys: {"C-s": "isearch-repeat-forward", …}})`（キーマップを作り、割り当てを足す。同じ名前を後から呼ぶと足す・上書きする）と、`nem.bindKey(seq, cmd, {keymap?, when?})`（第 3 引数は §8.1。省略で `global`）。`bindings.js` は `nem.defineKeymap` の表の形で書く（宣言＝データ）。利用者の `init.js` は同じ API で付け替える（`nem.bindKey`）。`global-set-key`・`local-set-key` は今のとおり。
 5. **宣言が読み込めないとき**（AD-5 の「宣言は JS」を崩さない最小の形）: built-in の JS は実行ファイルの資源として入っていて（built-in の JS の同一を確かめる試験が 1 バイトずつ確かめる）、読み込めないのは**インストールの破損**で、実行時に起きる条件ではない。コアに最小の割り当ての表は**残さない**（R7 に反する）。**起動の誤りとして扱う**: エコー領域とダイアログに「built-in の宣言（bindings.js）を読めない。インストールの破損。nem を入れ直してください」と出す。メニュー（F10・マウス。コマンドを名前で呼ぶ）と窓の閉じるは動くので、利用者は終了できる（キーの割り当てが無いと打鍵は文字の自己挿入だけ）。**顔の既定（`faces.js`）も同じ**: コアに最小の顔の表は残さず、読めなければ起動の誤り（「built-in の宣言（faces.js）を読めない。インストールの破損。…」）。顔の表が空でも描画は落ちない（見た目の無い顔として描く）。
 6. **起動の順序**: 既定値 → `custom.json` → **built-in（`bindings.js`・`faces.js` を最初に。続けて既存の built-in）** → user → `init.js`（keys.md の優先順位・concepts.md の読み込みの順序に、built-in の中の順を 1 行足す）。利用者の `init.js`・`nem.bindKey`・モードの `keys` は built-in の宣言の後に読まれるので、付け替えが勝つ。
@@ -211,20 +211,20 @@ AD-1: 「**機能はまずコマンドとして登録する。キー・メニュ
 | `RET`・`<return>` | `isearch-exit` | `RET`・`C-m` を割り当て（段 1） |
 | `C-g` | `isearch-abort` | 割り当て（段 1） |
 | `C-u`・`M-0`〜`M-9`・`M--`（`isearch-allow-prefix`。`isearch.el:3119`・`3195-3270`） | `universal-argument`・`digit-argument`・`negative-argument`（`isearch-mode-map` には無く、`isearch-pre-command-hook` が前置引数のコマンドなら検索を終えない） | **検索を終えず、前置引数だけ積む**（段 1。§5.1 の規則。続く `C-s` が `count` を使う。見える変更） |
-| `ESC ESC ESC` | `isearch-cancel` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装） |
+| `ESC ESC ESC` | `isearch-cancel` | 割り当て（段 7。実装済み） |
 | `C-w` | `isearch-yank-word-or-char` | 割り当て（段 1） |
 | 文字・`SPC`・`S-SPC` | `isearch-printing-char`（`(char count)`） | 暗黙の割り当て（§5.1。段 1） |
 | `C-j`・`TAB` | `isearch-printing-char`（改行・タブを検索語へ） | 割り当て（段 1。Emacs と同じ） |
-| `C-q` | `isearch-quote-char` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
-| `C-y` | `isearch-yank-kill` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
-| `M-y` | `isearch-yank-pop-only` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
-| `M-n`・`M-p` | `isearch-ring-advance`・`isearch-ring-retreat` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
-| `C-M-w`・`C-M-d`・`C-M-y`・`C-M-z`・`M-s C-e` | `isearch-yank-symbol-or-char`・`isearch-del-char`・`isearch-yank-char`・`isearch-yank-until-char`・`isearch-yank-line` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
-| `M-c`・`M-s c`／`M-r`・`M-s r`／`M-s w`・`M-s _`・`M-s '`・`M-s SPC`・`M-s i` | `isearch-toggle-case-fold`・`isearch-toggle-regexp`・`isearch-toggle-word`・`-symbol`・`-char-fold`・`-lax-whitespace`・`-invisible` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
-| `M-e`・`M-s e` | `isearch-edit-string` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
-| `M-%`・`C-M-%` | `isearch-query-replace`・`isearch-query-replace-regexp` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
-| `M-s o`・`M-s h r`・`M-s h l`・`M-s M-<`・`M-s M->` | `isearch-occur`・`isearch-highlight-regexp`・`isearch-highlight-lines-matching-regexp`・`isearch-beginning-of-buffer`・`isearch-end-of-buffer` | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
-| `C-h` ほか（`isearch-help-map`・`<f1>`・`?`） | `isearch-help-for-help` ほか | 割り当て（段 7。nem.win 0.1.35〜0.1.36 で実装。決定は §6.7） |
+| `C-q` | `isearch-quote-char` | 割り当て（段 7。実装済み。決定は §6.7） |
+| `C-y` | `isearch-yank-kill` | 割り当て（段 7。実装済み。決定は §6.7） |
+| `M-y` | `isearch-yank-pop-only` | 割り当て（段 7。実装済み。決定は §6.7） |
+| `M-n`・`M-p` | `isearch-ring-advance`・`isearch-ring-retreat` | 割り当て（段 7。実装済み。決定は §6.7） |
+| `C-M-w`・`C-M-d`・`C-M-y`・`C-M-z`・`M-s C-e` | `isearch-yank-symbol-or-char`・`isearch-del-char`・`isearch-yank-char`・`isearch-yank-until-char`・`isearch-yank-line` | 割り当て（段 7。実装済み。決定は §6.7） |
+| `M-c`・`M-s c`／`M-r`・`M-s r`／`M-s w`・`M-s _`・`M-s '`・`M-s SPC`・`M-s i` | `isearch-toggle-case-fold`・`isearch-toggle-regexp`・`isearch-toggle-word`・`-symbol`・`-char-fold`・`-lax-whitespace`・`-invisible` | 割り当て（段 7。実装済み。決定は §6.7） |
+| `M-e`・`M-s e` | `isearch-edit-string` | 割り当て（段 7。実装済み。決定は §6.7） |
+| `M-%`・`C-M-%` | `isearch-query-replace`・`isearch-query-replace-regexp` | 割り当て（段 7。実装済み。決定は §6.7） |
+| `M-s o`・`M-s h r`・`M-s h l`・`M-s M-<`・`M-s M->` | `isearch-occur`・`isearch-highlight-regexp`・`isearch-highlight-lines-matching-regexp`・`isearch-beginning-of-buffer`・`isearch-end-of-buffer` | 割り当て（段 7。実装済み。決定は §6.7） |
+| `C-h` ほか（`isearch-help-map`・`<f1>`・`?`） | `isearch-help-for-help` ほか | 割り当て（段 7。実装済み。決定は §6.7） |
 | `C-\`・`C-^`・`C-x \`・`C-x 8 RET`・`M-TAB`・マウス 2・貼り付け | 入力法・文字名・補完・貼り付け | 対象外（入力法・OS の貼り付けは nem の仕様に合わせて別に決める） |
 
 **確認できず**: 本文中の `isearch-other-control-char`・`isearch-other-meta-char`（旧い版にあった「割り当てのない制御文字を扱う」関数）は、**この版（master）に存在しない**。現行の仕組みは `isearch-pre-command-hook` の `search-exit-option`（上記）。Emacs マニュアルの該当節（gnu.org）は、規約により直列の取得が要るため今回は読んでいない（ソースで足りた）。
@@ -262,7 +262,7 @@ Emacs の挙動（`isearch.el` を読んだ）: `isearch-yank-kill`（行 2655�
 - **段 1 でもこれを変えない**。新しいコマンドは `rec: false`。検索中の `isearch-printing-char` などは個別に記録されず、`isearch-exit`（または検索を終えるキー）の結果として `record` が 1 回走る。
 - 再生は構造化の `search-forward` で、検索の状態を使わない。
 
-### 6.7 段 7 の決定（nem.win 0.1.35〜0.1.36 で実装。Emacs の `isearch.el`・`replace.el` の master を読んだ）
+### 6.7 段 7 の決定（実装済み。Emacs の `isearch.el`・`replace.el` の master を読んだ）
 
 利用者の指示「朝 9 時までに完全に仕様書通りに」（2026-12-03）により、§6.1 の「段 7」の行を全部実装した。判断は設計思想・Emacs の一次資料で決めた（利用者への確認は要らない）。
 
@@ -318,7 +318,7 @@ Emacs の挙動（`isearch.el` を読んだ）: `isearch-yank-kill`（行 2655�
 | `.` | `query-replace-act-and-exit`（`act-and-exit`） | 置換して終わる |
 | `!` | `query-replace-automatic`（`automatic`） | 残りを全部 |
 | `^` | `query-replace-backup`（`backup`） | 戻る |
-| `RET`・`C-m`・`q` | `query-replace-exit`（`exit`） | 終わる（変更は残す）。`C-m` は `RET` と同じキー（isearch・minibuffer の割り当てに揃える。nem.win の段 2 で決定） |
+| `RET`・`C-m`・`q` | `query-replace-exit`（`exit`） | 終わる（変更は残す）。`C-m` は `RET` と同じキー（isearch・minibuffer の割り当てに揃える。段 2 で決定） |
 | `C-g`・`C-]` | `query-replace-quit`（`quit`） | `Quit`・終わる |
 | `?`・`C-h`・`<f1>` | `query-replace-help`（`help`） | 答えの一覧をエコーへ（今は `?` のみ） |
 | `e` | `query-replace-edit-replacement`（`edit-replacement`） | 置換する文字列を編集して、この一致をそれで置換して次へ（段 7。§7.4） |
@@ -348,13 +348,28 @@ Emacs の `y-or-n-p-map`（`subr.el:4042-4065`）は `query-replace-map` の答�
 
 `y-or-n-p-insert-y`・`-n`・`-other` は Emacs と同名（追加ではない）。状態が無いとき誤り `y-or-n-p is not active`。`exit`（`RET`）は Emacs で `y-or-n-p-insert-other`: 既定の割り当てと同じ動き。
 
+### 7.2.1 supersession-threat（外で書き換わったファイルの最初の編集の問い）
+
+Emacs の `ask-user-about-supersession-threat`（`lisp/userlock.el`）は `read-char-choice` で `y`・`n`・`r`・`?`・`C-h` を読み、選択肢の外の字は捨てて待つ（files-state §3.3）。nem のキーマップ **`supersession-threat`**（キー状態。問いの途中だけ。`y-or-n-p` と同じ作り）:
+
+| キー | コマンド | 備考 |
+|---|---|---|
+| `y` | `supersession-threat-yes` | そのまま編集する（問いの前のコマンドを実行し直す） |
+| `n` | `supersession-threat-no` | 編集しない。誤り `File changed on disk: <パス>` |
+| `r` | `supersession-threat-revert` | 読み直して編集しない。誤り `File reverted: <パス>` |
+| `?`・`C-h` | `supersession-threat-help` | 説明を `*Help*` に出して問いを続ける |
+| `C-g`・`C-]` | `keyboard-quit` | 問いをやめる（編集しない） |
+| 未割り当て（既定） | `supersession-threat-other` | 何もせず問いを続ける（Emacs の `read-char-choice` は選択肢の外の字を捨てる） |
+
+コマンドは nem 固有の名前（Emacs に同名は無い。Emacs は `read-char-choice` の答えを関数の中で比べる）。状態が無いとき誤り `supersession-threat is not active`。
+
 ### 7.3 前置引数・`e`・補完（§5.1 のとおり）
 
 - 状態 `universal-argument`、`kmacro-repeat`、キーマップ `minibuffer-completion` を作る。`universal-argument`・`negative-argument`・`digit-argument` は `handleKey` を呼ばない。
 - 未割り当てのキーの規則は §5.1 の表（`universal-argument`・`kmacro-repeat` は `exit-and-process`、`minibuffer-completion` は親の `minibuffer` へ）。`-` の条件（`when: prefix-not-integer`）・`digit-argument` の引数 `digit` も §5.1。
 - 共通仕様の変更: `keys.md` §6（前置引数）・commands.md §2（`count`）・features §5（`call-last-kbd-macro` の `e`）に、状態のキーマップと名前を書く。
 
-### 7.4 段 7 の決定（query-replace の残りの答え。nem.win 0.1.35〜0.1.36 で実装）
+### 7.4 段 7 の決定（query-replace の残りの答え。実装済み）
 
 - 名前は §7.1 のとおり答えの名前に `query-replace-` を付ける（Emacs に無い追加）: `-edit-replacement`・`-edit-replacement-exact-case`・`-edit`・`-delete-and-edit`・`-recenter`・`-undo`・`-undo-all`・`-diff`・`-scroll-up`・`-scroll-down`・`-scroll-other-window`・`-scroll-other-window-down`。`remote: write`・`rec: false`・`int: false`
 - **`u`・`U`**: `u` は、いまの一致を `,` で置換して留まっていればそれを戻し、そうでなければ飛ばした一致を越えて最後に置換した所まで戻して（置換前の文字列を戻す）その一致をもう一度尋ねる。`U` はこれまでの置換を全部戻し（`Undid N replacement(s)`）、最初の一致を尋ねる。何も無ければ `Nothing to undo`＋鳴らす。戻せたときだけ `answers` に `u`・`U` を積む（**`answers` の語彙に `u`・`U` を足した**。構造化の再生も同じ）
@@ -413,13 +428,13 @@ Emacs の `y-or-n-p-map`（`subr.el:4042-4065`）は `query-replace-map` の答�
 | **0** | 再発防止: 適合の機械検査（§3）・基線・検査自体の変異試験を回帰の先頭から走らせる | 検査が通る・新しい違反で失敗することを確かめる | 小 |
 | **8a**（**段 1 より先**） | **宣言の土台**（§5.5）: `nem.defineKeymap`・`nem.bindKey` の第 3 引数・built-in `bindings.js` の読み込み順・今の全体・ミニバッファ・端末のキーの表の移し替え・起動の測定。段 1〜5 の新しいキーマップは最初から `bindings.js` に置く | 台本（起動直後の `M-x`・`C-g`・`C-x C-c`・`C-s`・付け替え・壊れた資源での起動の誤り）・registry の突き合わせ | **中〜大** |
 | **1** | **共通の枠（キー状態・`keymaps.<名前>`・引き順の 0 番・`where-is`・`describe-key`・`when`）と isearch 7 コマンド**。割り当ては `bindings.js` に置く | isearch 一式・台本 07・20＋新しい台本（§10）・検査（キー名の直接比較・キーの入口の実装の基線の行を減らす）・registry の突き合わせ | **大**（共通の枠・引き順・`where-is` 系 4 つ・registry の `keymaps`・`when`・`nem.bindKey` の第 3 引数・見える変更 4 つ〔`C-M-s`・`C-j`/`TAB`・isearch 中の前置引数・query-replace の未割り当て〕に及ぶ） |
-| **2**（nem.win 済 0.1.23。Mac は未追従） | query-replace（コマンド 9 つ）・y-or-n-p・前置引数（`handleKey` の前半を消す）・`e` の繰り返し・補完のキーマップ。実装で決めた細部: `query-replace` に `C-m` を足す（`RET` と同じ）・`^` は置換を戻さない（今の動きのまま）・数字の後の `C-u` は数字の入力を終える・y-or-n-p を使う機能は nem にまだ無い | 台本 04（前置引数）・07・12・19＋回帰 | 中 |
+| **2**（先行実装済み。他の実装は未追従） | query-replace（コマンド 9 つ）・y-or-n-p・前置引数（`handleKey` の前半を消す）・`e` の繰り返し・補完のキーマップ。実装で決めた細部: `query-replace` に `C-m` を足す（`RET` と同じ）・`^` は置換を戻さない（今の動きのまま）・数字の後の `C-u` は数字の入力を終える・y-or-n-p を使う機能は nem にまだ無い | 台本 04（前置引数）・07・12・19＋回帰 | 中 |
 | 3 | 1 打の読み取りの `C-g`・`SPC`・キー列の読み取りの判定を鍵の層の関数へ。1 打の読み取りの基底を「キーの意味を決めない読み取り」（`read-char`・`read-key-sequence`）に狭め、検査の R2 の対象外の名前にする | 回帰 | 小 |
 | 4（決定: キーマップ `terminal-char`＝char モードのときだけ `terminal` の前に引く。エディタが取るキーは `null`（下位へ譲る印）、`C-y`・`S-<insert>` は `terminal-paste`、**割り当ても印も無いキーは端末へ送る**〔文字・SPC・IME の確定列は `terminal-send-string {text}`、それ以外は `terminal-send-key {key}`。呼んだキーが `key`〕。キー → バイト列の変換表は `TerminalKeys`＝キーの翻訳層〔R1 の恒久の免除。`C-g`・`ESC` も端末の入力として送る〕）| 端末のキーの振り分けを `terminal-char` のキーマップに・修飾の翻訳を鍵の層へ | 台本 14・19・端末の試験 | 小〜中 |
 | 5 | マウス（キー事象化・`handleEvent`・§8.1）・メニュー・窓・OS 連携（共有・ドラッグ出し・OS からの open・プレビューを閉じる） | 撮影・合成のマウス・台本 22 | **大**（キー名の文法 keys §1 の拡張・端末のマウス・メニュー・共有・ドラッグ出し・OS からの open を含む） |
 | 6 | JS API の直接操作をコマンド経由に・`message`・`set-buffer-text` を足す・使われていない言語モードの直書きを消す | 台本 18 | 小 |
-| 7（nem.win 済 0.1.35〜0.1.36。Mac は未追従） | Emacs の isearch・query-replace の残りのキー（§6.1・§7.1 の「段 7」。決定は §6.7・§7.4）。**機能の追加で、AD-1 の是正ではない** | 台本 26b・27b | 中 |
-| **8b**（段 5 の後。nem.win 済。Mac は未追従） | `faces.js`（顔の既定。AD-5 の保留 E の解除）・機能のモードのキーの監査・検査 R7 の基線を恒久の行だけにする | 台本・明暗の見た目 | 中 |
+| 7（先行実装済み。他の実装は未追従） | Emacs の isearch・query-replace の残りのキー（§6.1・§7.1 の「段 7」。決定は §6.7・§7.4）。**機能の追加で、AD-1 の是正ではない** | 台本 26b・27b | 中 |
+| **8b**（段 5 の後。先行実装済み。他の実装は未追従） | `faces.js`（顔の既定。AD-5 の保留 E の解除）・機能のモードのキーの監査・検査 R7 の基線を恒久の行だけにする | 台本・明暗の見た目 | 中 |
 
 **各段の完了の条件**: 適合の検査が通り、基線の該当の行が減っている。**最後の状態**: 基線は**恒久の行だけ**（理由が「恒久: AD-5 の…」で始まる物。例: 機能のモードのキー表）。`read-char`・`read-key-sequence` の基底は、段 3 で名前を分けて R2 の対象外に置くので、基線に残さない（§2.1 の例外と基線が矛盾しない）。**いずれの実装も同じ段で直す**。段ごとの対象ファイル・基線の行は各実装の実装メモに置く。
 
@@ -456,7 +471,7 @@ Emacs の `y-or-n-p-map`（`subr.el:4042-4065`）は `query-replace-map` の答�
 | 宣言のキャッシュ | **未決（測ってから）**: 起動から最初の打鍵が効くまでが今より体感で遅ければ、宣言の評価結果の写しを置く | §5.5 の 8 |
 | マウスの事象の名前と窓の種類（段 5 の実装で決めた） | 事象名は keys.md §1.3 の表。本文でない領域は領域のキーを前に付けたキー列（モードライン `<mode-line> <down-mouse-1>`）、ミニバッファの入力は本文と同じ名前で `window` が 0。離した事象の位置は押した位置（動かずに離したとき）。2・3 回押しの離しと修飾つきのクリックは既定の割り当て無し（捨てる） | Emacs の `mouse.el`（`[mode-line down-mouse-1]`・`down-mouse-1` → `mouse-drag-region`・`drag-mouse-1` → `mouse-set-region`・`mouse-1` → `mouse-set-point`）。ミニバッファの窓は Emacs でも窓の 1 つ（`minibuffer-window`） |
 | クリックと検索（キー状態） | 押す系の事象は、キー状態に割り当てが無ければ状態を終えて普通に処理する。ホイール・ドラッグ・離しは終えない（**見える変更**: 検索中にクリックすると検索が終わる。今までは検索が残ったままポイントだけ動いた） | §5.1 の `exit-and-process`。Emacs はクリックで検索を終える（`isearch-pre-command-hook`。ホイールは `isearch-scroll` の扱いで終えない） |
-| マウスの 3 回押し | 押した行（改行を含む）を領域にする。3 回押しは 2 回押しの直後（2 回押しの時間の内・同じ窓・同じ位置）の 1 回押し | Emacs の `mouse-start-end`（mode 2 は行）。Windows は 3 回目を単独の押しとして送る |
+| マウスの 3 回押し | 押した行（改行を含む）を領域にする。3 回押しは 2 回押しの直後（2 回押しの時間の内・同じ窓・同じ位置）の 1 回押し | Emacs の `mouse-start-end`（mode 2 は行）。OS が 3 回目の押しを数えない場合も、3 回目は単独の押しとして届く（OS ごとの届き方は osdepend） |
 | 本文でない所で押したドラッグ・離し | **事象にならない**（捨てる。誤りもビープも出さない）。押した所が窓の本文でなかった（モードライン・窓の外）ときは、押し始めの位置（`start`）が無いので、`<drag-motion-mouse-1>`・`<drag-mouse-1>`・`<mouse-1>` を作らない。押した事象（`<mode-line> <down-mouse-1>` など）は今までどおり窓を選ぶ。`mouse-set-region` の `start` を必須にした（§8.1）ままにして、呼び口で落とす（コマンドを直接呼んだときの検査は変えない） | 回帰（段 5・6 の独立レビュー）: モードラインを押したままマウスを動かすと、動くたびに「mouse-set-region: 引数 start が要ります」とビープが出た。Emacs でもモードラインの down-mouse-1 の後の動きで領域は作られない（`mouse-drag-mode-line` が扱い、`mouse-set-region` は呼ばれない。`mouse.el`） |
 | Ctrl+ホイール・Alt+ホイール（見える変更） | 縦にスクロールしない（`C-<wheel-up>`・`M-<wheel-up>` などに既定の割り当てを置かず、捨てる）。段 5 より前は、修飾つきでも縦にスクロールしていた。Emacs の既定（`mwheel.el` の `mouse-wheel-scroll-amount`）は Ctrl＝`text-scale`（文字の大きさを変える）・Alt＝`nil`（何もしない）・Ctrl+Alt＝`global-text-scale`。nem に文字の大きさを変えるコマンドは無いので、Ctrl・Ctrl+Alt は割り当てなし（利用者が `nem.bindKey` で付ける）・Alt は Emacs と同じ（何もしない）。Shift は横スクロール（`mouse-wheel-scroll-amount` の `hscroll`）で変わらない | 大原則（操作はコマンド・キーは割り当て。割り当てのない事象は捨てる）・Emacs の `mwheel.el`（一次資料で確認: `mouse-wheel-scroll-amount` の既定 `(1 ((shift) . hscroll) ((meta) . nil) ((control meta) . global-text-scale) ((control) . text-scale))`） |
 | メニュー・窓の閉じる・OS の open | `share-region`・`delete-frame {frame}`（最後の 1 つは `save-buffers-kill-terminal`）・`find-file {path, line?, column?}` を名前で呼ぶ。終了の前の対話の取りやめは `save-buffers-kill-terminal` が対話で呼ばれたときに行う | §8.1。呼び口に状態の判断を置かない（AD-1） |

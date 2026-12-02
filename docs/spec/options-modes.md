@@ -262,7 +262,7 @@ nem.removeHook("after-save-hook", "log");
 
 | キー | コマンド |
 |---|---|
-| `q` | `quit-window`: 窓に直前のバッファ（表示していないものを優先）を出し、外したバッファを一覧の最も古い側へ回す（`C-x b` の既定にならない）。バッファは消さない |
+| `q` | `quit-window`: 窓に直前のバッファ（その窓にこれまで出ていた最近の生きている物。無ければ表示していないものを優先。concepts §2.4）を出し、外したバッファを一覧の最も古い側へ回す（`C-x b` の既定にならない）。バッファは消さない |
 | `g` | `revert-buffer` |
 | `SPC`・`DEL` | `scroll-up-command`・`scroll-down-command` |
 | `<`・`>` | `beginning-of-buffer`・`end-of-buffer` |

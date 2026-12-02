@@ -84,7 +84,7 @@ Editor（1 つ）
   | `*AI*`・`*LLM Models*` | M-x ai・llm-list-models | （ai.md） |
   | `*nem Survival Card*` | help-with-tutorial | （features.md） |
 
-- **必須**: `*Messages*`（メッセージの履歴）はある（§10。2026-12-03 に決定: W-20 の「作らない」を取り下げ、Emacs と同じに作る。S-88）。読み取り専用（special-mode）・取り消しの記録なし・変更の印なし。
+- **必須**: `*Messages*`（メッセージの履歴）はある（§10。2026-12-03 に決定: Emacs と同じに作る）。読み取り専用（special-mode）・取り消しの記録なし・変更の印なし。
 
 ### 2.3 起動時のバッファ
 
@@ -105,7 +105,7 @@ Editor（1 つ）
 - **必須**: `buffers` は「古い順」に並ぶ。**末尾が最も最近使ったもの**。
   - 作ったバッファは末尾に足す。
   - `switch-to-buffer`・`find-file` などで窓に出すと、そのバッファを末尾へ移す。
-  - `quit-window`（特別なバッファの `q`）は、窓に前のバッファを出し、外したバッファを先頭へ移す（埋める・bury）。
+  - `quit-window`（特別なバッファの `q`）は、窓に前のバッファを出し、外したバッファを先頭へ移す（埋める・bury）。**前のバッファ**は「その窓にこれまで出ていたバッファのうち、最近の生きている物」（Emacs の `quit-restore-window` → `switch-to-prev-buffer` は `window-prev-buffers` を見る。lisp/window.el）。そういう物が無い窓（初めからそのバッファを出していた）だけ、下の `otherBuffer`（`C-x b` の既定）を使う。したがって一覧（`*Buffer List*`）を別の窓に出して `q` で閉じれば、その窓は出す前のバッファに戻る（`*Messages*` のような「表示していない最も古い物」にはならない）。2026-12-03 に決定（#81）。
 - **必須**: `buffer-list` はこの順のまま返す（先頭が最も古い）。
 - **必須**: `C-x b` の既定（`otherBuffer`）は、**いまのフレームのどの窓にも出ていない**バッファのうち最も最近のもの。全部出ていれば、いまのバッファ以外で最も最近のもの。
 
@@ -116,13 +116,13 @@ Editor（1 つ）
 - **必須**: 閉じたバッファを出していた窓（**すべてのフレーム**の窓）は、残ったバッファのうち最も最近のものを出す。
 - **必須**: 最後のバッファを閉じたら、空の `*scratch*` を作る（バッファが 0 個の状態は無い）。
 - **必須**: 端末のバッファを閉じると、端末のプロセスも終える。
-- **必須（現状の振る舞い。既知の問題。§14）**: 変更のあるバッファを閉じるときに確かめない（Emacs は確かめる）。揃える方向は未決。
+- **必須（2026-12-03 決定。追跡表 S-38・S-90 の 3。GNU Emacs の `kill-buffer--possibly-save`〔lisp/simple.el〕・`Fkill_buffer`〔src/buffer.c〕）**: **対話の** `kill-buffer`（`C-x k`・`M-x`・メニュー）が、**ファイルを訪れていて変更のあるバッファ**を閉じるときは、閉じる前にミニバッファで聞く。プロンプトは「`Buffer <名前> modified; kill anyway? (yes/no/save and then kill) `」（Emacs の `read-multiple-choice` の long-form＝`completing-read`。候補 `yes`・`no`・`save and then kill`。候補にない答えは受け付けない。入力ソースを英字にする）。`yes` は保存せずに閉じる。`no` は何もしない（戻り値は偽）。`save and then kill` はそのバッファを保存してから閉じる（外で書き換わっていれば `save-buffer` と同じ yes/no の確かめが先に出て、`no` なら閉じない）。**対話でない呼び出し**（JS の `nem.call`・外の口・台本の `call`）は確かめずに閉じる（Emacs の `Fkill_buffer` は対話のときだけ聞く）。ファイルの無いバッファ（`*scratch*`・`*Help*` など）や、変更の無いバッファは聞かない。
 
 ### 2.6 変更の印
 
 
 - **必須**: 文字の挿入・削除で `modified` が立つ。保存（`save-buffer`・`write-file`）で下りる。読み直し（`revert-buffer`）でも下りる。
-- **必須**: 取り消し（`undo`）で、保存した（または読み込んだ）ときの本文に戻ったら、`modified` は**下りる**（Emacs と同じ。`primitive-undo` が `(t . TIME)` の記録に当たると `set-buffer-modified-p nil` する。lisp/simple.el）。保存した状態より前へ取り消せば、また立つ。保存・読み直し・特別なバッファの作り直しで下りるたびに、その時点の本文が「下りた状態」になる。2026-12-03 に決定（W-16・S-90 の 1。nem.win が先に実装）。
+- **必須**: 取り消し（`undo`）で、保存した（または読み込んだ）ときの本文に戻ったら、`modified` は**下りる**（Emacs と同じ。`primitive-undo` が `(t . TIME)` の記録に当たると `set-buffer-modified-p nil` する。lisp/simple.el）。保存した状態より前へ取り消せば、また立つ。保存・読み直し・特別なバッファの作り直しで下りるたびに、その時点の本文が「下りた状態」になる。2026-12-03 に決定。
 - **必須**: 色付け（文字の見た目）を変えても `modified` は立たない。
 - **必須**: nem 自身が中身を作る特別なバッファ（`*Help*` など）は、作り直すたびに `modified` を下ろす。
 - **推奨**: モードラインの印は Emacs と同じ 2 文字: 書けるバッファは `--`（変更なし）・`**`（変更あり）、読み取り専用は `%%`・`%*`。端末のバッファは読み取り専用でも `--`／`**` の側で出す。
@@ -224,7 +224,7 @@ Editor（1 つ）
 
 ### 4.1 持ち方
 
-- **必須**: マークはバッファごとに 1 つ（窓ごとではない）。マークの履歴（mark ring）は無い。
+- **必須**: マークはバッファごとに 1 つ（窓ごとではない）。マークの履歴（mark ring）は §4.2 のとおり持つ。
 - **必須**: 領域はポイントとマークの間。`start = min(point, mark)`・`end = max(point, mark)`。
 - **必須**: 領域が「有効」（`markActive`、強調して見せる）かどうかを別に持つ。**transient-mark-mode は常に入っている**（切る設定は無い）。
 
@@ -243,7 +243,8 @@ Editor（1 つ）
 | `yank` | 貼った文字列の頭 | ならない |
 | `insert-register` | 入れた文字列の後ろ（ポイントは頭） | ならない |
 
-- **必須**（mark ring。2026-12-03 に決定: W-20 の「作らない」を取り下げ、Emacs と同じに作る。S-88。nem.win が先に実装）: バッファごとに **mark ring**（直前までのマークの履歴。最大 16。Emacs の `mark-ring`・`mark-ring-max`）を持つ。上の表の「マークを置く」うち `set-mark-command`・`mark-whole-buffer`・`beginning-of-buffer`・`end-of-buffer`・`search-*`（対話）・isearch を抜けたとき・`yank` は、Emacs の `push-mark` と同じに、**置く前のマーク（あれば）を ring の先頭に積んでから**置く。`set-mark`・`exchange-point-and-mark` は積まない（Emacs の `set-mark`・`exchange-point-and-mark` と同じ）。ring の位置は編集に追従する目印で持つ。
+- **必須**（mark ring。2026-12-03 に決定: Emacs と同じに作る）: バッファごとに **mark ring**（直前までのマークの履歴。最大 16。Emacs の `mark-ring`・`mark-ring-max`）を持つ。上の表の「マークを置く」うち `set-mark-command`・`mark-whole-buffer`・`beginning-of-buffer`・`end-of-buffer`・`search-*`（対話）・isearch を抜けたとき・`yank` は、Emacs の `push-mark` と同じに、**置く前のマーク（あれば）を ring の先頭に積んでから**置く。`set-mark`・`exchange-point-and-mark` は積まない（Emacs の `set-mark`・`exchange-point-and-mark` と同じ）。ring の位置は編集に追従する目印で持つ。
+- **必須**（2026-12-03 に決定: Emacs の `set-mark-command`〔simple.el〕と同じに作る）: **直前のコマンドも `set-mark-command` のとき**（`C-SPC` を続けて打ったとき）、`set-mark-command` はマークを積まず置き直さず、**領域の有効・無効を切り替えるだけ**にする（有効→無効は `Mark deactivated`、無効→有効は `Mark activated` をエコーする。マークが無ければ通常どおり置く）。同じ位置で 2 回打っても mark ring に同じ位置が重ならず、`Mark set` も出ない。
 - **必須**: `set-mark-command {arg}`（`C-u C-SPC`）: `arg`（integer。省略可。前置引数の数）が与えられたら、マークを置かず、**マークへ戻って ring を 1 つ戻す**（Emacs の `pop-to-mark-command`。lisp/simple.el）: マークが無ければ誤り `No mark set in this buffer`。ポイントがマークと同じ位置なら `Mark popped` を出す。ポイントをマークへ動かし、ring の先頭をマークにして、いまのマークを ring の末尾へ回す（ring が空ならマークはそのまま）。領域の有効・無効は変えない。`C-u C-u C-SPC`（グローバルマークリング）と `set-mark-command-repeat-pop` は無い。
 
 ### 4.3 領域が有効でなくなる条件（必須）
@@ -306,7 +307,7 @@ Editor（1 つ）
 
 - **必須**: 取り消しの記録はバッファごと。挿入と削除を 1 件ずつ記録し、その間に「区切り」を入れる。区切りから区切りまでが**取り消し 1 回分**。
 - **必須**: コマンドを実行する前に、いまのバッファに区切りを入れる。したがって**コマンド 1 回が取り消し 1 回**。
-  - 例外（連続入力の結合）: `self-insert-command`・`delete-char`・`delete-backward-char` は、**直前のコマンドが同じ名前**なら区切りを入れない。続けて打った文字・続けて消した文字は 1 回でまとめて戻る。1 つの束にまとめるのは **20 コマンドまで**（Emacs の `amalgamating-undo-limit` の既定。lisp/simple.el の `undo-auto-amalgamate`）。21 個目からは新しい束になる（区切りを入れる）。2026-12-03 に決定（W-16・S-90 の 4。nem.win が先に実装）。
+  - 例外（連続入力の結合）: `self-insert-command`・`delete-char`・`delete-backward-char` は、**直前のコマンドが同じ名前**なら区切りを入れない。続けて打った文字・続けて消した文字は 1 回でまとめて戻る。1 つの束にまとめるのは **20 コマンドまで**（Emacs の `amalgamating-undo-limit` の既定。lisp/simple.el の `undo-auto-amalgamate`）。21 個目からは新しい束になる（区切りを入れる）。2026-12-03 に決定。
   - 例: `hello` と打って `C-/` → `hello` が全部消える。`DEL DEL` の後の `C-x u` → 2 文字とも戻る。
   - 文字を打ってから `DEL` を押すと、名前が違うので別の回になる。
 - **必須**: コマンドの外から来る書き換え（AI の応答の置き換え・`apply-patch`・`replace-text`）は、前後に区切りを入れて**1 回で戻せる**ようにする。
@@ -466,7 +467,7 @@ Editor（1 つ）
 
 - **必須**: 履歴は**名前ごと**に持つ。中身は確定した入力の列で、**古い順**（最新が末尾）。上限は 100（超えたら古いものから捨てる）。
 - **必須**: 確定した入力を足すとき、同じ文字列があれば前から除いて末尾へ移す。空の入力・中止した入力・伏せ字の入力は足さない。
-- **必須**: 履歴の名前: `command`（M-x）・`file`・`buffer`・`option`・`shell-command`・`grep`・`compile`・`ai`・`llm-provider`・`llm-model`・`replace`・`replace-regexp`・`minibuffer`（指定の無いもの）。
+- **必須**: 履歴の名前: `command`（M-x）・`file`・`buffer`・`option`・`shell-command`・`grep`・`compile`・`ai`・`llm-provider`・`llm-model`・`replace`・`replace-regexp`・`occur`（`occur` の正規表現）・`face`（`highlight-regexp` などの顔の名前。Emacs の `face-name-history` に当たる）・`minibuffer`（指定の無いもの）。
 - **必須**: `M-p`・`<up>`（`previous-history-element`）で古い方へ、`M-n`・`<down>`（`next-history-element`）で新しい方へ。
   - 最初の `M-p` の前に、打ちかけの入力を退避する。新しい側の端を越えると、退避した入力へ戻る。
   - 古い側の端では ` [Beginning of history; no preceding item]`、新しい側の端を越えようとすると ` [End of history; no default available]`。履歴を使わない読み込み（伏せ字）では ` [No history]`。
@@ -479,7 +480,7 @@ Editor（1 つ）
 ## 10. エコー領域とメッセージ
 
 
-- **必須**: エコー領域の文言は全体で 1 つ（フレームごとではない）。`message` で置き換える。**`message` の文言は `*Messages*` に 1 行ずつ末尾へ足す**（Emacs の `message_dolog`。2026-12-03 に決定。S-88）: 空の文言は足さない。直前に足した文言と同じなら新しい行にせず、その行を `<文言> [2 times]`・`[3 times]` … に書き換える。1000 行（Emacs の `message-log-max` の既定。設定項目にはしない）を超えたら古い行から捨てる。バッファは最初の `message` で作る（なければ作り直す）。ポイントは末尾にあれば末尾を追う。窓には出さない。エコーの文言を消すだけの操作（次のキーでの消去）は足さない。
+- **必須**: エコー領域の文言は全体で 1 つ（フレームごとではない）。`message` で置き換える。**`message` の文言は `*Messages*` に 1 行ずつ末尾へ足す**（Emacs の `message_dolog`。2026-12-03 に決定。S-88）: 空の文言は足さない。直前に足した文言と同じなら新しい行にせず、その行を `<文言> [2 times]`・`[3 times]` … に書き換える。1000 行（Emacs の `message-log-max` の既定。設定項目にはしない）を超えたら古い行から捨てる。バッファは最初の `message` で作る（なければ作り直す）。ポイントは末尾にあれば末尾を追う。窓には出さない。エコーの文言を消すだけの操作（次のキーでの消去）は足さない。**打ちかけのキーのエコー**（`C-x-`・`C-x 5-`・`C-u-`・`C-u 3-`）も足さない（Emacs の `echo_keystrokes` は `message3_nolog` で出す。src/keyboard.c の `echo_now`）。エコー領域には出る（`current-message`）が、`*Messages*` には残らない。2026-12-03 に決定（#81）。
 - **必須**: コマンドの誤りは、対話で呼んだとき（キー・M-x）はエコー領域に文言を出し、ビープ（**固有**: 音か画面の点滅か）を鳴らす。構造化して呼んだとき（call）は呼んだ側へ誤りとして返す（commands.md §5）。
 - **必須**: 次のキーを受けたとき、打ちかけのキー列・ミニバッファ・前置引数の途中でなければ、エコー領域を消す（Emacs と同じく、メッセージは次の操作まで残る）。
 - **必須**: 打ちかけのキー列はエコー領域に `C-x-`・`C-x r-` の形で出す。前置引数は `C-u-`・`C-u C-u-`・`C-u 12-`（§12）。
@@ -502,7 +503,7 @@ Editor（1 つ）
   | `point-to-register {register}` | `C-x r SPC` | ポイントの位置を覚える。`Saved position in register <r>` |
   | `jump-to-register {register}` | `C-x r j` | 覚えたバッファへ切り替えて位置へ。位置でなければ誤り `Register doesn't contain a buffer position`、バッファが無ければ `That register's buffer no longer exists` |
 
-- **必須**: 位置のレジスタは、バッファそのもの（名前ではなくバッファの同一性）と目印で覚える（Emacs の `point-to-register` はマーカーを持つ。lisp/register.el）。そのバッファを閉じたら位置を失い、`jump-to-register` は誤り `That register's buffer no longer exists`（同じ名前のバッファを作り直しても、新しいバッファには飛ばない。バッファの名前を変えても飛べる）。2026-12-03 に決定（W-16・S-90 の 2。nem.win が先に実装）。
+- **必須**: 位置のレジスタは、バッファそのもの（名前ではなくバッファの同一性）と目印で覚える（Emacs の `point-to-register` はマーカーを持つ。lisp/register.el）。そのバッファを閉じたら位置を失い、`jump-to-register` は誤り `That register's buffer no longer exists`（同じ名前のバッファを作り直しても、新しいバッファには飛ばない。バッファの名前を変えても飛べる）。2026-12-03 に決定。
 - **推奨**: レジスタは保存しない（再起動で消える）。
 
 ---
@@ -640,7 +641,7 @@ Editor（1 つ）
 2. ~~取り消しで元に戻っても変更の印が下りない~~ → **2026-12-03 に直した**（§2.6。Emacs と同じに保存した状態まで戻れば下りる）。
 3. ~~`re-search-*` はマークを置かないが `search-*` は置く~~ → **2026-11-29 に直した**。どちらも対話で呼んだときだけ置く（§4.2）。
 4. ~~位置のレジスタがバッファを名前で覚える~~ → **2026-12-03 に直した**（§11。バッファそのものと目印で覚え、閉じたら位置を失う）。
-5. **変更のあるバッファを `kill-buffer` で閉じても確かめない**（§2.5）。未決。
+5. ~~変更のあるバッファを `kill-buffer` で閉じても確かめない~~ → **2026-12-03 に決めた**（§2.5。対話の `kill-buffer` が聞く）。
 6. ~~連続入力の結合に上限が無い~~ → **2026-12-03 に直した**（§6.1。Emacs と同じに 20 コマンドごとに区切る）。
 7. ~~対話の `query-replace` は取り消しの区切りを入れない~~ → **2026-11-29 に直した**。始まりが共通の手順（execute）を通るので、直前の編集と区切られ、対話の全体が 1 回の取り消しで戻る。読み取り専用では尋ねる前に拒む（commands.md §6.1）。
 8. **CRLF が 1 つの書記素になる**（§3.3）。ファイル以外の入口（貼り付け・挿入）から `\r\n` が入るとそのまま残る。入口で LF に直すかどうか未決。

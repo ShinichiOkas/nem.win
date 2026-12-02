@@ -317,6 +317,12 @@ void registerBasicCommands(Editor& ed) {
                    b.popMarkRing();
                    return;
                  }
+                 // 直前のコマンドも set-mark-command なら積まず、リージョンの有効・無効を切り替えるだけ（Emacs の set-mark-command。simple.el）
+                 if (e->lastCommand() == L"set-mark-command" && b.mark()) {
+                   b.markActive = !b.markActive;
+                   e->message(b.markActive ? L"Mark activated" : L"Mark deactivated");
+                   return;
+                 }
                  b.pushMark(b.point());
                  b.markActive = true;
                  e->message(L"Mark set");

@@ -222,8 +222,8 @@ function Test-FsG5ZVerify([hashtable]$Ctx) {
     # §3.2
     Ver "§3.2#1" "4cbb8f57" ((IsD $a.bom.d "utf-8" "lf" $true) -and -not $a.bom.hasBomChar -and ((([string]$b.rcBom) -match "Cannot read") -or ($b.rcBom.bom -eq $false -and $b.rcBomFirst -ne "feff"))) "bom=$($a.bom.d | ConvertTo-Json -Compress) rcBom=$($b.rcBom | ConvertTo-Json -Compress) first=$($b.rcBomFirst)"
     Ver "§3.2#2" "503fb784" ((IsD $a.sjis.d "cp932" "crlf" $false) -and ([string]$a.bad.bn) -eq ("ERR Cannot read " + $script:G5a.work.Replace('/', '\') + "\bad.txt: 文字コードが読めません（utf-8・cp932 のどれでもない）") -and (@($b.rc1Text) -join ",") -eq "63,61,66,ff83,ff69,a") "bad=$($a.bad.bn) rc1=$(@($b.rc1Text) -join ',')"
-    Ver "§3.2#3" "838f9ed4" ((IsD $a.mixed.d "utf-8" "crlf" $false) -and ($codesA -join ",") -eq "61,a,62,a,63,d,64" -and (IsD $a.plain.d "utf-8" "lf" $false)) "mixed=$($a.mixed.d | ConvertTo-Json -Compress) codes=$($codesA -join ',')"
-    Ver "§3.2#4" "9efa6638" ((Get-Hex $f["mixed.txt"]) -match "^(51 )?61 0d 0a 62 0d 0a 63 0d 64") "mixed bytes=$(Get-Hex $f['mixed.txt'])"
+    Ver "§3.2#3" "838f9ed4" ((IsD $a.mixed.d "utf-8" "lf" $false) -and ($codesA -join ",") -eq "61,a,62,a,63,d,64" -and (IsD $a.plain.d "utf-8" "lf" $false)) "mixed=$($a.mixed.d | ConvertTo-Json -Compress) codes=$($codesA -join ',')"
+    Ver "§3.2#4" "9efa6638" ((Get-Hex $f["mixed.txt"]) -match "^(51 )?61 0a 62 0a 63 0d 64") "mixed bytes=$(Get-Hex $f['mixed.txt'])"
     Ver "§3.2#5" "145c6ccb" ((IsD $a.sjis.d "cp932" "crlf" $false) -and $b.cp.bom -eq $false) "sjis=$($a.sjis.d | ConvertTo-Json -Compress)"
     Ver "§3.2#6" "7ab4abfb" ((IsD $a.empty.d "utf-8" "lf" $false) -and $a.empty.s -eq "") "empty=$($a.empty.d | ConvertTo-Json -Compress)"
     # §3.3
