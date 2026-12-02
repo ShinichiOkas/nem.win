@@ -17,7 +17,8 @@
 
 ## 外の口（§3.1・§5.1）
 
-- 外の口のローカルの通信路は名前付きパイプ。MCP サーバー `nem-mcp.exe` が標準入出力と取り次ぐ。
+- 外の口のローカルの通信路は AF_UNIX のソケット（`%USERPROFILE%\.nem
+em.sock`。環境変数 `NEM_SOCKET` で上書き。`src/features/remote/RemoteServer.h`）。MCP サーバーが標準入出力と取り次ぐ。
 
 ## 入力メソッド（§5.3）
 
