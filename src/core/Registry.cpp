@@ -100,6 +100,11 @@ void setupRegistry(Editor& ed) {
     return e->modes().majorKeymap(s ? s->major : L"fundamental-mode");
   };
   ed.keymaps().keyWhen = [e](const std::wstring& when) { return e->keyWhenHolds(when); };
+  ed.keymaps().activeKeyState = [e]() -> std::pair<std::wstring, std::wstring> {
+    const auto s = e->topKeyState();
+    if (!s) return {};
+    return {s->keymapName(), s->printingCommand()};
+  };
   ed.keymaps().registerCommands(ed.commands());
   ed.options().registerCommands(ed.commands(), [e] { return e->workingBuffer().id; });
   ed.modes().registerCommands(ed.commands(), [e] { return e->working().id; });

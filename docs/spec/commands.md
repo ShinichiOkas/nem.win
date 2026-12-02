@@ -346,7 +346,7 @@ Param {
   - 前置引数（`universal-argument`・`digit-argument`・`negative-argument`）・`keyboard-quit`
   - ミニバッファの操作（`exit-minibuffer`・`minibuffer-complete*`・`*-history-element`）・`execute-extended-command`
   - 状態を読むだけのコマンド（`point`・`buffer-info`・`region`・`window-list`・`describe-*` ほか）
-  - インクリメンタル検索の開始（`isearch-*`）と `query-replace`・`query-replace-regexp` の直接の実行（どちらも下の「結果」で記録する）
+  - インクリメンタル検索の開始（`isearch-forward` ほか入口の 4 つ）・検索中のコマンド（`isearch-repeat-forward`・`isearch-repeat-backward`・`isearch-delete-char`・`isearch-exit`・`isearch-abort`・`isearch-yank-word-or-char`・`isearch-printing-char`。検索中だけ効き、検索中でなければ誤り `isearch is not active`。features §9）と `query-replace`・`query-replace-regexp` の直接の実行（どれも下の「結果」で記録する）
   - `call-command`・未実装のコマンド
   正確な一覧は registry.json の `recordable`。
 - **必須**: 記録中（定義中）でなくても、記録の口に流れた呼び出しは外の観測者（呼び出しの観測の口）にも渡す。マクロの再生中は、マクロの列には足さない。
@@ -593,6 +593,7 @@ Param {
   2. 並べた順に、その列をいまの状態で引き直し（キー入力の処理と同じ引き方）、**同じコマンドになる最初の 1 つ**を返す。ほかのキーマップが先に取る列（隠された割り当て）は飛ばす。キー入力の処理は 1 打ごとに引くので、列の途中の各段も引き直して前置きであることを確かめる（上位のキーマップが `C-x` をコマンドに取れば `C-x C-f` も隠れる。keys.md §4.2）。端末の char モードでは `C-x`・`M-x`・`C-c` で始まる列だけが効く。
   - `<f1> w` などで対話で呼んだときも、問いを閉じた後のいまのバッファで引く。
   - Survival Card（`<f1> t`）の表だけは参照の表なので、この検めをせず、メジャーモードの連なり → 全体の最初の 1 つ（とミニバッファのキー）を出す（features.md §16）。
+  - 有効なキー状態（isearch 中など）があれば、そのキーマップを引き順の先頭（0 番。keys.md §4.2）で引く。検索中は `isearch-repeat-forward` が `C-M-s`（キー名の文字の順の先頭）、検索中でなければ null。状態の文字のコマンド（`isearch-printing-char`）は文字キー全部への暗黙の割り当てなので、範囲の 1 行 `SPC .. ~` を返す（`describe-bindings` も同じ形）。
   - 例: `forward-char` → `<right>`、`undo` → `C-/`、`set-mark-command` → `C-@`。`C-s` を取るマイナーモードが入っていれば `isearch-forward` は null。ミニバッファの外では `exit-minibuffer` は null、中では `C-j`。
 
 ### 11.6 パッケージ（list-packages・describe-package）と起動の引数 `-q`（2026-12-02・S-71〜S-76）

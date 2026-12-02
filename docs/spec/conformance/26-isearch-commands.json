@@ -1,0 +1,236 @@
+{
+  "doc" : "isearch のキー状態とコマンド（ad1-commands 段 1）: キーはキー状態のキーマップ（keymaps.isearch）→ コマンドで引く・where-is は検索中だけ状態のキーマップを引く・検索中でなければ状態のコマンドは誤り・状態のキーマップへ割り当てを足せる（nem.bindKey の keymap）・C-M-s は検索の種類によらず繰り返す・検索中の前置引数は検索を終えない・割り当ての無いキーは検索を終えて普通に処理する・C-w は isearch-yank-word-or-char（Emacs の isearch--yank-char-or-syntax と同じ条件）・マクロには結果だけが 1 つの search-forward で記録される",
+  "name" : "26-isearch-commands",
+  "steps" : [
+    {
+      "args" : { "text" : "one two two two end" },
+      "call" : "insert",
+      "expect" : 19
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "call" : "where-is",
+      "args" : { "name" : "isearch-repeat-forward" },
+      "expect" : null
+    },
+    {
+      "keys" : "C-s"
+    },
+    {
+      "type" : "two"
+    },
+    {
+      "call" : "where-is",
+      "args" : { "name" : "isearch-repeat-forward" },
+      "expect" : "C-M-s"
+    },
+    {
+      "call" : "where-is",
+      "args" : { "name" : "isearch-printing-char" },
+      "expect" : "SPC .. ~"
+    },
+    {
+      "keys" : "C-s DEL"
+    },
+    {
+      "call" : "point",
+      "expect" : 6
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "call" : "isearch-delete-char",
+      "error" : true
+    },
+    {
+      "call" : "where-is",
+      "args" : { "name" : "isearch-repeat-forward" },
+      "expect" : null
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "call" : "isearch-forward"
+    },
+    {
+      "call" : "isearch-printing-char",
+      "args" : { "text" : "e" }
+    },
+    {
+      "call" : "isearch-printing-char",
+      "args" : { "text" : "n" }
+    },
+    {
+      "call" : "isearch-exit"
+    },
+    {
+      "call" : "point",
+      "expect" : 18
+    },
+    {
+      "call" : "isearch-exit",
+      "error" : true
+    },
+    {
+      "call" : "isearch-printing-char",
+      "args" : { "text" : "x" },
+      "error" : true
+    },
+    {
+      "call" : "isearch-yank-word-or-char",
+      "error" : true
+    },
+    {
+      "args" : { "code" : "nem.bindKey('C-n', 'isearch-repeat-forward', {keymap: 'isearch'}); 'ok'" },
+      "call" : "eval-expression",
+      "expect" : "ok"
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-s"
+    },
+    {
+      "type" : "two"
+    },
+    {
+      "keys" : "C-n"
+    },
+    {
+      "call" : "point",
+      "expect" : 11
+    },
+    {
+      "keys" : "C-g"
+    },
+    {
+      "call" : "point",
+      "expect" : 0
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-s"
+    },
+    {
+      "type" : "two"
+    },
+    {
+      "keys" : "C-M-s"
+    },
+    {
+      "call" : "point",
+      "expect" : 11
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-s"
+    },
+    {
+      "type" : "two"
+    },
+    {
+      "keys" : "C-u 2 C-s"
+    },
+    {
+      "call" : "point",
+      "expect" : 15
+    },
+    {
+      "call" : "where-is",
+      "args" : { "name" : "isearch-repeat-forward" },
+      "expect" : "C-M-s"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-s"
+    },
+    {
+      "type" : "two"
+    },
+    {
+      "keys" : "C-e"
+    },
+    {
+      "call" : "point",
+      "expect" : 19
+    },
+    {
+      "call" : "isearch-exit",
+      "error" : true
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-x ( C-s"
+    },
+    {
+      "type" : "two"
+    },
+    {
+      "keys" : "RET C-x )"
+    },
+    {
+      "call" : "kbd-macro-contents",
+      "expect" : [
+        { "args" : { "string" : "two" }, "name" : "search-forward" }
+      ]
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "foo, bar" },
+      "call" : "insert",
+      "expect" : 8
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-s C-w"
+    },
+    {
+      "call" : "point",
+      "expect" : 3
+    },
+    {
+      "keys" : "C-w"
+    },
+    {
+      "call" : "point",
+      "expect" : 4
+    },
+    {
+      "keys" : "C-w"
+    },
+    {
+      "call" : "point",
+      "expect" : 8
+    },
+    {
+      "keys" : "C-g"
+    },
+    {
+      "call" : "point",
+      "expect" : 0
+    }
+  ]
+}

@@ -172,6 +172,24 @@
 | `C-c C-j` | `terminal-copy-mode` |
 | `C-c C-k` | `terminal-char-mode` |
 
+## 検索中（isearch。キー状態のキーマップ）
+
+| キー | コマンド |
+|---|---|
+| `C-M-r` | `isearch-repeat-backward` |
+| `C-M-s` | `isearch-repeat-forward` |
+| `C-g` | `isearch-abort` |
+| `C-i` | `isearch-printing-char` |
+| `C-j` | `isearch-printing-char` |
+| `C-m` | `isearch-exit` |
+| `C-r` | `isearch-repeat-backward` |
+| `C-s` | `isearch-repeat-forward` |
+| `C-w` | `isearch-yank-word-or-char` |
+| `DEL` | `isearch-delete-char` |
+| `RET` | `isearch-exit` |
+| `S-SPC` | `isearch-printing-char` |
+| `TAB` | `isearch-printing-char` |
+
 ## メジャーモード buffer-menu-mode
 
 | キー | コマンド |

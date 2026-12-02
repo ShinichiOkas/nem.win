@@ -81,6 +81,10 @@ bool keymapWhenKnown(const std::wstring& when);
 // 引き順（keys.md §4.2）: ミニバッファ → 端末 → マイナー → メジャー（子 → 親）→ 全体
 // ------------------------------------------------------------
 struct KeymapStack {
+    // 有効なキー状態（isearch など）のキーマップ。あれば最優先（引き順の 0 番。ad1-commands §5.1）。無ければ null
+    const Keymap* keyState = nullptr;
+    // キー状態の「文字のコマンド」（isearch-printing-char）。状態のキーマップに無い文字キーを暗黙にこれへ引く（§5.1）。無ければ空
+    std::wstring keyStatePrinting;
     bool minibufferSelected = false;       // ミニバッファの窓を選んでいるか（真なら minor・major は飛ばす）
     const Keymap* minibuffer = nullptr;    // ミニバッファのキーマップ（selected のときだけ引く）
     const Keymap* terminal = nullptr;      // いまのバッファが端末のときだけ非 null にする
@@ -107,7 +111,7 @@ public:
     enum class Kind {
         Prefix,       // 前置き。echo に "C-x-" のような途中表示
         Command,      // コマンドを対話で実行する（command に名前、sequence に列）
-        SelfInsert,   // 割り当て無しの 1 文字（text に挿入する文字列）
+        SelfInsert,   // 割り当て無しの 1 文字（text に挿入する文字列。command は self-insert-command か、キー状態の文字のコマンド）
         KeyboardQuit, // 列がちょうど C-g（keyboard-quit を実行する）
         Quit,         // 前置きの途中の C-g（列を捨て、echo "Quit"、ビープ。keyboard-quit は走らせない）
         Undefined,    // echo "<列> is undefined"、ビープ
@@ -150,6 +154,8 @@ public:
     std::function<KeymapStack()> currentStack;      // 無ければ global だけ
     std::function<Keymap*()> currentLocalKeymap;    // local-set-key の先（いまのメジャーモードのキーマップ）。無ければ誤り
     std::function<bool(const std::wstring&)> keyWhen;  // キーマップの when の判定（Editor が入れる）。KeymapStack へ渡る
+    // 有効なキー状態のキーマップ名と、文字のコマンド（Editor が入れる。状態が無ければ空の名前）。KeymapStack へ渡る
+    std::function<std::pair<std::wstring, std::wstring>()> activeKeyState;
 
     KeymapService();
 

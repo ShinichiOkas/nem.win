@@ -323,10 +323,10 @@ view::SnapshotPtr Editor::buildSnapshot() {
     }
     if (fv.current) {
       fv.echo = echo_;
-      if (!impl_->readers.empty()) {
-        const std::wstring p = impl_->readers.back()->prompt();
-        if (!p.empty()) fv.echo = p + (echo_.empty() ? L"" : L" " + echo_);
-      }
+      std::wstring p;
+      if (!impl_->keyStates.empty()) p = impl_->keyStates.back()->prompt();
+      else if (!impl_->readers.empty()) p = impl_->readers.back()->prompt();
+      if (!p.empty()) fv.echo = p + (echo_.empty() ? L"" : L" " + echo_);
     }
     s->frames.push_back(std::move(fv));
   }

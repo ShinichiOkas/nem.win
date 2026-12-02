@@ -38,6 +38,8 @@ struct Editor::Impl {
   std::uint32_t completionBorrowedFrom = 0;
 
   std::vector<std::shared_ptr<KeyReader>> readers;
+  std::vector<std::shared_ptr<KeyState>> keyStates;  // キー状態のスタック（最上位が有効。ad1-commands §5.1）
+  std::wstring lastEvent;                            // いまのコマンドを呼んだキー（キーから呼ばれたときだけ）
 
   // 打鍵
   KeyDispatcher dispatcher;

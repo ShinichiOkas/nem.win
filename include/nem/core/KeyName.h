@@ -48,6 +48,10 @@ bool isSelfInsertable(const std::wstring& keyName);
 // 1 文字キー → 挿入する文字列（"SPC" → " "）。self-insertable でなければ nullopt。
 std::optional<std::wstring> insertedText(const std::wstring& keyName);
 
+// キー状態の「文字のコマンド」（isearch-printing-char など）が、呼んだキーから取る文字列。Emacs の last-command-event に当たる。
+// 文字キー・SPC・S-SPC は文字、C-j は改行、TAB・C-i はタブ。それ以外は nullopt。キー名の翻訳層（この関数）が持つ。
+std::optional<std::wstring> eventText(const std::wstring& keyName);
+
 // Meta を足す（ESC の畳み込みに使う。keys.md §4.3 の 7）: "x" → "M-x"、"C-s" → "C-M-s"、既に Meta つきならそのまま。
 std::wstring withMeta(const std::wstring& keyName);
 

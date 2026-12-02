@@ -418,6 +418,13 @@ KeymapStack ModeRegistry::keymapStack(BufferId buffer, bool minibufferSelected) 
     s.minibuffer = &keymaps_.minibuffer;
     s.global = &keymaps_.global;
     s.when = keymaps_.keyWhen;
+    if (keymaps_.activeKeyState) {  // 有効なキー状態（引き順の 0 番。ad1-commands §5.1）
+        const auto active = keymaps_.activeKeyState();
+        if (!active.first.empty()) {
+            s.keyState = keymaps_.find(active.first);
+            s.keyStatePrinting = active.second;
+        }
+    }
     const BufferModeState* st = findState(buffer);
     if (st && st->terminal) s.terminal = &keymaps_.terminal;
     for (const auto& n : enabledMinorModes(buffer)) {

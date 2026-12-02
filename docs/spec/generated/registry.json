@@ -2195,6 +2195,22 @@
       "returnType" : "null"
     },
     {
+      "doc" : "検索中だけ。失敗している部分があれば成功するところまで検索語を削る。成功していれば始めた位置に戻って検索をやめる（Quit。記録しない）（isearch-mode-map の C-g）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-g (isearch)"
+      ],
+      "name" : "isearch-abort",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "インクリメンタル検索（後方）。記録では search-backward になる",
       "implemented" : true,
       "interactive" : false,
@@ -2218,6 +2234,39 @@
         "C-M-r"
       ],
       "name" : "isearch-backward-regexp",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。検索語の最後の 1 文字（C-w で足した分は 1 まとまり）を消して、始めた位置から探し直す（isearch-mode-map の DEL）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "DEL (isearch)"
+      ],
+      "name" : "isearch-delete-char",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。検索を終える（ポイントは動かさない。マークを置き、結果を search-forward などの形で記録する）（isearch-mode-map の RET）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-m (isearch)",
+        "RET (isearch)"
+      ],
+      "name" : "isearch-exit",
       "params" : [
 
       ],
@@ -2252,6 +2301,106 @@
       "name" : "isearch-forward-regexp",
       "params" : [
 
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。文字を検索語の末尾に足し、いまの一致の頭から探し直す。文字キー・SPC・S-SPC・C-j（改行）・TAB（タブ）・IME の確定列が呼ぶ（text 省略で呼んだキーの文字）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-i (isearch)",
+        "C-j (isearch)",
+        "S-SPC (isearch)",
+        "TAB (isearch)"
+      ],
+      "name" : "isearch-printing-char",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "足す文字列（省略で呼んだキーの文字）",
+          "name" : "text",
+          "required" : false,
+          "type" : "string"
+        },
+        {
+          "default" : 1,
+          "doc" : "text を足す回数",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。前の一致へ戻る（向きを替えたときは同じ一致から逆向き）。count 回、負は逆向き（isearch-mode-map の C-r・C-M-r）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-M-r (isearch)",
+        "C-r (isearch)"
+      ],
+      "name" : "isearch-repeat-backward",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。次の一致へ進む（向きを替えたときは同じ一致から逆向き）。検索語が空なら前回の語。失敗した後にもう一度で先頭から回り込む。count 回、負は逆向き（isearch-mode-map の C-s・C-M-s）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-M-s (isearch)",
+        "C-s (isearch)"
+      ],
+      "name" : "isearch-repeat-forward",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。ポイントの語（語でなければ 1 文字）を検索語の末尾に足す。count 個分（isearch-mode-map の C-w。Emacs の isearch-yank-word-or-char と同じ）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-w (isearch)"
+      ],
+      "name" : "isearch-yank-word-or-char",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "足す語・文字の数",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
       ],
       "recordable" : false,
       "remote" : "write",
@@ -5863,6 +6012,60 @@
       },
       {
         "command" : "indent-for-tab-command",
+        "key" : "TAB"
+      }
+    ],
+    "isearch" : [
+      {
+        "command" : "isearch-repeat-backward",
+        "key" : "C-M-r"
+      },
+      {
+        "command" : "isearch-repeat-forward",
+        "key" : "C-M-s"
+      },
+      {
+        "command" : "isearch-abort",
+        "key" : "C-g"
+      },
+      {
+        "command" : "isearch-printing-char",
+        "key" : "C-i"
+      },
+      {
+        "command" : "isearch-printing-char",
+        "key" : "C-j"
+      },
+      {
+        "command" : "isearch-exit",
+        "key" : "C-m"
+      },
+      {
+        "command" : "isearch-repeat-backward",
+        "key" : "C-r"
+      },
+      {
+        "command" : "isearch-repeat-forward",
+        "key" : "C-s"
+      },
+      {
+        "command" : "isearch-yank-word-or-char",
+        "key" : "C-w"
+      },
+      {
+        "command" : "isearch-delete-char",
+        "key" : "DEL"
+      },
+      {
+        "command" : "isearch-exit",
+        "key" : "RET"
+      },
+      {
+        "command" : "isearch-printing-char",
+        "key" : "S-SPC"
+      },
+      {
+        "command" : "isearch-printing-char",
         "key" : "TAB"
       }
     ],

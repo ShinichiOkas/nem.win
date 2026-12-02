@@ -112,6 +112,11 @@ void Editor::keyboardQuit() {
     impl_->readers.pop_back();
     r->onExit(*this);
   }
+  while (!impl_->keyStates.empty()) {  // キー状態（isearch など）も外す（結果の確定・記録はしない）
+    auto s = impl_->keyStates.back();
+    impl_->keyStates.pop_back();
+    s->onLeave(*this);
+  }
   current().markActive = false;
   // 閉じるのはミニバッファの窓を選んでいる時だけ（keys.md §8.1。*Completions* を読んでいる間の C-g は Quit だけ）
   if (minibufferSelected()) abortMinibuffer();
@@ -143,10 +148,105 @@ static bool isDigitKey(const std::wstring& k, int& d) {
   return false;
 }
 
+// 前置引数（C-u・M-数字・M--・C-u の後の数字と -）。食べたら真（前置引数の状態だけ変え、コマンドは走らせない）。
+// 段 2 でキー状態 universal-argument とコマンド（universal-argument・digit-argument・negative-argument）に作り替える。
+bool Editor::handlePrefixKey(const std::wstring& k) {
+  int d = 0;
+  auto show = [&] {
+    impl_->prefixEcho = prefixEchoText(impl_->prefixHasDigits, impl_->prefixNegative, impl_->prefixValue);
+    message(impl_->prefixEcho + L"-");
+  };
+  if (impl_->prefixActive) {
+    if (k == L"C-u") {
+      if (impl_->prefixHasDigits || impl_->prefixNegative) impl_->prefixDigitsDone = true;
+      else impl_->prefixValue *= 4;
+      show();
+      return true;
+    }
+    if (k == L"M--") {  // 数字の後の M-- は符号を返す（M-5 M-- は −5）
+      impl_->prefixNegative = !impl_->prefixNegative;
+      show();
+      return true;
+    }
+    std::wstring bare = k.size() == 3 && k.compare(0, 2, L"M-") == 0 ? k.substr(2) : k;
+    if (!impl_->prefixDigitsDone && isDigitKey(bare, d)) {
+      impl_->prefixValue = impl_->prefixHasDigits ? impl_->prefixValue * 10 + d : d;
+      impl_->prefixHasDigits = true;
+      show();
+      return true;
+    }
+    if (!impl_->prefixDigitsDone && !impl_->prefixHasDigits && !impl_->prefixNegative && bare == L"-") {
+      impl_->prefixNegative = true;
+      show();
+      return true;
+    }
+  } else if (k == L"C-u") {
+    impl_->prefixActive = true;
+    impl_->prefixHasDigits = impl_->prefixDigitsDone = impl_->prefixNegative = false;
+    impl_->prefixValue = 4;
+    impl_->prefixEcho = L"C-u";
+    clearMessage();
+    message(L"C-u-");
+    return true;
+  } else if (k.size() == 3 && k.compare(0, 2, L"M-") == 0 && (isDigitKey(k.substr(2), d) || k[2] == L'-')) {
+    impl_->prefixActive = true;
+    impl_->prefixDigitsDone = false;
+    impl_->prefixHasDigits = k[2] != L'-';
+    impl_->prefixNegative = k[2] == L'-';
+    impl_->prefixValue = impl_->prefixHasDigits ? d : 4;
+    show();
+    return true;
+  }
+  return false;
+}
+
+void Editor::afterCommand(std::function<void()> fn) {
+  if (impl_->runDepth > 0) impl_->deferred.push_back(std::move(fn));
+  else fn();
+}
+
+void Editor::pushKeyState(std::shared_ptr<KeyState> s) {
+  impl_->keyStates.push_back(std::move(s));
+  dirty = true;
+}
+
+void Editor::popKeyState(KeyState* s) {
+  for (auto it = impl_->keyStates.begin(); it != impl_->keyStates.end(); ++it) {
+    if (it->get() == s) {
+      auto keep = *it;
+      impl_->keyStates.erase(it);
+      keep->onLeave(*this);
+      dirty = true;
+      return;
+    }
+  }
+}
+
+std::shared_ptr<KeyState> Editor::topKeyState() const { return impl_->keyStates.empty() ? nullptr : impl_->keyStates.back(); }
+
+const std::wstring& Editor::lastCommandEvent() const { return impl_->lastEvent; }
+
 void Editor::handleKey(const std::wstring& rawKey) {
   const std::wstring k = key::normalize(rawKey);
   dirty = true;
-  if (!impl_->readers.empty()) {
+  // ---- キー状態（引き順の 0 番。ad1-commands §5.1）: 状態のキーマップに割り当てがあれば、そのコマンドを呼ぶ。
+  // 無いキーは、状態を終えて、そのキーを普通に処理する（exit-and-process）。前置引数だけは状態を保つ（isearch-allow-prefix）
+  std::shared_ptr<KeyState> state = topKeyState();
+  if (state && !impl_->dispatcher.pending()) {
+    if (state->allowsPrefix() && handlePrefixKey(k)) return;
+    bool bound = false;
+    if (const Keymap* m = keymaps_.find(state->keymapName())) {
+      const Keymap::WhenFn* when = keymaps_.keyWhen ? &keymaps_.keyWhen : nullptr;
+      bound = m->lookup({k}, when).kind != Keymap::Kind::None;
+    }
+    if (!bound && !state->printingCommand().empty() && key::eventText(k)) bound = true;  // 文字キーの暗黙の割り当て
+    if (!bound) {
+      state->exitAndProcess(*this);
+      popKeyState(state.get());
+      state.reset();
+    }
+  }
+  if (!state && !impl_->readers.empty()) {
     auto r = impl_->readers.back();
     bool used = false;
     try {
@@ -164,58 +264,13 @@ void Editor::handleKey(const std::wstring& rawKey) {
     if (impl_->mb) impl_->mbNotice.clear();
     lastKeys.clear();
   }
-  // 端末の char モードは打鍵を先に受ける（C-x・M-x・C-c などは通して中核が引く）
-  if (!midSequence && !impl_->prefixActive && !minibufferSelected()) {
-    if (auto cells = current().cells; cells && cells->key(*this, rawKey)) return;
-  }
-  // 前置引数（C-u・M-数字・M--）
-  if (!midSequence) {
-    int d = 0;
-    auto show = [&] {
-      impl_->prefixEcho = prefixEchoText(impl_->prefixHasDigits, impl_->prefixNegative, impl_->prefixValue);
-      message(impl_->prefixEcho + L"-");
-    };
-    if (impl_->prefixActive) {
-      if (k == L"C-u") {
-        if (impl_->prefixHasDigits || impl_->prefixNegative) impl_->prefixDigitsDone = true;
-        else impl_->prefixValue *= 4;
-        show();
-        return;
-      }
-      if (k == L"M--") {  // 数字の後の M-- は符号を返す（M-5 M-- は −5）
-        impl_->prefixNegative = !impl_->prefixNegative;
-        show();
-        return;
-      }
-      std::wstring bare = k.size() == 3 && k.compare(0, 2, L"M-") == 0 ? k.substr(2) : k;
-      if (!impl_->prefixDigitsDone && isDigitKey(bare, d)) {
-        impl_->prefixValue = impl_->prefixHasDigits ? impl_->prefixValue * 10 + d : d;
-        impl_->prefixHasDigits = true;
-        show();
-        return;
-      }
-      if (!impl_->prefixDigitsDone && !impl_->prefixHasDigits && !impl_->prefixNegative && bare == L"-") {
-        impl_->prefixNegative = true;
-        show();
-        return;
-      }
-    } else if (k == L"C-u") {
-      impl_->prefixActive = true;
-      impl_->prefixHasDigits = impl_->prefixDigitsDone = impl_->prefixNegative = false;
-      impl_->prefixValue = 4;
-      impl_->prefixEcho = L"C-u";
-      if (!midSequence) clearMessage();
-      message(L"C-u-");
-      return;
-    } else if (k.size() == 3 && k.compare(0, 2, L"M-") == 0 && (isDigitKey(k.substr(2), d) || k[2] == L'-')) {
-      impl_->prefixActive = true;
-      impl_->prefixDigitsDone = false;
-      impl_->prefixHasDigits = k[2] != L'-';
-      impl_->prefixNegative = k[2] == L'-';
-      impl_->prefixValue = impl_->prefixHasDigits ? d : 4;
-      show();
-      return;
+  if (!state) {
+    // 端末の char モードは打鍵を先に受ける（C-x・M-x・C-c などは通して中核が引く）
+    if (!midSequence && !impl_->prefixActive && !minibufferSelected()) {
+      if (auto cells = current().cells; cells && cells->key(*this, rawKey)) return;
     }
+    // 前置引数（C-u・M-数字・M--）
+    if (!midSequence && handlePrefixKey(k)) return;
   }
   lastKeys.push_back(k);
   const bool inMinibuffer = minibufferSelected();
@@ -241,12 +296,16 @@ void Editor::handleKey(const std::wstring& rawKey) {
     case KeyDispatcher::Kind::Command:
       clearMessage();
       takePrefix();
+      impl_->lastEvent = o.sequence.empty() ? k : o.sequence.back();
       runCommand(o.command, prefix);
+      impl_->lastEvent.clear();
       break;
     case KeyDispatcher::Kind::SelfInsert:
-      if (completionKey(o.text)) break;
+      if (o.command == L"self-insert-command" && completionKey(o.text)) break;
       takePrefix();
-      runCommand(L"self-insert-command", prefix, o.text);
+      impl_->lastEvent = o.sequence.empty() ? k : o.sequence.back();
+      runCommand(o.command, prefix, o.text);  // 通常は self-insert-command。キー状態の中は、その状態の文字のコマンド
+      impl_->lastEvent.clear();
       break;
     case KeyDispatcher::Kind::KeyboardQuit:
       impl_->prefixActive = false;
@@ -287,7 +346,17 @@ void Editor::handleText(const std::wstring& s) {
   // 1 文字は打鍵と同じに扱う（前置き・C-u の途中・読み取りの途中）
   // 打鍵として扱うのは 1 つの字（1 コードポイント）。国旗・結合文字などの 1 書記素は文字列として入れる
   const bool single = s.size() == 1 || (s.size() == 2 && IS_HIGH_SURROGATE(s[0]) && IS_LOW_SURROGATE(s[1]));
-  if (!impl_->readers.empty()) {
+  if (auto state = topKeyState(); state && !single) {
+    if (!state->printingCommand().empty()) {  // IME の確定列: 状態の文字のコマンド（文字キーと同じ暗黙の割り当て。§5.1）
+      impl_->dispatcher.reset();
+      clearMessage();
+      runCommand(state->printingCommand(), consumePendingPrefix(), s);
+      return;
+    }
+    state->exitAndProcess(*this);  // 文字のコマンドの無い状態は、終えてから普通に入れる
+    popKeyState(state.get());
+  }
+  if (impl_->keyStates.empty() && !impl_->readers.empty()) {  // 状態があるときの 1 文字は、下の handleKey が状態のキーマップで引く
     auto r = impl_->readers.back();
     if (r->onText(*this, s)) return;
     popReader(r.get());
@@ -392,6 +461,11 @@ void Editor::leaveTransientInput() {
     auto r = impl_->readers.back();
     impl_->readers.pop_back();
     r->onExit(*this);
+  }
+  while (!impl_->keyStates.empty()) {
+    auto s = impl_->keyStates.back();
+    impl_->keyStates.pop_back();
+    s->onLeave(*this);
   }
   if (impl_->mb) {
     abortMinibuffer();

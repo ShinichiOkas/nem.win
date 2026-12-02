@@ -160,6 +160,7 @@ C-c C-c p      ESC x      M-g M-g      C-/         C-_
 | 全体（global） | 既定の割り当て。`nem.bindKey(キー列, コマンド名)` は全体に足す |
 | ミニバッファ | `RET`・`C-m`・`C-j` → `exit-minibuffer`、`TAB` → `minibuffer-complete`、`SPC` → `minibuffer-complete-word`、`C-g` → `keyboard-quit`、履歴（`M-p`・`M-n`・`<up>`・`<down>`） |
 | 端末 | 端末のバッファで使う。`C-c C-c` → `terminal-interrupt`、`C-c C-j` → `terminal-copy-mode`、`C-c C-k` → `terminal-char-mode` |
+| キー状態ごと（`isearch`） | 検索中だけ効くキーマップ（キー状態。ad1-commands §5.1）。`C-s`・`C-M-s` → `isearch-repeat-forward`、`C-r`・`C-M-r` → `isearch-repeat-backward`、`DEL` → `isearch-delete-char`、`RET`・`C-m` → `isearch-exit`、`C-g` → `isearch-abort`、`C-w` → `isearch-yank-word-or-char`、`C-j`・`C-i`・`TAB`・`S-SPC` → `isearch-printing-char`。文字キー・`SPC` は割り当てに並べず、`isearch-printing-char` へ暗黙に引く。割り当ては built-in の `bindings.js`（宣言）が持つ。registry の `keymaps.isearch` |
 | マイナーモードごと | `nem.defineMinorMode({keys: {...}})` |
 | メジャーモードごと | `nem.defineMajorMode({keys: {...}})`。親のモードの割り当てを受け継ぐ（§4.2） |
 
@@ -169,6 +170,7 @@ C-c C-c p      ESC x      M-g M-g      C-/         C-_
 
 1 打ごとに、それまでの前置きを含む**キー列全体**（例 `["C-c", "C-s", "b"]`）を、次の順のキーマップで引き、**最初に何か（コマンドか前置き）を返したもの**を採る。
 
+0. **有効なキー状態のキーマップ**（あれば。最上位の 1 つ。isearch 中は `isearch`）。割り当ての無いキーは、状態ごとの規則（isearch は「検索を終えて、そのキーを普通に処理する」。ただし前置引数のキーは検索を終えず前置引数だけ積む）に従う（ad1-commands §5.1）
 1. ミニバッファのキーマップ（ミニバッファの窓を選んでいるときだけ）
 2. 端末のキーマップ（ミニバッファでなく、いまのバッファが端末のとき。char モードでもエディタ操作〈copy〉モードでも）
 3. マイナーモードのキーマップ（ミニバッファでないとき。§4.2.1 の順）

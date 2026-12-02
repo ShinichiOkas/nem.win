@@ -1,6 +1,6 @@
 <!-- 生成物: 各実装の登録簿を出す道具で作る。手で直さない -->
 
-# コマンドの登録簿（263 個）
+# コマンドの登録簿（270 個）
 
 列の意味は docs/spec/commands.md。remote: read＝既定で外から呼べる／write＝remote-allow-write のときだけ／never＝外からは呼べない。rec＝キーボードマクロに記録する。int＝対話で引数を集める。
 
@@ -123,10 +123,17 @@
 | `indent-for-tab-command` | `C-i` `TAB` |  | `null`  | write | ✓ |  | モードの規則で行を字下げする（モードに字下げが無ければタブを挿入する） |
 | `insert` |  | **text**:string | `integer` 挿入した後の位置 | write | ✓ | ✓ | ポイントに text を挿入し、ポイントをその後ろへ |
 | `insert-register` | `C-x r g` `C-x r i` | **register**:string | `null`  | write | ✓ | ✓ | レジスタの文字列をポイントに入れる（C-x r i） |
+| `isearch-abort` | `C-g (isearch)` |  | `null`  | write |  |  | 検索中だけ。失敗している部分があれば成功するところまで検索語を削る。成功していれば始めた位置に戻って検索をやめる（Quit。記録しない）（isearch-mode-map の C-g） |
 | `isearch-backward` | `C-r` |  | `null`  | write |  |  | インクリメンタル検索（後方）。記録では search-backward になる |
 | `isearch-backward-regexp` | `C-M-r` |  | `null`  | write |  |  | 正規表現のインクリメンタル検索（後方・C-M-r）。記録では re-search-backward になる |
+| `isearch-delete-char` | `DEL (isearch)` |  | `null`  | write |  |  | 検索中だけ。検索語の最後の 1 文字（C-w で足した分は 1 まとまり）を消して、始めた位置から探し直す（isearch-mode-map の DEL） |
+| `isearch-exit` | `C-m (isearch)` `RET (isearch)` |  | `null`  | write |  |  | 検索中だけ。検索を終える（ポイントは動かさない。マークを置き、結果を search-forward などの形で記録する）（isearch-mode-map の RET） |
 | `isearch-forward` | `C-s` |  | `null`  | write |  |  | インクリメンタル検索（前方）。記録では search-forward になる |
 | `isearch-forward-regexp` | `C-M-s` |  | `null`  | write |  |  | 正規表現のインクリメンタル検索（前方・C-M-s）。記録では re-search-forward になる |
+| `isearch-printing-char` | `C-i (isearch)` `C-j (isearch)` `S-SPC (isearch)` `TAB (isearch)` | text:string=null<br>count:integer=`1` | `null`  | write |  |  | 検索中だけ。文字を検索語の末尾に足し、いまの一致の頭から探し直す。文字キー・SPC・S-SPC・C-j（改行）・TAB（タブ）・IME の確定列が呼ぶ（text 省略で呼んだキーの文字） |
+| `isearch-repeat-backward` | `C-M-r (isearch)` `C-r (isearch)` | count:integer=`1` | `null`  | write |  |  | 検索中だけ。前の一致へ戻る（向きを替えたときは同じ一致から逆向き）。count 回、負は逆向き（isearch-mode-map の C-r・C-M-r） |
+| `isearch-repeat-forward` | `C-M-s (isearch)` `C-s (isearch)` | count:integer=`1` | `null`  | write |  |  | 検索中だけ。次の一致へ進む（向きを替えたときは同じ一致から逆向き）。検索語が空なら前回の語。失敗した後にもう一度で先頭から回り込む。count 回、負は逆向き（isearch-mode-map の C-s・C-M-s） |
+| `isearch-yank-word-or-char` | `C-w (isearch)` | count:integer=`1` | `null`  | write |  |  | 検索中だけ。ポイントの語（語でなければ 1 文字）を検索語の末尾に足す。count 個分（isearch-mode-map の C-w。Emacs の isearch-yank-word-or-char と同じ） |
 | `java-mode` |  |  | `null`  | write | ✓ |  | Java モードにする。Java の編集。 |
 | `js-mode` |  |  | `null`  | write | ✓ |  | JavaScript モードにする。JavaScript・TypeScript の編集。 |
 | `jump-to-register` | `C-x r j` | **register**:string | `null`  | write | ✓ | ✓ | レジスタに覚えた位置へ飛ぶ（C-x r j） |

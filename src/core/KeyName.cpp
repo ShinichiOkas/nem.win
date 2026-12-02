@@ -113,6 +113,14 @@ std::optional<std::wstring> insertedText(const std::wstring& keyName) {
     return keyName;
 }
 
+std::optional<std::wstring> eventText(const std::wstring& keyName) {
+    const std::wstring k = normalize(keyName);
+    if (k == L"S-SPC") return std::wstring(L" ");
+    if (k == L"C-j") return std::wstring(L"\n");
+    if (k == L"TAB" || k == L"C-i") return std::wstring(L"\t");
+    return insertedText(k);
+}
+
 std::wstring withMeta(const std::wstring& keyName) {
     auto k = parse(keyName);
     if (!k) return L"M-" + keyName;

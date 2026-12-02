@@ -244,7 +244,8 @@ Value CommandRegistry::run(const std::wstring& name, const std::optional<long lo
         if (p.name == L"text") hasText = true;
     }
     if (pfx && hasCount) args.set(L"count", Value::integer(*pfx));
-    if (name == L"self-insert-command" && hasText && typedText) args.set(L"text", Value::string(*typedText));
+    // 打った文字（self-insert-command・キー状態の文字のコマンド isearch-printing-char）。text を持つコマンドだけ
+    if (hasText && typedText) args.set(L"text", Value::string(*typedText));
     for (const auto& p : copy.params) {
         if (p.required() && !args.get(p.name)) {
             throw NemError(name + L": 引数 " + p.name + L" が要ります（対話では集められません）");

@@ -133,6 +133,7 @@ bool Keymap::empty() const { return root_->children.empty(); }
 namespace {
 void forEachKeymap(const KeymapStack& s, const std::function<bool(const Keymap&)>& f) {
     // 返り値 true で打ち切り
+    if (s.keyState && f(*s.keyState)) return;  // 引き順の 0 番: 有効なキー状態のキーマップ
     if (s.minibufferSelected) {
         if (s.minibuffer && f(*s.minibuffer)) return;
         if (s.global) f(*s.global);
@@ -159,6 +160,8 @@ std::vector<std::wstring> whereIsAll(const KeymapStack& stack, const std::wstrin
     // 並びはキーマップの引き順、キーマップの中は列の文字の順（commands.md §11.5。先頭が where-is の答え）
     std::vector<std::wstring> result;
     std::set<std::wstring> seen;
+    // 文字のコマンドは文字キー全部への暗黙の割り当て。範囲の 1 行にまとめて出す（Emacs の describe-bindings の範囲の形。§5.1）
+    if (!stack.keyStatePrinting.empty() && stack.keyStatePrinting == command) result.push_back(L"SPC .. ~");
     forEachKeymap(stack, [&](const Keymap& m) {
         for (const auto& [seq, cmd] : m.bindings()) {
             if (cmd != command || seen.count(seq)) continue;
@@ -237,6 +240,10 @@ KeyDispatcher::Outcome KeyDispatcher::feed(const std::wstring& keyNameIn, const 
     }
     // 割り当て無し
     if (o.sequence.size() == 1) {
+        // キー状態の文字キーの暗黙の割り当て（isearch-printing-char。状態のキーマップに無い文字キー。§5.1）
+        if (!stack.keyStatePrinting.empty()) {
+            if (auto t = key::eventText(k)) { o.kind = Kind::SelfInsert; o.text = *t; o.command = stack.keyStatePrinting; return o; }
+        }
         if (k == L"C-g") { o.kind = Kind::KeyboardQuit; o.command = L"keyboard-quit"; return o; }
         if (auto t = key::insertedText(k)) { o.kind = Kind::SelfInsert; o.text = *t; o.command = L"self-insert-command"; return o; }
     }
@@ -362,6 +369,7 @@ std::wstring KeymapService::describeBindings() const {
         }
         return false;
     });
+    if (!st.keyStatePrinting.empty()) effective.emplace(L"SPC .. ~", st.keyStatePrinting);  // 文字キーの暗黙の割り当て（範囲の 1 行。§5.1）
     std::wstring out;
     for (const auto& [seq, cmd] : effective) {
         out += seq;

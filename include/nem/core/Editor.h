@@ -180,6 +180,21 @@ class KeyReader {
   bool wantsASCII = false;
 };
 
+// キー状態（ad1-commands §5.1）: キーマップを持つ一時の状態（isearch など。Emacs の overriding-terminal-local-map・set-transient-map と
+// 同じ作り）。キーはキー状態のキーマップ（登録簿の keymaps.<名前>）で引き、コマンドを呼ぶ。キーを受ける入口は持たない（A3・R2）。
+// 割り当ての無いキーは「終えて、そのキーを普通に処理する」（exit-and-process）。状態の中の操作はコマンド（状態のコマンドの本体は
+// Editor::keyState<T>() で取り出した状態を操作する）。割り当て（データ）は built-in の JS（bindings.js）の宣言。
+class KeyState {
+ public:
+  virtual ~KeyState() = default;
+  virtual std::wstring keymapName() const = 0;                 // 登録簿の keymaps の名前（"isearch"）
+  virtual std::wstring printingCommand() const { return {}; }  // 文字キーの暗黙の割り当て先（"isearch-printing-char"）。無ければ空
+  virtual bool allowsPrefix() const { return false; }          // 前置引数のキーで終えずに前置引数だけ積む（isearch-allow-prefix）
+  virtual std::wstring prompt() const { return {}; }           // エコーの行に出し続ける文字
+  virtual void exitAndProcess(Editor&) {}                      // 割り当ての無いキーで終えるとき（外す前）。結果の確定・記録
+  virtual void onLeave(Editor&) {}                             // 外されるとき（どの経路でも）。後片付け
+};
+
 // キー列を 1 打ずつ読んで引く読み取り（<f1> k・<f1> c）。引けたら done(列, コマンド名)、無ければ "<列> is undefined"
 using KeySequenceDone = std::function<void(Editor&, const std::wstring& sequence, const std::wstring& command)>;
 std::shared_ptr<KeyReader> makeKeySequenceReader(std::wstring prompt, KeySequenceDone done);
@@ -368,6 +383,18 @@ class Editor {
 
   void pushReader(std::shared_ptr<KeyReader> r);
   void popReader(KeyReader* r);
+  // 動いているコマンド（runCommand）が戻った後に fn を走らせる（コマンドでないときはすぐ）。状態のコマンドが結果の記録（search-forward など）を
+  // 入れ子でなく最も外側の呼び出しとして流すのに使う（マクロの記録の口は入れ子の呼び出しを記録しない）
+  void afterCommand(std::function<void()> fn);
+
+  // ---- キー状態（ad1-commands §5.1）
+  void pushKeyState(std::shared_ptr<KeyState> s);
+  void popKeyState(KeyState* s);                 // onLeave を呼んで外す。スタックに無ければ何もしない
+  std::shared_ptr<KeyState> topKeyState() const; // スタックの最上位（無ければ空）
+  // 最上位にある T の状態だけ（終えた後・上に別の状態があるときは空。「検索中だけ」の定義）
+  template <class T> std::shared_ptr<T> keyState() const { return std::dynamic_pointer_cast<T>(topKeyState()); }
+  // いまのコマンドを呼んだキー（Emacs の last-command-event）。キーから呼ばれていなければ空
+  const std::wstring& lastCommandEvent() const;
 
   // ---- コマンドの実行
   // 対話で実行する（キー・M-x）。誤りはエコーに出す。
@@ -463,6 +490,7 @@ class Editor {
   struct Impl;
   std::unique_ptr<Impl> impl_;
   void closeCompletions();
+  bool handlePrefixKey(const std::wstring& key);  // 前置引数のキーを食べたら真（段 2 でキー状態とコマンドにする）
   CommandRegistry commands_;
   KeymapService keymaps_;
   OptionRegistry options_;
