@@ -305,7 +305,7 @@ void Editor::insertFromScript(const std::wstring& s) {
   if (idle && graphemeCountOne(s) && s.size() <= 2) {
     KeymapStack st = modes_.keymapStack(current().id, false);
     st.global = nullptr;
-    modeKey = resolveKey(st, {s == L" " ? std::wstring(L"SPC") : s}).kind != Keymap::Kind::None;
+    modeKey = resolveKey(st, {key::fromText(s)}).kind != Keymap::Kind::None;
   }
   if (!idle || modeKey) {
     handleText(s);  // 前置き・前置引数・キー状態・読み取り・ミニバッファ・端末 char モードの途中・モードのキーは、文字の入力として状態の処理へ
