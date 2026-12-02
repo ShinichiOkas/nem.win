@@ -325,6 +325,7 @@ view::SnapshotPtr Editor::buildSnapshot() {
       fv.echo = echo_;
       std::wstring p;
       if (!impl_->keyStates.empty()) p = impl_->keyStates.back()->prompt();
+      else if (!impl_->valueReaders.empty()) p = impl_->valueReaders.back()->prompt();
       else if (!impl_->readers.empty()) p = impl_->readers.back()->prompt();
       if (!p.empty()) fv.echo = p + (echo_.empty() ? L"" : L" " + echo_);
     }

@@ -39,11 +39,11 @@ void registerRegisterCommands(Editor& ed) {
         return;
       }
       auto cont = proceed;
-      e->readChar(prompt, [e, args, cont](const std::wstring& key) mutable {
-        const std::wstring name = key == L"SPC" ? std::wstring(L" ") : key;
+      e->readChar(prompt, [e, args, cont](const std::wstring& typed) mutable {
+        const std::wstring name = key::insertedText(typed).value_or(typed);  // 読んだ 1 打が挿入する文字（SPC → " "）。キー名の翻訳は鍵の層
         if (!Editor::graphemeCountOne(name)) {
           e->beep();
-          e->message(L"レジスタには 1 文字を使います: " + key);
+          e->message(L"レジスタには 1 文字を使います: " + typed);
           return;
         }
         args.set(L"register", Value::string(name));

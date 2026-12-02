@@ -101,6 +101,11 @@ void f() {}' "pass"
     Case "R2 onText の override" $f 'struct Z { bool onText(Editor& ed, const std::wstring& t) override { return false; } };' "R2"
     Case "R2 CellSource の key" $f 'struct T { bool key(Editor& ed, const std::wstring& rawKey) override { return false; } };' "R2"
     Case "R2 CellSource の text" $f 'struct T { bool text(Editor& ed, const std::wstring& s) override { return false; } };' "R2"
+    # 段 3: 1 打を値として読む入力待ち（read-char・read-key-sequence）の基底は KeyValueReader（別の名前・入口は take）。R2 の対象外
+    Case "良 R2 KeyValueReader の派生と take（read-char の基底は対象外）" $f 'class One final : public KeyValueReader { public: void take(Editor& ed, const std::wstring& k) override { done_(k); } };' "pass"
+    Case "R1 KeyValueReader の take でもキー名の比較は数える" $f 'class One final : public KeyValueReader { public: void take(Editor& ed, const std::wstring& k) override { if (k == L"C-x C-s") return; } };' "R1"
+    Case "R1 KeyValueReader のファイルでは 1 字の比較も数える" $f 'class One final : public KeyValueReader { public: void take(Editor& ed, const std::wstring& x) override { if (x == L"q") return; } };' "R1"
+    Case "R2 KeyValueReader を装っても KeyReader の派生と onKey は数える" $f 'class One final : public KeyReader { public: bool onKey(Editor& ed, const std::wstring& k) override { return true; } }; // KeyValueReader' "R2"
 
     # ---- R3: handleKey
     Case "R3 コマンドが handleKey(L`"C-u`")" $f 'void f(Editor* e) { e->handleKey(L"C-u"); }' "R3"

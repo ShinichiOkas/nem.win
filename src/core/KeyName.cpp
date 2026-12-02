@@ -121,6 +121,20 @@ std::optional<std::wstring> eventText(const std::wstring& keyName) {
     return insertedText(k);
 }
 
+bool isQuitKey(const std::wstring& keyName) {
+    return normalize(keyName) == L"C-g";
+}
+
+std::wstring fromText(const std::wstring& text) {
+    if (text == L" ") return L"SPC";
+    return text;
+}
+
+bool isTerminalEditorKey(const std::wstring& keyName) {
+    const std::wstring k = normalize(keyName);
+    return k == L"C-x" || k == L"M-x" || k == L"C-c" || k == L"<f10>";
+}
+
 std::wstring withMeta(const std::wstring& keyName) {
     auto k = parse(keyName);
     if (!k) return L"M-" + keyName;

@@ -563,6 +563,50 @@ dump state-exit
         "echo: Failing I-search: nq ", "| 全体:", "| one two two two end    <cursor 15>    <isearch 12-15>", "echo: I-search: two", "| one two two two end    <cursor 19>"
     )
 
+    # 1 打を値として読む入力待ち（read-char・read-key-sequence。AD-1 段 3）: describe-key（キー列を引く）・レジスタ名の 1 打（SPC は空白のレジスタ）。
+    # 中断の C-g は Editor が鍵の層の判定 1 か所で扱う（describe-key の途中の C-x のあとの C-g も、レジスタ名を読む途中の C-g も Quit）
+    Run-Case "read-key-value" @"
+sleep 1500
+key <f1>
+key k
+key C-x
+key C-f
+dump dk-seq
+key <f1>
+key k
+key C-x
+key C-g
+dump dk-quit
+key M-:
+type nem.setBufferText("*scratch*","hello world"); nem.call("goto-char",{position:0}); nem.call("set-mark",{position:5})
+key RET
+key C-x
+key r
+key s
+key SPC
+dump reg-space
+key C-x
+key r
+key s
+key C-g
+dump reg-quit
+key C-x
+key r
+key s
+key a
+key C-x
+key r
+key i
+key a
+key C-x
+key r
+key i
+key SPC
+dump reg-insert
+"@ @(
+        "echo: C-x C-f runs the command find-file", "echo: Quit", "echo: Copied to register ", "echo: Copied to register a", "| hellohellohello world    <cursor 0>"
+    )
+
     # ---- 保存のバイト一致（利用者のファイルを壊さない）
     $enc932 = $null
     try { [System.Text.Encoding]::RegisterProvider([System.Text.CodePagesEncodingProvider]::Instance) } catch { }

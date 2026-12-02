@@ -8,23 +8,19 @@ namespace nem::core {
 namespace {
 
 // キー列を 1 打ずつ読み、handleKey と同じ引き方で引く（正規化・ESC を Meta に畳む・引き順。keys §8.2）
-class KeySequenceReader final : public KeyReader {
+// read-key-sequence: キーの意味は決めない（引くだけ）。何打目の C-g でもやめるのは Editor が鍵の層の判定（key::isQuitKey）で扱う
+class KeySequenceReader final : public KeyValueReader {
  public:
-  KeySequenceReader(std::wstring prompt, KeySequenceDone done) : prompt_(std::move(prompt)), done_(std::move(done)) { wantsASCII = true; }
+  KeySequenceReader(std::wstring prompt, KeySequenceDone done) : prompt_(std::move(prompt)), done_(std::move(done)) {}
   std::wstring prompt() const override { return prompt_ + dispatcher_.echoText(); }
-  bool onKey(Editor& ed, const std::wstring& k) override {
-    if (k == L"C-g") {  // 何打目でもやめる
-      ed.popReader(this);
-      ed.message(L"Quit");
-      return true;
-    }
+  void take(Editor& ed, const std::wstring& k) override {
     const bool inMinibuffer = ed.minibufferSelected();
     KeymapStack stack = ed.modes().keymapStack(ed.current().id, inMinibuffer);
     stack.global = &ed.keymaps().global;
     stack.minibufferSelected = inMinibuffer;
     if (inMinibuffer) stack.minibuffer = &ed.keymaps().minibuffer;
     const KeyDispatcher::Outcome o = dispatcher_.feed(k, stack);
-    if (o.kind == KeyDispatcher::Kind::Prefix) return true;
+    if (o.kind == KeyDispatcher::Kind::Prefix) return;
     std::wstring command;
     if (o.kind == KeyDispatcher::Kind::Command || o.kind == KeyDispatcher::Kind::KeyboardQuit) command = o.command;
     if (o.kind == KeyDispatcher::Kind::SelfInsert) command = L"self-insert-command";
@@ -33,10 +29,9 @@ class KeySequenceReader final : public KeyReader {
     std::wstring origin;
     if (o.kind == KeyDispatcher::Kind::Command) origin = resolveKey(stack, o.sequence).origin;
     auto done = done_;
-    ed.popReader(this);
+    ed.popKeyValueReader(this);
     if (command.empty()) ed.message(seq + L" is undefined");
     else done(ed, seq, command, origin);
-    return true;
   }
 
  private:
@@ -47,7 +42,7 @@ class KeySequenceReader final : public KeyReader {
 
 }  // namespace
 
-// いまのバッファで実際に効くキー（commands §11.5）: ミニバッファに居ればその引き順。端末の char モードは C-x・M-x・C-c で始まる列だけ
+// いまのバッファで実際に効くキー（commands §11.5）: ミニバッファに居ればその引き順。端末の char モードはエディタが取るキー（key::isTerminalEditorKey）で始まる列だけ
 std::vector<std::wstring> Editor::effectiveKeys(const std::wstring& command) {
   const bool inMinibuffer = minibufferSelected();
   KeymapStack stack = modes().keymapStack(inMinibuffer ? current().id : working().id, inMinibuffer);
@@ -55,14 +50,11 @@ std::vector<std::wstring> Editor::effectiveKeys(const std::wstring& command) {
   stack.minibuffer = &keymaps().minibuffer;
   std::vector<std::wstring> all = whereIsAll(stack, command);
   if (!inMinibuffer && working().cells && working().cells->charMode())
-    std::erase_if(all, [](const std::wstring& s) {
-      const std::wstring head = s.substr(0, s.find(L' '));
-      return head != L"C-x" && head != L"M-x" && head != L"C-c";
-    });
+    std::erase_if(all, [](const std::wstring& s) { return !key::isTerminalEditorKey(s.substr(0, s.find(L' '))); });
   return all;
 }
 
-std::shared_ptr<KeyReader> makeKeySequenceReader(std::wstring prompt, KeySequenceDone done) {
+std::shared_ptr<KeyValueReader> makeKeySequenceReader(std::wstring prompt, KeySequenceDone done) {
   return std::make_shared<KeySequenceReader>(std::move(prompt), std::move(done));
 }
 
@@ -71,7 +63,7 @@ void registerHelpBasics(Editor& ed) {
   // 載せ替えた KeymapService の定義は引数でキー列を受ける形なので、registry の形（引数なし・打って読む）に直す
   auto readsKey = [e](const std::wstring& name, bool brief) {
     Command& c = e->implement(name, [e, brief](const CallContext&) {
-      e->pushReader(makeKeySequenceReader(brief ? L"Describe key briefly: " : L"Describe the following key: ", [brief](Editor& ed, const std::wstring& seq, const std::wstring& command, const std::wstring& origin) {
+      e->pushKeyValueReader(makeKeySequenceReader(brief ? L"Describe key briefly: " : L"Describe the following key: ", [brief](Editor& ed, const std::wstring& seq, const std::wstring& command, const std::wstring& origin) {
         const std::wstring line = seq + L" runs the command " + command;
         ed.message(line);
         if (!brief) {

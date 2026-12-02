@@ -52,6 +52,16 @@ std::optional<std::wstring> insertedText(const std::wstring& keyName);
 // 文字キー・SPC・S-SPC は文字、C-j は改行、TAB・C-i はタブ。それ以外は nullopt。キー名の翻訳層（この関数）が持つ。
 std::optional<std::wstring> eventText(const std::wstring& keyName);
 
+// 中断のキーか（C-g。Emacs の quit）。1 打を値として読む入力待ち（read-char・read-key-sequence）が中断する判定の 1 か所。
+bool isQuitKey(const std::wstring& keyName);
+
+// 文字（IME・WM_CHAR の 1 文字）→ そのキー名（" " → "SPC"。ほかの 1 文字はそのまま）。handleText が打鍵と同じに扱うための翻訳。
+std::wstring fromText(const std::wstring& text);
+
+// 端末の char モードで、エディタが先に取る（端末へ渡さない）キー名か（C-x・M-x・C-c・<f10>）。
+// 「どのキーをエディタが取るか」の 1 か所の定義。端末のキーマップ（terminal-char。段 4）の割り当てに置き換わるまでの翻訳層の関数。
+bool isTerminalEditorKey(const std::wstring& keyName);
+
 // Meta を足す（ESC の畳み込みに使う。keys.md §4.3 の 7）: "x" → "M-x"、"C-s" → "C-M-s"、既に Meta つきならそのまま。
 std::wstring withMeta(const std::wstring& keyName);
 

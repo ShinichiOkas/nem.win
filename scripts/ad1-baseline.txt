@@ -9,10 +9,6 @@ include/nem/core/Editor.h	219	R2	virtual bool mouse(Editor& ed, Window& w, const
 src/core/CoreCommands.cpp	275	R3	ed.implement(L"universal-argument", nothing([e](const CallContext&) { e->handleKey(L"C-u"); }));	universal-argument・negative-argument・digit-argument が handleKey を呼ぶ逆向き。前置引数の状態を直接変える作りに直す（段 2・§5.1）
 src/core/CoreCommands.cpp	276	R3	ed.implement(L"negative-argument", nothing([e](const CallContext&) { e->handleKey(L"M--"); }));	universal-argument・negative-argument・digit-argument が handleKey を呼ぶ逆向き。前置引数の状態を直接変える作りに直す（段 2・§5.1）
 src/core/CoreCommands.cpp	281	R3	e->handleKey(L"M-" + d);	universal-argument・negative-argument・digit-argument が handleKey を呼ぶ逆向き。前置引数の状態を直接変える作りに直す（段 2・§5.1）
-src/core/Help.cpp	16	R1	if (k == L"C-g") { // 何打目でもやめる	describe-key の KeySequenceReader の C-g・C-x/M-x/C-c の判定。段 3 で read-key-sequence の作り（判定は鍵の層の関数 key::isQuitKey ほか）に
-src/core/Help.cpp	57	R1	return head != L"C-x" && head != L"M-x" && head != L"C-c";	describe-key の KeySequenceReader の C-g・C-x/M-x/C-c の判定。段 3 で read-key-sequence の作り（判定は鍵の層の関数 key::isQuitKey ほか）に
-src/core/Help.cpp	11	R2	class KeySequenceReader final : public KeyReader {	KeySequenceReader（<f1> k・<f1> c の 1 打ずつ読む）。read-key-sequence は例外の対象（§2.1）だが判定を鍵の層へ移す段 3 で免除の規則を決める
-src/core/Help.cpp	15	R2	bool onKey(Editor& ed, const std::wstring& k) override {	KeySequenceReader（<f1> k・<f1> c の 1 打ずつ読む）。read-key-sequence は例外の対象（§2.1）だが判定を鍵の層へ移す段 3 で免除の規則を決める
 src/core/Modes.cpp	522	R7	{{L"<", L"beginning-of-buffer"}, {L">", L"end-of-buffer"}, {L"DEL", L"scroll-down-command"}, {L"SPC", L"scroll-up-command"},	registerCoreModes の中の機能のモード（special・customize・dired・buffer-menu・compilation）のキー表。AD-5「コアのままでよい」機能と一体のモードで、恒久の例外（ad1-commands §5.5 の 3。空にしない）。言語モード・markdown は JS の built-in が宣言する
 src/core/Modes.cpp	523	R7	{L"g", L"revert-buffer"}, {L"h", L"describe-mode"}, {L"q", L"quit-window"}});	registerCoreModes の中の機能のモード（special・customize・dired・buffer-menu・compilation）のキー表。AD-5「コアのままでよい」機能と一体のモードで、恒久の例外（ad1-commands §5.5 の 3。空にしない）。言語モード・markdown は JS の built-in が宣言する
 src/core/Modes.cpp	530	R7	{{L"<backtab>", L"customize-previous"}, {L"C-c C-c", L"customize-save"}, {L"RET", L"customize-set"}, {L"TAB", L"customize-next"},	registerCoreModes の中の機能のモード（special・customize・dired・buffer-menu・compilation）のキー表。AD-5「コアのままでよい」機能と一体のモードで、恒久の例外（ad1-commands §5.5 の 3。空にしない）。言語モード・markdown は JS の built-in が宣言する
@@ -33,18 +29,13 @@ src/core/Run.cpp	182	R1	} else if (k == L"C-u") {	前置引数 C-u・M-数字・
 src/core/Run.cpp	190	R1	} else if (k.size() == 3 && k.compare(0, 2, L"M-") == 0 && (isDigitKey(k.substr(2), d) || k[2] == L'-')) {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
 src/core/Run.cpp	193	R1	impl_->prefixHasDigits = k[2] != L'-';	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
 src/core/Run.cpp	194	R1	impl_->prefixNegative = k[2] == L'-';	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	365	R1	handleKey(s == L" " ? std::wstring(L"SPC") : s);	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
 src/core/Run.cpp	401	R1	if (!minibufferSelected() || !impl_->mb->complete || !impl_->mb->spaceCompletes || (text != L" " && text != L"?")) return false;	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
 src/core/Run.cpp	402	R1	runCommand(text == L" " ? L"minibuffer-complete-word" : L"minibuffer-completion-help");	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	783	R1	if (key == L"C-g") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
 src/core/Run.cpp	801	R1	if (key == L"y" || key == L"SPC" || key == L"n" || key == L"DEL") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
 src/core/Run.cpp	803	R1	const bool yes = key == L"y" || key == L"SPC";	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
 src/core/Run.cpp	806	R1	} else if (key == L"C-g") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	777	R2	class OneChar final : public KeyReader {	OneChar（read-char。段 3 で免除の規則）・YesNoKey（y-or-n-p。段 2 で y-or-n-p のキーマップに）
-src/core/Run.cpp	780	R2	bool onKey(Editor& ed, const std::wstring& key) override {	OneChar（read-char。段 3 で免除の規則）・YesNoKey（y-or-n-p。段 2 で y-or-n-p のキーマップに）
 src/core/Run.cpp	797	R2	class YesNoKey final : public KeyReader {	OneChar（read-char。段 3 で免除の規則）・YesNoKey（y-or-n-p。段 2 で y-or-n-p のキーマップに）
 src/core/Run.cpp	800	R2	bool onKey(Editor& ed, const std::wstring& key) override {	OneChar（read-char。段 3 で免除の規則）・YesNoKey（y-or-n-p。段 2 で y-or-n-p のキーマップに）
-src/core/Run.cpp	365	R3	handleKey(s == L" " ? std::wstring(L"SPC") : s);	handleText の SPC を handleKey("SPC") へ渡す内部の翻訳。鍵の層の関数に寄せて handleKey を呼ばない作りへ（段 3）
 src/core/SearchCommands.cpp	447	R1	case L'y':	isearch・query-replace がキー名を直接比べている。isearch-mode-map・query-replace-map（コマンドへの割り当て）に直す（段 1・段 2）。398-422 は query-replace の答えの文字の switch（段 2 で答えをコマンドにして消す）
 src/core/SearchCommands.cpp	452	R1	case L'n': return go();	isearch・query-replace がキー名を直接比べている。isearch-mode-map・query-replace-map（コマンドへの割り当て）に直す（段 1・段 2）。398-422 は query-replace の答えの文字の switch（段 2 で答えをコマンドにして消す）
 src/core/SearchCommands.cpp	453	R1	case L',': replaceCurrent(); return true;	isearch・query-replace がキー名を直接比べている。isearch-mode-map・query-replace-map（コマンドへの割り当て）に直す（段 1・段 2）。398-422 は query-replace の答えの文字の switch（段 2 で答えをコマンドにして消す）
@@ -76,7 +67,6 @@ src/core/View.cpp	430	R6	b->setPoint(pos);	handleMouse がポイント・マー�
 src/features/edit/Macros.cpp	249	R1	if (key != L"e") return false;	C-x e の直後の e（Emacs の kmacro の repeat 用の一時マップ）。kmacro-repeat の状態へ（段 2）
 src/features/edit/Macros.cpp	246	R2	class AgainReader final : public KeyReader {	AgainReader の onKey と KeyReader の派生。kmacro-repeat の一時のキーマップに直す（段 2）
 src/features/edit/Macros.cpp	248	R2	bool onKey(Editor& ed2, const std::wstring& key) override {	AgainReader の onKey と KeyReader の派生。kmacro-repeat の一時のキーマップに直す（段 2）
-src/features/edit/Registers.cpp	43	R1	const std::wstring name = key == L"SPC" ? std::wstring(L" ") : key;	レジスタ名を 1 打読む read-char の SPC の直し。SPC の比較は鍵の層の関数へ出す（段 3）
 src/features/terminal/Terminal.cpp	129	R1	m.shift = e.modifiers.find(L"S-") != std::wstring::npos;	キー事象の修飾（M-・C-・S-）の文字列検査を端末の送出へ翻訳する所。鍵の層の関数へ寄せる（段 4。端末のキー送出そのものは対象外・§2.1）
 src/features/terminal/Terminal.cpp	130	R1	m.meta = e.modifiers.find(L"M-") != std::wstring::npos;	キー事象の修飾（M-・C-・S-）の文字列検査を端末の送出へ翻訳する所。鍵の層の関数へ寄せる（段 4。端末のキー送出そのものは対象外・§2.1）
 src/features/terminal/Terminal.cpp	131	R1	m.control = e.modifiers.find(L"C-") != std::wstring::npos;	キー事象の修飾（M-・C-・S-）の文字列検査を端末の送出へ翻訳する所。鍵の層の関数へ寄せる（段 4。端末のキー送出そのものは対象外・§2.1）

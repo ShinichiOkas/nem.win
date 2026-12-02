@@ -195,10 +195,21 @@ class KeyState {
   virtual void onLeave(Editor&) {}                             // 外されるとき（どの経路でも）。後片付け
 };
 
+// 1 打を値として読む入力待ち（Emacs の read-char・read-key-sequence。ad1-commands §2.1・段 3）。キーの意味を決めない（キーそのものが値で、
+// 呼んだコマンドは読んだ値を使うだけ）。キーを横取りして操作を行う KeyReader（A3・R2）とは別の基底（名前も分ける。機械検査 R2 の対象外）。
+// 中断（C-g）は Editor が鍵の層の関数（key::isQuitKey）で 1 か所で扱うので、読み取りは中断のキーを見ない。読み取りは自分で
+// popKeyValueReader して値を使う（使う中で次の読み取りを積んでよい）。キー名の比較・キー名を決めるキーマップへの割り当ては持たない。
+class KeyValueReader {
+ public:
+  virtual ~KeyValueReader() = default;
+  virtual void take(Editor& ed, const std::wstring& key) = 0;  // 1 打（キー名。IME の確定文字列のときは文字列）を値として受ける
+  virtual std::wstring prompt() const { return {}; }           // エコーの行に出し続ける文字
+};
+
 // キー列を 1 打ずつ読んで引く読み取り（<f1> k・<f1> c）。引けたら done(列, コマンド名)、無ければ "<列> is undefined"
 // origin は割り当てを宣言した所（"built-in: bindings.js"・"user: foo.js"・"init.js"。文字の自己挿入や不明は空。describe-key の「定義した場所」）
 using KeySequenceDone = std::function<void(Editor&, const std::wstring& sequence, const std::wstring& command, const std::wstring& origin)>;
-std::shared_ptr<KeyReader> makeKeySequenceReader(std::wstring prompt, KeySequenceDone done);
+std::shared_ptr<KeyValueReader> makeKeySequenceReader(std::wstring prompt, KeySequenceDone done);
 
 // ---------------------------------------------------------------- 色付け（役 C が実装して差し込む）
 struct HighlightSpan {
@@ -384,6 +395,8 @@ class Editor {
 
   void pushReader(std::shared_ptr<KeyReader> r);
   void popReader(KeyReader* r);
+  void pushKeyValueReader(std::shared_ptr<KeyValueReader> r);   // 1 打を値として読む入力待ち（read-char・read-key-sequence）
+  void popKeyValueReader(KeyValueReader* r);
   // 動いているコマンド（runCommand）が戻った後に fn を走らせる（コマンドでないときはすぐ）。状態のコマンドが結果の記録（search-forward など）を
   // 入れ子でなく最も外側の呼び出しとして流すのに使う（マクロの記録の口は入れ子の呼び出しを記録しない）
   void afterCommand(std::function<void()> fn);
@@ -495,6 +508,7 @@ class Editor {
   struct Impl;
   std::unique_ptr<Impl> impl_;
   void closeCompletions();
+  void dispatchKey(const std::wstring& rawKey);   // handleKey の本体（窓の打鍵と、1 文字の確定〔handleText〕の共通の入口）
   bool handlePrefixKey(const std::wstring& key);  // 前置引数のキーを食べたら真（段 2 でキー状態とコマンドにする）
   CommandRegistry commands_;
   KeymapService keymaps_;

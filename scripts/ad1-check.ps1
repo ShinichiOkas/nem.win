@@ -7,6 +7,8 @@
 #                  - キー名らしい変数（k・key・rawKey・keyName・seq・k[0] ほか）と 1 字のリテラルを比べる（変数名に依らず、キーを扱うファイルでは 1 字の比較・case 'x' も数える）
 #                  - キー名の表（std::map・set・static const の初期化子）・キー名の定数
 #   R2 onkey     キーを受ける入口を実装する（KeyReader の派生・onKey・onText・CellSource の key・text）
+#                  - 対象外: 1 打を値として読む入力待ち（read-char・read-key-sequence。共通仕様 §2.1・段 3）。基底は KeyValueReader（KeyReader の派生ではない別の名前。入口は take）。
+#                    キーの意味を決めない読み取りだけを置く。キー名の比較・キー名の表は R1 が、キーを扱うファイルとして（KeyValueReader も語に含める）同じに数える
 #   R3 handlekey コマンドや内側の処理が handleKey を呼ぶ（許す呼び元 Core.cpp・NemApi.cpp・Conformance.cpp・Drive.cpp は、リテラルを渡す呼び出しだけ数える）
 #   R5 shelledit 窓・OS の層（src\shell・src\app・src\jshost・src\boundary）がバッファのポイント・マーク・本文などを直に変える
 #   R6 eventedit 窓・OS の事象を受ける中核の入口（View.cpp・Core.cpp・OpenRequest.cpp・Startup.cpp）が、コマンドを経ずに窓の選択・スクロール・フレームの閉じる・ファイルを開く・ポイント・マークを直に行う（接頭辞なしの呼び出しも数える）
@@ -87,7 +89,7 @@ $reCtxCase = Rx 'case\s+(?:L|u8|u|U)?''(?:\\.|[^''\\])''\s*:'
 $reKeyTable = Rx ('std::(?:unordered_)?(?:multi)?(?:map|set)\s*<[^;{}]*>\s*\w+\s*(?:=\s*)?\{[^;]*?(?:' + $lit + ')[^;]*?\}\s*;|\b(?:static|const|constexpr)\b[^;(){}]*?\w+\s*(?:\[\s*\w*\s*\])?\s*=\s*\{[^;]*?(?:' + $lit + ')[^;]*?\}\s*;')
 $reKeyConst = Rx ('(?:\b(?:static|const|constexpr)\b[^;(){}=]*?|\b(?:std::w?string(?:_view)?|auto|wchar_t\s*\*|char\s*\*)\s+)\w+\s*=\s*' + $lit + '\s*;')
 $reKeyDefine = Rx ('^[ \t]*#\s*define\s+\w+\s+(?:' + $lit + ')')   # #define QUITKEY L"C-g"（マクロ経由の比較）
-$reKeyCtx = Rx '\b(?:KeyReader|onKey|onText|handleKey|handleText|rawKey|keyName|KeyDispatcher|KeyEvent|Keymap|keymap)\b|\bkey::'
+$reKeyCtx = Rx '\b(?:KeyReader|KeyValueReader|onKey|onText|handleKey|handleText|rawKey|keyName|KeyDispatcher|KeyEvent|Keymap|keymap)\b|\bkey::'
 $reR2Alias = Rx '\busing\s+(\w+)\s*=[^;]*?\bKeyReader\b|\btypedef\b[^;]*?\bKeyReader\b[^;]*?(\w+)\s*;'   # KeyReader の別名（using KR = KeyReader）
 $reR2Entry = Rx '(?<![\w.>])(?!return\b|else\b|case\b|co_return\b|new\b)[\w:<>,*&]+\s+(?:\w+::)*on(?:Key|Text|Char)\w*\s*\(|\bstd::function\s*<[^;{}]*>\s*(?:\w+::)*on(?:Key|Text|Char)\w*\b'
 $reR2Cells = Rx '(?<![\w.>])(?!return\b|else\b|case\b)[\w:<>,*&]+\s+(?:\w+::)?(?:key|text|mouse|keyDown|keyPress|keyUp|char)\s*\(\s*(?:\w+::)*Editor\s*&'

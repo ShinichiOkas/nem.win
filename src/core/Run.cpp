@@ -106,6 +106,7 @@ void Editor::installExecuteHooks() {
 void Editor::keyboardQuit() {
   impl_->dispatcher.reset();
   impl_->prefixActive = false;
+  impl_->valueReaders.clear();
   while (!impl_->readers.empty()) {
     auto r = impl_->readers.back();
     impl_->readers.pop_back();
@@ -121,6 +122,20 @@ void Editor::keyboardQuit() {
   if (minibufferSelected()) abortMinibuffer();
   message(L"Quit");
   beep();
+}
+
+void Editor::pushKeyValueReader(std::shared_ptr<KeyValueReader> r) {
+  impl_->valueReaders.push_back(std::move(r));
+  dirty = true;
+}
+void Editor::popKeyValueReader(KeyValueReader* r) {
+  for (auto it = impl_->valueReaders.begin(); it != impl_->valueReaders.end(); ++it) {
+    if (it->get() == r) {
+      impl_->valueReaders.erase(it);
+      dirty = true;
+      return;
+    }
+  }
 }
 
 void Editor::pushReader(std::shared_ptr<KeyReader> r) {
@@ -225,7 +240,9 @@ std::shared_ptr<KeyState> Editor::topKeyState() const { return impl_->keyStates.
 
 const std::wstring& Editor::lastCommandEvent() const { return impl_->lastEvent; }
 
-void Editor::handleKey(const std::wstring& rawKey) {
+void Editor::handleKey(const std::wstring& rawKey) { dispatchKey(rawKey); }
+
+void Editor::dispatchKey(const std::wstring& rawKey) {
   const std::wstring k = key::normalize(rawKey);
   dirty = true;
   // ---- キー状態（引き順の 0 番。ad1-commands §5.1）: 状態のキーマップに割り当てがあれば、そのコマンドを呼ぶ。
@@ -244,6 +261,22 @@ void Editor::handleKey(const std::wstring& rawKey) {
       popKeyState(state.get());
       state.reset();
     }
+  }
+  // ---- 1 打を値として読む入力待ち（read-char・read-key-sequence）: キーの意味を決めず、1 打を値として渡す。
+  // 中断（C-g）はここ 1 か所で、鍵の層の判定（key::isQuitKey）で扱う
+  if (!state && !impl_->valueReaders.empty()) {
+    auto r = impl_->valueReaders.back();
+    if (key::isQuitKey(k)) {
+      popKeyValueReader(r.get());
+      message(L"Quit");
+      return;
+    }
+    try {
+      r->take(*this, k);
+    } catch (const NemError& e) {
+      message(e.message);
+    }
+    return;
   }
   if (!state && !impl_->readers.empty()) {
     auto r = impl_->readers.back();
@@ -355,6 +388,11 @@ void Editor::handleText(const std::wstring& s) {
     state->exitAndProcess(*this);  // 文字のコマンドの無い状態は、終えてから普通に入れる
     popKeyState(state.get());
   }
+  if (impl_->keyStates.empty() && !impl_->valueReaders.empty()) {  // 1 打を値として読む入力待ちは、確定した文字列もそのまま値として受ける
+    auto r = impl_->valueReaders.back();
+    r->take(*this, s);
+    return;
+  }
   if (impl_->keyStates.empty() && !impl_->readers.empty()) {  // 状態があるときの 1 文字は、下の handleKey が状態のキーマップで引く
     auto r = impl_->readers.back();
     if (r->onText(*this, s)) return;
@@ -362,7 +400,7 @@ void Editor::handleText(const std::wstring& s) {
   }
   if (single && impl_->keyStates.empty() && !impl_->dispatcher.pending() && !impl_->prefixActive && completionKey(s)) return;
   if (single) {
-    handleKey(s == L" " ? std::wstring(L"SPC") : s);
+    dispatchKey(key::fromText(s));  // 1 文字は打鍵と同じ入口（文字→キー名の翻訳は鍵の層）
     return;
   }
   // 2 文字以上の確定（日本語の変換の結果）は、打ちかけのキー列を捨てて入れる（keys §2.4 の 2）
@@ -456,6 +494,7 @@ bool Editor::minibufferInFrame(FrameId id) const {
 
 void Editor::leaveTransientInput() {
   impl_->dispatcher.reset();
+  impl_->valueReaders.clear();
   while (!impl_->readers.empty()) {
     auto r = impl_->readers.back();
     impl_->readers.pop_back();
@@ -774,18 +813,14 @@ Completer Editor::fileCompleter(bool directoriesOnly) {
 // ---- 1 文字の読み取り・y/n
 
 namespace {
-class OneChar final : public KeyReader {
+// read-char: 次の 1 打を値として読む。キーの意味は決めない（中断の C-g は Editor が鍵の層の判定で扱う）
+class OneChar final : public KeyValueReader {
  public:
   OneChar(std::wstring p, std::function<void(const std::wstring&)> done) : prompt_(std::move(p)), done_(std::move(done)) {}
-  bool onKey(Editor& ed, const std::wstring& key) override {
+  void take(Editor& ed, const std::wstring& key) override {
     auto keep = done_;
-    ed.popReader(this);
-    if (key == L"C-g") {
-      ed.message(L"Quit");
-      return true;
-    }
+    ed.popKeyValueReader(this);
     keep(key);
-    return true;
   }
   std::wstring prompt() const override { return prompt_; }
 
@@ -821,7 +856,7 @@ class YesNoKey final : public KeyReader {
 
 void Editor::readChar(const std::wstring& prompt, std::function<void(const std::wstring&)> done) {
   clearMessage();
-  pushReader(std::make_shared<OneChar>(prompt, std::move(done)));
+  pushKeyValueReader(std::make_shared<OneChar>(prompt, std::move(done)));
 }
 
 void Editor::yOrN(const std::wstring& prompt, std::function<void(bool)> done) {
