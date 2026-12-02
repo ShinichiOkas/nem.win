@@ -1,0 +1,361 @@
+{
+  "doc": "マウスの事象（ad1-commands §8.1・keys.md §1.3）: 事象名（<down-mouse-1> ほか）が mouse-*・mwheel-scroll に引かれる（where-is）・押す（窓を選びポイントを置きマークを外す）・ドラッグ（start から position までが領域）・離す・2 回押しの語（forward-word と同じ定義）・3 回押しの行・離しで領域が消えない・修飾つきのクリックは捨てる（誤りにしない）・左でないボタンとモードラインは窓を選ぶだけ・コマンドを直接呼べる（window・position・start の検査）・押す系の事象は isearch を終える・ホイールの縦",
+  "name": "29-mouse-events",
+  "steps": [
+    {
+      "call": "where-is",
+      "args": {
+        "name": "mouse-set-point"
+      },
+      "expect": "<mouse-1>"
+    },
+    {
+      "call": "where-is",
+      "args": {
+        "name": "mouse-drag-region"
+      },
+      "expect": "<double-down-mouse-1>"
+    },
+    {
+      "call": "where-is",
+      "args": {
+        "name": "mouse-set-region"
+      },
+      "expect": "<drag-motion-mouse-1>"
+    },
+    {
+      "call": "where-is",
+      "args": {
+        "name": "mouse-select-window"
+      },
+      "expect": "<down-mouse-2>"
+    },
+    {
+      "call": "where-is",
+      "args": {
+        "name": "mwheel-scroll"
+      },
+      "expect": "<wheel-down>"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "alpha beta gamma\nsecond line\nthird"
+      },
+      "expect": 34
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "event": "<down-mouse-1>",
+      "context": {
+        "position": 8
+      }
+    },
+    {
+      "call": "point",
+      "expect": 8
+    },
+    {
+      "call": "region",
+      "expect": null
+    },
+    {
+      "event": "<drag-motion-mouse-1>",
+      "context": {
+        "start": 8,
+        "position": 13
+      }
+    },
+    {
+      "call": "region",
+      "expect": {
+        "start": 8,
+        "end": 13,
+        "text": "ta ga",
+        "active": true
+      }
+    },
+    {
+      "event": "<drag-mouse-1>",
+      "context": {
+        "start": 8,
+        "position": 13
+      }
+    },
+    {
+      "call": "region",
+      "expect": {
+        "start": 8,
+        "end": 13,
+        "text": "ta ga",
+        "active": true
+      }
+    },
+    {
+      "event": "<drag-motion-mouse-1>",
+      "context": {
+        "start": 8,
+        "position": 8
+      }
+    },
+    {
+      "call": "point",
+      "expect": 13
+    },
+    {
+      "event": "<down-mouse-1>",
+      "context": {
+        "position": 20
+      }
+    },
+    {
+      "call": "point",
+      "expect": 20
+    },
+    {
+      "call": "region",
+      "expect": {
+        "start": 8,
+        "end": 20,
+        "text": "ta gamma\nsec",
+        "active": false
+      }
+    },
+    {
+      "event": "<double-down-mouse-1>",
+      "context": {
+        "position": 8,
+        "click-count": 2
+      }
+    },
+    {
+      "call": "region",
+      "expect": {
+        "start": 6,
+        "end": 10,
+        "text": "beta",
+        "active": true
+      }
+    },
+    {
+      "call": "point",
+      "expect": 10
+    },
+    {
+      "event": "<double-mouse-1>",
+      "context": {
+        "position": 8
+      }
+    },
+    {
+      "call": "region",
+      "expect": {
+        "start": 6,
+        "end": 10,
+        "text": "beta",
+        "active": true
+      }
+    },
+    {
+      "event": "<triple-down-mouse-1>",
+      "context": {
+        "position": 20,
+        "click-count": 3
+      }
+    },
+    {
+      "call": "region",
+      "expect": {
+        "start": 17,
+        "end": 29,
+        "text": "second line\n",
+        "active": true
+      }
+    },
+    {
+      "event": "C-<down-mouse-1>",
+      "context": {
+        "position": 0
+      }
+    },
+    {
+      "call": "point",
+      "expect": 29
+    },
+    {
+      "call": "current-message",
+      "expect": ""
+    },
+    {
+      "event": "<mouse-1>",
+      "context": {
+        "position": 3
+      }
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "event": "<down-mouse-3>",
+      "context": {
+        "position": 20
+      }
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "event": "<mode-line> <down-mouse-1>"
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "call": "mouse-set-point",
+      "args": {
+        "position": 5
+      },
+      "expect": 5
+    },
+    {
+      "call": "mouse-set-point",
+      "args": {
+        "position": 99999
+      },
+      "expect": 34
+    },
+    {
+      "call": "mouse-set-point",
+      "args": {
+        "position": 1,
+        "window": 99999
+      },
+      "error": true
+    },
+    {
+      "call": "mouse-set-point",
+      "args": {},
+      "error": true
+    },
+    {
+      "call": "mouse-set-region",
+      "args": {
+        "start": 2,
+        "position": 2
+      },
+      "expect": null
+    },
+    {
+      "call": "mouse-set-region",
+      "args": {
+        "start": 2,
+        "position": 7
+      },
+      "expect": 7
+    },
+    {
+      "call": "region",
+      "expect": {
+        "start": 2,
+        "end": 7,
+        "text": "pha b",
+        "active": true
+      }
+    },
+    {
+      "call": "mouse-drag-region",
+      "args": {
+        "position": 1,
+        "click-count": 2
+      },
+      "expect": 5
+    },
+    {
+      "call": "mouse-select-window",
+      "expect": null
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "second"
+    },
+    {
+      "call": "where-is",
+      "args": {
+        "name": "isearch-repeat-forward"
+      },
+      "expect": "C-M-s"
+    },
+    {
+      "event": "<down-mouse-1>",
+      "context": {
+        "position": 2
+      }
+    },
+    {
+      "call": "where-is",
+      "args": {
+        "name": "isearch-repeat-forward"
+      },
+      "expect": null
+    },
+    {
+      "call": "point",
+      "expect": 2
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\nl15\nl16\nl17\nl18\nl19\nl20\nl21\nl22\nl23\nl24\nl25\nl26\nl27\nl28\nl29\nl30\nl31\nl32\nl33\nl34\nl35\nl36\nl37\nl38\nl39\nl40\n"
+      },
+      "expect": 151
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "event": "<wheel-down>",
+      "context": {
+        "rows": 3
+      }
+    },
+    {
+      "call": "point",
+      "expect": 9
+    },
+    {
+      "event": "<wheel-up>",
+      "context": {
+        "rows": -3
+      }
+    },
+    {
+      "call": "point",
+      "expect": 9
+    }
+  ]
+}

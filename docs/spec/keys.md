@@ -52,6 +52,27 @@ C-c C-c p      ESC x      M-g M-g      C-/         C-_
 - Control＋Shift＋文字のキー名: Shift を文字に畳み、`C-a` として扱う（**推奨**。OS が Control＋Shift＋文字を区別して届けても同じ）。
 - 修飾つきの `ESC`（Control＋Esc など）は修飾を落として `ESC` になる（§2.3）。
 
+### 1.3 位置つきの事象名（マウス）— 必須
+
+マウスの事象は、**キー名と同じ書き方の事象名**にして keymaps で引く（AD-1: 操作はコマンドで、キーとマウスは割り当てにすぎない。ad1-commands §8.1）。窓の層が OS のマウスのメッセージを「事象名＋事象の持ち物」に翻訳して中核の `handleEvent(event)` へ流す。`handleEvent` は `handleKey` と同じ引き順（§4.2）でキーマップを引き、割り当てのコマンドを**名前で呼ぶ**。事象の持ち物（窓の id・本文の位置・押した位置・押した回数・ホイールの量）は、**コマンドの引数の名前に合う物を解決済みの引数として渡す**（AD-2）。割り当ての無い事象（離した・修飾つきのクリックなど）は何もせず捨てる（`is undefined` を出さず、鳴らさない）。
+
+| 事象名 | いつ | 持ち物（＝コマンドの引数の名前） |
+|---|---|---|
+| `<down-mouse-1>`・`<down-mouse-2>`・`<down-mouse-3>` | 左・中・右のボタンを押した | `window`・`position`（押した位置。0 始まり）・`click-count`（1） |
+| `<double-down-mouse-1>`・`<triple-down-mouse-1>` | 2・3 回目の押し（2 回押しの時間の内に同じ窓の同じ位置を押す） | 同じ。`click-count` は 2・3 |
+| `<drag-motion-mouse-1>` | 押したまま動いた（1 画面の更新に 1 回に束ねる） | `window`・`start`（押した位置）・`position`（今の位置） |
+| `<drag-mouse-1>` | 動いてから離した | 同じ |
+| `<mouse-1>` | 動かずに離した | `window`・`position`（押した位置と同じ。手の揺れで変わらない） |
+| `<wheel-up>`・`<wheel-down>` | 縦のホイール | `window`・`rows`（上へ −3・下へ 3。表示行の数） |
+| `<wheel-left>`・`<wheel-right>`・`S-<wheel-up>`・`S-<wheel-down>` | 横のホイール・Shift＋ホイール | `window`・`columns`（左へ −4・右へ 4。桁の数） |
+
+- ボタンの番号は Emacs と同じ（左 1・中 2・右 3）。修飾（`C-`・`M-`・`S-`）は他のキーと同じ書き方で名前の前に付ける（`S-<wheel-up>`・`C-<down-mouse-1>`）。割り当ては修飾ごと。**修飾つきのクリックに既定の割り当ては無い**（捨てる）
+- 2 回押し・3 回押しの離しは `<double-mouse-1>`・`<triple-mouse-1>`（既定の割り当て無し。選んだ語・行を離しで消さない）
+- **領域**: 本文でない領域の押下は、領域の名前のキーを前に付けたキー列で引く。モードラインは `<mode-line> <down-mouse-1>`（Emacs の `[mode-line down-mouse-1]` と同じ形）。ミニバッファの入力の押下は、本文と同じ事象名で `window` が 0（ミニバッファの窓）
+- `window` は事象が運ぶ窓の id（省略は選んでいる窓）。`position`・`start` は本文の位置（0 始まりの書記素）。`rows`・`columns` は符号つき（下・右が正）。窓・見える行・書記素から位置を引く規則は display.md §8
+- **引く窓**: 事象の窓のバッファのモードのキーマップを引く（選んでいない窓・端末の窓へのホイールでも、その窓のバッファで引く）。端末のバッファの事象は `terminal` のキーマップが先に引く（terminal.md §6・§8）
+- **キー状態**（isearch など。§4.2 の 0 番）: 押す系（`<down-mouse-*>`・`<double-down-…>`・`<triple-down-…>`）の事象は、状態のキーマップに割り当てが無ければ状態を終えて、その事象を普通に処理する（ad1-commands §5.1 の `exit-and-process`）。ホイール・ドラッグ・離しは状態を終えない
+
 ---
 
 ## 2. OS のキーイベントからキー名への変換
@@ -157,7 +178,7 @@ C-c C-c p      ESC x      M-g M-g      C-/         C-_
 
 | キーマップ | 作り方 |
 |---|---|
-| 全体（global） | 既定の割り当て。`nem.bindKey(キー列, コマンド名)` は全体に足す |
+| 全体（global） | 既定の割り当て。`nem.bindKey(キー列, コマンド名)` は全体に足す。マウスの事象名（§1.3）の割り当ても全体に置く（`<down-mouse-1>` → `mouse-drag-region` ほか） |
 | ミニバッファ | `RET`・`C-m`・`C-j` → `exit-minibuffer`、`TAB` → `minibuffer-complete`、`SPC` → `minibuffer-complete-word`、`C-g` → `keyboard-quit`、履歴（`M-p`・`M-n`・`<up>`・`<down>`） |
 | 端末 | 端末のバッファで使う。`C-c C-c` → `terminal-interrupt`、`C-c C-j` → `terminal-copy-mode`、`C-c C-k` → `terminal-char-mode` |
 | キー状態ごと（`isearch`） | 検索中だけ効くキーマップ（キー状態。ad1-commands §5.1）。`C-s`・`C-M-s` → `isearch-repeat-forward`、`C-r`・`C-M-r` → `isearch-repeat-backward`、`DEL` → `isearch-delete-char`、`RET`・`C-m` → `isearch-exit`、`C-g` → `isearch-abort`、`C-w` → `isearch-yank-word-or-char`、`C-j`・`C-i`・`TAB`・`S-SPC` → `isearch-printing-char`。文字キー・`SPC` は割り当てに並べず、`isearch-printing-char` へ暗黙に引く。割り当ては built-in の `bindings.js`（宣言）が持つ。registry の `keymaps.isearch` |

@@ -3269,6 +3269,133 @@
       "returnType" : "object"
     },
     {
+      "doc" : "マウスで押した（<down-mouse-1>）: 窓を選び、ポイントを押した位置に置き、マークを外す。click-count が 2 なら押した所の語（forward-word と同じ語の定義）、3 なら行（改行を含む）を領域にする。ミニバッファの入力を押したら、そこにポイントを置いてミニバッファを選ぶ。事象の窓・位置・押した回数は呼び出しの文脈から引数に解決して呼ぶ（記録しない。外の口からは window・position を明示して呼べる）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<double-down-mouse-1>",
+        "<down-mouse-1>",
+        "<triple-down-mouse-1>"
+      ],
+      "name" : "mouse-drag-region",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "事象の窓の番号（窓の id。0 はミニバッファの窓。省略で選んでいる窓）",
+          "name" : "window",
+          "required" : false,
+          "type" : "integer"
+        },
+        {
+          "doc" : "ポイントを置く位置（0 始まり）。範囲の外は端に丸める",
+          "name" : "position",
+          "required" : true,
+          "type" : "integer"
+        },
+        {
+          "default" : 1,
+          "doc" : "押した回数（2 で語・3 で行を選ぶ。1 は選ばない）",
+          "name" : "click-count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "移った位置（ミニバッファが開いていないのにミニバッファの窓を指したときは null）",
+      "returnType" : "integer|null"
+    },
+    {
+      "doc" : "マウスで窓を選ぶだけ（モードラインの押下・左でないボタンの押下）。ミニバッファが開いていればそこから出る。ミニバッファの窓（window が 0）は何もしない（記録しない）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<down-mouse-2>",
+        "<down-mouse-3>",
+        "<mode-line> <double-down-mouse-1>",
+        "<mode-line> <down-mouse-1>",
+        "<mode-line> <down-mouse-2>",
+        "<mode-line> <down-mouse-3>"
+      ],
+      "name" : "mouse-select-window",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "事象の窓の番号（窓の id。0 はミニバッファの窓。省略で選んでいる窓）",
+          "name" : "window",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "マウスのクリック（動かずに離した <mouse-1>）: 窓を選び、ポイントをその位置に置く。ミニバッファの入力ならそこへ置く。ミニバッファを選んでいる間にほかの窓の位置を指しても何もしない（記録しない）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<mouse-1>"
+      ],
+      "name" : "mouse-set-point",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "事象の窓の番号（窓の id。0 はミニバッファの窓。省略で選んでいる窓）",
+          "name" : "window",
+          "required" : false,
+          "type" : "integer"
+        },
+        {
+          "doc" : "ポイントを置く位置（0 始まり）。範囲の外は端に丸める",
+          "name" : "position",
+          "required" : true,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "移った位置（何もしなかったときは null）",
+      "returnType" : "integer|null"
+    },
+    {
+      "doc" : "マウスのドラッグ（押したまま動いた <drag-motion-mouse-1>・動いてから離した <drag-mouse-1>）: 引き始めの位置 start から今の位置 position までを領域にする（マークを start に置いて有効にし、ポイントを position へ）。選んでいる窓の中だけ。start と position が同じなら何もしない（記録しない）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<drag-motion-mouse-1>",
+        "<drag-mouse-1>"
+      ],
+      "name" : "mouse-set-region",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "事象の窓の番号（窓の id。0 はミニバッファの窓。省略で選んでいる窓）",
+          "name" : "window",
+          "required" : false,
+          "type" : "integer"
+        },
+        {
+          "doc" : "引き始めの位置（押した位置。0 始まり）",
+          "name" : "start",
+          "required" : true,
+          "type" : "integer"
+        },
+        {
+          "doc" : "今の位置（0 始まり）",
+          "name" : "position",
+          "required" : true,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "移った位置（何もしなかったときは null）",
+      "returnType" : "integer|null"
+    },
+    {
       "doc" : "行頭へ",
       "implemented" : true,
       "interactive" : false,
@@ -3298,6 +3425,47 @@
 
       ],
       "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "マウスのホイールで窓を動かす（窓は選ばない）。rows は表示行の数（負は前・上へ。ポイントは窓の中へ寄せる。display.md §8）、columns は桁の数（負は左へ。手の横スクロール。折り返す表示では動かない）。columns があれば横、無ければ縦（rows は省略で 3）。横のホイールと Shift+ホイールは columns（記録しない）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<wheel-down>",
+        "<wheel-left>",
+        "<wheel-right>",
+        "<wheel-up>",
+        "S-<wheel-down>",
+        "S-<wheel-up>"
+      ],
+      "name" : "mwheel-scroll",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "事象の窓の番号（窓の id。0 はミニバッファの窓。省略で選んでいる窓）",
+          "name" : "window",
+          "required" : false,
+          "type" : "integer"
+        },
+        {
+          "default" : null,
+          "doc" : "縦に動かす表示行の数（符号つき。下が正。省略で 3）",
+          "name" : "rows",
+          "required" : false,
+          "type" : "integer"
+        },
+        {
+          "default" : null,
+          "doc" : "横に動かす桁の数（符号つき。右が正）。あれば縦ではなく横",
+          "name" : "columns",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
       "remote" : "write",
       "returns" : "",
       "returnType" : "null"
@@ -5806,8 +5974,32 @@
         "key" : "<deletechar>"
       },
       {
+        "command" : "mouse-drag-region",
+        "key" : "<double-down-mouse-1>"
+      },
+      {
+        "command" : "mouse-drag-region",
+        "key" : "<down-mouse-1>"
+      },
+      {
+        "command" : "mouse-select-window",
+        "key" : "<down-mouse-2>"
+      },
+      {
+        "command" : "mouse-select-window",
+        "key" : "<down-mouse-3>"
+      },
+      {
         "command" : "next-line",
         "key" : "<down>"
+      },
+      {
+        "command" : "mouse-set-region",
+        "key" : "<drag-motion-mouse-1>"
+      },
+      {
+        "command" : "mouse-set-region",
+        "key" : "<drag-mouse-1>"
       },
       {
         "command" : "move-end-of-line",
@@ -5890,6 +6082,26 @@
         "key" : "<left>"
       },
       {
+        "command" : "mouse-select-window",
+        "key" : "<mode-line> <double-down-mouse-1>"
+      },
+      {
+        "command" : "mouse-select-window",
+        "key" : "<mode-line> <down-mouse-1>"
+      },
+      {
+        "command" : "mouse-select-window",
+        "key" : "<mode-line> <down-mouse-2>"
+      },
+      {
+        "command" : "mouse-select-window",
+        "key" : "<mode-line> <down-mouse-3>"
+      },
+      {
+        "command" : "mouse-set-point",
+        "key" : "<mouse-1>"
+      },
+      {
         "command" : "scroll-up-command",
         "key" : "<next>"
       },
@@ -5902,8 +6114,28 @@
         "key" : "<right>"
       },
       {
+        "command" : "mouse-drag-region",
+        "key" : "<triple-down-mouse-1>"
+      },
+      {
         "command" : "previous-line",
         "key" : "<up>"
+      },
+      {
+        "command" : "mwheel-scroll",
+        "key" : "<wheel-down>"
+      },
+      {
+        "command" : "mwheel-scroll",
+        "key" : "<wheel-left>"
+      },
+      {
+        "command" : "mwheel-scroll",
+        "key" : "<wheel-right>"
+      },
+      {
+        "command" : "mwheel-scroll",
+        "key" : "<wheel-up>"
       },
       {
         "command" : "undo",
@@ -6352,6 +6584,14 @@
       {
         "command" : "newline",
         "key" : "RET"
+      },
+      {
+        "command" : "mwheel-scroll",
+        "key" : "S-<wheel-down>"
+      },
+      {
+        "command" : "mwheel-scroll",
+        "key" : "S-<wheel-up>"
       },
       {
         "command" : "newline",

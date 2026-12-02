@@ -338,102 +338,148 @@ view::SnapshotPtr Editor::buildSnapshot() {
   return s;
 }
 
-void Editor::handleMouse(const input::MouseEvent& e) {
-  if (e.lineIndex == -3) {  // ミニバッファの入力を押した: ポイントを置く（W-30。nem.mac には無い）
-    const bool press = e.kind == input::MouseEvent::Kind::Down || e.kind == input::MouseEvent::Kind::DoubleClick;
-    if (press && e.button == 0 && minibufferActive()) {
-      selectMinibuffer();
-      if (Buffer* m = buffer(BufferId{impl_->minibufferId})) {
-        m->setPoint(e.grapheme);
-        m->markActive = false;
-        dirty = true;
-      }
-    }
-    return;
-  }
-  Window* w = window(e.window);
-  if (!w) return;
-  Buffer* b = buffer(w->buffer);
-  if (!b) return;
-  if (auto cells = b->cells; cells && !minibufferActive() && cells->mouse(*this, *w, e)) {
-    dirty = true;
-    return;
-  }
-  if (e.kind == input::MouseEvent::Kind::Wheel) {
-    // 上へ回すと前の行
-    const bool back = e.wheelDelta > 0;
-    const Pos p = windowPoint(*w);
-    if (e.modifiers.find(L"S-") != std::wstring::npos) {  // 横のホイール（Shift+ホイールも）: 手の横スクロール（display.md §8）
-      scrollColumns(*this, *w, *b, p, back ? -4 : 4);
-    } else {  // 縦は表示行の単位。ポイントは窓の中へ寄せる
-      const Pos to = scrollRows(*this, *w, *b, p, back ? -3 : 3);
-      if (to != p) setWindowPoint(*w, to);
-    }
-    dirty = true;
-    return;
-  }
+// マウスの事象の翻訳（ad1-commands §8.1）。窓の層が送る事象（窓・見える行・書記素）を「事象名＋事象の持ち物」にして返す。
+// ここは窓の id・本文の位置を引くだけで、ポイント・マーク・窓の選択・スクロールは変えない（それはコマンドの仕事。mouse-*・mwheel-scroll）。
+// 押した位置（start）・押した回数（click-count）は事象の側の持ち物で、押し始めからの覚え（impl_->mouse）に持つ。
+std::optional<Editor::PositionedEvent> Editor::mouseEvent(const input::MouseEvent& e) {
   using Kind = input::MouseEvent::Kind;
-  // ドラッグの起点（nem.mac の dragAnchor）。押した位置を覚え、マークはドラッグが始まってから置く。
-  struct DragAnchor { std::optional<Pos> pos; };
-  if (e.kind == Kind::Up) {
-    b->ensure<DragAnchor>(L"mouse-drag").pos.reset();
-    return;
-  }
-  if (minibufferActive()) {  // 開いている間に押した窓は選べる（concepts.md §7）
-    if (e.kind == Kind::Down || e.kind == Kind::DoubleClick) leaveMinibuffer(w->id);
-    else if (minibufferSelected()) return;
-  }
-  // 押した見える行 → 本文の位置（折り返しの続きの行は、行の中の始まりを足す・W-32）
-  const int row = std::max(0, e.lineIndex);
-  LineNo line = w->top + row;
-  Pos from = 0, limit = -1;
-  if (row < static_cast<int>(w->shown.size())) {
-    const Window::ShownRow& r = w->shown[static_cast<std::size_t>(row)];
-    line = r.line;
-    from = r.start;
-    if (!r.last) limit = r.end - 1;  // 次の見える行の頭へは行かない
-  }
-  Pos pos;
-  if (e.lineIndex == -1 || line >= b->text.lineCount()) {
-    pos = b->size();
+  auto& track = impl_->mouse;
+  const int button = e.button == 0 ? 1 : (e.button == 2 ? 2 : 3);  // 左 mouse-1・中 mouse-2・右 mouse-3（Emacs と同じ番号）
+  const std::wstring n = std::to_wstring(button);
+  auto named = [&](const std::wstring& base) { return key::normalize(e.modifiers + base); };
+
+  PositionedEvent ev;
+  ev.context = Value::obj();
+  const bool inMinibufferText = e.lineIndex == -3;  // ミニバッファの入力を押した（W-30）
+  if (inMinibufferText) {
+    if (e.kind == Kind::Wheel) return std::nullopt;
+    ev.window = WindowId{0};
+    ev.context.set(L"window", Value::integer(0));
+    ev.context.set(L"position", Value::integer(e.grapheme));
   } else {
-    pos = std::min<Pos>(b->text.lineStart(line) + from + e.grapheme, b->text.lineEnd(line));
-    if (limit >= 0) pos = std::min<Pos>(pos, b->text.lineStart(line) + limit);
-  }
-  if (e.kind == Kind::Down || e.kind == Kind::DoubleClick) {
-    selectWindow(w->id);
-    if (e.lineIndex == -2 || e.button != 0) {  // モードライン・左でないボタンは窓を選ぶだけ
+    Window* w = window(e.window);
+    if (!w) return std::nullopt;
+    Buffer* b = buffer(w->buffer);
+    if (!b) return std::nullopt;
+    if (auto cells = b->cells; cells && !minibufferActive() && cells->mouse(*this, *w, e)) {  // 端末のバッファ（段 4 で terminal-mouse へ）
       dirty = true;
-      return;
+      return std::nullopt;
     }
-    b->markActive = false;
-    b->setPoint(pos);
-    b->ensure<DragAnchor>(L"mouse-drag").pos = pos;
-    if (e.kind == Kind::DoubleClick) {  // 2 回押しで語を選ぶ（字・数字・_）
-      auto isWord = [&](Pos p) {
-        const std::wstring g = b->substring(p, p + 1);
-        return !g.empty() && (g[0] == L'_' || IsCharAlphaNumericW(g[0]) || (g[0] >= 0xD800 && g[0] <= 0xDBFF));
-      };
-      Pos from = pos, to = pos;
-      while (from > 0 && isWord(from - 1)) --from;
-      while (to < b->size() && isWord(to)) ++to;
-      if (from < to) {
-        b->setMark(from);
-        b->markActive = true;
-        b->setPoint(to);
+    ev.window = w->id;
+    ev.context.set(L"window", Value::integer(w->id.v));
+    if (e.kind == Kind::Wheel) {
+      // 上へ回すと前の行（rows・columns は符号つき。縦は表示行の単位・横は桁。display.md §8）
+      const bool back = e.wheelDelta > 0;
+      ev.name = named(back ? L"<wheel-up>" : L"<wheel-down>");
+      const auto parsed = key::parse(ev.name);
+      if (parsed && parsed->shift) ev.context.set(L"columns", Value::integer(back ? -4 : 4));  // 横のホイール（Shift+ホイールも）
+      else ev.context.set(L"rows", Value::integer(back ? -3 : 3));
+      return ev;
+    }
+    if (e.lineIndex == -2) {
+      ev.area = L"mode-line";
+    } else {
+      // 押した見える行 → 本文の位置（折り返しの続きの行は、行の中の始まりを足す・W-32）
+      const int row = std::max(0, e.lineIndex);
+      LineNo line = w->top + row;
+      Pos from = 0, limit = -1;
+      if (row < static_cast<int>(w->shown.size())) {
+        const Window::ShownRow& r = w->shown[static_cast<std::size_t>(row)];
+        line = r.line;
+        from = r.start;
+        if (!r.last) limit = r.end - 1;  // 次の見える行の頭へは行かない
       }
+      Pos pos;
+      if (e.lineIndex == -1 || line >= b->text.lineCount()) {
+        pos = b->size();
+      } else {
+        pos = std::min<Pos>(b->text.lineStart(line) + from + e.grapheme, b->text.lineEnd(line));
+        if (limit >= 0) pos = std::min<Pos>(pos, b->text.lineStart(line) + limit);
+      }
+      ev.context.set(L"position", Value::integer(pos));
     }
-    message(L"");
-  } else if (e.kind == Kind::Drag && e.lineIndex != -2 && w->id == selectedWindow().id) {
-    const std::optional<Pos> anchor = b->ensure<DragAnchor>(L"mouse-drag").pos;
-    if (!anchor || *anchor == pos) return;
-    if (!b->markActive) {
-      b->setMark(*anchor);
-      b->markActive = true;
-    }
-    b->setPoint(pos);
   }
+  const Value* posValue = ev.context.get(L"position");
+  const Pos pos = posValue && posValue->isInt() ? static_cast<Pos>(posValue->i) : -1;
+
+  if (e.kind == Kind::Down || e.kind == Kind::DoubleClick) {
+    // 2 回押しの直後（2 回押しの時間の内・同じ窓・同じ位置）の次の 1 回は 3 回目
+    int clicks = e.kind == Kind::DoubleClick ? 2 : 1;
+    const auto now = std::chrono::steady_clock::now();
+    if (clicks == 1 && track.haveDouble && track.lastDoubleWindow == ev.window && track.lastDoublePos == pos && pos >= 0 &&
+        now - track.lastDouble <= std::chrono::milliseconds(GetDoubleClickTime()))
+      clicks = 3;
+    track.haveDouble = clicks == 2;
+    if (clicks == 2) {
+      track.lastDouble = now;
+      track.lastDoubleWindow = ev.window;
+      track.lastDoublePos = pos;
+    }
+    track.start = pos >= 0 ? std::optional<Pos>(pos) : std::nullopt;
+    track.window = ev.window;
+    track.clicks = clicks;
+    track.dragged = false;
+    ev.press = true;
+    ev.name = named(clicks == 1 ? L"<down-mouse-" + n + L">" : clicks == 2 ? L"<double-down-mouse-" + n + L">" : L"<triple-down-mouse-" + n + L">");
+    ev.context.set(L"click-count", Value::integer(clicks));
+    return ev;
+  }
+  // 押した後の動き・離した: 押した位置（start）を持ち物にする
+  if (track.start && track.window == ev.window) ev.context.set(L"start", Value::integer(*track.start));
+  if (e.kind == Kind::Drag) {
+    track.dragged = true;
+    ev.name = named(L"<drag-motion-mouse-" + n + L">");
+    return ev;
+  }
+  // 離した: 動いてから離したか・2・3 回押しの後か・ただのクリックか
+  const bool dragged = track.dragged;
+  const int clicks = track.clicks;
+  // 動かずに離したときは、押した位置が位置（手の揺れで別の字にならない。Emacs の click は始まりと終わりが同じ位置）
+  if (!dragged && track.start && track.window == ev.window) ev.context.set(L"position", Value::integer(*track.start));
+  track.start.reset();
+  track.dragged = false;
+  track.clicks = 0;
+  ev.name = named(dragged ? L"<drag-mouse-" + n + L">" : clicks == 2 ? L"<double-mouse-" + n + L">" : clicks == 3 ? L"<triple-mouse-" + n + L">" : L"<mouse-" + n + L">");
+  return ev;
+}
+
+// 位置つきの事象を、キーと同じ引き順（keys.md §4.2）で引いて、コマンドを名前で呼ぶ（ad1-commands §8.1）。キー名の比較で操作はしない。
+void Editor::handleEvent(const PositionedEvent& ev) {
   dirty = true;
+  const std::wstring name = key::normalize(ev.name);
+  // キー状態（isearch など）は、押す系の事象に割り当てが無ければ終えて、その事象を普通に処理する（§5.1。isearch-allow-prefix の対象は前置引数だけ）
+  if (auto state = topKeyState(); state && ev.press && !impl_->dispatcher.pending()) {
+    bool bound = false;
+    if (const Keymap* m = keymaps_.find(state->keymapName())) {
+      const Keymap::WhenFn* when = keymaps_.keyWhen ? &keymaps_.keyWhen : nullptr;
+      bound = m->lookup({name}, when).kind != Keymap::Kind::None;
+    }
+    if (!bound) {
+      state->exitAndProcess(*this);
+      popKeyState(state.get());
+    }
+  }
+  // 引く窓のバッファのモード（選んでいない窓・端末の窓へのホイールでも、その窓のバッファのキーマップを引く）
+  BufferId id = current().id;
+  if (ev.window.v)
+    if (Window* w = window(ev.window)) id = w->buffer;
+  KeymapStack stack = modes_.keymapStack(id, false);
+  stack.global = &keymaps_.global;
+  std::vector<std::wstring> keys;
+  if (!ev.area.empty()) keys.push_back(L"<" + ev.area + L">");
+  keys.push_back(name);
+  const Keymap::Lookup hit = resolveKey(stack, keys);
+  if (hit.kind != Keymap::Kind::Command) return;  // 割り当ての無い事象（離した・修飾つきのクリックなど）は黙って捨てる
+  Value args = Value::obj();
+  if (const Command* c = commands_.find(hit.command))
+    for (const Param& p : c->params)
+      if (const Value* v = ev.context.get(p.name)) args.set(p.name, *v);
+  try {
+    call(hit.command, args);
+  } catch (const NemError& err) {
+    message(err.message);
+    beep();
+  }
 }
 
 }  // namespace nem::core

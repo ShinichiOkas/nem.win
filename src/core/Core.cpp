@@ -75,7 +75,9 @@ struct Core::Impl {
             editor.handleText(x.text);
           } else if constexpr (std::is_same_v<T, input::MouseEvent>) {
             editor.processedSeq = x.seq;
-            editor.handleMouse(x);
+            // マウスは「事象名＋事象の持ち物」に翻訳して、キー事象と同じキーマップ引きでコマンドを呼ぶ（AD-1。ad1-commands §8.1）
+            if (auto ev = editor.mouseEvent(x)) editor.handleEvent(*ev);
+            else editor.dirty = true;
           } else if constexpr (std::is_same_v<T, input::ResizeEvent>) {
             editor.processedSeq = x.seq;
             editor.handleResize(x);

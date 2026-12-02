@@ -628,6 +628,22 @@ Param {
 
 ---
 
+### 11.7 窓・OS の事象が呼ぶコマンド（マウス・共有・ドラッグ出し。ad1-commands §8.1）
+
+窓の層の事象（マウス・メニュー・OS）は、次のコマンドを名前で呼ぶ。いずれも Emacs に同じ名前がある（マウス）か、Emacs に無い**追加**（`share-region`・`drag-region`）。`remote: write`・`rec: false`・`int: false`。マウスのコマンドの引数 `window`（窓の id。0 はミニバッファの窓。省略は選んでいる窓）・`position`・`start`・`click-count`・`rows`・`columns` は、窓の層の事象の持ち物から解決して渡される（keys.md §1.3）。外の口（MCP・AI）からは明示して呼べる。
+
+| コマンド | 戻り値 | 要点 |
+|---|---|---|
+| `mouse-drag-region {window?, position, click-count?}` | integer: 移った位置・null | 押した: 窓を選び（ミニバッファが開いていればそこから出る）、ポイントを置き、マークを外す。`click-count` 2 は押した所の語、3 は行（改行を含む）を領域にする（語は `forward-word` と同じ定義）。`window` が 0 ならミニバッファの入力にポイントを置いてミニバッファを選ぶ |
+| `mouse-set-point {window?, position}` | integer: 移った位置・null | 動かずに離した: 窓を選び、ポイントをその位置へ。ミニバッファを選んでいる間にほかの窓を指しても何もしない（null） |
+| `mouse-set-region {window?, start, position}` | integer: 移った位置・null | ドラッグ（途中の更新も離したときも同じ）: マークを `start` に置いて有効にし、ポイントを `position` へ。選んでいる窓の中だけ。`start` と `position` が同じなら何もしない（null） |
+| `mouse-select-window {window?}` | null | 窓を選ぶだけ（モードラインの押下・左でないボタンの押下）。ミニバッファの窓（0）は何もしない |
+| `mwheel-scroll {window?, rows?, columns?}` | null | 窓を動かす（窓は選ばない）。`columns` があれば横（桁。折り返す表示では動かない）、無ければ縦（`rows` は表示行の数。省略で 3。ポイントを窓の中へ寄せる） |
+| `share-region` | null | 選んでいる窓の領域を OS の共有の画面へ送る（メニューの共有）。領域が無ければ「共有する範囲がありません」をエコーに出す |
+| `drag-region` | null | 領域の文字を OS のドラッグで外へ出す（領域の中を左ボタンで押して引いたとき） |
+
+- **必須**: メニューの項目・窓の閉じるボタン・OS から開く要求・コマンドラインのファイルは、**コマンドを名前で呼ぶだけ**（閉じる → `delete-frame {frame}`・最後の 1 つは `save-buffers-kill-terminal`、開く → `find-file {path, line?, column?}`、共有 → `share-region`、ドラッグ出し → `drag-region`）。呼び口が状態を見て名前を差し替えない（端末の char モードの貼り付けは `yank` の本体が `terminal-paste` へ渡す）。
+
 ## 12. 気になる点（ソースで見つけたもの）
 
 1. ~~`call-command` が外の口の `never` を素通りする~~ → **2026-11-29 に直した**。通信路は中の名前にも許可を当てる（§11.3）。

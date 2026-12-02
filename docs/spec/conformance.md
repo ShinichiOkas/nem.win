@@ -138,6 +138,7 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
    - `{"call": name, "args": {...}}`: 構造化して呼ぶ（対話しない）。
    - `{"sleep": ミリ秒}`: 主ループを回して待つ（タイマー・`nem.generate` の完了が届く。2026-12-02）。
    - `{"readFile": path}`: 一時ディレクトリからの相対パスのファイルを読み、中身を base64 にして `expect` と比べる。
+   - `{"event": "<down-mouse-1>", "context": {…}}`: 位置つきの事象（マウス。keys.md §1.3）を `handleEvent` へ渡す。キー列の先頭が `<領域>`（例 `"<mode-line> <down-mouse-1>"`）ならその領域の事象。`context` は事象の持ち物（`window`・`position`・`start`・`click-count`・`rows`・`columns`。`window` を省くと選んでいる窓）で、コマンドの引数の名前に合う物が解決済みの引数として渡る。押す系の事象（`down-mouse` を含む名前）はキー状態を終える。結果は続く段（`call`・`keys`）で比べる。
    - `{"remote": {…}}`: 外部操作の口の 1 行（remote-mcp.md の要求のオブジェクト。例 `{"id": 1, "command": "point"}`）を、通信路を通さずに口の処理へ直接渡す。`expect` は**応答のオブジェクトを丸ごと**（`id`・`ok`・`result`・`error` など）比べる。許可（`remote-allow-write`）は台本の中で `set-option` で変える。
 4. **判定**
    - `"error": true` のとき: 誤りになれば合格。誤りの文言は比べない（文言そのものは必須。§2 の「文言の扱い」。比べ方は今後足す）。
@@ -196,6 +197,7 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 | `25b-js-generate-nokey` | `nem.generate`: 鍵が無いときの棄却の文言（`setup.llmKeys` なし） |
 | `26-packages` | パッケージ（js-api.md §3.12）: `nem.features()`・`nem.specVersion`・同梱の JS の記録と行の鍵の順・`list-packages`・`describe-package`。読み込みの順・`-q`・`package-load-list` は実行器の `setup.home`・`setup.args`（未）が要るので、実装の検査で確かめる |
 | `31-js-api-commands` | JS の API が登録簿のコマンドを呼ぶこと（ad1-commands §8.1）: `nem.insert` はキーの割り当てを引かず `self-insert-command`・`nem.gotoChar` は `goto-char`（範囲外は丸める）・`nem.message` は `message`・`nem.setBufferText` は `set-buffer-text`（いまのバッファを変えない・読み取り専用でも書く）。読み取り専用で `nem.insert` はエコーだけ（例外にならない） |
+| `29-mouse-events` | マウスの事象（ad1-commands §8.1・keys.md §1.3）: 事象名（`<down-mouse-1>` ほか）が `mouse-*`・`mwheel-scroll` に引かれる（`describe-key-briefly`）・押す・ドラッグ・離す・2 回押しの語・3 回押しの行・離しで領域が消えない・修飾つきのクリックは捨てる・押す系の事象は isearch を終える・窓の指定の誤り・ホイールの縦 |
 | `30-doctor` | 同梱の `doctor.js`（js-api.md §7.8）: 画面の文言・送信・待ち・改行・失敗・取り消し。偽の提供元（`setup.llm`） |
 
 ### これから足す台本（未着手）

@@ -21,23 +21,23 @@ bool wordChar(const std::wstring& g) {
   return (U_GET_GC_MASK(c) & (U_GC_L_MASK | U_GC_N_MASK)) != 0;
 }
 
+Pos wordForward(const Buffer& b, Pos p) {
+  const Pos n = b.size();
+  while (p < n && !wordChar(b.substring(p, p + 1))) ++p;
+  while (p < n && wordChar(b.substring(p, p + 1))) ++p;
+  return p;
+}
+Pos wordBackward(const Buffer& b, Pos p) {
+  while (p > 0 && !wordChar(b.substring(p - 1, p))) --p;
+  while (p > 0 && wordChar(b.substring(p - 1, p))) --p;
+  return p;
+}
+
 namespace {
 
 long long countOf(const CallContext& c, long long dflt = 1) { return c.integer(L"count", dflt); }
 
 std::wstring at(const Buffer& b, Pos p) { return b.substring(p, p + 1); }
-
-Pos wordForward(const Buffer& b, Pos p) {
-  const Pos n = b.size();
-  while (p < n && !wordChar(at(b, p))) ++p;
-  while (p < n && wordChar(at(b, p))) ++p;
-  return p;
-}
-Pos wordBackward(const Buffer& b, Pos p) {
-  while (p > 0 && !wordChar(at(b, p - 1))) --p;
-  while (p > 0 && wordChar(at(b, p - 1))) --p;
-  return p;
-}
 
 void moveChar(Buffer& b, long long n) {
   const Pos t = b.point() + n;

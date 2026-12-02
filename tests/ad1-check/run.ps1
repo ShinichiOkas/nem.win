@@ -114,6 +114,13 @@ void f() {}' "pass"
     Case "R3 免除でない呼び元（Run.cpp）が呼ぶ" "src/core/Run.cpp" 'void f(Editor& e, const std::wstring& s) { e.handleKey(s); }' "R3"
     Case "R3 検査の実行器（Drive.cpp）に handleKey(L`"C-u`")" "src/app/Drive.cpp" 'void f(Editor& ed) { ed.handleKey(L"C-u"); }' "R3"
     Case "R3 Conformance.cpp に handleKey(L`"C-u`")" "src/app/Conformance.cpp" 'void f(Editor& ed) { ed.handleKey(L"C-u"); }' "R3"
+    # ---- R3: handleEvent（位置つきの事象。窓の事象を中核へ渡す層と検査用の実行器だけが呼べる。ad1-commands §8.1）
+    Case "R3 コマンドが handleEvent(ev) を呼ぶ" $f 'void f(Editor* e, const Editor::PositionedEvent& ev) { e->handleEvent(ev); }' "R3"
+    Case "R3 View.cpp（翻訳の層）が handleEvent を呼ぶ" "src/core/View.cpp" 'void f(Editor& e, const Editor::PositionedEvent& ev) { e.handleEvent(ev); }' "R3"
+    Case "R3 シェルが handleEvent を呼ぶ" "src/shell/Shell.cpp" 'void f(Editor& e, const Editor::PositionedEvent& ev) { e.handleEvent(ev); }' "R3"
+    Case "良 R3 Core.cpp の handleEvent" "src/core/Core.cpp" 'void f(Editor& e, const Editor::PositionedEvent& ev) { e.handleEvent(ev); }' "pass"
+    Case "良 R3 Conformance.cpp の handleEvent" "src/app/Conformance.cpp" 'void f(Editor& e, const Editor::PositionedEvent& ev) { e.handleEvent(ev); }' "pass"
+    Case "良 R3 handleEvent の定義（void Editor::handleEvent）" "src/core/View.cpp" 'void Editor::handleEvent(const PositionedEvent& ev) {}' "pass"
     Case "良 許す呼び元（Core.cpp）の handleKey(x)" "src/core/Core.cpp" 'void f(Editor& e, const std::wstring& x) { e.handleKey(x); }' "pass"
     Case "良 許す呼び元（Drive.cpp）の handleKey(key)" "src/app/Drive.cpp" 'void f(Editor& ed, const std::wstring& key) { ed.handleKey(key); }' "pass"
     Case "良 handleKey の定義・宣言" "src/core/Run.cpp" 'void Editor::handleKey(const std::wstring& rawKey) {}

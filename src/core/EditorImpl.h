@@ -42,6 +42,18 @@ struct Editor::Impl {
   std::vector<std::shared_ptr<KeyState>> keyStates;  // キー状態のスタック（最上位が有効。ad1-commands §5.1）
   std::wstring lastEvent;                            // いまのコマンドを呼んだキー（キーから呼ばれたときだけ）
 
+  // マウスの押し始めの覚え（事象の翻訳の持ち物。ad1-commands §8.1: start・click-count は事象の側が持ち、コマンドの引数に解決する）
+  struct MouseTrack {
+    std::optional<Pos> start;        // 押した位置
+    WindowId window{};               // 押した窓
+    int clicks = 0;                  // 押した回数（1・2・3）
+    bool dragged = false;            // 押してから動いたか
+    bool haveDouble = false;         // 直前に 2 回押しがあった（3 回目の判定）
+    std::chrono::steady_clock::time_point lastDouble{};
+    WindowId lastDoubleWindow{};
+    Pos lastDoublePos = -1;
+  } mouse;
+
   // 打鍵
   KeyDispatcher dispatcher;
   std::vector<std::wstring> pendingEchoKeys;

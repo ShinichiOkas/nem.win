@@ -508,7 +508,18 @@ class Editor {
 
   // ---- 描画の写し・入力（Core が使う）
   view::SnapshotPtr buildSnapshot();
-  void handleMouse(const input::MouseEvent& e);
+  // 位置つきの事象（マウス。ad1-commands §8.1）。窓の層の事象を「事象名＋事象の持ち物」に翻訳する（mouseEvent。窓・見える行・書記素 →
+  // 窓の id・本文の位置を引くだけで、バッファ・窓は変えない）と、handleEvent がキー（handleKey）と同じ引き順でキーマップを引いて、
+  // コマンドを名前で呼ぶ（事象の持ち物は、コマンドの引数の名前に合うものを解決済みの引数として渡す。AD-2）。割り当ての無い事象は黙って捨てる
+  struct PositionedEvent {
+    std::wstring name;        // "<down-mouse-1>"・"S-<wheel-up>"（修飾つき・正規化済み）
+    std::wstring area;        // 本文以外の領域（"mode-line"）。空は本文。あれば「<領域> <事象名>」のキー列で引く
+    bool press = false;       // 押す系（キー状態は割り当てが無ければ終えて、この事象を普通に処理する。§5.1）
+    WindowId window{};        // 事象の窓（0 はミニバッファの窓）
+    Value context = Value::obj();  // window・position・start・click-count・rows・columns（コマンドの引数の名前）
+  };
+  std::optional<PositionedEvent> mouseEvent(const input::MouseEvent& e);
+  void handleEvent(const PositionedEvent& ev);
   void handleResize(const input::ResizeEvent& e);
   void setDark(bool dark) { dark_ = dark; }
   bool dark() const { return dark_; }

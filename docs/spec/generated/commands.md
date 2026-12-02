@@ -1,6 +1,6 @@
 <!-- 生成物: 各実装の登録簿を出す道具で作る。手で直さない -->
 
-# コマンドの登録簿（285 個）
+# コマンドの登録簿（290 個）
 
 列の意味は docs/spec/commands.md。remote: read＝既定で外から呼べる／write＝remote-allow-write のときだけ／never＝外からは呼べない。rec＝キーボードマクロに記録する。int＝対話で引数を集める。
 
@@ -179,8 +179,13 @@
 | `minibuffer-completion-help` | `? (minibuffer-completion)` |  | `null`  | write |  |  | ミニバッファの入力に合う候補の一覧を *Completions* に出す（?） |
 | `minibuffer-history` |  | name:string=`"minibuffer"` | `array` [入力]（古い順） | read |  |  | ミニバッファの履歴を返す（name: command・file・buffer・minibuffer など） |
 | `mode-info` |  |  | `object` {major, lighter, minor: [名前]} | read |  |  | いまのバッファのモードを返す |
+| `mouse-drag-region` | `<double-down-mouse-1>` `<down-mouse-1>` `<triple-down-mouse-1>` | window:integer=null<br>**position**:integer<br>click-count:integer=`1` | `integer\|null` 移った位置（ミニバッファが開いていないのにミニバッファの窓を指したときは null） | write |  |  | マウスで押した（<down-mouse-1>）: 窓を選び、ポイントを押した位置に置き、マークを外す。click-count が 2 なら押した所の語（forward-word と同じ語の定義）、3 なら行（改行を含む）を領域にする。ミニバッファの入力を押したら、そこにポイントを置いてミニバッファを選ぶ。事象の窓・位置・押した回数は呼び出しの文脈から引数に解決して呼ぶ（記録しない。外の口からは window・position を明示して呼べる） |
+| `mouse-select-window` | `<down-mouse-2>` `<down-mouse-3>` `<mode-line> <double-down-mouse-1>` `<mode-line> <down-mouse-1>` `<mode-line> <down-mouse-2>` `<mode-line> <down-mouse-3>` | window:integer=null | `null`  | write |  |  | マウスで窓を選ぶだけ（モードラインの押下・左でないボタンの押下）。ミニバッファが開いていればそこから出る。ミニバッファの窓（window が 0）は何もしない（記録しない） |
+| `mouse-set-point` | `<mouse-1>` | window:integer=null<br>**position**:integer | `integer\|null` 移った位置（何もしなかったときは null） | write |  |  | マウスのクリック（動かずに離した <mouse-1>）: 窓を選び、ポイントをその位置に置く。ミニバッファの入力ならそこへ置く。ミニバッファを選んでいる間にほかの窓の位置を指しても何もしない（記録しない） |
+| `mouse-set-region` | `<drag-motion-mouse-1>` `<drag-mouse-1>` | window:integer=null<br>**start**:integer<br>**position**:integer | `integer\|null` 移った位置（何もしなかったときは null） | write |  |  | マウスのドラッグ（押したまま動いた <drag-motion-mouse-1>・動いてから離した <drag-mouse-1>）: 引き始めの位置 start から今の位置 position までを領域にする（マークを start に置いて有効にし、ポイントを position へ）。選んでいる窓の中だけ。start と position が同じなら何もしない（記録しない） |
 | `move-beginning-of-line` | `<home>` `C-a` |  | `null`  | write | ✓ |  | 行頭へ |
 | `move-end-of-line` | `<end>` `C-e` |  | `null`  | write | ✓ |  | 行末へ |
+| `mwheel-scroll` | `<wheel-down>` `<wheel-left>` `<wheel-right>` `<wheel-up>` `S-<wheel-down>` `S-<wheel-up>` | window:integer=null<br>rows:integer=null<br>columns:integer=null | `null`  | write |  |  | マウスのホイールで窓を動かす（窓は選ばない）。rows は表示行の数（負は前・上へ。ポイントは窓の中へ寄せる。display.md §8）、columns は桁の数（負は左へ。手の横スクロール。折り返す表示では動かない）。columns があれば横、無ければ縦（rows は省略で 3）。横のホイールと Shift+ホイールは columns（記録しない） |
 | `name-last-kbd-macro` |  | **name**:string | `null`  | write |  | ✓ | 最後のマクロに名前を付けてコマンドにする（M-x で呼べ、AI のツールにもなる） |
 | `negative-argument` | `M--` `- (universal-argument)` |  | `null`  | write |  |  | 前置引数を負にする（M--） |
 | `newline` | `C-j` `C-m` `RET` `S-RET` | count:integer=`1` | `null`  | write | ✓ |  | 改行を count 個挿入する |

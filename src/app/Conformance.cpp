@@ -281,6 +281,21 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
           ed.handleText(t->s);
         } else if (const Value* k = step.get(L"keys")) {
           for (const auto& key : splitKeys(k->s)) ed.handleKey(key);
+        } else if (const Value* evn = step.get(L"event")) {  // 位置つきの事象（マウス。keys.md §1.3）。"<領域> <事象名>" か "<事象名>"
+          const auto keys = splitKeys(evn->s);
+          if (keys.empty()) {
+            bad(L"event: 事象名が空");
+            return;
+          }
+          core::Editor::PositionedEvent pe;
+          pe.name = core::key::normalize(keys.back());
+          if (keys.size() > 1) pe.area = keys[0].size() > 2 ? keys[0].substr(1, keys[0].size() - 2) : keys[0];
+          pe.press = pe.name.find(L"down-mouse") != std::wstring::npos;
+          if (const Value* cx = step.get(L"context"); cx && cx->isObject()) {
+            pe.context = *cx;
+            if (const Value* w = cx->get(L"window"); w && w->isInt()) pe.window = WindowId{static_cast<std::uint32_t>(w->i)};
+          }
+          ed.handleEvent(pe);
         } else if (const Value* rf = step.get(L"readFile")) {
           const auto bytes = readBytes(tmp / rf->s);
           if (!bytes) {

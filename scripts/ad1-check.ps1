@@ -10,6 +10,7 @@
 #                  - 対象外: 1 打を値として読む入力待ち（read-char・read-key-sequence。共通仕様 §2.1・段 3）。基底は KeyValueReader（KeyReader の派生ではない別の名前。入口は take）。
 #                    キーの意味を決めない読み取りだけを置く。キー名の比較・キー名の表は R1 が、キーを扱うファイルとして（KeyValueReader も語に含める）同じに数える
 #   R3 handlekey コマンドや内側の処理が handleKey を呼ぶ（許す呼び元 Core.cpp・NemApi.cpp・Conformance.cpp・Drive.cpp は、リテラルを渡す呼び出しだけ数える）
+#      と handleEvent（位置つきの事象。許す呼び元は Core.cpp・Conformance.cpp・Drive.cpp だけ）
 #   R5 shelledit 窓・OS の層（src\shell・src\app・src\jshost・src\boundary）がバッファのポイント・マーク・本文などを直に変える
 #   R6 eventedit 窓・OS の事象を受ける中核の入口（View.cpp・Core.cpp・OpenRequest.cpp・Startup.cpp）が、コマンドを経ずに窓の選択・スクロール・フレームの閉じる・ファイルを開く・ポイント・マークを直に行う（接頭辞なしの呼び出しも数える）
 #   R7 keytable  コアのソースに、キー名とコマンド名の組の表（{L"C-x C-s", L"save-buffer"}・bind(L"C-c C-c", L"cmd")）を置く（AD-5: キーの割り当ては JS の宣言。保留 D の解除）
@@ -56,6 +57,8 @@ $exemptR1 = @(
 $exemptR2Names = @{ "src/shell/Shell.cpp" = @("onKeyDown") }
 # handleKey を非リテラルで呼んでよい呼び元（窓の事象・JS の keys・検査用の実行器）
 $handleKeyCallers = @("src/core/Core.cpp", "src/core/NemApi.cpp", "src/app/Conformance.cpp", "src/app/Drive.cpp")
+# handleEvent（位置つきの事象。ad1-commands §8.1）を呼んでよい呼び元（窓の事象を中核へ渡す層・検査用の実行器）。ほかの呼び出しは数える
+$handleEventCallers = @("src/core/Core.cpp", "src/app/Conformance.cpp", "src/app/Drive.cpp")
 # 走査する物: src・include の全ファイルのうちテキスト（NUL を含まない）。バイナリの拡張子だけ除く（.inc・.def・.tbl・.rc ほかの新しい種類も走査する）
 $binaryExt = @(".png", ".ico", ".bmp", ".jpg", ".jpeg", ".gif", ".cur", ".dll", ".exe", ".lib", ".obj", ".res", ".bin", ".pdb", ".ttf", ".otf", ".woff", ".woff2", ".zip", ".gz", ".7z")
 
@@ -95,6 +98,7 @@ $reR2Entry = Rx '(?<![\w.>])(?!return\b|else\b|case\b|co_return\b|new\b)[\w:<>,*
 $reR2Cells = Rx '(?<![\w.>])(?!return\b|else\b|case\b)[\w:<>,*&]+\s+(?:\w+::)?(?:key|text|mouse|keyDown|keyPress|keyUp|char)\s*\(\s*(?:\w+::)*Editor\s*&'
 $reHandleKey = Rx '(?<!\bvoid\s)(?<![\w:~])handleKey\s*\('
 $reHandleKeyLit = Rx ('(?<!\bvoid\s)(?<![\w:~])handleKey\s*\(\s*(?:std::w?string(?:_view)?\s*[({]\s*)?' + $strp + '"')
+$reHandleEvent = Rx '(?<!\bvoid\s)(?<![\w:~])handleEvent\s*\('
 $reHandleKeyPtr = Rx '&\s*(?:\w+::)*handleKey\b'
 $reMemberPtrCall = Rx '->\*|\.\*'   # メンバ関数ポインタの呼び出し（(ed.*fn)(k)）。文字列の中身は空白にした版に掛け、キーを扱うファイルだけで見る
 $reStrBody = Rx '"(?:\\.|[^"\\\r\n])*"'   # メンバ関数ポインタ経由（&Editor::handleKey）
@@ -199,6 +203,7 @@ foreach ($doc in $docs) {
 
     if ($handleKeyCallers -contains $rel) { $r3 = $reHandleKeyLit.Matches($stripped) } else { $r3 = $reHandleKey.Matches($stripped) }
     $r3 = @($r3) + @($reHandleKeyPtr.Matches($stripped))
+    if ($handleEventCallers -notcontains $rel) { $r3 = @($r3) + @($reHandleEvent.Matches($stripped)) }
     if ($keyCtx) { $codeOnly = $reStrBody.Replace($stripped, [System.Text.RegularExpressions.MatchEvaluator] { param($m) '"' + (' ' * ($m.Length - 2)) + '"' }); $r3 = @($r3) + @($reMemberPtrCall.Matches($codeOnly)) }
     if ($r3.Count) { Add-Hits $rel "R3" $stripped $rawLines $ls $r3 }
 
