@@ -5,8 +5,33 @@
 param([string]$Party, [hashtable]$Ctx)
 . (Join-Path $PSScriptRoot "_lib.ps1")
 . (Join-Path $PSScriptRoot "_dfam.ps1")
+. (Join-Path $PSScriptRoot "_djson.ps1")
 $out = New-Object System.Collections.ArrayList
 function Add([object]$r) { [void]$out.Add($r) }
+
+# ---------- 記録の例（commands.md §9.3.1 の表）----------
+# 仕様: 表（例|バッファ|点|操作|記録）を全行取る。操作の列は引用符つきの語は文字を打ち、引用符なしはキー。記録は鍵の順を問わない JSON。
+# 種類 macros-registers の ID: record:<例>（recorded = 鍵を並べ直した JSON）。取れない行は未抽出（エラー）。実機は --drive で操作を流し kbd-macro-contents を読む。
+$cmdSpec = Get-DSpecLines $Ctx "commands.md"
+$recCases = @()
+$recSec = Get-DSection $cmdSpec "^9\.3"
+$recTabs = Get-DTables $recSec
+foreach ($t in @($recTabs | Where-Object { ($_.head -join "|") -eq "例|バッファ|点|操作|記録" })) {
+    foreach ($row in $t.rows) {
+        try {
+            if ($row.Count -ne 5) { throw "列が 5 つでない" }
+            $bufSp = @(Get-DSpans $row[1]); $opSp = @(Get-DSpans $row[3]); $recSp = @(Get-DSpans $row[4])
+            if ($bufSp.Count -ne 1 -or $recSp.Count -ne 1 -or $opSp.Count -lt 1) { throw "バッファ・記録は 1 つの `` で、操作は 1 つ以上の `` で書く" }
+            if ($row[2] -ne "先頭" -and $row[2] -ne "末尾") { throw "点は 先頭 か 末尾" }
+            $ops = @()
+            foreach ($o in $opSp) {
+                if ($o -match '^"(.*)"$') { $ops += @{ type = $true; text = $Matches[1] } } else { $ops += @{ type = $false; text = $o } }
+            }
+            $recCases += @{ id = $row[0]; text = $bufSp[0]; at = $row[2]; ops = $ops; recorded = (ConvertTo-DCanonJson $recSp[0]) }
+        } catch { Add (New-IfaceRec -Family "_unextracted:macros-registers" -Id ("§9.3.1 の表の行: " + ($row -join "|") + " → " + $_.Exception.Message) -Attrs @{}) }
+    }
+}
+if ($recCases.Count -lt 10) { Add (New-IfaceRec -Family "_unextracted:macros-registers" -Id "commands.md §9.3.1 の記録の例の表（例|バッファ|点|操作|記録）が 10 行以上取れない: $($recCases.Count) 行" -Attrs @{}) }
 
 # ---------- 仕様 ----------
 $spec = Get-DSpecLines $Ctx "features.md"
@@ -38,6 +63,7 @@ foreach ($sec in @("^5\.", "^6\.")) {
 if ($Party -eq "spec") {
     foreach ($n in $cmds.Keys) { Add (New-IfaceRec -Family macros-registers -Id ("cmd:" + $n) -Attrs @{ keys = $cmds[$n] }) }
     foreach ($m in $msgs.Keys) { Add (New-IfaceRec -Family macros-registers -Id ("msg:" + $m) -Attrs @{ kind = $msgs[$m] }) }
+    foreach ($c in $recCases) { Add (New-IfaceRec -Family macros-registers -Id ("record:" + $c.id) -Attrs @{ recorded = $c.recorded }) }
     return $out.ToArray()
 }
 
@@ -92,5 +118,30 @@ foreach ($p in $probes) {
     $kind = if ($p.js) { "error" } elseif ($beeps -gt $prevBeeps) { "error" } else { "echo" }
     $prevBeeps = $beeps
     if ($echo -eq $p.concrete -and $msgs.Contains($p.template)) { Add (New-IfaceRec -Family macros-registers -Id ("msg:" + $p.template) -Attrs @{ kind = $kind }) }
+}
+# 記録の例（§9.3.1）: 例ごとにバッファと点を整え、C-x ( … C-x ) の間で操作を流し、kbd-macro-contents を読む。読めなかった例は win に無い＝差
+$r = New-Object System.Text.StringBuilder
+function RL([string]$x) { [void]$r.AppendLine($x) }
+RL $script:DReady
+$ri = 0
+foreach ($c in $recCases) {
+    $ri++
+    $js = 'nem.setBufferText("*scratch*", "' + $c.text + '"); nem.call("' + $(if ($c.at -eq "先頭") { "beginning-of-buffer" } else { "end-of-buffer" }) + '")'
+    RL (New-DJsEval $js)
+    RL "key C-x"; RL "key ("
+    foreach ($o in $c.ops) { if ($o.type) { RL ("type " + $o.text) } else { RL ("key " + $o.text) } }
+    RL "key C-x"; RL "key )"
+    RL (New-DJsEval 'JSON.stringify(nem.call("kbd-macro-contents"))')
+    RL "dump rec$ri"
+}
+$dr = Invoke-DDrive $Ctx "macros-record" $r.ToString()
+$ri = 0
+foreach ($c in $recCases) {
+    $ri++
+    if (-not $dr.Contains("rec$ri")) { continue }
+    $e = Get-DEcho $dr["rec$ri"]
+    $canon = "<読めない: " + $e + ">"
+    try { $canon = ConvertTo-DCanonJson $e } catch {}
+    Add (New-IfaceRec -Family macros-registers -Id ("record:" + $c.id) -Attrs @{ recorded = $canon })
 }
 $out.ToArray()

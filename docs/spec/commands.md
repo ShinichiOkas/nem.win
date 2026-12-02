@@ -370,6 +370,27 @@ Param {
   - 構造化して呼ぶと、`answers` の文字を順に応答として流す。省くと `!`（残りすべて）。応答を流し終えても置換が続いていれば、そこで終える。戻り値は置き換えた数。
   - 例（検査）: `C-s two RET`、`M-% two RET 2 RET !` を記録 → `[search-forward {string: "two"}, query-replace {from: "two", to: "2", answers: "!"}]`。`"one two three two"` で再生すると `"one two three 2"`。
 
+#### 9.3.1 記録の例（表）— 必須
+
+上の規則を例にした表。「操作」の列は左から順に打つ。**引用符つき**（`"two"`）は文字を打ち、引用符なし（`C-s`・`RET`・`M-%`・`SPC`）はキー。「点」は操作の前のポイント（先頭・末尾）。操作は `C-x (` と `C-x )` の間で行い、「記録」は `kbd-macro-contents` の戻り値（JSON。鍵の順は問わない）。実装はこの表のとおりに記録する。
+
+| 例 | バッファ | 点 | 操作 | 記録 |
+|---|---|---|---|---|
+| i1 | `one two three two` | 先頭 | `C-s` `"two"` `RET` | `[{"name":"search-forward","args":{"string":"two"}}]` |
+| i2 | `one two two two end` | 先頭 | `C-s` `"two"` `C-s` `C-s` `RET` | `[{"name":"search-forward","args":{"count":3,"string":"two"}}]` |
+| i3 | `one two three two` | 先頭 | `C-M-s` `"t.o"` `RET` | `[{"name":"re-search-forward","args":{"regexp":"t.o"}}]` |
+| i4 | `x foo y foo z foo` | 先頭 | `C-s` `"foo"` `C-s` `C-r` `RET` | `[{"name":"search-forward","args":{"count":2,"string":"foo"}},{"name":"search-backward","args":{"string":"foo"}}]` |
+| i5 | `one two` | 先頭 | `C-s` `"tw"` `C-g` | `[]` |
+| i6 | `one two` | 先頭 | `C-s` `"zzz"` `RET` | `[]` |
+| i7 | `one two three` | 末尾 | `C-r` `"two"` `RET` | `[{"name":"search-backward","args":{"string":"two"}}]` |
+| i8 | `one two three` | 末尾 | `C-M-r` `"t.o"` `RET` | `[{"name":"re-search-backward","args":{"regexp":"t.o"}}]` |
+| i9 | `one two` | 先頭 | `C-s` `"two"` `C-a` | `[{"name":"search-forward","args":{"string":"two"}},{"name":"move-beginning-of-line","args":{}}]` |
+| q1 | `one two three two` | 先頭 | `M-%` `"two"` `RET` `"2"` `RET` `!` | `[{"name":"query-replace","args":{"answers":"!","from":"two","to":"2"}}]` |
+| q2 | `two two` | 先頭 | `M-%` `"two"` `RET` `"2"` `RET` `y` `n` | `[{"name":"query-replace","args":{"answers":"yn","from":"two","to":"2"}}]` |
+| q3 | `one two two` | 先頭 | `M-%` `"two"` `RET` `"2"` `RET` `SPC` `q` | `[{"name":"query-replace","args":{"answers":"yq","from":"two","to":"2"}}]` |
+| q4 | `one two` | 先頭 | `M-%` `"zzz"` `RET` `"2"` `RET` | `[]` |
+| q5 | `one two` | 先頭 | `M-%` `"two"` `RET` `"2"` `RET` `C-g` | `[]` |
+
 ### 9.4 記録のコマンド
 
 | コマンド | キー | 振る舞い |
