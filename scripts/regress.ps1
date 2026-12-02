@@ -583,6 +583,23 @@ key C-g
         "| foo  bar    <cursor 4>    <region 3-4>    <isearch 3-4>", "echo: I-search:  "
     )
 
+    # C-SPC を続けて打つとマークを積まず領域の有効・無効を切り替える（Emacs の set-mark-command。concepts §4.2。独立レビュー F1）
+    Run-Case "set-mark-repeat" @"
+sleep 1500
+key M-:
+type nem.setBufferText("*scratch*","foo bar"); nem.call("goto-char",{position:3})
+key RET
+key C-SPC
+dump sm1
+key C-SPC
+dump sm2
+key C-SPC
+dump sm3
+"@ @(
+        "echo: Mark set",
+        "echo: Mark deactivated",
+        "echo: Mark activated"
+    )
     # エコーの接頭辞（Emacs の isearch-message-prefix。isearch.el 3538。独立レビュー N6）: Failing・Wrapped（失敗の後の C-s で端から探し直した）・
     # Overwrapped（回り込んだ後に始めた位置を越えた）・Regexp・case-sensitive（失敗していて大小を区別）。共通仕様の台本はエコーを読めないのでここで見る
     Run-Case "isearch-echo-prefix" @"
