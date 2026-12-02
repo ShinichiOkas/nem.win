@@ -17,8 +17,8 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | 向き | 件数 | 表 |
 |---|---:|---|
 | **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
-| **Win → Mac**（決定済み。nem.win が先に実装した・実装の決定がある。nem.mac は未反映で、Mac も同じにする） | 56 | [2](#2-win--mac-の反映が要る決定済み) |
-| **未決**（利用者の判断待ち。決まるまで両版とも今のまま） | 7 | [3](#3-未決利用者の判断待ち) |
+| **Win → Mac**（決定済み。nem.win が先に実装した・実装の決定がある。nem.mac は未反映で、Mac も同じにする） | 61 | [2](#2-win--mac-の反映が要る決定済み) |
+| **未決**（利用者の判断待ち。決まるまで両版とも今のまま） | 1 | [3](#3-未決利用者の判断待ち) |
 | 反映が済んでいるもの | 18 | [4](#4-反映が済んでいるもの) |
 | Windows 固有（nem.mac は対象外） | 10 | [5](#5-windows-固有nemmac-は対象外) |
 
@@ -30,7 +30,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 
 ## 2. Win → Mac の反映が要る（決定済み）
 
-**ここの行は全部、決定済み**（2026-12-03 利用者「winで実装を決定したことはmacでも決定でなくてはならない」）。利用者が決めた・nem.win に実装して起動版に入れた・[nem.win の固有の決定（W-*）][wdec]に決定（仮を含む）がある、のどれかで、nem.mac は Mac も同じにする。nem.mac の側には、どれも起票していない。nem.win の側もまだ実装していない行（S-11・S-14・S-24・S-77と、2026-12-03 に未決から移した S-16〜S-62 のうち nem.win の欄が「未実装」の物）は、nem.win の欄に「未実装」と書いた。2026-12-03 に未決から移した行は、実装を「AD-1 の是正の後で実装」とした（全実装を AD-1 に従う形に直す作業が先）。**2026-12-03 の規則（[W-41][wdec]・[deviations.md](deviations.md)）で見直した**: S-26 は「Emacs のとおりに戻す」決定に直し、S-30・S-31・S-60 は根幹ルールとの対立が書けないので表 3（未決）へ移した。S-88（`*Messages*`・mark ring）と S-90（nem.mac の仕様が Emacs と違える物）を足した。決まっていない行は[表 3](#3-未決利用者の判断待ち)にある。**S-81〜S-86 は設計思想（AD-1・AD-2）に反する実装（nem.mac の物も nem.win の物も）を直す行で、「逸脱」**（[design-principles.md](design-principles.md)・[deviations.md 表 7](deviations.md#表-7-e-逸脱設計思想に反する物直すのは-nemmac-の物は-nemmac-側)）。nem.mac を直す項目で、nem.win は nem.mac の逸脱に追従しない。S-54・S-57 は共通仕様の文に合わせる行（コードの動きを文にする行ではない）、S-58・S-63 は 2026-12-03 に表 3（未決）へ移した。
+**ここの行は全部、決定済み**（2026-12-03 利用者「winで実装を決定したことはmacでも決定でなくてはならない」）。利用者が決めた・nem.win に実装して起動版に入れた・[nem.win の固有の決定（W-*）][wdec]に決定（仮を含む）がある、のどれかで、nem.mac は Mac も同じにする。nem.mac の側には、どれも起票していない。nem.win の側もまだ実装していない行（S-11・S-14・S-24・S-77と、2026-12-03 に未決から移した S-16〜S-62 のうち nem.win の欄が「未実装」の物）は、nem.win の欄に「未実装」と書いた。2026-12-03 に未決から移した行は、実装を「AD-1 の是正の後で実装」とした（全実装を AD-1 に従う形に直す作業が先）。**2026-12-03 に大原則（`CLAUDE.md`。[W-41][wdec]・[deviations.md](deviations.md)）で見直した**: S-26 は「Emacs のとおりに戻す」決定に直した。S-30・S-31・S-60・S-87（Win だけの安全の動き）は、大原則 4 に照らして「Mac も同じにする」決定とした。S-58 は大原則 3 で決めた（コマンドの失敗は誤りとして返す）。S-88（`*Messages*`・mark ring）と S-90（nem.mac の仕様が Emacs と違える物）を足した。決まっていない行は[表 3](#3-未決利用者の判断待ち)にある。**S-81〜S-86 は大原則 3（AD-1・AD-2）に反する実装（nem.mac の物も nem.win の物も）を直す行で、「逸脱」**（[deviations.md の逸脱の表](deviations.md#表-2-逸脱)）。nem.mac を直す項目で、nem.win は nem.mac の逸脱に追従しない。S-54・S-57 は共通仕様の文に合わせる行（コードの動きを文にする行ではない）。S-63 だけ表 3（未決）に置いた。
 
 | 番号 | 日付 | 側 | 何を追加・変更したか | 仕様書 | nem.win | nem.mac | issue・commit | 仕様の版 |
 |---|---|---|---|---|---|---|---|---|
@@ -47,7 +47,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | [S-19](#s-19) | 11-30 | Win | マウス: ミニバッファを押してポイントを置く・端末のホイールは指した窓へ | [W-30][wdec]・[display §8][d8] | 起動版（実物のマウスは未確認） | 未反映（決定済み。Mac も同じにする: 端末のホイール） | [23c62b8][w-23c62b8] | 0.2 候補 |
 | [S-20](#s-20) | 12-03 | 両方（決定） | JS エンジンに依る振る舞いを測る台本（`24-js-engine`・データだけ）を共通の台本に足す。nem.mac は JavaScriptCore、nem.win は V8 で同じ結果にする | [共通仕様の文書][spec-conf] | 見立ての台本を作った（未確認。共通の台本としては未実装） | 未反映（決定済み。台本を nem.mac にも置く） | [e1ca60e][w-e1ca60e] | 未定 |
 | [S-24](#s-24) | 11-30 | 両方（決定） | 全体のキー割り当てと顔の既定を、コアから同梱の JS へ移す（時期未定） | [platform §4 の末尾の「保留」][p4] | 未実装（時期未定） | 未反映（決定済み。Mac も同じにする） | mac [5f9b2bb][m-5f9b2bb] | 未定 |
-| [S-26](#s-26) | 12-03 | 両方（決定） | **Emacs のとおりに戻す**: API キーなどの伏せ字の入力欄（秘密入力）でも、`kill-region`・`kill-line`・`kill-word`・`backward-kill-word` は通常どおり kill ring に入れる（Emacs の `read-passwd` に kill ring を止める処理は無い）。「削除だけにする」という前の決定は、根幹ルールとの対立が書けないので取り下げた（[deviations.md](deviations.md) R-01） | [ai §2.4][a24] | 今も Emacs のとおり（前の決定は未実装だった） | 未反映（決定済み。Mac も同じにする: 秘密入力でも kill は通常どおり） | [#8][i8] | 0.2 候補 |
+| [S-26](#s-26) | 12-03 | 両方（決定） | **Emacs のとおりに戻す**: API キーなどの伏せ字の入力欄（秘密入力）でも、`kill-region`・`kill-line`・`kill-word`・`backward-kill-word` は通常どおり kill ring に入れる（Emacs の `read-passwd` に kill ring を止める処理は無い）。「削除だけにする」という前の決定は、根幹ルールとの対立が書けないので取り下げた | [ai §2.4][a24] | 今も Emacs のとおり（前の決定は未実装だった） | 未反映（決定済み。Mac も同じにする: 秘密入力でも kill は通常どおり） | [#8][i8] | 0.2 候補 |
 | [S-27](#s-27) | 12-03 | 両方（決定） | `warning` の顔の既定を、GNU Emacs と同じ**橙の太字**にする（番号 3 の黄をやめる）。明るいテーマでも暗いテーマでも読める | [options-modes §3.6][om36]・[生成物 modes][genmodes] | 未実装（決定済み。AD-1 の是正の後で実装） | 未反映（決定済み。Mac も同じにする） | [#20][i20] | 0.2 候補 |
 | [S-28](#s-28) | 12-03 | Win（決定） | **JavaScript の実行の時間の上限は持つ**（nem.mac の AD-5 界面 12「JS の処理に時間の上限を設けて打ち切る」。nem.win は 30 秒）。直すのは、上限を超えた後に JS が全部使えなくなる不具合（#17）: 走っている JS を中断して JS の状態を回復する。`C-g` でも中断できるようにする | 仕様書なし（js-api §1「時間の上限は未実装（AD-5 界面 12 に予定）」を直す。[js-api §2][j22]に足す） | 未実装（決定済み。AD-1 の是正の後で実装）。大きい作業（JS の中断の作りから） | 未反映（決定済み。nem.mac は上限が未実装。AD-5 界面 12 のとおり上限を足し、超えたら打ち切って JS の状態を回復する。`C-g` でも止められるようにする。Mac も同じにする） | [#17][i17] | 0.2 候補 |
 | [S-29](#s-29) | 12-03 | 両方（決定） | `grep`（pattern を渡す呼び出しも）は非同期の子プロセスで走らせ、走っている間も打鍵に応じる（Emacs の `compilation-start`）。値が要る呼び出し（AI・MCP）は、打鍵を止めずに終わりを待って返す | [features §3][fe3] | 未実装（決定済み。AD-1 の是正の後で実装）。大きい作業（非同期の戻り） | 未反映（決定済み。Mac も同じにする） | [#25][i25] | 0.2 候補 |
@@ -88,24 +88,23 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | S-85 | 12-03 | 両方（決定） | **段 6: JS API の直接操作をコマンド経由に**: `nem.gotoChar`・`nem.findFile`・`nem.message`・`nem.setBufferText`・`nem.insert` が登録簿のコマンドを呼ぶ。コマンド `message`・`set-buffer-text` を足す（js-api §3.1 の文を直す） | [共通仕様の文書](spec-ad1-commands.md) §8 | 未実装（決定済み） | 未反映（決定済み。Mac も同じにする）。逸脱: `Scripting.swift:190-193`・`:224-227`・`:264-272` | [#54][i54] | 0.2 候補 |
 | [S-86](#s-86) | 12-03 | Win（決定） | **再発防止 `scripts/ad1-check.ps1`**（キー名の直接比較・`onKey`・コマンドからの `handleKey`・窓/OS の入口の直接操作・登録簿の `keymaps` の整合を検出し、基線 `scripts/ad1-baseline.txt` に無い違反で失敗。`regress.ps1` の先頭から走る）。役への依頼の必須項目（`docs/build-brief.md`） | [共通仕様の文書](spec-ad1-commands.md) §3 | 台本（製品の動作は変えない。基線 50 件） | 未反映（決定済み。Mac も同じにする: nem.mac の `Sources/` に同じ検査の台本を置き、基線を作る） | [#54][i54] | 対象外（台本） |
 | [S-88](#s-88) | 12-03 | 両方（決定） | **`*Messages*` と mark ring を Emacs のとおりに作る**（`message` の履歴・`C-u C-SPC`）。W-20 の「作らない」を取り下げる | [concepts §2.2・§4.2][c22] | 未実装（決定済み。AD-1 の是正の後で実装） | 未反映（決定済み。Mac も同じにする） | [#65](https://github.com/ShinichiOkas/nem.win/issues/65) | 0.2 候補 |
-| [S-90](#s-90) | 12-03 | 両方（決定） | **nem.mac の仕様が Emacs と違える物を Emacs のとおりに直す**（利用者が決めた物〈C-h は DEL・ICU など。deviations.md 表 2〉を除く）。W-16 の 5 件（取り消しと変更の印・レジスタ・`kill-buffer` の確認・結合の 20 文字・誤りの記録）に加え、undo の連鎖と `undo-redo`・端での scroll の誤り・`recenter-top-bottom` の回り方・`M--` の scroll・`<f3>`・`case-replace`・`comment-dwim` の行末のコメント・Buffer Menu の操作・名前（`describe-function`・`describe-variable`・`set-variable`・`undo-redo`） | [deviations.md 表 6](deviations.md#表-6-nemmac-の仕様が-emacs-と違える物) | nem.mac の現状のまま（仕様に従っている） | 未反映（決定済み。nem.mac を直す） | [#66](https://github.com/ShinichiOkas/nem.win/issues/66) | 未定 |
+| [S-90](#s-90) | 12-03 | 両方（決定） | **W-16 の 5 件を Emacs のとおりに nem.mac で直す**（取り消しで変更の印を下ろす・レジスタはバッファを閉じたら位置を失う・`kill-buffer` の確認・連続入力の結合は 20 文字・誤った呼び出しはマクロに残さない）。ほかの nem.mac の仕様の現状（`<f3>`・端での scroll など）は共通仕様が定めているので、そのまま | [W-16][wdec]・[platform §4][p4] | nem.mac の現状のまま（仕様に従っている） | 未反映（決定済み。nem.mac を直す） | [#66](https://github.com/ShinichiOkas/nem.win/issues/66) | 未定 |
 | [S-91](#s-91) | 12-03 | 両方（決定） | **`defineMajorMode` に `revert`（JS の関数。引数はバッファの名前。Emacs の `revert-buffer-function`）を足す**。`revert-buffer` は、バッファが自分の読み直し（Dired・`*compilation*` など）を持たなければ、モードの列（子→親）の最初の `revert` を呼ぶ。`*Packages*`（`package-menu-mode`）の `g`・`r` が使う（Emacs の `package-menu-mode-map`・`special-mode-map` と同じキーに直した。nem 独自の `package-menu-refresh` は Emacs では `revert-buffer` の旧名なので廃止）。`package-menu-mark-install`・`-mark-delete`・`-execute`・`-mark-upgrades` はコアが `defineUnimplemented` で登録する（登録簿は `implemented: false`。以前は JS の `defineCommand` で `implemented: true` だった） | [共通仕様の文書 §7.2・§13.4・§15.1](spec-packages.md)・js-api §3.4 | 起動版（0.1.11） | 未反映（決定済み。Mac も同じにする: js-api §3.4 の `defineMajorMode` に `revert` を足す・`revert-buffer` の解決順に加える・機能 `mode` の版を 1.1 にする・上の 4 コマンドを `defineUnimplemented` で登録する。同梱の `packages.js` を置くなら `g`・`r`・予約キーも同じ） | [#55][i55]・[#56][i56] | 0.2 候補 |
+| [S-30](#s-30) | 12-01 | Win（決定） | 読めない `custom.json` は上書きせず、起動の知らせに出す | [options-modes §1.6][om16]・[files-state §1.4][f14] | 起動版 | 未反映（決定済み。Mac も同じにする） | [c571e3d][w-c571e3d]・[b9e9149][w-b9e9149] | 0.2 候補 |
+| [S-31](#s-31) | 12-01 | Win（決定） | プレビューのリンクで開く種類を絞る | [features §18][fe18] | 起動版（開く所は未確認） | 未反映（決定済み。Mac も同じにする） | [b0925d1][w-b0925d1] | 0.2 候補 |
+| [S-60](#s-60) | 12-03 | 両方（決定） | 端末への貼り付け（bracketed paste、DECSET 2004 が on のとき）は、本文の中の貼り付けの終わりの制御列 `ESC [ 201 ~` を取り除いてから囲む（取り除いた後にまた現れても残らないよう、残らなくなるまで繰り返す） | [terminal §7.5][t75] | 未実装（決定済み。AD-1 の是正の後で実装） | 未反映（決定済み。Mac も同じにする） | [#7][i7] | 0.2 候補 |
+| [S-87](#s-87) | 12-03 | Win（決定） | `nemac:` のリンクで UNC（`\` で始まる）のパスを開かず理由をエコーに出す | files-state.md の `nemac:` の項・[S-08](#s-08) | 起動版 | 未反映（決定済み。Mac も同じにする: Windows は UNC を断る旨を仕様に書く。Mac のコードの変更は無い） | [#6][i6] | 0.2 候補 |
+| [S-58](#s-58) | 12-03 | 両方（決定） | `preview` の誤りは、js-api §2.2 の表のとおり**呼んだコマンドの誤りとして呼び手へ返す**（大原則 3: コマンドの失敗は誤りとして返る）。nem.mac の表示側（誤りをプレビューの頁の `<pre>` に出し、コマンドは成功する）を直す | [js-api §2.2][j22] | 未実装（決定済み。nem.mac のコードと同じ作りを直す） | 未反映（決定済み。nem.mac のコードを仕様の文に直す） | [a7a5a03][w-a7a5a03] | 0.2 候補 |
 
 ## 3. 未決（利用者の判断待ち）
 
-2026-12-03 の「意図して違えてよいのは根幹ルール（最新の OS のパワーの活用）と対立する場合のみ」（`CLAUDE.md`・[deviations.md](deviations.md)）で全数を洗い出し、設計思想でも、nem.mac の仕様でも、根幹ルールでも、Emacs の慣習でも決まらなかった（または確かめきれていない）7 件だけを未決に置く（確かめた事実と推奨は[番号ごとの補足](#番号ごとの補足)と [deviations.md 表 5-3](deviations.md#表-5-3-要確認)）。旧・未決 19 件は 2026-12-03 に全て決定へ移した（[W-39][wdec]。根拠は[番号ごとの補足](#2026-12-03-の決定旧未決-19-件の根拠)）。
+大原則・共通仕様で決まらず、Emacs の慣習も確かめきれていない物だけ。**S-63 の 1 件**（確かめたこと: 共通仕様は沈黙・設計思想に反しない。Emacs の `src/xdisp.c`〔右の `$`〕と `lisp/mouse.el`〔本文の下の押下〕を読んでいない）。旧・未決 19 件は 2026-12-03 に全て決定へ移した（[W-39][wdec]。根拠は[番号ごとの補足](#2026-12-03-の決定旧未決-19-件の根拠)）。S-30・S-31・S-58・S-60・S-87 は、大原則 4 と共通仕様で決め、表 2 に置いた。S-89 は取り下げた（Shift を文字に畳むのは nem.mac の仕様〔keys §2〕で、nem.win も同じ。番号は欠番）。
 
 | 番号 | 日付 | 側 | 何を追加・変更したか | 仕様書 | nem.win | nem.mac | issue・commit | 仕様の版 |
 |---|---|---|---|---|---|---|---|---|
-| [S-30](#s-30) | 12-01 | Win（未決） | 読めない `custom.json` は上書きせず、起動の知らせに出す | [options-modes §1.6][om16]・[files-state §1.4][f14] | 起動版（今の動きのまま） | 未決（利用者の判断待ち） | [c571e3d][w-c571e3d]・[b9e9149][w-b9e9149] | 未定 |
-| [S-31](#s-31) | 12-01 | Win（未決） | プレビューのリンクで開く種類を絞る | [features §18][fe18] | 起動版（開く所は未確認。今の動きのまま） | 未決（利用者の判断待ち） | [b0925d1][w-b0925d1] | 未定 |
-| [S-60](#s-60) | 12-03 | 両方（未決） | 端末への貼り付け（bracketed paste、DECSET 2004 が on のとき）は、本文の中の貼り付けの終わりの制御列 `ESC [ 201 ~` を取り除いてから囲む（取り除いた後にまた現れても残らないよう、残らなくなるまで繰り返す） | [terminal §7.5][t75] | 未実装（決定前。今は取り除かない） | 未決（利用者の判断待ち） | [#7][i7] | 未定 |
-| [S-87](#s-87) | 12-03 | Win（未決） | `nemac:` のリンクで UNC（`\` で始まる）のパスを開かず理由をエコーに出す | files-state.md の `nemac:` の項・[S-08](#s-08) | 起動版（今の動きのまま） | 未決（利用者の判断待ち） | [#6][i6] | 未定 |
-| [S-89](#s-89) | 12-03 | 両方（未決） | Ctrl+Shift+文字を Shift を落として `C-a` として扱う（nem.mac の仕様）か、Emacs のとおり別のキー `C-S-a` にするか | keys.md §2 | nem.mac と同じ（Shift を落とす） | 未決（利用者の判断待ち） | [#67](https://github.com/ShinichiOkas/nem.win/issues/67) | 未定 |
-| [S-58](#s-58) | 12-03 | 両方（未決） | `preview` の誤りの扱い: nem.mac の表示側（`Preview.swift render`）は「プレビューの頁の `<pre>` に出し、コマンドは成功する」。js-api §2.2 の表は「呼んだコマンドの誤り」。どちらに合わせるか（AD-1 に反する逸脱かの判定が要る） | [js-api §2.2][j22] | nem.mac のコードと同じ作り | 未決（利用者の確認待ち） | [a7a5a03][w-a7a5a03] | 未定 |
 | [S-63](#s-63) | 12-03 | 両方（未決） | 画面の章の、書いていない・読みが分かれる 4 点（右の `$` の条件・本文の最後の行より下を押した扱い・桁の幅より広い字形・台本 22 の横のずれ）を、Emacs の一次資料を読んで決める（nem.mac のコードの動きを文にはしない） | [display][d] | nem.mac のコードに合わせた | 未決（Emacs を読んでから） | [覚え][spec-wrap] | 未定 |
 
-**未決にしてよい物**: Emacs でも、既に決まった原則でも、共通仕様でも、根幹ルールでも決まらない物だけ。そのときは、何を確かめて決まらなかったかを書く。
+**未決にしてよい物**: 大原則でも、共通仕様でも、Emacs の慣習でも決まらない物だけ。そのときは、何を確かめて決まらなかったかを書く。
 
 ## 4. 反映が済んでいるもの
 
@@ -155,7 +154,7 @@ Windows だけの違いで、利用者に見えるもの。「仮」「確定」
 
 ### Win で足したもの・意図して違えたもの
 
-意図した違いと追加の全数と分類は [deviations.md](deviations.md)。
+許された違いと逸脱の一覧は [deviations.md](deviations.md)。
 
 #### S-01
 nem.win の登録簿にだけあるコマンドは `customize-external-tools`（[S-15](#s-15)）・`global-set-key`・`local-set-key` の 3 つ。後の 2 つは、全体のキーマップ・いまのメジャーモードのキーマップにキーを割り当てる。nem.mac にあるのは JS の `nem.bindKey`（[js-api §3.2][j32]）で、コマンドは無い。nem.win に実装済み（起動版）なので決定の扱い。ただし決めた記録（共通仕様の文書・W-*）は見つからなかった。
@@ -176,10 +175,10 @@ Windows の仕組みは固有だが、「nem.mac にはログアウト・シス�
 違いは次のとおり。(1) 開いているミニバッファの入力を押すとポイントを置く（nem.mac は扱わない）(2) 端末のホイールは指している窓の端末へ送る（nem.mac はいまのバッファへ送ると読める。決定なので nem.mac も同じにする）(3) [W-30][wdec] には、押下で窓を替える前に isearch などを終える、とある（起動版での確かめはしていない）。W-30 の「1 目盛りの行数は Windows の設定」は前の版の記録で、作り直しの版のコードは縦 3 表示行（[S-49](#s-49)）。
 
 #### S-30
-nem.mac は読めない `custom.json` を黙って扱い、保存で上書きする（コードを読んだだけ）。nem.win は利用者の内容を失わないために上書きしない（起動の知らせに出す）。**未決（2026-12-03）**: 根幹ルールとの対立は書けない。Emacs の `customize-save-variable` は `custom-file` の `custom-set-variables` のブロックだけを書き換え、ほかの内容を残す（一次資料は未確認）ので、「ほかを壊さない」動きに近い。推奨: nem.mac の仕様（保存時の扱い）に書き足して両版で同じにする。利用者に確かめる。決まるまで今の動きを残す。
+nem.mac は読めない `custom.json` を黙って扱い、保存で上書きする（コードを読んだだけ）。nem.win は利用者の内容を失わないために上書きしない（起動の知らせに出す）。**決定（2026-12-03）**: 共通仕様 files-state は、読めないファイルは中身を使わずに続けることだけを定め、保存時の扱いに沈黙している。Emacs の慣習（`customize-save-variable` は `custom-set-variables` のブロックだけを書き換え、ほかの内容を残す。一次資料は未確認）に沿い、**上書きしない**（読めなかった理由を起動の知らせに出す）。nem.mac も同じにする（nem.mac の仕様に保存時の扱いを書き足す）。
 
 #### S-31
-nem.win が開くのは http・https・mailto と、実行されない種類のローカルのファイルだけ（nem.mac は何でも OS の既定で開く）。相対の参照で返すのは画像と CSS だけ。安全のための違い。**未決（2026-12-03）**: 規則の「安全側にしたい」に当たり、根幹ルールとの対立は書けない。推奨: nem.mac も同じ絞りを入れる（両版の決定）か、nem.mac のまま全部を開くかを利用者に確かめる。決まるまで今の絞りを残す。
+nem.win が開くのは http・https・mailto と、実行されない種類のローカルのファイルだけ（nem.mac は何でも OS の既定で開く）。相対の参照で返すのは画像と CSS だけ。安全のための違い。**決定（2026-12-03）**: 大原則 4 に照らして、Win だけの動きにしない。Windows でリンクが OS の既定で実行ファイルなどを起動する危険が高いので、絞りを**Mac も同じにする**（nem.mac も http・https・mailto と実行されない種類のローカルのファイルだけを開く）。共通仕様 features §18 は開く種類を定めていないので、仕様に書き足す。
 
 #### S-32
 nem.mac の[OS 連携の表][macos-os]では、ドラッグ＆ドロップと共有は未着手。nem.win 側の確かめた範囲は[OS 連携の対応表][os]と [TODO](todo.md)。
@@ -233,17 +232,17 @@ nem.win の側: 旧 `nem-resources\modes\` は読まない（読む場所は `sc
 再発防止の台本。`scripts/ad1-check.ps1` を `scripts/regress.ps1` の先頭から走らせる。基線は 50 件（キー名の直接比較・`onKey`・`handleKey` の逆向き・窓/OS の入口）。基線は段ごとに減らし、最後に空にする。
 
 #### S-87
-`nemac:` のリンクで UNC を断る件。nem.mac の [files-state](https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/files-state.md) は、Windows の絶対パスを「ドライブ文字か UNC で始まる」と定め、UNC を許す。nem.win が断る理由は、UNC を開くと OS が資格情報を相手に渡す（NTLM）ため。OS の仕組みに由来する危険を避ける理由で、「使う OS の機能との対立」ではなく、規則の「安全側にしたい」に近い。推奨: 利用者に確かめ、断る場合は nem.mac の仕様に「Windows は UNC を断る」と書き足して両版の決定にする。決まるまで今の断りを残す。
+**決定（2026-12-03。大原則 4・共通仕様で決める）**: `nemac:` のリンクで UNC（`\` で始まる）のパスを開かず、理由をエコーに出す。共通仕様 files-state は Windows の絶対パスを「ドライブ文字か UNC で始まる」と定めるが、リンクから UNC を開くと OS が資格情報を相手に渡す（NTLM）ので、リンクの入口では断る（コマンドライン・`file:`・ドロップは今のまま）。これは Windows にしか無いパスの種類の扱いで、Mac のコードの変更は無い（Mac も同じにする: Windows は UNC のリンクを断ると仕様に書く）。
 
 #### S-88
 **Emacs の動き**: `message` は `*Messages*` バッファに履歴を残す（[src/xdisp.c](https://github.com/emacs-mirror/emacs/blob/master/src/xdisp.c) の `message3`・`message_dolog`）。`C-u C-SPC` は `set-mark-command` の引数付きで `mark-ring` を戻る（[lisp/simple.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/simple.el)）。一次資料は関数名だけで、動かして確かめていない。
-**決定**: W-20 の「`*Messages*` は作らない・mark ring は作らない」を取り下げ、Emacs のとおり作る（根幹ルールとの対立が書けない。nem.mac の現状も無いので両版とも作る）。名前は `*Messages*`（バッファ）・`set-mark-command`（引数）。登録簿の変更は `set-mark-command` の引数の意味だけ。実装は AD-1 の是正の後。
+**決定**: W-20 の「`*Messages*` は作らない・mark ring は作らない」を取り下げ、Emacs のとおり作る（大原則 4: 違えない。nem.mac の現状も無いので両版とも作る）。名前は `*Messages*`（バッファ）・`set-mark-command`（引数）。登録簿の変更は `set-mark-command` の引数の意味だけ。実装は AD-1 の是正の後。
 
 #### S-89
-**Emacs の動き**: GUI の Emacs は `C-S-a` と `C-a` を別のキーとして扱う。nem.mac の [keys §2](https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/keys.md) は「Shift は文字に畳む」と定める。利用者の決定の記録は見つからなかった。推奨: Emacs のとおり `C-S-a` を別のキーにする（Windows でも Ctrl+Shift+A は届く）。nem.mac の決定を利用者に確かめるのが先。決まるまで nem.mac と同じ。
+欠番（取り下げ）。Ctrl+Shift+文字を Shift を落として `C-a` として扱うのは nem.mac の仕様（keys §2「Shift は文字に畳む」）で、nem.win も同じ（大原則 4）。決めることが無い。
 
 #### S-90
-nem.mac の仕様が Emacs と違える物の一覧は [deviations.md 表 6](deviations.md#表-6-nemmac-の仕様が-emacs-と違える物)。利用者が決めた物（表 2）以外は、Emacs のとおりに直す（W-16 の延長。[W-39][wdec]・規則 2026-12-03）。W-16 の 5 件は決定済み。ほかは Emacs の動きで決まる（名前は commands §10 の必須）。nem.win は仕様に従っているので、nem.mac が直してから追従する（片方だけ変えない）。
+W-16 の 5 件（取り消しと変更の印・レジスタ・`kill-buffer` の確認・結合の 20 文字・誤りの記録）を Emacs のとおりに nem.mac で直す（W-16 で決定済み）。ほかの nem.mac の仕様の現状（`<f3>`・端での scroll・`recenter-top-bottom`・`case-replace` など）は共通仕様が定めているので、そのまま（大原則: 共通仕様が決める）。nem.win は仕様に従っているので、nem.mac が直してから追従する（片方だけ変えない）。
 
 #### S-91
 **Emacs の動き**（一次資料: `lisp/emacs-lisp/package.el` 3127-3154・3323-3353・3829、`tabulated-list.el` 235-247、`simple.el` 580-590。[spec-packages.md §15.1](spec-packages.md)）: `package-menu-mode-map` は `r` = `revert-buffer`、`g` は親の `special-mode-map` の `revert-buffer`。`package-menu-mode` は `revert-buffer-function` を設定し、`package-menu-refresh` は `revert-buffer` の旧名（27.1）。
@@ -329,7 +328,7 @@ Emacs の用語との対応表は [共通仕様の文書 §2][spec-pkg]。既存
 **Emacs の動き**: [compile.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/progmodes/compile.el) の `compilation-start` は `shell-file-name` でコマンドを `start-file-process-shell-command` で非同期に走らせ、終わりは `compilation-sentinel` → `compilation-handle-exit` が「`exited abnormally with code N`」「`finished`」と書く（`grep` は [grep.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/progmodes/grep.el) の `grep` が `compilation-start` を呼ぶ）。道具が無いときも、シェルが出した文と終了コードが出るだけで、案内の文は足さない。
 **決定**: 標準の文言（仕様の必須）を変えない。案内（原因と `M-x customize-external-tools`）は nem 固有の追加として**別の行**に書く（Emacs の文言と混ざらない）。nem.mac も同じにする。
 **Emacs の名前**: `compilation-start`・`compilation-handle-exit`・`grep`・`compile`。**登録簿**: `grep`・`compile`（既にある）。`customize-external-tools` は nem 固有（[共通仕様の文書][spec-ext]。72bc637 の登録簿には無い）。
-**行ごとの結果（#62。Emacs の動きで決める）**: ① grep の終わり: Emacs の `grep-exit-message`（[lisp/progmodes/grep.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/progmodes/grep.el)）は、出力が無ければ終了コードによらず `finished with no matches found`、終了コード 0 で出力があれば `finished with matches found`、それ以外は `compilation-handle-exit` の `exited abnormally with code N`。nem.mac の仕様（features §3）の標準の文言はこれに従うので、**標準の文言は変えない**（nem.win が今返す「`Grep: 失敗しました（終了コード N）…`」「先頭のコマンドが無ければ終了コード 1 でも `exited abnormally with code 1`」は、標準の文言を変えているので直す対象〔[deviations.md](deviations.md) R-23〕）。② `M-!`・`M-|`・`compile` も標準の文言（`(Shell command failed with code N)`・`Compilation exited abnormally with code N`）を変えない。③ 原因の案内（先頭の語が見つからない。`M-x customize-external-tools`）は、**別の行**に足す。④ ai の提供元の誤り（`通信できません: <理由>` の後ろに足す文）・`apple` の言い替え・WebView2 が無いときの答えは、nem.win だけの状況（OS にその機能が無い）の表示で、共通仕様の固有（[spec-external-tools.md §3](spec-external-tools.md)）。nem.mac の標準の文言は変えない。
+**行ごとの結果（#62。Emacs の動きで決める）**: ① grep の終わり: Emacs の `grep-exit-message`（[lisp/progmodes/grep.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/progmodes/grep.el)）は、出力が無ければ終了コードによらず `finished with no matches found`、終了コード 0 で出力があれば `finished with matches found`、それ以外は `compilation-handle-exit` の `exited abnormally with code N`。nem.mac の仕様（features §3）の標準の文言はこれに従うので、**標準の文言は変えない**（nem.win が今返す「`Grep: 失敗しました（終了コード N）…`」「先頭のコマンドが無ければ終了コード 1 でも `exited abnormally with code 1`」は、標準の文言を変えているので直す対象〔[deviations.md](deviations.md) の G-08〕）。② `M-!`・`M-|`・`compile` も標準の文言（`(Shell command failed with code N)`・`Compilation exited abnormally with code N`）を変えない。③ 原因の案内（先頭の語が見つからない。`M-x customize-external-tools`）は、**別の行**に足す。④ ai の提供元の誤り（`通信できません: <理由>` の後ろに足す文）・`apple` の言い替え・WebView2 が無いときの答えは、nem.win だけの状況（OS にその機能が無い）の表示で、共通仕様の固有（[spec-external-tools.md §3](spec-external-tools.md)）。nem.mac の標準の文言は変えない。
 
 #### S-20
 **Emacs の動き**: 該当なし（Emacs の Lisp 処理系は 1 つで、エンジンの差が無い）。
@@ -339,7 +338,7 @@ Emacs の用語との対応表は [共通仕様の文書 §2][spec-pkg]。既存
 #### S-26
 **決定（2026-12-03。前の決定を取り下げて Emacs のとおりに戻す）**: 伏せ字の入力欄でも `kill-region`・`kill-line`・`kill-word`・`backward-kill-word` は通常どおり動かし、切った字は kill ring に入る。
 **Emacs の動き**: `read-passwd`（Emacs 29 までは [lisp/subr.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/subr.el)、30 以降は [lisp/auth-source.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/auth-source.el)）は、ミニバッファの準備で元に戻す記録を切り（`buffer-undo-list` を `t`）、キー入力の記録を止め（`inhibit--record-char`）、`select-active-regions` を切り、`read-passwd-map`（`minibuffer-local-map` の子で `C-u`・`TAB` だけ上書き）を使い、終わると `erase-buffer` する。**kill ring へ入れない処理は無い**（`C-k`・`C-w` は `minibuffer-local-map` のままで、ソースを読んだ範囲では切った字は kill ring に入る。動かして確かめてはいない）。
-**取り下げの理由**: 前の決定（「Emacs の実装より安全側に、意図して違える」）は、規則（`CLAUDE.md`「意図して違えてよい場合」。2026-12-03 利用者「OSの性能を最大限に引き出すという本プロジェクトの根幹ルールと対立する場合のみ」）の「安全側にしたい」に当たり、使う OS の機能との対立が書けない。nem.mac も同じにする（今の nem.mac の動きは Emacs と同じなので、nem.mac の変更は無い）。安全に関わる懸念（クリップボードの履歴に鍵が残る）は、OS の機能（クリップボードの履歴から除く指定。os-integration.md）との対立として、別に決める。
+**取り下げの理由**: 前の決定（「Emacs の実装より安全側に、意図して違える」）は、大原則 4（違えてよいのは OS の性能の活用との対立だけ）に照らして根拠が書けない。共通仕様 ai §2.4 は鍵の値を出さないことを定めるだけで、kill を止めることは定めていない（仕様が沈黙）ので、Emacs の慣習のとおり。nem.mac も同じにする（今の nem.mac の動きも Emacs と同じなので、nem.mac の変更は無い）。クリップボードの履歴に鍵が残る懸念は、OS の機能（クリップボードの履歴から除く指定。os-integration.md）の活用として別に決める。
 **Emacs の名前**: `read-passwd`・`kill-region`・`kill-line`。**登録簿**: 変更なし。#8 は、この決定に合わせて直した（nem.win の実装は不要）。
 
 #### S-27
@@ -381,7 +380,7 @@ Emacs の用語との対応表は [共通仕様の文書 §2][spec-pkg]。既存
 
 #### S-48
 **Emacs の動き**: `insert`・`erase-buffer`（[src/insdel.c](https://github.com/emacs-mirror/emacs/blob/master/src/insdel.c)）は `MODIFF` を進めるので、バッファは**ファイルの有無によらず**変更あり（`buffer-modified-p` が `t`）になり、モードライン（[lisp/bindings.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/bindings.el) の `mode-line-modified`）に `*` が出る（#63）。`kill-buffer`（[src/buffer.c](https://github.com/emacs-mirror/emacs/blob/master/src/buffer.c) の `Fkill_buffer`）が確かめるのは `!NILP (BVAR (b, filename)) && BUF_MODIFF (b) > BUF_SAVE_MODIFF (b)`、つまりファイルを訪れているバッファだけ（`kill-buffer--possibly-save`）。
-**決定**: `nem.setBufferText`（呼び先は S-85 のコマンド `set-buffer-text`）は、ファイルを訪れているバッファでは本文を書き換えた後を**変更あり**にする（`insert` と同じ）。ファイルの無い特殊なバッファ（`*Hanoi*`・`*Tick*` など。描画に使う）は今までどおり「変更なし」。**これは Emacs と見た目が違う**（Emacs は特殊なバッファもモードラインに `*` が出る）。この違いに設計思想・根幹ルールの根拠は書けないが、nem.mac の built-in の JS は 1 バイトも変えられず、`setBufferText` で描くバッファに印が付くかは JS 側から決められないため、Emacs のとおりにするか（`set-buffer-modified-p` に当たるコマンドを登録簿に足し、特殊なバッファの JS が印を下ろす）は**利用者の確認待ち**。`set-buffer-modified-p` を登録簿に足すこと自体は、S-85（`set-buffer-text`）と合わせて決めた。取り消しに残す扱い（W-20）は変えない。nem.mac も同じにする。
+**決定**: `nem.setBufferText`（呼び先は S-85 のコマンド `set-buffer-text`）は、ファイルを訪れているバッファでは本文を書き換えた後を**変更あり**にする（`insert` と同じ）。ファイルの無い特殊なバッファ（`*Hanoi*`・`*Tick*` など。描画に使う）は今までどおり「変更なし」。**これは Emacs と見た目が違う**（Emacs は特殊なバッファもモードラインに `*` が出る）。ファイルの無い特殊なバッファを「変更なし」のままにするのは、共通仕様 js-api §3.1 の定め（描画用の書き換え）で、nem.mac の built-in の JS は 1 バイトも変えられないので、仕様のとおり（Emacs のモードラインの `*` とは違うが、仕様が決めている）。`set-buffer-modified-p` は S-85（`set-buffer-text`）と合わせて登録簿に足す（決定）。取り消しに残す扱い（W-20）は変えない。nem.mac も同じにする。
 **Emacs の名前**: `insert`・`erase-buffer`・`set-buffer-modified-p`・`kill-buffer`。**登録簿**: `insert`・`erase-buffer`・`kill-buffer`（既にある）。`set-buffer-text`（S-85 で足す）。`set-buffer-modified-p`（足す）。
 
 #### S-54
@@ -400,15 +399,15 @@ Emacs の用語との対応表は [共通仕様の文書 §2][spec-pkg]。既存
 
 #### S-57
 **Emacs の動き**（#63 で読み直した）: `define-minor-mode`（[lisp/emacs-lisp/easy-mmode.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/emacs-lisp/easy-mmode.el)）が作る関数は、変数を設定してから本体を走らせ、本体が誤りを出しても変数を戻さない（`unwind-protect`・`condition-case` が無い）。**nem.mac の options-modes §2.7（必須）は Emacs と違い**、入り切りを戻して誤りにする。
-**決定**: 決めた根拠は、nem.mac のコードの動きではなく、**共通仕様の options-modes §2.7 という必須の文**（優先順位②）。js-api §2.2 の表（「誤りはエコーに出し、入り切りは済んでいる」）が §2.7 と食い違っているので、表の方を §2.7 に合わせて直す。Emacs との違いは、`toggled` が JS の関数で誤りを出しうることを、コアが受けて状態を保つ界面（AD-5 界面 2・6）の帰結（[deviations.md](deviations.md) 表 8 の F-05）。nem.win は同じ。**登録簿**: 関係なし（文の直し）。
+**決定**: 決めた根拠は、nem.mac のコードの動きではなく、**共通仕様の options-modes §2.7 という必須の文**（優先順位②）。js-api §2.2 の表（「誤りはエコーに出し、入り切りは済んでいる」）が §2.7 と食い違っているので、表の方を §2.7 に合わせて直す。Emacs との違いは、`toggled` が JS の関数で誤りを出しうることを、コアが受けて状態を保つ界面（AD-5 界面 2・6）の帰結（[deviations.md](deviations.md) の D-22）。nem.win は同じ。**登録簿**: 関係なし（文の直し）。
 
 #### S-58
-**未決（2026-12-03。決定から外した）**: `preview` の誤りの扱い。nem.mac の表示側（`Preview.swift render`）は、誤りをプレビューの頁の `<pre>` に出し、コマンドは成功する。js-api §2.2 の表は「呼んだコマンドの誤り」と書く。**「コードの動きを文にする」判断はしない**（`CLAUDE.md`「設計思想」）。確かめたこと: AD-1 は「コマンドは構造化して結果と誤りを返す」と定め、プレビューは「モードの `preview`（JS で HTML を作る）を窓に出し、打つと追従する」表示側の機能（architecture.md AD-5 の状態の表 3'）。描画のときに JS が走る誤りを、コマンドの誤りとして呼び手へ返すべきか（AD-1 に反する逸脱か）は原文から導けない。**利用者の確認待ち**（[design-principles.md §10](design-principles.md#10-利用者の確認待ち) の 9）。**登録簿**: `markdown-mode` などのプレビューのコマンド（既にある）。
+**決定（2026-12-03。大原則 3 で決める）**: `preview` の誤りは、js-api §2.2 の表のとおり**呼んだコマンドの誤りとして呼び手へ返す**（コマンドの失敗は誤りとして返る。AD-1）。nem.mac の表示側（`Preview.swift render`）が誤りをプレビューの頁の `<pre>` に出してコマンドを成功にしているのは、仕様の表と違う実装で、nem.mac を直す。nem.win も同じ作りなので直す（未実装）。頁にも誤りを出してよい（コマンドの誤りに加える表示）。**登録簿**: `markdown-mode` などのプレビューのコマンド（既にある）。
 
 #### S-60
-**未決（2026-12-03。決定から外した）**: 端末への貼り付け（DECSET 2004 が on のとき）で、本文の中の `ESC [ 201 ~` を取り除くか。
-**確かめた事実**: Emacs 本体の端末エミュレータ `term`（[lisp/term.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/term.el)）は、貼り付けを `term-paste` → `term-send-raw-string` でそのまま送り、bracketed paste（DECSET 2004）で囲まない。標準の端末エミュレータ xterm（[button.c](https://github.com/ThomasDickey/xterm-snapshots/blob/master/button.c) の `removeControls`、リソース `disallowedPasteControls`）は、貼る字の中の `ESC` などを空白に置き換える。nem.mac の [terminal §7.5][t75] の必須の手順は、囲むだけで取り除かない。取り除く処理は Emacs にも nem.mac の仕様にも無く、使う OS の機能との対立も書けない。
-**推奨**: 「違い」でも「追加」でもなく、端末エミュレーションの標準（xterm）に合わせる**仕様の補足**として nem.mac の terminal §7.5 に書き、両版で同じにする。nem は `201~` だけを取る点が xterm（`ESC` を全部空白に）と違うので、xterm 流にするか、nem.mac のまま取り除かないかを利用者に確かめる。**登録簿**: `terminal-paste`（動きの変更だけ）。
+**決定（2026-12-03。大原則 4 で決める）**: 端末への貼り付け（DECSET 2004 が on のとき）で、本文の中の `ESC [ 201 ~` を（取り除いた後にまた現れても残らないよう、残らなくなるまで）取り除いてから `ESC [ 200 ~`…`ESC [ 201 ~` で囲む。**Mac も同じにする**（Win だけの動きにしない）。nem.mac の [terminal §7.5][t75] の手順 3 の前に足す。2004 が off のときは変えない。
+**根拠**: 共通仕様 §7.5 は囲む手順を定めるだけで、本文に終わりの列が含まれる場合に沈黙している。Emacs 本体の `term` は bracketed paste を使わない（`term-paste` はそのまま送る）ので、端末エミュレーションの標準に従う: xterm は貼る字の `ESC` などの制御文字を空白に置き換える（`disallowedPasteControls`）。nem は全部の `ESC` を空白にはせず、`201~` だけを取り除く（端末アプリへ貼る字の `ESC` を保つ）。
+**Emacs の名前**: `term-paste`・`xterm--pasted-text`。**登録簿**: `terminal-paste`（動きの変更だけ）。
 
 #### S-62
 **Emacs の動き**: `y-or-n-p`（[lisp/subr.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/subr.el)）は既定（`y-or-n-p-use-read-key` が `nil`）で `read-char-from-minibuffer` → `read-from-minibuffer`（`inherit-input-method` を渡さない = `nil`）。`yes-or-no-p`（[src/fns.c](https://github.com/emacs-mirror/emacs/blob/master/src/fns.c) の `Fyes_or_no_p`）も `Fread_from_minibuffer (prompt, Qnil, Qnil, Qnil, Qyes_or_no_p_history, Qnil, Qnil)` で `inherit-input-method` が `nil`。[src/minibuf.c](https://github.com/emacs-mirror/emacs/blob/master/src/minibuf.c): 「`INHERIT-INPUT-METHOD`, if non-nil, means the minibuffer inherits the current input method」。`read-char`・`read-event` も同じ。つまり**答えの入力には Emacs の入力メソッドが使われない**。

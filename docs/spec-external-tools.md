@@ -80,7 +80,7 @@ grep（`grep`・ripgrep）／シェル（`$SHELL`）／端末（PTY とシェル
 
 ## 3. 失敗の表示（決定: 標準の文言は変えず、案内は別の行。追跡表 S-16）
 
-決定（S-16。Emacs の `grep-exit-message`・`compilation-handle-exit` が根拠）: 次の表の「nem.mac の仕様」の列の標準の文言は**変えない**。原因の案内（先頭の語が見つからない・`M-x customize-external-tools`）は、**標準の文言の後ろに別の行**で足す。「nem.win の今」の列は、標準の文言を変えている行があり、この決定に合わせて直す（[deviations.md](deviations.md) R-23）。ai の提供元の誤り・WebView2 が無いときの答えの行は、OS にその機能が無い状況の表示（固有）で、標準の文言を変えない。
+決定（S-16。Emacs の `grep-exit-message`・`compilation-handle-exit` が根拠）: 次の表の「nem.mac の仕様」の列の標準の文言は**変えない**。原因の案内（先頭の語が見つからない・`M-x customize-external-tools`）は、**標準の文言の後ろに別の行**で足す。「nem.win の今」の列は、標準の文言を変えている行があり、この決定に合わせて直す（[deviations.md](deviations.md) G-08）。ai の提供元の誤り・WebView2 が無いときの答えの行は、OS にその機能が無い状況の表示（固有）で、標準の文言を変えない。
 
 | 場所 | nem.mac の仕様 | nem.win の今 |
 |---|---|---|
