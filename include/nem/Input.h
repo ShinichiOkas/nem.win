@@ -79,9 +79,9 @@ class Inbox {
   std::optional<Event> take(std::optional<std::chrono::steady_clock::time_point> deadline);
   // JS を待つ間だけ: JsInbound だけを取り出す。ほかの事象は順のまま残す。
   std::optional<JsInbound> takeJs(std::optional<std::chrono::steady_clock::time_point> deadline);
-  // JS を待つ間の中断（C-g。S-28）: 待っているキーの事象のうち、キー名が isQuit を満たす最初の 1 つを取り出して true を返す。
+  // JS を待つ間の中断（C-g。S-28）: 待っているキーの事象のうち、キー名が isQuit を満たす最初の 1 つを取り出して、その seq を返す（無ければ nullopt）。
   // ほかの事象は順のまま残す（C-g の前に打たれたキーは、JS が終わった後に順に処理される）。待たない。
-  bool takeKeyIf(const std::function<bool(const std::wstring&)>& isQuit);
+  std::optional<Seq> takeKeyIf(const std::function<bool(const std::wstring&)>& isQuit);  // 取り出した事象の seq
   // 起動の同梱の JS と init.js の前に使う: Shell が最初の窓を作った時に積んだ大きさ（フレームの番号は 0）だけを取る。待たない。
   std::optional<ResizeEvent> takeInitialSize();
 

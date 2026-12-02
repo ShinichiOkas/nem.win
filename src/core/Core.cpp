@@ -3,6 +3,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <thread>
 
 #include "NemApi.h"
@@ -150,7 +151,12 @@ struct Core::Impl {
     port = std::make_unique<js::JsPort>(host, inbox, *api, clock);
     editor.js = port.get();
     // JS の答えを待つ間の C-g（keyboard-quit）の検出（S-28）。打たれていれば取り出して、走っている JS を打ち切らせる
-    port->setInterruptPoll([this] { return inbox.takeKeyIf([](const std::wstring& k) { return key::isQuitKey(k); }); });
+    port->setInterruptPoll([this] {
+      const auto seq = inbox.takeKeyIf([](const std::wstring& k) { return key::isQuitKey(k); });
+      if (!seq) return false;
+      editor.processedSeq = std::max(editor.processedSeq, *seq);  // 取り出した C-g も処理済みに数える（写しの processedSeq を待つ側が止まらないように）
+      return true;
+    });
   }
 
   void run() {

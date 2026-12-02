@@ -56,16 +56,17 @@ std::optional<JsInbound> Inbox::takeJs(std::optional<std::chrono::steady_clock::
   return r;
 }
 
-bool Inbox::takeKeyIf(const std::function<bool(const std::wstring&)>& isQuit) {
+std::optional<Seq> Inbox::takeKeyIf(const std::function<bool(const std::wstring&)>& isQuit) {
   std::lock_guard<std::mutex> g(impl_->m);
   for (auto it = impl_->q.begin(); it != impl_->q.end(); ++it) {
     const KeyEvent* k = std::get_if<KeyEvent>(&*it);
     if (k && isQuit(k->key)) {
+      const Seq seq = k->seq;
       impl_->q.erase(it);
-      return true;
+      return seq;
     }
   }
-  return false;
+  return std::nullopt;
 }
 
 std::optional<ResizeEvent> Inbox::takeInitialSize() {

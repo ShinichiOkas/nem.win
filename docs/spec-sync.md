@@ -388,6 +388,7 @@ Emacs の用語との対応表は [共通仕様の文書 §1][spec-pkg]。既存
 **決め方（大原則 → 共通仕様 → Emacs の慣習）で決め直した（2026-12-03。前の決定「上限を外す」は取り下げ）**: nem.mac の [architecture.md AD-5 の界面 12](https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/architecture.md)（暴走対策・版）は、コアが「JS の処理に時間の上限を設けて打ち切る」ことを定め、js-api §1 は「時間の上限は未実装（AD-5 界面 12 に予定）」と書く。Emacs の Lisp に時間の上限が無いこと（`C-g` の `quit-flag` で止める。[src/keyboard.c](https://github.com/emacs-mirror/emacs/blob/master/src/keyboard.c)）は Emacs の慣習で、大原則・共通仕様が定めている上限を外す根拠にならない。
 **決定**: 上限は大原則 2（AD-5 の界面）のとおり**持つ**（nem.win は 30 秒）。直すのは [#17][i17]: 上限を超えると以後 JS が全部使えなくなる不具合。超えたら走っている JS を中断し、JS の状態（realm）を回復して、以後の JS が使えるようにする（WebView2 の実行を中断する作り・`resetRealm`。大きい作業）。`C-g`（`keyboard-quit`）でも JS を止められるようにする（Emacs の慣習。大原則・共通仕様が沈黙）。nem.mac は上限そのものが未実装なので、AD-5 界面 12 のとおり足し、同じ回復を持たせる（Mac も同じにする）。
 **Emacs の名前**: `keyboard-quit`・`inhibit-quit`。**登録簿**: `keyboard-quit`（既にある。JS の実行中にも効くようにする）。
+**実装での決定（nem.win 0.1.29。大原則 → 共通仕様 → Emacs で決めた）**: ⑴ 中核は JS の答えを待つ間、100 ミリ秒ごとに待っているキーの列を見て、`keyboard-quit` に当たるキー（`key::isQuitKey`）があれば取り出して JS を打ち切る（待つ間は主ループが止まるので、キーを 1 つずつ処理する通常の経路では間に合わない）。取り出した事象も処理済みに数える。⑵ 打ち切った（時間切れ・C-g）後は JS の状態（realm）を作り直し、built-in・user・init.js を読み直す（`Editor::recoverJs`。登録簿のコマンド・フックは同じ名前が置き換わる）。回復の最中にまた止まれば諦める（以後の JS は使えない）。WebView2 のプロセスが落ちた場合は対象外。⑶ 上限は試験用に環境変数 `NEM_JS_TIMEOUT_MS` で縮められる（利用者向けの設定項目にはしない）。**Mac も同じにする**（Mac は上限そのものが未実装）。
 
 #### S-29
 **Emacs の動き**: [lisp/progmodes/grep.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/progmodes/grep.el) の `grep` は `compilation-start`（[lisp/progmodes/compile.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/progmodes/compile.el)）を呼び、`start-file-process-shell-command` の**非同期の子**として走らせ、`compilation-filter` が出力を足し、`compilation-sentinel` が終わりを書く。走っている間も編集できる。
@@ -410,6 +411,7 @@ Emacs の用語との対応表は [共通仕様の文書 §1][spec-pkg]。既存
 **決定**: 第 1 段: `save-buffer` の前に外の書き換えを確かめ、書き換わっていれば (1) の問いと答えのとおりにする。`write-file`・「File to save in:」で既存のファイルを指したときは (3) の問いも先に出る。第 2 段（未実装）: 最初の変更の前の (2) の問い。対話でない呼び出し（JS・外の口）は、問えないので誤り「`<名前> has changed since visited or saved; save not confirmed`」にする。nem.mac も同じにする。
 **AD-1 との対応（#64。決定）**: 問いの入力は**キーマップを持つ読み取りの状態**として実装する（キーの直接処理にしない）。`y-or-n-p`（1 字の問い）は S-82 の `y-or-n-p-insert-y`・`-n`・`-other`、`yes-or-no-p`（`yes`／`no` を打つ問い）も同じく名前付きコマンドを持つ「キーマップを持つ一時の状態」にする（S-82・S-81 の統一の方針）。`verify-visited-file-modtime` は読み取りの値で、コマンドにはしない（保存のコマンドの中の検査）。実装は S-82。
 **Emacs の名前**: `basic-save-buffer`・`verify-visited-file-modtime`・`ask-user-about-supersession-threat`・`write-file`・`yes-or-no-p`・`y-or-n-p`。**登録簿**: `save-buffer`・`write-file`・`revert-buffer`（既にある）。問いの状態のコマンドは S-82 で足す。
+**実装での決定（nem.win 0.1.29）**: ⑴ 外で書き換わったかは、開いた・保存したときの最終更新時刻（`FileState.lastWrite`）とディスクの時刻が違うかで見る（ファイルが無くなっていれば確かめない）。別のファイルへ結び付けた（`write-file`・保存先の問い）ときは時刻を 0 にして確かめない（Emacs の `set-visited-file-name` と同じ）。⑵ 問いの文の中のファイル名は、yes/no は `file-name-nondirectory`（Emacs の `basic-save-buffer`）、y/n の上書きの確認は絶対パス。⑶ 上書きの確認は**対話の呼び出しだけ**（Emacs の `write-file` の `confirm` は対話で真）。⑷ 非対話の `save-buffer` の誤りは `<ファイル名> has changed since visited or saved; save not confirmed`。⑸ 第 2 段（最初の変更の前の `ask-user-about-supersession-threat`）は未実装: 編集の入口に確かめを足す作りが要り、期限は AD-1 の是正の次の回（[#1][i1] に残す）。
 
 #### S-39
 **Emacs の動き**: [src/coding.c](https://github.com/emacs-mirror/emacs/blob/master/src/coding.c) の `detect_eol` は、**最初の 3 つの改行**（`MAX_EOL_CHECK_COUNT` = 3）を見る。最初の型と違う型が来ると、CR と CR LF の取り合わせ（`^M` の混ざった CR LF のファイル）は CR LF、それ以外の混在は **LF**（`eol_seen = EOL_SEEN_LF`）とする。LF に決まったファイルでは CR は文字のまま残るので、**そのまま保存して元に戻る**。3 つとも同じ型ならその型（CR LF なら保存で全行 CR LF）。`inhibit-eol-conversion` を真にすると改行を変換しない。
@@ -434,6 +436,7 @@ Emacs の用語との対応表は [共通仕様の文書 §1][spec-pkg]。既存
 **Emacs の動き**: コマンドは Lisp の関数で、値を返せる。`call-interactively`・`funcall-interactively` は返った値をそのまま呼び出し元へ返し、コマンドループは捨てる。「戻り値の型」の宣言は Emacs には無い（`interactive` の仕様だけ）。
 **決定**: nem の `returnType`（[commands §11.0][cm110]）は nem 固有の宣言。JS の `defineCommand` で定義したコマンドは宣言の既定を `null` でなく **`any`** にする（Lisp と同じく何を返してもよい）。作者は `returnType` を書いて絞れる。値を返さないと分かっているコマンド（登録簿の既存の `null`）は変えない。nem.mac の `defineCommand` を直す。
 **Emacs の名前**: `call-interactively`・`funcall-interactively`・`commandp`。**登録簿**: コマンドの追加は無い（`defineCommand` の引数 `returnType` の既定）。
+**実装での決定（nem.win 0.1.29）**: `defineCommand(name, fn, doc, {returnType})` の第 4 引数。書かないときは、登録簿（共通仕様の registry.json）に同じ名前があればその型のまま（同梱の JS の既存の `null` を `any` に変えない。変えると registry との突き合わせが全部食い違う）、無ければ `any`。型でない文字列は例外。
 
 #### S-57
 **Emacs の動き**（#63 で読み直した）: `define-minor-mode`（[lisp/emacs-lisp/easy-mmode.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/emacs-lisp/easy-mmode.el)）が作る関数は、変数を設定してから本体を走らせ、本体が誤りを出しても変数を戻さない（`unwind-protect`・`condition-case` が無い）。**nem.mac の options-modes §2.7（必須）は Emacs と違い**、入り切りを戻して誤りにする。
