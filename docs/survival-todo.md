@@ -1,6 +1,6 @@
 # Survival Card の TODO（抜けの確かめ。作り直しの版）
 
-**確かめた: 193 / 211**（12-03 00:30 作成）
+**確かめた: 193 / 211**（12-03 00:59 作成）
 
 - **旧いコードで付けたチェックは全部外した。** 項目は旧い一覧の全部（確かめた記録の備考は外した。`docs/archive/survival-todo-oldcode.md`）と、Survival Card にあって旧い一覧に無いコマンド。
 - ☑ は、確かめた記録（`docs/survival-todo-checked.json`）があるものだけ。起動版そのものではなく、**役が自分でビルドした版で確かめたものは、欄に「役のビルド」と書く**（その変更が起動版に入る前は ☑ を付けない）。自動の打鍵と画面の外の撮影による確認で、実際のキーボードと日本語入力の道は通っていない。
@@ -72,7 +72,7 @@
 
 | 確かめた | ID | 内容 | コマンド |
 |---|---|---|---|
-| ☑ 00:33 自動の打鍵／再確認 03:27 の版（--drive と audit-features search）／再確認 03:43 の版（--drive と audit-features search）／再確認 03:43 の版（--drive と audit-features search）。03:58 の版の写しでも同じ（--drive の出力の比較と audit-features 14 本通過）【最後の通し: 04:28 の起動版 997619d（sha256 7085BAA4CD9A）の写しでも同じ結果】 | T026 | C-s（isearch-forward） | 実装あり |
+| ☑ 00:33 自動の打鍵／再確認 03:27 の版（--drive と audit-features search）／再確認 03:43 の版（--drive と audit-features search）／再確認 03:43 の版（--drive と audit-features search）。03:58 の版の写しでも同じ（--drive の出力の比較と audit-features 14 本通過）【最後の通し: 04:28 の起動版 997619d（sha256 7085BAA4CD9A）の写しでも同じ結果】【12-03 0.1.10 の起動版（6ee6f41）: C-s の途中の C-w（検索語にポイントの語を足す。続けて次の語・DEL で戻す）を regress.ps1 isearch-cw 10 本で確かめた（#53）】 | T026 | C-s（isearch-forward） | 実装あり |
 | ☑ 自動の打鍵（役の自前のビルド ad6d2ba）／再確認 03:27 の版（--drive）／再確認 03:43 の版（--drive）／再確認 03:43 の版（--drive）。03:58 の版の写しでも同じ（--drive の出力の比較と audit-features 14 本通過）【最後の通し: 04:28 の起動版 997619d（sha256 7085BAA4CD9A）の写しでも同じ結果】 | T027 | C-r（isearch-backward） | 実装あり |
 | ☑ 00:33 自動の打鍵／再確認 03:27 の版（isearch の RET。--drive）／再確認 03:27 の版（isearch の RET。--drive）【最後の通し: 04:28 の起動版 997619d（sha256 7085BAA4CD9A）の写しでも同じ結果】 | T028 | RET（isearch の確定） | 実装あり |
 | ☑ 自動の打鍵（役の自前のビルド ad6d2ba）／再確認 03:27 の版（--drive）／再確認 03:43 の版（--drive）／再確認 03:43 の版（--drive）。03:58 の版の写しでも同じ（--drive の出力の比較と audit-features 14 本通過）【最後の通し: 04:28 の起動版 997619d（sha256 7085BAA4CD9A）の写しでも同じ結果】 | T029 | M-C-s（正規表現の isearch。ICU の書き方） |  |
