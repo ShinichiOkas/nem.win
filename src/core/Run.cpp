@@ -265,6 +265,11 @@ void Editor::handleKey(const std::wstring& rawKey) {
   }
 }
 
+bool Editor::keyWhenHolds(const std::wstring& when) const {
+  if (when == L"prefix-not-integer") return !(impl_->prefixActive && impl_->prefixHasDigits);
+  return true;
+}
+
 std::optional<long long> Editor::consumePendingPrefix() {
   if (!impl_->prefixActive) return std::nullopt;
   long long v = impl_->prefixValue;

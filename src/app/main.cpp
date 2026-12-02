@@ -9,6 +9,7 @@
 #include <atomic>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../core/Core.h"
@@ -190,6 +191,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     platform.writeClipboard = [&shell](const std::wstring& t) { shell.writeClipboard(t); };
   }
   platform.beep = [&shell] { shell.beep(); };
+  // 起動の誤りのダイアログ（試験の起動は出さない）。中核のスレッドを止めないよう別のスレッドで出す
+  if (!testRun && !testShape) {
+    platform.showError = [](const std::wstring& title, const std::wstring& text) {
+      std::thread([title, text] { MessageBoxW(nullptr, text.c_str(), title.c_str(), MB_OK | MB_ICONERROR); }).detach();
+    };
+  }
   platform.previewWindows = true;
   platform.notify = [&shell](const std::wstring& title, const std::wstring& body) { shell.notify(title, body); };
   platform.shareText = [&shell](nem::FrameId f, const std::wstring& title, const std::wstring& text) { shell.shareText(f, title, text); };

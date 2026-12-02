@@ -24,6 +24,14 @@ public:
         Kind kind = Kind::None;
         std::wstring command; // kind == Command のとき
     };
+    // 割り当ての 1 行（キー列・コマンド名・条件）。条件 when は閉じた語彙（keymapWhenKnown）で、空は無条件。
+    struct Entry {
+        std::wstring key;
+        std::wstring command;
+        std::wstring when;
+    };
+    // 条件が今成り立つか（when の語を渡す）。無ければ全部成り立つ物として引く
+    using WhenFn = std::function<bool(const std::wstring&)>;
 
     Keymap();
     Keymap(const Keymap&) = delete;
@@ -34,17 +42,24 @@ public:
 
     // "C-c C-s b" のように割り当てる。途中のキーに前置きを作り（既にあれば使い、コマンドなら前置きで置き換え）、
     // 最後のキーにコマンド名を置く（前置きがあればコマンドで置き換え、下の割り当ては消える）。各キーは正規化する。
-    void bind(const std::wstring& sequence, const std::wstring& command);
-    void bind(const std::vector<std::wstring>& keys, const std::wstring& command);
+    // when（任意）が付いた割り当ては、条件が偽のとき割り当てが無い物として引く（ad1-commands §5.1）。
+    void bind(const std::wstring& sequence, const std::wstring& command, const std::wstring& when = L"");
+    void bind(const std::vector<std::wstring>& keys, const std::wstring& command, const std::wstring& when = L"");
 
     // 割り当てを外す（前置きの下もまとめて消える）。無ければ何もしない。
     void unbind(const std::vector<std::wstring>& keys);
 
-    // キー列全体を引く（各キーは正規化済みであること）。
-    Lookup lookup(const std::vector<std::wstring>& keys) const;
+    // キー列全体を引く（各キーは正規化済みであること）。このキーマップに無ければ親（setParent）を引く。
+    Lookup lookup(const std::vector<std::wstring>& keys, const WhenFn* when = nullptr) const;
 
-    // 全部の割り当て（キー列 → コマンド名）。キー列の辞書順。
+    // 全部の割り当て（キー列 → コマンド名）。キー列の辞書順。親の割り当ては含めない。
     std::vector<std::pair<std::wstring, std::wstring>> bindings() const;
+    // 同じ内容を条件つきで（登録簿の keymaps の行）。
+    std::vector<Entry> entries() const;
+
+    // 親のキーマップ（nem.defineKeymap の parent。引きは親へ続く。所有しない）。
+    void setParent(const Keymap* parent) { parent_ = parent; }
+    const Keymap* parent() const { return parent_; }
 
     // 全部消す。
     void clear();
@@ -56,7 +71,11 @@ public:
 
 private:
     std::unique_ptr<Node> root_;
+    const Keymap* parent_ = nullptr;
 };
+
+// when の語彙（閉じている。ad1-commands §5.1）。いまは prefix-not-integer だけ。
+bool keymapWhenKnown(const std::wstring& when);
 
 // ------------------------------------------------------------
 // 引き順（keys.md §4.2）: ミニバッファ → 端末 → マイナー → メジャー（子 → 親）→ 全体
@@ -68,6 +87,7 @@ struct KeymapStack {
     std::vector<const Keymap*> minor;      // §4.2.1 の順（バッファごと → 全体 → 導出）
     std::vector<const Keymap*> major;      // 子 → 親 → … → fundamental-mode
     const Keymap* global = nullptr;
+    Keymap::WhenFn when;                   // 割り当ての条件（when）の判定。無ければ全部成り立つ
 };
 
 // 最初に何か（コマンドか前置き）を返したキーマップの結果を採る。
@@ -117,13 +137,6 @@ private:
 };
 
 // ------------------------------------------------------------
-// 既定の割り当て（generated/keys.md の全体・ミニバッファ・端末）
-// ------------------------------------------------------------
-void installDefaultGlobalKeymap(Keymap& global);
-void installDefaultMinibufferKeymap(Keymap& minibuffer);
-void installDefaultTerminalKeymap(Keymap& terminal);
-
-// ------------------------------------------------------------
 // キーのコマンド（global-set-key・local-set-key・where-is・describe-key・describe-key-briefly・describe-bindings）
 // 引数つきの define（Param / Value / CallContext）で登録簿へ載せる。
 // ------------------------------------------------------------
@@ -136,10 +149,22 @@ public:
     // 引き順に使う「いまの」情報。モードの役（Modes.h）が設定する。
     std::function<KeymapStack()> currentStack;      // 無ければ global だけ
     std::function<Keymap*()> currentLocalKeymap;    // local-set-key の先（いまのメジャーモードのキーマップ）。無ければ誤り
+    std::function<bool(const std::wstring&)> keyWhen;  // キーマップの when の判定（Editor が入れる）。KeymapStack へ渡る
 
     KeymapService();
 
     KeymapStack stack() const;
+
+    // 名前つきのキーマップ（nem.defineKeymap）。global・minibuffer・terminal は組み込みの名前。無ければ nullptr
+    Keymap* find(const std::wstring& name);
+    const Keymap* find(const std::wstring& name) const;
+    // 作る（あれば同じ物を返す）。parent（任意）は既にある名前。輪になる・無い親は誤り
+    Keymap& define(const std::wstring& name, const std::wstring& parent = L"");
+    // 登録簿の keymaps に出す名前の順（global・minibuffer・terminal・あとは名前の順）
+    std::vector<std::wstring> names() const;
+    // nem.bindKey: keymap（空は global）へ割り当てる。無いキーマップ・知らない when は誤り。キー列が空なら文言を返す
+    std::wstring bindKey(const std::wstring& sequence, const std::wstring& command, const std::wstring& keymap = L"",
+                         const std::wstring& when = L"");
 
     // 中身（テストから直接呼べる）
     std::wstring globalSetKey(const std::wstring& sequence, const std::wstring& command);
@@ -152,6 +177,9 @@ public:
 
     // 登録簿へ define する。
     void registerCommands(CommandRegistry& reg);
+
+private:
+    std::map<std::wstring, std::unique_ptr<Keymap>> extra_;  // nem.defineKeymap で作った物（組み込みの 3 つ以外）
 };
 
 } // namespace nem::core

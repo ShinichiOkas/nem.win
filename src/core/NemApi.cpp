@@ -392,6 +392,27 @@ class NemApiImpl final : public NemApi {
     for (Buffer* b : ed_.bufferList()) ed_.rehighlight(b->id);
   }
 
+  // nem.defineKeymap(name, {parent?, keys}): キーマップを作り、割り当てを足す（同じ名前を後から呼ぶと足す・上書きする）。
+  // どれか 1 つでも読めなければ何も変えない（js-api §3.2・ad1-commands §5.5）
+  void defineKeymap(const std::wstring& name, const Value& spec) {
+    if (name.empty()) throw NemError(L"defineKeymap: name が要ります");
+    const Value* parent = spec.get(L"parent");
+    if (parent && !parent->isNull() && !parent->isString()) throw NemError(L"defineKeymap: parent はキーマップの名前（文字列）");
+    const std::vector<std::pair<std::wstring, std::wstring>> keys = modeKeys(L"defineKeymap " + name, spec.get(L"keys"));
+    for (const auto& [k, c] : keys)
+      if (key::splitSequence(k).empty()) throw NemError(L"defineKeymap " + name + L": キー列が空です");
+    KeymapService& svc = ed_.keymaps();
+    const bool existed = svc.find(name) != nullptr;
+    const Keymap* oldParent = existed ? svc.find(name)->parent() : nullptr;
+    try {
+      Keymap& m = svc.define(name, parent && parent->isString() ? parent->s : L"");
+      for (const auto& [k, c] : keys) m.bind(k, c);
+    } catch (...) {
+      if (existed) svc.find(name)->setParent(oldParent);
+      throw;
+    }
+  }
+
   void defineMajorMode(const Value& spec) {
     const std::wstring name = strOf(spec.get(L"name"));
     if (name.empty()) throw NemError(L"defineMajorMode: name が要ります");
@@ -555,13 +576,16 @@ class NemApiImpl final : public NemApi {
     } else if (op == L"keys") {
       for (const std::wstring& k : key::splitSequence(str(a, 0))) ed_.handleKey(k);
     } else if (op == L"bindKey") {
+      // bindKey(キー列, コマンド名, {keymap?, when?})。keymap の省略は global（js-api §3.2・ad1-commands §5.5）。空のキー列は何もしない
       if (!str(a, 0).empty()) {
-        try {
-          ed_.keymaps().globalSetKey(str(a, 0), str(a, 1));
-        } catch (const NemError& e) {
-          ed_.message(e.message);
-        }
+        const Value& o = at(a, 2);
+        const std::wstring keymap = o.isObject() ? strOf(o.get(L"keymap")) : L"";
+        const std::wstring when = o.isObject() ? strOf(o.get(L"when")) : L"";
+        const std::wstring bad = ed_.keymaps().bindKey(str(a, 0), str(a, 1), keymap, when);
+        if (!bad.empty()) ed_.message(bad);
       }
+    } else if (op == L"defineKeymap") {
+      defineKeymap(str(a, 0), at(a, 1));
     } else if (op == L"defineCommand") {
       defineCommand(str(a, 0), at(a, 1), str(a, 2));
     } else if (op == L"defineOption") {

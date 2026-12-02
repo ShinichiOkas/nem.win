@@ -127,7 +127,7 @@ std::wstring webView2RuntimeVersion();  // 入っている WebView2 ランタイ
 // 包みの JS（js/worker.js）が型を揃えてから渡す引数の形（中核は種類を前提にしてよい。S=String・I=Int・F=Function の札）:
 //  message(S) insert(S) point() gotoChar(I) bufferString() bufferName() lineText(I) lineCount() currentLine() charCount(S)
 //  lineStart(I) setBufferText(S,S) findFile(S) call(S 名前, Object 引数〈小数などは JS の側で例外にした後〉) commands()
-//  runCommand(S) keys(S) bindKey(S,S) defineCommand(S 名前, F か Null, S doc〈省略は "JavaScript で定義"〉)
+//  runCommand(S) keys(S) bindKey(S,S,Object {keymap?,when?}) defineKeymap(S 名前, Object {parent?,keys}) defineCommand(S 名前, F か Null, S doc〈省略は "JavaScript で定義"〉)
 //  defineOption(Object spec) setOption(S, 値〈変換できない値は Null〉, Bool local) getOption(S)
 //  defineMajorMode(Object spec: indent・preview は F。options は鍵ごとに変換〈変換できない値は Null〉) defineMinorMode(Object spec: toggled は F)
 //  highlight(S code, S lang) addHook(S hook, S id, F か Null) removeHook(S,S) setFace(S, Object spec) setModeSyntax(S, 値)
