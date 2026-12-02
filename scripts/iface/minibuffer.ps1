@@ -194,7 +194,9 @@ foreach ($r in $listRows) {
     if ($validIn.ContainsKey($r.cmd)) {
         LL "key M-x"; LL ("type " + $r.cmd); LL "key RET"; LL ("type " + $validIn[$r.cmd]); LL "key RET"
         LL "key C-g"; LL "key C-g"
-        LL (New-DJsEval ('JSON.stringify(nem.call("minibuffer-history",{name:"' + $r.history + '"}))')); LL "dump l$li-hist"
+        # 確定した入力がどの名前の履歴に入ったか（仕様の名前を問わず、仕様の履歴の名前の一覧のうち入っている名前を全部）
+        $nameList = (@($histNames + "minibuffer" | Select-Object -Unique) | ForEach-Object { '"' + $_ + '"' }) -join ","
+        LL (New-DJsEval ('JSON.stringify([' + $nameList + '].filter(n=>nem.call("minibuffer-history",{name:n}).includes("' + $validIn[$r.cmd] + '")))')); LL "dump l$li-hist"
     }
 }
 $dl = Invoke-DDrive $Ctx "minibuffer-lists" $LB.ToString()
@@ -209,7 +211,8 @@ foreach ($r in $listRows) {
     }
     if ($validIn.ContainsKey($r.cmd) -and $dl.Contains("l$li-hist")) {
         $e = Get-DEcho $dl["l$li-hist"]
-        Add (New-IfaceRec -Family minibuffer -Id ("list:" + $r.cmd + ":history") -Attrs @{ value = $(if ($e -match ('"' + [regex]::Escape($validIn[$r.cmd]) + '"')) { $r.history } else { "(" + $r.history + " に無い: " + $e + ")" }) })
+        $found = @([regex]::Matches($e, '"([^"]+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object) -join ","
+        Add (New-IfaceRec -Family minibuffer -Id ("list:" + $r.cmd + ":history") -Attrs @{ value = $found })
     }
 }
 

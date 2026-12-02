@@ -1,0 +1,190 @@
+##### dump __ready
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x 
+ascii-input
+echo: 
+beeps: 0
+##### dump l1-spc
+font:  13pt
+--- frame 1 * title=*scratch*
+| a    <cursor 1>
+=  U:**  *scratch*    All  L1  C1    (Fundamental)
+mb: Customize group: zzzq 
+echo: 
+beeps: 1
+##### dump l1-ret
+font:  13pt
+--- frame 1 * title=*scratch*
+| a    <cursor 1>
+=  U:**  *scratch*    All  L1  C1    (Fundamental)
+mb: Customize group: zzzq  [No match]
+echo: 
+beeps: 1
+##### dump l1-hist
+font:  13pt
+--- frame 1 * title=*Customize Group: display*
+| Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・\    { 0-9:keyword 9-57:comment }
+| 前・g 読み直し・q 閉じる    { 0-14:comment }
+| 保存先: ~/nemhome/custom.json    { 0-26:comment }
+| 
+| ■ display    { 0-9:keyword }
+|   display-line-numbers: nil                     [既定]    <cursor 2>    { 0-24:function-name 48-52:comment }
+|       左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけ\    { 0-57:comment }
+| を切り替える）（boolean・バッファごとに上書きできる）    { 0-30:comment }
+|   font-family: ""                               [既定]    { 0-15:function-name 48-52:comment }
+|       フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）（st\    { 0-52:comment }
+| ring）    { 0-5:comment }
+|   font-size: 13                                 [既定]    { 0-13:function-name 48-52:comment }
+|       文字の大きさ（ポイント）（integer）    { 0-27:comment }
+|   truncate-lines: nil                           [既定]    { 0-18:function-name 48-52:comment }
+|       長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t \    { 0-48:comment }
+| で切り替え）（boolean・バッファごとに上書きできる）    { 0-29:comment }
+| 
+=  U:%%  *Customize Group: display*    All  L5  C2    (Custom)
+echo: ["minibuffer"]
+beeps: 5
+##### dump l2-spc
+font:  13pt
+--- frame 1 * title=*Customize Group: display*
+| Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・\    { 0-9:keyword 9-57:comment }
+| 前・g 読み直し・q 閉じる    { 0-14:comment }
+| 保存先: ~/nemhome/custom.json    { 0-26:comment }
+| 
+| ■ display    { 0-9:keyword }
+|   display-line-numbers: nil                     [既定]    <cursor 2>    { 0-24:function-name 48-52:comment }
+|       左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけ\    { 0-57:comment }
+| を切り替える）（boolean・バッファごとに上書きできる）    { 0-30:comment }
+|   font-family: ""                               [既定]    { 0-15:function-name 48-52:comment }
+|       フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）（st\    { 0-52:comment }
+| ring）    { 0-5:comment }
+|   font-size: 13                                 [既定]    { 0-13:function-name 48-52:comment }
+|       文字の大きさ（ポイント）（integer）    { 0-27:comment }
+|   truncate-lines: nil                           [既定]    { 0-18:function-name 48-52:comment }
+|       長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t \    { 0-48:comment }
+| で切り替え）（boolean・バッファごとに上書きできる）    { 0-29:comment }
+| 
+=  U:%%  *Customize Group: display*    All  L5  C2    (Custom)
+mb: LLM provider (default apple): zzzq 
+echo: 
+beeps: 5
+##### dump l2-ret
+font:  13pt
+--- frame 1 * title=*Customize Group: display*
+| Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・\    { 0-9:keyword 9-57:comment }
+| 前・g 読み直し・q 閉じる    { 0-14:comment }
+| 保存先: ~/nemhome/custom.json    { 0-26:comment }
+| 
+| ■ display    { 0-9:keyword }
+|   display-line-numbers: nil                     [既定]    <cursor 2>    { 0-24:function-name 48-52:comment }
+|       左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけ\    { 0-57:comment }
+| を切り替える）（boolean・バッファごとに上書きできる）    { 0-30:comment }
+|   font-family: ""                               [既定]    { 0-15:function-name 48-52:comment }
+|       フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）（st\    { 0-52:comment }
+| ring）    { 0-5:comment }
+|   font-size: 13                                 [既定]    { 0-13:function-name 48-52:comment }
+|       文字の大きさ（ポイント）（integer）    { 0-27:comment }
+|   truncate-lines: nil                           [既定]    { 0-18:function-name 48-52:comment }
+|       長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t \    { 0-48:comment }
+| で切り替え）（boolean・バッファごとに上書きできる）    { 0-29:comment }
+| 
+=  U:%%  *Customize Group: display*    All  L5  C2    (Custom)
+mb: LLM provider (default apple): zzzq  [No match]
+echo: 
+beeps: 5
+##### dump l2-hist
+font:  13pt
+--- frame 1 * title=*Customize Group: display*
+| Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・\    { 0-9:keyword 9-57:comment }
+| 前・g 読み直し・q 閉じる    { 0-14:comment }
+| 保存先: ~/nemhome/custom.json    { 0-26:comment }
+| 
+| ■ display    { 0-9:keyword }
+|   display-line-numbers: nil                     [既定]    <cursor 2>    { 0-24:function-name 48-52:comment }
+|       左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけ\    { 0-57:comment }
+| を切り替える）（boolean・バッファごとに上書きできる）    { 0-30:comment }
+|   font-family: ""                               [既定]    { 0-15:function-name 48-52:comment }
+|       フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）（st\    { 0-52:comment }
+| ring）    { 0-5:comment }
+|   font-size: 13                                 [既定]    { 0-13:function-name 48-52:comment }
+|       文字の大きさ（ポイント）（integer）    { 0-27:comment }
+|   truncate-lines: nil                           [既定]    { 0-18:function-name 48-52:comment }
+|       長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t \    { 0-48:comment }
+| で切り替え）（boolean・バッファごとに上書きできる）    { 0-29:comment }
+| 
+=  U:%%  *Customize Group: display*    All  L5  C2    (Custom)
+echo: ["llm-provider"]
+beeps: 9
+##### dump l3-spc
+font:  13pt
+--- frame 1 * title=*Customize Group: display*
+| Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・\    { 0-9:keyword 9-57:comment }
+| 前・g 読み直し・q 閉じる    { 0-14:comment }
+| 保存先: ~/nemhome/custom.json    { 0-26:comment }
+| 
+| ■ display    { 0-9:keyword }
+|   display-line-numbers: nil                     [既定]    <cursor 2>    { 0-24:function-name 48-52:comment }
+|       左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけ\    { 0-57:comment }
+| を切り替える）（boolean・バッファごとに上書きできる）    { 0-30:comment }
+|   font-family: ""                               [既定]    { 0-15:function-name 48-52:comment }
+|       フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）（st\    { 0-52:comment }
+| ring）    { 0-5:comment }
+|   font-size: 13                                 [既定]    { 0-13:function-name 48-52:comment }
+|       文字の大きさ（ポイント）（integer）    { 0-27:comment }
+|   truncate-lines: nil                           [既定]    { 0-18:function-name 48-52:comment }
+|       長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t \    { 0-48:comment }
+| で切り替え）（boolean・バッファごとに上書きできる）    { 0-29:comment }
+| 
+=  U:%%  *Customize Group: display*    All  L5  C2    (Custom)
+mb: Delete kbd macro: zzzq 
+echo: 
+beeps: 9
+##### dump l3-ret
+font:  13pt
+--- frame 1 * title=*Customize Group: display*
+| Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・\    { 0-9:keyword 9-57:comment }
+| 前・g 読み直し・q 閉じる    { 0-14:comment }
+| 保存先: ~/nemhome/custom.json    { 0-26:comment }
+| 
+| ■ display    { 0-9:keyword }
+|   display-line-numbers: nil                     [既定]    <cursor 2>    { 0-24:function-name 48-52:comment }
+|       左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけ\    { 0-57:comment }
+| を切り替える）（boolean・バッファごとに上書きできる）    { 0-30:comment }
+|   font-family: ""                               [既定]    { 0-15:function-name 48-52:comment }
+|       フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）（st\    { 0-52:comment }
+| ring）    { 0-5:comment }
+|   font-size: 13                                 [既定]    { 0-13:function-name 48-52:comment }
+|       文字の大きさ（ポイント）（integer）    { 0-27:comment }
+|   truncate-lines: nil                           [既定]    { 0-18:function-name 48-52:comment }
+|       長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t \    { 0-48:comment }
+| で切り替え）（boolean・バッファごとに上書きできる）    { 0-29:comment }
+| 
+=  U:%%  *Customize Group: display*    All  L5  C2    (Custom)
+mb: Delete kbd macro: zzzq  [No match]
+echo: 
+beeps: 9
+##### dump l3-hist
+font:  13pt
+--- frame 1 * title=*Customize Group: display*
+| Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定に戻す・n/p 次・\    { 0-9:keyword 9-57:comment }
+| 前・g 読み直し・q 閉じる    { 0-14:comment }
+| 保存先: ~/nemhome/custom.json    { 0-26:comment }
+| 
+| ■ display    { 0-9:keyword }
+|   display-line-numbers: nil                     [既定]    <cursor 2>    { 0-24:function-name 48-52:comment }
+|       左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけ\    { 0-57:comment }
+| を切り替える）（boolean・バッファごとに上書きできる）    { 0-30:comment }
+|   font-family: ""                               [既定]    { 0-15:function-name 48-52:comment }
+|       フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）（st\    { 0-52:comment }
+| ring）    { 0-5:comment }
+|   font-size: 13                                 [既定]    { 0-13:function-name 48-52:comment }
+|       文字の大きさ（ポイント）（integer）    { 0-27:comment }
+|   truncate-lines: nil                           [既定]    { 0-18:function-name 48-52:comment }
+|       長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t \    { 0-48:comment }
+| で切り替え）（boolean・バッファごとに上書きできる）    { 0-29:comment }
+| 
+=  U:%%  *Customize Group: display*    All  L5  C2    (Custom)
+echo: ["minibuffer"]
+beeps: 13

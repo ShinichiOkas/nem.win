@@ -1,0 +1,107 @@
+##### dump __ready
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x 
+ascii-input
+echo: 
+beeps: 0
+##### dump rec1
+font:  13pt
+--- frame 1 * title=*scratch*
+| one two three two    <cursor 7>
+=  U:--  *scratch*    All  L1  C7    (Fundamental)
+echo: [{"name":"search-forward","args":{"string":"two"}}]
+beeps: 1
+##### dump rec2
+font:  13pt
+--- frame 1 * title=*scratch*
+| one two two two end    <cursor 15>
+=  U:--  *scratch*    All  L1  C15    (Fundamental)
+echo: [{"name":"search-forward","args":{"string":"two","count":3}}]
+beeps: 1
+##### dump rec3
+font:  13pt
+--- frame 1 * title=*scratch*
+| one two three two    <cursor 7>
+=  U:--  *scratch*    All  L1  C7    (Fundamental)
+echo: [{"name":"re-search-forward","args":{"regexp":"t.o"}}]
+beeps: 1
+##### dump rec4
+font:  13pt
+--- frame 1 * title=*scratch*
+| x foo y foo z foo    <cursor 8>
+=  U:--  *scratch*    All  L1  C8    (Fundamental)
+echo: [{"name":"search-forward","args":{"string":"foo","count":2}},{"name":"search-backward","args":{"string":"foo"}}]
+beeps: 1
+##### dump rec5
+font:  13pt
+--- frame 1 * title=*scratch*
+| one two    <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: []
+beeps: 2
+##### dump rec6
+font:  13pt
+--- frame 1 * title=*scratch*
+| one two    <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: []
+beeps: 5
+##### dump rec7
+font:  13pt
+--- frame 1 * title=*scratch*
+| one two three    <cursor 4>
+=  U:--  *scratch*    All  L1  C4    (Fundamental)
+echo: [{"name":"search-backward","args":{"string":"two"}}]
+beeps: 5
+##### dump rec8
+font:  13pt
+--- frame 1 * title=*scratch*
+| one two three    <cursor 4>
+=  U:--  *scratch*    All  L1  C4    (Fundamental)
+echo: [{"name":"re-search-backward","args":{"regexp":"t.o"}}]
+beeps: 5
+##### dump rec9
+font:  13pt
+--- frame 1 * title=*scratch*
+| one two    <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: [{"name":"search-forward","args":{"string":"two"}},{"name":"move-beginning-of-line","args":{}}]
+beeps: 5
+##### dump rec10
+font:  13pt
+--- frame 1 * title=*scratch*
+| one 2 three 2    <cursor 13>
+=  U:**  *scratch*    All  L1  C13    (Fundamental)
+echo: [{"name":"query-replace","args":{"from":"two","to":"2","answers":"!"}}]
+beeps: 5
+##### dump rec11
+font:  13pt
+--- frame 1 * title=*scratch*
+| 2 two    <cursor 5>
+=  U:**  *scratch*    All  L1  C5    (Fundamental)
+echo: [{"name":"query-replace","args":{"from":"two","to":"2","answers":"yn"}}]
+beeps: 5
+##### dump rec12
+font:  13pt
+--- frame 1 * title=*scratch*
+| one 2 two    <cursor 9>
+=  U:**  *scratch*    All  L1  C9    (Fundamental)
+echo: [{"name":"query-replace","args":{"from":"two","to":"2","answers":"yq"}}]
+beeps: 5
+##### dump rec13
+font:  13pt
+--- frame 1 * title=*scratch*
+| one two    <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: []
+beeps: 5
+##### dump rec14
+font:  13pt
+--- frame 1 * title=*scratch*
+| one two    <cursor 7>
+=  U:--  *scratch*    All  L1  C7    (Fundamental)
+echo: []
+beeps: 5

@@ -1,0 +1,129 @@
+##### dump __ready
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x 
+ascii-input
+echo: 
+beeps: 0
+##### dump cells tc1
+font:  13pt
+--- frame 1 * title=*scratch*
+| a | b    <cursor 0>    { 2-3:table }    <x 0 1 2 3 4 5>
+| c | dd    { 2-3:table }    <x 0 1 2 3 4 5 6>
+=  U:--  *scratch*    All  L1  C0    (Markdown)
+echo: null
+beeps: 1
+##### dump cells tc2
+font:  13pt
+--- frame 1 * title=*scratch*
+| | a | b |    <cursor 0>    { 0-1:table 4-5:table 8-9:table }    <x 0 1 2 3 6 7 8 9 10 11>
+| |---|---|    { 0-9:table }    <x 0 1 2 3 6 7 8 9 10 11 fill 4-6>
+| | xxx | y |    { 0-1:table 6-7:table 10-11:table }    <x 0 1 2 3 4 5 6 7 8 9 10 11>
+=  U:--  *scratch*    All  L1  C0    (Markdown)
+echo: null
+beeps: 1
+##### dump cells tc3
+font:  13pt
+--- frame 1 * title=*scratch*
+| | a | b |    <cursor 0>    { 0-1:table 4-5:table 8-9:table }    <x 0 1 2 3 4 7 8 9 10 11>
+| |---|--:|    { 0-9:table }    <x 0 1 2 3 4 5 6 9 10 11 fill 7-9>
+| | x | yyy |    { 0-1:table 4-5:table 10-11:table }    <x 0 1 2 3 4 5 6 7 8 9 10 11>
+=  U:--  *scratch*    All  L1  C0    (Markdown)
+echo: null
+beeps: 1
+##### dump cells tc4
+font:  13pt
+--- frame 1 * title=*scratch*
+| | a | b |    <cursor 0>    { 0-1:table 4-5:table 8-9:table }    <x 0 2 3 4 7 8 9 10 11 12>
+| |:-:|:-:|    { 0-9:table }    <x 0 1 2 6 7 8 9 10 11 12 fill 3-6>
+| | xxxx | y |    { 0-1:table 7-8:table 11-12:table }    <x 0 1 2 3 4 5 6 7 8 9 10 11 12>
+=  U:--  *scratch*    All  L1  C0    (Markdown)
+echo: null
+beeps: 1
+##### dump cells tc5
+font:  13pt
+--- frame 1 * title=*scratch*
+| | a | b    <cursor 0>    { 0-1:table 4-5:table }    <x 0 1 2 3 6 7 8 9>
+| |---|---    { 0-8:table }    <x 0 1 2 3 6 7 8 9 10 fill 4-6>
+| | xxx | yy    { 0-1:table 6-7:table }    <x 0 1 2 3 4 5 6 7 8 9 10>
+=  U:--  *scratch*    All  L1  C0    (Markdown)
+echo: null
+beeps: 1
+##### dump cells tc6
+font:  13pt
+--- frame 1 * title=*scratch*
+|   | a | b |    <cursor 0>    { 2-3:table 6-7:table 10-11:table }    <x 0 1 2 5 6 7 9 10 11 12 13 14>
+|   |---|---|    { 0-11:table }    <x 0 1 2 5 6 7 9 10 11 12 13 14 fill 3-5 fill 8-9>
+|     | xx | y |    { 4-5:table 9-10:table 13-14:table }    <x 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14>
+=  U:--  *scratch*    All  L1  C0    (Markdown)
+echo: null
+beeps: 1
+##### dump cells tc7
+font:  13pt
+--- frame 1 * title=*scratch*
+| | a \| b | c |    <cursor 0>    { 0-1:table 5-6:table 9-10:table 13-14:table }    <x 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14>
+| |---|---|    { 0-9:table }    <x 0 1 2 3 9 10 11 12 13 14 fill 4-9>
+| | x | y |    { 0-1:table 4-5:table 8-9:table }    <x 0 1 2 3 9 10 11 12 13 14>
+=  U:--  *scratch*    All  L1  C0    (Markdown)
+echo: null
+beeps: 1
+##### dump cells tc8
+font:  13pt
+--- frame 1 * title=*scratch*
+| | `a | b` | c |    <cursor 0>    { 0-1:table 2-3:markup 3-8:code 8-9:markup 10-11:table 14-15:table }    <x 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15>
+| |---|---|---|    { 0-13:table }    <x 0 1 2 3 5 6 7 8 10 11 12 13 14 15 fill 4-5 fill 9-10>
+| | 1 | 2 | 3 |    { 0-1:table 4-5:table 8-9:table 12-13:table }    <x 0 1 2 3 5 6 7 8 10 11 12 13 14 15>
+=  U:--  *scratch*    All  L1  C0    (Markdown)
+echo: null
+beeps: 1
+##### dump cells tc9
+font:  13pt
+--- frame 1 * title=*scratch*
+| intro | text    <cursor 0>    { 6-7:table }    <x 0 1 2 3 4 5 6 7 8 9 10 11 12>
+| | a | b |    { 0-1:table 4-5:table 8-9:table }    <x 0 1 2 3 6 7 8 9 10 11>
+| |---|---|    { 0-9:table }    <x 0 1 2 3 6 7 8 9 10 11 fill 4-6>
+| | xxx | y |    { 0-1:table 6-7:table 10-11:table }    <x 0 1 2 3 4 5 6 7 8 9 10 11>
+=  U:--  *scratch*    All  L1  C0    (Markdown)
+echo: null
+beeps: 1
+##### dump cells tc10
+font:  13pt
+--- frame 1 * title=*scratch*
+| |---|---|    <cursor 0>    { 0-9:table }    <x 0 1 2 3 4 5 6 7 8 9>
+| | a | b |    { 0-1:table 4-5:table 8-9:table }    <x 0 1 2 3 4 5 6 7 8 9>
+=  U:--  *scratch*    All  L1  C0    (Markdown)
+echo: null
+beeps: 1
+##### dump cells tc11
+font:  13pt
+--- frame 1 * title=*scratch*
+| | a | b |    <cursor 0>    { 0-1:table 4-5:table 8-9:table }    <x 0 1 2 3 4 5 6 7 8 9>
+| |---|-x-|    { 0-1:table 4-5:table 8-9:table }    <x 0 1 2 3 4 5 6 7 8 9>
+| | xxx | y |    { 0-1:table 6-7:table 10-11:table }    <x 0 1 2 3 4 5 6 7 8 9 10 11>
+=  U:--  *scratch*    All  L1  C0    (Markdown)
+echo: null
+beeps: 1
+##### dump cells tc12
+font:  13pt
+--- frame 1 * title=*scratch*
+| | a | b |    <cursor 0>    { 0-1:table 4-5:table 8-9:table }    <x 0 1 2 3 6 7 8 9 10 11>
+| |---|---|    { 0-9:table }    <x 0 1 2 3 6 7 8 9 10 11 fill 4-6>
+| | xxx | y |    { 0-1:table 6-7:table 10-11:table }    <x 0 1 2 3 4 5 6 7 8 9 10 11>
+| plain    <x 0 1 2 3 4 5>
+| | q | r |    { 0-1:table 4-5:table 8-9:table }    <x 0 1 2 3 4 5 6 7 8 9>
+=  U:--  *scratch*    All  L1  C0    (Markdown)
+echo: null
+beeps: 1
+##### dump cells tc13
+font:  13pt
+--- frame 1 * title=*scratch*
+| ```    <cursor 0>    { 0-3:markup+code-block }    <x 0 1 2 3>
+| | a | b |    { 0-9:+code-block }    <x 0 1 2 3 4 5 6 7 8 9>
+| |---|---|    { 0-9:+code-block }    <x 0 1 2 3 4 5 6 7 8 9>
+| | xxx | y |    { 0-11:+code-block }    <x 0 1 2 3 4 5 6 7 8 9 10 11>
+| ```    { 0-3:markup+code-block }    <x 0 1 2 3>
+=  U:--  *scratch*    All  L1  C0    (Markdown)
+echo: null
+beeps: 1

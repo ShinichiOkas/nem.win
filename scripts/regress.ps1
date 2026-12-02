@@ -54,6 +54,8 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験（検査�
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（display・minibuffer・macros-registers・help-output。宣言のない差はバグ）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run-D.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験（display・minibuffer・macros-registers・help-output）"; exit 1 }
+& $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run-D2.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験 D2（罫線の表・表の桁揃えの例・マクロの記録の例・一覧を読むコマンド・*Completions* の窓の比べが差を見逃す）"; exit 1 }
 # 共通仕様との適合（nem.win と docs\spec の二者だけ。nem.mac は見ない。差は全部エラー）: 振る舞いの台本（scripts\conformance.ps1。登録簿の突き合わせは上の iface-diff）。
 # 25-js-generate・30-doctor は共通の実行器が setup.llm の偽の提供元（プロセス内・127.0.0.1 だけ）で通す（#71）。下の generate-test・doctor-test は、
 # 本体が提供元へ送った要求の形も python の偽の提供元で調べる追加の確かめ。tests\conformance-setup は setup.home・setup.args（packages.md §12.1）の自前の台本

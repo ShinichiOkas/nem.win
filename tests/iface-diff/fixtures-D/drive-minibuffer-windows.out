@@ -1,0 +1,153 @@
+##### dump __ready
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x 
+ascii-input
+echo: 
+beeps: 0
+##### dump wp1
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: [{"index":0,"buffer":"*scratch*","point":0,"selected":true}]
+beeps: 1
+##### dump wa1
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+| 6 possible completions:
+| kill-buffer       kill-compilation  kill-line         kill-region
+| kill-ring-save    kill-word
+| 
+=  U:%%  *Completions*    All  L1  C0    (Completion List)
+mb: M-x kill-
+ascii-input
+echo: 
+beeps: 1
+##### dump wc1
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: Quit
+beeps: 2
+##### dump ws1
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: [{"index":0,"buffer":"*scratch*","point":0,"selected":true}]
+beeps: 2
+##### dump wb1
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: [{"name":"*scratch*","file":null,"size":0,"modified":false}]
+beeps: 2
+##### dump wp2
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+| 
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: [{"index":0,"buffer":"*scratch*","point":0,"selected":true},{"index":1,"buffer":"*scratch*","point":0,"selected":false}]
+beeps: 2
+##### dump wa2
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+| 6 possible completions:
+| kill-buffer       kill-compilation
+| kill-line         kill-region
+| kill-ring-save    kill-word
+| 
+=  U:%%  *Completions*    All  L1  C0    (Completion List)
+mb: M-x kill-
+ascii-input
+echo: 
+beeps: 2
+##### dump wc2
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+| 
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: Quit
+beeps: 3
+##### dump ws2
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+| 
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: [{"index":0,"buffer":"*scratch*","point":0,"selected":true},{"index":1,"buffer":"*scratch*","point":0,"selected":false}]
+beeps: 3
+##### dump wb2
+font:  13pt
+--- frame 1 * title=*scratch*
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+| 
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: [{"name":"*scratch*","file":null,"size":0,"modified":false}]
+beeps: 3
+##### dump wp3
+font:  13pt
+--- frame 1 * title=*scratch*
+| 
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: [{"index":0,"buffer":"*scratch*","point":0,"selected":false},{"index":1,"buffer":"*scratch*","point":0,"selected":true}]
+beeps: 3
+##### dump wa3
+font:  13pt
+--- frame 1 * title=*scratch*
+| 6 possible completions:
+| kill-buffer       kill-compilation
+| kill-line         kill-region
+| kill-ring-save    kill-word
+| 
+=  U:%%  *Completions*    All  L1  C0    (Completion List)
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+mb: M-x kill-
+ascii-input
+echo: 
+beeps: 3
+##### dump wc3
+font:  13pt
+--- frame 1 * title=*scratch*
+| 
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: Quit
+beeps: 4
+##### dump ws3
+font:  13pt
+--- frame 1 * title=*scratch*
+| 
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: [{"index":0,"buffer":"*scratch*","point":0,"selected":false},{"index":1,"buffer":"*scratch*","point":0,"selected":true}]
+beeps: 4
+##### dump wb3
+font:  13pt
+--- frame 1 * title=*scratch*
+| 
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+|     <cursor 0>
+=  U:--  *scratch*    All  L1  C0    (Fundamental)
+echo: [{"name":"*scratch*","file":null,"size":0,"modified":false}]
+beeps: 4
