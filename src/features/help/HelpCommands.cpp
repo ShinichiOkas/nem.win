@@ -3,6 +3,7 @@
 // <f1> t の一覧の中身はコアに書かない（AD-5）: 同梱の survival-card.js が nem.setSurvivalCard で渡す。コアは組み立てとキーの引き方だけ。
 #include <algorithm>
 
+#include "nem/Cells.h"
 #include "nem/core/Editor.h"
 
 namespace nem::core {
@@ -43,19 +44,8 @@ std::wstring describeCommandText(Editor& ed, const Command& c) {
   return t;
 }
 
-// 表示の幅（全角は 2）
-long long displayWidth(const std::wstring& s) {
-  long long w = 0;
-  for (std::size_t i = 0; i < s.size(); ++i) {
-    const wchar_t c = s[i];
-    if (c >= 0xDC00 && c <= 0xDFFF) continue;
-    const bool wide = (c >= 0x1100 && c <= 0x115F) || (c >= 0x2E80 && c <= 0xA4CF) || (c >= 0xAC00 && c <= 0xD7A3) ||
-                      (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFE30 && c <= 0xFE4F) || (c >= 0xFF00 && c <= 0xFF60) ||
-                      (c >= 0xFFE0 && c <= 0xFFE6) || (c >= 0xD800 && c <= 0xDBFF);
-    w += wide ? 2 : 1;
-  }
-  return w;
-}
+// 表示の桁数（display.md §1。表は Cells.cpp の 1 か所）
+long long displayWidth(const std::wstring& s) { return s.empty() ? 0 : gridCells(s); }
 
 // カードに出すキー: 好みのキーのうち割り当てがある物 → いまのモードの連なり → 全体 → ミニバッファ → M-x
 std::wstring cardKey(Editor& ed, const std::wstring& command, const Value* preferred) {

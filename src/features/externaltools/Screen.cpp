@@ -8,6 +8,7 @@
 #include <thread>
 
 #include "ExternalTools.h"
+#include "nem/Cells.h"
 #include "nem/core/FileIO.h"
 
 namespace nem::core {
@@ -51,7 +52,7 @@ std::vector<std::wstring> wrap(std::wstring s, long long columns, const std::wst
   for (std::size_t i = 0; i < s.size(); ++i) {
     std::wstring unit(1, s[i]);
     if (s[i] >= 0xD800 && s[i] <= 0xDBFF && i + 1 < s.size()) unit += s[++i];
-    const long long w = unit.size() > 1 || unit[0] >= 0x1100 ? 2 : 1;
+    const long long w = cellWidth(unit);  // display.md §1.1 の表（Cells.cpp の 1 か所）
     if (width + w > columns && !row.empty()) {
       rows.push_back(row);
       row = indent;

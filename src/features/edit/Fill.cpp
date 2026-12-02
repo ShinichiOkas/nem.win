@@ -2,6 +2,7 @@
 #include <algorithm>
 
 #include "EditCommon.h"
+#include "nem/Cells.h"
 
 namespace nem::core {
 namespace {
@@ -15,17 +16,12 @@ std::wstring trimSpaces(const std::wstring& s) {
   return s.substr(a, z - a);
 }
 
-// 全角（最初の Unicode スカラー値が U+1100 以上。幅 2）
-bool isWide(const std::wstring& g) {
-  if (g.empty()) return false;
-  unsigned int c = g[0];
-  if (c >= 0xD800 && c <= 0xDBFF && g.size() > 1) c = 0x10000 + ((c - 0xD800) << 10) + (g[1] - 0xDC00);
-  return c >= 0x1100;
-}
+// 2 桁の字か（display.md §1.1 の表。Cells.cpp の 1 か所を引く。U+1100 以上を全部 2 桁にしない）
+bool isWide(const std::wstring& g) { return !g.empty() && cellWidth(g) == 2; }
 
 long long columnsOf(const std::wstring& s) {
   long long n = 0;
-  for (const auto& g : edit::graphemes(s)) n += isWide(g) ? 2 : 1;
+  for (const auto& g : edit::graphemes(s)) n += g.empty() ? 1 : cellWidth(g);
   return n;
 }
 

@@ -5,6 +5,7 @@
 #include <cwchar>
 #include <set>
 
+#include "nem/Cells.h"
 #include "nem/core/Editor.h"
 #include "nem/core/FileIO.h"
 
@@ -150,19 +151,8 @@ std::wstring valueText(const Value& v) {
   return v.jsonString();
 }
 
-long long displayWidth(const std::wstring& s) {
-  long long w = 0;
-  for (std::size_t i = 0; i < s.size(); ++i) {
-    const wchar_t c = s[i];
-    if (c >= 0xD800 && c <= 0xDBFF) {
-      w += 2;
-      ++i;
-      continue;
-    }
-    w += c >= 0x1100 ? 2 : 1;
-  }
-  return w;
-}
+// 表示の桁数（display.md §1。表は Cells.cpp の 1 か所）
+long long displayWidth(const std::wstring& s) { return s.empty() ? 0 : gridCells(s); }
 
 // ---------------------------------------------------------------- 画面と状態
 struct Item {
