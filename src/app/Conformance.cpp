@@ -16,6 +16,7 @@
 #include <sstream>
 
 #include "../core/Core.h"
+#include "../features/ai/Secrets.h"
 #include "../features/remote/RemoteServer.h"
 #include "nem/core/FileIO.h"
 
@@ -179,6 +180,15 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
   const fs::path stateDirectory = root / (stem + L".state");
   fs::remove_all(stateDirectory, ec);
   SetEnvironmentVariableW(L"NEM_HOME", stateDirectory.c_str());
+  // nem.win の自前の台本（tests\generate）だけ: setup.llmKeys の試験の鍵を入れる。試験の形（NEM_TEST_AI_ENDPOINT）のときだけ。
+  // それ以外では資格情報マネージャーに書かないよう、ここで必ず止める。
+  if (nem::assist::testAiEndpoint()) {
+    nem::assist::Secrets secrets;
+    for (const wchar_t* provider : {L"anthropic", L"openai", L"gemini", L"grok"}) secrets.erase(provider);  // 前の台本の鍵を持ち越さない
+    if (const Value* setup = script.get(L"setup"))
+      if (const Value* keys = setup->get(L"llmKeys"))
+        for (const auto& kv : keys->object) secrets.write(kv.first, wideToUtf8(kv.second.s));
+  }
 
   Sink sink;
   js::SystemClock clock;
@@ -304,7 +314,7 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
       hung = true;
       break;
     }
-    for (const auto& p : *problems) fail(index, p.size() > 600 ? p.substr(0, 600) + L"…" : p);
+    for (const auto& p : *problems) fail(index, p.size() > 2400 ? p.substr(0, 2400) + L"…" : p);
   }
 
   if (hung) {

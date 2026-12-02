@@ -381,6 +381,8 @@ void OptionRegistry::registerCommands(CommandRegistry& reg, std::function<Buffer
 void registerCoreOptions(OptionRegistry& o) {
     using S = OptionScope;
     o.define({L"ai-max-steps", L"integer", Value::integer(40), L"M-x ai が LLM と往復する回数の上限", S::Global, L"ai"});
+    o.define({L"js-generate", L"boolean", Value::boolean(true),
+              L"JS の nem.generate（LLM を 1 回呼ぶ）を許す。nil なら棄却する。送るたびにエコーと *Generate* に出る", S::Global, L"ai"});
     o.define({L"ai-preset", L"string", Value::string(L"default"),
               L"M-x ai の組（指示とツール。nem.defineAIPreset で定義。同梱は Resources/modes/ai-presets.js）", S::Global, L"ai"});
     o.define({L"delete-by-moving-to-trash", L"boolean", Value::boolean(true),

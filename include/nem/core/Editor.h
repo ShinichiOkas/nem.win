@@ -420,6 +420,11 @@ class Editor {
   std::vector<Value> projectTypes;             // nem.defineProjectType の spec（定義の順・同じ name は置き換え）
   std::vector<Value> aiPresets;                // nem.defineAIPreset の spec
   Value survivalCard;                          // nem.setSurvivalCard の spec
+  // nem.generate（js-api §3.11・docs/proposal-generate.md）。features/ai/GenerateCommands.cpp が入れる
+  std::function<void(const std::wstring& requestJson, const Value& done)> generateStart;  // 誤りは NemError（nem.generate が棄却に変える）
+  std::function<std::int64_t(const std::wstring& tag)> generateCancel;                    // tag の付いた物を取り消した件数
+  std::function<void()> generateCancelAll;                                                // C-g・load-file
+  std::vector<std::function<void()>> idlePollers;                                         // sleep-for が待つ間に回す（非同期の完了を届ける）
 
   // ---- 終わり
   void requestExit() { exitRequested_ = true; }

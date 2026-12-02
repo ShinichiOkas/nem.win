@@ -16,8 +16,8 @@
   const fnNames = ["message", "insert", "point", "gotoChar", "bufferString", "bufferName", "lineText", "lineCount", "currentLine", "charCount",
     "lineStart", "setBufferText", "findFile", "call", "commands", "runCommand", "keys", "bindKey", "defineCommand", "defineOption", "setOption",
     "getOption", "defineMajorMode", "defineMinorMode", "highlight", "addHook", "removeHook", "setFace", "setModeSyntax", "setSurvivalCard",
-    "defineProjectType", "fileExists", "readFile", "setTimeout", "clearTimeout", "clearAllTimers", "defineAIPreset"];
-  eq("37 functions", [fnNames.length, Object.keys(nem).filter(function (k) { return typeof nem[k] === "function"; }).sort()], [37, fnNames.slice().sort()]);
+    "defineProjectType", "fileExists", "readFile", "setTimeout", "clearTimeout", "clearAllTimers", "defineAIPreset", "generate", "cancelGenerate"];
+  eq("39 functions", [fnNames.length, Object.keys(nem).filter(function (k) { return typeof nem[k] === "function"; }).sort()], [39, fnNames.slice().sort()]);
   eq("only platform value", Object.keys(nem).filter(function (k) { return typeof nem[k] !== "function"; }), ["platform"]);
 
   // §1.4 console

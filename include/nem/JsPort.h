@@ -36,6 +36,7 @@ enum class Entry : std::uint8_t {
   ProjectCommand,  // defineProjectType の command
   AiSystem,        // defineAIPreset の system
   Timer,           // nem.setTimeout のコールバック
+  Generate,        // nem.generate の完了（js-api §3.11。引数は ok と応答の JSON の文字列。1 回きりの札）
 };
 
 // JS の関数の札（worker の中の関数の表の番号）。defineCommand・defineMajorMode などで JS が渡した関数を中核はこれで持つ。

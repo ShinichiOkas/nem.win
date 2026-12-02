@@ -1,0 +1,292 @@
+{
+ "/localhost/api/chat": [
+  {
+   "body": {
+    "model": "fake-model",
+    "message": {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "function": {
+        "name": "pwd",
+        "arguments": {
+         "x": 1.5
+        }
+       }
+      }
+     ]
+    },
+    "done": true,
+    "done_reason": "stop",
+    "prompt_eval_count": 10,
+    "eval_count": 5
+   }
+  },
+  {
+   "body": {
+    "model": "fake-model",
+    "message": {
+     "role": "assistant",
+     "content": "done"
+    },
+    "done": true,
+    "done_reason": "stop"
+   }
+  },
+  {
+   "body": {
+    "model": "fake-model",
+    "message": {
+     "role": "assistant",
+     "content": "tags ok"
+    },
+    "done": true,
+    "done_reason": "stop"
+   }
+  },
+  {
+   "body": {
+    "model": "fake-model",
+    "message": {
+     "role": "assistant",
+     "content": "cut"
+    },
+    "done": true,
+    "done_reason": "length"
+   }
+  },
+  {
+   "status": 500,
+   "body": {
+    "error": "boom"
+   }
+  },
+  {
+   "body": {
+    "model": "fake-model",
+    "message": {
+     "role": "assistant",
+     "content": ""
+    },
+    "done": true,
+    "done_reason": "stop"
+   }
+  },
+  {
+   "body": {
+    "model": "fake-model",
+    "message": {
+     "role": "assistant",
+     "content": "echo"
+    },
+    "done": true,
+    "done_reason": "stop"
+   }
+  },
+  {
+   "delay": 0.3,
+   "body": {
+    "model": "fake-model",
+    "message": {
+     "role": "assistant",
+     "content": "late"
+    },
+    "done": true,
+    "done_reason": "stop"
+   }
+  },
+  {
+   "hold": true,
+   "body": {}
+  },
+  {
+   "hold": true,
+   "body": {}
+  },
+  {
+   "hold": true,
+   "body": {}
+  },
+  {
+   "hold": true,
+   "body": {}
+  },
+  {
+   "hold": true,
+   "body": {}
+  },
+  {
+   "hold": true,
+   "body": {}
+  },
+  {
+   "hold": true,
+   "body": {}
+  },
+  {
+   "hold": true,
+   "body": {}
+  }
+ ],
+ "/api.anthropic.com/v1/messages": [
+  {
+   "body": {
+    "content": [
+     {
+      "type": "text",
+      "text": "calling"
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_1",
+      "name": "pwd",
+      "input": {
+       "a": 2.5
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_2",
+      "name": "point",
+      "input": {}
+     }
+    ],
+    "stop_reason": "tool_use",
+    "usage": {
+     "input_tokens": 3,
+     "output_tokens": 4
+    }
+   }
+  },
+  {
+   "body": {
+    "content": [
+     {
+      "type": "text",
+      "text": "fin"
+     }
+    ],
+    "stop_reason": "end_turn"
+   }
+  },
+  {
+   "body": {
+    "content": [
+     {
+      "type": "text",
+      "text": "cut"
+     }
+    ],
+    "stop_reason": "max_tokens"
+   }
+  },
+  {
+   "body": {
+    "content": [],
+    "stop_reason": "refusal",
+    "stop_details": {
+     "explanation": "nope"
+    }
+   }
+  },
+  {
+   "body": {
+    "content": [
+     {
+      "type": "text",
+      "text": "k"
+     }
+    ],
+    "stop_reason": "end_turn"
+   }
+  }
+ ],
+ "/api.openai.com/v1/chat/completions": [
+  {
+   "body": {
+    "choices": [
+     {
+      "message": {
+       "role": "assistant",
+       "content": null,
+       "tool_calls": [
+        {
+         "id": "call_a",
+         "type": "function",
+         "function": {
+          "name": "pwd",
+          "arguments": "{\"x\":1.5}"
+         }
+        },
+        {
+         "id": "call_b",
+         "type": "function",
+         "function": {
+          "name": "point",
+          "arguments": "not json"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 7,
+     "completion_tokens": 8
+    }
+   }
+  },
+  {
+   "body": {
+    "choices": [
+     {
+      "message": {
+       "role": "assistant",
+       "content": "hi"
+      },
+      "finish_reason": "content_filter"
+     }
+    ]
+   }
+  }
+ ],
+ "/api.x.ai/v1/chat/completions": [
+  {
+   "body": {
+    "choices": [
+     {
+      "message": {
+       "role": "assistant",
+       "content": "grok"
+      },
+      "finish_reason": "stop"
+     }
+    ]
+   }
+  }
+ ],
+ "/generativelanguage.googleapis.com/v1beta/models/gem-1:generateContent": [
+  {
+   "body": {
+    "candidates": [
+     {
+      "content": {
+       "parts": [
+        {
+         "text": "gem"
+        }
+       ]
+      },
+      "finishReason": "MAX_TOKENS"
+     }
+    ],
+    "usageMetadata": {
+     "promptTokenCount": 2,
+     "candidatesTokenCount": 3
+    }
+   }
+  }
+ ]
+}

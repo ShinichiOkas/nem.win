@@ -277,6 +277,87 @@
     } catch (e) { return "EJS error: " + String(e); }
   }
 
+  // ---- nem.generate（js-api §3.11・docs/proposal-generate.md §2）。検査の 1〜5（鍵の順・型・messages の形）は JS の値を見るここで済ませ、
+  // 6 以降（設定・提供元・上限・鍵・送信）は中核。request は JSON の文字列で運ぶ（arguments の小数をそのまま通すため）。
+  // 完了は中核が入口（Entry::Generate）で fn(ok, 応答の JSON の文字列) を呼ぶ。1 回きりの札。
+  const GEN_KEYS = ["provider", "model", "system", "messages", "tools", "maxTokens", "tag"];
+  function gerr(m) { return new Error("generate: " + m); }
+  function jshow(v) { try { const s = jstr(v); return s === undefined ? String(v) : s; } catch (e) { return String(v); } }
+  function isPlainObj(v) { return v !== null && typeof v === "object" && !isArr(v) && toStr.call(v) !== "[object Date]"; }
+  function genJson(v, path) {   // toolCalls[].arguments の中身: JSON にできる値だけ（小数はそのまま）
+    if (v === null || typeof v === "string" || typeof v === "boolean") return v;
+    if (typeof v === "number") { if (!isFin(v)) throw gerr(path + " に JSON にできない数があります"); return v; }
+    if (isArr(v)) return v.map(function (x, i) { return x === undefined ? null : genJson(x, path + "[" + i + "]"); });
+    if (isPlainObj(v)) {
+      const o = {};
+      for (const k of keysOf(v)) { if (v[k] === undefined) continue; def(o, k, genJson(v[k], path + "." + k)); }
+      return o;
+    }
+    throw gerr(path + " に JSON にできない値があります（" + typeof v + "）");
+  }
+  function genPrepare(req) {
+    if (!isPlainObj(req)) throw gerr("引数はオブジェクトで渡す");
+    const ks = keysOf(req).filter(function (k) { return req[k] !== undefined && req[k] !== null; });   // null は渡さないと同じ
+    for (const k of ks) if (GEN_KEYS.indexOf(k) < 0) throw gerr("知らない引数 " + k);
+    for (const k of ks) {
+      const v = req[k];
+      const want = k === "messages" || k === "tools" ? "array" : k === "maxTokens" ? "integer" : "string";
+      const good = want === "array" ? isArr(v) : want === "integer" ? (typeof v === "number" && isInt(v)) : typeof v === "string";
+      if (!good) throw gerr("引数 " + k + " は " + want + " です（" + jshow(v) + "）");
+    }
+    if (req.tools) for (const t of req.tools) if (typeof t !== "string") throw gerr("引数 tools は string の array です（" + jshow(req.tools) + "）");
+    const ms = req.messages;
+    if (ms === undefined || ms === null) throw gerr("引数 messages が要ります");
+    if (ms.length === 0) throw gerr("messages が空です");
+    const out = [];
+    for (let i = 0; i < ms.length; i++) {
+      const m = ms[i], pre = "messages[" + i + "] ";
+      if (!isPlainObj(m)) throw gerr(pre + "は object です");
+      if (m.role !== "user" && m.role !== "assistant" && m.role !== "tool") throw gerr(pre + "role は user・assistant・tool のどれかです");
+      if (typeof m.content !== "string") throw gerr(pre + "content は文字列です");
+      const o = {role: m.role, content: m.content};
+      if (m.role === "assistant" && m.toolCalls !== undefined && m.toolCalls !== null) {
+        if (!isArr(m.toolCalls)) throw gerr(pre + "toolCalls は {id, name, arguments} の配列です");
+        o.toolCalls = m.toolCalls.map(function (c) {
+          if (!isPlainObj(c) || typeof c.id !== "string" || typeof c.name !== "string" || !isPlainObj(c.arguments))
+            throw gerr(pre + "toolCalls は {id, name, arguments} の配列です");
+          return {id: c.id, name: c.name, arguments: genJson(c.arguments, "messages[" + i + "].toolCalls[].arguments")};
+        });
+      }
+      if (m.role === "tool") {
+        if (typeof m.toolCallId !== "string" || typeof m.name !== "string" || m.toolCallId === "" || m.name === "")
+          throw gerr(pre + "tool には toolCallId と name が要ります");
+        o.toolCallId = m.toolCallId;
+        o.name = m.name;
+        if (m.isError === true) o.isError = true;
+      }
+      out.push(o);
+    }
+    if (out[out.length - 1].role === "assistant") throw gerr("messages の最後は assistant にできません");
+    const r = {messages: out};
+    for (const k of ["provider", "model", "system", "tools", "maxTokens", "tag"]) if (req[k] !== undefined && req[k] !== null) r[k] = req[k];
+    return r;
+  }
+  function fnSeq0(tag) { for (const k of keysOf(tag)) return tag[k]; return 0; }   // 札 {"<SOH>fn": 番号} の番号
+  function generate(req) {
+    let json;
+    try { json = jstr(genPrepare(req)); } catch (e) { return Promise.reject(e); }
+    return new Promise(function (resolve, reject) {
+      const tagged = fnTag(function (ok, payload) {
+        const o = jparse(payload);
+        if (ok) { resolve(o); return; }
+        const err = new Error(o.message);
+        if (o.cancelled) err.cancelled = true;
+        reject(err);
+      });
+      try { inv("generate", [json, tagged]); } catch (e) { fns.delete(fnSeq0(tagged)); reject(e); }
+    });
+  }
+  function cancelGenerate(tag) {
+    if (typeof tag !== "string") throw new Error("cancelGenerate: tag が要ります");
+    return inv("cancelGenerate", [tag]);
+  }
+
   let nem = null;
   function onData(ev) {
     const d = ev.data;
@@ -320,7 +401,7 @@
     }
   }
 
-  // ---- nem.*（js-api §3。37 個の関数と platform）。引数の型を揃えて中核へ渡す
+  // ---- nem.*（js-api §3。39 個の関数と platform。generate・cancelGenerate は提案 §3.11）。引数の型を揃えて中核へ渡す
   const call0 = function (op) { return function () { return inv(op, []); }; };
   const voidS = function (op) { return function (a) { inv(op, [S(a)]); }; };
   const voidSS = function (op) { return function (a, b) { inv(op, [S(a), S(b)]); }; };
@@ -386,6 +467,8 @@
     clearTimeout: function (id) { inv("clearTimeout", [I(id)]); },
     clearAllTimers: function () { inv("clearAllTimers", []); },
     defineAIPreset: function (s) { inv("defineAIPreset", [spec(s, ["system"])]); },
+    generate: generate,
+    cancelGenerate: cancelGenerate,
   };
   const logger = function () { message(Array.prototype.join.call(arguments, " ")); };
   Object.defineProperty(g, "nem", {value: nem, writable: true, enumerable: true, configurable: true});

@@ -16,6 +16,7 @@ void registerCustomizeFeature(Editor& ed);
 void registerHistoryPersistence(Editor& ed);
 void registerRemoteServer(Editor& ed);
 void registerAiCommands(Editor& ed);
+void registerGenerate(Editor& ed);  // nem.generate（features/ai/GenerateCommands.cpp）
 void registerPreview(Editor& ed);
 
 void registerExternalTools(Editor& ed);
@@ -36,6 +37,7 @@ void registerAllFeatures(Editor& ed) {
   registerHistoryPersistence(ed);
   registerRemoteServer(ed);
   registerAiCommands(ed);
+  registerGenerate(ed);
   registerPreview(ed);
   registerDisplayCommands(ed);  // W-32
   registerVersion(ed);

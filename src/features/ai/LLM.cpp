@@ -598,6 +598,20 @@ HttpRequest buildAgentRequest(const LLMConfig& c, const Json& body) {
     return r;
 }
 
+// nem.generate（GenerateFormat.h）の URL と認証。gemini は generateContent（文章だけ）、ほかは M-x ai と同じ口。
+HttpRequest buildGenerateRequest(const LLMConfig& c, const Json& body) {
+    if (c.provider == Provider::Gemini) {
+        HttpRequest r;
+        r.method = L"POST";
+        r.headers[L"Content-Type"] = L"application/json";
+        r.url = L"https://generativelanguage.googleapis.com/v1beta/models/" + percentEncodePath(c.model) + L":generateContent";
+        setAuth(r, c);
+        r.body = body.dump();
+        return r;
+    }
+    return buildAgentRequest(c, body);
+}
+
 AgentTurn parseAgentResponse(Provider p, const Json& j, int steps) {
     AgentTurn t;
     switch (p) {

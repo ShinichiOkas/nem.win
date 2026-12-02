@@ -8,7 +8,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 |---|---|
 | nem.mac の最新（この表が調べた所まで） | `main` の [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637) |
 | nem.win が合わせている nem.mac の版 | [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637)（`main` の submodule） |
-| nem.win の起動版 | `nem 0.1.5`。2026-12-02 03:19 に置いた版（`main` の [3e4daed](https://github.com/ShinichiOkas/nem.win/commit/3e4daed)） |
+| nem.win の起動版 | `nem 0.1.6`（`nem.generate` を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
 
@@ -17,8 +17,8 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | 向き | 件数 | 表 |
 |---|---:|---|
 | **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
-| **Win → Mac**（nem.win で足した・違えた。nem.mac は未反映） | 19 | [2](#2-win--mac-の反映が要る) |
-| **相談・提案中**（どちらもまだ変えていない） | 22 | [3](#3-相談提案中どちらもまだ変えていない) |
+| **Win → Mac**（nem.win で足した・違えた。nem.mac は未反映） | 20 | [2](#2-win--mac-の反映が要る) |
+| **相談・提案中**（どちらもまだ変えていない） | 21 | [3](#3-相談提案中どちらもまだ変えていない) |
 | 反映が済んでいるもの | 18 | [4](#4-反映が済んでいるもの) |
 | Windows 固有（nem.mac は対象外） | 10 | [5](#5-windows-固有nemmac-は対象外) |
 
@@ -53,6 +53,7 @@ nem.win の側に今ある違い。「提案中」は nem.win の記録に案と
 | [S-66](#s-66) | 12-02 | Win | `M-x version`（今動いているバイナリが最新かを確かめる） | [W-34][wdec] | 起動版 | 未反映（72bc637 の登録簿に無い） | [#35][i35]・[9e8d507][w-9e8d507] | 0.2 候補 |
 | [S-67](#s-67) | 12-02 | Win | 版の表記 `nem 大版.小版.修正番号 (commit, 日時)`。大版.小版が同じなら同じ共通仕様に対応 | [版の表記](spec-versioning.md) | 起動版（`nem 0.1.1` から） | 未反映（[提案](spec-versioning.md#nemmac-への提案)） | [#38][i38] | 0.2 候補 |
 | [S-68](#s-68) | 12-02 | Win | Win で追加: 同梱の拡張 `M-x tetris`（AI が作成）。nem.mac は未反映（同じファイルを置けば動く想定。Mac での確かめは未実施） | 仕様書なし（[作った記録](ai-tetris.md)） | 起動版（実物のキーボードでは未確認） | 未反映 | [#45][i45]・[3e4daed][w-3e4daed] | 0.2 候補 |
+| S-69 | 12-02 | Win | JS から LLM を 1 回呼ぶ `nem.generate(request)`（Promise）と `nem.cancelGenerate(tag)`。ツールは実行せず JS が往復する。設定項目 `js-generate`（既定オン・利用者の決定 J-1）を 1 つ | [提案の文書][prop-gen]・[W-35][wdec] | 起動版（0.1.6。本物の確認は ollama だけ。鍵の要る提供元は偽の応答のみ） | 提案中（nem.mac は未実装） | [#47][i47] | 未定 |
 
 ## 3. 相談・提案中（どちらもまだ変えていない）
 
@@ -81,7 +82,6 @@ nem.win の側に今ある違い。「提案中」は nem.win の記録に案と
 | [S-60](#s-60) | 12-01 | 両方で相談 | 端末への貼り付けで、貼り付けの終わりの制御列を取り除いていない | [terminal §7.5][t75] | 今の動きのまま | 提案中 | [#7][i7] | 未定 |
 | S-62 | 12-01 | 両方で相談 | y/n・yes/no の問いで日本語入力を閉じない | [keys §7.2][k72] | 今の仕様のまま | 提案中 | [#10][i10] | 未定 |
 | [S-63](#s-63) | 12-01 | 両方で相談 | 仕様の文の直し: 画面の章で、書いていない・読みが分かれる所 | [display][d] | nem.mac のコードに合わせた | 提案中 | [提案の覚え][prop-wrap] | 未定 |
-| S-69 | 12-02 | 両方で相談 | JS から LLM を 1 回呼ぶ `nem.generate(request)`（Promise）と `nem.cancelGenerate(tag)`。ツールは実行せず JS が往復する。設定項目 `js-generate` を 1 つ | [提案の文書][prop-gen] | 未実装 | 提案中 | [#47][i47] | 未定 |
 
 ## 4. 反映が済んでいるもの
 

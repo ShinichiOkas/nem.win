@@ -240,6 +240,7 @@ wchar_t kindLetter(Entry e) {
   switch (e) {
     case Entry::Command: return L'c';
     case Entry::Timer: return L't';
+    case Entry::Generate: return L't';
     case Entry::Indent: return L'i';
     default: return L'o';
   }

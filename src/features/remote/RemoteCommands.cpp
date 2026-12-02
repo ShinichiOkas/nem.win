@@ -107,6 +107,7 @@ void registerRemoteServer(Editor& ed) {
     while (std::chrono::steady_clock::now() < until) {
       e->runDueTimers(std::chrono::steady_clock::now());
       if (e->js) e->js->runDueTimers();
+      for (auto& poll : e->idlePollers) poll();  // nem.generate の完了もタイマーと同じく届ける（js-api §3.11）
       // その間も画面の処理は回す（features §21）。描き直しは 50 ms に 1 回まで
       if (e->redisplay && e->dirty && std::chrono::steady_clock::now() - drawn >= std::chrono::milliseconds(50)) {
         e->redisplay();

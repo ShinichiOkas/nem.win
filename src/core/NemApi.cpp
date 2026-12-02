@@ -203,6 +203,7 @@ class NemApiImpl final : public NemApi {
       } catch (const NemError&) {
       }
       if (!bytes) throw NemError(L"ファイルがありません: " + abs);  // 解いた後のパス（CommandSystem.swift load-file）
+      if (e->generateCancelAll) e->generateCancelAll();  // 読み直した定義に古い往復が混ざらない（js-api §3.11）
       js::EntryCall call;
       call.entry = js::Entry::LoadFile;
       call.source = utf8ToWide(std::string(bytes->begin(), bytes->end()));
@@ -584,6 +585,12 @@ class NemApiImpl final : public NemApi {
       const Value* sys = spec.get(L"system");
       if (!sys || !(sys->isString() || sys->isFunction())) throw NemError(L"defineAIPreset: system は文字列か関数");
       upsert(ed_.aiPresets, spec);
+    } else if (op == L"generate") {
+      // js-api §3.11（提案）: 検査の 1〜5 は包みの JS が済ませてある。中核は 6 以降（登録して即戻る。応答は入口で届く）
+      if (!ed_.generateStart) throw NemError(L"未実装: nem.generate");
+      ed_.generateStart(str(a, 0), at(a, 1));
+    } else if (op == L"cancelGenerate") {
+      return Value::integer(ed_.generateCancel ? ed_.generateCancel(str(a, 0)) : 0);
     } else if (op == L"fileExists") {
       return Value::boolean(fileExists(resolvePath(str(a, 0))));
     } else if (op == L"readFile") {
