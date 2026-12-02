@@ -16,7 +16,7 @@ Value bindingsValue(const Keymap* m) {
   for (const auto& en : m->entries()) {
     Value e = Value::obj();
     e.set(L"key", Value::string(en.key));
-    e.set(L"command", en.pass ? Value::null() : Value::string(en.command));  // null: 下位へ譲る印（ad1-commands §8・段 4）
+    e.set(L"command", en.pass ? Value::null() : Value::string(en.command));  // null: 下位へ譲る印（ad1-commands §5.2・§9 段 4）
     if (!en.when.empty()) e.set(L"when", Value::string(en.when));  // 任意（ad1-commands §5.2）。条件つきの行だけ
     arr.list.push_back(std::move(e));
   }

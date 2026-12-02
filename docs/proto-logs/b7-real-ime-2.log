@@ -1,4 +1,4 @@
-﻿      1.0 proto-ime 開始 mode=hook+loop 中核の遅れ 500 ms
+      1.0 proto-ime 開始 mode=hook+loop 中核の遅れ 500 ms
      10.5 TSF CoCreateInstance(ThreadMgr) 0x00000000
      12.8 TSF Activate 0x00000000
      12.8 TSF QI ITfConfigureSystemKeystrokeFeed 0x00000000

@@ -148,10 +148,6 @@ std::wstring fromText(const std::wstring& text) {
     return text;
 }
 
-bool isTerminalEditorKey(const std::wstring& keyName) {
-    const std::wstring k = normalize(keyName);
-    return k == L"C-x" || k == L"M-x" || k == L"C-c" || k == L"<f10>";
-}
 
 std::optional<int> eventDigit(const std::wstring& keyName) {
     auto k = parse(normalize(keyName));

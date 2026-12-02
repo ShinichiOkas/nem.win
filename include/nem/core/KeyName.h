@@ -68,9 +68,6 @@ bool isQuitKey(const std::wstring& keyName);
 // 文字（IME・WM_CHAR の 1 文字）→ そのキー名（" " → "SPC"。ほかの 1 文字はそのまま）。handleText が打鍵と同じに扱うための翻訳。
 std::wstring fromText(const std::wstring& text);
 
-// 端末の char モードで、エディタが先に取る（端末へ渡さない）キー名か（C-x・M-x・C-c・<f10>）。
-// 「どのキーをエディタが取るか」の 1 か所の定義。端末のキーマップ（terminal-char。段 4）の割り当てに置き換わるまでの翻訳層の関数。
-bool isTerminalEditorKey(const std::wstring& keyName);
 
 // digit-argument が、呼んだキーから取る数字（Emacs の last-command-event の下位 7 ビットから ?0 を引く）。"5"・"M-5"・"C-5"・"C-M-5" は 5。
 // 数字のキーでなければ nullopt。キー名の翻訳層（この関数）が持つ。

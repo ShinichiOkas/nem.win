@@ -57,7 +57,7 @@ std::vector<std::pair<std::wstring, std::wstring>> modeKeys(const std::wstring& 
   auto sorted = keys->object;
   std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
   for (const auto& [k, v] : sorted) {
-    if (allowPass && v.isNull()) {  // null = 下位のキーマップへ譲る印（defineKeymap だけ。ad1-commands §8）
+    if (allowPass && v.isNull()) {  // null = 下位のキーマップへ譲る印（defineKeymap だけ。ad1-commands §5.2・§9 段 4）
       out.emplace_back(k, std::wstring());
       continue;
     }

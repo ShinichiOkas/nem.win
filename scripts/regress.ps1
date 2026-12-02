@@ -1,4 +1,4 @@
-# 中核の回帰（窓なしの自動の打鍵と、保存のバイト一致）。隔離した環境で scripts\drive-check.ps1 を使う。
+﻿# 中核の回帰（窓なしの自動の打鍵と、保存のバイト一致）。隔離した環境で scripts\drive-check.ps1 を使う。
 #   powershell -File scripts\regress.ps1 [-Exe build\nem.exe]
 # 外のコマンドを走らせる操作（shell・compile・grep・M-!）は入れない。
 param([string]$Exe = "")
@@ -11,6 +11,11 @@ $ps = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "pow
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL privacy-check（個人・PC の情報の疑い。該当の行を <user>・<TEMP>・<repo> に直す。scripts\privacy-check.ps1 の出力を見る）"; exit 1 }
 & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\privacy-check\run.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL privacy-check の試験（tests\privacy-check\run.ps1）"; exit 1 }
+# ファイルの文字コードの約束（.ps1 は UTF-8 BOM 付き・.bat は ASCII+CRLF・ほかは UTF-8。scripts\encoding-check.ps1。速い）と、その検査自体の試験
+& $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "encoding-check.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL encoding-check（文字コードの約束を破るファイルがある。scripts\encoding-check.ps1 の出力を見る。BOM を足す／外すだけで直る）"; exit 1 }
+& $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\encoding-check\run.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL encoding-check の試験（tests\encoding-check\run.ps1）"; exit 1 }
 # 共通仕様の写し docs\spec が nem.mac の pin と一致していること（差があれば失敗。scripts\sync-spec.ps1）と、その検査自体の試験
 & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "sync-spec.ps1") -Check
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL sync-spec（docs\spec が nem.mac の pin と違う。scripts\sync-spec.ps1 で同期する）"; exit 1 }
@@ -623,6 +628,51 @@ dump copy-region
         "<region 2-9>", "(Term:copy)"
     )
 
+    # 端末の char モードの where-is（commands §11.5。ad1-commands §5.2）: 効くキーは「先頭のキーを terminal-char が取る（割り当て・null の印）列」だけ。
+    # コアにエディタキーの表は無く、terminal-char の登録簿から導く。C-y・S-<insert> は terminal-paste、nem.bindKey で足した C-t も出る。
+    # 打つキーの文字列も同じ表で決まるので、cursor の物でなく where-is の結果（echo）で見る
+    Run-Case "terminal-char-where-is" @"
+fake 0 ok x
+key M-x
+type terminal
+key RET
+sleep 600
+key M-x
+type where-is
+key RET
+type terminal-paste
+key RET
+sleep 300
+dump wi-paste
+key M-x
+type where-is
+key RET
+type terminal-interrupt
+key RET
+sleep 300
+dump wi-interrupt
+key M-x
+type where-is
+key RET
+type forward-char
+key RET
+sleep 300
+dump wi-hidden
+key M-x
+type eval-expression
+key RET
+type nem.bindKey("C-t","undo",{keymap:"terminal-char"})
+key RET
+key M-x
+type where-is
+key RET
+type undo
+key RET
+sleep 300
+dump wi-bound
+"@ @(
+        "echo: terminal-paste is on C-y", "echo: terminal-interrupt is on C-c C-c", "echo: forward-char is not on any key", "echo: undo is on C-t"
+    )
     # 1 打を値として読む入力待ち（read-char・read-key-sequence。AD-1 段 3）: describe-key（キー列を引く）・レジスタ名の 1 打（SPC は空白のレジスタ）。
     # 中断の C-g は Editor が鍵の層の判定 1 か所で扱う（describe-key の途中の C-x のあとの C-g も、レジスタ名を読む途中の C-g も Quit）
     Run-Case "read-key-value" @"

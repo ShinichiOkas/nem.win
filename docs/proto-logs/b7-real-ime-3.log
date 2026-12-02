@@ -1,4 +1,4 @@
-﻿      1.1 proto-ime 開始 mode=window 中核の遅れ 1500 ms
+      1.1 proto-ime 開始 mode=window 中核の遅れ 1500 ms
      13.7 TSF CoCreateInstance(ThreadMgr) 0x00000000
      16.4 TSF Activate 0x00000000
      16.5 TSF QI ITfConfigureSystemKeystrokeFeed 0x00000000

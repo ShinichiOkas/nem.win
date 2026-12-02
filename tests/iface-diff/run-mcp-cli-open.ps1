@@ -1,4 +1,4 @@
-# scripts\iface-diff.ps1 の mcp・cli・external-open の変異試験: 仕様の文・表の違い、実機の観測の違い、宣言の欠落・古い宣言、
+﻿# scripts\iface-diff.ps1 の mcp・cli・external-open の変異試験: 仕様の文・表の違い、実機の観測の違い、宣言の欠落・古い宣言、
 # 仕様が古い物の一覧、仕様の取りこぼし（未抽出）を、検査が必ず失敗にすることを確かめる。
 # 一時フォルダに docs（spec・osdepend・spec-audit）と実機の観測の残し（build\iface-diff\live-*.json）を写して -Root で向ける。nem は起こさない。
 # 残しが無い・古いときは、先に実物の scripts\iface-diff.ps1 -Static -Family mcp,cli,external-open を走らせて作る（nem を起こす）。

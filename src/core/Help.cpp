@@ -41,14 +41,19 @@ class KeySequenceReader final : public KeyValueReader {
 
 }  // namespace
 
-// いまのバッファで実際に効くキー（commands §11.5）: ミニバッファに居ればその引き順。端末の char モードはエディタが取るキー（key::isTerminalEditorKey）で始まる列だけ
+// いまのバッファで実際に効くキー（commands §11.5）: ミニバッファに居ればその引き順。端末の char モードは、先頭のキーをキーマップ terminal-char が
+// 取る（割り当て・Pass の印を持つ）列だけ。エディタが取るキーの表はコアに持たず、実行時の振り分け（handleCharModeKey）と同じ terminal-char の引きで決める
 std::vector<std::wstring> Editor::effectiveKeys(const std::wstring& command) {
   const bool inMinibuffer = minibufferSelected();
   KeymapStack stack = modes().keymapStack(inMinibuffer ? current().id : working().id, inMinibuffer);
   stack.global = &keymaps().global;
   std::vector<std::wstring> all = whereIsAll(stack, command);
-  if (!inMinibuffer && working().cells && working().cells->charMode())
-    std::erase_if(all, [](const std::wstring& s) { return !key::isTerminalEditorKey(s.substr(0, s.find(L' '))); });
+  if (!inMinibuffer && stack.terminalChar && working().cells && working().cells->charMode()) {
+    const Keymap::WhenFn* when = stack.when ? &stack.when : nullptr;
+    std::erase_if(all, [&](const std::wstring& s) {
+      return stack.terminalChar->lookup({s.substr(0, s.find(L' '))}, when).kind == Keymap::Kind::None;
+    });
+  }
   return all;
 }
 

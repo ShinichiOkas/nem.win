@@ -1,4 +1,4 @@
-# 利用者に見せる窓: 隔離した nem（~/.nem・クリップボード・OS への登録に触れない）を、前面もキー入力も取らずに画面へ出し、
+﻿# 利用者に見せる窓: 隔離した nem（~/.nem・クリップボード・OS への登録に触れない）を、前面もキー入力も取らずに画面へ出し、
 # *doctor* を開いて ollama の gemma4:31b-cloud を選んだ状態にする。利用者が自分で話しかけられる。窓を閉じても起こし直さない。
 # 本物のモデルへ繋がる（ollama の gemma4:31b-cloud だけ）。pwsh 7 で走らせる。PID を出す。
 #   pwsh -File tests\doctor\show.ps1 [-Exe out\nem\nem.exe] [-Work <隔離の置き場。既定 out\doctor-show>]

@@ -116,7 +116,7 @@ std::wstring terminalExitText(uint32_t exitCode);
 std::optional<std::wstring> terminalDirectoryFromUri(const std::string& uri);
 
 // キーの振り分け（どのキーをエディタが取り、どのキーを端末へ渡すか）は、キーマップ terminal-char の割り当てで書く（AD-1・
-// ad1-commands §8・段 4。bindings.js の宣言: C-x・M-x・C-c・<f10> は下位へ譲る印、C-y・S-<insert> は terminal-paste。割り当ての
+// ad1-commands §5.1・§9 段 4。bindings.js の宣言: C-x・M-x・C-c・<f10> は下位へ譲る印、C-y・S-<insert> は terminal-paste。割り当ての
 // 無いキーは、文字なら terminal-send-string・ほかは terminal-send-key）。コアにキーの表は置かない。
 
 } // namespace nem
