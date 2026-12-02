@@ -37,7 +37,7 @@ if len(chat) == 10:
     check("doctor: 取り消し前の要求は直前までの履歴を持つ", m[4][-1] == u("四つ目") and len(m[4]) == 8, m[4])
     check("doctor: 上限 4 のとき 履歴は続く（新しい会話の 2 発言を落として a から）", m[7] == [S, u("a"), a("返事 a"), u("b")], m[7])
     check("doctor: 上限を超えたら古い発言を落とす（先頭が AI の発言にならない）", m[8][1:] == [u("b"), a("返事 b"), u("c")], m[8])
-    check("doctor: 閉じる前の最後の要求も同じ（上限 4）", m[9][1:] == [u("c"), a("返事 c"), u("閉じる")], m[9])
+    check("doctor: 閉じる前の最後の要求も同じ（上限 4。入力欄に残っていた文に続けて打った分も送る）", m[9][1:] == [u("c"), a("返事 c"), u("入力中閉じる")], m[9])
     check("doctor: 要求の鍵は model・stream・messages だけ（tag・ツールを送らない）",
           all(sorted(r["body"].keys()) == ["messages", "model", "stream"] for r in chat), [sorted(r["body"].keys()) for r in chat])
     check("doctor: 送信は利用者の会話だけ（system は設定項目の既定）", all(x[0] == S for x in m), [x[0] for x in m])
