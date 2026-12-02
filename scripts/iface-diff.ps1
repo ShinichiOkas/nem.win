@@ -102,10 +102,11 @@ function Compare-Party([string]$fam, [string]$party, $spec, $impl) {
             continue
         }
         $sa = $si[$id].attrs; $ia = $ii[$id].attrs
-        foreach ($k in (@($sa.psbase.Keys) + @($ia.psbase.Keys) | Sort-Object -Unique)) {
+        $ciKeys = @($si[$id].ci) + @($ii[$id].ci)
+        foreach ($k in (@($sa.psbase.Keys) + @($ia.psbase.Keys) | Sort-Object -Unique -CaseSensitive)) {
             $sv = if ($sa.Contains($k)) { $sa[$k] } else { "<無>" }
             $iv = if ($ia.Contains($k)) { $ia[$k] } else { "<無>" }
-            if ($sv -ne $iv) { [void]$diffs.Add(@{ id = "${party}:${fam}.attr.$id.$k"; party = $party; family = $fam; kind = "attr"; detail = "$id の ${k}: 仕様=$sv / $party=$iv" }) }
+            if (-not (Test-AttrSame $k $sv $iv $ciKeys)) { [void]$diffs.Add(@{ id = "${party}:${fam}.attr.$id.$k"; party = $party; family = $fam; kind = "attr"; detail = "$id の ${k}: 仕様=$sv / $party=$iv" }) }
         }
     }
     foreach ($id in ($ii.psbase.Keys | Sort-Object)) {
@@ -132,32 +133,74 @@ foreach ($f in $want) {
 $osdir = Join-Path $repo "docs\osdepend"
 $decls = New-Object System.Collections.ArrayList
 foreach ($file in @(Get-ChildItem -LiteralPath $osdir -Filter *.md -ErrorAction SilentlyContinue)) {
-    $inside = $false
+    $mode = ""    # "" | perf（OS の性能を生かす根拠つき宣言）| delegated（仕様が実装固有と定めた領域）
     foreach ($line in ((Read-Utf8 $file.FullName) -split "\r?\n")) {
-        if ($line -match "<!--\s*iface-diff:begin\s*-->") { $inside = $true; continue }
-        if ($line -match "<!--\s*iface-diff:end\s*-->") { $inside = $false; continue }
-        if (-not $inside -or $line -notmatch "^\s*\|") { continue }
+        if ($line -match "<!--\s*iface-diff:begin\s*-->") { $mode = "perf"; continue }
+        if ($line -match "<!--\s*iface-diff-spec-delegated:begin\s*-->") { $mode = "delegated"; continue }
+        if ($line -match "<!--\s*iface-diff(-spec-delegated)?:end\s*-->") { $mode = ""; continue }
+        if ($mode -eq "" -or $line -notmatch "^\s*\|") { continue }
         $cells = @($line.Trim().Trim("|") -split "\|" | ForEach-Object { $_.Trim() })
-        if ($cells.Count -lt 5) { continue }
         if ($cells[0] -eq "ID" -or $cells[0] -match "^:?-+:?$") { continue }
-        [void]$decls.Add(@{ id = $cells[0].Trim([char]96); iface = $cells[1]; content = $cells[2]; rationale = $cells[3]; source = $cells[4]; file = $file.Name })
+        $id = $cells[0].Trim([char]96)
+        if ($mode -eq "perf") {
+            if ($cells.Count -lt 5) { continue }
+            [void]$decls.Add(@{ kind = "perf"; id = $id; iface = $cells[1]; content = $cells[2]; rationale = $cells[3]; source = $cells[4]; file = $file.Name })
+        } else {
+            if ($cells.Count -lt 3) { continue }
+            [void]$decls.Add(@{ kind = "delegated"; id = $id; iface = $cells[1]; basis = $cells[2]; file = $file.Name })
+        }
     }
+}
+# 仕様が委任していることを機械で確かめる: 根拠の「<章>.md §<節>「<原文>」」の章・節が docs\spec に実在し、原文がその節にそのまま在り、
+# 原文（か原文の行・表の見出し行）が委任を示す語を含むこと。返り値は誤りの文（無ければ $null）
+$script:specCache = @{}
+function Test-Delegation([string]$basis) {
+    $m = [regex]::Match($basis, "([A-Za-z0-9_-]+)\.md\s*§\s*([0-9]+(?:\.[0-9]+)*)\s*「(.+?)」")
+    if (-not $m.Success) { return "根拠の形が違う（<章>.md §<節>「<仕様の原文>」）: $basis" }
+    $chap = $m.Groups[1].Value; $sec = $m.Groups[2].Value; $quote = ($m.Groups[3].Value -replace "\s+", " ").Trim()
+    $path = Join-Path $repo ("docs\spec\" + $chap + ".md")
+    if (-not (Test-Path -LiteralPath $path)) { return "仕様の章が無い: docs\spec\$chap.md" }
+    if (-not $script:specCache.ContainsKey($chap)) { $script:specCache[$chap] = @((Read-Utf8 $path) -split "\r?\n") }
+    $lines = $script:specCache[$chap]
+    $start = -1; $level = 0
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match ("^(#{1,6})\s+" + [regex]::Escape($sec) + "(\.|\s|$)")) { $start = $i; $level = $Matches[1].Length; break }
+    }
+    if ($start -lt 0) { return "仕様の節が無い: $chap.md §$sec" }
+    $end = $lines.Count
+    for ($i = $start + 1; $i -lt $lines.Count; $i++) { if ($lines[$i] -match "^(#{1,6})\s" -and $Matches[1].Length -le $level) { $end = $i; break } }
+    $words = "実装ごとに決め|実装が決め|実装ごとに違|実装ごとの|固有|自己検査|実装が持つ"
+    $hdr = ""
+    for ($i = $start + 1; $i -lt $end; $i++) {
+        $l = $lines[$i]
+        if ($l -match "^\|" -and ($i + 1) -lt $end -and $lines[$i + 1] -match "^\|\s*:?-{2,}") { $hdr = $l }
+        if (($l -replace "\s+", " ").Contains($quote)) {
+            if (($quote -match $words) -or ($l -match $words) -or ($hdr -match $words) -or ($lines[$start] -match $words)) { return $null }
+            return "原文は節にあるが、委任を示す語（実装ごとに決める・固有・自己検査 など）が原文・その行・表の見出し・節の見出しに無い: $chap.md §$sec"
+        }
+    }
+    return "原文が仕様の節に無い: $chap.md §$sec「$quote」"
 }
 $violations = New-Object System.Collections.ArrayList
 $winDiffs = @($diffs)
-function Test-Decl($d, [string]$id) { if ($d.id.EndsWith("*")) { $id.StartsWith($d.id.TrimEnd("*")) } else { $d.id -eq $id } }
-$usedDecl = @{}
+function Test-Decl($d, [string]$id) { if ($d.id.EndsWith("*")) { $id.StartsWith($d.id.TrimEnd("*"), [System.StringComparison]::Ordinal) } else { $d.id -ceq $id } }
+$usedDecl = New-Object System.Collections.Hashtable   # 大文字小文字を区別する（@{} は区別しない）
 foreach ($d in $decls) {
     if ($d.id -notmatch "^win:([a-z0-9-]+)\.") { [void]$violations.Add("宣言の ID の形が違う（win:<種類>.… の形）: $($d.id)（$($d.file)）"); continue }
     if ($wantNames -notcontains $Matches[1]) { continue }   # 走らせていない種類の宣言は、その種類の回で確かめる
-    if ($d.rationale -eq "" -or $d.rationale -match "^(未記入|TODO|todo|tbd|TBD|-|なし|不明)$") { [void]$violations.Add("宣言の根拠が空・未記入: $($d.id)（$($d.file)）→ 根拠を書くか、宣言を消して差を直す"); continue }
-    if ($d.source -eq "" -or $d.source -match "^(未記入|-)$") { [void]$violations.Add("宣言の出典がない: $($d.id)（$($d.file)）"); continue }
+    if ($d.kind -eq "perf") {
+        if ($d.rationale -eq "" -or $d.rationale -match "^(未記入|TODO|todo|tbd|TBD|-|なし|不明)$") { [void]$violations.Add("宣言の根拠が空・未記入: $($d.id)（$($d.file)）→ 根拠を書くか、宣言を消して差を直す"); continue }
+        if ($d.source -eq "" -or $d.source -match "^(未記入|-)$") { [void]$violations.Add("宣言の出典がない: $($d.id)（$($d.file)）"); continue }
+    } else {
+        $why = Test-Delegation $d.basis
+        if ($why) { [void]$violations.Add("仕様の委任の根拠が検証できない: $($d.id)（$($d.file)）→ $why"); continue }
+    }
     $hit = @($winDiffs | Where-Object { Test-Decl $d $_.id })
     if ($hit.Count -eq 0) { [void]$violations.Add("古い宣言（差が実在しない）: $($d.id)（$($d.file)）→ 宣言を消す"); continue }
     foreach ($h in $hit) { $usedDecl[$h.id] = $d }
 }
 function Read-IdTable([string]$path, [int]$minCols, [string]$what) {
-    $res = @{}
+    $res = New-Object System.Collections.Hashtable
     if (-not (Test-Path -LiteralPath $path)) { return $res }
     foreach ($line in (Read-Utf8 $path) -split "\r?\n") {
         if ($line.Trim() -eq "" -or $line.TrimStart().StartsWith("#")) { continue }
@@ -174,20 +217,21 @@ function Read-IdTable([string]$path, [int]$minCols, [string]$what) {
 $debt = Read-IdTable (Join-Path $repo "docs\spec-audit\iface-diff-baseline.txt") 4 "基線（ID<TAB>#issue<TAB>期限 yyyy-mm-dd<TAB>理由）"
 foreach ($k in @($debt.psbase.Keys)) { if ($debt[$k][2] -lt $Today) { [void]$violations.Add("基線の期限切れ: $k ($($debt[$k][2]))") } }
 $specStale = Read-IdTable (Join-Path $repo "docs\spec-audit\iface-spec-stale.txt") 3 "仕様が古い物の一覧（ID<TAB>#nem.mac の issue<TAB>理由）"
-foreach ($k in @($debt.psbase.Keys)) { if (-not ($winDiffs | Where-Object { $_.id -eq $k })) { [void]$violations.Add("古い基線（差が実在しない。基線は減らす方向だけ）: $k") } }
-foreach ($k in @($specStale.psbase.Keys)) { if (-not ($winDiffs | Where-Object { $_.id -eq $k })) { [void]$violations.Add("古い「仕様が古い」の項（差が実在しない）: $k") } }
+foreach ($k in @($debt.psbase.Keys)) { if (-not ($winDiffs | Where-Object { $_.id -ceq $k })) { [void]$violations.Add("古い基線（差が実在しない。基線は減らす方向だけ）: $k") } }
+foreach ($k in @($specStale.psbase.Keys)) { if (-not ($winDiffs | Where-Object { $_.id -ceq $k })) { [void]$violations.Add("古い「仕様が古い」の項（差が実在しない）: $k") } }
 
 # ---- 4. 判定（nem.win の差だけ）
 $results = New-Object System.Collections.ArrayList
 foreach ($d in $winDiffs) {
-    $cls = if ($usedDecl.ContainsKey($d.id)) { "declared" } elseif ($specStale.ContainsKey($d.id)) { "spec-stale" } elseif ($debt.ContainsKey($d.id)) { "debt" } else { "undeclared" }
-    $ref = switch ($cls) { "declared" { $usedDecl[$d.id].file } "debt" { $debt[$d.id][1] } "spec-stale" { $specStale[$d.id][1] } default { "" } }
+    $cls = if ($usedDecl.ContainsKey($d.id)) { if ($usedDecl[$d.id].kind -eq "delegated") { "delegated" } else { "declared" } } elseif ($specStale.ContainsKey($d.id)) { "spec-stale" } elseif ($debt.ContainsKey($d.id)) { "debt" } else { "undeclared" }
+    $ref = switch ($cls) { "declared" { $usedDecl[$d.id].file } "delegated" { $usedDecl[$d.id].file } "debt" { $debt[$d.id][1] } "spec-stale" { $specStale[$d.id][1] } default { "" } }
     [void]$results.Add(@{ id = $d.id; family = $d.family; kind = $d.kind; detail = $d.detail; class = $cls; ref = $ref })
 }
 $undeclared = @($results | Where-Object { $_.class -eq "undeclared" })
 $debtList = @($results | Where-Object { $_.class -eq "debt" })
 $staleList = @($results | Where-Object { $_.class -eq "spec-stale" })
 $declaredN = @($results | Where-Object { $_.class -eq "declared" }).Count
+$delegatedN = @($results | Where-Object { $_.class -eq "delegated" }).Count
 $failed = $undeclared.Count -gt 0 -or $violations.Count -gt 0 -or $errors.Count -gt 0 -or ($debtList.Count -gt 0 -and -not $AcceptDebt)
 
 if ($Json) {
@@ -202,7 +246,7 @@ if ($Json) {
     foreach ($v in $violations) { Write-Host "ERROR $v" }
     foreach ($u in $undeclared) { Write-Host "ERROR 差（宣言なし＝バグ）: $($u.id)  $($u.detail)" }
     foreach ($u in $debtList) { Write-Host "ERROR 負債（nem.win の基線 $($u.ref)）: $($u.id)  $($u.detail)" }
-    Write-Host ("[iface-diff] nem.win の差 {0} 件（宣言あり {1}・仕様が古い {2}・負債 {3}・宣言なし {4}）／検査の不成立 {5} 件／宣言・基線の違反 {6} 件" -f $results.Count, $declaredN, $staleList.Count, $debtList.Count, $undeclared.Count, $errors.Count, $violations.Count)
+    Write-Host ("[iface-diff] nem.win の差 {0} 件（性能の宣言あり {1}・仕様が実装固有と定めた領域 {7}・仕様が古い {2}・負債 {3}・宣言なし {4}）／検査の不成立 {5} 件／宣言・基線の違反 {6} 件" -f $results.Count, $declaredN, $staleList.Count, $debtList.Count, $undeclared.Count, $errors.Count, $violations.Count, $delegatedN)
     Write-Host $(if ($failed) { "[iface-diff] FAIL" } else { "[iface-diff] PASS" })
 }
 $bom = New-Object System.Text.UTF8Encoding($true)

@@ -5,10 +5,16 @@
 $ErrorActionPreference = "Stop"
 $script:Utf8 = New-Object System.Text.UTF8Encoding($false)
 
-function New-IfaceRec([string]$Family, [string]$Id, [hashtable]$Attrs = @{}, [switch]$Planned) {
-    $a = [ordered]@{}
+#     -CaseInsensitive <属性名…>: 仕様が大文字小文字を区別しないと定める属性（HTTP のヘッダ名など）だけに付ける印。既定は全部区別する（C-x e と C-x E は別）
+function New-IfaceRec([string]$Family, [string]$Id, [hashtable]$Attrs = @{}, [switch]$Planned, [string[]]$CaseInsensitive = @()) {
+    $a = New-Object System.Collections.Specialized.OrderedDictionary ([System.StringComparer]::Ordinal)
     foreach ($k in ($Attrs.psbase.Keys | Sort-Object)) { $a[$k] = [string]$Attrs[$k] }
-    [pscustomobject]@{ family = $Family; id = $Id; attrs = $a; planned = [bool]$Planned }
+    [pscustomobject]@{ family = $Family; id = $Id; attrs = $a; planned = [bool]$Planned; ci = @($CaseInsensitive) }
+}
+# 属性値の比較。既定は大文字小文字を区別する。$CiKeys に属性名が入っているときだけ区別しない
+function Test-AttrSame([string]$Key, [string]$A, [string]$B, [string[]]$CiKeys = @()) {
+    if ($CiKeys -ccontains $Key) { return ($A -ieq $B) }
+    return ($A -ceq $B)
 }
 
 function Read-Utf8([string]$Path) { [System.IO.File]::ReadAllText($Path, $script:Utf8) }

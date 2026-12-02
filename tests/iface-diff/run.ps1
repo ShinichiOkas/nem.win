@@ -15,7 +15,7 @@ function Run([string]$root, [string[]]$a) {
 }
 function Fresh([string]$name) {
     $r = Join-Path $tmp $name
-    foreach ($f in "docs\spec\js-api.md", "docs\spec\ad1-commands.md", "js\worker.js", "src\core\NemApi.cpp", "version.txt") {
+    foreach ($f in "docs\spec\js-api.md", "docs\spec\ad1-commands.md", "docs\spec\platform.md", "js\worker.js", "src\core\NemApi.cpp", "version.txt") {
         $dst = Join-Path $r $f
         New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
         Copy-Item -LiteralPath (Join-Path $repo $f) -Destination $dst
@@ -109,6 +109,42 @@ try {
     $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Root $r -Static -Family js-api -Json -Today 2026-12-03 2>&1 | Out-String
     $j = $o | ConvertFrom-Json
     Ok ($j.ok -eq $true -and $j.winDiffs.Count -eq 3) "-Json の ok と差の一覧が判定と一致する"
+    # 12. 仕様が実装固有と定めた領域（iface-diff-spec-delegated）: 根拠の章・節・原文が仕様に実在し、委任を示す語を含むことを機械で確かめる
+    function Deleg([string]$dir, [string[]]$rows, [string]$ids3 = "") {
+        $t = "# x`n<!-- iface-diff-spec-delegated:begin -->`n| ID | IF 名 | 仕様の委任の根拠（章・節・原文） |`n|---|---|---|`n" + ($rows -join "`n") + "`n<!-- iface-diff-spec-delegated:end -->`n"
+        [System.IO.File]::WriteAllText((Join-Path $dir "docs\osdepend\js-api.md"), $t, $u8)
+    }
+    $good = "platform.md §1「実装が持つ検査と撮影の道具」"
+    function DRow([string]$id, [string]$basis) { "| ``$id`` | x | $basis |" }
+    $r7 = Fresh "deleg"
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ $good })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 0) "仕様の委任の宣言（章・節・原文が実在し委任の語を含む）は合格"
+    Ok ($out -match "仕様が実装固有と定めた領域 3") "委任の宣言は別の件数で数える"
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "platform.md §1「実装が持つ検査と撮影の道具は存在しない文」" })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "原文が仕様の節に無い") "仕様に無い原文の委任を失敗にする"
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "platform.md §9「実装が持つ検査と撮影の道具」" })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "仕様の節が無い") "仕様に無い節の委任を失敗にする"
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "nosuch.md §1「実装が持つ検査と撮影の道具」" })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "仕様の章が無い") "仕様に無い章の委任を失敗にする"
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "platform.md §2「ホームの短縮記法（files-state.md）は、利用者のホームに展開する。」" })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "委任を示す語") "委任を示す語の無い原文（仕様が固有と言っていない所）を失敗にする"
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "OS の都合で違える" })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "根拠の形が違う") "根拠の形（章・節・原文）が無い委任を失敗にする"
+    Deleg $r7 (@($ids | ForEach-Object { DRow $_ $good }) + (DRow "win:js-api.extra.key:setFace.nonexistent" $good))
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "古い宣言") "差が無い委任の宣言（古い宣言）を失敗にする"
+    Deleg $r7 @((DRow $ids[0] $good), (DRow $ids[1] $good))
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "宣言なし＝バグ）: win:js-api.extra.key:setFace.inverse") "仕様に委任があっても、宣言していない差は失敗"
+    # 13. 大文字小文字を区別する（既定）。区別しないのは、抽出器が ci の印を付けた属性だけ
+    $r8 = Fresh "case"
+    Deleg $r8 ($ids | ForEach-Object { DRow $_ $good })
+    Edit (Join-Path $r8 "docs\spec\js-api.md") '#### `nem.point(): number`' '#### `nem.Point(): number`'
+    Ok ((Run $r8 @("-Family", "js-api")) -eq 1 -and $out -match "win:js-api.missing.fn:Point" -and $out -match "win:js-api.extra.fn:point") "大文字小文字だけの違う名前（Point と point）を別物として差にする"
+    . (Join-Path $repo "scripts\iface\_lib.ps1")
+    Ok (-not (Test-AttrSame "k" "C-x e" "C-x E")) "属性値の比較は既定で大文字小文字を区別する（C-x e と C-x E）"
+    Ok (Test-AttrSame "header" "Content-Type" "content-type" @("header")) "ci の印がある属性だけ大文字小文字を区別しない"
+    Ok (-not (Test-AttrSame "other" "Content-Type" "content-type" @("header"))) "ci の印は属性ごと（ほかの属性は区別する）"
+    $rec = New-IfaceRec -Family f -Id i -Attrs @{ a = "1" } -CaseInsensitive @("a")
+    Ok ($rec.ci -contains "a" -and $rec.attrs.Contains("a") -and -not $rec.attrs.Contains("A")) "レコードの属性名は大文字小文字を区別して持つ"
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
