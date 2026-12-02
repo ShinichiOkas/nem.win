@@ -292,6 +292,8 @@ W-16 の決定の列挙どおり **7 項目**を、Emacs のとおりに nem.mac
 6. 再生でも直前のコマンドを変える: [src/macros.c](https://github.com/emacs-mirror/emacs/blob/master/src/macros.c) の `execute-kbd-macro` は、マクロの 1 つ 1 つのコマンドを `command_loop_1` で走らせるので、`last-command` が変わる。
 7. JS の型違いは例外: Emacs の関数は型違いの引数に `wrong-type-argument` を出す（切り捨てて続けない）。nem は JS の呼び出しで同じく例外にする（js-api §3.0 の文を直す）。
 
+**issue 81 の決定（2026-12-03。共通仕様に反映済み）**: ⑴ 5 は共通仕様 commands §9.4 に書いた（誤りで終わった記録は捨て定義も終える。nem.win は実装済み・nem.mac の Swift は未追従）。⑵ `quit-window` の「前のバッファ」は、その窓にこれまで出ていた最近の生きている物（Emacs の `window-prev-buffers`）。無い窓だけ `C-x b` の既定（`otherBuffer`）。`*Messages*` は Emacs でも `C-x b` の既定の候補になる（`emacs -Q` の最初の既定は `*Messages*`）ので `otherBuffer` は変えない（concepts §2.4）。nem.mac は `otherBuffer` のままなので未追従。⑶ 打ちかけのキーのエコー（`C-x-`・`C-u 3-`）は `*Messages*` に残さない（Emacs の `echo_keystrokes` は `message3_nolog`。concepts §10）。nem.mac は未追従。
+
 #### S-91
 **Emacs の動き**（一次資料: `lisp/emacs-lisp/package.el` 3127-3154・3323-3353・3829、`tabulated-list.el` 235-247、`simple.el` 580-590。[spec/packages.md §5.1](spec/packages.md)）: `package-menu-mode-map` は `r` = `revert-buffer`、`g` は親の `special-mode-map` の `revert-buffer`。`package-menu-mode` は `revert-buffer-function` を設定し、`package-menu-refresh` は `revert-buffer` の旧名（27.1）。
 **決定**: nem の `*Packages*` もそのとおり（`g`・`r` = `revert-buffer`）。読み直しの中身（JS）をコマンドの界面に載せる口が無かったので、`defineMajorMode` に `revert` を足す（AD-5 の界面: モードの宣言は JS。`indent`・`preview` と同じ親子の引き方）。登録簿の `majorModes` の宣言の項（`modeDeclInfo`）には載せていない（nem.mac が足すときに揃える）。予約のコマンド 4 つは、中身が無いコマンドなのでコアが `defineUnimplemented` で登録する（nem.mac は `packages.js` を置く場合に）（CLAUDE.md の作業の約束）。新しい名前・引数は無く、登録簿の違いは `implemented: false` の 4 件だけ。
