@@ -8,5 +8,5 @@
 
 1. §3 の右の `$`: 最後の字の右端が `H + C − 1` を超えるときだけ（ちょうど C 桁の行にも出る）。Emacs の `display_line`（フリンジの無い表示は `last_visible_x` から切り詰めグリフ 1 桁分を引く）と同じ。両版のコードは既にこのとおりで、仕様に式を書く。
 2. §8 の本文の最後の行より下の押下: 末尾（`point-max`）へ。Emacs の `buffer_posn_from_coords`→`move_it_to` が文書の終わりで止まる。nem.mac の `hit` と nem.win は最後の表示行のその桁にしているので、両方を直す。
-3. §1 の桁の幅より広い字形: 縮めず、桁の中央に置き、隣へ重なってよい（Emacs の overhang と同じ）。nem.mac は既にこのとおり。nem.win の「横に縮める」を直す。
+3. §1 の桁の幅より広い字形: 縮めず桁の頭から描き、右へはみ出して隣の桁に重なってよい（共通仕様 §1・W-32 ①。nem.mac の `drawGrid` も nem.win の `ShellText.cpp` も既にこのとおりで、直すコードは無い。仕様に書き足す）。
 4. 22-display の台本: `window-list` の各窓に `hscroll`（Emacs の `window-hscroll`）を足し、`scroll-left` の結果の横のずれと §3 の自動の寄せの式を台本で比べる。

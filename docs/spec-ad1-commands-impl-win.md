@@ -2,7 +2,7 @@
 
 状態: 実装メモ。**共通仕様の本文は [spec-ad1-commands.md](spec-ad1-commands.md)（OS ニュートラル。いずれ nem.mac の `docs/spec/` へ入る）**。この文書は、共通仕様に書かない物＝**nem.win の file:line・現状の違反の全数・基線・段ごとの対象ファイル・nem.mac の逸脱の file:line・検査の実装**を置く。移行時にこの文書は nem.win に残る。文中の「§番号」は、断りが無ければ共通仕様のもの。
 
-設計思想の厳格な定義は [design-principles.md](design-principles.md)、違いの一覧は [deviations.md](deviations.md)、追跡表は [spec-sync.md](spec-sync.md) の S-81〜S-86・S-92。
+大原則と AD の原文は [design-principles.md](design-principles.md)、違いの一覧は [deviations.md](deviations.md)、追跡表は [spec-sync.md](spec-sync.md) の S-81〜S-86・S-92。
 
 ## 1. 適合の検査の実装（段 0。入れた）
 
@@ -156,6 +156,6 @@ nem.mac には AppleScript・サービス・Dock メニュー・ドラッグ＆�
 
 - 追跡表 `docs/spec-sync.md` の S-81〜S-86・S-92（決定。nem.mac は「未反映（決定済み。Mac も同じにする）」。nem.mac の同様の表・直接処理は逸脱で「nem.mac を直す項目」）。S-80（`C-w`）の補足にコマンド化は S-81 で行うと書いた。S-92 がキー割り当て・顔の既定の宣言を JS へ（段 8）。
 - 課題 #54（bug・AD-1 の逸脱の全体）と、段ごとの子 issue の案（issue の本文に書いた）。#57（検査の抜け）・#58（文書の壊れ）・#59（仕様の矛盾）・#60（Emacs と違える決定の根拠）。
-- `docs/decisions.md` の W-40（仮）。**根拠欄は 2 つに分ける**: 利用者の指示（原文・2026-12-03: 「全部の実装を『基本思想（AD-1）』に従ったものに直せ」・設計思想・キー割り当ての宣言を JS へ）と、設計の決定（キー状態の統一・`when`・`digit` 引数・マウスのキー事象化・query-replace の答えのコマンド化・`nem.bindKey` の第 3 引数ほか。根拠は設計思想・AD-1・AD-2・AD-5・Emacs の一次資料）。
+- `docs/decisions.md` の W-40（仮）。**根拠欄は 2 つに分ける**: 利用者の指示（原文・2026-12-03: 「全部の実装を『基本思想（AD-1）』に従ったものに直せ」・大原則・キー割り当ての宣言を JS へ）と、設計の決定（キー状態の統一・`when`・`digit` 引数・マウスのキー事象化・query-replace の答えのコマンド化・`nem.bindKey` の第 3 引数ほか。根拠は大原則・AD-1・AD-2・AD-5・Emacs の一次資料）。
 - 根拠にした一次資料: GNU Emacs `lisp/isearch.el`・`replace.el`・`subr.el`・`simple.el`・`kmacro.el`（master・2026-12-03 に取得して読んだ）、`external/nem.mac/docs/architecture.md` AD-1・AD-2・AD-5、`docs/spec/features.md` §9・§5、`keys.md` §4、`commands.md` §9・§11、`display.md` §8、`js-api.md` §3。nem.win の読んだ所: `SearchCommands.cpp`・`Run.cpp`・`CoreCommands.cpp`・`Help.cpp`・`Macros.cpp`・`Keymap.cpp`・`Registers.cpp`・`TerminalSession.cpp`。nem.mac の読んだ所: `ISearch.swift`・`Editor.swift`（役の洗い出しで `Sources/` 全体）。
 - 基線の場所と理由は `scripts/ad1-baseline.txt`（場所で照合。理由は誰がどう直すか・どの段か）。
