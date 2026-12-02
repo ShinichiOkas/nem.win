@@ -38,7 +38,7 @@
 1. 旧い名前の状態の置き場からの引き継ぎ（§2。実装による）
 2. `macros.json`・`history.json`・`compile-commands.json`
 3. `custom.json`（まだ登録されていない設定項目の値も取っておき、後で登録されたときに効く）
-4. **built-in package**: 同梱の JS。ファイル名のバイトの順に読む（`ai-presets.js`・`c-family.js`・`doctor.js`・`grep.js`・`markdown.js`・`packages.js`・`project-types.js`・`survival-card.js`・`tetris.js`）
+4. **built-in package**: 同梱の JS。キーの割り当ての宣言 `bindings.js`（ad1-commands.md §5.5 の 6）を最初に読み、続けてファイル名のバイトの順に読む（`bindings.js`・`ai-presets.js`・`c-family.js`・`doctor.js`・`grep.js`・`markdown.js`・`packages.js`・`project-types.js`・`survival-card.js`・`tetris.js`）
 5. **user package**（2026-12-02・S-71）: 設定項目 `user-scripts-directory`（既定 `<状態の置き場>/scripts`）の**直下の** `*.js` をファイル名のバイトの順に読む。名前が `.`・`#` で始まるファイル・バックアップの名前のファイル・下位のフォルダ・`.js` 以外は読まない。`package-load-list` で選ぶ。built-in と同じ名前のファイルも両方読み、後（user）の定義が勝つ。各ファイルはヘッダの `Package-Requires` を評価の前に確かめ、満たさなければ読まない（js-api.md §3.12）
 6. `init.js`（手書き。最後に読むので、ここでの設定が customize の値と user package を上書きする）
 7. 外の口（`nem.sock`）を開く（設定項目 `remote-enabled` が t のとき）

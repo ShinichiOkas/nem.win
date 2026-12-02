@@ -91,6 +91,9 @@ throw new Error('boom-init');
     }
     $allMsg = (@($msgOk.Values | Where-Object { -not $_ }).Count -eq 0) -and $parts.Count -eq 5
     # rule の検証
+    $compText = Get-FsText $d "compile-commands.json"
+    $compObj = if ($compText) { ConvertFrom-Json $compText } else { $null }
+    $script:G1 = @{ macros = [bool]$o.initMacro; history = (($o.hist -contains "h1") -and ($o.hist -contains "h2")); compile = [bool]($compObj -and ($compObj.PSObject.Properties.Name -contains "X:/a")); custom = ($o.initTab -eq 7); init = [bool]$logI; userScript = [bool]$o.ran.a; macroCountDefault = 1 }
     Ver "§1.3#1" "fd81e391" ($osd -match "(?m)^## 2\. ") "osdepend に §2 が無い"
     $compText = Get-FsText $d "compile-commands.json"
     $compObj = if ($compText) { ConvertFrom-Json $compText } else { $null }
@@ -100,7 +103,7 @@ throw new Error('boom-init');
     Ver "§1.3#17" "0017af8f" ($o.initBad -eq 2 -and $msgOk[5] -and $custObj -and ($custObj.PSObject.Properties.Name -notcontains "zzz-bad")) "bad=$($o.initBad) msg5=$($msgOk[5]) custom=$cust"
     $ordOk = $true; $prev = ""
     foreach ($n in ($names | Where-Object { $_ -ne "bindings" })) { if ($prev -ne "" -and [string]::CompareOrdinal($prev + ".js", $n + ".js") -gt 0) { $ordOk = $false }; $prev = $n }
-    Ver "§1.3#4" "17a0b3af" $ordOk "built-in の順: $($names -join ',')"
+    Ver "§1.3#4" "b22b360a" $ordOk "built-in の順: $($names -join ',')"
     $ran = $o.ran
     $userOk = (($userNames -join ",") -eq "Z,a,b,p,q,r,tetris") -and -not ($ran.hid -or $ran.hash -or $ran.tilde -or $ran.sub -or $ran.txt -or $ran.q -or $ran.r) -and $o.tetris -eq "USER-TETRIS" -and ($names -contains "tetris")
     Ver "§1.3#5" "223f2ed3" $userOk "user=$($userNames -join ',') ran=$($ran | ConvertTo-Json -Compress) tetris=$($o.tetris)"

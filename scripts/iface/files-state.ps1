@@ -28,16 +28,21 @@ function Get-Shape($v, [bool]$top) {
     if ($top) { $e = @($props | ForEach-Object { Get-Shape $_.Value $false } | Sort-Object -Unique); return "map<" + ($e -join "|") + ">" }
     return "record{" + ((@($props | ForEach-Object { $_.Name } | Sort-Object)) -join ",") + "}"
 }
-# custom.json の形: @faces の中の顔の鍵の和集合と、設定項目の値の型の集合
+# custom.json の形（§1.4）: 「@faces」の値は顔の名前 → {fg・bg・bold・italic・underline・strike} で、色は整数 0〜255・小文字の "#rrggbb"・"@名前"、真偽の鍵は真のときだけ。そのほかの鍵は何でもよい JSON
 function Get-CustomShape($j) {
-    $fk = New-Object System.Collections.ArrayList; $vt = New-Object System.Collections.ArrayList
+    $ok = $true
     foreach ($p in $j.PSObject.Properties) {
-        if ($p.Name -eq "@faces") { foreach ($f in $p.Value.PSObject.Properties) { foreach ($k in $f.Value.PSObject.Properties) { if ($fk -notcontains $k.Name) { [void]$fk.Add($k.Name) } } } }
-        else { $t = Get-Shape $p.Value $false; if ($vt -notcontains $t) { [void]$vt.Add($t) } }
+        if ($p.Name -ne "@faces") { continue }
+        foreach ($f in $p.Value.PSObject.Properties) {
+            foreach ($k in $f.Value.PSObject.Properties) {
+                if ($k.Name -notin @("fg", "bg", "bold", "italic", "underline", "strike")) { $ok = $false }
+                elseif ($k.Name -in @("bold", "italic", "underline", "strike")) { if ($k.Value -ne $true) { $ok = $false } }
+                else { $c = $k.Value; if (-not (($c -is [int] -or $c -is [long]) -and $c -ge 0 -and $c -le 255) -and -not ($c -is [string] -and ($c -cmatch '^#[0-9a-f]{6}$' -or $c -match '^@.+'))) { $ok = $false } }
+            }
+        }
     }
-    @{ facesKeys = (($fk | Sort-Object) -join ","); valueTypes = (($vt | Sort-Object) -join ",") }
+    @{ valid = ([string]$ok).ToLower() }
 }
-
 # ---- 仕様の構造（行・表・コードブロック）
 function Get-FsStructure {
     $sec = ""; $started = $false; $fence = $false; $fenceLang = ""; $fenceBuf = New-Object System.Text.StringBuilder; $fenceStart = 0
@@ -85,7 +90,7 @@ if ($Party -eq "spec") {
             $kind = if ($cells[3] -match "JSON") { "json" } elseif ($cells[3] -match "JavaScript") { "js" } elseif ($cells[3] -match "通信路") { "socket" } else { "?" + $cells[3] }
             $a = @{ kind = $kind }
             if ($kind -eq "json") { $a.bom = $(if ($fsMd -match "JSON のファイルはすべて \*\*UTF-8・BOM なし\*\*") { "false" } else { "?" }) }
-            $w = @([regex]::Matches($cells[1], '`([a-z][a-z0-9-]+)`') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+            $w = @([regex]::Matches(($cells[1] -replace '（[^）]*）', ""), '`([a-z][a-z0-9-]+)`') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
             if ($w.Count -gt 0) { $a.writers = ($w -join ",") }
             Add (New-IfaceRec -Family files-state -Id "file:$name" -Attrs $a); $n++
             Add (New-IfaceRec -Family files-state -Id "rule:§1.2:row:$name" -Attrs @{ digest = (Get-Digest $row.text) })
@@ -131,7 +136,7 @@ if ($Party -eq "spec") {
     for ($i = 0; $i -lt $order.Count - 1; $i++) { Add (New-IfaceRec -Family files-state -Id ("order:" + $order[$i].n + "-before-" + $order[$i + 1].n) -Attrs @{ holds = "true" }) }
     if ($order.Count -ne 8) { Add (New-IfaceRec -Family "_unextracted:files-state" -Id "§1.3 の読み込みの順が 8 項でない: $($order.Count)") }
     $b4 = @($order | Where-Object { $_.n -eq 4 })[0]
-    $bi = @([regex]::Matches($b4.text, '`([a-z0-9-]+\.js)`') | ForEach-Object { $_.Groups[1].Value })
+    $bi = @([regex]::Matches($b4.text, '`([a-z0-9-]+\.js)`') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
     for ($i = 0; $i -lt $bi.Count; $i++) { Add (New-IfaceRec -Family files-state -Id ("builtin:" + ($bi[$i] -replace '\.js$', '')) -Attrs @{ index = [string]$i }) }
     if ($bi.Count -eq 0) { Add (New-IfaceRec -Family "_unextracted:files-state" -Id "§1.3 step 4 の built-in の一覧") }
     foreach ($m in $msgs) {
