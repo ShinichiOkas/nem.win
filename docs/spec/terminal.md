@@ -375,6 +375,7 @@ CSI の途中に来た C0 は、その場で実行する（xterm と同じ）。
 5. OS の標準のショートカット（メニューのアクセラレータなど。実装が決める）は OS の流儀で処理する。OS の標準の貼り付け（`yank`）は char モードでは `terminal-paste`（クリップボードを貼る）になる。OS の標準のコピー（`kill-ring-save`）は領域があればコピー。
 6. 文字の入力（IME の確定文字列を含む）は `terminal-send-string {text}` として送る。
 
+- **割り当て（AD-1・ad1-commands §9 段 4）**: 上の 3・4 の「どのキーをエディタが取り、どのキーを端末へ渡すか」は、キーマップ `terminal-char`（char モードのときだけ `terminal` の前に引く。`bindings.js` の宣言）が持つ。`C-x`・`M-x`・`C-c`・`<f10>` は「エディタが取る」印（registry の `{key, command: null}`。このキーマップでは割り当てを持たず下位のキーマップへ譲る）、`C-y`・`S-<insert>` は `terminal-paste`。**このキーマップに割り当ても印も無いキーは端末へ送る**: 文字（1 つの字・`SPC`・IME の確定文字列）は `terminal-send-string {text}`、それ以外は `terminal-send-key {key}`（呼んだキーが `key` になる。Emacs の `last-command-event`）。`nem.bindKey(キー, コマンド, {keymap: "terminal-char"})` でエディタが取るコマンドを足せる。
 - `ESC` は Meta の前置きとして扱わず、そのまま端末へ送る（0x1B）。`C-g` も 0x07 として端末へ送る（エディタの中止にならない）。
 - **固有**: 「エディタに残すキー」は `C-x`・`M-x`・`C-c` ＋ OS の流儀の標準のショートカットとする。どのキーが OS の標準のショートカットかと、貼り付けのキーの割り当ては実装が決める（OS 差分）。
 - **必須**: 日本語 IME の未確定の文字列は、端末のカーソルの位置に下線つきで描く。確定した文字列を UTF-8 で端末へ送る。

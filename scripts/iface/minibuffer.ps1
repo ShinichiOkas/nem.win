@@ -21,6 +21,35 @@ foreach ($t in (Get-DTables $sec9)) {
     }
 }
 if ($tables.Count -eq 0) { Add (New-IfaceRec -Family "_unextracted:minibuffer" -Id "§9.2 の補完の表（表|候補|…）が取れない" -Attrs @{}) }
+# §9.2.1 表「一覧」を読むコマンド（コマンド|候補|SPC で補完|一致を要る|履歴の名前）。呼ぶ側が決める一致の要否と履歴を、コマンドごとに全行取る
+$listRows = @()
+foreach ($t in (Get-DTables $sec9)) {
+    if (($t.head -join "|") -ne "コマンド|候補|SPC で補完|一致を要る|履歴の名前") { continue }
+    foreach ($row in $t.rows) {
+        $sp = @(Get-DSpans $row[0]); $hs = @(Get-DSpans $row[4])
+        if ($row.Count -ne 5 -or $sp.Count -ne 1 -or $hs.Count -ne 1 -or $row[2] -notmatch "^(する|しない)" -or $row[3] -notmatch "^(する|しない)") {
+            Add (New-IfaceRec -Family "_unextracted:minibuffer" -Id ("§9.2.1 の表の行: " + ($row -join "|")) -Attrs @{ }); continue
+        }
+        $listRows += @{ cmd = $sp[0]; spc = $(if ($row[2] -match "^する") { "true" } else { "false" }); require = $(if ($row[3] -match "^する") { "true" } else { "false" }); history = $hs[0] }
+    }
+}
+if ($listRows.Count -lt 3) { Add (New-IfaceRec -Family "_unextracted:minibuffer" -Id "§9.2.1 の表（コマンド|候補|SPC で補完|一致を要る|履歴の名前）が 3 行以上取れない: $($listRows.Count) 行" -Attrs @{}) }
+# §9.2.2 *Completions* を出す窓の表（例|窓の数|選んでいる窓|一覧を出した後の窓|閉じた後の窓|閉じた後に選んでいる窓）。窓の列はバッファ名の `…` を上から並べたもの
+$winRows = @()
+foreach ($t in (Get-DTables $sec9)) {
+    if (($t.head -join "|") -ne "例|窓の数|選んでいる窓|一覧を出した後の窓|閉じた後の窓|閉じた後に選んでいる窓") { continue }
+    foreach ($row in $t.rows) {
+        $a = @(Get-DSpans $row[3]); $c = @(Get-DSpans $row[4])
+        if ($row.Count -ne 6 -or $a.Count -lt 1 -or $c.Count -lt 1 -or $row[1] -notmatch "^\d+$" -or $row[2] -notmatch "^\d+$" -or $row[5] -notmatch "^\d+$") {
+            Add (New-IfaceRec -Family "_unextracted:minibuffer" -Id ("§9.2.2 の表の行: " + ($row -join "|")) -Attrs @{ }); continue
+        }
+        $winRows += @{ id = $row[0]; windows = [int]$row[1]; selected = [int]$row[2]; after = ($a -join ","); closed = ($c -join ","); selectedAfter = [int]$row[5] }
+    }
+}
+if ($winRows.Count -lt 3) { Add (New-IfaceRec -Family "_unextracted:minibuffer" -Id "§9.2.2 の窓の表が 3 行以上取れない: $($winRows.Count) 行" -Attrs @{}) }
+$complGone = $false
+foreach ($l in $sec9) { if ($l -match "バッファの一覧からも消える") { $complGone = $true } }
+if (-not $complGone) { Add (New-IfaceRec -Family "_unextracted:minibuffer" -Id "§9.2.2 の「閉じたあと、`*Completions*` は…バッファの一覧からも消える」の文が取れない" -Attrs @{}) }
 $notices = [ordered]@{}   # 文 -> kind
 $histNames = @(); $limit = ""; $complHeader = ""
 foreach ($l in $sec9) {
@@ -45,6 +74,14 @@ if ($Party -eq "spec") {
     foreach ($n in $histNames) { Add (New-IfaceRec -Family minibuffer -Id ("history:name:" + $n) -Attrs @{}) }
     Add (New-IfaceRec -Family minibuffer -Id "history:limit" -Attrs @{ value = $limit })
     Add (New-IfaceRec -Family minibuffer -Id "completions:header" -Attrs @{ template = $complHeader })
+    foreach ($r in $listRows) {
+        Add (New-IfaceRec -Family minibuffer -Id ("list:" + $r.cmd + ":spc") -Attrs @{ value = $r.spc })
+        Add (New-IfaceRec -Family minibuffer -Id ("list:" + $r.cmd + ":require") -Attrs @{ value = $r.require })
+        Add (New-IfaceRec -Family minibuffer -Id ("list:" + $r.cmd + ":history") -Attrs @{ value = $r.history })
+    }
+    foreach ($w in $winRows) {
+        Add (New-IfaceRec -Family minibuffer -Id ("completions-window:" + $w.id) -Attrs @{ windows = [string]$w.windows; selected = [string]$w.selected; after = $w.after; closed = $w.closed; selectedAfter = [string]$w.selectedAfter; bufferAfterClose = $(if ($complGone) { "none" } else { "?" }) })
+    }
     return $out.ToArray()
 }
 
@@ -138,5 +175,76 @@ foreach ($t in $tables) {
     $h = $histObs[$t.name][0]; $inp = $histObs[$t.name][1]
     $e = (Get-DEcho $ds["h-$h"])
     if (@($e -split ",") -contains $inp) { Add (New-IfaceRec -Family minibuffer -Id ("table:" + $t.name + ":history") -Attrs @{ value = $h }) }
+}
+
+# §9.2.1 表「一覧」を読むコマンド: 一致しない入力で SPC（空白が入るか）・RET（開いたままか）。確定した入力が、仕様の言う名前の履歴に入るか（M-: の入力も同じ履歴に入るので末尾は見ない）。
+$validIn = @{ "customize-group" = "display"; "llm-select-provider" = "ollama"; "delete-kbd-macro" = "mmzz1" }
+$LB = New-Object System.Text.StringBuilder
+function LL([string]$x) { [void]$LB.AppendLine($x) }
+LL $script:DReady
+LL "key C-x"; LL "key ("; LL "type a"; LL "key C-x"; LL "key )"
+LL (New-DJsEval 'nem.call("name-last-kbd-macro",{name:"mmzz1"})')
+$li = 0
+foreach ($r in $listRows) {
+    $li++
+    LL "key M-x"; LL ("type " + $r.cmd); LL "key RET"
+    LL "type zzzq"; LL "key SPC"; LL "dump l$li-spc"
+    LL "key RET"; LL "dump l$li-ret"
+    LL "key C-g"; LL "key C-g"
+    if ($validIn.ContainsKey($r.cmd)) {
+        LL "key M-x"; LL ("type " + $r.cmd); LL "key RET"; LL ("type " + $validIn[$r.cmd]); LL "key RET"
+        LL "key C-g"; LL "key C-g"
+        LL (New-DJsEval ('JSON.stringify(nem.call("minibuffer-history",{name:"' + $r.history + '"}))')); LL "dump l$li-hist"
+    }
+}
+$dl = Invoke-DDrive $Ctx "minibuffer-lists" $LB.ToString()
+$li = 0
+foreach ($r in $listRows) {
+    $li++
+    if (-not $dl.Contains("l$li-spc")) { continue }
+    $spc = Get-DEchoOrMb $dl["l$li-spc"]; $ret = Get-DEchoOrMb $dl["l$li-ret"]
+    if ($null -ne $spc.mb) {
+        Add (New-IfaceRec -Family minibuffer -Id ("list:" + $r.cmd + ":spc") -Attrs @{ value = $(if ($spc.mb -match "zzzq $") { "false" } else { "true" }) })
+        Add (New-IfaceRec -Family minibuffer -Id ("list:" + $r.cmd + ":require") -Attrs @{ value = $(if ($null -ne $ret.mb) { "true" } else { "false" }) })
+    }
+    if ($validIn.ContainsKey($r.cmd) -and $dl.Contains("l$li-hist")) {
+        $e = Get-DEcho $dl["l$li-hist"]
+        Add (New-IfaceRec -Family minibuffer -Id ("list:" + $r.cmd + ":history") -Attrs @{ value = $(if ($e -match ('"' + [regex]::Escape($validIn[$r.cmd]) + '"')) { $r.history } else { "(" + $r.history + " に無い: " + $e + ")" }) })
+    }
+}
+
+# §9.2.2 *Completions* を出す窓: 窓の数・選んでいる窓ごとに、TAB で一覧を出した後と C-g で閉じた後の窓（モードラインのバッファ名を上から）・選んでいる窓・*Completions* のバッファが残るか
+$WB = New-Object System.Text.StringBuilder
+function WL([string]$x) { [void]$WB.AppendLine($x) }
+WL $script:DReady
+$wi = 0
+foreach ($w in $winRows) {
+    $wi++
+    if ($w.windows -eq 2 -and $w.selected -eq 1 -and $wi -gt 1) { WL "key C-x"; WL "key 3" }
+    if ($w.selected -eq 2 -and $w.windows -eq 2) { WL "key C-x"; WL "key o" }
+    WL (New-DJsEval 'JSON.stringify(nem.call("window-list"))'); WL "dump wp$wi"
+    WL "key M-x"; WL "type kill-"; WL "key TAB"; WL "dump wa$wi"
+    WL "key C-g"; WL "dump wc$wi"
+    WL (New-DJsEval 'JSON.stringify(nem.call("window-list"))'); WL "dump ws$wi"
+    WL (New-DJsEval 'JSON.stringify(nem.call("buffer-list"))'); WL "dump wb$wi"
+}
+$dw = Invoke-DDrive $Ctx "minibuffer-windows" $WB.ToString()
+function Get-DModeBuffers($Lines) {
+    $r = @(); foreach ($l in $Lines) { if ($l -match '^=\s+\S+\s+(.+?)\s{2,}(?:All|Top|Bot|\d+%)\s') { $r += $Matches[1] } }
+    , $r
+}
+$wi = 0
+foreach ($w in $winRows) {
+    $wi++
+    if (-not ($dw.Contains("wp$wi") -and $dw.Contains("wa$wi") -and $dw.Contains("wc$wi") -and $dw.Contains("ws$wi") -and $dw.Contains("wb$wi"))) { continue }
+    $after = (Get-DModeBuffers $dw["wa$wi"]) -join ","
+    $closed = (Get-DModeBuffers $dw["wc$wi"]) -join ","
+    $sel = "?"; if ((Get-DEcho $dw["ws$wi"]) -match '"index":(\d+),"buffer":"[^"]*","point":\d+,"selected":true') { $sel = [string]([int]$Matches[1] + 1) }
+    $count = "?"; $selBefore = "?"
+    $pl = Get-DEcho $dw["wp$wi"]
+    $count = [string]([regex]::Matches($pl, '"index":')).Count
+    if ($pl -match '"index":(\d+),"buffer":"[^"]*","point":\d+,"selected":true') { $selBefore = [string]([int]$Matches[1] + 1) }
+    $bufs = if ((Get-DEcho $dw["wb$wi"]) -match [regex]::Escape("*Completions*")) { "present" } else { "none" }
+    Add (New-IfaceRec -Family minibuffer -Id ("completions-window:" + $w.id) -Attrs @{ windows = $count; selected = $selBefore; after = $after; closed = $closed; selectedAfter = $sel; bufferAfterClose = $bufs })
 }
 $out.ToArray()

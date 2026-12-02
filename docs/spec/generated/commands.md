@@ -1,6 +1,6 @@
 <!-- 生成物: 各実装の登録簿を出す道具で作る。手で直さない -->
 
-# コマンドの登録簿（270 個）
+# コマンドの登録簿（272 個）
 
 列の意味は docs/spec/commands.md。remote: read＝既定で外から呼べる／write＝remote-allow-write のときだけ／never＝外からは呼べない。rec＝キーボードマクロに記録する。int＝対話で引数を集める。
 
@@ -172,6 +172,7 @@
 | `markdown-next-heading` | `C-c C-n (markdown-mode)` | args:object=null | `null`  | write | ✓ |  | JavaScript で定義 |
 | `markdown-previous-heading` | `C-c C-p (markdown-mode)` | args:object=null | `null`  | write | ✓ |  | JavaScript で定義 |
 | `markdown-toggle-checkbox` | `C-c C-x (markdown-mode)` | args:object=null | `null`  | write | ✓ |  | JavaScript で定義 |
+| `message` |  | **text**:string | `null`  | write |  |  | エコー領域に text を出す（前の文言を置き換える）。nem.message の本体 |
 | `minibuffer-complete` | `TAB (minibuffer)` |  | `null`  | write |  |  | ミニバッファの入力を候補の共通の頭まで補完する。伸ばせなければ候補の一覧を出す（TAB） |
 | `minibuffer-complete-word` | `SPC (minibuffer)` |  | `null`  | write |  |  | ミニバッファの入力を次の語の区切りまで補完する（SPC。補完の無いところでは空白を入れる） |
 | `minibuffer-completion-help` |  |  | `null`  | write |  |  | ミニバッファの入力に合う候補の一覧を *Completions* に出す（?） |
@@ -230,6 +231,7 @@
 | `search-lines` |  | **regexp**:string<br>limit:integer=`100`<br>buffer:string=null | `string` 「行番号\| 本文」の行 | read |  |  | 正規表現（ICU）に合う行を行番号つきで返す（大きなファイルの中で場所を探す。Emacs の occur） |
 | `self-insert-command` |  | **text**:string<br>count:integer=`1` | `null`  | write | ✓ |  | 打った文字 text を count 回挿入する |
 | `set-buffer-file-coding-system` | `C-x RET f` | coding:string=null<br>eol:string=null | `null`  | write | ✓ | ✓ | 保存するときの文字コード・改行を変える（C-x RET f。例: cp932-dos・utf-8-with-signature-unix で BOM 付き） |
+| `set-buffer-text` |  | **name**:string<br>**text**:string | `null`  | write |  |  | 名前 name のバッファの中身を text で丸ごと置き換える（無ければ作る。いまのバッファ・窓・ポイントの選択は変えない。読み取り専用でも書き、書いた後は変更なしにする）。nem.setBufferText の本体 |
 | `set-mark` |  | **position**:integer | `null`  | write | ✓ |  | 位置 position にマークを置き、領域を有効にする |
 | `set-mark-command` | `C-@` `C-SPC` |  | `null`  | write | ✓ |  | ポイントにマークを置き、領域を有効にする |
 | `set-option` |  | **name**:string<br>**value**:any<br>local:boolean=`false` | `null`  | write | ✓ | ✓ | 設定項目 name に value を設定する（local: いまのバッファにだけ） |

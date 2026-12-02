@@ -1,0 +1,169 @@
+{
+  "doc" : "JS の API が登録簿のコマンドを呼ぶこと（ad1-commands §8.1）: nem.insert は self-insert-command（キーの割り当てを引かない）・nem.gotoChar は goto-char・nem.message は message・nem.setBufferText は set-buffer-text。読み取り専用での振る舞い",
+  "name" : "31-js-api-commands",
+  "steps" : [
+    {
+      "args" : {
+        "text" : "hello"
+      },
+      "call" : "insert",
+      "expect" : 5
+    },
+    {
+      "args" : {
+        "code" : "nem.gotoChar(2); nem.point()"
+      },
+      "call" : "eval-expression",
+      "expect" : "2"
+    },
+    {
+      "args" : {
+        "code" : "nem.gotoChar(99); nem.point()"
+      },
+      "call" : "eval-expression",
+      "expect" : "5"
+    },
+    {
+      "args" : {
+        "code" : "nem.gotoChar(-3); nem.point()"
+      },
+      "call" : "eval-expression",
+      "expect" : "0"
+    },
+    {
+      "args" : {
+        "code" : "nem.insert('A'); nem.point()"
+      },
+      "call" : "eval-expression",
+      "expect" : "1"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "Ahello"
+    },
+    {
+      "args" : {
+        "code" : "nem.bindKey('b', 'forward-char'); nem.insert('b'); nem.point()"
+      },
+      "call" : "eval-expression",
+      "expect" : "2"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "Abhello"
+    },
+    {
+      "args" : {
+        "code" : "nem.defineCommand('conf-msg', function(){ nem.message('via-js'); }); nem.defineCommand('conf-ins', function(){ nem.insert('x'); }); 'ok'"
+      },
+      "call" : "eval-expression",
+      "expect" : "ok"
+    },
+    {
+      "call" : "conf-msg"
+    },
+    {
+      "call" : "current-message",
+      "expect" : "via-js"
+    },
+    {
+      "args" : {
+        "text" : "direct"
+      },
+      "call" : "message",
+      "expect" : null
+    },
+    {
+      "call" : "current-message",
+      "expect" : "direct"
+    },
+    {
+      "args" : {
+        "text" : 5
+      },
+      "call" : "message",
+      "error" : true
+    },
+    {
+      "call" : "message",
+      "error" : true
+    },
+    {
+      "args" : {
+        "code" : "nem.setBufferText('*other*', 'abc'); nem.bufferName()"
+      },
+      "call" : "eval-expression",
+      "expect" : "*scratch*"
+    },
+    {
+      "args" : {
+        "buffer" : "*other*"
+      },
+      "call" : "buffer-lines",
+      "expect" : "*other*: 1-1 行目 / 全 1 行\n1| abc\n"
+    },
+    {
+      "args" : {
+        "name" : "*other*",
+        "text" : "xyz\n"
+      },
+      "call" : "set-buffer-text",
+      "expect" : null
+    },
+    {
+      "args" : {
+        "buffer" : "*other*"
+      },
+      "call" : "buffer-lines",
+      "expect" : "*other*: 1-2 行目 / 全 2 行\n1| xyz\n2| \n"
+    },
+    {
+      "args" : {
+        "name" : "*other*"
+      },
+      "call" : "set-buffer-text",
+      "error" : true
+    },
+    {
+      "args" : {
+        "text" : "x"
+      },
+      "call" : "set-buffer-text",
+      "error" : true
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "Abhello"
+    },
+    {
+      "args" : {
+        "arg" : 1
+      },
+      "call" : "read-only-mode",
+      "expect" : null
+    },
+    {
+      "args" : {
+        "name" : "*scratch*",
+        "text" : "RO written"
+      },
+      "call" : "set-buffer-text",
+      "expect" : null
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "RO written"
+    },
+    {
+      "call" : "conf-ins"
+    },
+    {
+      "call" : "current-message",
+      "expect" : "Buffer is read-only: *scratch*"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "RO written"
+    }
+  ]
+}

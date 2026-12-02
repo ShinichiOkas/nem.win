@@ -3109,6 +3109,24 @@
       "returnType" : "null"
     },
     {
+      "doc" : "エコー領域に text を出す（前の文言を置き換える）。nem.message の本体",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "message",
+      "params" : [
+        {
+          "doc" : "エコー領域に出す文字列",
+          "name" : "text",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "ミニバッファの入力を候補の共通の頭まで補完する。伸ばせなければ候補の一覧を出す（TAB）",
       "implemented" : true,
       "interactive" : false,
@@ -4255,6 +4273,30 @@
         }
       ],
       "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "名前 name のバッファの中身を text で丸ごと置き換える（無ければ作る。いまのバッファ・窓・ポイントの選択は変えない。読み取り専用でも書き、書いた後は変更なしにする）。nem.setBufferText の本体",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "set-buffer-text",
+      "params" : [
+        {
+          "doc" : "バッファ名（無ければ作る）",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "doc" : "新しい中身",
+          "name" : "text",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
       "remote" : "write",
       "returns" : "",
       "returnType" : "null"
@@ -6123,6 +6165,32 @@
       {
         "command" : "terminal-char-mode",
         "key" : "C-c C-k"
+      }
+    ],
+    "terminal-char" : [
+      {
+        "command" : null,
+        "key" : "<f10>"
+      },
+      {
+        "command" : null,
+        "key" : "C-c"
+      },
+      {
+        "command" : null,
+        "key" : "C-x"
+      },
+      {
+        "command" : "terminal-paste",
+        "key" : "C-y"
+      },
+      {
+        "command" : null,
+        "key" : "M-x"
+      },
+      {
+        "command" : "terminal-paste",
+        "key" : "S-<insert>"
       }
     ]
   },

@@ -172,6 +172,17 @@
 | `C-c C-j` | `terminal-copy-mode` |
 | `C-c C-k` | `terminal-char-mode` |
 
+## 端末の char モード（terminal-char。terminal の前に引く。null はエディタが取る印）
+
+| キー | コマンド |
+|---|---|
+| `<f10>` | （エディタが取る。下位へ譲る） |
+| `C-c` | （エディタが取る。下位へ譲る） |
+| `C-x` | （エディタが取る。下位へ譲る） |
+| `C-y` | `terminal-paste` |
+| `M-x` | （エディタが取る。下位へ譲る） |
+| `S-<insert>` | `terminal-paste` |
+
 ## 検索中（isearch。キー状態のキーマップ）
 
 | キー | コマンド |

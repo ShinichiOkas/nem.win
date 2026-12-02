@@ -164,7 +164,7 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 - **文言の扱い（必須／比べない）**: 台本に入る文言——コマンドの戻り値の文字列（`ok: …` など）・`buffer-lines`／`search-lines` の書式・`describe-command` の文・`*grep*`／`*compilation*`／`*AI*` の見出しと終わりの行・エコーの文言（誤りの文言を含む）——は**必須**（一字一句そろえる）。AI や外のエージェントが読む面だからである。それ以外の doc・説明・プロンプトの言い回しは比べない（揃えるのが望ましいが、互換の条件にしない）。この規則は commands.md §0・features.md §0 と同じ。
   - 理由: AI のツールの戻り値は、エージェントにとっての画面であり、両版で同じに見えるべきだから。
 
-### いまの台本（27 本）
+### いまの台本（28 本）
 
 | 台本 | 確かめること |
 |---|---|
@@ -195,6 +195,7 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 | `25-js-generate` | `nem.generate`（js-api.md §3.11・2026-12-02）: 送る前の検査の順と文言・`js-generate`・偽の提供元（`setup.llm`）との往復（ollama・anthropic・openai・grok・gemini）・送信のエコー・`sleep-for` の間の完了・同時 4 件・tag と `C-g` と `load-file` の取り消し・鍵が漏れない。（24 は空けてある） |
 | `25b-js-generate-nokey` | `nem.generate`: 鍵が無いときの棄却の文言（`setup.llmKeys` なし） |
 | `26-packages` | パッケージ（js-api.md §3.12）: `nem.features()`・`nem.specVersion`・同梱の JS の記録と行の鍵の順・`list-packages`・`describe-package`。読み込みの順・`-q`・`package-load-list` は実行器の `setup.home`・`setup.args`（未）が要るので、実装の検査で確かめる |
+| `31-js-api-commands` | JS の API が登録簿のコマンドを呼ぶこと（ad1-commands §8.1）: `nem.insert` はキーの割り当てを引かず `self-insert-command`・`nem.gotoChar` は `goto-char`（範囲外は丸める）・`nem.message` は `message`・`nem.setBufferText` は `set-buffer-text`（いまのバッファを変えない・読み取り専用でも書く）。読み取り専用で `nem.insert` はエコーだけ（例外にならない） |
 | `30-doctor` | 同梱の `doctor.js`（js-api.md §7.8）: 画面の文言・送信・待ち・改行・失敗・取り消し。偽の提供元（`setup.llm`） |
 
 ### これから足す台本（未着手）

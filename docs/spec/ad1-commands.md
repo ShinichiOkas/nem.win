@@ -155,7 +155,7 @@ AD-1: 「**機能はまずコマンドとして登録する。キー・メニュ
 
 ### 5.2 registry.json の形
 
-- `keymaps` に新しいキーマップの名前を足し、各行に**任意の `when`** を足せるようにする（`format` は `nem-registry/1` のまま。突き合わせは名前ごとに比べるので変更不要。順序は §10 の最後）。名前: `isearch`・`query-replace`・`y-or-n-p`・`universal-argument`・`kmacro-repeat`・`minibuffer-completion`・`terminal-char`（段 4）。各要素は今と同じ `{key, command}`（`when` は省略可）。暗黙の割り当て（文字キーの自己挿入）は載せない。
+- `keymaps` に新しいキーマップの名前を足し、各行に**任意の `when`** を足せるようにする（`format` は `nem-registry/1` のまま。突き合わせは名前ごとに比べるので変更不要。順序は §10 の最後）。名前: `isearch`・`query-replace`・`y-or-n-p`・`universal-argument`・`kmacro-repeat`・`minibuffer-completion`・`terminal-char`（段 4）。各要素は今と同じ `{key, command}`（`when` は省略可）。**`terminal-char`（段 4）だけ `command` が `null` の行を持つ**: 「このキーはこのキーマップでは割り当てを持たず、下位のキーマップ（`terminal`・モード・`global`）へ譲る」＝エディタが取るキーの印（Emacs の `vterm-keymap-exceptions`。`nem.defineKeymap` の `keys` の値に `null` を書く）。`where-is`・`describe-bindings` には出さない（コマンドでないので）。暗黙の割り当て（文字キーの自己挿入）は載せない。
 - `generated/keys.md` にキーマップごとの節、`generated/commands.md` の `キー` 欄に `C-s (isearch)`。
 - `where-is`・`describe-key`・`describe-bindings`・`apropos-command` は、**有効なキー状態のキーマップも引く**（commands.md §11.5 の「いまのバッファで実際に効くキーだけ」の考え方: 検索中は `isearch-repeat-forward` が `C-s`、検索中でなければ `null`）。`when` つきの行は、その条件が今成り立つときだけ答えに出す。
 
@@ -371,7 +371,7 @@ Emacs の `y-or-n-p-map`（`subr.el:4042-4065`）は `query-replace-map` の答�
 | **1** | **共通の枠（キー状態・`keymaps.<名前>`・引き順の 0 番・`where-is`・`describe-key`・`when`）と isearch 7 コマンド**。割り当ては `bindings.js` に置く | isearch 一式・台本 07・20＋新しい台本（§10）・検査（キー名の直接比較・キーの入口の実装の基線の行を減らす）・registry の突き合わせ | **大**（共通の枠・引き順・`where-is` 系 4 つ・registry の `keymaps`・`when`・`nem.bindKey` の第 3 引数・見える変更 4 つ〔`C-M-s`・`C-j`/`TAB`・isearch 中の前置引数・query-replace の未割り当て〕に及ぶ） |
 | **2** | query-replace（コマンド 9 つ）・y-or-n-p・前置引数（`handleKey` の前半を消す）・`e` の繰り返し・補完のキーマップ | 台本 04（前置引数）・07・12・19＋回帰 | 中 |
 | 3 | 1 打の読み取りの `C-g`・`SPC`・キー列の読み取りの判定を鍵の層の関数へ。1 打の読み取りの基底を「キーの意味を決めない読み取り」（`read-char`・`read-key-sequence`）に狭め、検査の R2 の対象外の名前にする | 回帰 | 小 |
-| 4 | 端末のキーの振り分けを `terminal-char` のキーマップに・修飾の翻訳を鍵の層へ | 台本 14・19・端末の試験 | 小〜中 |
+| 4（決定: キーマップ `terminal-char`＝char モードのときだけ `terminal` の前に引く。エディタが取るキーは `null`（下位へ譲る印）、`C-y`・`S-<insert>` は `terminal-paste`、**割り当ても印も無いキーは端末へ送る**〔文字・SPC・IME の確定列は `terminal-send-string {text}`、それ以外は `terminal-send-key {key}`。呼んだキーが `key`〕。キー → バイト列の変換表は `TerminalKeys`＝キーの翻訳層〔R1 の恒久の免除。`C-g`・`ESC` も端末の入力として送る〕）| 端末のキーの振り分けを `terminal-char` のキーマップに・修飾の翻訳を鍵の層へ | 台本 14・19・端末の試験 | 小〜中 |
 | 5 | マウス（キー事象化・`handleEvent`・§8.1）・メニュー・窓・OS 連携（共有・ドラッグ出し・OS からの open・プレビューを閉じる） | 撮影・合成のマウス・台本 22 | **大**（キー名の文法 keys §1 の拡張・端末のマウス・メニュー・共有・ドラッグ出し・OS からの open を含む） |
 | 6 | JS API の直接操作をコマンド経由に・`message`・`set-buffer-text` を足す・使われていない言語モードの直書きを消す | 台本 18 | 小 |
 | 7 | Emacs の isearch・query-replace の残りのキー（§6.1・§7.1 の「段 7」）。**機能の追加で、AD-1 の是正ではない** | 台本の追加 | 中 |

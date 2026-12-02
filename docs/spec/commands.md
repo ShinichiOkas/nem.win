@@ -346,6 +346,7 @@ Param {
   - 前置引数（`universal-argument`・`digit-argument`・`negative-argument`）・`keyboard-quit`
   - ミニバッファの操作（`exit-minibuffer`・`minibuffer-complete*`・`*-history-element`）・`execute-extended-command`
   - 状態を読むだけのコマンド（`point`・`buffer-info`・`region`・`window-list`・`describe-*` ほか）
+  - JS の `nem.message`・`nem.setBufferText` の本体（`message`・`set-buffer-text`。JS から名前で呼ばれる。ad1-commands §8.1）
   - インクリメンタル検索の開始（`isearch-forward` ほか入口の 4 つ）・検索中のコマンド（`isearch-repeat-forward`・`isearch-repeat-backward`・`isearch-delete-char`・`isearch-exit`・`isearch-abort`・`isearch-yank-word-or-char`・`isearch-printing-char`。検索中だけ効き、検索中でなければ誤り `isearch is not active`。features §9）と `query-replace`・`query-replace-regexp` の直接の実行（どれも下の「結果」で記録する）
   - `call-command`・未実装のコマンド
   正確な一覧は registry.json の `recordable`。
@@ -550,6 +551,8 @@ Param {
 | `forward-char {count}` ほか移動 | null | 端を越えると端まで動いて誤り |
 | `find-file {path}` | string: バッファ名 | ディレクトリなら Dired のバッファ名。無いファイルは新しいバッファ（`(New file)`） |
 | `switch-to-buffer {name}` | string: バッファ名 | 無ければ作る |
+| `message {text}` | null | エコー領域に text を出す（前の文言を置き換える）。`nem.message` の本体（AD-1。ad1-commands §8.1）。`rec: false`・`int: false`。Emacs の `message` は format 文字列を取るが、nem は文字列をそのまま出す（追加） |
+| `set-buffer-text {name, text}` | null | 名前 name のバッファの中身を text で丸ごと置き換える。無ければ作る（新しいバッファのディレクトリは作業のバッファから）。いまのバッファ・窓・ポイントの選択を変えない。読み取り専用でも書き、書いた後は変更なし。`nem.setBufferText` の本体（AD-1。ad1-commands §8.1）。`rec: false`。Emacs に無い名前（追加） |
 | `cd {directory}` | string: 新しいディレクトリ | |
 | `query-replace {from, to, answers}` | integer: 置き換えた数 | §9.3 |
 | `replace-text`・`apply-patch`・`create-file` | string: `ok: …` | concepts.md §13.2 |
