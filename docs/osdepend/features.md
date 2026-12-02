@@ -45,7 +45,7 @@
 - 実行されうる種類の判定は `AssocIsDangerous`。
 - 基準の場所の形は仮の origin（WebView2 の資源の処理）。
 - ウェブ表示の部品は WebView2 を推す（案）。
-- 頁の中の JS を走らせない扱い（nem.mac が提案中）を nem.win に揃えるかは未決。
+- 頁の中の JS を走らせない扱い（共通仕様 features §18 では共通の必須ではない扱い）を nem.win に揃えるかは未決。
 
 ## §22 版の表記と version
 

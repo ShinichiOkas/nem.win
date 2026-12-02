@@ -1,8 +1,8 @@
 # 実装メモ（nem.win）: 操作はすべて名前付きコマンド、キーは割り当てにすぎない（AD-1・AD-2 の適合）
 
-状態: 実装メモ。**共通仕様の本文は [spec-ad1-commands.md](spec-ad1-commands.md)（OS ニュートラル。いずれ nem.mac の `docs/spec/` へ入る）**。この文書は、共通仕様に書かない物＝**nem.win の file:line・現状の違反の全数・基線・段ごとの対象ファイル・nem.mac の逸脱の file:line・検査の実装**を置く。移行時にこの文書は nem.win に残る。文中の「§番号」は、断りが無ければ共通仕様のもの。
+状態: 実装メモ。**共通仕様の本文は [spec/ad1-commands.md](spec/ad1-commands.md)（OS ニュートラル。いずれ nem.mac の `docs/spec/` へ入る）**。この文書は、共通仕様に書かない物＝**nem.win の file:line・現状の違反の全数・基線・段ごとの対象ファイル・nem.mac の逸脱の file:line・検査の実装**を置く。移行時にこの文書は nem.win に残る。文中の「§番号」は、断りが無ければ共通仕様のもの。
 
-大原則と AD の原文は [design-principles.md](design-principles.md)、違いの一覧は [deviations.md](deviations.md)、追跡表は [spec-sync.md](spec-sync.md) の S-81〜S-86・S-92。
+大原則は `CLAUDE.md`、判定の質問は nem.mac の `docs/design-principles.md`、違いの一覧は [deviations.md](deviations.md)、追跡表は [spec-sync.md](spec-sync.md) の S-81〜S-86・S-92。
 
 ## 1. 適合の検査の実装（段 0。入れた）
 

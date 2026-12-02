@@ -1,6 +1,6 @@
 # 違いと逸脱
 
-2026-12-03。nem.win と nem.mac・Emacs の違いを、大原則（`CLAUDE.md`。原文は [design-principles.md](design-principles.md)）で分けた。表は 2 つと、足しただけの物の一覧（追加）。
+2026-12-03。nem.win と nem.mac・Emacs の違いを、大原則（`CLAUDE.md`。判定の質問は nem.mac の `docs/design-principles.md`）で分けた。表は 2 つと、足しただけの物の一覧（追加）。
 
 - **許された違い**（表 1）: **Win と Mac の違いは、OS の性能の活用（大原則 1）との対立が書けるもの、または利用者が決めたもの**だけ。Emacs との違いは、仕様が沈黙のときの慣習の参照なので、**違えたことだけ**を書く（大原則 1・2 の帰結か、利用者の決定）。Win と Mac の違いは追跡表の「Windows 固有（nem.mac は対象外）」の表に載せ、対立の説明を `docs/decisions.md` の該当の W-* の行に書く
 - **逸脱**（表 2）: 大原則に反する実装・仕様の文。nem.mac の物も逸脱で、直すのは nem.mac 側。nem.win は追従しない。追跡表の行（nem.mac を直す項目）と issue を載せる
@@ -33,9 +33,9 @@
 | D-21 | パッケージ管理（`package-install` など）は v1 の範囲外。`list-packages` は読み取りだけ | `package.el` 一式 | 範囲外 | 2026-12-02 利用者（U-1・U-2。ほかの未決は推奨のとおり。[../external/nem.mac/docs/spec/packages.md](../external/nem.mac/docs/spec/packages.md)・#51） | S-74・S-77 |
 | D-22 | 設定・パッケージ・モード・フック・戻り値の宣言は JS（`defineOption`・`custom.json`・`init.js`・パッケージのヘッダ・`defineMajorMode`・`returnType`）。Lisp の変数・関数が無いので、`set-variable`・`describe-variable`・`describe-function` に当たる物は `set-option`・`describe-option`・`describe-command`。マイナーモードの `toggled` の誤りは入り切りを戻してコマンドの誤りにする（options-modes §2.7） | Emacs Lisp（`defcustom`・`custom-file`・`init.el`・`Package-Requires`・`define-minor-mode` など） | JS（`nem.*`）。モードとフックの界面は AD-5 の 2・4・6 | 大原則 1（「lispを捨てている時点でEmacsとは全く異なる」）・2（コアと JS の界面）。2026-11-30 利用者「JSで行きましょう」（D-19 を含めた。番号は使い回さない） | W-2・S-56・S-57 |
 
-## 追加（Emacs・nem.mac に無い名前・引数・事象名を足した物。設計思想の帰結）
+## 追加（Emacs・nem.mac に無い名前・引数・事象名を足した物。大原則 3（AD-1・AD-2）の帰結）
 
-違いではなく**足しただけ**で、既にある動きは変えない。Emacs の内部の作り（答え・読み取りのループ・再帰編集）が nem に当てはまらないところを、設計思想（キーバインドはコマンドへの割り当て・AD-1・AD-2）で名前付きコマンド・キーマップに直した結果。見える面（`M-x` の補完・`apropos-command`・`describe-bindings`・AI のツールの一覧）が増える物は、そう書く。出どころは [spec-ad1-commands.md](spec-ad1-commands.md)（追跡表 S-82・S-84・S-85・S-92）。
+違いではなく**足しただけ**で、既にある動きは変えない。Emacs の内部の作り（答え・読み取りのループ・再帰編集）が nem に当てはまらないところを、設計思想（キーバインドはコマンドへの割り当て・AD-1・AD-2）で名前付きコマンド・キーマップに直した結果。見える面（`M-x` の補完・`apropos-command`・`describe-bindings`・AI のツールの一覧）が増える物は、そう書く。出どころは [spec/ad1-commands.md](spec/ad1-commands.md)（追跡表 S-82・S-84・S-85・S-92）。
 
 | 番号 | 追加した物 | Emacs の作り | 見える面 | 根拠 |
 |---|---|---|---|---|
@@ -55,7 +55,7 @@
 | G-03 | 読み取りの `C-g`・`SPC` の比較、端末の char モードの振り分けを直接処理（nem.mac の `Editor.swift`・`EditingExtras.swift`・`Help.swift`） | nem.mac | S-83 | #54 |
 | G-04 | マウス・窓の閉じる・OS からの open を登録簿を通さず直接操作（nem.mac の `FrameView.swift`・`AppDelegate.swift`・`ExternalOpen.swift`） | nem.mac | S-84 | #54 |
 | G-05 | JS の API が登録簿を通さず直接操作（nem.mac の `Scripting.swift` の `nem.gotoChar`・`findFile`・`message`・`setBufferText`・`insert`） | nem.mac | S-85 | #54 |
-| G-06 | 共通仕様の文が G-01〜G-05 を前提に書かれている（features §9 の検索のキーの表・query-replace のキー・keys §4 など）。仕様の誤り。直す箇所は [spec-ad1-commands.md](spec-ad1-commands.md) | nem.mac（仕様の文） | S-81・S-82 | #54 |
+| G-06 | 共通仕様の文が G-01〜G-05 を前提に書かれている（features §9 の検索のキーの表・query-replace のキー・keys §4 など）。仕様の誤り。直す箇所は [spec/ad1-commands.md](spec/ad1-commands.md) | nem.mac（仕様の文） | S-81・S-82 | #54 |
 | G-07 | 同じ型の逸脱が nem.win にもある（`scripts/ad1-baseline.txt` の基線。検索中のキー・マウス・窓/OS の入口・JS の API の直接操作など） | nem.win | S-81〜S-86（`ad1-check` の基線を減らして最後に空にする） | #54・#57 |
 | G-08 | `grep`・`M-!`・`compile` の失敗のエコーで、標準の文言（`exited abnormally with code N` など）を変え、案内を同じ行に混ぜている（[../external/nem.mac/docs/spec/external-tools.md §3](../external/nem.mac/docs/spec/external-tools.md)）。大原則 4 に反する | nem.win | S-16（標準の文言は変えず、案内は別の行） | — |
 | G-09 | 選んだ範囲の中から引くと、選び直しにならず文字が外へ出る。大原則 4 に反する | nem.win | S-33 | #13 |
