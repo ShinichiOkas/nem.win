@@ -71,6 +71,56 @@ function Get-DTableCasesWin($Ctx, $Cases, $Ranges, $EmojiPres) {
     }
     , $res
 }
+# ---------- §11.2 線の位置（表）と腕の端までの届き方 ----------
+# 仕様: 11.2 の表（符号位置|字|形|格子）の全行を取る（格子 = 5 行を / で区切った 5 × 5 の 0|1。細線の太さ t として中心から -3t〜+3t の点が塗られるか）。
+#   腕の届き方（腕のある側はマスの端まで届き、無い側には出ない）は 11.1 の表から導く（破線・丸い角・字形の字は対象外 "-"）。
+#   実機は tests\box\main.cpp（nem-box-test。nem::box::rects の矩形だけを見る）を走らせて取る。-Static は build\iface-diff\drive-box-geometry.out（実機の写し）を読む。
+function Get-DBoxRasterSpec($spec) {
+    $res = @()
+    $sec = Get-DSection $spec "^11\."
+    $allTabs = Get-DTables $sec
+    $tab = @($allTabs | Where-Object { $_.head.Count -eq 4 -and $_.head[0] -eq "符号位置" -and $_.head[1] -eq "字" -and $_.head[2] -eq "形" -and $_.head[3] -like "格子*" })
+    if ($tab.Count -ne 1) { return @(New-IfaceRec -Family "_unextracted:display" -Id "§11.2 の表（符号位置|字|形|格子）が取れない" -Attrs @{}) }
+    foreach ($row in $tab[0].rows) {
+        $sp = @(Get-DSpans $row[3])
+        if ($row.Count -ne 4 -or $row[0] -notmatch "^U\+[0-9A-F]{4}$" -or $sp.Count -ne 1 -or $sp[0] -notmatch "^[01]{5}(/[01]{5}){4}$") {
+            $res += New-IfaceRec -Family "_unextracted:display" -Id ("§11.2 の表の行: " + ($row -join "|")) -Attrs @{ }; continue
+        }
+        $res += New-IfaceRec -Family display -Id ("box:raster:" + $row[0]) -Attrs @{ raster = $sp[0] }
+    }
+    if (@($res | Where-Object { $_.family -eq "display" }).Count -lt 8) { $res += New-IfaceRec -Family "_unextracted:display" -Id "§11.2 の表が 8 行以上取れない" -Attrs @{} }
+    , $res
+}
+function Get-DBoxReachSpec($BoxRecs) {
+    $res = @()
+    foreach ($r in $BoxRecs) {
+        if ($r.family -ne "display" -or $r.id -notmatch "^box:(U\+[0-9A-F]{4})$") { continue }
+        $a = $r.attrs
+        $v = if ($a.glyph -eq "true") { "-" } elseif ($a.dashes -ne "0" -or $a.round -eq "true") { "----" } else { (($a.up, $a.right, $a.down, $a.left | ForEach-Object { if ($_ -ne "0") { "1" } else { "0" } }) -join "") }
+        $res += New-IfaceRec -Family display -Id ("box:reach:" + $Matches[1]) -Attrs @{ reach = $v }
+    }
+    , $res
+}
+function Get-DBoxGeomObs([hashtable]$Ctx) {
+    $rec = Join-Path $Ctx.OutDir "drive-box-geometry.out"
+    if ($Ctx.Static) {
+        if (-not (Test-Path -LiteralPath $rec)) { throw "実機を取れない（-Static。直近の実機の記録 $rec が無い。-Static を付けずに 1 回走らせる）" }
+        return (Read-Utf8 $rec)
+    }
+    $exe = Join-Path $Ctx.Root "build\nem-box-test.exe"
+    $deps = @((Join-Path $Ctx.Root "src\boundary\BoxDrawing.cpp"), (Join-Path $Ctx.Root "include\nem\BoxDrawing.h"), (Join-Path $Ctx.Root "tests\box\main.cpp"))
+    $stale = -not (Test-Path -LiteralPath $exe)
+    if (-not $stale) { $t0 = (Get-Item -LiteralPath $exe).LastWriteTimeUtc; foreach ($d in $deps) { if ((Test-Path -LiteralPath $d) -and (Get-Item -LiteralPath $d).LastWriteTimeUtc -gt $t0) { $stale = $true } } }
+    if ($stale) {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Ctx.Root "build.ps1") -Target nem-box-test *> $null
+        if (-not (Test-Path -LiteralPath $exe)) { throw "罫線の線の位置の観測の実行ファイルが作れない（build.ps1 -Target nem-box-test）" }
+    }
+    $text = (& $exe) -join "`n"
+    if ($LASTEXITCODE -ne 0 -or $text -notmatch "U\+257F") { throw "罫線の線の位置の観測（nem-box-test）が失敗した" }
+    New-Item -ItemType Directory -Force -Path $Ctx.OutDir | Out-Null
+    [System.IO.File]::WriteAllText($rec, $text + "`n", $script:DUtf8)
+    $text
+}
 # ---------- §11 罫線（表 11.1 と倍率）----------
 # 仕様: 11.1 の表（符号位置|字|上|右|下|左|破線|丸|字形）を全行取る。取れない行は未抽出。倍率は §11 の文（「太線は細線の N 倍」「細線の太さの N 倍ずつ」）。
 function Get-DBoxSpec($spec) {
@@ -225,7 +275,10 @@ if ($Party -eq "spec") {
     }
     Add (New-IfaceRec -Family display -Id "table:example" -Attrs @{ screen = (($screenLines | ForEach-Object { $_.TrimEnd() }) -join "`n") })
     # §11 罫線: 各字の形の表（11.1）と、太線・二重線の倍率（§11 の文）。win は src\boundary\BoxDrawing.cpp の表と定数を静的に読む
-    foreach ($r in (Get-DBoxSpec $spec)) { Add $r }
+    $boxRecs = Get-DBoxSpec $spec
+    foreach ($r in $boxRecs) { Add $r }
+    foreach ($r in (Get-DBoxRasterSpec $spec)) { Add $r }
+    foreach ($r in (Get-DBoxReachSpec $boxRecs)) { Add $r }
     foreach ($m in $tcSpec.bad) { Add (New-IfaceRec -Family "_unextracted:display" -Id $m -Attrs @{}) }
     foreach ($c in $tcSpec.cases) { Add (New-IfaceRec -Family display -Id ("tablecase:" + $c.id) -Attrs @{ screen = ($c.screen -join "`n") }) }
     return $out.ToArray()
@@ -356,5 +409,12 @@ Add (New-IfaceRec -Family display -Id "table:example" -Attrs @{ screen = ($scree
 $aligned = (@($tab | Where-Object { $_.fills.Count -gt 0 }).Count -gt 0)
 foreach ($it in $items) { if ($it.attrs.kind -eq "grammar-key") { Add (New-IfaceRec -Family display -Id ("item:" + $it.name) -Attrs @{ kind = "grammar-key"; aligned = [string]$aligned.ToString().ToLower() }) } }
 foreach ($r in (Get-DBoxWin $Ctx)) { Add $r }
+# 罫線の線の位置: 実機の矩形から。格子は仕様の表にある字だけ返す
+$rasterIds = @{}; foreach ($r in (Get-DBoxRasterSpec $spec)) { if ($r.family -eq "display") { $rasterIds[$r.id.Substring(11)] = $true } }
+foreach ($l in ((Get-DBoxGeomObs $Ctx) -split "\r?\n")) {
+    if ($l -notmatch "^(U\+[0-9A-F]{4}) reach=(\S+) raster=(\S+)$") { continue }
+    Add (New-IfaceRec -Family display -Id ("box:reach:" + $Matches[1]) -Attrs @{ reach = $Matches[2] })
+    if ($rasterIds.ContainsKey($Matches[1])) { Add (New-IfaceRec -Family display -Id ("box:raster:" + $Matches[1]) -Attrs @{ raster = $Matches[3] }) }
+}
 foreach ($r in (Get-DTableCasesWin $Ctx $tcSpec.cases $ranges $emojiPres)) { Add $r }
 $out.ToArray()

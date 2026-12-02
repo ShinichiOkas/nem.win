@@ -181,6 +181,10 @@ target_link_libraries(nem-term-spec PRIVATE NemBoundary icu)
 add_executable(nem-package-test EXCLUDE_FROM_ALL tests/packages/main.cpp src/core/Packages.cpp)
 target_include_directories(nem-package-test PRIVATE "${NEM_INCLUDE}")
 
+# 罫線（display.md §11・§11.2）の線の位置の観測（矩形だけを見る。窓も描画も要らない）。build.ps1 -Target nem-box-test の時だけ作る
+add_executable(nem-box-test EXCLUDE_FROM_ALL tests/box/main.cpp)
+target_link_libraries(nem-box-test PRIVATE NemBoundary)
+
 # ヘッダーの依存が取れない状態（configure と build でコンソールのコードページが違う）でコンパイルしない。cmake/check-deps-prefix.cmake
 if(CMAKE_GENERATOR MATCHES "Ninja")
   add_custom_target(nem-deps-check

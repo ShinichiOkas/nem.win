@@ -47,6 +47,9 @@ $cases = @(
     @{ n = "一覧を読むコマンド 9.2.1（llm-select-provider の履歴の名前が変わる）"; fam = "minibuffer"; kind = "spec"; file = "concepts.md"; old = '| `llm-provider` |'; new = '| `llm-provid` |'; expect = "list:llm-select-provider:history" }
     @{ n = "*Completions* の窓 9.2.2（w2 の一覧を出した後の窓）"; fam = "minibuffer"; kind = "spec"; file = "concepts.md"; old = '| w2 | 2 | 1 | `*scratch*` `*Completions*` |'; new = '| w2 | 2 | 1 | `*Completions*` `*scratch*` |'; expect = "completions-window:w2" }
     @{ n = "*Completions* の窓の実機（w3 の閉じた後の選択が変わる）"; fam = "minibuffer"; kind = "drive"; file = "drive-minibuffer-windows.out"; old = '{"index":1,"buffer":"*scratch*","point":0,"selected":true}'; new = '{"index":0,"buffer":"*scratch*","point":0,"selected":true}'; expect = "completions-window:w3" }
+    @{ n = "罫線 11.2 の格子（╬ の中央の行を壊す）"; fam = "display"; kind = "spec"; file = "display.md"; old = '`01010/11011/00000/11011/01010`'; new = '`01010/11111/00000/11011/01010`'; expect = "box:raster:U+256C" }
+    @{ n = "罫線の線の位置の実機（╬ の中央が塗られる）"; fam = "display"; kind = "drive"; file = "drive-box-geometry.out"; old = "U+256C reach=1111 raster=01010/11011/00000/"; new = "U+256C reach=1111 raster=01010/11011/00100/"; expect = "box:raster:U+256C" }
+    @{ n = "罫線の腕の届き方の実機（│ が左の縁にも届く）"; fam = "display"; kind = "drive"; file = "drive-box-geometry.out"; old = "U+2502 reach=1010"; new = "U+2502 reach=1011"; expect = "box:reach:U+2502" }
 )
 try {
     foreach ($fam in "display", "macros-registers", "minibuffer") {
