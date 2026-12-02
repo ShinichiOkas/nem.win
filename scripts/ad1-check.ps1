@@ -5,6 +5,8 @@
 #   R2 onkey     KeyReader の onKey を実装している（読み取りの状態がキーを直に処理している）
 #   R3 handlekey コマンドや内側の処理が handleKey(L"…") を呼ぶ（コマンドがキーを呼ぶ逆向き）
 #   R5 shelledit 窓・OS の層（src\shell）がバッファのポイント・マークなどを直に変える（コマンドを名前で呼ばずに）
+#   R6 eventedit 窓・OS の事象を受ける中核の入口（View.cpp のマウス・Core.cpp の事象・OpenRequest.cpp・Startup.cpp）が、コマンドを経ずに
+#                ポイント・マーク・窓の選択・フレームを閉じる・ファイルを開く・スクロールを直に行う
 # 検出（-Exe を渡したとき。登録簿の整合）:
 #   R4 registry  登録簿の keymaps が指すコマンドが全部ある・実装済み・doc がある
 # キーマップ・キーの翻訳層（キー名を扱うのが仕事のファイル）と、検査用の打鍵の実行器は対象外（$exempt）。
@@ -38,6 +40,8 @@ $reKeyVarCmp2 = 'L"[^"]"\s*(?:==|!=)\s*' + $keyVars + '\b'
 $rePrefix = '(?:compare\([^)]*L"(?:C-|M-)"|find\(L"(?:C-|M-)")'
 $reOnKey = '\bbool\s+onKey\s*\('
 $reHandleKey = '\bhandleKey\s*\(\s*L"'
+$eventFiles = @("src/core/View.cpp", "src/core/Core.cpp", "src/features/os/OpenRequest.cpp", "src/core/Startup.cpp")
+$reEventEdit = '(?:->|\.)(?:setPoint|setMark|selectWindow|deleteFrame|findFile|scrollRows|scrollColumns)\s*\('
 $reShellEdit = '(?:->|\.)(?:setPoint|setMark|setContent|insertText)\s*\('
 
 function Strip-Line([string]$s) {
@@ -78,6 +82,7 @@ foreach ($f in $files) {
         if ($line -cmatch $reOnKey) { Add-Hit $rel "R2" $n $raw }
         if ($line -cmatch $reHandleKey) { Add-Hit $rel "R3" $n $raw }
         if ($rel.StartsWith("src/shell/") -and $line -cmatch $reShellEdit) { Add-Hit $rel "R5" $n $raw }
+        if ($eventFiles -contains $rel -and $line -cmatch $reEventEdit) { Add-Hit $rel "R6" $n $raw }
     }
 }
 
@@ -97,13 +102,13 @@ if (Test-Path $baselineFile) {
 }
 
 if ($Update) {
-    $out = @("# AD-1 の基線（scripts\ad1-check.ps1）。行: ファイル|規則|件数|理由。是正が進むたびに減らし、最後に空にする。", "# 規則: R1 キー名の直接比較 / R2 KeyReader の onKey / R3 handleKey(L`"…`") の呼び出し / R5 shell が直にバッファを変える")
+    $out = @("# AD-1 の基線（scripts\ad1-check.ps1）。行: ファイル|規則|件数|理由。是正が進むたびに減らし、最後に空にする。", "# 規則: R1 キー名の直接比較 / R2 KeyReader の onKey / R3 handleKey(L`"…`") の呼び出し / R5 shell が直にバッファを変える / R6 窓・OS の事象の入口が直に操作")
     foreach ($k in ($found.Keys | Sort-Object)) {
         $p = $k.Split("|")
         $why = if ($reasons.ContainsKey($k)) { $reasons[$k] } else { "未記入" }
         $out += ("{0}|{1}|{2}|{3}" -f $p[0], $p[1], $found[$k], $why)
     }
-    [System.IO.File]::WriteAllLines($baselineFile, $out, $utf8)
+    [System.IO.File]::WriteAllText($baselineFile, (($out -join "`n") + "`n"), $utf8)
     Write-Host ("[ad1] 基線を作り直した: {0} 行（違反 {1} 件）" -f ($out.Count - 2), (($found.Values | Measure-Object -Sum).Sum))
     exit 0
 }
