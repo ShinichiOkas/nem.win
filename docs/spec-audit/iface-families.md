@@ -28,7 +28,7 @@
 | js-api | js-api.md §3・§4・§6（関数名・引数の数と型・戻り値・値・`defineMajorMode` ほかの鍵・generate の request 鍵・packages の行の鍵・ad1-commands.md の予定〔`defineKeymap`・`bindKey` 第 3 引数〕は planned） | 台本で `Object.keys(nem)`・`typeof`・`Function.length`・安全な呼び出しの戻り値の型を JSON で書き出す。静的に `js\worker.js`・`src\core\NemApi.cpp`（鍵の読み取り）・`src\core\JsPort.cpp`（ホストの口） | js-api | `iface\js-api.ps1` | 担当（私）が実装中 |
 | features | js-api.md §3.12・packages.md §4.4（機能名と版）・`nem.specVersion`・README の仕様の版・`version.txt` との整合・features.md §22 | `nem.features()`・`nem.specVersion` | packages | `iface\features.ps1` | 未着手 |
 | packages | packages.md（ヘッダの鍵・`nem.packages()` の行の鍵と順・状態の値・`package-load-list`・`-q`・要求の判定の文言） | `nem.packages()`・`list-packages` | packages | `iface\packages.ps1` | 未着手 |
-| mcp | remote-mcp.md §2〜§3（通信路の要求/応答の形・ツール名・スキーマ・読み取り/書き込みの区別・`tools/list`） | `nem-mcp.exe` の `tools/list`・口へ 1 行ずつ | remote-mcp | `iface\mcp.ps1` | 未着手 |
+| mcp | remote-mcp.md §2〜§3（通信路の要求/応答の形・ツール名・スキーマ・読み取り/書き込みの区別・`tools/list`） | `nem-mcp.exe` の `tools/list`・口へ 1 行ずつ | remote-mcp | `iface\mcp.ps1` | 実装済 |
 | external-open | external-tools.md・files-state.md §4（URL スキーム・OS のオープン要求・外部ツールの行の種類・失敗の表示） | 起動の口（`nem <file>`・`nem://`）と外部ツールの画面 | external-tools | `iface\external-open.ps1` | 未着手 |
 | ai | ai.md・generate.md（提供元 6・設定項目・ツール・request/response の鍵・検査の順と文言） | 台本 `25-js-generate`（偽の提供元）・registry | ai | `iface\ai.ps1` | 未着手 |
 | terminal | terminal.md（状態・キー・制御列の対応表・`terminal-screen` の形） | registry の terminal 系・台本 | terminal | `iface\terminal.ps1` | 未着手 |
