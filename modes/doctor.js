@@ -99,7 +99,7 @@
         const out = nem.call("buffer-lines", { buffer: BUF, start: 1, count: 100000 });
         const rows = String(out).split("\n").slice(1);
         const lines = [];
-        rows.forEach(function (r) { const m = /^\d+\| ?(.*)$/.exec(r); if (m) lines.push(m[1]); });
+        rows.forEach(function (r) { const m = /^\s*\d+\| ?(.*)$/.exec(r); if (m) lines.push(m[1]); });
         full = lines.join("\n");
       }
       if (st.rendered && full.indexOf(st.rendered) === 0) return full.slice(st.rendered.length);
