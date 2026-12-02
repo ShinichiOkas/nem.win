@@ -1,4 +1,4 @@
-// M-x describe-package（docs/spec-packages.md §7.2）。名前を尋ねる（補完つき）・知らない名前の誤りは中核が持ち、
+// M-x describe-package（external/nem.mac/docs/spec/packages.md §7.2）。名前を尋ねる（補完つき）・知らない名前の誤りは中核が持ち、
 // 表示は同梱の packages.js（built-in package）の package-describe が *Help* に出す（AD-5: 宣言と表示は JS・読み込みの記録は本体）。
 #include <algorithm>
 
@@ -32,7 +32,7 @@ void registerPackageCommands(Editor& ed) {
     return r;
   });
 
-  // *Packages* の予約のキー（Emacs の package-menu-mode-map の i・d・x・U）。パッケージ管理は v1 の範囲外（spec-packages §9）なので、
+  // *Packages* の予約のキー（Emacs の package-menu-mode-map の i・d・x・U）。パッケージ管理は v1 の範囲外（packages §9）なので、
   // 口だけ登録して「未実装: 名前」と答える（登録簿には implemented: false で載る。中身が無いコマンドは defineUnimplemented）
   ed.commands().defineUnimplemented(L"package-menu-mark-install", L"未実装（パッケージ管理は予約）: インストールの印を付ける（i）");
   ed.commands().defineUnimplemented(L"package-menu-mark-delete", L"未実装（パッケージ管理は予約）: 削除の印を付ける（d）");

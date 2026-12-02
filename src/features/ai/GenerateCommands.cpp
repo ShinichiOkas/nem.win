@@ -1,4 +1,4 @@
-// nem.generate（js-api §3.11・docs/spec-generate.md）: JS から LLM を 1 回呼ぶ。持ち主は役 G。
+// nem.generate（js-api §3.11・external/nem.mac/docs/spec/generate.md）: JS から LLM を 1 回呼ぶ。持ち主は役 G。
 //   検査の 1〜5（鍵の順・型・messages の形）は js/worker.js。ここは 6 以降（設定・提供元・上限・鍵・送信）と、取り消し・記録・応答の持ち帰り。
 //   通信・鍵・提供元ごとの形はコア（AD-5）。JS は鍵を読めないまま使える。ツールは実行しない（往復のループは JS が書く）。
 //   応答は別スレッドの HTTP から「完了の列」を通して中核のスレッドへ届け、JS の入口（Entry::Generate）で Promise を解決・棄却する。
@@ -23,7 +23,7 @@ namespace {
 
 namespace ai = nem::assist;
 
-constexpr std::size_t kMaxConcurrent = 4;  // 同時に走らせる数（エディタ全体。M-x ai とは別。docs/spec-generate.md §2.6 の推奨（決定））
+constexpr std::size_t kMaxConcurrent = 4;  // 同時に走らせる数（エディタ全体。M-x ai とは別。external/nem.mac/docs/spec/generate.md §2.6 の推奨（決定））
 
 // 別のスレッド（HTTP）から中核へ渡す列。中核が終わり始めたら何も渡さない
 struct Queue {
@@ -73,7 +73,7 @@ std::wstring nowText() {
   return buf;
 }
 
-// Unicode のコードポイントの数（UTF-8 の先頭バイトの数。両版で同じ数になる・docs/spec-generate.md §5.4 の 1）
+// Unicode のコードポイントの数（UTF-8 の先頭バイトの数。両版で同じ数になる・external/nem.mac/docs/spec/generate.md §5.4 の 1）
 std::int64_t codePoints(const std::string& u8) {
   std::int64_t n = 0;
   for (unsigned char c : u8)

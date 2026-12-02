@@ -1,5 +1,5 @@
 // nem の入口: 部品をつなぐだけ（窓 = Shell・中核 = Core・JS = JsHost）。
-//   nem [-q|--no-init-file] [ファイル…]   -q は custom.json・user package・init.js を読まない（spec-packages §6.2）
+//   nem [-q|--no-init-file] [ファイル…]   -q は custom.json・user package・init.js を読まない（packages §6.2）
 //   nem --conformance <出力> <台本.json…>  共通仕様の振る舞いの台本を流す（窓を出さない。scripts\conformance.ps1）
 //   nem --dump-registry <パス>   登録簿（commands[] の name・implemented など）を JSON で書いて終わる（窓を出さない）
 #include <windows.h>
@@ -117,7 +117,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     return nem::app::conformance(args[1], std::vector<std::wstring>(args.begin() + 2, args.end()), resourceDirectory());
   // 引数の足りない確かめの口は、ここで誤りで終わる（普通の起動に落ちて、画面に窓を出さない）
   if (!args.empty() && (args[0] == L"--conformance" || args[0] == L"--dump-registry" || (args[0] == L"--drive" && args.size() < 3))) return 2;
-  // -q・--no-init-file（spec-packages §6.2）: custom.json・user package・init.js を読まずに起動する（Emacs と同じ名前）
+  // -q・--no-init-file（packages §6.2）: custom.json・user package・init.js を読まずに起動する（Emacs と同じ名前）
   const bool quick = std::any_of(args.begin(), args.end(), [](const std::wstring& a) { return a == L"-q" || a == L"--no-init-file"; });
   if (args.size() >= 3 && args[0] == L"--drive") {
     auto driven = nem::js::createWebView2Host();

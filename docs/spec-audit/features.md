@@ -47,13 +47,13 @@
 ### §2 compile
 - 合格（偽の子・打鍵）: 走らせる前の誤りの文言（recompile・kill-compilation・next-error・compile-goto-error）、`project-info`、問い「Compile command: 」と既定、覚えたコマンド（`compile-commands.json` を前もって置いて確かめた）、種類（cargo を上へたどる・node の npm run build／pnpm test／yarn で npm install・gradle の gradlew.bat・`*` の目印・同じ name の置き換えは同じ位置）、見出し 4 行、CR LF、ESC の色の列の除去、実在するファイルだけを数える、`-->` の形、終わりの行 3 種、next-error／previous-error と端の誤り、n／p、RET、g、C-c C-k、走っている物を止めてから始める、利用者の正規表現が組不足・読めないときに落ちない。
 - 直した: 終了のエコー（`exited abnormally` に終了コードを付けない・中断は `Compilation interrupted`）、n／p の誤り `No more errors`／`No previous error`、起こせないときは誤り「シェルを起動できません: …」、`kill-compilation` はいまのバッファで走っていなければ `*compilation*` を止める。
-- 固有（仮・W-28）: 道具が PATH に無いときは、仕様のエコーの後ろに原因の文を足す。`docs/spec-external-tools.md` §3 の表は nem.mac の終了のエコーを「`Compilation exited abnormally with code N`」と引いているが、nem.mac のソースのエコーに `with code N` は無い（終わりの行にはある）。nem.win はソースに合わせた。
+- 固有（仮・W-28）: 道具が PATH に無いときは、仕様のエコーの後ろに原因の文を足す。`external/nem.mac/docs/spec/external-tools.md` §3 の表は nem.mac の終了のエコーを「`Compilation exited abnormally with code N`」と引いているが、nem.mac のソースのエコーに `with code N` は無い（終わりの行にはある）。nem.win はソースに合わせた。
 - 未確認（実行していない）: `cmd.exe /d /s /c` の起動、環境変数 TERM・NO_COLOR・CLICOLOR、行がそろった分ずつ足す読みのスレッド、中止で子と孫が止まること、走っている間の打鍵。
 
 ### §3 grep
 - 合格（偽の子・打鍵）: 引数が無いときの誤り、対話の問いと末尾の ` .`、起こすはずのコマンドと引用（Windows の固有）、pattern の戻り値（limit・`…ほか N 件`・`（N 件）`・`（見つかりません）`）、件数は実在の行だけ、時間切れの戻り値と見出し、失敗の誤り、`*grep*` の見出しと終わりの行（対話と pattern の 2 形）、C-x `、g でもう一度。
 - 直した: pattern を渡した grep が失敗しても `*grep*` に出して `Grep exited abnormally with code N` を書く。`*grep*` に道具の出力の全部を出す。場所の行があれば終了コードによらず `finished with N matches found`。
-- 固有（仮・W-28。仕様の文と違うが、`docs/spec-external-tools.md` §3 で決めてある物なので残した）: 結果が無く失敗したときのエコーは「Grep: 失敗しました（終了コード N）: <最初の出力>。M-x customize-external-tools」。件数があって失敗なら後ろに「。終了コード N」。失敗の誤り（pattern）の後ろに「。M-x customize-external-tools」。道具が無ければ終了コード 1 でも失敗として扱う。
+- 固有（仮・W-28。仕様の文と違うが、`external/nem.mac/docs/spec/external-tools.md` §3 で決めてある物なので残した）: 結果が無く失敗したときのエコーは「Grep: 失敗しました（終了コード N）: <最初の出力>。M-x customize-external-tools」。件数があって失敗なら後ろに「。終了コード N」。失敗の誤り（pattern）の後ろに「。M-x customize-external-tools」。道具が無ければ終了コード 1 でも失敗として扱う。
 - 残り: pattern を渡した grep は中核のスレッドで終わるまで待つ（K-FEAT-2。nem.mac も同じく待つ）。
 - 未確認（実行していない）: 本物の道具（git grep・findstr・rg）の起動と出力、時間切れで子を止めること。
 

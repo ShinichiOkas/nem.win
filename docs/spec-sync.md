@@ -1,6 +1,6 @@
-# nem.win と nem.mac の仕様の追跡表
+# 共通仕様への各実装の適合状況（旧: 仕様の追跡表）
 
-nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。この表は、外から見える面の仕様（コマンド・キー・設定項目・JS API・`~/.nem`・外部操作の口・AI の組・画面の見せ方）を、**どちらで追加・変更したか**と、**相手側に反映されたか**を 1 件 1 行で追う。内部の作り方は載せない。
+共通仕様の置き場は **1 か所**（nem.mac の `docs/spec/`。nem.win では `external/nem.mac/docs/spec/` と、そのミラー `docs/spec/`）で、OS ニュートラルである。OS の差分は各実装の `docs/osdepend/` にある。したがって、この表は「どちらの仕様が正か」を追う表ではなく、**各実装が共通仕様にどこまで適合しているか**（共通仕様に入っているが、ある実装が未適合の物）を 1 件 1 行で追う表である。内部の作り方は載せない。表の「Mac → Win」は **nem.win が追う物**、「Win → Mac」は **nem.mac が追う物**（共通仕様に入っている決定）と読む。
 
 ## この表の基準（2026-12-02 の時点）
 
@@ -67,7 +67,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | [S-61](#s-61) | 12-01 | Win | JS のコマンドが保存したマクロを置き換えたら、起動の知らせに出す | [platform §4 W-21][p4] | 起動版 | 未反映（決定済み。Mac も同じにする） | [a392aee][w-a392aee] | 0.2 候補 |
 | [S-62](#s-62) | 12-03 | 両方（決定） | y/n・yes/no（`y-or-n-p`・`yes-or-no-p`・`read-char-choice` に当たる問い）の間は、コマンド名の入力と同じに、入力ソースを英字にする（日本語入力を閉じる） | [keys §7.2][k72] | 未実装（決定済み。AD-1 の是正の後で実装） | 未反映（決定済み。Mac も同じにする） | [#10][i10] | 0.2 候補 |
 | [S-66](#s-66) | 12-02 | Win | `M-x version`（今動いているバイナリが最新かを確かめる） | [W-34][wdec] | 起動版 | 未反映（決定済み。Mac も同じにする。72bc637 の登録簿に無い） | [#35][i35]・[9e8d507][w-9e8d507] | 0.2 候補 |
-| [S-67](#s-67) | 12-02 | Win | 版の表記 `nem 大版.小版.修正番号 (commit, 日時)`。大版.小版が同じなら同じ共通仕様に対応 | [版の表記](spec-versioning.md) | 起動版（`nem 0.1.1` から） | 未反映（決定済み。Mac も同じにする。[内容](spec-versioning.md#nemmac-も同じにする未反映)） | [#38][i38] | 0.2 候補 |
+| [S-67](#s-67) | 12-02 | Win | 版の表記 `nem 大版.小版.修正番号 (commit, 日時)`。大版.小版が同じなら同じ共通仕様に対応 | [版の表記](../external/nem.mac/docs/spec/features.md) | 起動版（`nem 0.1.1` から） | 未反映（決定済み。Mac も同じにする。[内容](../external/nem.mac/docs/spec/features.md#nemmac-も同じにする未反映)） | [#38][i38] | 0.2 候補 |
 | [S-68](#s-68) | 12-02 | Win | Win で追加: 同梱のパッケージ（built-in package）`M-x tetris`（AI が作成）。nem.mac は未反映（同じファイルを置けば動く想定。Mac での確かめは未実施） | 仕様書なし（[作った記録](ai-tetris.md)） | 起動版（実物のキーボードでは未確認） | 未反映（決定済み。Mac も同じにする） | [#45][i45]・[3e4daed][w-3e4daed] | 0.2 候補 |
 | S-69 | 12-02 | Win | JS から LLM を 1 回呼ぶ `nem.generate(request)`（Promise）と `nem.cancelGenerate(tag)`。ツールは実行せず JS が往復する。設定項目 `js-generate`（既定オン・利用者の決定 J-1）を 1 つ | [共通仕様の文書][spec-gen]・[W-35][wdec] | 起動版（0.1.6。本物の確認は ollama だけ。鍵の要る提供元は偽の応答のみ） | 未反映（決定済み。Mac も同じにする。nem.mac は未実装） | [#47][i47] | 未定 |
 | [S-70](#s-70) | 12-02 | Win | Win で追加: 同梱のパッケージ（built-in package）`M-x doctor`（LLM とチャットする。Claude Code が作成）。名前だけ GNU Emacs の同名コマンドから借りた（中身は LLM とのチャット）。`nem.generate`（S-69）に依存するので、nem.mac は S-69 が入るまで動かない | 仕様書なし（`resources/scripts/doctor.js`・`tests/doctor/`） | 起動版（`nem 0.1.7`。実物のキーボードでは未確認） | 未反映（決定済み。Mac も同じにする。S-69 に依存） | [#49][i49] | 未定 |
@@ -76,7 +76,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | [S-73](#s-73) | 12-02 | Win | 必要な機能と版の宣言: `nem.features()`・`nem.specVersion`・機能ごとの版（`generate 1` のように。共通仕様の一部）。満たさないパッケージは読まず理由を出す | [共通仕様の文書 §5][spec-pkg] | 起動版（`nem 0.1.8`。機能 12 個を 1.0 で出発） | 未反映（決定済み。Mac も同じにする） | [#51][i51] | 未定 |
 | [S-74](#s-74) | 12-02 | Win | `nem.packages()`・`M-x list-packages`・`M-x describe-package`（`C-h P`）。同梱の JS `packages.js` | [共通仕様の文書 §4.2・§7][spec-pkg] | 起動版（`nem 0.1.8`。`C-h P` は nem.win では C-h が DEL なので `<f1> P`。`nem.packages()` の各行に `notes` を足した） | 未反映（決定済み。Mac も同じにする） | [#51][i51] | 未定 |
 | [S-75](#s-75) | 12-02 | Win | 起動の引数 `-q`・`--no-init-file`（init.js・custom.json・user package を読まない。Emacs と同じ名前）と、一部だけ止める設定項目 `package-load-list` | [共通仕様の文書 §6][spec-pkg] | 起動版（`nem 0.1.8`） | 未反映（決定済み。Mac も同じにする） | [#51][i51] | 未定 |
-| [S-76](#s-76) | 12-02 | Win | **分離設計**: 実行ファイル・共通仕様・機能・built-in package・user package・設定の版と更新の方法を分ける。**JS の追加・更新だけでは実行ファイルを作り直さず、修正番号も上げない** | [共通仕様の文書 §8][spec-pkg]・[版の表記](spec-versioning.md) | 起動版（`nem 0.1.8`。`scripts\deploy.ps1 -ScriptsOnly` で JS だけを配る。0.1.8 から JS だけでは上げない） | 未反映（決定済み。Mac も同じにする） | [#51][i51] | 未定 |
+| [S-76](#s-76) | 12-02 | Win | **分離設計**: 実行ファイル・共通仕様・機能・built-in package・user package・設定の版と更新の方法を分ける。**JS の追加・更新だけでは実行ファイルを作り直さず、修正番号も上げない** | [共通仕様の文書 §8][spec-pkg]・[版の表記](../external/nem.mac/docs/spec/features.md) | 起動版（`nem 0.1.8`。`scripts\deploy.ps1 -ScriptsOnly` で JS だけを配る。0.1.8 から JS だけでは上げない） | 未反映（決定済み。Mac も同じにする） | [#51][i51] | 未定 |
 | [S-77](#s-77) | 12-02 | 両方（決定） | パッケージ管理（Emacs の `package-install`・`package-archives`・`package-check-signature`・`package-upgrade`）は **v1 の範囲外**。名前・置き場（`package-user-dir`）だけ将来に予約 | [共通仕様の文書 §9][spec-pkg] | 未実装（将来） | 未反映（決定済み。Mac も同じにする） | [#51][i51] | 未定 |
 | [S-78](#s-78) | 12-02 | 両方（決定） | **用語の統一**（Emacs 文化に揃える）: library・package・built-in package・user package・feature。「拡張」「extension」「user-mode」を使わない | [共通仕様の文書 §2][spec-pkg] | 一部（文書の用語を直した。コードでは built-in package・user package・feature の語を `list-packages` などに使った） | 未反映（決定済み。Mac も同じにする） | [#51][i51] | 未定 |
 | [S-79](#s-79) | 12-03 | Win（決定） | **nem.mac の `modes` の撤廃・`scripts` への一本化**: JS のパッケージを入れる置き場の名前を `scripts` の 1 つにする。built-in は実行ファイルの隣（nem.win は `nem-resources\scripts\`、nem.mac は `nem.app/Contents/Resources/scripts/` とソースの `Resources/scripts/`）、user は `~/.nem/scripts/`。nem.win は旧 `nem-resources\modes\` を読まない | [共通仕様の文書 §2・§14 の 9][spec-pkg]・[#52][i52] | 起動版（`nem 0.1.9`。00:30 に置いた） | **未反映（決定済み。Mac も同じにする）** | [#52][i52] | 0.2 候補 |
@@ -90,7 +90,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | [S-92](#s-92) | 12-03 | 両方（決定） | **キーの割り当て（全体・ミニバッファ・端末・検索中などの既定）と顔の既定を、コアのハードコードから built-in の JS の宣言（`bindings.js`・`faces.js`）へ**（AD-5 の保留 D・E の解除。コアは仕組み〔キーマップの登録簿・優先順位・引き〕だけ。`nem.defineKeymap`・`nem.bindKey` の第 3 引数〔API の版を上げる〕。宣言が読めなければ起動の誤り。機能のモードのキーはコアのまま）。実施は段 1 より先の 8a（宣言の土台）と段 5 の後の 8b（顔・監査） | [共通仕様の文書](spec-ad1-commands.md) §5.5・§9 | 未実装（決定済み。段 8） | 未反映（決定済み。Mac も同じにする）。**逸脱**: Swift の全体のキーの表 → nem.mac を直す項目 | [#54][i54] | 0.2 候補 |
 | [S-88](#s-88) | 12-03 | 両方（決定） | **`*Messages*` と mark ring を Emacs のとおりに作る**（`message` の履歴・`C-u C-SPC`）。W-20 の「作らない」を取り下げる | [concepts §2.2・§4.2][c22] | 未実装（決定済み。AD-1 の是正の後で実装） | 未反映（決定済み。Mac も同じにする） | [#65](https://github.com/ShinichiOkas/nem.win/issues/65) | 0.2 候補 |
 | [S-90](#s-90) | 12-03 | 両方（決定） | **W-16 の 7 項目を Emacs のとおりに nem.mac で直す**（取り消しで変更の印を下ろす・レジスタはバッファを閉じたら位置を失う・`kill-buffer` の確認・連続入力の結合は 20 文字・誤った呼び出しはマクロに残さず定義も終える・再生でも直前のコマンドを変える・JS の型違いは例外。根拠は [S-90](#s-90)）。ほかの nem.mac の仕様の現状（`<f3>`・端での scroll など）は共通仕様が定めているので、そのまま | [W-16][wdec]・[platform §4][p4] | nem.mac の現状のまま（仕様に従っている）。項目 5 は W-16 の「記録しない」より 1 つ先（定義も終える）なので、nem.win の今の動きも直す（未実装・決定済み） | 未反映（決定済み。nem.mac を直す） | [#66](https://github.com/ShinichiOkas/nem.win/issues/66) | 未定 |
-| [S-91](#s-91) | 12-03 | 両方（決定） | **`defineMajorMode` に `revert`（JS の関数。引数はバッファの名前。Emacs の `revert-buffer-function`）を足す**。`revert-buffer` は、バッファが自分の読み直し（Dired・`*compilation*` など）を持たなければ、モードの列（子→親）の最初の `revert` を呼ぶ。`*Packages*`（`package-menu-mode`）の `g`・`r` が使う（Emacs の `package-menu-mode-map`・`special-mode-map` と同じキーに直した。nem 独自の `package-menu-refresh` は Emacs では `revert-buffer` の旧名なので廃止）。`package-menu-mark-install`・`-mark-delete`・`-execute`・`-mark-upgrades` はコアが `defineUnimplemented` で登録する（登録簿は `implemented: false`。以前は JS の `defineCommand` で `implemented: true` だった） | [共通仕様の文書 §7.2・§13.4・§15.1](spec-packages.md)・js-api §3.4 | 起動版（0.1.11） | 未反映（決定済み。Mac も同じにする: js-api §3.4 の `defineMajorMode` に `revert` を足す・`revert-buffer` の解決順に加える・機能 `mode` の版を 1.1 にする・上の 4 コマンドを `defineUnimplemented` で登録する。同梱の `packages.js` を置くなら `g`・`r`・予約キーも同じ） | [#55][i55]・[#56][i56] | 0.2 候補 |
+| [S-91](#s-91) | 12-03 | 両方（決定） | **`defineMajorMode` に `revert`（JS の関数。引数はバッファの名前。Emacs の `revert-buffer-function`）を足す**。`revert-buffer` は、バッファが自分の読み直し（Dired・`*compilation*` など）を持たなければ、モードの列（子→親）の最初の `revert` を呼ぶ。`*Packages*`（`package-menu-mode`）の `g`・`r` が使う（Emacs の `package-menu-mode-map`・`special-mode-map` と同じキーに直した。nem 独自の `package-menu-refresh` は Emacs では `revert-buffer` の旧名なので廃止）。`package-menu-mark-install`・`-mark-delete`・`-execute`・`-mark-upgrades` はコアが `defineUnimplemented` で登録する（登録簿は `implemented: false`。以前は JS の `defineCommand` で `implemented: true` だった） | [共通仕様の文書 §7.2・§13.4・§15.1](../external/nem.mac/docs/spec/packages.md)・js-api §3.4 | 起動版（0.1.11） | 未反映（決定済み。Mac も同じにする: js-api §3.4 の `defineMajorMode` に `revert` を足す・`revert-buffer` の解決順に加える・機能 `mode` の版を 1.1 にする・上の 4 コマンドを `defineUnimplemented` で登録する。同梱の `packages.js` を置くなら `g`・`r`・予約キーも同じ） | [#55][i55]・[#56][i56] | 0.2 候補 |
 | [S-30](#s-30) | 12-01 | Win（決定） | 読めない `custom.json` は上書きせず、起動の知らせに出す | [options-modes §1.6][om16]・[files-state §1.4][f14] | 起動版 | 未反映（決定済み。Mac も同じにする） | [c571e3d][w-c571e3d]・[b9e9149][w-b9e9149] | 0.2 候補 |
 | [S-31](#s-31) | 12-01 | Win（決定） | プレビューのリンクで開く種類を絞る | [features §18][fe18] | 起動版（開く所は未確認） | 未反映（決定済み。Mac も同じにする） | [b0925d1][w-b0925d1] | 0.2 候補 |
 | [S-60](#s-60) | 12-03 | 両方（決定） | 端末への貼り付け（bracketed paste、DECSET 2004 が on のとき）は、本文の中の貼り付けの終わりの制御列 `ESC [ 201 ~` を取り除いてから囲む（取り除いた後にまた現れても残らないよう、残らなくなるまで繰り返す） | [terminal §7.5][t75] | 未実装（決定済み。AD-1 の是正の後で実装） | 未反映（決定済み。Mac も同じにする） | [#7][i7] | 0.2 候補 |
@@ -198,7 +198,7 @@ compile・grep の終わりや AI の応答を、nem が前面でないときに
 知らせの文は [W-21][wdec]（仮）で決めたもの。nem.mac のコードにはまだ無い（[platform §4 の W-21][p4] は nem.mac の側の記録）。
 
 #### S-67
-利用者が 2026-12-02 に決めた。全文は[版の表記](spec-versioning.md)。仕様の版 0.2 に含める項目の確定は、これから。
+利用者が 2026-12-02 に決めた。全文は[版の表記](../external/nem.mac/docs/spec/features.md)。仕様の版 0.2 に含める項目の確定は、これから。
 
 #### S-66
 利用者の指示で Windows 版で追加した。引数なし。戻り値は文字列で、エコーに出す文と同じ。動いている実行ファイルの commit とビルド日時・場所を出し、起動した後に同じ場所の実行ファイルが置き換えられていたら、起動し直すよう出す。置かれている版より後に作られた版は分からないので「最新」とは言わない。文面と remote の扱いは W-34（仮）。長い文は既定の窓の幅で右が切れる（[#36][i36]）。版の番号の付け方は S-67。nem.mac の仕様に同じ名前のコマンドが入った場合は、その事実に合わせてこの行を書き直す。
@@ -276,7 +276,7 @@ W-16 の決定の列挙どおり **7 項目**を、Emacs のとおりに nem.mac
 7. JS の型違いは例外: Emacs の関数は型違いの引数に `wrong-type-argument` を出す（切り捨てて続けない）。nem は JS の呼び出しで同じく例外にする（js-api §3.0 の文を直す）。
 
 #### S-91
-**Emacs の動き**（一次資料: `lisp/emacs-lisp/package.el` 3127-3154・3323-3353・3829、`tabulated-list.el` 235-247、`simple.el` 580-590。[spec-packages.md §15.1](spec-packages.md)）: `package-menu-mode-map` は `r` = `revert-buffer`、`g` は親の `special-mode-map` の `revert-buffer`。`package-menu-mode` は `revert-buffer-function` を設定し、`package-menu-refresh` は `revert-buffer` の旧名（27.1）。
+**Emacs の動き**（一次資料: `lisp/emacs-lisp/package.el` 3127-3154・3323-3353・3829、`tabulated-list.el` 235-247、`simple.el` 580-590。[../external/nem.mac/docs/spec/packages.md §15.1](../external/nem.mac/docs/spec/packages.md)）: `package-menu-mode-map` は `r` = `revert-buffer`、`g` は親の `special-mode-map` の `revert-buffer`。`package-menu-mode` は `revert-buffer-function` を設定し、`package-menu-refresh` は `revert-buffer` の旧名（27.1）。
 **決定**: nem の `*Packages*` もそのとおり（`g`・`r` = `revert-buffer`）。読み直しの中身（JS）をコマンドの界面に載せる口が無かったので、`defineMajorMode` に `revert` を足す（AD-5 の界面: モードの宣言は JS。`indent`・`preview` と同じ親子の引き方）。登録簿の `majorModes` の宣言の項（`modeDeclInfo`）には載せていない（nem.mac が足すときに揃える）。予約のコマンド 4 つは、中身が無いコマンドなのでコアが `defineUnimplemented` で登録する（CLAUDE.md の作業の約束）。新しい名前・引数は無く、登録簿の違いは `implemented: false` の 4 件だけ。
 
 ### nem.mac の更新
@@ -341,13 +341,13 @@ W-16 の決定（すべて Emacs に寄せて nem.mac を直す）の親の行�
 nem には今 `-q` が無い。Emacs の `-q` は init ファイルとインストール済みパッケージの自動有効化を止める（Startup Summary の手順 7・8・14）。`-Q`・`--no-site-lisp` は nem に site-lisp も起動の画面も無いので作らない。`-q` の起動では `custom.json` へ保存しない（決定。[共通仕様の文書][spec-pkg] §14 の推奨のとおり）。
 
 #### S-76
-nem.win の決まりは [spec-versioning.md](spec-versioning.md) に書いた。0.1.5（`tetris`）・0.1.7（`doctor`）は JS だけの追加でも修正番号を上げていたが、この決まり以降は上げない。nem.mac の built-in package は署名したアプリの中なので、更新はアプリの更新（固有）。
+nem.win の決まりは [../external/nem.mac/docs/spec/features.md](../external/nem.mac/docs/spec/features.md) に書いた。0.1.5（`tetris`）・0.1.7（`doctor`）は JS だけの追加でも修正番号を上げていたが、この決まり以降は上げない。nem.mac の built-in package は署名したアプリの中なので、更新はアプリの更新（固有）。
 
 #### S-77
 Emacs の `package.el` に当たる物。ダウンロードして実行する形になるので、署名・信頼の方針が先（それまで v1 の範囲外と決めた）。名前だけ予約した置き場: 管理される物は `~/.nem/packages/<名前>-<版>/`（`package-user-dir`）、手で置く物は `scripts/`。
 
 #### S-78
-Emacs の用語との対応表は [共通仕様の文書 §2][spec-pkg]。既存の文書の直し: この追跡表の S-68・S-70、[spec-generate.md](spec-generate.md)、[spec-versioning.md](spec-versioning.md)、issue #51。built-in package の置き場の名前は `scripts` に一本化する（決定。S-79）。
+Emacs の用語との対応表は [共通仕様の文書 §2][spec-pkg]。既存の文書の直し: この追跡表の S-68・S-70、[../external/nem.mac/docs/spec/generate.md](../external/nem.mac/docs/spec/generate.md)、[../external/nem.mac/docs/spec/features.md](../external/nem.mac/docs/spec/features.md)、issue #51。built-in package の置き場の名前は `scripts` に一本化する（決定。S-79）。
 
 ### 2026-12-03 の決定（旧・未決 19 件）の根拠
 
@@ -359,12 +359,12 @@ Emacs の用語との対応表は [共通仕様の文書 §2][spec-pkg]。既存
 **Emacs の動き**: [compile.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/progmodes/compile.el) の `compilation-start` は `shell-file-name` でコマンドを `start-file-process-shell-command` で非同期に走らせ、終わりは `compilation-sentinel` → `compilation-handle-exit` が「`exited abnormally with code N`」「`finished`」と書く（`grep` は [grep.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/progmodes/grep.el) の `grep` が `compilation-start` を呼ぶ）。道具が無いときも、シェルが出した文と終了コードが出るだけで、案内の文は足さない。
 **決定**: 標準の文言（仕様の必須）を変えない。案内（原因と `M-x customize-external-tools`）は nem 固有の追加として**別の行**に書く（Emacs の文言と混ざらない）。nem.mac も同じにする。
 **Emacs の名前**: `compilation-start`・`compilation-handle-exit`・`grep`・`compile`。**登録簿**: `grep`・`compile`（既にある）。`customize-external-tools` は nem 固有（[共通仕様の文書][spec-ext]。72bc637 の登録簿には無い）。
-**行ごとの結果（#62。Emacs の動きで決める）**: ① grep の終わり: Emacs の `grep-exit-message`（[lisp/progmodes/grep.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/progmodes/grep.el)）は、出力が無ければ終了コードによらず `finished with no matches found`、終了コード 0 で出力があれば `finished with matches found`、それ以外は `compilation-handle-exit` の `exited abnormally with code N`。nem.mac の仕様（features §3）の標準の文言はこれに従うので、**標準の文言は変えない**（nem.win が今返す「`Grep: 失敗しました（終了コード N）…`」「先頭のコマンドが無ければ終了コード 1 でも `exited abnormally with code 1`」は、標準の文言を変えているので直す対象〔[deviations.md](deviations.md) の G-08〕）。② `M-!`・`M-|`・`compile` も標準の文言（`(Shell command failed with code N)`・`Compilation exited abnormally with code N`）を変えない。③ 原因の案内（先頭の語が見つからない。`M-x customize-external-tools`）は、**別の行**に足す。④ ai の提供元の誤り（`通信できません: <理由>` の後ろに足す文）・`apple` の言い替え・WebView2 が無いときの答えは、nem.win だけの状況（OS にその機能が無い）の表示で、共通仕様の固有（[spec-external-tools.md §3](spec-external-tools.md)）。nem.mac の標準の文言は変えない。
+**行ごとの結果（#62。Emacs の動きで決める）**: ① grep の終わり: Emacs の `grep-exit-message`（[lisp/progmodes/grep.el](https://github.com/emacs-mirror/emacs/blob/master/lisp/progmodes/grep.el)）は、出力が無ければ終了コードによらず `finished with no matches found`、終了コード 0 で出力があれば `finished with matches found`、それ以外は `compilation-handle-exit` の `exited abnormally with code N`。nem.mac の仕様（features §3）の標準の文言はこれに従うので、**標準の文言は変えない**（nem.win が今返す「`Grep: 失敗しました（終了コード N）…`」「先頭のコマンドが無ければ終了コード 1 でも `exited abnormally with code 1`」は、標準の文言を変えているので直す対象〔[deviations.md](deviations.md) の G-08〕）。② `M-!`・`M-|`・`compile` も標準の文言（`(Shell command failed with code N)`・`Compilation exited abnormally with code N`）を変えない。③ 原因の案内（先頭の語が見つからない。`M-x customize-external-tools`）は、**別の行**に足す。④ ai の提供元の誤り（`通信できません: <理由>` の後ろに足す文）・`apple` の言い替え・WebView2 が無いときの答えは、nem.win だけの状況（OS にその機能が無い）の表示で、共通仕様の固有（[../external/nem.mac/docs/spec/external-tools.md §3](../external/nem.mac/docs/spec/external-tools.md)）。nem.mac の標準の文言は変えない。
 
 #### S-20
 **Emacs の動き**: 該当なし（Emacs の Lisp 処理系は 1 つで、エンジンの差が無い）。
 **決定**: 原則から導く。「Mac で作った JS は、見た目も含めて完全に同じに動く」（nem.win の合格条件）を確かめるには、エンジンに依る振る舞い（JavaScriptCore と V8 の差）を測る台本が要る。共通の台本 `conformance/24-js-engine.json`（データだけ。コードは変えない）を足す。nem.mac は自分のエンジンで期待値を作り、nem.win は実行器で通す。
-**登録簿**: コマンドは増えない（台本だけ）。nem.win の見立ての台本は [spec-conformance-ui.md][spec-conf]・e1ca60e。共通の台本としては未実装。
+**登録簿**: コマンドは増えない（台本だけ）。nem.win の見立ての台本は [../external/nem.mac/docs/spec/conformance-js-engine.md][spec-conf]・e1ca60e。共通の台本としては未実装。
 
 #### S-26
 **決定（2026-12-03。前の決定を取り下げて Emacs のとおりに戻す）**: 伏せ字の入力欄でも `kill-region`・`kill-line`・`kill-word`・`backward-kill-word` は通常どおり動かし、切った字は kill ring に入る。
@@ -487,7 +487,7 @@ nem.win だけの built-in の置き場は根の `resources/scripts/`（nem.mac 
 
 **誰が書くか。** その変更をした人（やエージェント）。nem.mac の更新は、nem.win の側で見つけた人が書く。
 
-**仕様の版の列。** [版の表記](spec-versioning.md)の仕様の版。`0.1` は両版が合わせ終えた物、`0.2 候補` は次の版に入れる候補（中身は未確定）、`未定` は、仕様の版に入れる項目をまだ決めていない物（決定済みの行も含む。未決の行も含む）、`対象外` は OS に固有の物。
+**仕様の版の列。** [版の表記](../external/nem.mac/docs/spec/features.md)の仕様の版。`0.1` は両版が合わせ終えた物、`0.2 候補` は次の版に入れる候補（中身は未確定）、`未定` は、仕様の版に入れる項目をまだ決めていない物（決定済みの行も含む。未決の行も含む）、`対象外` は OS に固有の物。
 
 **何を書くか。**
 
@@ -578,12 +578,12 @@ nem.win だけの built-in の置き場は根の `resources/scripts/`（nem.mac 
 [surv]: survival-todo.md
 [au-dir]: spec-audit
 [au-feat]: spec-audit/features.md
-[spec-ext]: spec-external-tools.md
-[spec-conf]: spec-conformance-ui.md
-[spec-table]: spec-markdown-table.md
-[spec-wrap]: spec-wrap-linenumbers.md
-[spec-gen]: spec-generate.md
-[spec-pkg]: spec-packages.md
+[spec-ext]: ../external/nem.mac/docs/spec/external-tools.md
+[spec-conf]: ../external/nem.mac/docs/spec/conformance-js-engine.md
+[spec-table]: ../external/nem.mac/docs/spec/display.md
+[spec-wrap]: ../external/nem.mac/docs/spec/display.md
+[spec-gen]: ../external/nem.mac/docs/spec/generate.md
+[spec-pkg]: ../external/nem.mac/docs/spec/packages.md
 [i52]: https://github.com/ShinichiOkas/nem.win/issues/52
 [i1]: https://github.com/ShinichiOkas/nem.win/issues/1
 [i2]: https://github.com/ShinichiOkas/nem.win/issues/2

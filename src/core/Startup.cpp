@@ -1,4 +1,4 @@
-// 起動の順（js-api §5・spec-packages §3.2）: コアの設定項目とモード（Registry.cpp）→ custom.json → built-in package（同梱の JS）
+// 起動の順（js-api §5・packages §3.2）: コアの設定項目とモード（Registry.cpp）→ custom.json → built-in package（同梱の JS）
 // → user package（user-scripts-directory の JS）→ init.js → コマンドラインのファイル。-q では custom.json・user package・init.js を読まない。
 #include <windows.h>
 

@@ -1,7 +1,7 @@
 ﻿# 起動版を利用者の起動する場所（本体の checkout の out\nem\）へ置く。起動中の exe は殺さず、名前を変えて退ける。
 #   powershell -File scripts\deploy.ps1 [-Dest <置き場>] [-BuildDir build] [-NoteFile <txt>] [-ScriptsOnly]
 # -ScriptsOnly: built-in の JS（resources\scripts\*.js と nem.mac 由来の物）だけを <置き場>\nem-resources\scripts へ写して終わる。ビルドも exe の置き換えも版（修正番号）の更新もしない
-#   （JS の追加・更新だけでは実行ファイルを作り直さない。docs\spec-versioning.md の「実行ファイルと JS の分離」）。
+#   （JS の追加・更新だけでは実行ファイルを作り直さない。external\nem.mac\docs\spec\features.md の「実行ファイルと JS の分離」）。
 # 順: exe を置き換える → 置いた物がビルドの物と同じか SHA-256 で確かめる → CHANGES.txt に足す → 置いた exe に登録簿を書かせる。
 # exe の置き換えか確かめに失敗したら前の版に戻し、CHANGES.txt と registry.json は書かない。
 param(
