@@ -6,7 +6,10 @@
 #   グループごとに files-state-g<N>-<名前>.ps1 に分ける（1 つが長くなりすぎないように）。
 #   ⚠ PowerShell では R・V などの 1 字の関数名は別名（Invoke-History など）に負ける。Put・Ver を使う。
 $script:Recs = $null
-function Put([string]$Id, [hashtable]$Attrs) { [void]$script:Recs.Add((New-IfaceRec -Family files-state -Id $Id -Attrs $Attrs)) }
+function Put([string]$Id, [hashtable]$Attrs) {
+    foreach ($k in @($Attrs.Keys)) { if ($Attrs[$k] -is [bool] -or $Attrs[$k] -ceq "True" -or $Attrs[$k] -ceq "False") { $Attrs[$k] = ([string]$Attrs[$k]).ToLower() } }   # 比べるときは大文字小文字を区別する。真偽は小文字
+    [void]$script:Recs.Add((New-IfaceRec -Family files-state -Id $Id -Attrs $Attrs))
+}
 function Ver([string]$Id, [string]$Digest, [bool]$Ok, [string]$Detail = "") {
     $d = if ($Ok) { $Digest } else { "不合格: $Detail" }
     [void]$script:Recs.Add((New-IfaceRec -Family files-state -Id ("rule:" + $Id) -Attrs @{ digest = $d }))
