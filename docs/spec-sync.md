@@ -88,9 +88,9 @@ nem.win の側に今ある違い。「提案中」は nem.win の記録に案と
 | [S-73](#s-73) | 12-02 | 両方で相談 | 必要な機能と版の宣言: `nem.features()`・`nem.specVersion`・機能ごとの版（`generate 1` のように。共通仕様の一部）。満たさないパッケージは読まず理由を出す | [提案の文書 §5][prop-pkg] | 未実装 | 提案中 | [#51][i51] | 未定 |
 | [S-74](#s-74) | 12-02 | 両方で相談 | `nem.packages()`・`M-x list-packages`・`M-x describe-package`（`C-h P`）。同梱の JS `packages.js` | [提案の文書 §4.2・§7][prop-pkg] | 未実装 | 提案中 | [#51][i51] | 未定 |
 | [S-75](#s-75) | 12-02 | 両方で相談 | 起動の引数 `-q`・`--no-init-file`（init.js・custom.json・user package を読まない。Emacs と同じ名前）と、一部だけ止める設定項目 `package-load-list` | [提案の文書 §6][prop-pkg] | 未実装 | 提案中 | [#51][i51] | 未定 |
-| [S-76](#s-76) | 12-02 | 両方で相談 | **分離設計**: 実行ファイル・共通仕様・機能・built-in package・user package・設定の版と更新の方法を分ける。**JS の追加・更新だけでは実行ファイルを作り直さず、修正番号も上げない** | [提案の文書 §8][prop-pkg]・[版の表記](spec-versioning.md) | 決まりは書いた（spec-versioning.md）。以降の JS だけの追加では修正番号を上げない | 提案中 | [#51][i51] | 未定 |
+| [S-76](#s-76) | 12-02 | 両方で相談 | **分離設計**: 実行ファイル・共通仕様・機能・built-in package・user package・設定の版と更新の方法を分ける。**JS の追加・更新だけでは実行ファイルを作り直さず、修正番号も上げない** | [提案の文書 §8][prop-pkg]・[版の表記](spec-versioning.md) | 一部（決まりを spec-versioning.md に書いた。適用はこれからの版） | 提案中 | [#51][i51] | 未定 |
 | [S-77](#s-77) | 12-02 | 両方で相談 | パッケージ管理（Emacs の `package-install`・`package-archives`・`package-check-signature`・`package-upgrade`）は **v1 の範囲外**。名前・置き場（`package-user-dir`）だけ将来に予約 | [提案の文書 §9][prop-pkg] | 未実装（将来） | 提案中 | [#51][i51] | 未定 |
-| [S-78](#s-78) | 12-02 | 両方で相談 | **用語の統一**（Emacs 文化に揃える）: library・package・built-in package・user package・feature。「拡張」「extension」「user-mode」を使わない | [提案の文書 §2][prop-pkg] | 文書は直した | 提案中 | [#51][i51] | 未定 |
+| [S-78](#s-78) | 12-02 | 両方で相談 | **用語の統一**（Emacs 文化に揃える）: library・package・built-in package・user package・feature。「拡張」「extension」「user-mode」を使わない | [提案の文書 §2][prop-pkg] | 一部（文書の用語を直した。コードは未実装） | 提案中 | [#51][i51] | 未定 |
 
 ## 4. 反映が済んでいるもの
 
