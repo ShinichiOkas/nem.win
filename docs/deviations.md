@@ -1,6 +1,6 @@
 # 違いと逸脱
 
-2026-12-03。nem.win と nem.mac・Emacs の違いを、大原則（`CLAUDE.md`。原文は [design-principles.md](design-principles.md)）で分けた。表は 2 つだけ。
+2026-12-03。nem.win と nem.mac・Emacs の違いを、大原則（`CLAUDE.md`。原文は [design-principles.md](design-principles.md)）で分けた。表は 2 つと、足しただけの物の一覧（追加）。
 
 - **許された違い**（表 1）: **Win と Mac の違いは、OS の性能の活用（大原則 1）との対立が書けるもの、または利用者が決めたもの**だけ。Emacs との違いは、仕様が沈黙のときの慣習の参照なので、**違えたことだけ**を書く（大原則 1・2 の帰結か、利用者の決定）。Win と Mac の違いは追跡表の「Windows 固有（nem.mac は対象外）」の表に載せ、対立の説明を `docs/decisions.md` の該当の W-* の行に書く
 - **逸脱**（表 2）: 大原則に反する実装・仕様の文。nem.mac の物も逸脱で、直すのは nem.mac 側。nem.win は追従しない。追跡表の行（nem.mac を直す項目）と issue を載せる
@@ -32,6 +32,19 @@
 | D-20 | JS の置き場の名前は `scripts` に一本化（nem.mac の `Resources/modes` を改める） | — | `nem-resources\scripts`・`~/.nem/scripts` | 2026-12-03 利用者「同じ種類のものを入れるのにmodesとscriptsが両方あるのはおかしい」「もちろんmac側もmodesはやめなくてはならない」 | W-37・S-79・#52 |
 | D-21 | パッケージ管理（`package-install` など）は v1 の範囲外。`list-packages` は読み取りだけ | `package.el` 一式 | 範囲外 | 2026-12-02 利用者（U-1・U-2。ほかの未決は推奨のとおり。[../external/nem.mac/docs/spec/packages.md](../external/nem.mac/docs/spec/packages.md)・#51） | S-74・S-77 |
 | D-22 | 設定・パッケージ・モード・フック・戻り値の宣言は JS（`defineOption`・`custom.json`・`init.js`・パッケージのヘッダ・`defineMajorMode`・`returnType`）。Lisp の変数・関数が無いので、`set-variable`・`describe-variable`・`describe-function` に当たる物は `set-option`・`describe-option`・`describe-command`。マイナーモードの `toggled` の誤りは入り切りを戻してコマンドの誤りにする（options-modes §2.7） | Emacs Lisp（`defcustom`・`custom-file`・`init.el`・`Package-Requires`・`define-minor-mode` など） | JS（`nem.*`）。モードとフックの界面は AD-5 の 2・4・6 | 大原則 1（「lispを捨てている時点でEmacsとは全く異なる」）・2（コアと JS の界面）。2026-11-30 利用者「JSで行きましょう」（D-19 を含めた。番号は使い回さない） | W-2・S-56・S-57 |
+
+## 追加（Emacs・nem.mac に無い名前・引数・事象名を足した物。設計思想の帰結）
+
+違いではなく**足しただけ**で、既にある動きは変えない。Emacs の内部の作り（答え・読み取りのループ・再帰編集）が nem に当てはまらないところを、設計思想（キーバインドはコマンドへの割り当て・AD-1・AD-2）で名前付きコマンド・キーマップに直した結果。見える面（`M-x` の補完・`apropos-command`・`describe-bindings`・AI のツールの一覧）が増える物は、そう書く。出どころは [spec-ad1-commands.md](spec-ad1-commands.md)（追跡表 S-82・S-84・S-85・S-92）。
+
+| 番号 | 追加した物 | Emacs の作り | 見える面 | 根拠 |
+|---|---|---|---|---|
+| T-1 | query-replace の答えのコマンド 9 個: `query-replace-act`・`query-replace-skip`・`query-replace-act-and-show`・`query-replace-act-and-exit`・`query-replace-automatic`・`query-replace-backup`・`query-replace-exit`・`query-replace-quit`・`query-replace-help` | `query-replace-map` は「答え」（コマンドではない。`replace.el:2788`）を引く | `M-x`・`apropos-command`・`describe-bindings`・AI のツールの一覧に出る（状態があるときだけ有効）。キーを打ったときの動きは Emacs と同じ | 設計思想（キーバインドはコマンドへの割り当て）・AD-1・AD-2。§7.1 |
+| T-2 | y-or-n-p の `C-g` は `keyboard-quit`（質問を `Quit` で終える） | `abort-recursive-edit` | 動きは同じ。`abort-recursive-edit` は足さない（nem に再帰編集は無い）。**内部の構造の差**で、違いではない | AD-1（キーはコマンドへ）。§7.2 |
+| T-3 | キーマップの行の任意の `when`（語彙 `prefix-not-integer`）・`digit-argument` の引数 `digit` | `:filter` の menu-item・`last-command-event` | `where-is`・`describe-bindings` が条件つきの割り当てを見せる | AD-1・AD-2（解決済みの引数）。§5.1 |
+| T-4 | マウスの事象名 `<drag-motion-mouse-1>`（押したまま動いた）・入口 `handleEvent`・コマンド `mouse-drag-region`・`mouse-set-point`・`mouse-set-region`・`mouse-select-window`・`mwheel-scroll` の引数 `window`・`position`・`start`・`click-count`・`rows`・`columns` | `mouse-drag-region` の中の読み取りのループ | `M-x` の補完・割り当ての変更に出る | AD-1（口ごとに別の実装を持たない）。§8.1 |
+| T-5 | コマンド `message`・`set-buffer-text`・`share-region`・`drag-region`・`delete-frame {frame}`・`find-file {line, column}` | 無い（Lisp の関数や OS 連携の別の仕組み） | `M-x`・AI のツールに出る | AD-1・AD-2（JS API・窓の事象・OS 連携もコマンドを呼ぶ）。§8.1 |
+| T-6 | `nem.bindKey` の第 3 引数 `{keymap, when}`・`nem.defineKeymap`（API の版を上げる）・built-in の `bindings.js`・`faces.js` | `define-key`・`bindings.el`・`faces.el` | JS API の追加 | AD-5（キーの割り当て・テーマは宣言）。§5.5 |
 
 ## 表 2 逸脱
 

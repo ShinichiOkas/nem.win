@@ -6,7 +6,7 @@
 
 ## 1. 適合の検査の実装（段 0。入れた）
 
-- **`scripts/ad1-check.ps1`**（pwsh・UTF-8 BOM。`-Exe build\nem.exe` で登録簿の検査も走る。`-Root <木>` で別の木を検査する）。`src`・`include` の `.cpp .h .hpp .cc .cxx .c .inl .ixx .hxx .hh .ipp .tpp .cppm` の**全部**を、コメントを落とし（文字列と桁は保つ）ファイル全体を 1 つの文字列として見る（2 行にまたがる式・行頭の `/* */` のあとの式も数える。`#if 0` の中も数える）。検出する物:
+- **`scripts/ad1-check.ps1`**（pwsh・UTF-8 BOM。`-Exe build\nem.exe` で登録簿の検査も走る。`-Root <木>` で別の木を検査する）。`src`・`include` の**全テキストファイル**（NUL を含まない物。`.inc`・`.def`・`.tbl`・`.rc` ほか新しい種類も。バイナリの拡張子だけ除く）を、コメントを落とし（文字列と桁は保つ）ファイル全体を 1 つの文字列として見る（2 行にまたがる式・行頭の `/* */` のあとの式も数える。`#if 0` の中も数える）。検出する物:
   - **R1 keylit**: キー名・1 字の直接比較／表／定数。
     - キー列（空白を含む `"C-x C-z"`）・キー名（`RET`・`DEL`・`SPC`・`TAB`・`ESC`・`LFD`・`<f1>`・`S-<insert>`）のリテラルを `==`・`!=`（左右どちらも・`L"…"s`・`std::wstring(L"…")` つき・2 行にまたがる式）・`compare`・`find`・`rfind`・`starts_with`・`ends_with`・`contains`・`count`・`wcscmp` 系の引数に置く
     - 接頭辞（`"C-"`・`"M-"`・`"S-"`…）の検査
@@ -139,7 +139,7 @@ nem.mac には AppleScript・サービス・Dock メニュー・ドラッグ＆�
 
 | 段 | 対象ファイル（nem.win） | 試験 | 基線の行の動き |
 |---|---|---|---|
-| **0（済）** | `scripts/ad1-check.ps1`・`scripts/ad1-baseline.txt`・`tests/ad1-check/run.ps1`・`scripts/regress.ps1` | `tests/ad1-check/run.ps1`（変異試験 110 件） | 基線 145 件（R1 〜 R7。理由つき・場所で照合） |
+| **0（済）** | `scripts/ad1-check.ps1`・`scripts/ad1-baseline.txt`・`tests/ad1-check/run.ps1`・`scripts/regress.ps1` | `tests/ad1-check/run.ps1`（変異試験 139 件） | 基線 149 件（R1 〜 R7。理由つき・場所で照合） |
 | **8a** | `src/core/Keymap.cpp`（`installDefault*` の表を消し、登録簿・引きの仕組みだけ）・`resources/scripts/bindings.js`（新規。nem.mac の同じファイルを使う）・`src/core/NemApi.cpp`・`src/core/JsPort.cpp`・`include/nem/JsPort.h`・`js/worker.js`（`nem.defineKeymap`・`nem.bindKey` の第 3 引数）・`src/core/Startup.cpp`（読み込みの順序）・`src/core/Run.cpp`（入力の待ち行列）・`src/core/RegistryDump.cpp`（`when`・`keymaps` の新しい名前）・`src/core/Help.cpp`（`describe-key` の「定義した場所」）・`tests/builtin-bytes` | 台本 30・起動の測定（今のコアの表との差。W-40 は仮のまま実測で確定）・`tests/builtin-bytes` | R7（`Keymap.cpp`）の行を全部消す |
 | **1** | `include/nem/core/Editor.h`・`src/core/Run.cpp`（`handleKey`）・`Keymap.cpp`/`.h`（`KeymapStack`）・`SearchCommands.cpp`・`RegistryDump.cpp`・`Help.cpp`・`resources/scripts/bindings.js`（割り当て） | `regress.ps1` の isearch 一式（`isearch-cw` ほか）・台本 07・20＋26・`ad1-check`・registry の突き合わせ | R1（`SearchCommands.cpp` の isearch の行）・R2（`ISearch`）を消す |
 | **2** | `SearchCommands.cpp`・`Run.cpp`・`CoreCommands.cpp`・`Macros.cpp`・`bindings.js` | 台本 04・07・12・19・27・28＋ regress | R1・R2（`QueryReplaceReader`・`YesNoKey`・`AgainReader`）・R3（`CoreCommands.cpp`・`Run.cpp:292`）を消す |

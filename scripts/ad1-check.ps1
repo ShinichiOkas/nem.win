@@ -18,6 +18,14 @@
 #   照合は「ファイル・規則・行の内容の要約」（行がずれても追える。同じ内容の行は数で数える）。
 #   基線に無い違反 → 失敗。基線にあるのに無くなった行（直した）→ 失敗（基線を減らす: -Update）。理由が空・「未記入」→ 失敗。
 #   -Update は今の違反から基線を作り直す。新しい違反の行は -Reason の理由を付ける（理由が無ければ拒否して何も書かない）。
+# 走査する物: src・include の**全テキストファイル**（NUL を含まない物。.cpp・.h だけでなく .inc・.def・.tbl・.rc ほかの新しい種類も。バイナリの拡張子だけ除く）。
+# 検出の限界（静的に見えない物。見落としが見つかったら規則と変異試験を足す）:
+#   - キー名・コマンド名を実行時に組み立てる（連結・書式化・外のファイルから読む）比較や表
+#   - 別のファイルの定数・マクロ経由で、定義側が上の形に当たらない物
+#   - R2 の別名は「using X = KeyReader」「typedef … KeyReader X」の形だけ。テンプレートの引数・継承の連鎖の先は見ない
+#   - R5 の insert・erase・replace は std の容器と紛れるので、Editor・Buffer らしい受け手（ed・editor・b・buf・buffer・cur）に限る
+#   - 文字列の中の JSON・独自書式の表（"{\"C-x\": \"cmd\"}" のような）。raw 文字列の 1 行ずつの表は見る
+#   - JS・資源のスクリプトは走査しない（割り当ての宣言は JS が持つ）
 param(
     [string]$Exe = "",
     [string]$Root = "",
@@ -40,18 +48,20 @@ $exemptR1 = @(
 )
 # handleKey を非リテラルで呼んでよい呼び元（窓の事象・JS の keys・検査用の実行器）
 $handleKeyCallers = @("src/core/Core.cpp", "src/core/NemApi.cpp", "src/app/Conformance.cpp", "src/app/Drive.cpp")
-$sourceExt = @(".cpp", ".h", ".hpp", ".cc", ".cxx", ".c", ".inl", ".ixx", ".hxx", ".hh", ".ipp", ".tpp", ".cppm")
+# 走査する物: src・include の全ファイルのうちテキスト（NUL を含まない）。バイナリの拡張子だけ除く（.inc・.def・.tbl・.rc ほかの新しい種類も走査する）
+$binaryExt = @(".png", ".ico", ".bmp", ".jpg", ".jpeg", ".gif", ".cur", ".dll", ".exe", ".lib", ".obj", ".res", ".bin", ".pdb", ".ttf", ".otf", ".woff", ".woff2", ".zip", ".gz", ".7z")
 
 # ---- 正規表現の部品
 $atomMod = '(?:[CMSsHA]-)+(?:<[A-Za-z0-9\-]+>|RET|DEL|SPC|TAB|ESC|LFD|[^\s"\\])'
 $atomBare = '<[A-Za-z0-9\-]+>|RET|DEL|SPC|TAB|ESC|LFD'
 $atom = '(?:' + $atomMod + '|' + $atomBare + ')'
 $keySeq = $atom + '(?: ' + $atom + ')*'
-$lit = 'L"' + $keySeq + '"(?:sv|s)?'                          # キー列のリテラル（L"C-x C-z"s も）
-$prefixLit = 'L"(?:[CMSsHA]-)+"(?:sv|s)?'                      # 接頭辞だけ（L"C-"・L"M-"・L"S-"）
-$one = 'L"(?:\\.|[^"\\])"(?:sv|s)?'                            # 1 字の文字列
-$chr = 'L?''(?:\\.|[^''\\])'''                                  # 1 字の文字
-$wrapL = '(?:std::wstring(?:_view)?\s*[({]\s*|\(\s*std::wstring(?:_view)?\s*\)\s*|\(\s*)?'
+$strp = '(?<!\w)(?:L|u8|u|U)?'                                     # 文字列リテラルの接頭辞（狭い文字列・UTF-8・UTF-16 も）
+$lit = $strp + '"' + $keySeq + '"(?:sv|s)?'                          # キー列のリテラル（L"C-x C-z"s も）
+$prefixLit = $strp + '"(?:[CMSsHA]-)+"(?:sv|s)?'                      # 接頭辞だけ（L"C-"・L"M-"・L"S-"）
+$one = $strp + '"(?:\\.|[^"\\])"(?:sv|s)?'                            # 1 字の文字列
+$chr = '(?:L|u8|u|U)?''(?:\\.|[^''\\])'''                                  # 1 字の文字
+$wrapL = '(?:std::w?string(?:_view)?\s*[({]\s*|\(\s*std::w?string(?:_view)?\s*\)\s*|\(\s*)?'
 $cmpOps = '(?:==|!=)'
 $keyVar = '\b(?:k|ky|key|keys|seq|sequence|chord|\w*[Kk]ey\w*)(?:\s*\[[^\]]*\]|\.(?:front|back)\(\))?'
 $methods = '\b(?:compare|find|rfind|starts_with|ends_with|contains|count|find_first_of|wcscmp|wcsncmp|_wcsicmp|_wcsnicmp|lstrcmpW|lstrcmpiW)\s*\([^;{}]*?'
@@ -67,20 +77,29 @@ $reVarOne = Rx ($keyVarStr + '\s*' + $cmpOps + '\s*' + $one + '|' + $one + '\s*'
 $reVarChrStrong = Rx ($keyVarStrong + '\s*' + $cmpOps + '\s*' + $chr + '|' + $chr + '\s*' + $cmpOps + '\s*' + $keyVarStrong)
 $reVarChrWeak = Rx ($keyVarWeak + '\s*' + $cmpOps + '\s*' + $chr + '|' + $chr + '\s*' + $cmpOps + '\s*' + $keyVarWeak)
 $reCtxOne = Rx ('(?<=[\w\]]\s*)' + $cmpOps + '\s*' + $wrapL + $one + '|' + $one + '\s*' + $cmpOps + '\s*[A-Za-z_]')
-$reCtxCase = Rx 'case\s+L?''(?:\\.|[^''\\])''\s*:'
+$reCtxCase = Rx 'case\s+(?:L|u8|u|U)?''(?:\\.|[^''\\])''\s*:'
 $reKeyTable = Rx ('std::(?:unordered_)?(?:multi)?(?:map|set)\s*<[^;{}]*>\s*\w+\s*(?:=\s*)?\{[^;]*?(?:' + $lit + ')[^;]*?\}\s*;|\b(?:static|const|constexpr)\b[^;(){}]*?\w+\s*(?:\[\s*\w*\s*\])?\s*=\s*\{[^;]*?(?:' + $lit + ')[^;]*?\}\s*;')
-$reKeyConst = Rx ('\b(?:static|const|constexpr)\b[^;(){}=]*?\w+\s*=\s*' + $lit + '\s*;')
+$reKeyConst = Rx ('(?:\b(?:static|const|constexpr)\b[^;(){}=]*?|\b(?:std::w?string(?:_view)?|auto|wchar_t\s*\*|char\s*\*)\s+)\w+\s*=\s*' + $lit + '\s*;')
+$reKeyDefine = Rx ('^[ \t]*#\s*define\s+\w+\s+(?:' + $lit + ')')   # #define QUITKEY L"C-g"（マクロ経由の比較）
 $reKeyCtx = Rx '\b(?:KeyReader|onKey|onText|handleKey|handleText|rawKey|keyName|KeyDispatcher|KeyEvent|Keymap|keymap)\b|\bkey::'
-$reR2Derived = Rx '\b(?:class|struct)\s+\w+[^;{]*:\s*[^;{]*\bKeyReader\b'
-$reR2Entry = Rx '\b(?:bool|auto|void)\s+(?:\w+::)?(?:onKey|onText)\s*\('
-$reR2Cells = Rx '\b(?:bool|auto|virtual\s+bool)\s+(?:\w+::)?(?:key|text|mouse)\s*\(\s*Editor\s*&'
+$reR2Alias = Rx '\busing\s+(\w+)\s*=[^;]*?\bKeyReader\b|\btypedef\b[^;]*?\bKeyReader\b[^;]*?(\w+)\s*;'   # KeyReader の別名（using KR = KeyReader）
+$reR2Entry = Rx '\b(?:bool|auto|void)\s+(?:\w+::)?on(?:Key|Text|Char)\w*\s*\('
+$reR2Cells = Rx '\b(?:bool|auto|virtual\s+bool)\s+(?:\w+::)?(?:key|text|mouse|keyDown|keyPress|keyUp|char)\s*\(\s*(?:\w+::)*Editor\s*&'
 $reHandleKey = Rx '(?<!\bvoid\s)(?<![\w:~])handleKey\s*\('
-$reHandleKeyLit = Rx '(?<!\bvoid\s)(?<![\w:~])handleKey\s*\(\s*(?:std::wstring(?:_view)?\s*[({]\s*)?L"'
-$reKeyCmdPair = Rx ('\{\s*L"(?:' + $keySeq + '|[^"\s\\])"\s*,\s*L"[a-z][a-z0-9+\-]{2,}"\s*\}|\bbind\s*\(\s*L"(?:' + $keySeq + '|[^"\s\\])"\s*,\s*L"[a-z][a-z0-9+\-]{2,}"')   # R7: キー名とコマンド名の組の表（{L"C-x C-s", L"save-buffer"}・bind(L"C-x", L"cmd")）
-$words5 = 'setPoint|setMark|clearMark|setContent|setTextKeepingUndo|insertText|insertAtPoint|deleteRegion|killNew|killAppend|setReadOnly|setMajorMode|killBuffer'
-$reShellEdit = Rx ('(?<![\w:~])(?:' + $words5 + ')\s*\(')
-$words6 = 'setPoint|setMark|clearMark|selectWindow|deleteWindow|deleteOtherWindows|deleteFrame|findFile|scrollRows|scrollColumns|setWindowPoint|leaveMinibuffer|selectMinibuffer|setMinibufferInput|killBuffer|insertText|setContent|killNew|killAppend'
-$words6Open = 'selectWindow|deleteWindow|deleteOtherWindows|deleteFrame|findFile|scrollRows|scrollColumns|setWindowPoint|leaveMinibuffer|selectMinibuffer|killBuffer'   # 起動（コマンドラインのファイル）: *scratch* の初期化（setPoint）は対象外
+$reHandleKeyLit = Rx ('(?<!\bvoid\s)(?<![\w:~])handleKey\s*\(\s*(?:std::w?string(?:_view)?\s*[({]\s*)?' + $strp + '"')
+$reHandleKeyPtr = Rx '&\s*(?:\w+::)*handleKey\b|->\*|\..\*'   # メンバ関数ポインタ経由（&Editor::handleKey）
+$kLit = '(?:' + $strp + '"(?:' + $keySeq + '|[^"\s\\])")'      # キー（キー列か 1 字。狭い文字列も）
+$cLit = '(?:' + $strp + '"[a-z][a-z0-9+\-]{2,}")'              # コマンド名らしい文字列
+$reKeyCmpPair = '\{\s*' + $kLit + '\s*,\s*' + $cLit + '\s*\}'                                                          # {"C-x C-s", "save-buffer"}
+$reKeyCmpCall = '[\w>\]]\s*\(\s*\{?\s*' + $kLit + '\s*,\s*' + $cLit + '|\bbind\w*\s*\(\s*' + $kLit + '\s*,\s*' + $cLit  # f(key, cmd)・bind(…)・addBinding(…)・emplace_back(…)
+$reKeyCmpIdx = '\[\s*' + $kLit + '\s*\]\s*=\s*' + $cLit + '|' + '(?:' + $strp + '"' + $keySeq + '")' + '\s*:\s*' + $cLit                              # m["C-x"] = "cmd"・"C-x": "cmd"
+$reKeyCmdPair = Rx ($reKeyCmpPair + '|' + $reKeyCmpCall + '|' + $reKeyCmpIdx)
+$reRawString = Rx '(?:L|u8|u|U)?R"(?<d>[^()\\\s"]{0,16})\((?<body>(?s:.*?))\)\k<d>"'
+$reRawRow = Rx ('(?m)^[ \t]*"?(?:' + $keySeq.Replace('(?<!\w)', '') + ')"?[ \t]*[:=,\t ][ \t]*"?[a-z][a-z0-9+\-]{2,}"?[ \t]*,?[ \t]*$')   # raw 文字列の表の 1 行
+$words5 = 'setPoint|setMark|clearMark|setContent|setTextKeepingUndo|insertText|insertAtPoint|deleteRegion|killNew|killAppend|setReadOnly|setMajorMode|killBuffer|appendOutput|setModified'
+$reShellEdit = Rx ('(?<![\w:~])(?:' + $words5 + ')\s*\(|\b(?:ed|ed_|editor|b|buf|buffer|cur|buf_|buffer_)\s*(?:->|\.)\s*(?:insert|erase|replace)\s*\(')   # insert・erase・replace は std の容器と紛れるので、Editor・Buffer らしい受け手に限る
+$words6 = 'setPoint|setMark|clearMark|selectWindow|deleteWindow|deleteOtherWindows|deleteFrame|findFile|scrollRows|scrollColumns|setWindowPoint|leaveMinibuffer|selectMinibuffer|setMinibufferInput|killBuffer|insertText|setContent|killNew|killAppend|switchToBuffer|splitWindow|otherWindow'
+$words6Open = 'selectWindow|deleteWindow|deleteOtherWindows|deleteFrame|findFile|scrollRows|scrollColumns|setWindowPoint|leaveMinibuffer|selectMinibuffer|killBuffer|switchToBuffer|splitWindow|otherWindow'   # 起動（コマンドラインのファイル）: *scratch* の初期化（setPoint）は対象外
 $eventFiles = @{
     "src/core/View.cpp" = $words6; "src/core/Core.cpp" = $words6; "src/features/os/OpenRequest.cpp" = $words6; "src/core/Startup.cpp" = $words6Open
 }
@@ -106,7 +125,6 @@ function Add-Hits([string]$rel, [string]$rule, [string]$text, [string[]]$rawLine
         if ($seen.ContainsKey($lineNo)) { continue }   # 1 行に 1 件（その行の内容が変われば照合に外れる）
         $seen[$lineNo] = $true
         $snip = $reWs.Replace($rawLines[$idx].Trim(), " ")
-        if ($snip.Length -gt 110) { $snip = $snip.Substring(0, 110) }
         $found.Add([pscustomobject]@{ File = $rel; Line = $lineNo; Rule = $rule; Snip = $snip })
     }
 }
@@ -114,12 +132,25 @@ function Add-Hits([string]$rel, [string]$rule, [string]$text, [string[]]$rawLine
 $files = @()
 foreach ($d in @("src", "include")) {
     $p = Join-Path $repo $d
-    if (Test-Path -LiteralPath $p) { $files += Get-ChildItem -LiteralPath $p -Recurse -File | Where-Object { $sourceExt -contains $_.Extension.ToLowerInvariant() } }
+    if (Test-Path -LiteralPath $p) { $files += Get-ChildItem -LiteralPath $p -Recurse -File | Where-Object { $binaryExt -notcontains $_.Extension.ToLowerInvariant() } }
 }
+# 1 パス目: 読み込み（NUL を含む＝バイナリは除く）と、KeyReader の別名の収集（別のファイルの派生も数えるため）
+$docs = New-Object System.Collections.Generic.List[object]
+$krNames = New-Object System.Collections.Generic.List[string]
+$krNames.Add("KeyReader")
 foreach ($f in $files) {
-    $rel = $f.FullName.Substring($repo.Length + 1).Replace('\', '/')
-    $raw = [System.IO.File]::ReadAllText($f.FullName, $utf8)
+    $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
+    if ([Array]::IndexOf($bytes, [byte]0) -ge 0) { continue }
+    $raw = $utf8.GetString($bytes)
     $stripped = $reStrip.Replace($raw, $evalStrip)
+    foreach ($m in $reR2Alias.Matches($stripped)) { foreach ($gi in 1, 2) { if ($m.Groups[$gi].Success) { $krNames.Add($m.Groups[$gi].Value) } } }
+    $docs.Add([pscustomobject]@{ Rel = $f.FullName.Substring($repo.Length + 1).Replace('\', '/'); Raw = $raw; Stripped = $stripped })
+}
+$reR2Derived = Rx ('\b(?:class|struct)\s+\w+[^;{]*:\s*[^;{]*\b(?:' + (($krNames | Select-Object -Unique) -join '|') + ')\b')
+foreach ($doc in $docs) {
+    $rel = $doc.Rel
+    $raw = $doc.Raw
+    $stripped = $doc.Stripped
     $rawLines = $raw -split "\r?\n"
     # 行の頭の位置（\r\n・\n どちらでも。$stripped は桁を保つので $raw と同じ位置）
     $starts = New-Object System.Collections.Generic.List[int]
@@ -137,17 +168,25 @@ foreach ($f in $files) {
         $hits += $reVarChrStrong.Matches($stripped)
         $hits += $reKeyTable.Matches($stripped)
         $hits += $reKeyConst.Matches($stripped)
+        $hits += $reKeyDefine.Matches($stripped)
         if ($keyCtx) { $hits += $reVarChrWeak.Matches($stripped); $hits += $reCtxOne.Matches($stripped); $hits += $reCtxCase.Matches($stripped) }
         Add-Hits $rel "R1" $stripped $rawLines $ls $hits
     }
-    Add-Hits $rel "R7" $stripped $rawLines $ls $reKeyCmdPair.Matches($stripped)
+    $r7 = @($reKeyCmdPair.Matches($stripped))
+    foreach ($rs in $reRawString.Matches($stripped)) {
+        $body = $rs.Groups["body"]
+        foreach ($rr in $reRawRow.Matches($body.Value)) { $r7 += [pscustomobject]@{ Index = $body.Index + $rr.Index } }
+    }
+    Add-Hits $rel "R7" $stripped $rawLines $ls $r7
     $r2 = @()
     $r2 += $reR2Derived.Matches($stripped)
     $r2 += $reR2Entry.Matches($stripped)
+    $r2 += $reR2Alias.Matches($stripped)
     $r2 += $reR2Cells.Matches($stripped)
     if ($r2.Count) { Add-Hits $rel "R2" $stripped $rawLines $ls $r2 }
 
     if ($handleKeyCallers -contains $rel) { $r3 = $reHandleKeyLit.Matches($stripped) } else { $r3 = $reHandleKey.Matches($stripped) }
+    $r3 = @($r3) + @($reHandleKeyPtr.Matches($stripped))
     if ($r3.Count) { Add-Hits $rel "R3" $stripped $rawLines $ls $r3 }
 
     foreach ($sd in $shellDirs) {

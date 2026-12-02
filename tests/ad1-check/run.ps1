@@ -142,6 +142,37 @@ struct E { void handleKey(const std::wstring& key); };' "pass"
     Case "R7 名前つきのキー" $f 'auto keys = {{L"RET", L"dired-find-file"}, {L"<f1> k", L"describe-key"}};' "R7"
     Case "R7 2 行にまたがる表" $f "auto keys = {`n    {L`"C-n`",`n     L`"next-line`"}};" "R7"
     Case "良 キーでない文字列の組" $f 'auto m = {{L"foo", L"bar-baz"}, {L"a", L"b"}, {L"name", L"value-x"}};' "pass"
+    Case "良 三項演算子の t と nil" $f 'const wchar_t* g(bool b) { return b ? L"t" : L"nil"; }' "pass"
+    # ---- 再レビューで見つかった穴（#57）: 狭い文字列・別の書き方・全テキストファイル・別名・関数ポインタ・Editor の書き換え口
+    Case "R1 狭い文字列の比較" $f 'void f(const std::string& k) { if (k == "C-x C-s") {} }' "R1"
+    Case "R1 u8 の文字列" $f 'void f(const std::string& k) { if (k != u8"RET") {} }' "R1"
+    Case "R1 定数にしてから比べる（std::wstring want = L`"C-x`"）" $f 'void f(const std::wstring& k) { std::wstring want = L"C-x"; if (k == want) {} }' "R1"
+    Case "R1 #define QUITKEY 経由" $f '#define QUITKEY L"C-g"
+void f(const std::wstring& k) { if (k == QUITKEY) {} }' "R1"
+    Case "R1 .def（C/C++ 以外の拡張子）" "src/core/Table.def" 'if (k == L"C-x") {}' "R1"
+    Case "R1 .inc" "include/nem/core/Keys.inc" 'static const wchar_t* kQuit = L"C-g";' "R1"
+    Case "R7 狭い文字列の表" $f 'static const Binding kDefaults[] = {{"C-x C-s", "save-buffer"}};' "R7"
+    Case "R7 m[キー] = コマンド" $f 'void f(std::map<std::wstring, std::wstring>& m) { m[L"C-x C-s"] = L"save-buffer"; }' "R7"
+    Case "R7 addBinding(...)" $f 'void f(Registry& r) { r.addBinding(L"C-x C-s", L"save-buffer"); }' "R7"
+    Case "R7 emplace_back(キー, コマンド)" $f 'void f(std::vector<std::pair<std::wstring, std::wstring>>& v) { v.emplace_back(L"C-x", L"save-buffer"); }' "R7"
+    Case "R7 コロン対（JSON 風）" $f 'static const char* kJson = "x"; auto j = {"C-x C-s": "save-buffer"};' "R7"
+    Case "R7 raw 文字列の表" $f "static const wchar_t* kTable = LR`"(`nC-x C-s save-buffer`nC-f forward-char`n)`";" "R7"
+    Case "R7 .tbl" "src/core/Keys.tbl" 'auto t = {{L"C-x C-s", L"save-buffer"}};' "R7"
+    Case "R2 別名（using KR = KeyReader）と派生" $f 'using KR = KeyReader;
+struct Y : KR { bool onKey(Editor& ed, const std::wstring& k) override { return false; } };' "R2"
+    Case "R2 別名の派生（別ファイル）" "src/core/Other.cpp" 'struct Z : KR {};' "pass"
+    $rt = New-Tree @{ "include/nem/core/Alias.h" = 'using KR = KeyReader;'; "src/core/Other.cpp" = 'struct Z : KR {};' }
+    $r = Run-Check $rt; Expect "R2 別名を別ファイルで派生" $r 1 "R2" "src/core/Other.cpp"
+    Case "R2 nem::Editor& を取る key" $f 'struct T { bool key(nem::Editor& ed, const std::wstring& rawKey) override { return false; } };' "R2"
+    Case "R2 onKeyDown" $f 'struct W { void onKeyDown(Frame& f, int k) {} };' "R2"
+    Case "R3 メンバ関数ポインタ（&Editor::handleKey）" $f 'void f() { auto p = &Editor::handleKey; }' "R3"
+    Case "R5 ed.insert（Editor の書き換え口）" "src/shell/A.cpp" 'void f(Editor& ed) { ed.insert(0, L"x"); }' "R5"
+    Case "R5 b->erase" "src/app/A.cpp" 'void f(Buffer* b) { b->erase(0, 1); }' "R5"
+    Case "R5 appendOutput" "src/jshost/A.cpp" 'void f(Buffer& b) { b.appendOutput(L"x"); }' "R5"
+    Case "R5 setModified" "src/boundary/A.cpp" 'void f(Buffer& b) { b.setModified(true); }' "R5"
+    Case "良 shell の std 容器の insert・erase" "src/shell/A.cpp" 'void f(std::vector<int>& v, std::wstring& s) { v.insert(v.begin(), 1); s.erase(0, 1); s.replace(0, 1, L"x"); }' "pass"
+    Case "R6 switchToBuffer" "src/core/View.cpp" 'void Editor::handleMouse(int e) { switchToBuffer(*b); }' "R6"
+    Case "R6 splitWindow" "src/core/View.cpp" 'void Editor::handleMouse(int e) { splitWindow(*w, true); }' "R6"
 
     # ---- 基線の作り（件数でなく場所を見る）
     $v1 = 'void f(const std::wstring& k) {
@@ -168,6 +199,14 @@ struct E { void handleKey(const std::wstring& key); };' "pass"
   if (k == L"C-x") {}
 }'
     $r = Run-Check (New-Tree @{ $h = $v4 } $bl); Expect "基線 行がずれても内容で追える" $r 0 "" ""
+    # 長い行: 要約を切らない（行全体で照合）。基線済みの長い行の末尾に別の割り当てを足すと失敗する
+    $longPad = ("x" * 130)
+    $longLine = "if (k == L`"C-x`") { int $longPad = 0; }"
+    $vLong = "void f(const std::wstring& k) {`n  $longLine`n}"
+    $blLong = "# 試験用`n" + $h + "`t2`tR1`t" + $longLine + "`t理由あり。段 1 で直す`n"
+    $r = Run-Check (New-Tree @{ $h = $vLong } $blLong); Expect "基線 長い行（110 字超）は基線のとおりなら通る" $r 0 "" ""
+    $vLong2 = "void f(const std::wstring& k) {`n  if (k == L`"C-x`") { int $longPad = 0; } if (k == L`"C-z`") {}`n}"
+    $r = Run-Check (New-Tree @{ $h = $vLong2 } $blLong); Expect "基線 長い行の末尾に別の比較を足すと失敗（要約を切らない）" $r 1 "R1" $h
     $r = Run-Check (New-Tree @{ $h = 'void f() {}' } $bl); Expect "基線 直したのに基線に残っていると失敗（古い基線）" $r 1 "" ""
     $blNoReason = "$h`t2`tR1`t$line`t未記入`n"
     $r = Run-Check (New-Tree @{ $h = $v1 } $blNoReason); Expect "基線 理由が未記入だと失敗" $r 1 "" ""

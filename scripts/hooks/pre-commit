@@ -1,0 +1,12 @@
+#!/bin/sh
+# nem.win pre-commit（install.bat が git config core.hooksPath scripts/hooks を設定する）。速い物だけ。
+# 共通仕様の写し docs/spec と、サブモジュール external/nem.mac の pin が食い違う commit を止める。
+# pin か docs/spec に触れない commit では何も走らせない。
+if git diff --cached --name-only | grep -q -E "^(external/nem\.mac$|docs/spec/)"; then
+  root=$(git rev-parse --show-toplevel)
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root/scripts/sync-spec.ps1" -Check -Staged -Root "$root" || {
+    echo "pre-commit: docs/spec が nem.mac の pin と一致しない。powershell -File scripts/sync-spec.ps1 のあと git add docs/spec" >&2
+    exit 1
+  }
+fi
+exit 0
