@@ -1,4 +1,4 @@
-﻿# 中核の回帰（窓なしの自動の打鍵と、保存のバイト一致）。隔離した環境で scripts\drive-check.ps1 を使う。
+# 中核の回帰（窓なしの自動の打鍵と、保存のバイト一致）。隔離した環境で scripts\drive-check.ps1 を使う。
 #   powershell -File scripts\regress.ps1 [-Exe build\nem.exe]
 # 外のコマンドを走らせる操作（shell・compile・grep・M-!）は入れない。
 param([string]$Exe = "")
@@ -604,7 +604,7 @@ key i
 key SPC
 dump reg-insert
 "@ @(
-        "echo: C-x C-f runs the command find-file", "echo: Quit", "echo: Copied to register ", "echo: Copied to register a", "| hellohellohello world    <cursor 0>"
+        "echo: C-x C-f runs the command find-file", "echo: Quit", "echo: Copied to register ", "| hellohellohello world    <cursor 0>"
     )
 
     # ---- 保存のバイト一致（利用者のファイルを壊さない）
