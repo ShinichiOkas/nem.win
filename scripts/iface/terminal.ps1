@@ -7,6 +7,8 @@
 param([string]$Party, [hashtable]$Ctx)
 . (Join-Path $PSScriptRoot "_lib.ps1")
 . (Join-Path $PSScriptRoot "_spec.ps1")
+. (Join-Path $PSScriptRoot "_aiprobe.ps1")   # Get-SpecFence ほか
+. (Join-Path $PSScriptRoot "_termprobe.ps1")
 $fam = "terminal"
 $out = New-Object System.Collections.ArrayList
 function Add([object]$r) { [void]$out.Add($r) }
@@ -29,6 +31,7 @@ $envRemove = New-Object System.Collections.ArrayList
 $consts = @{}                                            # 名前 → 値（文字列）
 $unextractedTables = New-Object System.Collections.ArrayList
 $physKeys = New-Object System.Collections.Generic.HashSet[string]
+$keyVec = $null; $mouseVec = $null; $screenSpec = $null
 $palette = @{}
 $inv = [System.Globalization.CultureInfo]::InvariantCulture
 function Gray-Value([string]$s) { if ($s -match '灰\s*([\d\.]+)') { return ("{0:0.00}" -f [double]::Parse($Matches[1], $inv)) }; if ($s -match '白') { return "1.00" }; if ($s -match '黒') { return "0.00" }; return $s }
@@ -122,10 +125,21 @@ foreach ($t in $tables) {
                 }
             }
         }
-        "7.2" { Unex "表 §7.2（キー → バイト列）: 実機の抽出は未実装" }
-        "8.1" { Unex "表 §8.1（マウスの符号化）: 実機の抽出は未実装" }
+        "7.2" { if (-not $Ctx.Static) { $keyVec = Get-SpecKeyVectors $t $lines; foreach ($u in $keyVec.unex) { Unex $u } } }   # 実機が要る（-Static では両側とも出さない）
+        "8.1" { if (-not $Ctx.Static) { $mouseVec = Get-SpecMouseVectors (Get-SpecFence $lines "8.1" 0); foreach ($u in $mouseVec.unex) { Unex $u } } }
         default { [void]$unextractedTables.Add($t) }
     }
+}
+# 文言: 誤り「…」・インライン・コードのうち画面・バッファに出る文（プロセスの終了の行・エコー）。実装のどこかに断片が全部ある
+$msgs = New-Object System.Collections.Generic.HashSet[string]
+$fenceT = $false
+foreach ($l in $lines) {
+    if ($l.TrimStart() -match '^(```|~~~)') { $fenceT = -not $fenceT; continue }
+    if ($fenceT) { continue }
+    foreach ($c in (Get-InlineCode $l)) {
+        if ($c -match '^"?(\\n)*\[Process |プロセスが終了しました|^端末: ') { if ($c -notmatch '\[Process exited \d+\]') { [void]$msgs.Add(($c.Trim('"') -replace '^(\\n)+', '' -replace '(\\n)+$', '')) } }   # 例の [Process exited 0] は雛形（<終了コード>）の見本
+    }
+    if ($l -match '誤り' -or $l -match '「…」') { foreach ($m in [regex]::Matches($l, '「([^」]+)」(?!の文言)')) { $x = $m.Groups[1].Value; if ($x -notmatch '^…\s' ) { [void]$msgs.Add($x) } } }
 }
 # 表でない文（定数・環境変数の消すもの）
 foreach ($l in $lines) {
@@ -151,6 +165,19 @@ if ($Party -eq "spec") {
     foreach ($n in $envRemove) { Add (New-IfaceRec -Family $fam -Id ("envremove:" + $n)) }
     foreach ($k in ($consts.Keys | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("const:" + $k) -Attrs @{ value = $consts[$k] }) }
     foreach ($k in ($physKeys | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("physkey:" + $k)) }
+    if (-not $Ctx.Static) {
+        foreach ($k in $keyVec.vectors.Keys) { $mk = $k.Split("|", 2); Add (New-IfaceRec -Family $fam -Id ("key:" + $mk[0] + ":" + $mk[1]) -Attrs @{ bytes = $keyVec.vectors[$k] }) }
+        foreach ($v in $mouseVec.vectors) { Add (New-IfaceRec -Family $fam -Id ("mouse:" + $v.id) -Attrs @{ bytes = $v.bytes }) }
+        $scr = Get-SpecFence $lines "9" 0
+        if ($null -eq $scr) { Unex "§9 の terminal-screen の例（コードの柵）を取れない" }
+        else {
+            $j = ConvertFrom-Json (($scr -join "`n"))
+            function Ty($v) { if ($v -is [array]) { "array" } elseif ($v -is [bool]) { "boolean" } elseif ($v -is [string]) { "string" } elseif ($v -is [pscustomobject]) { "object" } elseif ($null -eq $v) { "null" } else { "number" } }
+            foreach ($pn in $j.PSObject.Properties.Name) { Add (New-IfaceRec -Family $fam -Id ("screen:" + $pn) -Attrs @{ type = (Ty $j.$pn) }) }
+            foreach ($pn in $j.cursor.PSObject.Properties.Name) { Add (New-IfaceRec -Family $fam -Id ("screen:cursor." + $pn) -Attrs @{ type = (Ty $j.cursor.$pn) }) }
+        }
+    }
+    foreach ($m in ($msgs | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("msg:" + $m) -Attrs @{ inImpl = "True" }) }
     foreach ($k in ($palette.Keys | Sort-Object { [int]$_ })) { Add (New-IfaceRec -Family $fam -Id ("color16:" + $k) -Attrs @{ rgb = $palette[$k] }) }
     foreach ($k in ($grayOverride.Keys | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("color16gray:" + $k) -Attrs @{ gray = $grayOverride[$k] }) }
     return $out.ToArray()
@@ -213,6 +240,14 @@ Const "osc-max" $emu 'kMaxOsc\s*=\s*(\d+)'
 Const "csi-param-max" $emu 'kMaxParam\s*=\s*(\d+)'
 Const "copy-interval-ms" $term 'kCoalesce\s*=\s*std::chrono::milliseconds\((\d+)\)'
 
+# 文言（実装のどこかに断片が全部ある）
+$corpus = Get-ImplCorpus $Ctx @("src", "include", "js", "resources")
+foreach ($m in ($msgs | Sort-Object)) {
+    $frags = Get-MessageFragments $m
+    $ok = $frags.Count -gt 0
+    foreach ($f in $frags) { if (-not $corpus.Contains($f)) { $ok = $false; break } }
+    Add (New-IfaceRec -Family $fam -Id ("msg:" + $m) -Attrs @{ inImpl = [string]$ok })
+}
 # 物理キー → 表記（ShellKeys.cpp の namedBase と keyNameFor）
 $keys = Read-Utf8 (Join-Path $Ctx.Root "src\shell\ShellKeys.cpp")
 $nb = Get-CppFunctionBody $keys "namedBase"
@@ -239,4 +274,15 @@ $lv = [regex]::Match($rules, 'return x == 0 \? 0u : static_cast<std::uint32_t>\(
 if ($lv.Success) { Add (New-IfaceRec -Family $fam -Id "const:cube-levels" -Attrs @{ value = ((0..5 | ForEach-Object { if ($_ -eq 0) { 0 } else { [int]$lv.Groups[1].Value + $_ * [int]$lv.Groups[2].Value } }) -join ",") }) }
 $gr = [regex]::Match($rules, 'return gray\((\d+) \+ \(i - (\d+)\) \* (\d+)\)')
 if ($gr.Success) { Add (New-IfaceRec -Family $fam -Id "const:gray-ramp" -Attrs @{ value = ($gr.Groups[1].Value + "+" + $gr.Groups[3].Value + "*(n-" + $gr.Groups[2].Value + ")") }) }
+
+# ---- 実機（偽の端末。-Static では取らない）
+if (-not $Ctx.Static) {
+    $kr = Invoke-KeyProbe $Ctx $keyVec.vectors
+    foreach ($k in $keyVec.vectors.Keys) { $mk = $k.Split("|", 2); Add (New-IfaceRec -Family $fam -Id ("key:" + $mk[0] + ":" + $mk[1]) -Attrs @{ bytes = $kr[$k] }) }
+    $mr = Invoke-MouseProbe $Ctx $mouseVec.vectors
+    foreach ($v in $mouseVec.vectors) { Add (New-IfaceRec -Family $fam -Id ("mouse:" + $v.id) -Attrs @{ bytes = $mr[$v.id] }) }
+    $sc = Invoke-ScreenProbe $Ctx
+    foreach ($pn in $sc.top.PSObject.Properties.Name) { Add (New-IfaceRec -Family $fam -Id ("screen:" + $pn) -Attrs @{ type = $sc.top.$pn }) }
+    foreach ($pn in $sc.cursor.PSObject.Properties.Name) { Add (New-IfaceRec -Family $fam -Id ("screen:cursor." + $pn) -Attrs @{ type = $sc.cursor.$pn }) }
+}
 $out.ToArray()

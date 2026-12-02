@@ -87,3 +87,11 @@ ConPTY は子の出力をそのまま通すのではなく、自分の画面を*
 ## §11 性能の台本
 
 - spec の台本（1 から N までの数・画面の描き直し・色つきの日本語）を PowerShell などで出して測る。実測はここに追記する。
+
+## iface-diff の宣言（仕様との差）
+
+<!-- iface-diff:begin -->
+| ID | IF 名 | 差の内容 | OS の性能を生かす根拠 | 出典 |
+|---|---|---|---|---|
+| `win:terminal.attr.msg:[Process killed by signal*` | 終了の表示 `[Process killed by signal <番号>]`（core の有無つきの形も） | Windows には番号つきシグナルが無いので、この行は出さず、子の終了状態は終了コードだけを `[Process exited <終了コード>]` で出す（仕様 §2.7 が「シグナルの仕組みが無い OS では、この行は出ない」と固有にしている） | 子の終了は NT の終了コード（`GetExitCodeProcess`）で受けるのが ConPTY のネイティブな作り。UNIX のシグナル番号を模した値を作ると、NT の終了コード（`STATUS_*`）を捨てることになる | W-1（ConPTY） |
+<!-- iface-diff:end -->
