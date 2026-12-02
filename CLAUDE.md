@@ -45,6 +45,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 
 - **共通仕様の正は nem.mac**（`../nem.mac/docs/spec/`・`docs/architecture.md` AD-1〜AD-6・`docs/survival.md`・built-in の JS〈nem.mac では今 `Resources/modes/*.js`。`scripts` に改める決定済みの同期項目 S-79〉）。nem.win はこれを読んで作る。食い違いがバグなら nem.mac を直す項目を追跡表（`docs/spec-sync.md`）に載せる（片方だけ変えない）
 - **nem.win で決定・実装した共通仕様は、nem.mac でも決定である**（2026-12-03 師匠「spec-sync.mdに書いてあることは提案ではないよ、提案を書いてくれといった覚えは無い。winで実装を決定したことはmacでも決定でなくてはならない。誤解のある書き方はしないで」）。追跡表（`docs/spec-sync.md`）・仕様の文書・issue・commit に「提案」「提案中」と書かない。決まったことは「決定」（nem.mac の欄は「未反映（決定済み。Mac も同じにする）」）、利用者の判断待ちだけを「未決」と書く
+- **基本は GNU Emacs 互換。共通仕様で決まっていないことは、まず Emacs の動きを一次資料（公式マニュアル・ソース）で確認し、それに合わせて決定する**（2026-12-03 師匠「ほとんどemacsの仕様を確認すればいいだけのものじゃないか。調べもせずに未決にしてないか？基本的にemacs互換のプロジェクトなんだがな」）。違えてよいのは利用者が決めた違い（`docs/decisions.md`・Survival Card との違い）だけ。「未決」にしてよいのは、Emacs でも既に決まった原則でも決まらない物だけで、何を確かめて決まらなかったかを書く。「利用者が決めた記録が無い」だけで未決にしない
 - 揃っていることの確かめは `generated/registry.json` との突き合わせ（`external/nem.mac/scripts/spec-diff.py`。`scripts/conformance.ps1` から走る）と、台本 `conformance/*.json` を nem.win の実行器で通すこと（conformance.md）
 - Windows 固有の決定は本リポジトリの `docs/decisions.md`（W-1〜W-30。platform.md §4 の番号を引き継ぐ）
 
