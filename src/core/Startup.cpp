@@ -69,8 +69,15 @@ std::wstring Editor::userScriptsDirectory() {
 }
 
 // built-in package → user package → init.js を読む（起動と、JS の中断・時間切れの後の回復〔recoverJs〕が使う）。
-// 誤りは others に足す。bindings.js（割り当ての宣言）を読めたら declarationsLoaded を真にする
-void Editor::loadJsPackages(std::vector<std::wstring>& others, bool& declarationsLoaded) {
+// 誤りは others に足す。bindings.js（割り当ての宣言）を読めたら declarationsLoaded を、faces.js（顔の既定の宣言）を読めたら facesLoaded を真にする
+void Editor::loadJsPackages(std::vector<std::wstring>& others, bool& declarationsLoaded, bool& facesLoaded) {
+  // 顔の既定の宣言（faces.js）の直後に走る物（onFaceDefaultsDeclared。customize が既定の顔を控え、custom.json の @faces を当てる。
+  // ad1-commands §5.5・js-api §5）。faces.js が無い・読まない起動では、同梱の JS の後か、この関数の終わりに 1 度だけ。recoverJs の読み直しでは走らせない
+  auto runFaceHooks = [&] {
+    if (faceHooksRan_) return;
+    faceHooksRan_ = true;
+    for (const auto& hook : onFaceDefaultsDeclared) hook();
+  };
   if (js && config.loadStartup) {
     // 撮影の起動は利用者の ~/.nem を読まない（files-state §1.1）。NEM_HOME で置き場を分けた撮影は、場面を作る init.js を読む
     const bool userFiles = config.loadUserFiles && (!isSnapshotLaunch() || GetEnvironmentVariableW(L"NEM_HOME", nullptr, 0) > 0);
@@ -115,6 +122,10 @@ void Editor::loadJsPackages(std::vector<std::wstring>& others, bool& declaration
         keymaps_.declaringOrigin.clear();
         startupTrace(("js." + wideToUtf8(path.filename().wstring())).c_str());
         if (r.error.empty() && std::wstring(origin) == L"built-in" &&path.filename() == L"bindings.js") declarationsLoaded = true;
+        if (std::wstring(origin) == L"built-in" && path.filename() == L"faces.js") {
+          facesLoaded = r.error.empty();
+          runFaceHooks();  // custom.json の @faces は顔の既定の宣言の直後に当てる（他の同梱の JS・user package・init.js より前）
+        }
         e.status = r.error.empty() ? L"loaded" : L"error";
         if (!r.error.empty()) {
           e.reason = r.error;
@@ -127,9 +138,12 @@ void Editor::loadJsPackages(std::vector<std::wstring>& others, bool& declaration
 
     const std::wstring builtinDir = config.resourceDirectory + L"\\scripts";
     std::vector<fs::path> builtin = listScripts(builtinDir, false);
-    // 割り当ての宣言（bindings.js）は built-in の最初に読む（ad1-commands §5.5 の 6）。ほかの built-in や init.js の
-    // nem.bindKey・モードの keys が、宣言の後に読まれて付け替えが勝つ
-    std::stable_partition(builtin.begin(), builtin.end(), [](const fs::path& p) { return p.filename() == L"bindings.js"; });
+    // 割り当ての宣言（bindings.js）・顔の既定の宣言（faces.js）はこの順に built-in の最初に読む（ad1-commands §5.5 の 6）。ほかの built-in や
+    // init.js の nem.bindKey・モードの keys・setFace が、宣言の後に読まれて付け替えが勝つ
+    std::stable_sort(builtin.begin(), builtin.end(), [](const fs::path& a, const fs::path& b) {
+      auto rank = [](const fs::path& p) { return p.filename() == L"bindings.js" ? 0 : p.filename() == L"faces.js" ? 1 : 2; };
+      return rank(a) < rank(b);
+    });
     if (builtin.empty()) {
       std::wstring m = L"built-in の JS がありません: " + builtinDir;
       std::error_code ec;
@@ -140,6 +154,7 @@ void Editor::loadJsPackages(std::vector<std::wstring>& others, bool& declaration
       if (dead) break;
       load(p, L"built-in", L"");
     }
+    runFaceHooks();  // faces.js が無かった・JS の host が止まった場合
 
     if (userFiles && !dead) {
       std::vector<std::wstring> loadList = {L"all"};
@@ -178,6 +193,7 @@ void Editor::loadJsPackages(std::vector<std::wstring>& others, bool& declaration
       if (e.status == L"skipped") skipped += (skipped.empty() ? L"" : L", ") + e.name + L"（" + e.reason + L"）";
     if (!skipped.empty()) others.push_back(L"パッケージを読み込まなかった: " + skipped);
   }
+  runFaceHooks();  // JS を読まない起動（config.loadStartup が偽・JS の host が無い）
 }
 
 void Editor::startup() {
@@ -215,13 +231,19 @@ void Editor::startup() {
   // built-in package → user package → init.js（利用者の ~/.nem は読むだけ）
   // 割り当ての宣言（built-in の bindings.js）を最後まで読めたか。global に 1 行でもあるか（packages.js の <f1> P など別の built-in が
   // 足す）では決めない（ad1-commands §5.5 の 5）
-  bool declarationsLoaded = false;
-  loadJsPackages(others, declarationsLoaded);
+  bool declarationsLoaded = false, facesLoaded = false;
+  loadJsPackages(others, declarationsLoaded, facesLoaded);
   // キーの割り当ては built-in の宣言（bindings.js）だけが入れる（コアに最小の表は残さない）。読めなければ起動の誤り。
   // メニュー（F10・マウス）と窓の閉じるはコマンドを名前で呼ぶので動き、利用者は終了できる
   if (config.loadStartup && !declarationsLoaded) {
     const std::wstring m = L"built-in の宣言（bindings.js）を読めない。インストールの破損。nem を入れ直してください";
     others.insert(others.begin(), m);
+    if (platform.showError) platform.showError(L"nem", m);
+  }
+  // 顔の既定も同じ形（コアに最小の顔の表は残さない）。顔の表が空でも描画は落ちない（見た目の無い顔）
+  if (config.loadStartup && !facesLoaded) {
+    const std::wstring m = L"built-in の宣言（faces.js）を読めない。インストールの破損。nem を入れ直してください";
+    others.insert(others.begin() + (declarationsLoaded ? 0 : 1), m);
     if (platform.showError) platform.showError(L"nem", m);
   }
   for (const auto& after : onStartupAfterJs) after(others);
@@ -255,8 +277,12 @@ void Editor::recoverJs() {
     return;
   }
   std::vector<std::wstring> others;
-  bool declarationsLoaded = false;
-  loadJsPackages(others, declarationsLoaded);
+  bool declarationsLoaded = false, facesLoaded = false;
+  // 読み直しは faces.js も評価し直すので、顔の表（利用者の customize・custom.json・JS の変更を含む今の状態）は読み直す前の物へ戻す
+  const std::vector<view::FaceStyle> facesBefore = faces_;
+  loadJsPackages(others, declarationsLoaded, facesLoaded);
+  faces_ = facesBefore;
+  dirty = true;
   if (!js->unusableReason().empty()) {  // 読み直しの最中にまた止まった: 続けても同じなので諦める（JS は使えないまま）
     jsRecoveryGivenUp = true;
     message(why + L"。読み直しでも止まったので、JS を使えないままにします");

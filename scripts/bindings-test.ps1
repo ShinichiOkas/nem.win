@@ -4,6 +4,8 @@
 #      1 行入っても出る。global が空かでは決めない）
 #   ⑶ bindings.js の構文が壊れた資源で起動: 同じ誤りが出る
 #   ⑷ 利用者の init.js が付けた割り当ての「定義した場所」は init.js
+#   ⑸ 顔の既定の宣言（built-in の faces.js。ad1-commands §5.5 の 5）: faces.js を抜いた・壊した資源で起動すると、エコーに起動の誤り
+#      （「built-in の宣言（faces.js）を読めない」）が出る。bindings.js の誤りとは別に数える（faces.js だけ抜いても M-x は効く）
 # 利用者の ~/.nem は読まない・書かない（NEM_HOME・USERPROFILE・LOCALAPPDATA を out\ の下へ向ける）。クリップボード・OS への登録・窓には触れない。
 #   pwsh -NoProfile -File scripts\bindings-test.ps1 [-Exe build\nem.exe]
 param([string]$Exe = "")
@@ -66,6 +68,7 @@ function Invoke-Drive([string]$dir, [string[]]$lines) {
 }
 
 $kErr = "built-in の宣言（bindings.js）を読めない"
+$kErrFaces = "built-in の宣言（faces.js）を読めない"
 # キー C-f を <f1> k で引く（*Help* に定義した場所を出す）。M-x を打つ（宣言が無ければ「M-x is undefined」）
 $probe = @("dump", "key <f1>", "key k", "key C-f", "key C-x", "key o", "key C-x", "key 1", "dump")   # *Help* を窓いっぱいにして全文を見る
 $probeNoDecl = @("dump", "key M-x", "dump")
@@ -74,6 +77,7 @@ try {
     $d = New-Scene "ok"
     $out = Invoke-Drive $d $probe
     Check "ok.no-startup-error" (-not $out.Contains($kErr)) "宣言が読めたのに起動の誤りが出ている"
+    Check "ok.no-faces-error" (-not $out.Contains($kErrFaces)) "顔の宣言が読めたのに起動の誤りが出ている"
     Check "ok.describe-key-origin" $out.Contains("定義した場所: built-in: bindings.js") "describe-key に定義した場所が無い"
     Check "ok.describes-forward-char" $out.Contains("| forward-char") "C-f の割り当てが引けない"
 
@@ -95,6 +99,18 @@ try {
     $out = Invoke-Drive $d $probeNoDecl
     Check "broken.startup-error" $out.Contains($kErr) "bindings.js が壊れているのに起動の誤りが出ない"
     Check "broken.js-error-kept" $out.Contains("JS の読み込みで誤り: bindings.js:") "JS の読み込みの誤りも出す（原因が分かる）"
+
+    Write-Host "[bindings] faces-missing（faces.js を抜いた資源）"
+    $d = New-Scene "faces-missing" { param($s) Remove-Item -LiteralPath (Join-Path $s "faces.js") -Force }
+    $out = Invoke-Drive $d $probeNoDecl
+    Check "faces-missing.startup-error" $out.Contains($kErrFaces) "faces.js が無いのに起動の誤りが出ない"
+    Check "faces-missing.keys-still" (-not $out.Contains($kErr) -and -not $out.Contains("M-x is undefined")) "faces.js が無いだけで bindings.js の宣言まで壊れている"
+
+    Write-Host "[bindings] faces-broken（faces.js の構文が壊れた資源）"
+    $d = New-Scene "faces-broken" { param($s) Write-Text (Join-Path $s "faces.js") "this is a syntax error (`n" }
+    $out = Invoke-Drive $d $probeNoDecl
+    Check "faces-broken.startup-error" $out.Contains($kErrFaces) "faces.js が壊れているのに起動の誤りが出ない"
+    Check "faces-broken.js-error-kept" $out.Contains("JS の読み込みで誤り: faces.js:") "JS の読み込みの誤りも出す（原因が分かる）"
 
     Write-Host "[bindings] init（init.js の nem.bindKey の定義した場所）"
     $d = New-Scene "init" $null "nem.bindKey('C-c z', 'forward-char');`n"

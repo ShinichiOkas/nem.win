@@ -421,6 +421,9 @@ class Editor {
   std::vector<std::function<void(std::vector<std::wstring>& problems)>> onStartupLoad;
   // 同梱の JS と init.js を読んだ後。起動の知らせに足す文を notes に積む（W-21）
   std::vector<std::function<void(std::vector<std::wstring>& notes)>> onStartupAfterJs;
+  // 顔の既定の宣言（同梱の faces.js）を読み終えた直後に走る物。customize が既定の顔を控え、custom.json の @faces を当てる
+  // （顔の既定の宣言が先・利用者の保存値が後。ad1-commands §5.5・js-api §5）。faces.js が無い・読めなくても、同梱の JS の後（JS を読まない起動では起動の終わり）に必ず 1 度走る
+  std::vector<std::function<void()>> onFaceDefaultsDeclared;
   // パッケージの表（nem.packages()。読んだ順。起動の読み込みが作る。packages §3.2）
   std::vector<packages::PackageEntry> packages;
   // user package の置き場（user-scripts-directory を絶対パスにした物。読むだけで、フォルダは作らない）
@@ -556,7 +559,8 @@ class Editor {
   bool dark() const { return dark_; }
   input::Seq processedSeq = 0;
   void startup();                              // 起動の順（js-api §5）
-  void loadJsPackages(std::vector<std::wstring>& others, bool& declarationsLoaded);  // built-in → user → init.js を読む（起動と recoverJs）
+  void loadJsPackages(std::vector<std::wstring>& others, bool& declarationsLoaded, bool& facesLoaded);  // built-in → user → init.js を読む（起動と recoverJs）
+  bool faceHooksRan_ = false;                  // onFaceDefaultsDeclared を走らせたか（プロセスで 1 度。recoverJs の読み直しでは走らせない）
   // JS が時間切れか C-g の中断で使えなくなったとき（S-28）、JS の状態（realm）を作り直して built-in・user・init.js を読み直す。
   // 回復に失敗したら諦める（jsRecoveryGivenUp）。中核の主ループが、どの事象の後でも呼ぶ
   void recoverJs();

@@ -196,7 +196,7 @@ Header parseHeader(std::wstring_view source) {
 const std::vector<std::pair<std::wstring, std::wstring>>& featureTable() {
   static const std::vector<std::pair<std::wstring, std::wstring>> table = {
       {L"buffer", L"1.0"},  {L"command", L"1.1"}, {L"option", L"1.0"},    {L"mode", L"1.1"},
-      {L"hook", L"1.0"},    {L"face", L"1.0"},    {L"project", L"1.0"},   {L"timer", L"1.0"},
+      {L"hook", L"1.0"},    {L"face", L"1.1"},    {L"project", L"1.0"},   {L"timer", L"1.0"},
       {L"ai-preset", L"1.0"}, {L"platform", L"1.0"}, {L"generate", L"1.0"}, {L"package", L"1.0"}};
   return table;
 }

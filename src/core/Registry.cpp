@@ -1,5 +1,5 @@
 // 起動の土台: registry.json（docs/spec/generated。ビルドのときに埋め込む）から全コマンドを「未実装」で登録し、
-// 既定の割り当て・顔・設定項目・コアのモードをそろえる。
+// 設定項目・コアのモードをそろえる。
 #include <algorithm>
 
 #include "nem/core/Editor.h"
@@ -21,25 +21,6 @@ bool flag(const Value& v, const wchar_t* key) {
   return x && x->isBool() && x->b;
 }
 
-view::Color colorOf(const Value* v) {
-  view::Color c;
-  if (!v) return c;
-  if (const Value* i = v->get(L"indexed")) {
-    c.kind = view::Color::Kind::Indexed;
-    c.index = static_cast<std::uint8_t>(i->i);
-  } else if (const Value* n = v->get(L"named")) {
-    c.kind = view::Color::Kind::Named;
-    c.name = n->s;
-  } else if (const Value* r = v->get(L"rgb")) {
-    c.kind = view::Color::Kind::Rgb;
-    c.rgb = r->isString() ? static_cast<std::uint32_t>(std::wcstoul(r->s.c_str() + (r->s.rfind(L"#", 0) == 0 ? 1 : 0), nullptr, 16))
-                          : static_cast<std::uint32_t>(r->i);
-  } else if (v->isString() && !v->s.empty() && v->s[0] == L'#') {
-    c.kind = view::Color::Kind::Rgb;
-    c.rgb = static_cast<std::uint32_t>(std::wcstoul(v->s.c_str() + 1, nullptr, 16));
-  }
-  return c;
-}
 }  // namespace
 
 void setupRegistry(Editor& ed) {
@@ -124,34 +105,8 @@ void setupRegistry(Editor& ed) {
   ed.options().onDropped = [e](const std::wstring& note) { e->message(L"型の合わない設定の値を捨てました: " + note); };
 
   // 4. 全体・ミニバッファ・端末のキーの既定の割り当ては、コアに持たない（ad1-commands §5.5）。built-in の JS（bindings.js）の宣言が入れる
-  // コアのモードのキーマップで registry に在って無いものを足す
-  if (const Value* modes = reg.get(L"majorModes")) {
-    for (const Value& m : modes->list) {
-      Keymap* k = ed.modes().majorKeymap(str(m, L"name"));
-      const Value* list = m.get(L"keymap");
-      if (!k || !list) continue;
-      for (const Value& b : list->list) k->bind(str(b, L"key"), str(b, L"command"));
-    }
-  }
-
-  // 5. 顔
-  if (const Value* faces = reg.get(L"faces")) {
-    for (const Value& f : faces->list) {
-      view::FaceStyle s;
-      s.name = str(f, L"name");
-      if (const Value* st = f.get(L"style")) {
-        s.fg = colorOf(st->get(L"fg"));
-        s.bg = colorOf(st->get(L"bg"));
-        s.bold = flag(*st, L"bold");
-        s.italic = flag(*st, L"italic");
-        s.underline = flag(*st, L"underline");
-        s.inverse = flag(*st, L"inverse");
-        s.dim = flag(*st, L"dim");
-        s.strike = flag(*st, L"strike");
-      }
-      ed.setFace(s);
-    }
-  }
+  // 4b. モードのキーは Modes.cpp（機能のモードの恒久の表。ad1-commands §5.5 の 3）と JS の宣言が出どころで、登録簿を読んでもう 1 度入れる経路は持たない
+  // 5. 顔の既定の値は built-in の JS（faces.js）の宣言。コアは顔の名前付き登録簿と描画だけを持つ（ad1-commands §5.5 の 2。AD-5 保留 E の解除）
 
   // 6. 実行の手順の差し込み（Run の状態は Editor が持つ）
   ed.installExecuteHooks();

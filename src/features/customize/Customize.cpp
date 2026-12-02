@@ -177,9 +177,18 @@ struct View {
 
 class Customize {
  public:
-  explicit Customize(Editor& ed) : ed_(ed) {
-    // 組み込みの顔（registry.json の faces を入れた直後の表）
-    for (const auto& f : ed.faces()) builtin_[f.name] = current(f.name);
+  explicit Customize(Editor& ed) : ed_(ed) {}
+
+  // 組み込みの顔（同梱の faces.js の宣言を読んだ直後の表）を控え、その前に届いた custom.json の @faces を当てる（顔の既定の宣言が先・
+  // 利用者の保存値が後。ad1-commands §5.5・js-api §5）。起動の順の 1 度だけ
+  void faceDefaultsDeclared() {
+    declared_ = true;
+    for (const auto& f : ed_.faces()) builtin_[f.name] = current(f.name);
+    for (const auto& [name, f] : pending_) {
+      applyFace(name, f);
+      savedFaces_[name] = f;
+    }
+    pending_.clear();
   }
 
   // ---- 顔
@@ -224,8 +233,12 @@ class Customize {
         bad.push_back(L"@faces." + name);
         continue;
       }
-      applyFace(name, *f);
-      savedFaces_[name] = *f;
+      if (declared_) {
+        applyFace(name, *f);
+        savedFaces_[name] = *f;
+      } else {
+        pending_[name] = *f;  // 読めるかだけ今確かめ（上の bad）、当てるのは顔の既定の宣言の後
+      }
     }
     return bad;
   }
@@ -514,6 +527,8 @@ class Customize {
   Editor& ed_;
   std::map<std::wstring, View> views_;
   std::map<std::wstring, FaceSpec> builtin_, savedFaces_;
+  std::map<std::wstring, FaceSpec> pending_;  // 顔の既定の宣言より前に読んだ custom.json の @faces
+  bool declared_ = false;                     // 顔の既定の宣言（faces.js）を読み終えたか
   std::set<std::wstring> bad_;      // custom.json で読めなかった顔（ディスクのまま残す）
   std::set<std::wstring> touched_;  // この起動で利用者が customize で触った顔
 };
@@ -529,6 +544,7 @@ void registerCustomizeFeature(Editor& ed) {
 
   ed.options().facesForSave = [c](const Value& disk) { return c->facesForSave(disk); };
   ed.options().loadFaces = [c](const Value& faces) { return c->loadFaces(faces); };
+  ed.onFaceDefaultsDeclared.push_back([c] { c->faceDefaultsDeclared(); });
   // 値が変わったらすぐ画面に効かせ、開いている *Customize* を描き直す
   const auto before = ed.options().onChanged;
   ed.options().onChanged = [e, c, before](const std::wstring& name) {
