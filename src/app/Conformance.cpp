@@ -18,6 +18,7 @@
 #include "../core/Core.h"
 #include "../features/ai/Secrets.h"
 #include "../features/remote/RemoteServer.h"
+#include "FakeProvider.h"
 #include "nem/core/FileIO.h"
 
 namespace nem::core {
@@ -136,7 +137,23 @@ struct Report {
   void line(const std::wstring& s) { text += s + L"\n"; }
 };
 
-bool runScript(const fs::path& path, const std::wstring& resourceDirectory, const fs::path& root, Report& report) {
+// setup.files・setup.home と同じ形（相対パス → 中身。`base64:` で始まれば残りをバイト列として）の置き方
+void writeFiles(const fs::path& dir, const Value& files) {
+  std::error_code ec;
+  for (const auto& kv : files.object) {
+    const fs::path p = dir / kv.first;
+    fs::create_directories(p.parent_path(), ec);
+    const std::string bytes = kv.second.s.rfind(L"base64:", 0) == 0 ? base64Decode(kv.second.s.substr(7)) : wideToUtf8(kv.second.s);
+    std::ofstream o(p, std::ios::binary);
+    o.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+  }
+}
+
+// 台本の外から NEM_TEST_AI_ENDPOINT が与えられていたときの値（scripts\generate-test.ps1・doctor-test.ps1 の python の偽の提供元）。
+// setup.llm の無い台本だけ、それを使い続ける
+std::optional<std::wstring> externalAiEndpoint;
+
+bool runScript(const fs::path& path, const std::wstring& resourceDirectory, const fs::path& root, Report& report, FakeProvider& provider) {
   const std::wstring stem = path.stem().wstring();
   const auto raw = readBytes(path);
   if (!raw) {
@@ -156,15 +173,9 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
   std::error_code ec;
   fs::remove_all(tmp, ec);
   fs::create_directories(tmp, ec);
-  if (const Value* setup = script.get(L"setup"))
-    if (const Value* files = setup->get(L"files"))
-      for (const auto& kv : files->object) {
-        const fs::path p = tmp / kv.first;
-        fs::create_directories(p.parent_path(), ec);
-        const std::string bytes = kv.second.s.rfind(L"base64:", 0) == 0 ? base64Decode(kv.second.s.substr(7)) : wideToUtf8(kv.second.s);
-        std::ofstream o(p, std::ios::binary);
-        o.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-      }
+  const Value* setup = script.get(L"setup");
+  if (setup)
+    if (const Value* files = setup->get(L"files")) writeFiles(tmp, *files);
 
   const std::wstring tmpNative = tmp.wstring();
   const std::wstring tmpSlash = replaceAll(tmpNative, L"\\", L"/");
@@ -179,13 +190,31 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
   // 一時ディレクトリの外に置く（Dired などの一覧に混ざらないように）
   const fs::path stateDirectory = root / (stem + L".state");
   fs::remove_all(stateDirectory, ec);
+  fs::create_directories(stateDirectory, ec);
   SetEnvironmentVariableW(L"NEM_HOME", stateDirectory.c_str());
-  // nem.win の自前の台本（tests\generate）だけ: setup.llmKeys の試験の鍵を入れる。試験の形（NEM_TEST_AI_ENDPOINT）のときだけ。
-  // それ以外では資格情報マネージャーに書かないよう、ここで必ず止める。
+  // setup.home（packages.md §12.1）: 偽の状態の置き場（一時ディレクトリの外・この台本の NEM_HOME）に置き、起動時の読み込みの順どおりに読ませる。
+  // 無ければ今まで通り何も読まない（隔離）。setup.args は起動の引数（-q・--no-init-file）
+  const Value* home = setup ? setup->get(L"home") : nullptr;
+  if (home) writeFiles(stateDirectory, *home);
+  bool quick = false;
+  if (const Value* args = setup ? setup->get(L"args") : nullptr)
+    for (const Value& a : args->list)
+      if (a.isString() && (a.s == L"-q" || a.s == L"--no-init-file")) quick = true;
+  // setup.llm（conformance.md §2）: 偽の提供元を使う。無い台本も差し替えて、返事は 500 にする（本物の通信をしない）。
+  // 外から試験の口が与えられていて setup.llm の無い台本（tests\generate・tests\doctor）はその口を使う。
+  const Value* llm = setup ? setup->get(L"llm") : nullptr;
+  if (externalAiEndpoint && !llm) {
+    SetEnvironmentVariableW(L"NEM_TEST_AI_ENDPOINT", externalAiEndpoint->c_str());
+  } else {
+    provider.setReplies(llm ? *llm : Value::null());
+    SetEnvironmentVariableW(L"NEM_TEST_AI_ENDPOINT", provider.endpoint().c_str());
+  }
+  // setup.llmKeys: 試験の鍵（試験の形ではメモリの上だけ。資格情報の保管庫・環境変数は見ない）。前の台本の鍵は持ち越さない。
+  // 試験の形でなければ資格情報マネージャーに書かないよう、ここで必ず止める。
   if (nem::assist::testAiEndpoint()) {
     nem::assist::Secrets secrets;
-    for (const wchar_t* provider : {L"anthropic", L"openai", L"gemini", L"grok"}) secrets.erase(provider);  // 前の台本の鍵を持ち越さない
-    if (const Value* setup = script.get(L"setup"))
+    for (const wchar_t* provider : {L"anthropic", L"openai", L"gemini", L"grok"}) secrets.erase(provider);
+    if (setup)
       if (const Value* keys = setup->get(L"llmKeys"))
         for (const auto& kv : keys->object) secrets.write(kv.first, wideToUtf8(kv.second.s));
   }
@@ -197,7 +226,8 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
   core::EditorConfig config;
   config.resourceDirectory = resourceDirectory;
   config.startDirectory = tmpNative;
-  config.loadUserFiles = false;  // 利用者の custom.json・init.js を読まない・外の口を開けない
+  config.loadUserFiles = home != nullptr;  // setup.home が無ければ custom.json・init.js・scripts を読まない・外の口を開けない
+  config.quick = quick;
   core->configure(config);
   core->start();
   core::Editor& ed = core->editor();
@@ -326,6 +356,14 @@ int conformance(const std::wstring& out, const std::vector<std::wstring>& script
   for (const wchar_t* v : {L"ANTHROPIC_API_KEY", L"OPENAI_API_KEY", L"GEMINI_API_KEY", L"GOOGLE_API_KEY", L"XAI_API_KEY", L"GROK_API_KEY",
                            L"OLLAMA_HOST", L"NEM_SOCKET"})
     SetEnvironmentVariableW(v, nullptr);
+  externalAiEndpoint = nem::assist::environmentVariable(L"NEM_TEST_AI_ENDPOINT");
+  FakeProvider provider;
+  if (!provider.start()) {
+    std::ofstream o(fs::path(core::absolutePath(out, core::startupDirectory())), std::ios::binary | std::ios::trunc);
+    o << "FAIL : 偽の提供元（127.0.0.1）を起こせません
+";
+    return 1;
+  }
   const std::wstring cwd = core::startupDirectory();
   const std::wstring outPath = core::absolutePath(out, cwd);
   wchar_t tempBuf[MAX_PATH];
@@ -345,7 +383,7 @@ int conformance(const std::wstring& out, const std::vector<std::wstring>& script
   for (const auto& s : scripts) {
     ++total;
     const fs::path p = core::absolutePath(s, cwd);
-    if (runScript(p, resourceDirectory, root, report)) ++passed;
+    if (runScript(p, resourceDirectory, root, report, provider)) ++passed;
     flush();
     if (report.text.find(L"ABORT " + p.stem().wstring() + L":") != std::wstring::npos) {
       report.line(L"--- " + std::to_wstring(passed) + L" / " + std::to_wstring(total) + L" 本合格（打ち切り）");
@@ -356,6 +394,7 @@ int conformance(const std::wstring& out, const std::vector<std::wstring>& script
   report.line(L"--- " + std::to_wstring(passed) + L" / " + std::to_wstring(total) + L" 本合格");
   flush();
   fs::current_path(fs::path(cwd), ec);
+  provider.stop();
   fs::remove_all(root, ec);
   return passed == total ? 0 : 1;
 }

@@ -133,7 +133,7 @@ if(EXISTS "${NEM_WEBVIEW2_SDK}/build/native/include/WebView2.h")
   target_link_libraries(NemPreview PRIVATE "${NEM_WEBVIEW2_SDK}/build/native/x64/WebView2LoaderStatic.lib" version advapi32)
 endif()
 
-add_executable(nem WIN32 src/app/main.cpp src/app/Drive.cpp src/app/Conformance.cpp)
+add_executable(nem WIN32 src/app/main.cpp src/app/Drive.cpp src/app/Conformance.cpp src/app/FakeProvider.cpp)
 target_link_libraries(nem PRIVATE NemCore NemJsHost NemShell NemPreview)
 
 # ビルドの版（commit・日時）。毎回のビルドで generated/build_info.h を書き直し、M-x version（NemCore）と

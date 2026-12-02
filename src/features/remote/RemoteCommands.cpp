@@ -48,10 +48,11 @@ nem::RemoteHost makeHost(Editor& ed, std::shared_ptr<Gate> gate) {
   return h;
 }
 
-// 窓なしの確かめの起動（--drive・--dump-registry）は利用者の口を開けない（NEM_SOCKET を与えたときだけ）。
+// 窓なしの確かめの起動（--drive・--dump-registry・--conformance）は利用者の口を開けない（NEM_SOCKET を与えたときだけ）。
 bool isHeadlessLaunch() {
   const std::wstring line = GetCommandLineW();
-  return line.find(L"--drive") != std::wstring::npos || line.find(L"--dump-registry") != std::wstring::npos;
+  return line.find(L"--drive") != std::wstring::npos || line.find(L"--dump-registry") != std::wstring::npos ||
+         line.find(L"--conformance") != std::wstring::npos;
 }
 
 void openSocket(Editor& ed, const std::shared_ptr<RemoteState>& st) {
