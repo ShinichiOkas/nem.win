@@ -5,6 +5,10 @@ param([string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
+# AD-1・AD-2 の適合（再発防止）。基線に無い違反・登録簿の不整合があればここで止める（docs\spec-ad1-commands.md §3）
+$ps = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "ad1-check.ps1") -Exe $Exe
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL ad1-check（AD-1 の違反。scripts\ad1-check.ps1 の出力を見る）"; exit 1 }
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-regress-" + $PID)
 New-Item -ItemType Directory -Force -Path $work, (Join-Path $work "dir\sub") | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)

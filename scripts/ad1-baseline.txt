@@ -1,0 +1,15 @@
+# AD-1 の基線（scripts\ad1-check.ps1）。行: ファイル|規則|件数|理由。是正が進むたびに減らし、最後に空にする。
+# 規則: R1 キー名の直接比較 / R2 KeyReader の onKey / R3 handleKey(L"…") の呼び出し / R5 shell が直にバッファを変える
+include/nem/core/Editor.h|R2|1|KeyReader の仮想関数 onKey の宣言。読み取りの状態をキーマップを持つモードに統一したら（spec-ad1-commands §4 段 2〜）消す
+src/core/CoreCommands.cpp|R3|3|universal-argument・negative-argument・digit-argument がキーを呼ぶ逆向き。前置引数をコマンドに直す（段 2・§2.6）
+src/core/Help.cpp|R1|2|describe-key の KeySequenceReader の C-g・C-x/M-x/C-c の判定。段 3 で read-key-sequence の作りに
+src/core/Help.cpp|R2|1|KeySequenceReader（<f1> k・<f1> c の 1 打ずつ読む）。Emacs では read-key-sequence の中。段 3
+src/core/Run.cpp|R1|9|前置引数 C-u・M-数字・M-- と C-g の直接処理（handleKey）。universal-argument-map に直す（段 2）
+src/core/Run.cpp|R2|2|OneChar（read-char）・YesNoKey（y-or-n-p）の KeyReader。y-or-n-p-map に直す（段 2）
+src/core/SearchCommands.cpp|R1|13|isearch・query-replace がキー名を直接比べている。isearch-mode-map・query-replace-map に直す（段 1・段 2）
+src/core/SearchCommands.cpp|R2|2|ISearch・QueryReplaceReader の onKey（段 1・段 2）
+src/features/edit/Macros.cpp|R1|1|C-x e の直後の e（Emacs の kmacro の repeat 用の一時マップ set-transient-map）。段 2
+src/features/edit/Macros.cpp|R2|1|AgainReader の onKey。transient map に直す（段 2）
+src/features/edit/Registers.cpp|R1|1|レジスタ名を 1 打読む read-char の SPC の直し。read-char は対象外の読み取りだが SPC の比較は翻訳に出す（段 3）
+src/features/terminal/Terminal.cpp|R1|2|キー事象の修飾（M-・C-）の文字列を端末の送出へ翻訳する所。キーの翻訳層として Terminal 側へ寄せる（段 4。端末のキー送出は対象外・§2.7）
+src/features/terminal/TerminalSession.cpp|R1|2|char モードのキーの振り分け（C-x・M-x・C-c・<f10>→エディタ、C-y→貼り付け）。端末用キーマップ（terminal-char-mode-map）の割り当てに直す（段 4）
