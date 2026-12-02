@@ -84,6 +84,4 @@ nem.win の実装のバグ（宣言も仕様の古さも根拠にならない差
 
 ## 実機と main の食い違い（参考）
 
-`out
-em
-em.exe` は 0.1.12（段 8a のビルド）で、`-Static`（main の `js\worker.js`）とは `bindKey` の引数の数が違う。実機つきの完全な回は、main に入った版を `build.ps1` で置いた後に走らせる。
+`out\nem\nem.exe` は 0.1.12（段 8a のビルド）で、`-Static`（main の `js\worker.js`）とは `bindKey` の引数の数が違う。実機つきの完全な回は、main に入った版を `build.ps1` で置いた後に走らせる。
