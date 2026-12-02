@@ -225,39 +225,55 @@ Add (New-IfaceRec -Family $fam -Id "const:default-tool-count" -Attrs @{ value = 
 
 # ---------------------------------------------------------------- win の実機（偽の提供元。-Static では取らない）
 if (-not $Ctx.Static) {
-    $js = New-Object System.Text.StringBuilder
-    [void]$js.Append("sleep 1500`n")
-    foreach ($n in "ollama", "anthropic", "openai", "gemini", "grok") {
-        [void]$js.Append((Get-DriveEval ('nem.call("switch-to-buffer",{name:"*o-' + $n + '*"});nem.insert("hi");nem.call("mark-whole-buffer");nem.call("llm",{provider:"' + $n + '"});1')))
-        if ($n -ne "gemini") { [void]$js.Append((Get-DriveEval ('nem.call("ai",{task:"x",provider:"' + $n + '"});1') 1500)) }
-        [void]$js.Append((Get-DriveEval ('nem.call("llm-select-provider",{provider:"' + $n + '"});nem.call("llm-list-models");1')))
-    }
-    [void]$js.Append("sleep 1500`n")
-    [void]$js.Append("key M-x`ntype llm-set-api-key`nkey RET`ndump rt1`ntype anthropic`nkey RET`ndump rt2`ntype secret`nkey RET`ndump rt3`n")
-    [void]$js.Append("key M-x`ntype llm-set-api-key`nkey RET`ntype anthropic`nkey RET`nkey RET`ndump rt4`n")
-    [void]$js.Append("key M-x`ntype llm-select-provider`nkey RET`ndump rt5`nkey C-g`n")
-    [void]$js.Append("key M-x`ntype llm-set-model`nkey RET`nsleep 1500`ndump rt6`nkey C-g`n")
-    $pr = Invoke-AiFakeProbe $Ctx $js.ToString()
-    # 受けた要求 → 提供元・流れ
+    # 偽の提供元への要求は、台本の固定の待ちだけでは負荷（ほかの nem・ビルド）で揺れる（#80: 前の提供元の AI がまだ走っていて ai が断られる・要求が届く前に台本が進む）。
+    # 条件で待つ: 期待する要求（提供元ごとの oneshot・list・agent）が記録に揃うまで、揃わなかった提供元だけを別の台本で最大 3 回やり直す（待ちは回ごとに伸ばす）。
     $hostProv = @{ "localhost" = "ollama"; "api.anthropic.com" = "anthropic"; "api.openai.com" = "openai"; "api.x.ai" = "grok"; "generativelanguage.googleapis.com" = "gemini" }
     $interesting = New-Object System.Collections.Generic.HashSet[string]
     foreach ($n in $cells11.Keys) { foreach ($h in (Get-HeaderNamesFromText $cells11[$n].auth)) { [void]$interesting.Add($h) } }
     [void]$interesting.Add("content-type"); [void]$interesting.Add("anthropic-beta")
     $seen = @{}
-    foreach ($r in $pr.requests) {
-        $m = [regex]::Match([string]$r.path, '^/([^/]+)(/.*)$')
-        if (-not $m.Success -or -not $hostProv.ContainsKey($m.Groups[1].Value)) { continue }
-        $prv = $hostProv[$m.Groups[1].Value]
-        $path = $m.Groups[2].Value -replace '/models/[^/:]+:', '/models/<model>:'
-        $keys = @(); $isAgent = $false
-        if ($null -ne $r.body) { $keys = @($r.body.PSObject.Properties.Name | Sort-Object); $isAgent = $keys -contains "tools" }
-        $flow = if ($r.method -eq "GET") { "list" } elseif ($isAgent) { "agent" } else { "oneshot" }
-        $id = "req:" + $flow + ":" + $prv
-        if ($seen.ContainsKey($id)) { continue }
-        $seen[$id] = $true
-        $hs = @($r.headers | Where-Object { $interesting.Contains($_) } | Sort-Object -Unique)
-        Add (New-IfaceRec -Family $fam -Id $id -Attrs @{ method = $r.method; path = $path; headers = ($hs -join ","); bodyKeys = ($keys -join ",") })
+    $pending = @("ollama", "anthropic", "openai", "gemini", "grok")
+    $driveFirst = ""
+    for ($attempt = 1; $attempt -le 4 -and $pending.Count -gt 0; $attempt++) {
+        $scale = [Math]::Min($attempt, 3)
+        $js = New-Object System.Text.StringBuilder
+        [void]$js.Append("sleep $(1500 * $scale)`n")
+        foreach ($n in $pending) {
+            [void]$js.Append((Get-DriveEval ('nem.call("switch-to-buffer",{name:"*o-' + $n + '*"});nem.insert("hi");nem.call("mark-whole-buffer");nem.call("llm",{provider:"' + $n + '"});1') (900 * $scale)))
+            if ($n -ne "gemini") { [void]$js.Append((Get-DriveEval ('nem.call("ai",{task:"x",provider:"' + $n + '"});1') (1500 * $scale))) }
+            [void]$js.Append((Get-DriveEval ('nem.call("llm-select-provider",{provider:"' + $n + '"});nem.call("llm-list-models");1') (900 * $scale)))
+        }
+        [void]$js.Append("sleep $(1500 * $scale)`n")
+        if ($attempt -eq 1) {
+            [void]$js.Append("key M-x`ntype llm-set-api-key`nkey RET`ndump rt1`ntype anthropic`nkey RET`ndump rt2`ntype secret`nkey RET`ndump rt3`n")
+            [void]$js.Append("key M-x`ntype llm-set-api-key`nkey RET`ntype anthropic`nkey RET`nkey RET`ndump rt4`n")
+            [void]$js.Append("key M-x`ntype llm-select-provider`nkey RET`ndump rt5`nkey C-g`n")
+            [void]$js.Append("key M-x`ntype llm-set-model`nkey RET`nsleep 1500`ndump rt6`nkey C-g`n")
+        }
+        $pr = Invoke-AiFakeProbe $Ctx $js.ToString()
+        if ($attempt -eq 1) { $driveFirst = $pr.drive }
+        # 受けた要求 → 提供元・流れ
+        foreach ($r in $pr.requests) {
+            $m = [regex]::Match([string]$r.path, '^/([^/]+)(/.*)$')
+            if (-not $m.Success -or -not $hostProv.ContainsKey($m.Groups[1].Value)) { continue }
+            $prv = $hostProv[$m.Groups[1].Value]
+            $path = $m.Groups[2].Value -replace '/models/[^/:]+:', '/models/<model>:'
+            $keys = @(); $isAgent = $false
+            if ($null -ne $r.body) { $keys = @($r.body.PSObject.Properties.Name | Sort-Object); $isAgent = $keys -contains "tools" }
+            $flow = if ($r.method -eq "GET") { "list" } elseif ($isAgent) { "agent" } else { "oneshot" }
+            $id = "req:" + $flow + ":" + $prv
+            if ($seen.ContainsKey($id)) { continue }
+            $seen[$id] = $true
+            $hs = @($r.headers | Where-Object { $interesting.Contains($_) } | Sort-Object -Unique)
+            Add (New-IfaceRec -Family $fam -Id $id -Attrs @{ method = $r.method; path = $path; headers = ($hs -join ","); bodyKeys = ($keys -join ",") })
+        }
+        $pending = @($pending | Where-Object {
+            $n = $_
+            -not ($seen.ContainsKey("req:oneshot:$n") -and $seen.ContainsKey("req:list:$n") -and ($n -eq "gemini" -or $seen.ContainsKey("req:agent:$n")))
+        })
+        if ($pending.Count -gt 0 -and $attempt -lt 4) { Write-Host ("[ai] 要求が揃わない提供元をやり直す（" + ($pending -join ",") + "。" + $attempt + " 回目）") }
     }
+    $pr = [pscustomobject]@{ drive = $driveFirst }
     # 実行時に組み立てる文言（ミニバッファの問い・結果）: 台本の画面の行に雛形が当たるか
     [System.IO.File]::WriteAllText((Join-Path $Ctx.OutDir "ai-probe\drive.txt"), $pr.drive, $script:Utf8)
     $screen = @($pr.drive -split "`n" | Where-Object { $_ -match '^(mb|echo): ' } | ForEach-Object { ($_ -replace '^(mb|echo): ', '').Trim() })

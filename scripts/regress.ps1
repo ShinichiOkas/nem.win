@@ -24,6 +24,10 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL sync-spec の試験（tests\sync-spe
 # インストーラ（files-state.md 5.1）: 稼働中の nem は止めずに致命・自己検査が失敗なら配置しない・消してから置く（隔離・ビルドしない。tests\install\run.ps1）
 & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\install\run.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL インストーラの試験（tests\install\run.ps1）"; exit 1 }
+# 共通仕様が OS ニュートラルであること（OS 名・OS の API・実装名・OS 流の表記・実装のソース参照が無い。検査の本体は nem.mac の scripts/spec-neutral-check.py）。
+# OS の差分は docs\osdepend\ へ・実装メモは docs\spec-*-impl-win.md へ（仕様の本文に書かない）。違反があれば仕様を直すのは nem.mac
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "spec-neutral-check.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL spec-neutral-check（共通仕様に OS の名前・実装名・OS 流の表記がある。scripts\spec-neutral-check.ps1 の出力を見て nem.mac の docs/spec を直す）"; exit 1 }
 # AD-1・AD-2 の適合（再発防止）。基線に無い違反・登録簿の不整合があればここで止める（docs\spec\ad1-commands.md §3）
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "ad1-check.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL ad1-check（AD-1 の違反。scripts\ad1-check.ps1 の出力を見る）"; exit 1 }

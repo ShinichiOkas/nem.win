@@ -159,3 +159,15 @@ nem.mac には AppleScript・サービス・Dock メニュー・ドラッグ＆�
 - `docs/decisions.md` の W-40（仮）。**根拠欄は 2 つに分ける**: 利用者の指示（原文・2026-12-03: 「全部の実装を『基本思想（AD-1）』に従ったものに直せ」・大原則・キー割り当ての宣言を JS へ）と、設計の決定（キー状態の統一・`when`・`digit` 引数・マウスのキー事象化・query-replace の答えのコマンド化・`nem.bindKey` の第 3 引数ほか。根拠は大原則・AD-1・AD-2・AD-5・Emacs の一次資料）。
 - 根拠にした一次資料: GNU Emacs `lisp/isearch.el`・`replace.el`・`subr.el`・`simple.el`・`kmacro.el`（master・2026-12-03 に取得して読んだ）、`external/nem.mac/docs/architecture.md` AD-1・AD-2・AD-5、`docs/spec/features.md` §9・§5、`keys.md` §4、`commands.md` §9・§11、`display.md` §8、`js-api.md` §3。nem.win の読んだ所: `SearchCommands.cpp`・`Run.cpp`・`CoreCommands.cpp`・`Help.cpp`・`Macros.cpp`・`Keymap.cpp`・`Registers.cpp`・`TerminalSession.cpp`。nem.mac の読んだ所: `ISearch.swift`・`Editor.swift`（役の洗い出しで `Sources/` 全体）。
 - 基線の場所と理由は `scripts/ad1-baseline.txt`（場所で照合。理由は誰がどう直すか・どの段か）。
+
+### 5.1 共通仕様から移した実装の進み・決定の出どころ（2026-12-03・OS ニュートラルの検査 `spec-neutral-check` の違反 35 件の是正）
+
+共通仕様（docs/spec）の本文に書かれていた nem.win の進み・Windows の決定番号・追跡表の番号を、本文から外してここに残す。仕様の意味は変えていない。
+
+- 実装の進み（ad1-commands §6.1・§6.7・§7.4・§9 の表の「段」）: 段 2 は nem.win 0.1.23 で実装・段 7（isearch の残り 30 コマンド・query-replace の残り 12）は 0.1.29 で実装（その後 0.1.35〜0.1.36 で §6.7 を直した）・段 8b（`faces.js`・機能のモードのキーの監査・R7 の基線を恒久の行だけに）も実装済み。Mac は未追従（nem.mac の issue）。
+- 決定の出どころ（W-16・S-90）: concepts の「変更の印が下りる」（S-90 の 1）・concepts のレジスタはバッファの同一性（S-90 の 2）・concepts の連続入力の結合（S-90 の 4）・commands のマクロの誤りで記録を捨てる（S-90 の 5）・commands の再生で last-command（S-90 の 6）。台本は `35-decided-c`（S-33・S-39・S-48・S-88・S-90）。
+- 決定の出どころ（W-20・S-88）: `*Messages*`（concepts §10）と mark ring（concepts §4.2）は、W-20 の「作らない」を取り下げ、Emacs と同じに作ると 2026-12-03 に決めた。
+- 決定の出どころ（W-32 ①・S-63 の 3）: display §1 の、桁より広い字形は桁の頭から描き右へはみ出してよい。
+- 決定の出どころ（W-12・S-11）: features §2・§3 の場所の行の正規表現（ボリューム名 `C:`・MSVC の `a.c(12,5):`）。README の変更履歴の同じ項。
+- 決定の出どころ（S-60）: terminal §7.5 の貼り付けの終わりの制御列 `ESC [ 201 ~` の除去。
+- find-file の行つきの口（commands §11・registry.json の `find-file` の doc）の Windows の具体（ジャンプリストなど）は `docs/osdepend/ad1-commands.md`。

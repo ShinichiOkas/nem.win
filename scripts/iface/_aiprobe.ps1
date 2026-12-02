@@ -86,8 +86,16 @@ function Invoke-AiFakeProbe([hashtable]$Ctx, [string]$DriveScriptText) {
     try {
         $until = (Get-Date).AddSeconds(15)
         while (-not (Test-Path -LiteralPath $portFile) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 100 }
-        Start-Sleep -Milliseconds 200
-        $port = [System.IO.File]::ReadAllText($portFile).Trim()
+        $port = ""
+        while ((Get-Date) -lt $until) {   # ポートのファイルが読めて、実際に接続できるまで待つ（固定の待ちにしない。#80）
+            try { $port = [System.IO.File]::ReadAllText($portFile).Trim() } catch { $port = "" }
+            if ($port -match '^\d+$') {
+                $tcp = New-Object System.Net.Sockets.TcpClient
+                try { $tcp.Connect("127.0.0.1", [int]$port); break } catch { $port = "" } finally { $tcp.Close() }
+            }
+            Start-Sleep -Milliseconds 100
+        }
+        if (-not $port) { throw "偽の提供元が立ち上がらない（ポートのファイルか接続）" }
         $envs = @{ NEM_TEST_AI_ENDPOINT = "http://127.0.0.1:$port"; ANTHROPIC_API_KEY = "k"; OPENAI_API_KEY = "k"; GEMINI_API_KEY = "k"; XAI_API_KEY = "k" }
         foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
         $script = Join-Path $dir "probe.txt"

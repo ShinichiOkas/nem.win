@@ -15,6 +15,10 @@ $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 $out = Join-Path $tmp "out.txt"
 . (Join-Path $PSScriptRoot "lock.ps1")
+# 暖めた WebView2 の雛形があれば写す（空のプロファイルの初回の起動は混んでいると 90 秒を超える。#72・#80。雛形が無ければ空のまま）
+. (Join-Path $PSScriptRoot "webview-profile.ps1")
+$tplRoot = Join-Path (Split-Path $PSScriptRoot -Parent) ("out\webview2-template\" + (Get-NemWebViewRuntimeVersion))
+if (Test-Path -LiteralPath (Join-Path $tplRoot "ready")) { Copy-NemWebViewProfile -Template $tplRoot -LocalDir (Join-Path $tmp "local") }
 $lock = Enter-NemLock
 try {
     $p = Start-Process -FilePath (Resolve-Path $Exe).Path -ArgumentList "--drive", ('"' + (Resolve-Path $Script).Path + '"'), ('"' + $out + '"') -WorkingDirectory $WorkDir -PassThru
