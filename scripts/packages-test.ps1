@@ -112,7 +112,7 @@ try {
         }
         # 読み込みの順: built-in → a → b → f → init（名前の順・init.js が最後）。読まない物は評価されない
         Check "default.order" $out.Contains("a,b,f,init C=undefined D=undefined G=undefined H=undefined TEMP=undefined") "ORDER が違う"
-        foreach ($row in @("user:a loaded 1.2 []", "user:b loaded null []", "user:f loaded null []", "user:e error null [SyntaxError", "user:c skipped null [nosuch 1 が要る", "user:d skipped null [Package-Requires の形が読めない", "built-in:packages loaded 1.1 []", "built-in:doctor loaded null []", "user:doctor loaded null []")) {
+        foreach ($row in @("user:a loaded 1.2 []", "user:b loaded null []", "user:f loaded null []", "user:e error null [SyntaxError", "user:c skipped null [nosuch 1 が要る", "user:d skipped null [Package-Requires の形が読めない", "built-in:packages loaded 1.2 []", "built-in:doctor loaded null []", "user:doctor loaded null []")) {
             Check "default.row $row" $out.Contains($row) "表に無い"
         }
         Check "default.no-temp-files" (-not $out.Contains("user:#y") -and -not $out.Contains("user:s ") -and -not $out.Contains("user:w ") -and -not $out.Contains("user:z") -and -not $out.Contains(":.#x")) "一時ファイル・下位・.txt が表にある"
@@ -193,6 +193,65 @@ try {
         Check "list.user-dir-line" $out.Contains("user package の置き場: ") "user package の置き場の行（user-scripts-directory の絶対パス）"
         Check "list.describe-key" $out.Contains("パッケージ ") "? で説明が出ない"
         Check "list.q-closes" $out.Contains("##### dump") "q"
+    }
+
+    # Emacs の package-menu-mode-map（package.el 3127-3154）・special-mode-map（simple.el 580-590）と同じキー。
+    # RET = package-menu-describe-package・g・r = revert-buffer（revert-buffer-function）・i d x U = 予約（未実装と答える）
+    Run-Scenario "list-packages-keys" {
+        $d = New-Home "listkeys"
+        $lines = @("key M-x", "type list-packages", "key RET", "dump",
+                   "key RET", "dump",
+                   "key q", "dump",
+                   "key M-:", "type nem.setBufferText('*Packages*', 'JUNKTEXT1'); 1", "key RET", "dump",
+                   "key g", "dump",
+                   "key M-:", "type nem.setBufferText('*Packages*', 'JUNKTEXT2'); 1", "key RET", "dump",
+                   "key r", "dump",
+                   "key i", "dump", "key d", "dump", "key x", "dump", "key U", "dump")
+        $out = Invoke-Drive $d $lines
+        $parts = $out -split "##### dump"
+        Check "keys.sections" ($parts.Count -ge 12) "dump の数: $($parts.Count)"
+        if ($parts.Count -ge 12) {
+            Check "keys.list-opened" ($parts[1].Contains("*Packages*") -and $parts[1].Contains("名前")) "list-packages"
+            Check "keys.ret-describes" $parts[2].Contains("パッケージ ") "RET が package-menu-describe-package でない"
+            Check "keys.q-back" ($parts[3].Contains("*Packages*") -and $parts[3].Contains("名前")) "q で *Packages* へ戻らない"
+            Check "keys.junk1" ($parts[4].Contains("JUNKTEXT1")) "前提の書き換えが効かない"
+            Check "keys.g-reverts" ($parts[5].Contains("名前") -and -not $parts[5].Contains("JUNKTEXT1") -and -not $parts[5].Contains("読み直せません")) "g が revert-buffer（モードの revert）で読み直さない"
+            Check "keys.junk2" ($parts[6].Contains("JUNKTEXT2")) "前提の書き換えが効かない（2）"
+            Check "keys.r-reverts" ($parts[7].Contains("名前") -and -not $parts[7].Contains("JUNKTEXT2") -and -not $parts[7].Contains("読み直せません")) "r が revert-buffer でない"
+            foreach ($pair in @(@(8, "i", "package-menu-mark-install"), @(9, "d", "package-menu-mark-delete"), @(10, "x", "package-menu-execute"), @(11, "U", "package-menu-mark-upgrades"))) {
+                Check "keys.reserved-$($pair[1])" $parts[$pair[0]].Contains("未実装: $($pair[2])") "$($pair[1]) が「未実装: $($pair[2])」と答えない"
+            }
+        }
+    }
+
+    # 予約の 4 コマンドは登録簿で implemented: false（CLAUDE.md の決まり: 中身が無いコマンドは defineUnimplemented）。package-menu-refresh は持たない
+    Run-Scenario "registry" {
+        $d = New-Home "registry"
+        $reg = Join-Path $d "registry.json"
+        $envs = @{ NEM_HOME = (Join-Path $d "home"); USERPROFILE = $d; LOCALAPPDATA = (Join-Path $d "local"); NEM_NO_SHELL_REGISTER = "1"
+            NEM_NO_CLIPBOARD = "1"; NEM_NO_CREDENTIALS = "1"; NEM_SHELL_OFFSCREEN = "1" }
+        $saved = @{}
+        $lock = Enter-NemLock
+        try {
+            foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
+            $p = Start-Process -FilePath $Exe -ArgumentList @("--dump-registry", ('"' + $reg + '"')) -WorkingDirectory $d -PassThru -WindowStyle Hidden
+            $null = $p.Handle
+            if (-not $p.WaitForExit(90000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; Write-Host "FAIL timeout"; $script:fail++ }
+        } finally {
+            Exit-NemLock $lock
+            foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
+        }
+        Check "registry.written" (Test-Path -LiteralPath $reg) "registry.json が出ない"
+        if (Test-Path -LiteralPath $reg) {
+            $j = Get-Content -Raw -Encoding UTF8 -LiteralPath $reg | ConvertFrom-Json
+            $cmds = @{}
+            foreach ($c in $j.commands) { $cmds[$c.name] = $c }
+            foreach ($n in @("package-menu-mark-install", "package-menu-mark-delete", "package-menu-execute", "package-menu-mark-upgrades")) {
+                Check "registry.$n" ($cmds.ContainsKey($n) -and $cmds[$n].implemented -eq $false) "$n が implemented: false でない"
+            }
+            Check "registry.no-package-menu-refresh" (-not $cmds.ContainsKey("package-menu-refresh")) "package-menu-refresh が残っている（Emacs では revert-buffer の旧名）"
+            Check "registry.list-packages-implemented" ($cmds.ContainsKey("list-packages") -and $cmds["list-packages"].implemented -eq $true) "list-packages"
+        }
     }
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue

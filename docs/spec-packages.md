@@ -194,7 +194,7 @@ js-api.md §3 の節のまとまりを機能にする（37 個の関数＋`platf
 | `buffer` | `message`・`insert`・`point`・`gotoChar`・`bufferString`・`bufferName`・`lineText`・`lineCount`・`currentLine`・`charCount`・`lineStart`・`setBufferText`・`findFile` | 3.1 | 1.0 |
 | `command` | `call`・`commands`・`runCommand`・`keys`・`bindKey`・`defineCommand` | 3.2 | 1.0 |
 | `option` | `defineOption`・`setOption`・`getOption` | 3.3 | 1.0 |
-| `mode` | `defineMajorMode`・`defineMinorMode`・`highlight` | 3.4 | 1.0 |
+| `mode` | `defineMajorMode`・`defineMinorMode`・`highlight` | 3.4 | **1.1**（2026-12-03。`defineMajorMode` の鍵 `revert` を足した〈小版。S-91〉。`packages.js` が要る） |
 | `hook` | `addHook`・`removeHook` | 3.5 | 1.0 |
 | `face` | `setFace`・`setModeSyntax`・`setSurvivalCard` | 3.6 | 1.0 |
 | `project` | `defineProjectType`・`fileExists`・`readFile` | 3.7 | 1.0 |
@@ -296,7 +296,7 @@ Emacs と同名。**同梱の JS（built-in package）として書く**（nem.wi
 - **`M-x list-packages`**: バッファ `*Packages*`（メジャーモード `package-menu-mode`。`special-mode` から導く＝読み取り専用）。1 行 1 パッケージで、**列の順（必須）**: 名前・版（無ければ `-`）・状態（`loaded`・`skipped`・`error`・`disabled`。Emacs の `installed`・`built-in` に当たる物は「由来」の列）・由来（`built-in`・`user`）・説明。**空白の数と見出しの飾りは参考**。先頭に 1 行: `nem <実行ファイルの版>（共通仕様 <大.小>）  built-in <n>・user <m>`。並びは名前の順（built-in と user を分けない。`name`・`origin`・`status` で引いて同じ名前の 2 行を見分ける）。
   - 同名の 2 行（built-in と user）の両方を出す。
   - **置き場の行（決定 2026-12-03・#52）**: 要約の行の次（列の見出しの前）に `user package の置き場: <user-scripts-directory を絶対パスにした物>` を 1 行出す。無ければ作って `*.js` を置く旨を添える。読むだけで、フォルダは作らない（置き場が見えない問題の解決）。コアは問い合わせの `package-user-directory`（引数なし・戻り値は文字列）を持つ。
-  - **キー（必須）**: `RET`・`?`（その行を `describe-package`）・`g`（読み直し）・`q`（閉じる。`quit-window`）。Emacs の `i`・`d`・`x`・`U`（インストール・削除・実行・更新の印）は**予約**（§9。v1 は押すと `未実装: package-menu-mark-install` など、`defineUnimplemented` と同じ答え）。
+  - **キー（必須。Emacs の `package-menu-mode-map` と同じ。§15.1 の一次資料）**: `RET`・`?`（その行を `package-menu-describe-package`）・`r`（`revert-buffer`）。`g`（`revert-buffer`）・`q`（`quit-window`）は親の `special-mode`（Emacs では `tabulated-list-mode` 経由の `special-mode-map`）から受け継ぐ。**一覧の読み直しは `revert-buffer`** で、`package-menu-mode` が宣言する `revert`（JS の関数。Emacs の `revert-buffer-function`）が行う。`package-menu-refresh` は Emacs でも `revert-buffer` の旧名（`define-obsolete-function-alias`。27.1）なので持たない。Emacs の `i`・`d`・`x`・`U`（インストール・削除・実行・更新の印）は**予約**（§9。コアが `defineUnimplemented` で登録する: 登録簿は `implemented: false`・押すと `未実装: package-menu-mark-install` など）。Emacs のその他のキー（`u`・`DEL`・`~`・`w`・`b`・`h`・`H`・`(`・`/ …` の絞り込み）は、パッケージ管理と一覧の絞り込みが v1 の範囲外なので割り当てない（予約。作るときは Emacs のとおり）。
   - ユーザーに見えるのは UI だけで、中身（パッケージの管理）は無いので、UI ファーストの順で**最初に作れる**（§13 の段階 1）。
 - **`M-x describe-package {name}`**（`C-h P`。引数 `name` は省略できず、対話では補完つきで尋ねる）: `*Help*` に、名前・版・由来・状態・理由・ファイル・説明・要求（満たしているかを `✓`・`✗` で）・`Keywords`・`URL`・`Author` を出す。名前が無ければ誤り `describe-package: 知らないパッケージ: <名前>`（文言は必須）。同名が 2 つあれば両方を続けて出す。
 
@@ -463,6 +463,7 @@ Emacs の根拠: `M-x list-packages` は「パッケージメニューを開く�
 7. 要求の判定で、**ヘッダの `Package-Requires` が壊れていると読まない**理由の文言は `Package-Requires の形が読めない: <先頭 40 字>`。`Version` が壊れていれば版 null で読み、`notes` に出す。
 8. built-in の nem.mac 共通 6 本と `tetris.js`・`doctor.js` はヘッダ無しのまま（バイト不変。`tests/builtin-bytes` で確認）。`packages.js` は nem.win だけの built-in で、最初のヘッダの実例（`Package-Requires: nem 0.1, package 1`）。
 9. 起動の知らせの 3'（`パッケージを読み込まなかった: …`）は、JS の誤りの知らせの**後**・捨てた値の知らせの前に出る。
+10. **モードの宣言に `revert`（JS の関数。引数はバッファの名前）を足した**（2026-12-03・nem.win 0.1.11。js-api §3.4 の `defineMajorMode` の項。Emacs の `revert-buffer-function` に当たる）。`revert-buffer` は、バッファが自分の読み直し（Dired など）を持たなければ、モードの列（子→親）の最初の `revert` を呼ぶ。互換を保つ追加なので機能 `mode` の版を 1.0 から 1.1 に上げ（§5.3・§5.4）、`packages.js` は `Package-Requires: … mode 1.1` を要る（`revert` の無い古い nem では読まずに理由を出す）。nem.mac も同じにする（`docs/spec-sync.md`）。
 
 nem.win の確かめ（窓なし）: 読み込みの順・同名（built-in と user の両方が走り、後が勝つ）・ヘッダ（正しい・無し・壊れた `Version`・壊れた `Package-Requires`）・要求を満たさない物は評価されない・構文の誤りは他を止めない（`JS の読み込みで誤り: e.js: …`）・`-q`/`--no-init-file`（`custom.json` も `init.js` も読まれず `save-options` が拒まれ `custom.json` が変わらない）・`package-load-list`（`!名前`・列挙）・`user-scripts-directory`（相対は `~/.nem` から・無い置き場は誤りにならない）・`.#x.js`・`#y.js`・`z.js~`・`w.txt`・下位のフォルダは読まれない・`nem.features()`・`nem.specVersion`・`describe-package`・`list-packages`。
 
@@ -474,7 +475,7 @@ nem.win の確かめ（窓なし）: 読み込みの順・同名（built-in と 
 - **`package-load-list` の `!<名前>`**: 指示は「名前を列挙」。除外の書き方は Emacs の `(foo nil)` を JSON の文字列の配列に直した nem の独自の形（細部 8）。
 - **`-q` で `save-options`・`customize-save` を誤りにする**（指示に無い。Emacs が `-q` で init への保存を許さないのと同じ考え方。§6.2・細部 3）。
 - **機能の名前 12 個（`buffer`・`command`・…・`package`）は nem.mac と共有する取り決めになる**（`nem.features()` の鍵が両版で同じになる）。js-api §3 の節に従った粗い単位で、細かくする余地は残した（§5.4）。取り込む前に nem.mac の担当が割り方を見直せる。
-- **`describe-package` の `C-h P`・`list-packages` の 4 つのキー（`RET`・`?`・`g`・`q`）・列の順**は、Emacs のパッケージメニューに倣って書き手が決めた（§7.2）。
+- **`describe-package` の `C-h P`・列の順**は、Emacs のパッケージメニューに倣って書き手が決めた（§7.2）。`list-packages` のキー（`RET`・`?`・`r`・`g`・`q`）は Emacs の `package-menu-mode-map` を一次資料で確かめて合わせた（§15.1。2026-12-03 に直した。以前は `g` を nem 独自の `package-menu-refresh` に割り当てていて、根拠が無かった）。
 
 **利用者にしか決められない方針は U-1・U-2 の 2 つだけ**で、どちらも推奨のまま進めて支障は無い（覆したいときだけ言えばよい）。
 
@@ -503,6 +504,14 @@ nem.win の確かめ（窓なし）: 読み込みの順・同名（built-in と 
 
 - [Startup Summary（elisp）](https://www.gnu.org/software/emacs/manual/html_node/elisp/Startup-Summary.html): 手順 6 `site-start`（`-Q` で飛ばす）・手順 7 early init file（`-q`・`-Q`・`--batch` では行わない）・手順 8 `package-activate-all`（`package-enable-at-startup` が nil、または `-q`・`-Q`・`--batch` では行わない）・手順 14 init file（同じ除外）・手順 15 default library。`-q`/`--no-init-file`: 「init ファイルも default ライブラリも読まない」。`-Q`/`--quick`: `-q --no-site-file --no-splash` と同じ。**早い段の名前は "early init file"・"init file" とだけ書かれ、`early-init.el` のファイル名はこのページに無い。**
 - [Package Menu（emacs）](https://www.gnu.org/software/emacs/manual/html_node/emacs/Package-Menu.html): `M-x list-packages`・`?`/`RET` が `package-menu-describe-package`（`C-h P` に似る）・`i`・`d`・`x`・`U`・状態の語 `available`・`installed`・`built-in`・`obsolete`（`dependency` は状態ではない）。
+
+**一次資料（Emacs のソース。2026-12-03 に直接読んだ。`https://raw.githubusercontent.com/emacs-mirror/emacs/master/lisp/…` の master）**:
+
+- `lisp/emacs-lisp/package.el` 3127-3154 `package-menu-mode-map`（親は `tabulated-list-mode-map`）: `C-m`・`?` = `package-menu-describe-package`、`r` = `revert-buffer`、`d` = `package-menu-mark-delete`、`i` = `package-menu-mark-install`、`x` = `package-menu-execute`、`U` = `package-menu-mark-upgrades`、ほか `u`・`DEL`・`~`・`w`・`b`・`h`・`H`・`(`・`/ …`。**`g` と `q` は無い**。
+- `package.el` 3323-3353 `package-menu-mode`（`tabulated-list-mode` の子）: `(setq revert-buffer-function 'package-menu--refresh-contents)`。読み直しは `revert-buffer` が `revert-buffer-function` を呼ぶ。
+- `package.el` 3829 `(define-obsolete-function-alias 'package-menu-refresh 'revert-buffer "27.1")`。
+- `lisp/emacs-lisp/tabulated-list.el` 235-247 `tabulated-list-mode-map`（親 `special-mode-map`）: `n`・`p`・`S`・`{`・`}` ほか。`g` 無し。
+- `lisp/simple.el` 580-590 `special-mode-map`: `q` = `quit-window`、`SPC`・`S-SPC`・`DEL` = スクロール、`?`・`h` = `describe-mode`、`>`・`<`、**`g` = `revert-buffer`**。
 
 **先の調査（2026-12-02）の内容を載せたもの**（この文書を書いた時点では HTTP 429 で再取得できず）:
 

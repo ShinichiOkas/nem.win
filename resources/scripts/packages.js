@@ -1,7 +1,7 @@
 // packages --- パッケージの一覧と説明（M-x list-packages・M-x describe-package）
 // Author: Claude Code
-// Version: 1.1
-// Package-Requires: nem 0.1, package 1
+// Version: 1.2
+// Package-Requires: nem 0.1, package 1, mode 1.1
 // Keywords: package, help
 // URL: https://github.com/ShinichiOkas/nem.win/blob/main/docs/spec-packages.md
 //
@@ -30,12 +30,13 @@
     name: "package-menu-mode",
     lighter: "Packages",
     parent: "special-mode",
-    doc: "パッケージの一覧。RET か ? でその行の説明、g で読み直し、q で閉じる",
+    doc: "パッケージの一覧。RET か ? でその行の説明、g か r で読み直し（revert-buffer）、q で閉じる",
+    // Emacs の package-menu-mode-map（package.el 3127-3154）に合わせる。g・q は親（special-mode。tabulated-list-mode 経由）の revert-buffer・quit-window
+    revert: function (name) { if (name === BUF) render(nem.currentLine()); },   // Emacs の revert-buffer-function（package.el 3353）
     keys: {
       "RET": "package-menu-describe-package",
       "?": "package-menu-describe-package",
-      "g": "package-menu-refresh",
-      "q": "quit-window",
+      "r": "revert-buffer",
       "i": "package-menu-mark-install",
       "d": "package-menu-mark-delete",
       "x": "package-menu-execute",
@@ -95,7 +96,7 @@
       if (p.status !== "loaded" && p.reason) desc += (desc ? "  ※ " : "※ ") + p.reason;
       text += pad(p.name, wName) + pad(p.version === null ? "-" : p.version, wVer) + pad(p.status, 10) + pad(p.origin, 10) + desc + "\n";
     });
-    text += "\nRET / ? 説明・g 読み直し・q 閉じる（i d x U は予約: パッケージ管理は未実装）\n";
+    text += "\nRET / ? 説明・g r 読み直し・q 閉じる（i d x U は予約: パッケージ管理は未実装）\n";
     nem.setBufferText(BUF, text);
     if (nem.bufferName() === BUF) {
       const line = list.length === 0 ? 0 : Math.min(Math.max(keepLine === undefined ? FIRST_ROW : keepLine, FIRST_ROW), FIRST_ROW + list.length - 1);
@@ -116,17 +117,8 @@
     return null;
   }, "パッケージの一覧 *Packages* を開く（読み込んだ built-in package と user package・状態・説明）");
 
-  nem.defineCommand("package-menu-refresh", function () {
-    if (nem.bufferName() !== BUF) { nem.message("package-menu-refresh: " + BUF + " の中で使います（M-x list-packages）"); return null; }
-    render(nem.currentLine());
-    nem.message("パッケージの一覧を読み直しました");
-    return null;
-  }, "package-menu: 一覧を読み直す");
-
-  // 予約（パッケージ管理は v1 の範囲外。spec-packages §9）
-  ["package-menu-mark-install", "package-menu-mark-delete", "package-menu-execute", "package-menu-mark-upgrades"].forEach(function (name) {
-    nem.defineCommand(name, function () { nem.message("未実装: " + name); return null; }, "未実装（パッケージ管理は予約）");
-  });
+  // 読み直しは revert-buffer（g・r）。package-menu-refresh は Emacs でも revert-buffer の旧名（package.el 3829）なので持たない。
+  // i・d・x・U の予約のコマンドは本体が defineUnimplemented で登録する（登録簿は implemented: false。spec-packages §9）
 
   function requirementLines(p) {
     const lines = [];

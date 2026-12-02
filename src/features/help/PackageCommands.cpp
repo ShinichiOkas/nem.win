@@ -32,10 +32,18 @@ void registerPackageCommands(Editor& ed) {
     return r;
   });
 
+  // *Packages* の予約のキー（Emacs の package-menu-mode-map の i・d・x・U）。パッケージ管理は v1 の範囲外（spec-packages §9）なので、
+  // 口だけ登録して「未実装: 名前」と答える（登録簿には implemented: false で載る。中身が無いコマンドは defineUnimplemented）
+  ed.commands().defineUnimplemented(L"package-menu-mark-install", L"未実装（パッケージ管理は予約）: インストールの印を付ける（i）");
+  ed.commands().defineUnimplemented(L"package-menu-mark-delete", L"未実装（パッケージ管理は予約）: 削除の印を付ける（d）");
+  ed.commands().defineUnimplemented(L"package-menu-execute", L"未実装（パッケージ管理は予約）: 印の付いた操作を実行する（x）");
+  ed.commands().defineUnimplemented(L"package-menu-mark-upgrades", L"未実装（パッケージ管理は予約）: 更新できるものに印を付ける（U）");
+
   // list-packages が置き場を 1 行出すための問い合わせ（読むだけ。フォルダは作らない）
   Command& d = ed.implement(L"package-user-directory", [e](const CallContext&) { return Value::string(e->userScriptsDirectory()); });
   d.doc = L"user package の置き場（user-scripts-directory を絶対パスにした物）を返す。フォルダは作らない";
   d.returnType = L"string";
+  d.returns = L"user-scripts-directory を絶対パスにした文字列";
 }
 
 }  // namespace nem::core

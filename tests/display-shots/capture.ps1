@@ -55,6 +55,7 @@ $cases = @(
     @{ name = "ime-terminal"; init = 'nem.call("terminal");'; terminal = $true; composition = "にほんごへんかん"; target = "4,8"; caret = 8 }
     @{ name = "numbers-split"; init = $open + 'nem.keys("M-x"); nem.insert("display-line-numbers-mode"); nem.keys("RET C-x 2 C-x 3 C-n C-n C-n C-SPC C-n C-n C-e");' }
     @{ name = "minibuffer"; init = $open + 'nem.keys("C-s"); nem.insert("長い行");' }
+    @{ name = "isearch-cw"; init = $open + 'nem.keys("C-s"); nem.insert("あい"); nem.keys("C-w C-w");' }   # isearch 中の C-w（isearch-yank-word-or-char）。echo の I-search: と一致の強調
     @{ name = "completions"; init = $open + 'nem.keys("M-x"); nem.insert("toggle-"); nem.keys("TAB TAB");' }
     @{ name = "ime-clause"; init = $open + $end; composition = "きょうはいいてんきです"; target = "4,6"; caret = 6 }
     @{ name = "ime-clause-wrap"; init = $open + $end; composition = $long; target = "34,51"; caret = 51 }

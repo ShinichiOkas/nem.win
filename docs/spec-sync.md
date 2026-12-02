@@ -17,7 +17,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | 向き | 件数 | 表 |
 |---|---:|---|
 | **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
-| **Win → Mac**（決定済み。nem.win が先に実装した・実装の決定がある。nem.mac は未反映で、Mac も同じにする） | 57 | [2](#2-win--mac-の反映が要る決定済み) |
+| **Win → Mac**（決定済み。nem.win が先に実装した・実装の決定がある。nem.mac は未反映で、Mac も同じにする） | 58 | [2](#2-win--mac-の反映が要る決定済み) |
 | **未決**（利用者の判断待ち。決まるまで両版とも今のまま） | 5 | [3](#3-未決利用者の判断待ち) |
 | 反映が済んでいるもの | 18 | [4](#4-反映が済んでいるもの) |
 | Windows 固有（nem.mac は対象外） | 10 | [5](#5-windows-固有nemmac-は対象外) |
@@ -91,6 +91,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | [S-86](#s-86) | 12-03 | Win（決定） | **再発防止 `scripts/ad1-check.ps1`**（キー名の直接比較・`onKey`・コマンドからの `handleKey`・窓/OS の入口の直接操作・登録簿の `keymaps` の整合を検出し、基線 `scripts/ad1-baseline.txt` に無い違反で失敗。`regress.ps1` の先頭から走る）。役への依頼の必須項目（`docs/build-brief.md`） | [共通仕様の文書](spec-ad1-commands.md) §3 | 台本（製品の動作は変えない。基線 50 件） | 未反映（決定済み。Mac も同じにする: nem.mac の `Sources/` に同じ検査の台本を置き、基線を作る） | [#54][i54] | 対象外（台本） |
 | [S-88](#s-88) | 12-03 | 両方（決定） | **`*Messages*` と mark ring を Emacs のとおりに作る**（`message` の履歴・`C-u C-SPC`）。W-20 の「作らない」を取り下げる | [concepts §2.2・§4.2][c22] | 未実装（決定済み。AD-1 の是正の後で実装） | 未反映（決定済み。Mac も同じにする） | [#65](https://github.com/ShinichiOkas/nem.win/issues/65) | 0.2 候補 |
 | [S-90](#s-90) | 12-03 | 両方（決定） | **nem.mac の仕様が Emacs と違える物を Emacs のとおりに直す**（利用者が決めた物〈C-h は DEL・ICU など。deviations.md 表 2〉を除く）。W-16 の 5 件（取り消しと変更の印・レジスタ・`kill-buffer` の確認・結合の 20 文字・誤りの記録）に加え、undo の連鎖と `undo-redo`・端での scroll の誤り・`recenter-top-bottom` の回り方・`M--` の scroll・`<f3>`・`case-replace`・`comment-dwim` の行末のコメント・Buffer Menu の操作・名前（`describe-function`・`describe-variable`・`set-variable`・`undo-redo`） | [deviations.md 表 6](deviations.md#表-6-nemmac-の仕様が-emacs-と違える物) | nem.mac の現状のまま（仕様に従っている） | 未反映（決定済み。nem.mac を直す） | [#66](https://github.com/ShinichiOkas/nem.win/issues/66) | 未定 |
+| [S-91](#s-91) | 12-03 | 両方（決定） | **`defineMajorMode` に `revert`（JS の関数。引数はバッファの名前。Emacs の `revert-buffer-function`）を足す**。`revert-buffer` は、バッファが自分の読み直し（Dired・`*compilation*` など）を持たなければ、モードの列（子→親）の最初の `revert` を呼ぶ。`*Packages*`（`package-menu-mode`）の `g`・`r` が使う（Emacs の `package-menu-mode-map`・`special-mode-map` と同じキーに直した。nem 独自の `package-menu-refresh` は Emacs では `revert-buffer` の旧名なので廃止）。`package-menu-mark-install`・`-mark-delete`・`-execute`・`-mark-upgrades` はコアが `defineUnimplemented` で登録する（登録簿は `implemented: false`。以前は JS の `defineCommand` で `implemented: true` だった） | [共通仕様の文書 §7.2・§13.4・§15.1](spec-packages.md)・js-api §3.4 | 起動版（0.1.11） | 未反映（決定済み。Mac も同じにする: js-api §3.4 の `defineMajorMode` に `revert` を足す・`revert-buffer` の解決順に加える・機能 `mode` の版を 1.1 にする・上の 4 コマンドを `defineUnimplemented` で登録する。同梱の `packages.js` を置くなら `g`・`r`・予約キーも同じ） | [#55][i55]・[#56][i56] | 0.2 候補 |
 
 ## 3. 未決（利用者の判断待ち）
 
@@ -243,6 +244,10 @@ nem.win の側: 旧 `nem-resources\modes\` は読まない（読む場所は `sc
 
 #### S-90
 nem.mac の仕様が Emacs と違える物の一覧は [deviations.md 表 6](deviations.md#表-6-nemmac-の仕様が-emacs-と違える物)。利用者が決めた物（表 2）以外は、Emacs のとおりに直す（W-16 の延長。[W-39][wdec]・規則 2026-12-03）。W-16 の 5 件は決定済み。ほかは Emacs の動きで決まる（名前は commands §10 の必須）。nem.win は仕様に従っているので、nem.mac が直してから追従する（片方だけ変えない）。
+
+#### S-91
+**Emacs の動き**（一次資料: `lisp/emacs-lisp/package.el` 3127-3154・3323-3353・3829、`tabulated-list.el` 235-247、`simple.el` 580-590。[spec-packages.md §15.1](spec-packages.md)）: `package-menu-mode-map` は `r` = `revert-buffer`、`g` は親の `special-mode-map` の `revert-buffer`。`package-menu-mode` は `revert-buffer-function` を設定し、`package-menu-refresh` は `revert-buffer` の旧名（27.1）。
+**決定**: nem の `*Packages*` もそのとおり（`g`・`r` = `revert-buffer`）。読み直しの中身（JS）をコマンドの界面に載せる口が無かったので、`defineMajorMode` に `revert` を足す（AD-5 の界面: モードの宣言は JS。`indent`・`preview` と同じ親子の引き方）。登録簿の `majorModes` の宣言の項（`modeDeclInfo`）には載せていない（nem.mac が足すときに揃える）。予約のコマンド 4 つは、中身が無いコマンドなのでコアが `defineUnimplemented` で登録する（CLAUDE.md の作業の約束）。新しい名前・引数は無く、登録簿の違いは `implemented: false` の 4 件だけ。
 
 ### nem.mac の更新
 
@@ -444,7 +449,7 @@ nem.win だけの built-in の置き場は根の `resources/scripts/`（nem.mac 
 
 **何を書くか。**
 
-- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-91。
+- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-92。
 - 日付は、変更・決定した日（未決は記録した日）。2026 年は月日だけを書く。
 - 「側」は **Win**（nem.win で変えた・気づいて違えた）、**Mac**（nem.mac で変えた）、**両方（決定）**（両版に効く決定。どちらもまだ変えていない物を含む）、**両方（未決）**（どちらもまだ変えていない。利用者が決めていない）。根拠（commit か文書）が無ければ「不明」と書き、推測で埋めない。
 - 仕様書があれば、節までのリンクを付ける。nem.mac の文書は commit を固定した URL、nem.win の文書は相対リンク。無ければ「仕様書なし」。
@@ -605,3 +610,5 @@ nem.win だけの built-in の置き場は根の `resources/scripts/`（nem.mac 
 [spec-feat]: https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/features.md
 [i53]: https://github.com/ShinichiOkas/nem.win/issues/53
 [i54]: https://github.com/ShinichiOkas/nem.win/issues/54
+[i55]: https://github.com/ShinichiOkas/nem.win/issues/55
+[i56]: https://github.com/ShinichiOkas/nem.win/issues/56

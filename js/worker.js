@@ -446,7 +446,7 @@
     defineOption: function (s) { inv("defineOption", [spec(s, [])]); },
     setOption: function (name, value, local) { inv("setOption", [S(name), convOrNull(value), !!local]); },
     getOption: function (name) { return inv("getOption", [S(name)]); },
-    defineMajorMode: function (s) { inv("defineMajorMode", [spec(s, ["indent", "preview"])]); },
+    defineMajorMode: function (s) { inv("defineMajorMode", [spec(s, ["indent", "preview", "revert"])]); },
     defineMinorMode: function (s) { inv("defineMinorMode", [spec(s, ["toggled"])]); },
     highlight: function (code, lang) { return inv("highlight", [S(code), S(lang)]); },
     addHook: function (hook, id, fn) { inv("addHook", [S(hook), S(id), typeof fn === "function" ? fnTag(fn) : null]); },

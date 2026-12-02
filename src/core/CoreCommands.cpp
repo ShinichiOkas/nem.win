@@ -109,6 +109,8 @@ void registerCoreCommands(Editor& ed) {
       (*f)();
       return Value::null();
     }
+    // メジャーモードの revert（JS の宣言。list-packages など）
+    if (e->modeRevert && e->modeRevert(e->working().id)) return Value::null();
     return revert(c, false);
   });
   // 対話は 1 つの文字列で尋ね、末尾の -dos／-unix を改行に、残りを文字コードに割る（files-state §3.6・Coding.swift askCoding）

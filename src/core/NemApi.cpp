@@ -260,7 +260,7 @@ class NemApiImpl final : public NemApi {
 
  private:
   struct ModeExtra {
-    std::optional<js::FnRef> indent, preview;
+    std::optional<js::FnRef> indent, preview, revert;
     std::wstring electric;
     std::map<std::wstring, std::wstring> electricWhen;  // 1 文字 → 打った後の行が合えば字下げする正規表現
     bool syntax = false;
@@ -322,6 +322,15 @@ class NemApiImpl final : public NemApi {
       }
       return false;
     });
+    ed_.modeRevert = [this](BufferId id) -> bool {
+      const BufferModeState* s = ed_.modes().findState(id);
+      if (!s) return false;
+      const ModeExtra* x = extraOf(s->major, [](const ModeExtra& m) { return m.revert.has_value(); });
+      Buffer* b = ed_.buffer(id);
+      if (!x || !b) return false;
+      enter(js::Entry::Revert, *x->revert, {Value::string(b->name)}, L"revert: ");
+      return true;
+    };
     ed_.modes().setPreviewResolver(
         [this](const std::wstring& mode, const std::wstring& text, const std::wstring& dir) -> std::optional<std::wstring> {
           const ModeExtra* x = extraOf(mode, [](const ModeExtra& m) { return m.preview.has_value(); });
@@ -417,6 +426,7 @@ class NemApiImpl final : public NemApi {
     ModeExtra x;
     if (isFn(spec.get(L"indent"))) x.indent = ref(*spec.get(L"indent"));
     if (isFn(preview)) x.preview = ref(*preview);
+    if (const Value* rv = spec.get(L"revert"); isFn(rv)) x.revert = ref(*rv);   // Emacs の revert-buffer-function（options-modes §2.6）
     x.electric = strOf(spec.get(L"electric"));
     if (const Value* when = spec.get(L"electricWhen"); when && when->isObject()) {
       for (const auto& [key, pattern] : when->object) {
