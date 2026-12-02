@@ -1,0 +1,161 @@
+# 実装メモ（nem.win）: 操作はすべて名前付きコマンド、キーは割り当てにすぎない（AD-1・AD-2 の適合）
+
+状態: 実装メモ。**共通仕様の本文は [spec-ad1-commands.md](spec-ad1-commands.md)（OS ニュートラル。いずれ nem.mac の `docs/spec/` へ入る）**。この文書は、共通仕様に書かない物＝**nem.win の file:line・現状の違反の全数・基線・段ごとの対象ファイル・nem.mac の逸脱の file:line・検査の実装**を置く。移行時にこの文書は nem.win に残る。文中の「§番号」は、断りが無ければ共通仕様のもの。
+
+設計思想の厳格な定義は [design-principles.md](design-principles.md)、違いの一覧は [deviations.md](deviations.md)、追跡表は [spec-sync.md](spec-sync.md) の S-81〜S-86・S-92。
+
+## 1. 適合の検査の実装（段 0。入れた）
+
+- **`scripts/ad1-check.ps1`**（pwsh・UTF-8 BOM。`-Exe build\nem.exe` で登録簿の検査も走る。`-Root <木>` で別の木を検査する）。`src`・`include` の `.cpp .h .hpp .cc .cxx .c .inl .ixx .hxx .hh .ipp .tpp .cppm` の**全部**を、コメントを落とし（文字列と桁は保つ）ファイル全体を 1 つの文字列として見る（2 行にまたがる式・行頭の `/* */` のあとの式も数える。`#if 0` の中も数える）。検出する物:
+  - **R1 keylit**: キー名・1 字の直接比較／表／定数。
+    - キー列（空白を含む `"C-x C-z"`）・キー名（`RET`・`DEL`・`SPC`・`TAB`・`ESC`・`LFD`・`<f1>`・`S-<insert>`）のリテラルを `==`・`!=`（左右どちらも・`L"…"s`・`std::wstring(L"…")` つき・2 行にまたがる式）・`compare`・`find`・`rfind`・`starts_with`・`ends_with`・`contains`・`count`・`wcscmp` 系の引数に置く
+    - 接頭辞（`"C-"`・`"M-"`・`"S-"`…）の検査
+    - キー名らしい変数（`k`・`ky`・`key`・`keys`・`seq`・`sequence`・`chord`・名前に `key` を含む物。`k[0]`・`.front()` つき）と 1 字のリテラル（`L"q"`・`L'q'`）の比較。**キーを扱うファイル**（`KeyReader`・`onKey`・`onText`・`handleKey`・`handleText`・`rawKey`・`keyName`・`KeyEvent`・`Keymap`・`keymap`・`key::` のどれかを含む）では、変数名によらず 1 字の文字列との比較と `case L'x':` も数える
+    - キー名の表（`std::map`・`std::set`・`static const` の初期化子）・キー名の定数（`static const … = L"C-g";`）
+  - **R2 onkey**: キーを受ける入口の実装。`KeyReader` の派生クラス（派生関係で数える）・`onKey`・`onText`（`bool`・`auto … -> bool`・`void` のどれでも）・`CellSource` の `key`・`text`・`mouse`（`Editor&` を取る入口）
+  - **R3 handlekey**: `handleKey(…)` の呼び出し。**呼び元は `Core.cpp`（窓の事象）・`NemApi.cpp`（JS の `nem.keys`）・`Conformance.cpp`・`Drive.cpp`（検査用の実行器）だけが、リテラルでない引数で**許される。ほかのファイルの呼び出しは全部、許す呼び元でもリテラル（`handleKey(L"C-u")`・`std::wstring(L"…")`）は数える
+  - **R5 shelledit**: `src/shell`・`src/app`・`src/jshost`・`src/boundary` が `setPoint`・`setMark`・`clearMark`・`setContent`・`setTextKeepingUndo`・`insertText`・`insertAtPoint`・`deleteRegion`・`killNew`・`killAppend`・`setReadOnly`・`setMajorMode`・`killBuffer` を直接呼ぶ（窓・OS の層がコマンドを経ずにバッファを変える）
+  - **R6 eventedit**: 窓・OS の事象を受ける中核の入口（`View.cpp`・`Core.cpp`・`OpenRequest.cpp`・`Startup.cpp`）が `setPoint`・`setMark`・`selectWindow`・`deleteFrame`・`findFile`・`scrollRows`・`scrollColumns`・`setWindowPoint`・`leaveMinibuffer`・`selectMinibuffer` ほかを直接呼ぶ。**接頭辞なしの呼び出し（`Editor::` の内側の `selectWindow(…)`）も数える**。`Startup.cpp` は `*scratch*` の初期化（`setPoint`）を対象にせず、ファイルを開く物（`findFile`）だけ数える。`Core.cpp` の `selectFrame`（フォーカスの通知）は対象外（§4.2）
+  - **R7 keytable**: コアのソースに**キー名とコマンド名の組の表**（`{L"C-x C-s", L"save-buffer"}`・1 字のキー `{L"d", L"dired-flag-file-deletion"}`・`bind(L"C-c C-c", L"cmd")`）を置く。AD-5「キーの割り当ては JS の宣言」・保留 D の解除（§5.5・段 8）。JS は走査しない
+  - **R4 registry**（`-Exe`）: `registry.json` の**全コマンド**が `remote`（read・write・never）・`rec`・`int`（真偽）・`params`（各引数の name・type・doc）・`returnType`（null 以外は `returns` の説明も）・`doc` を持つ。`keymaps` が指すコマンドが全部あり、doc があり、実装済みか「未実装」と答える物（未実装の骨格は許す）。新しいコマンドも同じ検査を受ける（A5）
+- **キーの翻訳層**（`Keymap.cpp`・`KeyName.cpp`・`ShellKeys.cpp`・`TerminalKeys.cpp`）は R1 だけ免除する。検査用の実行器（`Conformance.cpp`・`Drive.cpp`）は R1 と、リテラルでない `handleKey` だけ免除する（`handleKey(L"C-u")` の足し込み・`setPoint` などは数える）。免除は R1 以外に及ばない（R3・R5・R7 は全ファイルに掛かる）。
+- **基線 `scripts/ad1-baseline.txt`**（TAB 区切り）: `ファイル` `行（目安）` `規則` `行の内容の要約` `理由`。
+  - **照合は「ファイル・規則・行の内容の要約」**（行がずれても追える。同じ内容の行は数で数える）。1 件直して同じファイル・同じ規則に別の違反を足しても、足した行の内容が基線に無いので失敗する
+  - 基線に無い違反 → 失敗。**基線にあるのに無くなった行（直した・行が書き換わった）→ 失敗**（基線を `-Update` で減らす。厳格が既定。`-Strict` は互換のため受け付けるだけ）。理由が空・「未記入」→ 失敗
+  - `-Update` は今の違反から基線を作り直す。**新しい違反の行には `-Reason "誰がどう直すか・どの段か"` が要る。理由が無ければ拒否して基線を書き換えない**
+  - 理由は「誰がどう直すか・どの段か」。基線は是正が進むたびに減らし、最後は §9 の終わりの状態にする
+- **検査自体の試験 `tests/ad1-check/run.ps1`**: 一時フォルダの小さな木へ違反を足して `ad1-check.ps1 -Root` が失敗することを確かめる（上の検出の種類ごとに、すり抜けた例〔キー列・接頭辞なしの `selectWindow`・`k.compare`・`starts_with`・`/* */` の行・2 行にまたがる比較・`auto onKey() -> bool`・`CellSource::key`・`handleKey(k)`・`.cxx`・`.inl`・`Drive.cpp` への `handleKey(L"C-u")`〕を含む 100 件超）。良い例（コメント・キー名でない比較・許す呼び元）が通ること、基線の作り（同じ内容の行の追加・直したのに基線に残る・理由なし・`-Update` の拒否）、実際の木の写しに基線済みのファイル・規則へ別の違反を足して失敗すること、偽の登録簿で R4 が各項目を見ること。**`scripts/regress.ps1` の先頭から走る**（約 100 秒）。
+- **走る場所**: `scripts/regress.ps1` の先頭（`-Exe` つき。続けて上の変異試験）。ほかに、役の報告の必須項目（`docs/build-brief.md`「AD-1・AD-2 の適合の確認」）。
+- 検査は静的で、見落とす物がある（例: キー名を実行時に組み立てて比べる物・キー名を別のファイルの定数から取る物・単一の文字を別の関数の戻り値と比べる物。マウスの座標から直にバッファを変える物は R5・R6 の語しか見ない）。**手動の監査（§4）を段 5 で全部閉じるまで、基線の「理由」に残す。** 見落としが見つかったら、検査と変異試験に規則を足す。
+
+## 2. 現状の全数の洗い出し（2026-12-03）
+
+### 2.1 nem.win の `src/core` と読み取りの状態
+
+| 区分 | 場所 | 何をしているか | 状態 | Emacs の対応する作り | 大きさ | 段 |
+|---|---|---|---|---|---|---|
+| isearch | `SearchCommands.cpp:84`（`ISearch::onKey`） | `C-s`・`C-r`・`C-M-s/r`（正規表現のときだけ）・`DEL`・`RET`・`C-g`・`C-w`・`SPC`・自己挿入を直接処理。ほかは検索を終えて普通に処理する | ③直接処理（コマンド `isearch-*` は入口の 4 つだけ） | `isearch-mode-map`＋`isearch-*` | 中 | 1 |
+| query-replace | `SearchCommands.cpp:480`（`QueryReplaceReader::onKey`） | `SPC/y`・`DEL/n`・`RET/q`・`,`・`!`・`.`・`^`・`C-g`・`?` を直接処理 | ③ | `query-replace-map`（`act`・`skip`・`act-and-show`・`automatic`・`backup`・`exit`・`act-and-exit`・`quit`・`help`） | 中 | 2 |
+| y/n | `Run.cpp:719`（`YesNoKey`） | `y`・`SPC`・`n`・`DEL`・`C-g` | ③ | `y-or-n-p-map`（`y-or-n-p-insert-y/n/other`） | 小 | 2 |
+| yes/no | ミニバッファの読み取り（`yes-or-no-p`） | ミニバッファの文字入力＋確定の文字列の比較 | ②（ミニバッファ。キーの比較ではない） | `yes-or-no-p`（ミニバッファ） | - | - |
+| 前置引数 | `Run.cpp:172-224`（`handleKey` の前半）・`CoreCommands.cpp:275-281`（コマンドが `handleKey` を呼ぶ） | `C-u`・`M-数字`・`M--`・数字・`-` を直接処理。`universal-argument`・`negative-argument`・`digit-argument` は **`handleKey(L"C-u")` を呼ぶ逆向き** | ③＋④逆向き | `universal-argument`・`universal-argument-map`（`universal-argument-more`・`digit-argument`・`negative-argument`） | 小 | 2 |
+| マクロの `e` | `Macros.cpp:246`（`AgainReader`） | `C-x e` の直後の `e` | ③ | `kmacro-end-and-call-macro` の `set-transient-map`（`e` → `kmacro-call-macro`） | 小 | 2 |
+| 補完の SPC・? | `Run.cpp:327`（`completionKey`） | 補完のあるミニバッファで `SPC`・`?` を条件分岐で補完のコマンドへ | ②に近い（コマンドは経る。キーマップの外の条件分岐） | `minibuffer-local-completion-map`（SPC・? の割り当て） | 小 | 2 |
+| 1 打の読み取り | `Run.cpp:699`（`OneChar`）・`Registers.cpp:43` | 次の 1 打を値として読む（レジスタ名）。`C-g` は quit、`SPC` を空白に直す | 対象外（§2.1）。`C-g`・`SPC` の比較は鍵の層へ | `read-char` | 小 | 3 |
+| キー列の読み取り | `Help.cpp:11`（`KeySequenceReader`）・`Help.cpp:57` | `<f1> k` の 1 打ずつ読む・`C-x`・`M-x`・`C-c` の判定 | 対象外（`read-key-sequence`）。判定は鍵の層へ | `read-key-sequence` | 小 | 3 |
+| 全体のキー | `Keymap.cpp` の `installDefault*`・モードの `keys` | キーマップの割り当て | ②適合（登録簿の `keymaps`: `global`・`minibuffer`・`terminal`） | - | - | - |
+| ミニバッファ | `Keymap.cpp:274`（`installDefaultMinibufferKeymap`） | `RET`・`TAB`・`SPC`・履歴・`C-g` をキーマップで | ②適合 | `minibuffer-local-map` | - | - |
+| 端末の char モード | `TerminalSession.cpp:403`（`routeTerminalKey`）・`Run.cpp` の `cells->key` | `C-x`・`M-x`・`C-c`・`<f10>` はエディタ、`C-y`・`S-<insert>` は貼り付け、残りは端末へ | 対象外（キーを渡す）。**振り分けの規則はキーマップの割り当てに直す**（§2.1） | `vterm-mode-map`／`term-raw-map` | 小 | 4 |
+| 端末の修飾の翻訳 | `Terminal.cpp:129-131` | キー事象の `M-`・`C-` の接頭辞を端末の送出へ | 翻訳層（鍵の層へ寄せる） | - | 小 | 4 |
+| dired・customize・Help・バッファ一覧・compilation・grep・`*Packages*`・`doctor.js`・`tetris.js` ほかのモード | `defineMajorMode` の `keys`（C++ の `Modes.cpp:83`〔`ModeRegistry::defineMajorMode`。keys の割り当ては 109 行〕・`Modes.cpp:506`〔`registerBundledModes` の中の呼び出し。デッドコード〕・JS の `keys:`） | モードのキーマップでコマンドへ | ②適合（`list-buffers` の `RET`・`f`、dired の `d`・`x`・`n`、customize の `n`・`r` ほか） | 各モードの map | - | - |
+
+### 2.2 nem.win の窓・OS・機能・JS（役の洗い出しの結果）
+
+**総評**: 打鍵・`M-x`・メニュー・MCP・AI のツール・JS の `nem.call`・D&D のファイルと文字・IME の確定・dired/customize/Help/compile/grep/buffer-menu/markdown/c-mode/`doctor.js`/`packages.js`/`tetris.js` のモードのキーは登録簿を通っている（②適合）。逸脱は次の 4 群に集中する。(a) マウスの全部 (b) 窓のイベントと OS 連携の一部 (c) JS の直接 API (d) シェルが状態でコマンド名を差し替える所。
+
+| 区分 | 場所 | 何をしているか | 状態 | Emacs の対応 | 大きさ | 段 |
+|---|---|---|---|---|---|---|
+| マウス（クリック・ドラッグ・離す・ダブルクリック） | `Shell.cpp:921-981`・`:523-559`（sendMouse）→ `Core.cpp:76-78` → `View.cpp:337-433`（`Editor::handleMouse`） | 押す・引く・離すをイベントのまま中核へ送り、中核が `setPoint`・`setMark`・`markActive`・`selectWindow` を**直に変える**（`View.cpp:405-407`・`427-430`）。ダブルクリックの語選択は `IsCharAlphaNumericW`・`_` の独自の規則（`forward-word` の定義と別） | ③逸脱 | `mouse-set-point`・`mouse-drag-region`・`mouse-set-region`・`mouse-select-window` | 大 | 5 |
+| マウス（ホイール） | `Shell.cpp:982-998` → `View.cpp:358-370` | `scrollRows`・`scrollColumns` を直に呼ぶ（`scroll-up-command`・`scroll-left` を経ない）。横は `e.modifiers.find(L"S-")` の文字列検査 | ③逸脱 | `mwheel-scroll` | 小 | 5 |
+| マウス（ミニバッファ・モードライン） | `View.cpp:338-349`・`:401-404` | クリックでミニバッファの `setPoint`・窓の選択を直に | ③逸脱（W-30 固有） | `mouse-set-point`・`mouse-select-window` | 小 | 5 |
+| マウス（端末） | `Terminal.cpp:116-190` | `sendMouse`・`sendKey`・`setInputMode(Copy)`・`setMark/setPoint` を直接。登録済みの `terminal-mouse`（`Terminal.cpp:627-649`）を経ない（符号化だけ共有） | ③逸脱（一部） | `terminal-mouse`＋`terminal-copy-mode` | 中 | 5 |
+| メニュー（コマンド項目） | `Shell.cpp:139-145`・`:913-919` → `onMenu` `:576-582` → `Core.cpp:117-125` | `CommandEvent` で名前呼びに集約 | ②適合 | - | - | - |
+| メニュー（状態で差し替え） | `Shell.cpp:578` | `yank` で端末の char モードなら `terminal-paste` に差し替える（シェルが状態を見て名前を変える。仕様 terminal.md §6.2 どおりだが場所が窓の層） | ③逸脱 | `yank`（端末バッファ側で解決） | 小 | 5 |
+| メニュー（コマンドでない項目） | `Shell.cpp:563-575` | `:minimize`・`:about` は OS の窓操作で**対象外**。`:share` は `OsRequestEvent::ShareRegion` を積むだけ | `:share` は③ | 新設 `share-region` | 小 | 5 |
+| OS 連携（共有・ドラッグ出し） | `Core.cpp:101-116`・`Shell.cpp:741-755`（`doShare`・`doDrag`）・発火 `:570-574`・`:966-972` | 領域の取り出しと `platform.shareText`・`dragText` をイベント処理に直書き | ③逸脱（登録簿に無い操作） | 新設 `share-region`・`drag-region` | 小 | 5 |
+| 窓イベント（閉じる） | `Shell.cpp:1008-1010` → `Core.cpp:85-94` | `editor.deleteFrame(x.frame)` を直接。最後のフレームだけ `save-buffers-kill-terminal`。`delete-frame`（`Commands.cpp:444`）は引数なしで「現在のフレーム」を消す（現在でないフレームの閉じるを表せない） | ③逸脱（部分） | `delete-frame`（`frame` 引数を足す） | 小 | 5 |
+| 窓イベント（コマンド名リテラル） | `Core.cpp:120` | `x.name == L"save-buffers-kill-terminal"` なら `leaveTransientInput()`（ポートがコマンド名を知っている） | ③逸脱（軽） | コマンド側で呼ぶ | 小 | 5 |
+| 窓イベント（フォーカス・リサイズ・テーマ・通知・終了/サインアウト・SYSCOMMAND・DPI・TIMER） | `Core.cpp:79-84`・`:95-100`・`Shell.cpp:602-615`・`:825-912`・`:1016-1031` | OS の環境の変化・OS の終了のプロトコルを中核へ伝える | 対象外（状態の通知。保存の確認は `save-buffers-kill-terminal` が担う） | - | - | - |
+| OS 連携（OS からの open・nemac:・ジャンプリスト・関連付け） | `OpenRequest.cpp:186-208`（`openRequests`）← `main.cpp:202-207`・`Shell.cpp:618-631`（2 つ目の起動の WM_COPYDATA） | `ed.findFile(path)` ＋ `setPoint`・`recenter` を直接。`find-file`（`Commands.cpp:470`）は `path` しか持たず `line`・`column` を受けない。`parseOpenArgs`（`FileIO.cpp:458`）は**どこからも呼ばれていない** | ③逸脱 | `find-file {path,line,column}` または `find-file`＋`goto-line` | 小 | 5 |
+| 起動（コマンドラインのファイル） | `Startup.cpp:215-221` | `findFile(f)` を直接 | ③逸脱（軽） | `find-file` | 小 | 5 |
+| D&D（ファイル・文字） | `Shell.cpp:633-645`・`:657-672` | `find-file`・`insert` を `pushCommand`（ポイント移動はマウス経由で上に従属） | ②適合 | - | - | - |
+| JS API（直接） | `NemApi.cpp:521`（`gotoChar` が `cur.setPoint` を直接）・`:537`（`setBufferText`）・`:510`（`message`） | 登録簿を経ない（js-api §3.1 の仕様どおりで nem.mac も同じ）。`goto-char`・`insert`・`replace-text` で同じことはできるが、`setBufferText` は等価な単一コマンドが無い（「バッファ作成＋取り消し履歴を保つ全置換」）。`message` コマンドは無い | ③逸脱（軽） | `goto-char`・`message`・`set-buffer-text`（新設） | 小 | 6 |
+| JS API（キー・挿入・呼び出し） | `NemApi.cpp:512`（`insert`→`handleText`）・`:555`（`keys`→`handleKey`）・`:539-557`（`findFile`・`call`・`commands`・`runCommand`・`bindKey`） | 打鍵と同じ経路か `ed_.call`・`runCommand` | ②適合 | - | - | - |
+| JS のモード | `doctor.js:49-55`・`packages.js:34-43`・`tetris.js:206-215`・同梱 nem.mac 由来の JS | キーは `keys:` でコマンド名へ。`nem.defineCommand` で登録 | ②適合 | - | - | - |
+| 外の口・AI | `RemoteCommands.cpp:41`・`RemoteServer.cpp:353-361`・`AiCommands.cpp:517-560` | `ed_.call(name, args)`（`call-command` の包みも never を検査） | ②適合 | - | - | - |
+| 端末の char モードのキー | `Terminal.cpp:91-106`・`TerminalSession.cpp:403-408` | 先頭の `C-x`・`M-x`・`C-c`・`<f10>` はエディタ、`C-y`・`S-<insert>` は貼り付け、残りは `terminal-send-key`・`terminal-send-string`（`ed.call`）。振り分けの表はコード直書き（`Keymap.cpp:284` の端末のキーマップとは別） | 対象外（terminal.md §6.2・§7）。表は端末のキーマップへ（段 4） | - | 小 | 4 |
+| プレビュー窓 | `src/features/preview/window/PreviewWindow.cpp:589-596`・`:364-397` | 別窓の WebView2 の閉じる・リンクを押した事象 | 対象外（エディタの操作面の外）。ただしプレビューを閉じるコマンドが無い | `kill-buffer` 系 | 小 | 5 |
+| デッドコード | `Modes.cpp:560-593`（`registerBundledModes`）・`FileIO.cpp:458`（`parseOpenArgs`） | どこからも呼ばれていない。前者は言語モードをコアに直書き（AD-5 の逸脱。言語モードは JS） | AD-5 の逸脱（未使用） | - | 小 | 6 |
+
+登録簿に**無い操作**（コマンドにする）: マウス（`mouse-set-point`・`mouse-set-region`・`mouse-select-window`・`mwheel-scroll`）・`share-region`・`drag-region`・`delete-frame {frame}`・`find-file {line,column}`・`message`・`set-buffer-text`・プレビューを閉じる。
+
+確認できなかった所（役の報告）: `Commands.cpp`・`Display.cpp`・`Editor.cpp` の個々のコマンドが非対話でも動くか、`ShellIme.cpp` の再変換の経路、`ShellRender.cpp` の `hitTest` の `lineIndex` の取り決め（-1・-2・-3）、`ai`・`externaltools`・`persist`・`version` の対話外の挙動、`Dired.cpp`・`Compile.cpp`・`Customize.cpp` の各コマンド内部。**これらは段 5 の前に再度監査する**（R6 の検出語はマウスと OS の入口だけ）。
+
+### 2.3 nem.mac（読むだけ。`Sources/` の洗い出し）
+
+**対話の状態機械 5 つが `handleKey`（`Editor.swift:366`）でキーマップを引く前にキー名を直接処理している**（nem.win と同じ作り）。マウスとウィンドウの OS イベントは AppKit 側がバッファを直接操作し、コマンドを経ない。メニュー・MCP・AI のツール・JS の `nem.call`・`nem.runCommand`・IME の文字・マクロは登録簿を通っている（適合）。
+
+| 区分 | 場所 | 何をしているか | 状態 | Emacs の対応 | 大きさ |
+|---|---|---|---|---|---|
+| 状態機械 | `Editor.swift:378`・`QueryReplace.swift:114-178` | `queryReplaceHandle` の `switch key`（SPC・y・,・DEL・n・!・.・^・RET・q・C-g・?） | 逸脱 | `query-replace-map` | 中 |
+| 状態機械 | `Editor.swift:379-381`・`ISearch.swift:156-208` | `isearchHandle` の `switch key`（C-s・C-r・C-M-s・C-M-r・DEL・C-g・RET・1 文字追記。ほかは検索を終えて `false`） | 逸脱 | `isearch-mode-map` | 中 |
+| 状態機械 | `Editor.swift:382`・`CommandSystem.swift:224-236` | `prefixHandleDigit`（C-u の後の数字・`-`）。`digit-argument`・`negative-argument` のコマンドはあるが数字がそこを通らない | 逸脱 | `universal-argument-map` | 小 |
+| 状態機械 | `Editor.swift:372-375`・`:475-478`・`Macros.swift:70-72` | `macroRepeatArmed`（`C-x e` の後の `e`）。`insertText` 側にも同じ処理 | 逸脱 | `set-transient-map`（`e` → `kmacro-call-macro`） | 小 |
+| 状態機械 | `Editor.swift:392-398` | 前置きの途中の `C-g` を直接処理（`message`・`beep` を自前で出す） | 逸脱（軽い）。鍵の層へ | `keyboard-quit` | 小 |
+| 補完 | `Editor.swift:482-487` | ミニバッファで `s == " " \|\| s == "?"` のとき補完のコマンドを直接呼ぶ（`?` はキーマップに割り当てが無い） | 逸脱（軽い） | `minibuffer-local-completion-map` | 小 |
+| 1 打の読み取り | `Editor.swift:376`・`EditingExtras.swift:21-30`（`charReader`）・`Help.swift:13-38`（`keyDescriber`） | `C-g` の比較・SPC の直し | 対象外（§2.1）。`C-g` は鍵の層へ | `read-char`・`read-key-sequence` | - |
+| 端末 | `Editor.swift:384-389`・`:492-495` | char モードで `["C-x","M-x","C-c"]` 以外を `terminal-send-key` へ | 対象外。振り分けをキーマップへ（段 4） | - | 中 |
+| マウス | `FrameView.swift:678`・`688-689`・`690-696`・`714-720` | クリック・ダブルクリック・ドラッグで `selectWindow`・`editor.point`・`b.mark` を**直接代入** | 逸脱 | `mouse-select-window`・`mouse-set-point`・`mouse-drag-region` | 小 |
+| マウス | `FrameView.swift:737-771` | ホイールで `scrollWindow(w, byRows:)` を直接呼ぶ | 逸脱 | `mwheel-scroll` | 小〜中 |
+| 窓イベント | `AppDelegate.swift:250-254`・`:256-266` | フォーカス変更で `selectFrame(f)`・閉じるで `deleteFrame(f)` を直接呼ぶ | 逸脱（軽い） | `handle-switch-frame`・`delete-frame` | 小 |
+| OS 連携 | `AppDelegate.swift:160-170`・`ExternalOpen.swift:68` | Finder・URL スキーム・コマンドライン引数が `editor.open(OpenRequest)` を直接呼ぶ（`find-file`・`dired` を名前で呼ばない） | 逸脱 | `find-file`・`dired`・`goto-line` | 小 |
+| JS API | `Scripting.swift:193`・`:224-227`・`:190`・`:264-272`・`:191` | `nem.gotoChar` が `e.point = n`・`nem.findFile` が `e.findFile`・`nem.message` が `e.message`（`message` コマンドが無い）・`nem.setBufferText` が読み取り専用を外して直接書く（コマンドが無い）・`nem.insert` が `e.insertText`（状態に触れうる） | 逸脱（軽い） | `goto-char`・`find-file`・`message`・`insert` | 小 |
+| 適合 | キー・メニュー（`runCommand` → `editor.run(name)`）・MCP（`RemoteServer`・`nem-mcp`）・`nem.call`・`nem.runCommand`・`defineCommand`・AI のツール（`Agent.swift:218`）・IME・撮影用の `ui-key-event` | 登録簿のコマンドを名前で呼ぶ | ②適合 | - | - |
+
+nem.mac には AppleScript・サービス・Dock メニュー・ドラッグ＆ドロップが**実装そのものが無い**（`docs/os-integration.md` で未着手）。AD-1 の図にある AppleScript は `Sources/` に無い。
+
+
+## 3. isearch の現状の動き（共通仕様 §6.1 の表の「今の動き」の列。Emacs の `isearch-mode-map`（`isearch.el` 行 576-690。キー → コマンド）と 2 実装の現状）
+
+| Emacs のキー | Emacs のコマンド | nem.win | nem.mac | 決定（nem） |
+|---|---|---|---|---|
+| `C-s` | `isearch-repeat-forward` | 直接処理 | 直接処理 | 割り当て（段 1） |
+| `C-r` | `isearch-repeat-backward` | 直接処理 | 直接処理 | 割り当て（段 1） |
+| `C-M-s`・`C-M-r` | `isearch-repeat-forward`・`isearch-repeat-backward`（**検索の種類によらず**） | **正規表現の検索のときだけ**繰り返し。文字列の検索では検索を終えて `isearch-forward-regexp` を始める | 同じ | **Emacs に合わせ、種類によらず繰り返す**（段 1。見えるが小さな変更。Emacs のコメント「Define M-C-s and M-C-r like C-s and C-r so that the same key combinations can be used to repeat regexp isearches」） |
+| `DEL`（`\177`） | `isearch-delete-char` | 直接処理 | 直接処理 | 割り当て（段 1） |
+| `RET`・`<return>` | `isearch-exit` | `RET` だけ直接処理 | 同じ | `RET`・`C-m` を割り当て（段 1） |
+| `C-g` | `isearch-abort` | 直接処理 | 直接処理 | 割り当て（段 1） |
+| `C-u`・`M-0`〜`M-9`・`M--`（`isearch-allow-prefix`。`isearch.el:3119`・`3195-3270`） | `universal-argument`・`digit-argument`・`negative-argument`（`isearch-mode-map` には無く、`isearch-pre-command-hook` が前置引数のコマンドなら検索を終えない） | 検索を終えて処理 | 同じ | **検索を終えず、前置引数だけ積む**（段 1。§5.1 の規則。続く `C-s` が `count` を使う。見える変更） |
+| `ESC ESC ESC` | `isearch-cancel` | 検索を終えて `keyboard-escape-quit` | 同じ | 段 7（追加） |
+| `C-w` | `isearch-yank-word-or-char` | 直接処理（#53） | 無い（保留） | 割り当て（段 1） |
+| 文字・`SPC`・`S-SPC` | `isearch-printing-char`（`(char count)`） | 直接処理（`isSelfInsertable`・`SPC`） | 直接処理 | 暗黙の割り当て（§5.1。段 1） |
+| `C-j`・`TAB` | `isearch-printing-char`（改行・タブを検索語へ） | 検索を終えて処理 | 同じ | 割り当て（段 1。Emacs と同じ） |
+| `C-q` | `isearch-quote-char` | 検索を終えて処理 | 同じ | 段 7 |
+| `C-y` | `isearch-yank-kill` | 検索を終えて `yank` | 同じ | 段 7 |
+| `M-y` | `isearch-yank-pop-only` | 検索を終えて `yank-pop` | 同じ | 段 7 |
+| `M-n`・`M-p` | `isearch-ring-advance`・`isearch-ring-retreat` | 検索を終えて処理 | 同じ（保留） | 段 7 |
+| `C-M-w`・`C-M-d`・`C-M-y`・`C-M-z`・`M-s C-e` | `isearch-yank-symbol-or-char`・`isearch-del-char`・`isearch-yank-char`・`isearch-yank-until-char`・`isearch-yank-line` | 無い | 無い | 段 7 |
+| `M-c`・`M-s c`／`M-r`・`M-s r`／`M-s w`・`M-s _`・`M-s '`・`M-s SPC`・`M-s i` | `isearch-toggle-case-fold`・`isearch-toggle-regexp`・`isearch-toggle-word`・`-symbol`・`-char-fold`・`-lax-whitespace`・`-invisible` | 無い | 無い | 段 7 |
+| `M-e`・`M-s e` | `isearch-edit-string` | 無い（保留） | 無い（保留） | 段 7 |
+| `M-%`・`C-M-%` | `isearch-query-replace`・`isearch-query-replace-regexp` | 無い（保留） | 無い（保留） | 段 7 |
+| `M-s o`・`M-s h r`・`M-s h l`・`M-s M-<`・`M-s M->` | `isearch-occur`・`isearch-highlight-regexp`・`isearch-highlight-lines-matching-regexp`・`isearch-beginning-of-buffer`・`isearch-end-of-buffer` | 無い | 無い | 段 7 |
+| `C-h` ほか（`isearch-help-map`・`<f1>`・`?`） | `isearch-help-for-help` ほか | 無い | 無い | 段 7 |
+| `C-\`・`C-^`・`C-x \`・`C-x 8 RET`・`M-TAB`・マウス 2・貼り付け | 入力法・文字名・補完・貼り付け | 無い | 無い | 対象外（入力法・OS の貼り付けは nem の仕様に合わせて別に決める） |
+
+**確認できず**: 本文中の `isearch-other-control-char`・`isearch-other-meta-char`（旧い版にあった「割り当てのない制御文字を扱う」関数）は、**この版（master）に存在しない**。現行の仕組みは `isearch-pre-command-hook` の `search-exit-option`（上記）。Emacs マニュアルの該当節（gnu.org）は、規約により直列の取得が要るため今回は読んでいない（ソースで足りた）。
+
+
+## 4. 段ごとの対象ファイルと試験（共通仕様 §9 の段）
+
+| 段 | 対象ファイル（nem.win） | 試験 | 基線の行の動き |
+|---|---|---|---|
+| **0（済）** | `scripts/ad1-check.ps1`・`scripts/ad1-baseline.txt`・`tests/ad1-check/run.ps1`・`scripts/regress.ps1` | `tests/ad1-check/run.ps1`（変異試験 110 件） | 基線 145 件（R1 〜 R7。理由つき・場所で照合） |
+| **8a** | `src/core/Keymap.cpp`（`installDefault*` の表を消し、登録簿・引きの仕組みだけ）・`resources/scripts/bindings.js`（新規。nem.mac の同じファイルを使う）・`src/core/NemApi.cpp`・`src/core/JsPort.cpp`・`include/nem/JsPort.h`・`js/worker.js`（`nem.defineKeymap`・`nem.bindKey` の第 3 引数）・`src/core/Startup.cpp`（読み込みの順序）・`src/core/Run.cpp`（入力の待ち行列）・`src/core/RegistryDump.cpp`（`when`・`keymaps` の新しい名前）・`src/core/Help.cpp`（`describe-key` の「定義した場所」）・`tests/builtin-bytes` | 台本 30・起動の測定（今のコアの表との差。W-40 は仮のまま実測で確定）・`tests/builtin-bytes` | R7（`Keymap.cpp`）の行を全部消す |
+| **1** | `include/nem/core/Editor.h`・`src/core/Run.cpp`（`handleKey`）・`Keymap.cpp`/`.h`（`KeymapStack`）・`SearchCommands.cpp`・`RegistryDump.cpp`・`Help.cpp`・`resources/scripts/bindings.js`（割り当て） | `regress.ps1` の isearch 一式（`isearch-cw` ほか）・台本 07・20＋26・`ad1-check`・registry の突き合わせ | R1（`SearchCommands.cpp` の isearch の行）・R2（`ISearch`）を消す |
+| **2** | `SearchCommands.cpp`・`Run.cpp`・`CoreCommands.cpp`・`Macros.cpp`・`bindings.js` | 台本 04・07・12・19・27・28＋ regress | R1・R2（`QueryReplaceReader`・`YesNoKey`・`AgainReader`）・R3（`CoreCommands.cpp`・`Run.cpp:292`）を消す |
+| 3 | `Run.cpp`・`Help.cpp`・`Registers.cpp`・`KeyName.cpp`・`scripts/ad1-check.ps1`（`OneChar`・`KeySequenceReader` の基底を R2 の対象外の名前にする） | regress | R1（`Help.cpp`・`Registers.cpp`・`Run.cpp` の `C-g`・`SPC`）・R2（`OneChar`・`KeySequenceReader`）を消す |
+| 4 | `TerminalSession.cpp`・`Terminal.cpp`・`bindings.js`（`terminal-char`） | 台本 14・19・端末の試験 | R1（`Terminal.cpp`・`TerminalSession.cpp`）・R2（`Terminal.cpp` の `key`・`text`）を消す |
+| 5 | `src/shell/*`・`src/app/*`・`src/core/View.cpp`・`Core.cpp`・`src/features/os/OpenRequest.cpp`・`Startup.cpp`・`bindings.js` | 撮影・合成のマウス・台本 22・29 | R6（`View.cpp`・`Core.cpp`・`OpenRequest.cpp`・`Startup.cpp`）・R1（`View.cpp`）・R2（`Terminal.cpp` の `mouse`）を消す |
+| 6 | `NemApi.cpp`・`js/worker.js`・`CoreCommands.cpp`・`Modes.cpp`（`registerBundledModes` を消す） | 台本 18 | R7（`Modes.cpp`）を消す |
+| 7 | 同上 | 台本の追加 | （基線に影響しない） |
+| **8b** | `resources/scripts/faces.js`（新規。nem.mac の同じファイルを使う）・顔の既定を持つコア（`src/core/Display.cpp` ほか）・機能のモードのキーの出どころの監査 | 明暗の見た目・台本 | R7 を恒久の行だけにする |
+
+各段の完了の条件: `ad1-check` が通り、基線の該当の行が減っている。nem.mac も同じ段で直す（nem.mac の逸脱は §2.3。`ISearch.swift`・`QueryReplace.swift`・`Editor.swift`・`CommandSystem.swift`・`Macros.swift`・`FrameView.swift`・`AppDelegate.swift`・`Scripting.swift`・キー割り当ての Swift の表）。
+
+## 5. 記録
+
+- 追跡表 `docs/spec-sync.md` の S-81〜S-86・S-92（決定。nem.mac は「未反映（決定済み。Mac も同じにする）」。nem.mac の同様の表・直接処理は逸脱で「nem.mac を直す項目」）。S-80（`C-w`）の補足にコマンド化は S-81 で行うと書いた。S-92 がキー割り当て・顔の既定の宣言を JS へ（段 8）。
+- 課題 #54（bug・AD-1 の逸脱の全体）と、段ごとの子 issue の案（issue の本文に書いた）。#57（検査の抜け）・#58（文書の壊れ）・#59（仕様の矛盾）・#60（Emacs と違える決定の根拠）。
+- `docs/decisions.md` の W-40（仮）。**根拠欄は 2 つに分ける**: 利用者の指示（原文・2026-12-03: 「全部の実装を『基本思想（AD-1）』に従ったものに直せ」・設計思想・キー割り当ての宣言を JS へ）と、設計の決定（キー状態の統一・`when`・`digit` 引数・マウスのキー事象化・query-replace の答えのコマンド化・`nem.bindKey` の第 3 引数ほか。根拠は設計思想・AD-1・AD-2・AD-5・Emacs の一次資料）。
+- 根拠にした一次資料: GNU Emacs `lisp/isearch.el`・`replace.el`・`subr.el`・`simple.el`・`kmacro.el`（master・2026-12-03 に取得して読んだ）、`external/nem.mac/docs/architecture.md` AD-1・AD-2・AD-5、`docs/spec/features.md` §9・§5、`keys.md` §4、`commands.md` §9・§11、`display.md` §8、`js-api.md` §3。nem.win の読んだ所: `SearchCommands.cpp`・`Run.cpp`・`CoreCommands.cpp`・`Help.cpp`・`Macros.cpp`・`Keymap.cpp`・`Registers.cpp`・`TerminalSession.cpp`。nem.mac の読んだ所: `ISearch.swift`・`Editor.swift`（役の洗い出しで `Sources/` 全体）。
+- 基線の場所と理由は `scripts/ad1-baseline.txt`（場所で照合。理由は誰がどう直すか・どの段か）。
