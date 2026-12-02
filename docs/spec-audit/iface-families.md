@@ -36,7 +36,7 @@
 | display | display.md・options-modes.md §3（桁・顔の名前と既定・行番号・表の桁揃え・罫線） | registry の faces・display 台本 | display | `iface\display.ps1` | 未着手（顔は faces で済） |
 | minibuffer | concepts.md §9・keys.md（ミニバッファのキー・補完の形・`completing-read-candidates`） | registry の keymaps.minibuffer・台本 14 | concepts | `iface\minibuffer.ps1` | 未着手 |
 | macros-registers | commands.md §9・features.md §5・§6（マクロ `{name,args}` の形・register・前置引数） | 台本 12・13 の実行 | commands | `iface\macros-registers.ps1` | 未着手 |
-| conformance-scripts | conformance.md（台本の形・段の種類・`setup`・`expect`・必須の台本の一覧）・`docs\spec\conformance\*.json` | 実行器が受ける段の種類（`src\app` の実行器） | conformance | `iface\conformance-scripts.ps1` | 実装済（実行器 src/app/Conformance.cpp の静的抽出） |
+| conformance-scripts | conformance.md（台本の形・段の種類・`setup`・`expect`・必須の台本の一覧）・`docs\spec\conformance\*.json` | 実行器が受ける段の種類（`src\app` の実行器） | conformance | `iface\conformance-scripts.ps1` | 実装済（実行器 src/app/Conformance.cpp の静的抽出。基線 #71 が残る間は regress に入れない） |
 | cli | files-state.md §4・packages.md §5（`-q`・`--no-init-file`・`--drive`・`--conformance`・`--dump-registry`・環境変数） | `nem.exe` の引数の解釈（ソースの静的抽出と実機） | platform | `iface\cli.ps1` | 未着手 |
 | help-output | features.md §15・§22（`describe-*`・`where-is`・`apropos-command`・`version` の出力の形） | 台本で呼んだ戻り値の形 | features | `iface\help-output.ps1` | 未着手 |
 
