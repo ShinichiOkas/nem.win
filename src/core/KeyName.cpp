@@ -145,6 +145,12 @@ bool isTerminalEditorKey(const std::wstring& keyName) {
     return k == L"C-x" || k == L"M-x" || k == L"C-c" || k == L"<f10>";
 }
 
+std::optional<int> eventDigit(const std::wstring& keyName) {
+    auto k = parse(normalize(keyName));
+    if (!k || k->base.size() != 1 || k->base[0] < L'0' || k->base[0] > L'9') return std::nullopt;
+    return k->base[0] - L'0';
+}
+
 std::wstring withMeta(const std::wstring& keyName) {
     auto k = parse(keyName);
     if (!k) return L"M-" + keyName;

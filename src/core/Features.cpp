@@ -6,7 +6,9 @@ namespace nem::core {
 void registerBasicCommands(Editor& ed);
 void registerHelpBasics(Editor& ed);
 void registerSearchCommands(Editor& ed);
+void registerQueryReplaceCommands(Editor& ed);  // query-replace とキー状態（QueryReplace.cpp）
 void registerCoreCommands(Editor& ed);
+void registerKeyStateCommands(Editor& ed);  // 前置引数・y-or-n-p（KeyStateCommands.cpp）
 void registerDired(Editor& ed);
 void registerCompile(Editor& ed);  // compile・next-error・grep（features/compile・grep）
 void registerHelpFeature(Editor& ed);
@@ -29,7 +31,9 @@ void registerAllFeatures(Editor& ed) {
   registerBasicCommands(ed);
   registerHelpBasics(ed);
   registerSearchCommands(ed);
+  registerQueryReplaceCommands(ed);
   registerCoreCommands(ed);
+  registerKeyStateCommands(ed);
   registerDired(ed);
   registerCompile(ed);
   registerHelpFeature(ed);

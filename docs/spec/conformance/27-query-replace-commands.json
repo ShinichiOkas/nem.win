@@ -1,0 +1,1053 @@
+{
+  "doc" : "query-replace のキー状態とコマンド・y-or-n-p・前置引数・C-x e の繰り返し・補完の問い（ad1-commands 段 2）: キーはキー状態のキーマップ（keymaps.query-replace ほか）→ コマンドで引く・状態が無いときの誤り・where-is は状態のキーマップを引く・割り当ての無いキーは状態を終えて普通に処理する・答えはコマンドで与えられる・結果は 1 つの query-replace {from, to, answers} で記録される・前置引数のコマンド（universal-argument・digit-argument・negative-argument）は前置引数の状態を直接変える・- は数字の後では普通のキー・補完の問いの SPC・? は minibuffer-completion のキーマップ",
+  "name" : "27-query-replace-commands",
+  "steps" : [
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "aa aa aa aa aa" },
+      "call" : "insert",
+      "expect" : 14
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "call" : "query-replace-act",
+      "error" : true
+    },
+    {
+      "call" : "query-replace-skip",
+      "error" : true
+    },
+    {
+      "call" : "query-replace-act-and-show",
+      "error" : true
+    },
+    {
+      "call" : "query-replace-act-and-exit",
+      "error" : true
+    },
+    {
+      "call" : "query-replace-automatic",
+      "error" : true
+    },
+    {
+      "call" : "query-replace-backup",
+      "error" : true
+    },
+    {
+      "call" : "query-replace-exit",
+      "error" : true
+    },
+    {
+      "call" : "query-replace-quit",
+      "error" : true
+    },
+    {
+      "call" : "query-replace-help",
+      "error" : true
+    },
+    {
+      "args" : { "name" : "query-replace-act" },
+      "call" : "where-is",
+      "expect" : null
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "aa aa aa aa aa"
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "aa"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "bb"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "args" : { "name" : "query-replace-act" },
+      "call" : "where-is",
+      "expect" : "SPC"
+    },
+    {
+      "args" : { "name" : "query-replace-skip" },
+      "call" : "where-is",
+      "expect" : "DEL"
+    },
+    {
+      "keys" : "y"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb aa aa aa aa"
+    },
+    {
+      "keys" : "n"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb aa aa aa aa"
+    },
+    {
+      "call" : "point",
+      "expect" : 8
+    },
+    {
+      "keys" : "^"
+    },
+    {
+      "call" : "point",
+      "expect" : 5
+    },
+    {
+      "keys" : "DEL"
+    },
+    {
+      "keys" : "SPC"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb aa bb aa aa"
+    },
+    {
+      "keys" : "N"
+    },
+    {
+      "keys" : "Y"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb aa bb aa bb"
+    },
+    {
+      "call" : "query-replace-act",
+      "error" : true
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "aa aa aa aa aa" },
+      "call" : "insert",
+      "expect" : 14
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "aa"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "bb"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "!"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb bb bb bb bb"
+    },
+    {
+      "call" : "query-replace-act",
+      "error" : true
+    },
+    {
+      "args" : { "name" : "query-replace-act" },
+      "call" : "where-is",
+      "expect" : null
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "aa aa aa aa aa" },
+      "call" : "insert",
+      "expect" : 14
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "aa"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "bb"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : ","
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb aa aa aa aa"
+    },
+    {
+      "call" : "point",
+      "expect" : 2
+    },
+    {
+      "keys" : "SPC"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb aa aa aa aa"
+    },
+    {
+      "call" : "point",
+      "expect" : 5
+    },
+    {
+      "keys" : "."
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb bb aa aa aa"
+    },
+    {
+      "call" : "query-replace-exit",
+      "error" : true
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "aa aa aa aa aa" },
+      "call" : "insert",
+      "expect" : 14
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "aa"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "bb"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "y"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb aa aa aa aa"
+    },
+    {
+      "call" : "query-replace-act",
+      "error" : true
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "aa aa aa aa aa" },
+      "call" : "insert",
+      "expect" : 14
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "aa"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "bb"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "y"
+    },
+    {
+      "keys" : "q"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb aa aa aa aa"
+    },
+    {
+      "call" : "query-replace-act",
+      "error" : true
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "aa aa aa aa aa" },
+      "call" : "insert",
+      "expect" : 14
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "aa"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "bb"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "y"
+    },
+    {
+      "keys" : "C-g"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb aa aa aa aa"
+    },
+    {
+      "call" : "current-message",
+      "expect" : "Quit"
+    },
+    {
+      "call" : "query-replace-act",
+      "error" : true
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "aa aa aa aa aa" },
+      "call" : "insert",
+      "expect" : 14
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "aa"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "bb"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "y"
+    },
+    {
+      "keys" : "x"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb aax aa aa aa"
+    },
+    {
+      "call" : "query-replace-act",
+      "error" : true
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "aa aa aa aa aa" },
+      "call" : "insert",
+      "expect" : 14
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "aa"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "bb"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "y"
+    },
+    {
+      "keys" : "C-f"
+    },
+    {
+      "call" : "point",
+      "expect" : 6
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb aa aa aa aa"
+    },
+    {
+      "call" : "query-replace-skip",
+      "error" : true
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "aa aa aa aa aa" },
+      "call" : "insert",
+      "expect" : 14
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "aa"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "bb"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "call" : "query-replace-act"
+    },
+    {
+      "call" : "query-replace-skip"
+    },
+    {
+      "call" : "query-replace-act-and-exit"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb aa bb aa aa"
+    },
+    {
+      "call" : "query-replace-act",
+      "error" : true
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "aa aa aa aa aa" },
+      "call" : "insert",
+      "expect" : 14
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "aa"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "bb"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "call" : "query-replace-automatic"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb bb bb bb bb"
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "aa aa aa aa aa" },
+      "call" : "insert",
+      "expect" : 14
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "aa"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "bb"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "call" : "query-replace-quit"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "aa aa aa aa aa"
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "aa aa aa aa aa" },
+      "call" : "insert",
+      "expect" : 14
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "aa"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "bb"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "call" : "query-replace-help"
+    },
+    {
+      "call" : "query-replace-act-and-show"
+    },
+    {
+      "call" : "query-replace-exit"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "bb aa aa aa aa"
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "ab1 ab2 ab3" },
+      "call" : "insert",
+      "expect" : 11
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-M-%"
+    },
+    {
+      "type" : "ab([0-9])"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "x$1"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "y"
+    },
+    {
+      "keys" : "n"
+    },
+    {
+      "keys" : "y"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "x1 ab2 x3"
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "aa aa aa aa aa" },
+      "call" : "insert",
+      "expect" : 14
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-x ("
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "aa"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "bb"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "y"
+    },
+    {
+      "keys" : "n"
+    },
+    {
+      "keys" : "!"
+    },
+    {
+      "keys" : "C-x )"
+    },
+    {
+      "call" : "kbd-macro-contents",
+      "expect" : [
+        {
+          "args" : { "answers" : "yn!", "from" : "aa", "to" : "bb" },
+          "name" : "query-replace"
+        }
+      ]
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "aa aa aa aa aa" },
+      "call" : "insert",
+      "expect" : 14
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-x ("
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "aa"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "bb"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "y"
+    },
+    {
+      "keys" : "x"
+    },
+    {
+      "keys" : "C-x )"
+    },
+    {
+      "call" : "kbd-macro-contents",
+      "expect" : [
+        {
+          "args" : { "answers" : "y", "from" : "aa", "to" : "bb" },
+          "name" : "query-replace"
+        },
+        {
+          "args" : { "text" : "x" },
+          "name" : "self-insert-command"
+        }
+      ]
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "0123456789abcdefghijklmnopqrstuvwxyz" },
+      "call" : "insert",
+      "expect" : 36
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-u 3 C-f"
+    },
+    {
+      "call" : "point",
+      "expect" : 3
+    },
+    {
+      "keys" : "M-2 C-f"
+    },
+    {
+      "call" : "point",
+      "expect" : 5
+    },
+    {
+      "keys" : "C-u C-u C-f"
+    },
+    {
+      "call" : "point",
+      "expect" : 21
+    },
+    {
+      "keys" : "M-- C-f"
+    },
+    {
+      "call" : "point",
+      "expect" : 20
+    },
+    {
+      "keys" : "C-u - C-b"
+    },
+    {
+      "call" : "point",
+      "expect" : 21
+    },
+    {
+      "keys" : "M-5 M-- C-f"
+    },
+    {
+      "call" : "point",
+      "expect" : 16
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "0123456789abcdefghijklmnopqrstuvwxyz" },
+      "call" : "insert",
+      "expect" : 36
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-u"
+    },
+    {
+      "args" : { "name" : "digit-argument" },
+      "call" : "where-is",
+      "expect" : "0"
+    },
+    {
+      "args" : { "name" : "negative-argument" },
+      "call" : "where-is",
+      "expect" : "-"
+    },
+    {
+      "keys" : "3"
+    },
+    {
+      "args" : { "name" : "negative-argument" },
+      "call" : "where-is",
+      "expect" : "M--"
+    },
+    {
+      "keys" : "C-g"
+    },
+    {
+      "args" : { "name" : "universal-argument-more" },
+      "call" : "where-is",
+      "expect" : null
+    },
+    {
+      "call" : "universal-argument-more",
+      "error" : true
+    },
+    {
+      "keys" : "C-u 3 C-u"
+    },
+    {
+      "keys" : "5"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "5550123456789abcdefghijklmnopqrstuvwxyz"
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "abc" },
+      "call" : "insert",
+      "expect" : 3
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-u 3 -"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "---abc"
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "abc" },
+      "call" : "insert",
+      "expect" : 3
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "args" : { "digit" : 4 },
+      "call" : "digit-argument"
+    },
+    {
+      "keys" : "x"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "xxxxabc"
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "abc" },
+      "call" : "insert",
+      "expect" : 3
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "args" : { "digit" : 12 },
+      "call" : "digit-argument",
+      "error" : true
+    },
+    {
+      "call" : "universal-argument"
+    },
+    {
+      "call" : "universal-argument-more"
+    },
+    {
+      "keys" : "y"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "yyyyyyyyyyyyyyyyabc"
+    },
+    {
+      "call" : "digit-argument",
+      "error" : true
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "" },
+      "call" : "insert",
+      "expect" : 0
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "C-x ("
+    },
+    {
+      "type" : "a"
+    },
+    {
+      "keys" : "C-x )"
+    },
+    {
+      "keys" : "C-x e"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "aa"
+    },
+    {
+      "keys" : "e"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "aaa"
+    },
+    {
+      "keys" : "e"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "aaaa"
+    },
+    {
+      "keys" : "x"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "aaaax"
+    },
+    {
+      "keys" : "e"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "aaaaxe"
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "one\ntwo\nthree" },
+      "call" : "insert",
+      "expect" : 13
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "M-x"
+    },
+    {
+      "type" : "goto-l"
+    },
+    {
+      "keys" : "SPC RET"
+    },
+    {
+      "type" : "3"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "call" : "point",
+      "expect" : 8
+    },
+    {
+      "keys" : "M-x"
+    },
+    {
+      "type" : "goto-"
+    },
+    {
+      "keys" : "?"
+    },
+    {
+      "args" : { "buffer" : "*Completions*", "count" : 1 },
+      "call" : "buffer-lines"
+    },
+    {
+      "keys" : "C-g"
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : { "text" : "a a a" },
+      "call" : "insert",
+      "expect" : 5
+    },
+    {
+      "call" : "beginning-of-buffer"
+    },
+    {
+      "keys" : "M-%"
+    },
+    {
+      "type" : "a"
+    },
+    {
+      "keys" : "SPC"
+    },
+    {
+      "type" : "a"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "type" : "z"
+    },
+    {
+      "keys" : "RET"
+    },
+    {
+      "keys" : "!"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "z a"
+    }
+  ]
+}

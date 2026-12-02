@@ -271,15 +271,7 @@ void registerCoreCommands(Editor& ed) {
     return Value::string(target->name);
   });
 
-  // ---------------------------------------------------------------- 前置引数
-  ed.implement(L"universal-argument", nothing([e](const CallContext&) { e->handleKey(L"C-u"); }));
-  ed.implement(L"negative-argument", nothing([e](const CallContext&) { e->handleKey(L"M--"); }));
-  ed.implement(L"digit-argument", nothing([e](const CallContext&) {
-                 std::wstring d = L"0";
-                 if (!e->lastKeys.empty() && !e->lastKeys.back().empty() && e->lastKeys.back().back() >= L'0' && e->lastKeys.back().back() <= L'9')
-                   d = e->lastKeys.back().substr(e->lastKeys.back().size() - 1);
-                 e->handleKey(L"M-" + d);
-               }));
+  // 前置引数のコマンド（universal-argument・digit-argument・negative-argument ほか）は KeyStateCommands.cpp（handleKey を呼ばない）
 
   // ---------------------------------------------------------------- ほか
   ed.implement(L"call-command", [e](const CallContext& c) {

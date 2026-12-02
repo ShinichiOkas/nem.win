@@ -170,6 +170,9 @@ public:
     std::wstring declaringOrigin;
     // バッファが端末の char モードなら、そのキーマップの名前（Editor が入れる。違えば空）。KeymapStack の terminalChar になる
     std::function<std::wstring(BufferId)> terminalCharKeymap;
+    // ミニバッファの要求が選ぶキーマップの名前（空白で補完する問いは minibuffer-completion。そうでなければ空で、minibuffer を使う）。Editor が入れる。
+    // 状態ではなく、ミニバッファを開いたコマンドの要求が決める（Emacs の minibuffer-local-completion-map）
+    std::function<std::wstring()> minibufferKeymapName;
 
     KeymapService();
 

@@ -68,6 +68,10 @@ std::wstring fromText(const std::wstring& text);
 // 「どのキーをエディタが取るか」の 1 か所の定義。端末のキーマップ（terminal-char。段 4）の割り当てに置き換わるまでの翻訳層の関数。
 bool isTerminalEditorKey(const std::wstring& keyName);
 
+// digit-argument が、呼んだキーから取る数字（Emacs の last-command-event の下位 7 ビットから ?0 を引く）。"5"・"M-5"・"C-5"・"C-M-5" は 5。
+// 数字のキーでなければ nullopt。キー名の翻訳層（この関数）が持つ。
+std::optional<int> eventDigit(const std::wstring& keyName);
+
 // Meta を足す（ESC の畳み込みに使う。keys.md §4.3 の 7）: "x" → "M-x"、"C-s" → "C-M-s"、既に Meta つきならそのまま。
 std::wstring withMeta(const std::wstring& keyName);
 

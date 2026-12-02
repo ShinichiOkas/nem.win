@@ -416,6 +416,10 @@ KeymapStack ModeRegistry::keymapStack(BufferId buffer, bool minibufferSelected) 
     KeymapStack s;
     s.minibufferSelected = minibufferSelected;
     s.minibuffer = &keymaps_.minibuffer;
+    if (minibufferSelected && keymaps_.minibufferKeymapName) {  // 補完の問いのキーマップ（親は minibuffer。ad1-commands §5.1）
+        if (const std::wstring name = keymaps_.minibufferKeymapName(); !name.empty())
+            if (const Keymap* m = keymaps_.find(name)) s.minibuffer = m;
+    }
     s.global = &keymaps_.global;
     s.when = keymaps_.keyWhen;
     if (keymaps_.activeKeyState) {  // 有効なキー状態（引き順の 0 番。ad1-commands §5.1）

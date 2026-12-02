@@ -4,27 +4,12 @@
 
 #include <algorithm>
 
+#include "SearchCommon.h"
 #include "Words.h"
 #include "nem/core/Editor.h"
 
 namespace nem::core {
 namespace {
-
-text::SearchSpec makeSpec(const std::wstring& pattern, bool regex, bool backward) {
-  text::SearchSpec s;
-  s.pattern = pattern;
-  s.regex = regex;
-  s.backward = backward;
-  s.caseFold = !text::patternHasUppercase(pattern, regex);
-  return s;
-}
-
-// from から 1 件。読めないパターンは NemError。
-std::optional<text::Match> findOne(Buffer& b, const text::SearchSpec& spec, Pos from, Pos limit) {
-  auto r = text::search(b.text, spec, from, limit);
-  if (!r.status.isOk()) throw NemError(r.status.message);
-  return r.value;
-}
 
 Value searchCommand(Editor& ed, const CallContext& c, const wchar_t* param, bool regex, bool backward) {
   Buffer& b = ed.working();
@@ -375,194 +360,6 @@ class ISearch final : public KeyState {
   std::vector<std::pair<std::size_t, std::size_t>> yanks_;  // C-w で足した検索語の範囲 [始まり, 終わり)（DEL が 1 まとまりで戻す）
 };
 
-// ---------------------------------------------------------------- query-replace
-class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
- public:
-  QueryReplace(Editor& ed, std::wstring from, std::wstring to, bool regex) : ed_(ed), from_(std::move(from)), to_(std::move(to)), regex_(regex) {
-    Buffer& b = ed.working();
-    buffer_ = b.id;
-    if (b.readOnly()) throw NemError(L"Buffer is read-only: " + b.name);
-    if (from_.empty()) throw NemError(L"検索する文字列が空です");
-    spec_ = makeSpec(from_, regex_, false);
-    Pos start = b.point(), end = b.size();
-    if (b.markActive) {
-      if (auto r = b.region()) {
-        start = r->first;
-        end = r->second;
-      }
-    }
-    b.markActive = false;
-    end_ = b.text.addMarker(end, text::InsertionType::Advance);
-    next_ = start;
-  }
-  ~QueryReplace() { release(); }
-
-  // 次の一致へ。無ければ偽。
-  bool advance() {
-    Buffer* b = ed_.buffer(buffer_);
-    if (!b) return false;
-    Pos from = next_;
-    const Pos limit = b->text.markerPos(end_);
-    for (;;) {
-      if (from > limit) return false;
-      auto m = findOne(*b, spec_, from, limit);
-      if (!m) return false;
-      if (m->start == m->end) {
-        from = m->start + 1;
-        continue;
-      }
-      current_ = *m;
-      b->setPoint(m->end);
-      b->isearchMatch = std::make_pair(m->start, m->end);
-      if (Window* w = ed_.windowShowing(buffer_)) w->followCursor = true;
-      return true;
-    }
-  }
-
-  void replaceCurrent() {
-    Buffer* b = ed_.buffer(buffer_);
-    if (!b || replacedHere_) return;
-    const std::wstring with = regex_ ? text::expandReplacement(b->text, spec_, current_, to_) : to_;
-    const Pos before = b->size();
-    b->replace(current_.start, current_.end, with);
-    const Pos after = current_.end + (b->size() - before);
-    next_ = after;
-    b->setPoint(after);
-    b->isearchMatch.reset();
-    replacedHere_ = true;
-    ++count_;
-  }
-
-  // 応答 1 文字。終わったら偽。
-  bool answer(wchar_t a) {
-    Buffer* b = ed_.buffer(buffer_);
-    if (!b) return false;
-    auto go = [&] {
-      if (!replacedHere_) next_ = current_.end;
-      history_.push_back(current_.start);
-      replacedHere_ = false;
-      return advance();
-    };
-    switch (a) {
-      case L'y':
-        if (!replacedHere_) replaceCurrent();
-        if (go()) return true;
-        b->setPoint(next_);
-        return false;
-      case L'n': return go();
-      case L',': replaceCurrent(); return true;
-      case L'!':
-        for (;;) {
-          replaceCurrent();
-          if (!go()) break;
-        }
-        b->setPoint(next_);
-        return false;
-      case L'.': replaceCurrent(); return false;
-      case L'^':
-        if (history_.empty()) {
-          ed_.beep();
-          return true;
-        }
-        next_ = history_.back();
-        history_.pop_back();
-        replacedHere_ = false;
-        return advance();
-      case L'q': return false;
-      default: return true;
-    }
-  }
-
-  void finish() {
-    if (Buffer* b = ed_.buffer(buffer_)) b->isearchMatch.reset();
-    release();
-    ed_.message(L"Replaced " + std::to_wstring(count_) + (count_ == 1 ? L" occurrence" : L" occurrences"));
-  }
-
-  // 答えを待たずに外された（閉じるボタン・フレームの移動）: 一致の塗りと目印だけ片付ける。何度呼んでもよい
-  void abandon() {
-    if (Buffer* b = ed_.buffer(buffer_)) b->isearchMatch.reset();
-    release();
-  }
-
-  long long count() const { return count_; }
-  bool canGoBack() const { return !history_.empty(); }
-  void note(wchar_t a) { answers_ += a; }
-  // 対話で終えたときに、応答の列ごと 1 つの呼び出しとして記録の口へ流す
-  void record() {
-    if (!ed_.commands().invocationObserver) return;
-    Invocation inv;
-    inv.name = regex_ ? L"query-replace-regexp" : L"query-replace";
-    inv.args = Value::obj({{L"from", Value::string(from_)}, {L"to", Value::string(to_)}, {L"answers", Value::string(answers_)}});
-    ed_.commands().invocationObserver(inv);
-  }
-  std::wstring prompt() const {
-    return std::wstring(L"Query replacing ") + (regex_ ? L"regexp " : L"") + from_ + L" with " + to_ + L": (? for help)";
-  }
-
- private:
-  void release() {
-    if (end_.v) {
-      if (Buffer* b = ed_.buffer(buffer_)) b->text.removeMarker(end_);
-      end_ = {};
-    }
-  }
-  Editor& ed_;
-  BufferId buffer_;
-  std::wstring from_, to_;
-  bool regex_;
-  text::SearchSpec spec_;
-  text::MarkerId end_{};
-  text::Match current_;
-  Pos next_ = 0;
-  bool replacedHere_ = false;
-  long long count_ = 0;
-  std::vector<Pos> history_;
-  std::wstring answers_;
-};
-
-class QueryReplaceReader final : public KeyReader {
- public:
-  explicit QueryReplaceReader(std::shared_ptr<QueryReplace> q) : q_(std::move(q)) { wantsASCII = true; }
-  std::wstring prompt() const override { return q_->prompt(); }
-  void onExit(Editor&) override { q_->abandon(); }
-  bool onKey(Editor& ed, const std::wstring& k) override {
-    wchar_t a = 0;
-    if (k == L"SPC" || k == L"y") a = L'y';
-    else if (k == L"DEL" || k == L"n") a = L'n';
-    else if (k == L"RET" || k == L"q") a = L'q';
-    else if (k == L"," || k == L"!" || k == L"." || k == L"^") a = k[0];
-    else if (k == L"C-g") {
-      q_->finish();
-      ed.popReader(this);
-      ed.message(L"Quit");
-      return true;
-    } else if (k == L"?") {
-      ed.message(L"SPC/y 置換  , 置換して留まる  DEL/n 飛ばす  ! 全部  . 置換して終わる  ^ 戻る  RET/q 終わる");
-      return true;
-    } else if (k.size() == 1) {
-      ed.beep();
-      return true;
-    } else {
-      q_->record();
-      q_->finish();
-      return false;
-    }
-    ed.clearMessage();
-    if (a != L'^' || q_->canGoBack()) q_->note(a);
-    if (!q_->answer(a)) {
-      auto q = q_;
-      ed.popReader(this);
-      q->record();
-      q->finish();
-    }
-    return true;
-  }
-
- private:
-  std::shared_ptr<QueryReplace> q_;
-};
-
 }  // namespace
 
 void registerSearchCommands(Editor& ed) {
@@ -587,23 +384,8 @@ void registerSearchCommands(Editor& ed) {
   // キー状態 isearch のコマンド（ad1-commands §6.2。割り当ては keymaps.isearch＝bindings.js の宣言）。検索中だけ効く:
   // 検索中でなければ誤り「isearch is not active」（call-command・MCP・AI のツール・M-x のどこから呼んでも）。remote: write・rec: false
   // （検索の結果は終えたとき 1 つの search-forward などで記録する。AD-2・§5.3）・int: false・戻り値 null
-  auto stateCommand = [e](const std::wstring& name, const std::wstring& doc, std::vector<Param> params,
-                          std::function<void(ISearch&, const CallContext&)> body) {
-    Command& c = e->implement(name, [e, body](const CallContext& ctx) {
-      const std::shared_ptr<ISearch> s = e->keyState<ISearch>();  // 最上位にある検索の状態だけ。終えた後は無い
-      if (!s) throw NemError(L"isearch is not active");
-      body(*s, ctx);
-      return Value::null();
-    });
-    c.doc = doc;
-    c.params = std::move(params);
-    c.returnType = L"null";
-    c.returns.clear();
-    c.recordable = false;
-    c.interactive = false;
-    c.remote = L"write";
-    c.modifying = false;
-    c.collect = nullptr;
+  auto stateCommand = [e](const std::wstring& name, const std::wstring& doc, std::vector<Param> params, std::function<void(ISearch&, const CallContext&)> body) {
+    implementKeyStateCommand<ISearch>(*e, name, L"isearch", doc, std::move(params), std::move(body));
   };
   stateCommand(L"isearch-repeat-forward", L"検索中だけ。次の一致へ進む（向きを替えたときは同じ一致から逆向き）。検索語が空なら前回の語。失敗した後にもう一度で先頭から回り込む。count 回、負は逆向き（isearch-mode-map の C-s・C-M-s）",
                {Param::count()}, [e](ISearch& s, const CallContext& c) { s.repeat(*e, false, c.integer(L"count", 1)); });
@@ -649,51 +431,6 @@ void registerSearchCommands(Editor& ed) {
   searcher(L"re-search-forward", L"regexp", true, false, L"RE search: ");
   searcher(L"re-search-backward", L"regexp", true, true, L"RE search backward: ");
 
-  auto replacer = [e](const std::wstring& name, bool regex) {
-    Command& c = e->implement(name, [e, regex](const CallContext& ctx) {
-      auto q = std::make_shared<QueryReplace>(*e, ctx.string(L"from"), ctx.string(L"to"), regex);
-      const bool structured = ctx.has(L"answers");
-      bool more = q->advance();
-      if (structured || !ctx.calledInteractively) {
-        const std::wstring answers = structured ? ctx.string(L"answers") : L"!";
-        for (std::size_t i = 0; more && i < answers.size(); ++i) more = q->answer(answers[i]);
-        q->finish();
-        return Value::integer(q->count());
-      }
-      if (more) e->pushReader(std::make_shared<QueryReplaceReader>(q));
-      else q->finish();
-      return Value::integer(q->count());
-    });
-    c.collect = [e, regex](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
-      if (args.get(L"from") && args.get(L"to")) {
-        proceed(std::move(args));
-        return;
-      }
-      // 読み取り専用なら尋ねる前に拒む（features §8）
-      if (e->working().readOnly()) throw NemError(L"Buffer is read-only: " + e->working().name);
-      const std::wstring head = regex ? L"Query replace regexp" : L"Query replace";
-      const std::wstring history = regex ? L"replace-regexp" : L"replace";
-      MinibufferRequest r;
-      r.prompt = head + L": ";
-      r.history = history;
-      auto cont = proceed;
-      r.done = [e, args, cont, head, history](const std::wstring& from) mutable {
-        if (from.empty()) return;
-        args.set(L"from", Value::string(from));
-        MinibufferRequest t;
-        t.prompt = head + L" " + from + L" with: ";
-        t.history = history;
-        t.done = [args, cont](const std::wstring& to) mutable {
-          args.set(L"to", Value::string(to));
-          cont(args);
-        };
-        e->read(std::move(t));
-      };
-      e->read(std::move(r));
-    };
-  };
-  replacer(L"query-replace", false);
-  replacer(L"query-replace-regexp", true);
 }
 
 }  // namespace nem::core

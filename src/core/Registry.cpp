@@ -111,6 +111,7 @@ void setupRegistry(Editor& ed) {
     const auto in = b->cells->charInput();
     return in ? in->keymap : std::wstring();
   };
+  ed.keymaps().minibufferKeymapName = [e]() -> std::wstring { return e->minibufferSpaceCompletes() ? L"minibuffer-completion" : L""; };
   ed.keymaps().registerCommands(ed.commands());
   ed.options().registerCommands(ed.commands(), [e] { return e->workingBuffer().id; });
   ed.modes().registerCommands(ed.commands(), [e] { return e->working().id; });

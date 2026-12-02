@@ -105,9 +105,12 @@ Value CommandRegistry::checkArguments(const Command& c, const Value& args) const
 
 // ---- 呼ぶ ----
 
+bool CommandRegistry::isPrefixCommand(const std::wstring& name) {
+    return name == L"universal-argument" || name == L"universal-argument-more" || name == L"digit-argument" || name == L"negative-argument";
+}
+
 bool CommandRegistry::keepsLastCommand(const std::wstring& name) {
-    return name == L"keyboard-quit" || name == L"universal-argument" ||
-           name == L"digit-argument" || name == L"negative-argument";
+    return name == L"keyboard-quit" || isPrefixCommand(name);
 }
 
 Invocation CommandRegistry::recordedInvocation(const Command& c, const Value& checkedArgs) const {

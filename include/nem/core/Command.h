@@ -177,6 +177,8 @@ public:
     // 対話でない・記録しない・書き換えない呼び出しでは取り消しの区切りを入れない（§5.2 の 3）。
     // 直前のコマンドを変えないもの（§5.2 の 7）。
     static bool keepsLastCommand(const std::wstring& name);
+    // 前置引数のコマンド（universal-argument・universal-argument-more・digit-argument・negative-argument）。打ちかけの前置引数を消費せず、直前のコマンドも変えない
+    static bool isPrefixCommand(const std::wstring& name);
 
 private:
     Value execute(const Command& c, Value checkedArgs, bool interactive, bool replaying = false);

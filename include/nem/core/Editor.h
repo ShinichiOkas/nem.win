@@ -190,6 +190,8 @@ class KeyState {
   virtual std::wstring keymapName() const = 0;                 // 登録簿の keymaps の名前（"isearch"）
   virtual std::wstring printingCommand() const { return {}; }  // 文字キーの暗黙の割り当て先（"isearch-printing-char"）。無ければ空
   virtual bool allowsPrefix() const { return false; }          // 前置引数のキーで終えずに前置引数だけ積む（isearch-allow-prefix）
+  // 割り当ての無いキーの既定のコマンド（y-or-n-p の y-or-n-p-insert-other）。空なら exit-and-process（終えて、そのキーを普通に処理する）
+  virtual std::wstring defaultCommand() const { return {}; }
   virtual std::wstring prompt() const { return {}; }           // エコーの行に出し続ける文字
   virtual void exitAndProcess(Editor&) {}                      // 割り当ての無いキーで終えるとき（外す前）。結果の確定・記録
   virtual void onLeave(Editor&) {}                             // 外されるとき（どの経路でも）。後片付け
@@ -382,7 +384,7 @@ class Editor {
   std::vector<std::wstring> effectiveKeys(const std::wstring& command);  // いまのバッファで効くキー（where-is の並び）
   void leaveTransientInput();                          // 打ちかけのキー列・読み取り・ミニバッファをやめる（フレームを移る時）
   void showCompletions(const std::vector<std::wstring>& candidates);
-  bool completionKey(const std::wstring& text);        // 空白で補完する問いの SPC・? を受けたら真
+  bool minibufferSpaceCompletes() const;               // 空白で補完する問いか（SPC・? は minibuffer-completion のキーマップが引く）
   void minibufferHistory(int delta);
   // 履歴の中身（名前 → 古い順）と、確定した入力が足されたときの知らせ（history.json は features/persist）
   std::map<std::wstring, std::vector<std::wstring>>& minibufferHistories();
@@ -440,6 +442,12 @@ class Editor {
   // キーマップの割り当ての条件 when（ad1-commands §5.1。語彙は keymapWhenKnown）が今成り立つか。prefix-not-integer は
   // 前置引数がまだ整数でない（C-u だけ・- だけ・無い）とき真（Emacs の (integerp prefix-arg) の否定）
   bool keyWhenHolds(const std::wstring& when) const;
+  // 前置引数のコマンドの本体（ad1-commands §5.1・§7.3。キー・M-x・call-command のどこから呼んでも同じ）。handleKey を呼ばず、前置引数の状態を
+  // 直接変え、キー状態 universal-argument（keymaps.universal-argument）を積む。
+  void universalArgument();                 // C-u（4。状態が無ければ始める）
+  void universalArgumentMore();             // 状態の中の C-u（4 倍。数字・- が既にあれば数字の入力を終える）。状態が無ければ誤り
+  void digitArgument(int digit);            // 数字（M-5・状態の中の 5）
+  void negativeArgument();                  // M--・状態の中の - （符号を返す）
   void keyboardQuit();
   std::vector<std::wstring> lastKeys;          // 直前に打ったキー列（describe-key 等）
 
@@ -520,7 +528,6 @@ class Editor {
   // 端末の char モードの打鍵（引き順の ③ の前。ad1-commands §8・段 4）。キーマップ（charInput().keymap）に割り当ても「下位へ譲る」印も
   // 無いキーは、端末へ送るコマンド（文字は textCommand・ほかは keyCommand）として走らせる。走らせたら真
   bool handleCharModeKey(const std::wstring& key);
-  bool handlePrefixKey(const std::wstring& key);  // 前置引数のキーを食べたら真（段 2 でキー状態とコマンドにする）
   CommandRegistry commands_;
   KeymapService keymaps_;
   OptionRegistry options_;
@@ -535,6 +542,31 @@ class Editor {
   bool exitRequested_ = false;
   bool dark_ = false;
 };
+
+// キー状態のコマンドを登録する（ad1-commands §5.1。isearch・query-replace・y-or-n-p・universal-argument・kmacro-repeat が共通に使う）。
+// 本体は「スタックの最上位にある T の状態」を操作する。状態が無ければ誤り「<what> is not active」（call-command・MCP・AI のツール・M-x のどこから
+// 呼んでも。状態は変えない）。remote: write・rec: false（状態の結果は終えたとき 1 つの構造化の呼び出しで記録する。AD-2・§5.3）・int: false・戻り値 null。
+template <class T>
+Command& implementKeyStateCommand(Editor& ed, const std::wstring& name, const std::wstring& what, const std::wstring& doc, std::vector<Param> params,
+                                  std::function<void(T&, const CallContext&)> body) {
+  Editor* e = &ed;
+  Command& c = ed.implement(name, [e, what, body](const CallContext& ctx) {
+    const std::shared_ptr<T> s = e->keyState<T>();  // 最上位にあるその型の状態だけ。終えた後は無い
+    if (!s) throw NemError(what + L" is not active");
+    body(*s, ctx);
+    return Value::null();
+  });
+  c.doc = doc;
+  c.params = std::move(params);
+  c.returnType = L"null";
+  c.returns.clear();
+  c.recordable = false;
+  c.interactive = false;
+  c.remote = L"write";
+  c.modifying = false;
+  c.collect = nullptr;
+  return c;
+}
 
 // 機能の登録（src/core/Features.cpp が全部を呼ぶ）
 void registerAllFeatures(Editor& ed);

@@ -146,7 +146,8 @@ void forEachKeymap(const KeymapStack& s, const std::function<bool(const Keymap&)
     // 返り値 true で打ち切り
     if (s.keyState && f(*s.keyState)) return;  // 引き順の 0 番: 有効なキー状態のキーマップ
     if (s.minibufferSelected) {
-        if (s.minibuffer && f(*s.minibuffer)) return;
+        for (const Keymap* m = s.minibuffer; m; m = m->parent())  // 補完の問いのキーマップは親（minibuffer）へ続く
+            if (f(*m)) return;
         if (s.global) f(*s.global);
         return;
     }

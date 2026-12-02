@@ -50,16 +50,6 @@ Value Editor::call(const std::wstring& name, const Value& args) {
   return r;
 }
 
-namespace {
-// 前置引数の途中の表示: C-u- ・ C-u C-u- ・ C-u 12- ・ C-u -- ・ C-u -5-（concepts §12.1）
-std::wstring prefixEchoText(bool hasDigits, bool negative, long long value) {
-  if (hasDigits || negative) return L"C-u " + std::wstring(negative ? L"-" : L"") + (hasDigits ? std::to_wstring(value) : std::wstring());
-  std::wstring s = L"C-u";
-  for (long long v = value; v > 4; v /= 4) s += L" C-u";
-  return s;
-}
-}  // namespace
-
 void Editor::insertText(const std::wstring& text, long long count) {
   Buffer& b = working();
   // 前置引数の分は 1 回で入れて、electric は打った 1 文字で 1 回だけ見る（nem.mac の self-insert-command）
@@ -155,66 +145,6 @@ void Editor::popReader(KeyReader* r) {
   }
 }
 
-static bool isDigitKey(const std::wstring& k, int& d) {
-  if (k.size() == 1 && k[0] >= L'0' && k[0] <= L'9') {
-    d = k[0] - L'0';
-    return true;
-  }
-  return false;
-}
-
-// 前置引数（C-u・M-数字・M--・C-u の後の数字と -）。食べたら真（前置引数の状態だけ変え、コマンドは走らせない）。
-// 段 2 でキー状態 universal-argument とコマンド（universal-argument・digit-argument・negative-argument）に作り替える。
-bool Editor::handlePrefixKey(const std::wstring& k) {
-  int d = 0;
-  auto show = [&] {
-    impl_->prefixEcho = prefixEchoText(impl_->prefixHasDigits, impl_->prefixNegative, impl_->prefixValue);
-    message(impl_->prefixEcho + L"-");
-  };
-  if (impl_->prefixActive) {
-    if (k == L"C-u") {
-      if (impl_->prefixHasDigits || impl_->prefixNegative) impl_->prefixDigitsDone = true;
-      else impl_->prefixValue *= 4;
-      show();
-      return true;
-    }
-    if (k == L"M--") {  // 数字の後の M-- は符号を返す（M-5 M-- は −5）
-      impl_->prefixNegative = !impl_->prefixNegative;
-      show();
-      return true;
-    }
-    std::wstring bare = k.size() == 3 && k.compare(0, 2, L"M-") == 0 ? k.substr(2) : k;
-    if (!impl_->prefixDigitsDone && isDigitKey(bare, d)) {
-      impl_->prefixValue = impl_->prefixHasDigits ? impl_->prefixValue * 10 + d : d;
-      impl_->prefixHasDigits = true;
-      show();
-      return true;
-    }
-    if (!impl_->prefixDigitsDone && !impl_->prefixHasDigits && !impl_->prefixNegative && bare == L"-") {
-      impl_->prefixNegative = true;
-      show();
-      return true;
-    }
-  } else if (k == L"C-u") {
-    impl_->prefixActive = true;
-    impl_->prefixHasDigits = impl_->prefixDigitsDone = impl_->prefixNegative = false;
-    impl_->prefixValue = 4;
-    impl_->prefixEcho = L"C-u";
-    clearMessage();
-    message(L"C-u-");
-    return true;
-  } else if (k.size() == 3 && k.compare(0, 2, L"M-") == 0 && (isDigitKey(k.substr(2), d) || k[2] == L'-')) {
-    impl_->prefixActive = true;
-    impl_->prefixDigitsDone = false;
-    impl_->prefixHasDigits = k[2] != L'-';
-    impl_->prefixNegative = k[2] == L'-';
-    impl_->prefixValue = impl_->prefixHasDigits ? d : 4;
-    show();
-    return true;
-  }
-  return false;
-}
-
 void Editor::afterCommand(std::function<void()> fn) {
   if (impl_->runDepth > 0) impl_->deferred.push_back(std::move(fn));
   else fn();
@@ -248,20 +178,38 @@ void Editor::dispatchKey(const std::wstring& rawKey) {
   dirty = true;
   // ---- キー状態（引き順の 0 番。ad1-commands §5.1）: 状態のキーマップに割り当てがあれば、そのコマンドを呼ぶ。
   // 無いキーは、状態を終えて、そのキーを普通に処理する（exit-and-process）。前置引数だけは状態を保つ（isearch-allow-prefix）
+  // 状態が積み重なっていても（前置引数の入力の下に isearch など）、上から順に引く。割り当ての無い状態は終えて、下の状態で同じキーをもう一度引く
   std::shared_ptr<KeyState> state = topKeyState();
-  if (state && !impl_->dispatcher.pending()) {
-    if (state->allowsPrefix() && handlePrefixKey(k)) return;
+  while (state && !impl_->dispatcher.pending()) {
     bool bound = false;
     if (const Keymap* m = keymaps_.find(state->keymapName())) {
       const Keymap::WhenFn* when = keymaps_.keyWhen ? &keymaps_.keyWhen : nullptr;
       bound = m->lookup({k}, when).kind != Keymap::Kind::None;
     }
     if (!bound && !state->printingCommand().empty() && key::eventText(k)) bound = true;  // 文字キーの暗黙の割り当て
-    if (!bound) {
-      state->exitAndProcess(*this);
-      popKeyState(state.get());
-      state.reset();
+    if (bound) break;
+    if (const std::wstring fallback = state->defaultCommand(); !fallback.empty()) {  // 割り当ての無いキーの既定のコマンド（y-or-n-p）
+      impl_->lastEvent = k;
+      runCommand(fallback);
+      impl_->lastEvent.clear();
+      return;
     }
+    if (state->allowsPrefix()) {  // 前置引数のコマンドに当たるキーは状態を終えず、前置引数だけ積む（isearch-allow-prefix）
+      KeymapStack outer = modes_.keymapStack(current().id, minibufferSelected());
+      outer.keyState = nullptr;
+      outer.keyStatePrinting.clear();
+      const Keymap::Lookup hit = resolveKey(outer, {k});
+      if (hit.kind == Keymap::Kind::Command && CommandRegistry::isPrefixCommand(hit.command)) {
+        clearMessage();
+        impl_->lastEvent = k;
+        runCommand(hit.command);
+        impl_->lastEvent.clear();
+        return;
+      }
+    }
+    state->exitAndProcess(*this);
+    popKeyState(state.get());
+    state = topKeyState();
   }
   // ---- 1 打を値として読む入力待ち（read-char・read-key-sequence）: キーの意味を決めず、1 打を値として渡す。
   // 中断（C-g）はここ 1 か所で、鍵の層の判定（key::isQuitKey）で扱う
@@ -300,17 +248,10 @@ void Editor::dispatchKey(const std::wstring& rawKey) {
   if (!state) {
     // 端末の char モード: エディタが取るキー（terminal-char の割り当て・Pass の印）以外は端末へ送るコマンドを走らせる
     if (!midSequence && !impl_->prefixActive && !minibufferSelected() && handleCharModeKey(k)) return;
-    // 前置引数（C-u・M-数字・M--）
-    if (!midSequence && handlePrefixKey(k)) return;
   }
   lastKeys.push_back(k);
-  const bool inMinibuffer = minibufferSelected();
-  const KeymapStack stack = modes_.keymapStack(current().id, inMinibuffer);
-  KeymapStack full = stack;
-  full.global = &keymaps_.global;
-  full.minibufferSelected = inMinibuffer;
-  if (inMinibuffer) full.minibuffer = &keymaps_.minibuffer;
-  const KeyDispatcher::Outcome o = impl_->dispatcher.feed(k, full);
+  const KeymapStack stack = modes_.keymapStack(current().id, minibufferSelected());  // キー状態・ミニバッファ（補完の問いは minibuffer-completion）・全体まで
+  const KeyDispatcher::Outcome o = impl_->dispatcher.feed(k, stack);
   std::optional<long long> prefix;
   auto takePrefix = [&] {
     if (!impl_->prefixActive) return;
@@ -326,13 +267,12 @@ void Editor::dispatchKey(const std::wstring& rawKey) {
       break;
     case KeyDispatcher::Kind::Command:
       clearMessage();
-      takePrefix();
+      if (!CommandRegistry::isPrefixCommand(o.command)) takePrefix();  // 前置引数のコマンドは、打ちかけの前置引数を消費せず変える
       impl_->lastEvent = o.sequence.empty() ? k : o.sequence.back();
       runCommand(o.command, prefix);
       impl_->lastEvent.clear();
       break;
     case KeyDispatcher::Kind::SelfInsert:
-      if (o.command == L"self-insert-command" && completionKey(o.text)) break;
       takePrefix();
       impl_->lastEvent = o.sequence.empty() ? k : o.sequence.back();
       runCommand(o.command, prefix, o.text);  // 通常は self-insert-command。キー状態の中は、その状態の文字のコマンド
@@ -400,6 +340,11 @@ void Editor::handleText(const std::wstring& s) {
       runCommand(state->printingCommand(), consumePendingPrefix(), s);
       return;
     }
+    if (const std::wstring fallback = state->defaultCommand(); !fallback.empty()) {  // 既定のコマンドのある状態（y-or-n-p）は質問を続ける
+      impl_->dispatcher.reset();
+      runCommand(fallback);
+      return;
+    }
     state->exitAndProcess(*this);  // 文字のコマンドの無い状態は、終えてから普通に入れる
     popKeyState(state.get());
   }
@@ -413,7 +358,7 @@ void Editor::handleText(const std::wstring& s) {
     if (r->onText(*this, s)) return;
     popReader(r.get());
   }
-  if (single && impl_->keyStates.empty() && !impl_->dispatcher.pending() && !impl_->prefixActive && completionKey(s)) return;
+
   if (single) {
     dispatchKey(key::fromText(s));  // 1 文字は打鍵と同じ入口（文字→キー名の翻訳は鍵の層）
     return;
@@ -454,12 +399,8 @@ void Editor::setMinibufferInput(const std::wstring& s) {
   dirty = true;
 }
 
-// 空白で補完する問い（コマンド名・設定項目の名前）では SPC・? は補完（keys §2.4 の 4）
-bool Editor::completionKey(const std::wstring& text) {
-  if (!minibufferSelected() || !impl_->mb->complete || !impl_->mb->spaceCompletes || (text != L" " && text != L"?")) return false;
-  runCommand(text == L" " ? L"minibuffer-complete-word" : L"minibuffer-completion-help");
-  return true;
-}
+// 空白で補完する問い（コマンド名・設定項目の名前）か。SPC・? は補完（keys §2.4 の 4）。キーは minibuffer-completion のキーマップが引く（ad1-commands §5.1）
+bool Editor::minibufferSpaceCompletes() const { return impl_->mb.has_value() && impl_->mb->complete && impl_->mb->spaceCompletes; }
 
 void Editor::read(MinibufferRequest r) {
   if (impl_->mb) throw NemError(L"Command attempted to use minibuffer while in minibuffer");
@@ -849,39 +790,11 @@ class OneChar final : public KeyValueReader {
   std::function<void(const std::wstring&)> done_;
 };
 
-class YesNoKey final : public KeyReader {
- public:
-  YesNoKey(std::wstring p, std::function<void(bool)> done) : prompt_(std::move(p)), done_(std::move(done)) { wantsASCII = true; }
-  bool onKey(Editor& ed, const std::wstring& key) override {
-    if (key == L"y" || key == L"SPC" || key == L"n" || key == L"DEL") {
-      auto keep = done_;
-      const bool yes = key == L"y" || key == L"SPC";
-      ed.popReader(this);
-      keep(yes);
-    } else if (key == L"C-g") {
-      ed.popReader(this);
-      ed.message(L"Quit");
-    } else {
-      ed.message(L"Please answer y or n.");
-    }
-    return true;
-  }
-  std::wstring prompt() const override { return prompt_ + L"(y or n) "; }
-
- private:
-  std::wstring prompt_;
-  std::function<void(bool)> done_;
-};
 }  // namespace
 
 void Editor::readChar(const std::wstring& prompt, std::function<void(const std::wstring&)> done) {
   clearMessage();
   pushKeyValueReader(std::make_shared<OneChar>(prompt, std::move(done)));
-}
-
-void Editor::yOrN(const std::wstring& prompt, std::function<void(bool)> done) {
-  clearMessage();
-  pushReader(std::make_shared<YesNoKey>(prompt, std::move(done)));
 }
 
 void Editor::yesOrNo(const std::wstring& prompt, std::function<void(bool)> done) {

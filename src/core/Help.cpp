@@ -18,7 +18,6 @@ class KeySequenceReader final : public KeyValueReader {
     KeymapStack stack = ed.modes().keymapStack(ed.current().id, inMinibuffer);
     stack.global = &ed.keymaps().global;
     stack.minibufferSelected = inMinibuffer;
-    if (inMinibuffer) stack.minibuffer = &ed.keymaps().minibuffer;
     const KeyDispatcher::Outcome o = dispatcher_.feed(k, stack);
     if (o.kind == KeyDispatcher::Kind::Prefix) return;
     std::wstring command;
@@ -47,7 +46,6 @@ std::vector<std::wstring> Editor::effectiveKeys(const std::wstring& command) {
   const bool inMinibuffer = minibufferSelected();
   KeymapStack stack = modes().keymapStack(inMinibuffer ? current().id : working().id, inMinibuffer);
   stack.global = &keymaps().global;
-  stack.minibuffer = &keymaps().minibuffer;
   std::vector<std::wstring> all = whereIsAll(stack, command);
   if (!inMinibuffer && working().cells && working().cells->charMode())
     std::erase_if(all, [](const std::wstring& s) { return !key::isTerminalEditorKey(s.substr(0, s.find(L' '))); });

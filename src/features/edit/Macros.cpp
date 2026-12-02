@@ -242,21 +242,18 @@ void registerMacroCommands(Editor& ed) {
   };
   ed.implement(L"end-kbd-macro", [finish](const CallContext&) { return finish(); });
 
-  // 直後の e でもう一度（対話で呼んだときだけ）
-  class AgainReader final : public KeyReader {
+  // 直後の e でもう一度（対話で呼んだときだけ）。1 回限りの状態 kmacro-repeat（keymaps.kmacro-repeat: e → call-last-kbd-macro。Emacs の
+  // kmacro-call-macro が繰り返しのたびに積み直す set-transient-map）。ほかのキーが来たら外して普通に処理する（exit-and-process）
+  class KmacroRepeatState final : public KeyState {
    public:
-    bool onKey(Editor& ed2, const std::wstring& key) override {
-      if (key != L"e") return false;
-      ed2.popReader(this);
-      ed2.runCommand(L"call-last-kbd-macro");
-      return true;
-    }
+    std::wstring keymapName() const override { return L"kmacro-repeat"; }
   };
   ed.implement(L"call-last-kbd-macro", nothing([e, callLast](const CallContext& c) {
+                 if (auto again = e->keyState<KmacroRepeatState>()) e->popKeyState(again.get());  // 直前の繰り返しは、この呼び出しが置き換える
                  callLast(c.integer(L"count", 1));
                  if (c.calledInteractively) {
                    e->message(L"(Type e to repeat macro)");
-                   e->pushReader(std::make_shared<AgainReader>());
+                   e->pushKeyState(std::make_shared<KmacroRepeatState>());
                  }
                }));
   ed.implement(L"kmacro-start-or-end", nothing([s, start, finish](const CallContext&) {

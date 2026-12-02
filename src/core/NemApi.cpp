@@ -576,8 +576,7 @@ class NemApiImpl final : public NemApi {
     } else if (op == L"runCommand") {
       // M-x name と同じ: 打ちかけの前置引数を消費する（js-api §3.2）
       const std::wstring name = str(a, 0);
-      const bool prefixCommand = name == L"universal-argument" || name == L"digit-argument" || name == L"negative-argument";
-      ed_.runCommand(name, prefixCommand ? std::nullopt : ed_.consumePendingPrefix());
+      ed_.runCommand(name, CommandRegistry::isPrefixCommand(name) ? std::nullopt : ed_.consumePendingPrefix());
     } else if (op == L"keys") {
       for (const std::wstring& k : key::splitSequence(str(a, 0))) ed_.handleKey(k);
     } else if (op == L"bindKey") {
