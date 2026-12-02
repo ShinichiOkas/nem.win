@@ -11,9 +11,11 @@
   put("lf.txt", "a\nb\n"); open("lf.txt");
   eq("lf", coding(), {coding: "utf-8", eol: "lf", bom: false, name: "utf-8-unix"});
   eq("describe echo", TT.echo(), "Coding system: utf-8-unix");
-  // 混ざった改行は crlf になり、単独の CR は文字として残る
+  // 最初の 3 つの改行が混ざっていれば lf（CR は文字のまま。Emacs の detect_eol。S-39）。そろって CR LF なら crlf（後ろの LF はそのまま）
   put("mix.txt", "a\r\nb\nc\rd\r\n"); open("mix.txt");
-  eq("mixed -> crlf", [coding().eol, nem.bufferString()], ["crlf", "a\nb\nc\rd\n"]);
+  eq("mixed -> lf", [coding().eol, nem.bufferString()], ["lf", "a\r\nb\nc\rd\r\n"]);
+  put("crlf3.txt", "a\r\nb\r\nc\r\nd\n"); open("crlf3.txt");
+  eq("first 3 crlf -> crlf", [coding().eol, nem.bufferString()], ["crlf", "a\nb\nc\nd\n"]);
   put("bom.txt", "\ufeffx\n"); open("bom.txt");
   eq("bom", [coding(), nem.bufferString()], [{coding: "utf-8", eol: "lf", bom: true, name: "utf-8-with-signature-unix"}, "x\n"]);
   nem.insert("y"); call("save-buffer");
