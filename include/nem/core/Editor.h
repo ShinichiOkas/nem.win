@@ -234,14 +234,22 @@ class CellSource {
   virtual bool cursorVisible() const = 0;
   // char モードのとき、打鍵の行き先を決める物（キーはコマンドへの割り当て。AD-1・ad1-commands 段 4）。keymap は登録簿の keymaps の名前
   // （エディタが取るキーだけを割り当て／Pass の印で持つ）。そこに無いキーは、文字（1 つの字・SPC）なら textCommand {text}・
-  // それ以外は keyCommand {key} を、キー・IME の確定文字列から呼ぶ。char モードでなければ nullopt
+  // それ以外は keyCommand {key} を、キー・IME の確定文字列から呼ぶ。マウスの事象も同じで、keymap に割り当ての無い事象は
+  // mouseCommand（事象の持ち物を引数に解決して）を呼ぶ（ad1-commands §8.1）。char モードでなければ nullopt
   struct CharInput {
     std::wstring keymap;
     std::wstring textCommand;
     std::wstring keyCommand;
+    std::wstring mouseCommand;
   };
   virtual std::optional<CharInput> charInput() const { return std::nullopt; }
-  virtual bool mouse(Editor& ed, Window& w, const input::MouseEvent& e) = 0;  // 真なら中核の既定の処理をしない
+  // 窓の中のマウスの位置を、格子の座標（画面の行・桁）と本文の位置にして返す（引くだけ。バッファ・窓は変えない）。char モードの端末だけが
+  // 答える（それ以外は nullopt＝中核が窓・見える行・書記素から本文の位置を引く）
+  struct MouseCell {
+    int row = 0, col = 0;  // 画面のマス（0 始まり）
+    Pos position = 0;      // 本文の位置
+  };
+  virtual std::optional<MouseCell> mouseCell(const Window& w, const input::MouseEvent& e) const { (void)w; (void)e; return std::nullopt; }
 };
 
 // 画面が自分で色を持つバッファ（*Customize*）: data[L"fixed-faces"] に行ごとの区間を置くと、色付けの処理の代わりに使う

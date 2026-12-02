@@ -337,7 +337,7 @@ Emacs の `y-or-n-p-map`（`subr.el:4042-4065`）は `query-replace-map` の答�
 | `<double-down-mouse-1>`・`<triple-down-mouse-1>` | 2・3 回目の押し | `mouse-drag-region` | `click-count` = 2・3（語・行の選択）。**語の規則は `forward-word` と同じ定義**（Emacs の `mouse-start-end` は語の構文で取る。`forward-word` と別の語の規則を持つ実装は寄せる。見える動きの食い違いは台本で確かめる） |
 | `<wheel-up>`・`<wheel-down>`（縦） | ホイール | `mwheel-scroll` | `window`・`rows`（符号つき。表示行の単位。今は 3）。ポイントを窓の中へ寄せる（display.md §8） |
 | `<wheel-left>`・`<wheel-right>`・`S-<wheel-up>`・`S-<wheel-down>`（横） | 横のホイール・Shift+ホイール | `mwheel-scroll` | `window`・`columns`（符号つき。今は 4。手の横スクロール。display.md §8・§3） |
-| 端末のバッファ上の同じ事象 | | `terminal-mouse`（既存のコマンド） | `terminal` のキーマップが先に引く（char モードのときだけ。copy モードは上の global）。端末の格子バッファの `mouse` の入口は消す |
+| 端末のバッファ上の同じ事象 | | `terminal-mouse`（既存のコマンド） | `event`・`col`・`row`・`button`・`modifiers`（端末のアプリへ送る持ち物）と `window`・`position`・`start`。char モードのときだけ。キーの未割り当ての規則（§5.1。`terminal-char`）と同じに、`terminal-char` に割り当ての無い事象が呼ぶ。copy モードは上の global。端末の格子バッファの `mouse` の入口は消す（段 5 で実装済み。**決定**: 割り当てを 1 つずつ並べず、未割り当ての規則にした。修飾の組ごとに割り当てを並べずに済み、修飾は持ち物 `modifiers` で渡る） |
 | ミニバッファ・モードラインのクリック | | `mouse-set-point`・`mouse-select-window` | `window` が窓の種類を決める（ミニバッファの窓ならポイントを置いてミニバッファを選ぶ。ミニバッファへの出入りは `mouse-select-window` の中） |
 
   - **更新の頻度**: ドラッグ中の `<drag-motion-mouse-1>` とホイールは、OS のメッセージごとでなく**1 画面の更新（フレーム）に最後の位置・合計の量 1 回**に束ねて `handleEvent` へ流す（一打ごとの処理で、コマンドの呼び出しが重くならない）。押さずに動くだけの事象は流さない（display.md §8 にホバーは無い）

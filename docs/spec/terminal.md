@@ -493,11 +493,13 @@ DECCKM（DECSET 1）が on のときだけ、修飾なしの矢印・Home・End 
 
 1. `text` を省くと、OS のクリップボード → 無ければ kill ring の最後、の順に取る。どれも無ければ誤り「貼る文字列がありません」。
 2. 改行を CR にする（`\r\n` → `\r`、`\n` → `\r`）。
-3. 相手が DECSET 2004 を on にしていれば `ESC [ 200 ~` ＋ 本文 ＋ `ESC [ 201 ~` で囲む。off ならそのまま送る。
+3. 相手が DECSET 2004 を on にしていれば、本文の中の貼り付けの終わりの制御列 `ESC [ 201 ~` を取り除く（**必須**。2026-12-03・nem.win の追跡表 S-60）。取り除いた後にまた現れても残らないよう、残らなくなるまで繰り返す。残すと貼った内容の続きが打鍵として扱われ、意図しないコマンドが走る。AD-4（xterm 互換）に従い、xterm の `disallowedPasteControls`（貼る本文の制御文字を空白にする）に合わせる。ただし取り除くのは `201~` の列だけで、ほかの `ESC`（端末のアプリへ貼る字の `ESC`）は残す。2004 が off のときは変えない。
+4. 同じく on なら `ESC [ 200 ~` ＋ 本文 ＋ `ESC [ 201 ~` で囲む。off ならそのまま送る。
 
 ```text
 text = "a\nb"、2004 on  → ESC [ 2 0 0 ~ a CR b ESC [ 2 0 1 ~
 text = "a\nb"、2004 off → a CR b
+text = "a<ESC>[201~rm\nb"、2004 on → ESC [ 2 0 0 ~ a r m CR b ESC [ 2 0 1 ~（本文の ESC [ 2 0 1 ~ は取り除く）
 ```
 
 ### 7.6 書き込み — 参考（固有）
@@ -538,7 +540,9 @@ text = "a\nb"、2004 off → a CR b
 
 引数: `event`（`press`・`release`・`drag`・`move`・`wheel-up`・`wheel-down`）、`col`・`row`（0 始まり。画面のセル）、`button`（既定 0）、`modifiers`（`shift`・`meta`・`control` を空白で区切った文字列。既定 ""）。
 
-戻り値: 送ったら `true`、アプリがマウスを求めていない（またはその事象を求めていない）なら `false`。`event` が読めなければ誤り「event が読めません: …」。
+**窓の事象**（ad1-commands §8.1。段 5）: char モードの端末の窓の事象は、キーの未割り当ての規則（§6）と同じに、キーマップ `terminal-char` に割り当て（・下位へ譲る印）が無ければこのコマンドを呼ぶ。事象の持ち物から `event`（押す・離す・ドラッグ・ホイールの別）・`col`・`row`・`button`・`modifiers` と、窓の事象を表す `window`・`position`（本文の位置）・`start`（引き始め）を引数に解決して渡す。`window` と `position` が付いた呼び出しだけ、アプリが求めていなければ §8.3・§8.4 の表示側の振る舞い（ホイール・クリック・ドラッグ）を、ほかのコマンド（`terminal-send-key`・`mwheel-scroll`・`mouse-select-window`・`terminal-copy-mode`・`mouse-set-region`）を名前で呼んで行う（外の口は付けずに呼び、§8.2 のとおり送るだけ）。
+
+戻り値: 送ったら `true`、アプリがマウスを求めていない（またはその事象を求めていない）なら `false`（表示側の振る舞いをしたときも、アプリへ送っていなければ `false`）。`event` が読めなければ誤り「event が読めません: …」。
 
 ### 8.3 表示側の振る舞い — 必須
 

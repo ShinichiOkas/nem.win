@@ -1,6 +1,6 @@
 <!-- 生成物: 各実装の登録簿を出す道具で作る。手で直さない -->
 
-# コマンドの登録簿（290 個）
+# コマンドの登録簿（293 個）
 
 列の意味は docs/spec/commands.md。remote: read＝既定で外から呼べる／write＝remote-allow-write のときだけ／never＝外からは呼べない。rec＝キーボードマクロに記録する。int＝対話で引数を集める。
 
@@ -246,7 +246,8 @@
 | `search-lines` |  | **regexp**:string<br>limit:integer=`100`<br>buffer:string=null | `string` 「行番号\| 本文」の行 | read |  |  | 正規表現（ICU）に合う行を行番号つきで返す（大きなファイルの中で場所を探す。Emacs の occur） |
 | `self-insert-command` |  | **text**:string<br>count:integer=`1` | `null`  | write | ✓ |  | 打った文字 text を count 回挿入する |
 | `set-buffer-file-coding-system` | `C-x RET f` | coding:string=null<br>eol:string=null | `null`  | write | ✓ | ✓ | 保存するときの文字コード・改行を変える（C-x RET f。例: cp932-dos・utf-8-with-signature-unix で BOM 付き） |
-| `set-buffer-text` |  | **name**:string<br>**text**:string | `null`  | write |  |  | 名前 name のバッファの中身を text で丸ごと置き換える（無ければ作る。いまのバッファ・窓・ポイントの選択は変えない。読み取り専用でも書き、書いた後は変更なしにする）。nem.setBufferText の本体 |
+| `set-buffer-modified-p` |  | **flag**:boolean | `boolean`  | write |  |  | いまのバッファの変更の印を flag にする（true で変更あり・false で変更なし）。戻り値は flag。Emacs の set-buffer-modified-p |
+| `set-buffer-text` |  | **name**:string<br>**text**:string | `null`  | write |  |  | 名前 name のバッファの中身を text で丸ごと置き換える（無ければ作る。いまのバッファ・窓・ポイントの選択は変えない。読み取り専用でも書く。書いた後の変更の印は、ファイルを訪れているバッファは変更あり・ファイルの無い特殊なバッファは変更なし）。nem.setBufferText の本体 |
 | `set-mark` |  | **position**:integer | `null`  | write | ✓ |  | 位置 position にマークを置き、領域を有効にする |
 | `set-mark-command` | `C-@` `C-SPC` |  | `null`  | write | ✓ |  | ポイントにマークを置き、領域を有効にする |
 | `set-option` |  | **name**:string<br>**value**:any<br>local:boolean=`false` | `null`  | write | ✓ | ✓ | 設定項目 name に value を設定する（local: いまのバッファにだけ） |
@@ -267,7 +268,7 @@
 | `terminal-char-mode` | `C-c C-k (terminal)` |  | `null`  | write | ✓ |  | キーを端末へ送る状態に戻す |
 | `terminal-copy-mode` | `C-c C-j (terminal)` |  | `null`  | write | ✓ |  | エディタ操作の状態にする（読み取り専用で移動・検索・コピー。C-c C-k で戻る） |
 | `terminal-interrupt` | `C-c C-c (terminal)` |  | `null`  | write | ✓ |  | 端末へ C-c を送る（C-c C-c） |
-| `terminal-mouse` |  | **event**:string<br>**col**:integer<br>**row**:integer<br>button:integer=`0`<br>modifiers:string=`""` | `boolean` 送ったか | write |  |  | 端末の中のアプリへマウスの事象を送る（アプリがマウスを求めているときだけ。求めていなければ false） |
+| `terminal-mouse` |  | **event**:string<br>**col**:integer<br>**row**:integer<br>button:integer=`0`<br>modifiers:string=`""`<br>window:integer=null<br>position:integer=null<br>start:integer=null | `boolean` 送ったか | write |  |  | 端末の中のアプリへマウスの事象を送る（アプリがマウスを求めているときだけ。求めていなければ false）。窓の事象（char モードの端末でキーマップ terminal-char に割り当ての無いマウスの事象）はこのコマンドを呼び、window・position・start を持ち物から引数に解決して渡す。そのときはアプリが求めていなければ、ホイール（代替画面は矢印・本画面は窓のスクロール）・クリック（窓を選ぶだけ）・ドラッグ（copy モードに入って領域にする）の表示側の振る舞いをする。戻り値はアプリへ送ったか |
 | `terminal-paste` |  | text:string=null | `null`  | write | ✓ |  | 端末へ貼り付ける（相手が対応していれば bracketed paste で囲む） |
 | `terminal-screen` |  |  | `object` {lines, cursor: {row, col}, rows, cols, title, alt_screen, running} | read |  |  | 端末の画面を読む |
 | `terminal-send-key` |  | **key**:string | `null`  | write | ✓ |  | 端末へキーを送る（Emacs の表記: RET、C-c、<up>、M-f など） |

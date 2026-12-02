@@ -470,6 +470,7 @@ Param {
 
 - registry.json の各コマンドは `returnType` を持つ。値は型の名前 `integer`・`string`・`boolean`・`array`・`object`・`any`・`null` のどれか、または `|` でつないだもの（例 `"string|null"`＝文字列か null、`"object|string"`＝`shell-command` の通常の実行は object・末尾 `&` は端末のバッファ名）。
 - 個別に型を決めていないコマンドは、`returns`（説明）が空なら `null`、あれば `any`。
+- **JS の `defineCommand` で定義したコマンド**（追跡表 S-56）は、宣言の既定が `any`（`options.returnType` で絞れる。js-api §3.4）。登録簿に同じ名前があれば（同梱の JS）その型のまま。
 - 仕様の突き合わせ（`spec-diff.py`）は `returnType` を必須として比べる。台本の実行器は、どの `call` の段でも、実際の戻り値が `returnType` に合わなければ FAIL にする（conformance.md）。実装の検査も全コマンドの戻り値を照らす。
 - 2026-11-29: `goto-char`・`goto-line`・`insert` などは整数を返すのに `returns` が空だったので直した（いまは `integer`）。
 
@@ -553,7 +554,8 @@ Param {
 | `find-file {path, line?, column?}` | string: バッファ名 | ディレクトリなら Dired のバッファ名。無いファイルは新しいバッファ（`(New file)`）。`line`（1 始まり。範囲の外は端に丸める）があればその行の `column`（1 始まり。省略で 1。行の端に丸める）へ移り、窓の中央に寄せる。**OS から行つきで開く・ジャンプリスト・コマンドラインのファイルの口が呼ぶ**（ad1-commands §8.1。`line`・`column` は Emacs の `find-file` に無い**追加**の引数） |
 | `switch-to-buffer {name}` | string: バッファ名 | 無ければ作る |
 | `message {text}` | null | エコー領域に text を出す（前の文言を置き換える）。`nem.message` の本体（AD-1。ad1-commands §8.1）。`rec: false`・`int: false`。Emacs の `message` は format 文字列を取るが、nem は文字列をそのまま出す（追加） |
-| `set-buffer-text {name, text}` | null | 名前 name のバッファの中身を text で丸ごと置き換える。無ければ作る（新しいバッファのディレクトリは作業のバッファから）。いまのバッファ・窓・ポイントの選択を変えない。読み取り専用でも書き、書いた後は変更なし。`nem.setBufferText` の本体（AD-1。ad1-commands §8.1）。`rec: false`。Emacs に無い名前（追加） |
+| `set-buffer-text {name, text}` | null | 名前 name のバッファの中身を text で丸ごと置き換える。無ければ作る（新しいバッファのディレクトリは作業のバッファから）。いまのバッファ・窓・ポイントの選択を変えない。読み取り専用でも書く。書いた後の変更の印は、ファイルを訪れているバッファは変更あり・ファイルの無い特殊なバッファは変更なし（S-48。js-api §3.1）。`nem.setBufferText` の本体（AD-1。ad1-commands §8.1）。`rec: false`。Emacs に無い名前（追加） |
+| `set-buffer-modified-p {flag}` | boolean: flag | いまのバッファの変更の印を flag（true で変更あり・false で変更なし）にする。Emacs の `set-buffer-modified-p`（S-48）。`rec: false`・`int: false` |
 | `cd {directory}` | string: 新しいディレクトリ | |
 | `query-replace {from, to, answers}` | integer: 置き換えた数 | §9.3 |
 | `replace-text`・`apply-patch`・`create-file` | string: `ok: …` | concepts.md §13.2 |

@@ -4665,7 +4665,25 @@
       "returnType" : "null"
     },
     {
-      "doc" : "名前 name のバッファの中身を text で丸ごと置き換える（無ければ作る。いまのバッファ・窓・ポイントの選択は変えない。読み取り専用でも書き、書いた後は変更なしにする）。nem.setBufferText の本体",
+      "doc" : "いまのバッファの変更の印を flag にする（true で変更あり・false で変更なし）。戻り値は flag。Emacs の set-buffer-modified-p",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "set-buffer-modified-p",
+      "params" : [
+        {
+          "doc" : "変更の印（true で変更あり・false で変更なし）",
+          "name" : "flag",
+          "required" : true,
+          "type" : "boolean"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "boolean"
+    },
+    {
+      "doc" : "名前 name のバッファの中身を text で丸ごと置き換える（無ければ作る。いまのバッファ・窓・ポイントの選択は変えない。読み取り専用でも書く。書いた後の変更の印は、ファイルを訪れているバッファは変更あり・ファイルの無い特殊なバッファは変更なし）。nem.setBufferText の本体",
       "implemented" : true,
       "interactive" : false,
       "name" : "set-buffer-text",
@@ -5074,7 +5092,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "端末の中のアプリへマウスの事象を送る（アプリがマウスを求めているときだけ。求めていなければ false）",
+      "doc" : "端末の中のアプリへマウスの事象を送る（アプリがマウスを求めているときだけ。求めていなければ false）。窓の事象（char モードの端末でキーマップ terminal-char に割り当ての無いマウスの事象）はこのコマンドを呼び、window・position・start を持ち物から引数に解決して渡す。そのときはアプリが求めていなければ、ホイール（代替画面は矢印・本画面は窓のスクロール）・クリック（窓を選ぶだけ）・ドラッグ（copy モードに入って領域にする）の表示側の振る舞いをする。戻り値はアプリへ送ったか",
       "implemented" : true,
       "interactive" : false,
       "name" : "terminal-mouse",
@@ -5110,6 +5128,27 @@
           "name" : "modifiers",
           "required" : false,
           "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "事象の窓の番号（窓の事象だけ。外の口は省く）",
+          "name" : "window",
+          "required" : false,
+          "type" : "integer"
+        },
+        {
+          "default" : null,
+          "doc" : "押した・動いた位置（本文の位置。窓の事象だけ。window と一緒に渡すと窓の事象として扱う）",
+          "name" : "position",
+          "required" : false,
+          "type" : "integer"
+        },
+        {
+          "default" : null,
+          "doc" : "引き始めの位置（押した位置。ドラッグが copy モードの領域の始まりになる。窓の事象だけ）",
+          "name" : "start",
+          "required" : false,
+          "type" : "integer"
         }
       ],
       "recordable" : false,
@@ -7679,7 +7718,7 @@
       "type" : "integer"
     },
     {
-      "default" : "^(?:\\s*-->\\s*)?([^\\s:][^:\\n]*?):(\\d+)(?::(\\d+))?(?::|\\s|$)",
+      "default" : "^(?:\\s*-->\\s*)?((?:[A-Za-z]:)?[^\\s:][^:\\n]*?)[:(](\\d+)(?:[:,](\\d+))?\\)?(?::|\\s|$)",
       "doc" : "*compilation* でエラーの場所の行を見分ける正規表現（ICU）。組 1 ファイル・2 行・3 桁（任意）",
       "group" : "compile",
       "name" : "compilation-error-regexp",
@@ -7751,7 +7790,7 @@
       "type" : "string"
     },
     {
-      "default" : "^(?:\\s*-->\\s*)?([^\\s:][^:\\n]*?):(\\d+)(?::(\\d+))?(?::|\\s|$)",
+      "default" : "^(?:\\s*-->\\s*)?((?:[A-Za-z]:)?[^\\s:][^:\\n]*?)[:(](\\d+)(?:[:,](\\d+))?\\)?(?::|\\s|$)",
       "doc" : "*grep* で結果の行を見分ける正規表現（ICU）。組 1 ファイル・2 行・3 桁（任意）",
       "group" : "grep",
       "name" : "grep-result-regexp",

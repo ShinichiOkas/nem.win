@@ -7,7 +7,7 @@
 | `ai-max-steps` | integer | `40` | global | ai | M-x ai が LLM と往復する回数の上限 |
 | `ai-preset` | string | `"default"` | global | ai | M-x ai の組（指示とツール。nem.defineAIPreset で定義。同梱は Resources/modes/ai-presets.js） |
 | `c-basic-offset` | integer | `4` | buffer | c | C 系のモードの字下げの幅（桁数） |
-| `compilation-error-regexp` | string | `"^(?:\s*-->\s*)?([^\s:][^:\n]*?):(\d+)(?::(\d+))?(?::|\s|$)"` | global | compile | *compilation* でエラーの場所の行を見分ける正規表現（ICU）。組 1 ファイル・2 行・3 桁（任意） |
+| `compilation-error-regexp` | string | `"^(?:\s*-->\s*)?((?:[A-Za-z]:)?[^\s:][^:\n]*?)[:(](\d+)(?:[:,](\d+))?\)?(?::|\s|$)"` | global | compile | *compilation* でエラーの場所の行を見分ける正規表現（ICU）。組 1 ファイル・2 行・3 桁（任意） |
 | `delete-by-moving-to-trash` | boolean | `true` | global | dired | Dired の x で消すとき、ゴミ箱へ移す（nil ならすぐ消す） |
 | `display-line-numbers` | boolean | `false` | buffer | display | 左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけを切り替える） |
 | `doctor-max-history` | integer | `40` | global | doctor | M-x doctor が覚えておく発言の数の上限（利用者と AI の発言の合計）。超えた古い発言から落とす |
@@ -16,7 +16,7 @@
 | `font-family` | string | `""` | global | display | フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono） |
 | `font-size` | integer | `13` | global | display | 文字の大きさ（ポイント） |
 | `grep-command` | string | `"grep -rnHI --exclude-dir=.git -e"` | global | grep | M-x grep が走らせるコマンド（後ろに探す語と場所が付く。ripgrep なら rg -n --no-heading --color=never -e） |
-| `grep-result-regexp` | string | `"^(?:\s*-->\s*)?([^\s:][^:\n]*?):(\d+)(?::(\d+))?(?::|\s|$)"` | global | grep | *grep* で結果の行を見分ける正規表現（ICU）。組 1 ファイル・2 行・3 桁（任意） |
+| `grep-result-regexp` | string | `"^(?:\s*-->\s*)?((?:[A-Za-z]:)?[^\s:][^:\n]*?)[:(](\d+)(?:[:,](\d+))?\)?(?::|\s|$)"` | global | grep | *grep* で結果の行を見分ける正規表現（ICU）。組 1 ファイル・2 行・3 桁（任意） |
 | `indent-tabs-mode` | boolean | `false` | buffer | editing | 字下げにタブ文字を使う（nil なら空白だけ） |
 | `js-generate` | boolean | `true` | global | ai | JS の nem.generate（LLM を 1 回呼ぶ）を許す。nil なら棄却する。送るたびにエコーと *Generate* に出る |
 | `line-move-visual` | boolean | `true` | buffer | editing | C-n・C-p を画面の行で動かす（折り返した行の中も動く。nil なら論理行） |

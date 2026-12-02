@@ -91,87 +91,79 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
   // 無いキーは、文字なら terminal-send-string・ほかは terminal-send-key（キー・IME の確定列から中核が呼ぶ）
   std::optional<CharInput> charInput() const override {
     if (!charMode()) return std::nullopt;
-    return CharInput{L"terminal-char", L"terminal-send-string", L"terminal-send-key"};
+    return CharInput{L"terminal-char", L"terminal-send-string", L"terminal-send-key", L"terminal-mouse"};
   }
   // 端末へ入力を送ったら、また出力を追う（ホイールで戻って読んでいたときの追従の再開）
   void followOutput() { scrolled_ = false; }
 
-  // マウス（§8.3・§8.4）。真なら中核の既定の処理をしない。
-  bool mouse(Editor& ed, Window& w, const input::MouseEvent& e) override {
-    using K = input::MouseEvent::Kind;
-    if (selecting_ && e.kind != K::Wheel) {  // char モードで引き始めた選択の続き（copy モードに入った後も、離すまで伸ばす）
-      if (e.kind == K::Drag && w.id == selectingWindow_) {
-        if (e.lineIndex >= 0) b_.setPoint(positionAt(w, e));
-        return true;
-      }
-      selecting_ = false;
-      if (e.kind == K::Up) return true;
-    }
-    if (!charMode() || e.lineIndex == -2) return false;
-    TermMouseEvent m;
-    m.button = e.button == 1 ? 2 : (e.button == 2 ? 1 : 0);  // 中核: 0 左・1 右・2 中 → 端末: 0 左・1 中・2 右
-    const key::Modifiers mods = key::modifiersOf(e.modifiers);  // 修飾の翻訳は鍵の層（KeyName）
-    m.shift = mods.shift;
-    m.meta = mods.meta;
-    m.control = mods.ctrl;
+  // マウスの位置（引くだけ。ad1-commands §8.1）: char モードのとき、窓の中の位置を画面のマス（行・桁）と本文の位置にして返す。
+  // 事象の翻訳（Editor::mouseEvent）が呼び、事象は terminal-mouse が受ける（onMouseEvent）
+  std::optional<MouseCell> mouseCell(const Window& w, const input::MouseEvent& e) const override {
+    if (!charMode()) return std::nullopt;
     const LineNo line = w.top + std::max(0, e.lineIndex);
-    m.row = static_cast<int>(std::max<LineNo>(0, line - static_cast<LineNo>(histCount_)));
+    MouseCell c;
+    c.row = static_cast<int>(std::max<LineNo>(0, line - static_cast<LineNo>(histCount_)));
     // アプリへは押したマスの桁を送る（行末より右の空白や全角の右半分もそのまま。terminal.md §8）
-    m.col = e.column >= 0 ? e.column : cellColumn(line, e.grapheme);
-    if (e.kind == K::Wheel) {
-      m.type = e.wheelDelta > 0 ? TermMouseEvent::WheelUp : TermMouseEvent::WheelDown;
+    c.col = e.column >= 0 ? e.column : cellColumn(line, e.grapheme);
+    c.position = positionAt(w, e);
+    return c;
+  }
+
+  // 窓の事象としての terminal-mouse（§8.3・§8.4。窓・本文の位置・押した位置が持ち物で来たとき）: アプリがマウスを求めていれば
+  // 送る。求めていなければ、ホイール（代替画面は矢印・本画面は窓のスクロール）・クリック（窓を選ぶだけ）・ドラッグ（copy モードに入って
+  // 領域にする）を、ほかのコマンド（terminal-send-key・mwheel-scroll・mouse-select-window・terminal-copy-mode・mouse-set-region）を
+  // 名前で呼んで行う。戻り値はアプリへ送ったか
+  bool onMouseEvent(Editor& ed, const CallContext& c, TermMouseEvent m) {
+    const WindowId id{static_cast<std::uint32_t>(c.integer(L"window"))};
+    const Pos position = c.integer(L"position");
+    if (m.type == TermMouseEvent::WheelUp || m.type == TermMouseEvent::WheelDown) {
       if (session_->sendMouse(m)) return true;
+      const bool up = m.type == TermMouseEvent::WheelUp;
       if (session_->snapshot().altScreen) {
-        const wchar_t* arrow = e.wheelDelta > 0 ? L"<up>" : L"<down>";
+        const wchar_t* arrow = up ? L"<up>" : L"<down>";
         for (int i = 0; i < 3; ++i) {
           // 選んでいない窓の上で回しても、矢印はその端末へ（選んでいるバッファのコマンドにしない）
-          if (ed.selectedWindow().id == w.id) send(ed, L"terminal-send-key", Value::obj({{L"key", Value::string(arrow)}}));
+          if (ed.selectedWindow().id == id) send(ed, L"terminal-send-key", Value::obj({{L"key", Value::string(arrow)}}));
           else session_->sendKey(arrow);
         }
-        return true;
+        return false;
       }
       scrolled_ = true;  // 本画面は窓をスクロールして履歴を読む。画面の頭まで戻るか次の打鍵でまた追う
-      scrolledWindow_ = w.id;
+      scrolledWindow_ = id;
+      ed.call(L"mwheel-scroll", Value::obj({{L"window", Value::integer(id.v)}, {L"rows", Value::integer(up ? -3 : 3)}}));
       return false;
     }
-    if (e.kind == K::Down || e.kind == K::DoubleClick) {
-      ed.selectWindow(w.id);
-      m.type = TermMouseEvent::Press;
+    if (m.type == TermMouseEvent::Press) {
+      ed.call(L"mouse-select-window", Value::obj({{L"window", Value::integer(id.v)}}));
       mouseSent_ = session_->sendMouse(m);
       sentButton_ = m.button;
-      pressArmed_ = !mouseSent_ && e.button == 0;  // ドラッグで選ぶのは左ボタンだけ
-      pressPos_ = positionAt(w, e);
-      return true;
+      pressArmed_ = !mouseSent_ && m.button == 0;  // ドラッグで選ぶのは左ボタンだけ
+      return mouseSent_;
     }
-    if (e.kind == K::Drag) {
+    if (m.type == TermMouseEvent::Drag) {
       if (mouseSent_) {
-        m.type = TermMouseEvent::Drag;
         m.button = sentButton_;  // 押したボタンで送る
         session_->sendMouse(m);
         return true;
       }
-      const Pos pos = positionAt(w, e);
-      if (pressArmed_ && pos != pressPos_) {
-        session_->setInputMode(TerminalSession::InputMode::Copy);
-        b_.setMark(pressPos_);
-        b_.setPoint(pos);
-        b_.markActive = true;
-        selecting_ = true;
-        selectingWindow_ = w.id;
+      if (pressArmed_ && c.has(L"start") && position != c.integer(L"start")) {
         pressArmed_ = false;
+        session_->setInputMode(TerminalSession::InputMode::Copy);  // 以後の引きは copy モードの mouse-set-region が続ける
+        ed.call(L"mouse-set-region", Value::obj({{L"window", Value::integer(id.v)}, {L"start", Value::integer(c.integer(L"start"))}, {L"position", Value::integer(position)}}));
       }
-      return true;
+      return false;
     }
-    if (e.kind == K::Up) {
+    if (m.type == TermMouseEvent::Release) {
+      const bool sent = mouseSent_;
       if (mouseSent_) {
-        m.type = TermMouseEvent::Release;
         m.button = sentButton_;
         session_->sendMouse(m);
         mouseSent_ = false;
       }
       pressArmed_ = false;
+      return sent;
     }
-    return true;
+    return false;
   }
 
   // ---------------------------------------------------------------- モード
@@ -379,7 +371,6 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
   void applyExit(uint32_t code) {
     const bool wasChar = session_->inputMode() == TerminalSession::InputMode::Char;
     exited_ = true;
-    selecting_ = false;
     b_.appendOutput(terminalExitText(code));
     b_.setModified(false);
     session_->setInputMode(TerminalSession::InputMode::Copy);
@@ -463,9 +454,6 @@ class Term final : public CellSource, public std::enable_shared_from_this<Term> 
   bool mouseSent_ = false;
   int sentButton_ = 0;
   bool pressArmed_ = false;   // 左を押した（引けば選び始める）
-  bool selecting_ = false;    // char モードで引いて選んでいる（離すまで）
-  WindowId selectingWindow_{};
-  Pos pressPos_ = 0;
   std::wstring dir_;          // OSC 7 で知らせられたディレクトリ
   std::wstring title_;
   uint64_t histStart_ = 0;
@@ -502,6 +490,15 @@ Term& requireTerminal(Editor& ed) {
   Buffer& b = ed.working();
   if (auto* t = dynamic_cast<Term*>(b.cells.get())) return *t;
   throw NemError(L"端末のバッファではありません: " + b.name);
+}
+
+// 窓の事象（window が持ち物で来たとき）は、その窓のバッファの端末（選んでいない窓でも）
+Term& terminalOf(Editor& ed, const CallContext& c) {
+  if (c.has(L"window"))
+    if (Window* w = ed.window(WindowId{static_cast<std::uint32_t>(c.integer(L"window"))}))
+      if (Buffer* b = ed.buffer(w->buffer))
+        if (auto* t = dynamic_cast<Term*>(b->cells.get())) return *t;
+  return requireTerminal(ed);
 }
 
 }  // namespace
@@ -614,7 +611,7 @@ void registerTerminalCommands(Editor& ed) {
   }).collect = pending;
 
   ed.implement(L"terminal-mouse", [e](const CallContext& c) {
-    Term& t = requireTerminal(*e);
+    Term& t = terminalOf(*e, c);
     static const std::map<std::wstring, TermMouseEvent::Type> types = {
         {L"press", TermMouseEvent::Press},   {L"release", TermMouseEvent::Release},  {L"drag", TermMouseEvent::Drag},
         {L"move", TermMouseEvent::Move},     {L"wheel-up", TermMouseEvent::WheelUp}, {L"wheel-down", TermMouseEvent::WheelDown}};
@@ -633,6 +630,8 @@ void registerTerminalCommands(Editor& ed) {
       else if (word == L"meta") m.meta = true;
       else if (word == L"control") m.control = true;
     }
+    // 窓の事象（window・position が持ち物で来た）は、アプリへ送れなければ表示側の振る舞い（§8.3・§8.4）。外の口の呼び出しは送るだけ（§8.2）
+    if (c.has(L"window") && c.has(L"position")) return Value::boolean(t.onMouseEvent(*e, c, m));
     return Value::boolean(t.session().sendMouse(m));
   });
 

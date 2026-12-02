@@ -584,6 +584,39 @@ dump state-exit
         "echo: Failing I-search: nq ", "| 全体:", "| one two two two end    <cursor 15>    <isearch 12-15>", "echo: I-search: two", "| one two two two end    <cursor 19>"
     )
 
+    # 端末のマウス（AD-1 段 5）: char モードの端末の窓のマウスの事象は、terminal-char に割り当ての無いものが terminal-mouse を呼ぶ。
+    # アプリが求めていれば端末へ送り（SGR: 押す ESC[<0;5;1M・ドラッグ <32;9;1M・離す <0;9;1m・ホイール <64;…M）、求めていなければ
+    # ドラッグは copy モードに入って領域にする（terminal.md §8.3・§8.4）
+    $esc = [string][char]27
+    Run-Case "terminal-mouse-event" @"
+fake 0 ok x
+key M-x
+type terminal
+key RET
+sleep 600
+ptyout hello world from term\r\n
+sleep 400
+ptyout $esc[?1000h$esc[?1002h$esc[?1006h
+sleep 300
+mouse down 0 4
+mouse drag 0 8
+mouse up 0 8
+mouse wheelup 0 0
+sleep 300
+dump app-wants
+ptyout $esc[?1000l$esc[?1002l
+sleep 300
+mouse down 0 2
+mouse drag 0 9
+mouse up 0 9
+sleep 300
+dump copy-region
+"@ @(
+        "##### pty-write 1B 5B 3C 30 3B 35 3B 31 4D", "##### pty-write 1B 5B 3C 33 32 3B 39 3B 31 4D",
+        "##### pty-write 1B 5B 3C 30 3B 39 3B 31 6D", "##### pty-write 1B 5B 3C 36 34 3B 31 3B 31 4D",
+        "<region 2-9>", "(Term:copy)"
+    )
+
     # 1 打を値として読む入力待ち（read-char・read-key-sequence。AD-1 段 3）: describe-key（キー列を引く）・レジスタ名の 1 打（SPC は空白のレジスタ）。
     # 中断の C-g は Editor が鍵の層の判定 1 か所で扱う（describe-key の途中の C-x のあとの C-g も、レジスタ名を読む途中の C-g も Quit）
     Run-Case "read-key-value" @"

@@ -350,6 +350,18 @@ std::optional<Editor::PositionedEvent> Editor::mouseEvent(const input::MouseEven
 
   PositionedEvent ev;
   ev.context = Value::obj();
+  std::optional<CellSource::MouseCell> cell;  // char モードの端末の窓なら、格子の座標
+  auto addTerminalContext = [&](const wchar_t* event) {
+    const key::Modifiers mods = key::modifiersOf(e.modifiers);  // 修飾の読み替えは鍵の層（KeyName）
+    std::wstring words;
+    for (const auto& [on, word] : {std::pair<bool, const wchar_t*>{mods.shift, L"shift"}, {mods.meta, L"meta"}, {mods.ctrl, L"control"}})
+      if (on) words += (words.empty() ? L"" : L" ") + std::wstring(word);
+    ev.context.set(L"event", Value::string(event));
+    ev.context.set(L"col", Value::integer(cell->col));
+    ev.context.set(L"row", Value::integer(cell->row));
+    ev.context.set(L"button", Value::integer(e.button == 1 ? 2 : (e.button == 2 ? 1 : 0)));  // 中核: 0 左・1 右・2 中 → 端末: 0 左・1 中・2 右
+    ev.context.set(L"modifiers", Value::string(words));
+  };
   const bool inMinibufferText = e.lineIndex == -3;  // ミニバッファの入力を押した（W-30）
   if (inMinibufferText) {
     if (e.kind == Kind::Wheel) return std::nullopt;
@@ -361,12 +373,11 @@ std::optional<Editor::PositionedEvent> Editor::mouseEvent(const input::MouseEven
     if (!w) return std::nullopt;
     Buffer* b = buffer(w->buffer);
     if (!b) return std::nullopt;
-    if (auto cells = b->cells; cells && !minibufferActive() && cells->mouse(*this, *w, e)) {  // 端末のバッファ（段 4 で terminal-mouse へ）
-      dirty = true;
-      return std::nullopt;
-    }
     ev.window = w->id;
     ev.context.set(L"window", Value::integer(w->id.v));
+    // char モードの端末の窓: 格子の座標（画面の行・桁）と本文の位置は端末が引く。事象は端末のアプリへ送る持ち物（event・col・row・
+    // button・modifiers）も運び、キーマップ terminal-char に割り当ての無い事象は terminal-mouse が受ける（handleEvent）
+    if (auto cells = b->cells; cells && !minibufferActive() && e.lineIndex != -2 && cells->charInput()) cell = cells->mouseCell(*w, e);
     if (e.kind == Kind::Wheel) {
       // 上へ回すと前の行（rows・columns は符号つき。縦は表示行の単位・横は桁。display.md §8）
       const bool back = e.wheelDelta > 0;
@@ -374,6 +385,7 @@ std::optional<Editor::PositionedEvent> Editor::mouseEvent(const input::MouseEven
       const auto parsed = key::parse(ev.name);
       if (parsed && parsed->shift) ev.context.set(L"columns", Value::integer(back ? -4 : 4));  // 横のホイール（Shift+ホイールも）
       else ev.context.set(L"rows", Value::integer(back ? -3 : 3));
+      if (cell) addTerminalContext(back ? L"wheel-up" : L"wheel-down");
       return ev;
     }
     if (e.lineIndex == -2) {
@@ -396,7 +408,9 @@ std::optional<Editor::PositionedEvent> Editor::mouseEvent(const input::MouseEven
         pos = std::min<Pos>(b->text.lineStart(line) + from + e.grapheme, b->text.lineEnd(line));
         if (limit >= 0) pos = std::min<Pos>(pos, b->text.lineStart(line) + limit);
       }
-      ev.context.set(L"position", Value::integer(pos));
+      ev.context.set(L"position", Value::integer(cell ? cell->position : pos));
+      if (cell)
+        addTerminalContext(e.kind == Kind::Up ? L"release" : e.kind == Kind::Drag ? L"drag" : L"press");
     }
   }
   const Value* posValue = ev.context.get(L"position");
@@ -463,6 +477,33 @@ void Editor::handleEvent(const PositionedEvent& ev) {
   BufferId id = current().id;
   if (ev.window.v)
     if (Window* w = window(ev.window)) id = w->buffer;
+  // 事象の持ち物を、コマンドの引数の名前に合うものだけ解決済みの引数にして名前で呼ぶ（AD-2）
+  auto invoke = [&](const std::wstring& command) {
+    Value args = Value::obj();
+    if (const Command* c = commands_.find(command))
+      for (const Param& p : c->params)
+        if (const Value* v = ev.context.get(p.name)) args.set(p.name, *v);
+    try {
+      call(command, args);
+    } catch (const NemError& err) {
+      message(err.message);
+      beep();
+    }
+  };
+  // char モードの端末の窓（持ち物に端末の格子の座標 event・col・row がある）: キーと同じ未割り当ての規則。キーマップ（terminal-char）に
+  // 割り当て（・下位へ譲る Pass の印）が無い事象は、端末のアプリへ送るコマンド（terminal-mouse）を呼ぶ（修飾は持ち物 modifiers で渡る）
+  if (ev.context.get(L"event") && ev.window.v) {
+    if (Window* w = window(ev.window))
+      if (Buffer* tb = buffer(w->buffer); tb && tb->cells)
+        if (const auto in = tb->cells->charInput(); in && !in->mouseCommand.empty()) {
+          const Keymap* m = keymaps_.find(in->keymap);
+          const Keymap::WhenFn* when = keymaps_.keyWhen ? &keymaps_.keyWhen : nullptr;
+          if (m && m->lookup({name}, when).kind == Keymap::Kind::None) {
+            invoke(in->mouseCommand);
+            return;
+          }
+        }
+  }
   KeymapStack stack = modes_.keymapStack(id, false);
   stack.global = &keymaps_.global;
   std::vector<std::wstring> keys;
@@ -470,16 +511,7 @@ void Editor::handleEvent(const PositionedEvent& ev) {
   keys.push_back(name);
   const Keymap::Lookup hit = resolveKey(stack, keys);
   if (hit.kind != Keymap::Kind::Command) return;  // 割り当ての無い事象（離した・修飾つきのクリックなど）は黙って捨てる
-  Value args = Value::obj();
-  if (const Command* c = commands_.find(hit.command))
-    for (const Param& p : c->params)
-      if (const Value* v = ev.context.get(p.name)) args.set(p.name, *v);
-  try {
-    call(hit.command, args);
-  } catch (const NemError& err) {
-    message(err.message);
-    beep();
-  }
+  invoke(hit.command);
 }
 
 }  // namespace nem::core

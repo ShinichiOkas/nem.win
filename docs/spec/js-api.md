@@ -217,7 +217,7 @@ nem のコマンドの引数・戻り値・設定の値は **JSON と同じ 6 �
 名前 `name` のバッファの中身を `text` で**丸ごと置き換える**。無ければ作る（新しいバッファのディレクトリは作業のバッファのものを受け継ぐ）。中身はコマンド `set-buffer-text {name, text}`（非対話。ad1-commands §8.1）。**必須**の性質:
 - いまのバッファ・窓・ポイントの選択を**変えない**（タイマーで描き直すアニメーションが、利用者が別のバッファに居ても他のバッファを壊さないため。AI の組の指示もこれを前提にしている）。
 - 読み取り専用のバッファでも書ける（読み取り専用の印は元に戻す）。
-- 書いた後は「変更なし」（`modified = false`）にする。
+- 書いた後の変更の印（追跡表 S-48。Emacs の `insert`・`erase-buffer` は `MODIFF` を進める）: **ファイルを訪れているバッファは「変更あり」**（`modified = true`。`insert` と同じ。保存で下ろす）。**ファイルの無い特殊なバッファ**（`*Hanoi*`・`*Tick*` など描画に使う物）は「変更なし」（`modified = false`。Emacs のモードラインの `*` とは違うが、描画用の書き換えという本 API の定め）。印は `set-buffer-modified-p {flag}` で変えられる。
 - 誤り: なし。
 - 取り消しの記録に残るか: 未決（現状は通常の削除・挿入として記録される）。
 
@@ -291,9 +291,10 @@ nem.bindKey("C-c h", "hello", {keymap: "global"});
 - 起動時、同梱の `bindings.js`（§7.11）が `global`・`minibuffer`・`terminal` の既定の割り当てをこれで宣言する。宣言は起動時に 1 回評価されて本体のキーマップに入り、打鍵のたびに JS は呼ばれない。利用者の `init.js` は同じ API で付け替える（宣言の後に読まれるので勝つ）。
 - 機能 `command` 1.1（小版）。
 
-#### `nem.defineCommand(name: string, fn: (args: object) => any, doc?: string): void`
+#### `nem.defineCommand(name: string, fn: (args: object) => any, doc?: string, options?: {returnType?: string}): void`
 JS の関数をコマンドとして登録する（M-x・キー・`nem.call`・MCP・AI のツール・キーボードマクロ、すべてから呼べる。AD-1・AD-2）。同じ名前は置き換える（組み込みのコマンドも置き換えられる）。
 - `doc` を省いた（文字列でない）ときの説明は `"JavaScript で定義"`。
+- **`options.returnType`（追跡表 S-56。省略可）**: 登録簿の `returnType`（commands §11.0。型の名前 `integer`・`string`・`boolean`・`array`・`object`・`any`・`null` か、`|` でつないだもの）。**書かなければ `any`**（Lisp の関数と同じく何を返してもよい。値を返さないと分かっているコマンドだけ `"null"` と書く）。同じ名前が共通仕様の登録簿にあるとき（同梱の JS が定義するコマンド）は、書かなければ登録簿の型のまま（既存の `null` は変えない）。型でない文字列・文字列でない値は例外。
 - **引数の形（必須）**: 登録されるコマンドの引数は **`args`（型 object・省略可・既定 null）の 1 つだけ**。`fn` は `args` の中身を第 1 引数で受ける。省略時は空のオブジェクト `{}`（`undefined` ではない）。
   - したがって外から引数を渡すときは **`args` で包む**:
     ```js
@@ -706,7 +707,7 @@ const r = await nem.generate({provider: "anthropic", model: "claude-opus-5-5", s
 | `keys(sequence)` | – | エコーだけ | 3.2 |
 | `bindKey(sequence, command, options?)` | – | 例外（知らない `keymap`・`when`）。空のキー列は何もしない | 3.2 |
 | `defineKeymap(name, spec)` | – | 例外 | 3.2 |
-| `defineCommand(name, fn, doc?)` | – | なし（本体の誤りはコマンドの誤り） | 3.2 |
+| `defineCommand(name, fn, doc?, options?)` | – | `options.returnType` が型でなければ例外。なし（本体の誤りはコマンドの誤り） | 3.2 |
 | `defineOption(spec)` | – | 例外 | 3.3 |
 | `setOption(name, value, local?)` | – | 例外 | 3.3 |
 | `getOption(name)` | any | 例外 | 3.3 |
