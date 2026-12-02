@@ -40,7 +40,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 4. **nem.win と nem.mac は同じ**（利用者に見える物は全部。アイコン・メニュー・OS 連携まで）。違えてよいのは、1（OS の性能の活用）と対立する場合だけ（利用者が決めた違いは、決定として記録して残る）
 5. **大原則に反する実装は、nem.mac の物でも「逸脱」。直すのは nem.mac。nem.win は追従しない**（共通仕様の文が逸脱を含むなら仕様の誤り）
 
-**決め方**: 大原則で決まる → 共通仕様（../nem.mac/docs/spec/。Mac と同一）→ 仕様が沈黙のときだけ Emacs の操作慣習（一次資料で確認して決める）。決まったことは「決定」と書く（nem.win で決めたことは nem.mac でも決定。「提案」と書かない）。「未決」は、これらで決まらない物だけ。
+**決め方**: 大原則で決まる → 共通仕様（`docs/spec/`。nem.mac の `docs/spec/` の完全コピー。`scripts/sync-spec.ps1` で同期し、手で直さない。直すのは nem.mac。OS ニュートラル。Windows の差分は `docs/osdepend/`）→ 仕様が沈黙のときだけ Emacs の操作慣習（一次資料で確認して決める）。決まったことは「決定」と書く（nem.win で決めたことは nem.mac でも決定。「提案」と書かない）。「未決」は、これらで決まらない物だけ。
 
 **守る・確かめる**: 実装を頼む・受ける・報告するとき、追加・変更した操作の**コマンド名・キーマップの割り当て・直接処理が 0 であること・scripts/ad1-check.ps1 が通ること**を書く（書いていない報告は未完了）。**完了を伝える前に、作った役とは別のレビュー役が docs/review-checklist.md で確かめる**（合格してから完了と言う）。
 
@@ -74,7 +74,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 | `src/boundary/`・`src/features/` | 層の境目／機能ごとの実装（AI・端末・Dired・外部操作の口・OS 連携など） | — |
 | `src/nem-mcp/`・`src/nem-agent/` | 標準入出力の MCP サーバー（nem の口へ取り次ぐ）ほか | `Sources/nem-mcp` |
 | `tests/`・`scripts/` | 試験と、確かめ・起動版を置く台本 | `Sources/nem-selftest`・`Sources/nem-spec` |
-| `version.txt` | 版の番号（形と上げ方は `docs/spec-versioning.md`） | `Info.plist` |
+| `version.txt` | 版の番号（形と上げ方は共通仕様 `docs/spec/features.md` §22） | `Info.plist` |
 | `nem-resources\scripts\`（配布）・`resources/scripts/` | **built-in package（JS）**。nem.mac の `Resources/modes/*.js` を git submodule で取り込み（W-9。手で写さない・1 バイトも変えない）、配布の `nem-resources\scripts\` へ写す。nem.win だけの built-in は `resources/scripts/`。利用者の物は `~/.nem/scripts/`。名前は `scripts` に一本化（`modes` は撤廃。Mac も改める決定済みの同期項目 S-79。W-37） | `Resources/modes/`（Mac も `scripts` へ） |
 | `install.bat` / `build.ps1` | 環境と ビルド・配置（exe の置き先は ① `-InstallDir` ② `AGENT_INSTALL_DIR` ③ `%USERPROFILE%\.local\bin`） | `install.sh` |
 
@@ -84,7 +84,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 - 新しいファイルの既定は UTF-8・LF（Windows でも CRLF を既定にしない）。バッチだけ ASCII・CRLF（`.gitattributes`）。**`.ps1` だけは UTF-8 BOM 付き**（Windows PowerShell 5.1 が BOM 無しの日本語コメントを誤って読み構文エラーになるため。2026-11-30 骨格の役が確認）
 - Emacs のキーを OS の標準キーより優先する。CUA（Ctrl+C／Ctrl+V）は持たない。Alt＝Meta。Alt+F4・Alt+Space は OS に残し、F10 はメニュー（W-15）
 - 変更したら `scripts/` の自動の試験（仕様の台本・regress など）を通す。ビルドと試験は `scripts/lock.ps1` を通し、ビルドだけの時は `build.ps1 -NoInstall`（付けないと本物の置き場へ入れる）。画面に関わる変更は画面の外の窓の撮影で確かめる（`scripts/launch-check.ps1`）
-- **JS（built-in／user package）の追加・更新だけでは、実行ファイルを作り直さず、`version.txt` の修正番号も上げない**（2026-12-02 利用者「JS増えただけでバイナリビルドしなおせって言ってる？」。上げるのはコア〈C++〉を変えたときだけ。`docs/spec-versioning.md`・`docs/spec-packages.md` §8）。用語は Emacs 文化に揃える: library・package・built-in・user・feature（「拡張」「extension」「user-mode」を使わない。2026-12-02 利用者「できるだけ用語はemacs文化に沿いたい」）
+- **JS（built-in／user package）の追加・更新だけでは、実行ファイルを作り直さず、`version.txt` の修正番号も上げない**（2026-12-02 利用者「JS増えただけでバイナリビルドしなおせって言ってる？」。上げるのはコア〈C++〉を変えたときだけ。共通仕様 `docs/spec/features.md` §22・`docs/spec/packages.md`）。用語は Emacs 文化に揃える: library・package・built-in・user・feature（「拡張」「extension」「user-mode」を使わない。2026-12-02 利用者「できるだけ用語はemacs文化に沿いたい」）
 - 自動化・ビルドのスクリプトは PowerShell（`.ps1`）。bash は使わない
 - 環境は `install.bat`（clone と pull の後はこれだけで整う。Build Tools・CMake・submodule の確認）
 - `CLAUDE.md` と `GEMINI.md` は同じ内容に保つ
