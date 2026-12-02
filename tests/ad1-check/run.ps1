@@ -135,6 +135,14 @@ struct E { void handleKey(const std::wstring& key); };' "pass"
     Case "良 Core.cpp の selectFrame（フォーカスの通知）" "src/core/Core.cpp" 'void f(Editor& editor) { editor.selectFrame(1); }' "pass"
     Case "良 View.cpp の定義（Editor::selectWindow）" "src/core/View.cpp" 'void Editor::selectWindow(WindowId id) {}' "pass"
 
+    # ---- R7: キー名とコマンド名の組の表（AD-5: キーの割り当ては JS の宣言）
+    Case "R7 {キー列, コマンド名} の表" $f 'static const Binding kDefaults[] = {{L"C-x C-s", L"save-buffer"}, {L"C-f", L"forward-char"}};' "R7"
+    Case "R7 bind(キー, コマンド)" $f 'void f(Keymap& t) { t.bind(L"C-c C-c", L"terminal-interrupt"); }' "R7"
+    Case "R7 1 字のキー（モードの表）" $f 'auto keys = {{L"d", L"dired-flag-file-deletion"}};' "R7"
+    Case "R7 名前つきのキー" $f 'auto keys = {{L"RET", L"dired-find-file"}, {L"<f1> k", L"describe-key"}};' "R7"
+    Case "R7 2 行にまたがる表" $f "auto keys = {`n    {L`"C-n`",`n     L`"next-line`"}};" "R7"
+    Case "良 キーでない文字列の組" $f 'auto m = {{L"foo", L"bar-baz"}, {L"a", L"b"}, {L"name", L"value-x"}};' "pass"
+
     # ---- 基線の作り（件数でなく場所を見る）
     $v1 = 'void f(const std::wstring& k) {
   if (k == L"C-x") {}
@@ -210,6 +218,11 @@ struct E { void handleKey(const std::wstring& key); };' "pass"
     [System.IO.File]::WriteAllText($mc, $fixed, $utf8)
     $r = Run-Check $copy; Expect "実木 直した違反の基線が残っていると失敗" $r 1 "" ""
     [System.IO.File]::WriteAllText($mc, $origM, $utf8)
+    $km = Join-Path $copy "src\core\Keymap.cpp"
+    $origK = [System.IO.File]::ReadAllText($km, $utf8)
+    [System.IO.File]::WriteAllText($km, $origK + "`nstatic const Binding kMore[] = {{L`"C-x C-z`", L`"suspend-frame`"}};`n", $utf8)
+    $r = Run-Check $copy; Expect "実木 Keymap.cpp に表の行を足すと失敗（基線済みのファイル・同じ規則）" $r 1 "R7" "src/core/Keymap.cpp"
+    [System.IO.File]::WriteAllText($km, $origK, $utf8)
     $r = Run-Check $copy; Expect "実木 戻すと通る" $r 0 "" ""
 
     # ---- R4: 登録簿（-Exe）。偽の exe が固定の registry.json を書く

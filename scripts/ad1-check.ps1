@@ -10,6 +10,7 @@
 #   R3 handlekey コマンドや内側の処理が handleKey を呼ぶ（許す呼び元 Core.cpp・NemApi.cpp・Conformance.cpp・Drive.cpp は、リテラルを渡す呼び出しだけ数える）
 #   R5 shelledit 窓・OS の層（src\shell・src\app・src\jshost・src\boundary）がバッファのポイント・マーク・本文などを直に変える
 #   R6 eventedit 窓・OS の事象を受ける中核の入口（View.cpp・Core.cpp・OpenRequest.cpp・Startup.cpp）が、コマンドを経ずに窓の選択・スクロール・フレームの閉じる・ファイルを開く・ポイント・マークを直に行う（接頭辞なしの呼び出しも数える）
+#   R7 keytable  コアのソースに、キー名とコマンド名の組の表（{L"C-x C-s", L"save-buffer"}・bind(L"C-c C-c", L"cmd")）を置く（AD-5: キーの割り当ては JS の宣言。保留 D の解除）
 # 登録簿の検査（-Exe を渡したとき）:
 #   R4 registry  登録簿の全コマンドが remote・rec・int・引数（名前・型・doc）・戻り値の型と説明・doc を持つ。keymaps が指すコマンドが全部あり、doc があり、実装済みか「未実装」と答える
 # キーの翻訳層（キー名を扱うのが仕事）は R1 の対象外（$exemptR1）。検査用の打鍵の実行器は R1 と、非リテラルの handleKey だけ免除（ほかは数える）。
@@ -75,6 +76,7 @@ $reR2Entry = Rx '\b(?:bool|auto|void)\s+(?:\w+::)?(?:onKey|onText)\s*\('
 $reR2Cells = Rx '\b(?:bool|auto|virtual\s+bool)\s+(?:\w+::)?(?:key|text|mouse)\s*\(\s*Editor\s*&'
 $reHandleKey = Rx '(?<!\bvoid\s)(?<![\w:~])handleKey\s*\('
 $reHandleKeyLit = Rx '(?<!\bvoid\s)(?<![\w:~])handleKey\s*\(\s*(?:std::wstring(?:_view)?\s*[({]\s*)?L"'
+$reKeyCmdPair = Rx ('\{\s*L"(?:' + $keySeq + '|[^"\s\\])"\s*,\s*L"[a-z][a-z0-9+\-]{2,}"\s*\}|\bbind\s*\(\s*L"(?:' + $keySeq + '|[^"\s\\])"\s*,\s*L"[a-z][a-z0-9+\-]{2,}"')   # R7: キー名とコマンド名の組の表（{L"C-x C-s", L"save-buffer"}・bind(L"C-x", L"cmd")）
 $words5 = 'setPoint|setMark|clearMark|setContent|setTextKeepingUndo|insertText|insertAtPoint|deleteRegion|killNew|killAppend|setReadOnly|setMajorMode|killBuffer'
 $reShellEdit = Rx ('(?<![\w:~])(?:' + $words5 + ')\s*\(')
 $words6 = 'setPoint|setMark|clearMark|selectWindow|deleteWindow|deleteOtherWindows|deleteFrame|findFile|scrollRows|scrollColumns|setWindowPoint|leaveMinibuffer|selectMinibuffer|setMinibufferInput|killBuffer|insertText|setContent|killNew|killAppend'
@@ -138,6 +140,7 @@ foreach ($f in $files) {
         if ($keyCtx) { $hits += $reVarChrWeak.Matches($stripped); $hits += $reCtxOne.Matches($stripped); $hits += $reCtxCase.Matches($stripped) }
         Add-Hits $rel "R1" $stripped $rawLines $ls $hits
     }
+    Add-Hits $rel "R7" $stripped $rawLines $ls $reKeyCmdPair.Matches($stripped)
     $r2 = @()
     $r2 += $reR2Derived.Matches($stripped)
     $r2 += $reR2Entry.Matches($stripped)
@@ -198,7 +201,7 @@ if ($Update) {
     foreach ($e in $added) { $rows += [pscustomobject]@{ File = $e.File; Line = $e.Line; Rule = $e.Rule; Snip = $e.Snip; Reason = $Reason.Trim() } }
     $rows = $rows | Sort-Object File, Rule, @{ Expression = { [int]$_.Line } }
     $out = @("# AD-1 の基線（scripts\ad1-check.ps1）。TAB 区切り: ファイル / 行（目安） / 規則 / 行の内容の要約 / 理由。照合は ファイル・規則・要約。",
-        "# 規則: R1 キー名・1 字の直接比較／表 / R2 キーの入口の実装 / R3 handleKey の呼び出し / R5 窓・OS の層がバッファを直に変える / R6 窓・OS の事象の入口が直に操作",
+        "# 規則: R1 キー名・1 字の直接比較／表 / R2 キーの入口の実装 / R3 handleKey の呼び出し / R5 窓・OS の層がバッファを直に変える / R6 窓・OS の事象の入口が直に操作 / R7 キー名とコマンド名の組の表がコアにある",
         "# 是正が進むたびに行を消し（-Update）、最後に空にする。理由は「誰がどう直すか・どの段か」。")
     foreach ($r in $rows) { $out += ($r.File + "`t" + $r.Line + "`t" + $r.Rule + "`t" + $r.Snip + "`t" + $r.Reason) }
     [System.IO.File]::WriteAllText($baselineFile, (($out -join "`n") + "`n"), $utf8)
