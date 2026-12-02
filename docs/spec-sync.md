@@ -18,7 +18,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 |---|---:|---|
 | **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
 | **Win → Mac**（nem.win で足した・違えた。nem.mac は未反映） | 19 | [2](#2-win--mac-の反映が要る) |
-| **相談・提案中**（どちらもまだ変えていない） | 21 | [3](#3-相談提案中どちらもまだ変えていない) |
+| **相談・提案中**（どちらもまだ変えていない） | 22 | [3](#3-相談提案中どちらもまだ変えていない) |
 | 反映が済んでいるもの | 18 | [4](#4-反映が済んでいるもの) |
 | Windows 固有（nem.mac は対象外） | 10 | [5](#5-windows-固有nemmac-は対象外) |
 
@@ -81,6 +81,7 @@ nem.win の側に今ある違い。「提案中」は nem.win の記録に案と
 | [S-60](#s-60) | 12-01 | 両方で相談 | 端末への貼り付けで、貼り付けの終わりの制御列を取り除いていない | [terminal §7.5][t75] | 今の動きのまま | 提案中 | [#7][i7] | 未定 |
 | S-62 | 12-01 | 両方で相談 | y/n・yes/no の問いで日本語入力を閉じない | [keys §7.2][k72] | 今の仕様のまま | 提案中 | [#10][i10] | 未定 |
 | [S-63](#s-63) | 12-01 | 両方で相談 | 仕様の文の直し: 画面の章で、書いていない・読みが分かれる所 | [display][d] | nem.mac のコードに合わせた | 提案中 | [提案の覚え][prop-wrap] | 未定 |
+| S-69 | 12-02 | 両方で相談 | JS から LLM を 1 回呼ぶ `nem.generate(request)`（Promise）と `nem.cancelGenerate(tag)`。ツールは実行せず JS が往復する。設定項目 `js-generate` を 1 つ | [提案の文書][prop-gen] | 未実装 | 提案中 | [#47][i47] | 未定 |
 
 ## 4. 反映が済んでいるもの
 
@@ -281,7 +282,7 @@ nem.win の同梱の置き場は根の `modes/`（nem.mac の submodule の分�
 
 **何を書くか。**
 
-- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-69。
+- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-70。
 - 日付は、変更した日（提案は記録した日）。2026 年は月日だけを書く。
 - 「側」は **Win**（nem.win で変えた・気づいて違えた）、**Mac**（nem.mac で変えた）、**両方で相談**（どちらもまだ変えていない）。根拠（commit か文書）が無ければ「不明」と書き、推測で埋めない。
 - 仕様書があれば、節までのリンクを付ける。nem.mac の文書は commit を固定した URL、nem.win の文書は相対リンク。無ければ「仕様書なし」。
@@ -369,6 +370,7 @@ nem.win の同梱の置き場は根の `modes/`（nem.mac の submodule の分�
 [prop-conf]: proposal-conformance-ui.md
 [prop-table]: proposal-markdown-table.md
 [prop-wrap]: proposal-wrap-linenumbers.md
+[prop-gen]: proposal-generate.md
 [i1]: https://github.com/ShinichiOkas/nem.win/issues/1
 [i2]: https://github.com/ShinichiOkas/nem.win/issues/2
 [i3]: https://github.com/ShinichiOkas/nem.win/issues/3
@@ -431,3 +433,4 @@ nem.win の同梱の置き場は根の `modes/`（nem.mac の submodule の分�
 [i38]: https://github.com/ShinichiOkas/nem.win/issues/38
 [i45]: https://github.com/ShinichiOkas/nem.win/issues/45
 [w-3e4daed]: https://github.com/ShinichiOkas/nem.win/commit/3e4daed
+[i47]: https://github.com/ShinichiOkas/nem.win/issues/47
