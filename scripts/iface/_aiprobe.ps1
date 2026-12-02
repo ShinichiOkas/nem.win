@@ -103,11 +103,18 @@ function Invoke-AiFakeProbe([hashtable]$Ctx, [string]$DriveScriptText) {
         $drive = & (Join-Path $Ctx.Root "scripts\drive-check.ps1") -Script $script -Exe $Ctx.Exe 6>&1 2>&1
     } finally {
         foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
-        if ($server -and -not $server.HasExited) { $server.Kill() }
+        if ($server -and -not $server.HasExited) { $server.Kill(); [void]$server.WaitForExit(5000) }
     }
     $reqs = @()
     if (Test-Path -LiteralPath $log) {
-        foreach ($l in [System.IO.File]::ReadAllLines($log, $u8)) { if ($l.Trim()) { $reqs += , (ConvertFrom-Json $l) } }
+        $fs = $null
+        for ($t = 0; $t -lt 50 -and -not $fs; $t++) {   # 偽の提供元が記録を握っている間は待つ（共有で開く。#80）
+            try { $fs = New-Object System.IO.FileStream($log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)) } catch { Start-Sleep -Milliseconds 100 }
+        }
+        if (-not $fs) { throw "偽の提供元の記録が開けない: $log" }
+        $sr = New-Object System.IO.StreamReader($fs, $u8)
+        try { $text = $sr.ReadToEnd() } finally { $sr.Dispose() }
+        foreach ($l in ($text -split "`n")) { if ($l.Trim()) { $reqs += , (ConvertFrom-Json $l) } }
     }
     [pscustomobject]@{ requests = $reqs; drive = (($drive | ForEach-Object { [string]$_ }) -join "`n") }
 }
