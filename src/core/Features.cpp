@@ -20,6 +20,7 @@ void registerRemoteServer(Editor& ed);
 void registerAiCommands(Editor& ed);
 void registerGenerate(Editor& ed);  // nem.generate（features/ai/GenerateCommands.cpp）
 void registerPreview(Editor& ed);
+void registerOccur(Editor& ed);  // occur・hi-lock（features/occur）
 
 void registerExternalTools(Editor& ed);
 void registerDisplayCommands(Editor& ed);
@@ -45,6 +46,7 @@ void registerAllFeatures(Editor& ed) {
   registerAiCommands(ed);
   registerGenerate(ed);
   registerPreview(ed);
+  registerOccur(ed);
   registerDisplayCommands(ed);  // W-32
   registerVersion(ed);
   registerPackageCommands(ed);

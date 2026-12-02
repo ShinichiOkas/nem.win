@@ -404,7 +404,9 @@ M-x name-last-kbd-macro で名前を付けるとコマンドになる。
 
 **保存する状態**: 履歴 `replace`・`replace-regexp`。
 
-**既知の保留**: 応答 `C-r`（再帰編集）・`E`（置換文字列の編集）は保留。大小の置き換え（Emacs の case-replace）は無い。
+**応答の残り**（段 7。ad1-commands §7.4）: `e`・`E`（置換する文字列の編集）・`C-r`（再帰編集。`C-M-c` で戻り `C-]` でやめる）・`C-w`（消して再帰編集）・`C-l`（再描画）・`u`・`U`（置換の取り消し）・`d`（diff）・`C-v`・`M-v`・`<next>`・`<prior>`・`C-M-v` ほか（スクロール）。`answers` の語彙は `y n , . ! ^ q` に `u`・`U` を足す（ほかは積まない）。
+
+**既知の保留**: 大小の置き換え（Emacs の case-replace）は無い。
 
 
 ---
@@ -424,6 +426,17 @@ M-x name-last-kbd-macro で名前を付けるとコマンドになる。
 | `C-g` | `isearch-abort` | 失敗している部分があれば、成功するところまで検索語を削る。成功していれば始めた位置に戻ってやめる（「`Quit`」） |
 | `C-w` | `isearch-yank-word-or-char` | ポイント（後ろへの検索ではいまの一致の末尾）の文字か、その次の文字が語の文字（Emacs の語の構文 `w`。**`_` は含めない**。`isearch--yank-char-or-syntax` の `'(?w)`。2026-12-03 に決定。#61）なら `forward-word` と同じ範囲（間の非語を飛ばして語の終わりまで）、そうでなければ 1 文字を検索語へ足す（Emacs の `isearch-yank-word-or-char`。ポイントの**直前**の文字は見ない）。検索語に大文字がまだ無ければ小文字にして足す。正規表現の検索では記号を逃がして足す |
 | 前置引数（`C-u`・`M-数字`・`M--` と、その途中の数字・`-`） | （前置引数のコマンド） | 検索を終えず、前置引数だけ積む（次の `isearch-*` が `count` に使う。Emacs の `isearch-allow-prefix`） |
+| `ESC ESC ESC` | `isearch-cancel` | 検索をやめて始めた位置に戻る（`Quit`） |
+| `C-q` | `isearch-quote-char` | 次の 1 打を字として検索語へ（8 進の字コードも） |
+| `C-y`・`M-y` | `isearch-yank-kill`・`isearch-yank-pop-only` | キルリングを検索語へ・ひとつ前の kill に替える |
+| `M-n`・`M-p` | `isearch-ring-advance`・`isearch-ring-retreat` | 検索の履歴の語をミニバッファで編集 |
+| `M-e`・`M-s e` | `isearch-edit-string` | 検索語をミニバッファで編集 |
+| `C-M-w`・`C-M-y`・`C-M-z`・`M-s C-e`・`C-M-d` | `isearch-yank-symbol-or-char`・`-yank-char`・`-yank-until-char`・`-yank-line`・`isearch-del-char` | 検索語へ足す・最後の文字を消す |
+| `M-c`・`M-s c`／`M-r`・`M-s r`／`M-s w`・`M-s _`・`M-s '`・`M-s SPC`・`M-s i` | `isearch-toggle-case-fold`・`-regexp`・`-word`・`-symbol`・`-char-fold`・`-lax-whitespace`・`-invisible` | 検索の方式を切り替える |
+| `M-s M-<`・`M-s M->` | `isearch-beginning-of-buffer`・`isearch-end-of-buffer` | 先頭（末尾）から数えて一致へ |
+| `M-%`・`C-M-%` | `isearch-query-replace`・`isearch-query-replace-regexp` | 検索から置換へ |
+| `M-s o`・`M-s h r`・`M-s h l` | `isearch-occur`・`isearch-highlight-regexp`・`isearch-highlight-lines-matching-regexp` | 検索を終えて occur・強調 |
+| `C-h`・`<f1>`・`<help>` の後 `C-h`・`?`・`b`・`k`・`m` | `isearch-help-for-help`・`isearch-describe-bindings`・`-describe-key`・`-describe-mode` | ヘルプ（検索は続く） |
 | そのほかのキー（検索用のキーマップに無いキー） | （なし） | 検索を終えてから、そのキーを普通に処理する（`exit-and-process`） |
 
 - 検索用のコマンド 7 つ（`isearch-repeat-forward`・`isearch-repeat-backward`・`isearch-delete-char`・`isearch-exit`・`isearch-abort`・`isearch-yank-word-or-char`・`isearch-printing-char`）は、**検索中だけ**効く。検索中でなければ（終えた直後を含む）誤り「`isearch is not active`」（`call-command`・外の口・AI のツール・`M-x` のどこから呼んでも。状態は変えない）。`remote` は write・マクロには個別に記録しない（結果は下のとおり 1 つの `search-forward` などで記録する）・戻り値は null。`isearch-printing-char` の `text` を省くと呼んだキーの文字（`C-j` は改行・`TAB` はタブ）。
@@ -444,7 +457,9 @@ M-x name-last-kbd-macro で名前を付けるとコマンドになる。
 
 **保存する状態**: 前回の検索語（起動の間だけ）。
 
-**既知の保留**: Emacs の `isearch-mode-map` のうち、`C-q`・`C-y`・`M-y`・`M-n`・`M-p`・`C-M-w`・`C-M-d`・`C-M-y`・`C-M-z`・`M-s` 系（大小・正規表現・語・記号の切り替えほか）・`M-e`（検索語の編集）・`M-%`（検索から置換へ）・`ESC ESC ESC`・ヘルプは無い（ad1-commands §6.1 の「段 7」。AD-1 の是正ではなく機能の追加）。
+**段 7 の追加**（ad1-commands §6.7）: 上の表の `ESC ESC ESC` 以降の行。決定の細部（切り替えの照合・履歴・結果の記録・occur と強調の新設）は ad1-commands §6.7。
+
+**既知の保留**: 入力法・文字名・補完・貼り付けのキー（`C-\`・`C-x 8 RET`・`M-TAB`・マウス 2）・`C-u M-y`（キルリングの選択）・`C-u M-%`（単語区切り・後ろ向きの置換）。
 
 
 ---

@@ -3,6 +3,11 @@
 // 割り当ての無いキーは状態を終えて、そのキーを普通に処理する（exit-and-process。Emacs の replace.el:3674-3682）。
 #include <windows.h>
 
+#include <map>
+
+#include <algorithm>
+#include <functional>
+
 #include "SearchCommon.h"
 #include "nem/core/Editor.h"
 
@@ -57,8 +62,10 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
     if (!b || replacedHere_) return;
     const std::wstring with = regex_ ? text::expandReplacement(b->text, spec_, current_, to_) : to_;
     const Pos before = b->size();
+    lastOriginal_ = b->substring(current_.start, current_.end);
     b->replace(current_.start, current_.end, with);
     const Pos after = current_.end + (b->size() - before);
+    lastNewEnd_ = after;
     next_ = after;
     b->setPoint(after);
     b->isearchMatch.reset();
@@ -72,7 +79,7 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
     if (!b) return false;
     auto go = [&] {
       if (!replacedHere_) next_ = current_.end;
-      history_.push_back(current_.start);
+      history_.push_back({current_.start, lastNewEnd_, replacedHere_, lastOriginal_});
       replacedHere_ = false;
       return advance();
     };
@@ -97,13 +104,127 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
           ed_.beep();
           return true;
         }
-        next_ = history_.back();
+        next_ = history_.back().start;
         history_.pop_back();
         replacedHere_ = false;
         return advance();
+      case L'u': undo(false); return true;
+      case L'U': undo(true); return true;
       case L'q': return false;
       default: return true;
     }
+  }
+
+  // u（直前の置換を取り消して、その一致をもう一度尋ねる）・U（これまでの置換を全部取り消す）。取り消せたら真
+  // （いまの一致を , で置換して留まっているなら、それを戻す。そうでなければ、飛ばした一致を越えて最後に置換した所まで戻す）
+  bool undo(bool all) {
+    Buffer* b = ed_.buffer(buffer_);
+    if (!b) return false;
+    long long undone = 0;
+    for (;;) {
+      if (replacedHere_) {
+        b->replace(current_.start, lastNewEnd_, lastOriginal_);
+        --count_;
+        ++undone;
+        replacedHere_ = false;
+        next_ = current_.start;
+        advance();
+      } else {
+        bool found = false;
+        while (!history_.empty()) {
+          const Entry e = history_.back();
+          history_.pop_back();
+          if (!e.replaced) continue;
+          b->replace(e.start, e.newEnd, e.original);
+          --count_;
+          ++undone;
+          replacedHere_ = false;
+          next_ = e.start;
+          advance();
+          found = true;
+          break;
+        }
+        if (!found) break;
+      }
+      if (!all) break;
+    }
+    if (undone == 0) {
+      ed_.message(L"Nothing to undo");
+      ed_.beep();
+      return false;
+    }
+    if (all) ed_.message(L"Undid " + std::to_wstring(undone) + (undone == 1 ? L" replacement" : L" replacements"));
+    return true;
+  }
+
+  // e・E: 置換する文字列を編集して、この一致をそれで置換して次へ（以降の一致もその文字列で置換する）
+  void setReplacement(const std::wstring& to) { to_ = to; }
+  const std::wstring& replacement() const { return to_; }
+
+  // C-r・C-w の再帰編集の後: いまの一致の頭から探し直す（編集で位置が動いていてもよい）。C-w は一致を消してあるので、そこから次へ
+  void resumeAfterEdit(bool deleted) {
+    Buffer* b = ed_.buffer(buffer_);
+    if (!b) return;
+    const Pos p = std::min<Pos>(current_.start, b->size());
+    if (deleted) {
+      // 消した所に書いた物を「置換した」とみなす: 同じ質問のまま（y・SPC で次へ）
+      current_.start = current_.end = p;
+      replacedHere_ = true;
+      lastOriginal_.clear();
+      lastNewEnd_ = p;
+      next_ = p;
+      ++count_;
+      b->setPoint(p);
+      b->isearchMatch.reset();
+    } else {
+      next_ = p;
+      replacedHere_ = false;
+      advance();
+    }
+  }
+  // C-w: 一致を消す（再帰編集に入る前）
+  void deleteCurrent() {
+    Buffer* b = ed_.buffer(buffer_);
+    if (!b) return;
+    b->replace(current_.start, current_.end, L"");
+    b->isearchMatch.reset();
+    b->setPoint(current_.start);
+  }
+  bool hasMatch() const { return !!ed_.buffer(buffer_); }
+
+  // d: これからの置換を diff の形（行ごと）にして返す。置換はしない
+  std::wstring diffText() {
+    Buffer* b = ed_.buffer(buffer_);
+    if (!b) return L"";
+    std::wstring out = L"--- " + b->name + L"\n+++ " + b->name + L"\n";
+    Pos from = replacedHere_ ? next_ : current_.start;
+    const Pos limit = b->text.markerPos(end_);
+    std::map<LineNo, std::vector<text::Match>> byLine;
+    for (int guard = 0; guard < 100000; ++guard) {
+      if (from > limit) break;
+      auto m = findOne(*b, spec_, from, limit);
+      if (!m) break;
+      if (m->start == m->end) {
+        from = m->start + 1;
+        continue;
+      }
+      byLine[b->text.lineOf(m->start)].push_back(*m);
+      from = m->end;
+    }
+    for (const auto& [line, ms] : byLine) {
+      const Pos ls = b->text.lineStart(line), le = b->text.lineEnd(line);
+      std::wstring oldLine = b->substring(ls, le), newLine;
+      Pos at = ls;
+      for (const text::Match& m : ms) {
+        newLine += b->substring(at, m.start);
+        newLine += regex_ ? text::expandReplacement(b->text, spec_, m, to_) : to_;
+        at = m.end;
+      }
+      newLine += b->substring(at, le);
+      out += L"@@ -" + std::to_wstring(line + 1) + L" +" + std::to_wstring(line + 1) + L" @@\n-" + oldLine + L"\n+" + newLine + L"\n";
+    }
+    if (byLine.empty()) out += L"(置換する物はありません)\n";
+    return out;
   }
 
   void finish() {
@@ -150,8 +271,33 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
   Pos next_ = 0;
   bool replacedHere_ = false;
   long long count_ = 0;
-  std::vector<Pos> history_;
+  struct Entry {
+    Pos start = 0, newEnd = 0;   // 通った一致の頭と、置換した後の末尾
+    bool replaced = false;
+    std::wstring original;       // 置換する前の文字列（u・U で戻す）
+  };
+  std::vector<Entry> history_;
+  std::wstring lastOriginal_;
+  Pos lastNewEnd_ = 0;
   std::wstring answers_;
+};
+
+// 再帰編集（Emacs の recursive-edit）の間のキー状態。割り当ての無いキーは終えずに普通に処理される（passesThrough）。
+// C-M-c（exit-recursive-edit）で戻り、C-]（abort-recursive-edit）で取りやめる（割り当ては keymaps.recursive-edit＝bindings.js の宣言）
+class RecursiveEditState final : public KeyState {
+ public:
+  explicit RecursiveEditState(std::function<void(bool aborted)> done) : done_(std::move(done)) {}
+  std::wstring keymapName() const override { return L"recursive-edit"; }
+  bool passesThrough() const override { return true; }
+  std::wstring prompt() const override { return L"[Recursive edit: C-M-c to resume, C-] to abort]"; }
+  void finishEdit(Editor& ed, bool aborted) {
+    const auto done = done_;
+    ed.popKeyState(this);
+    if (done) done(aborted);
+  }
+
+ private:
+  std::function<void(bool)> done_;
 };
 
 // 質問の途中のキー状態。キーを受けない（コマンドが Editor::keyState<QueryReplaceState>() で取り出して操作する）
@@ -164,7 +310,57 @@ class QueryReplaceState final : public KeyState {
   void exitAndProcess(Editor& ed) override {
     finishAndRecord(ed);
   }
-  void onLeave(Editor&) override { q_->abandon(); }
+  void onLeave(Editor&) override {
+    if (!suspended_) q_->abandon();
+  }
+
+  // u・U: 置換を取り消す（取り消せたときだけ答えの列に積む）
+  void undo(Editor& ed, bool all) {
+    ed.clearMessage();
+    if (q_->undo(all)) q_->note(all ? L'U' : L'u');
+    ed.dirty = true;
+  }
+  // e・E: 置換する文字列をミニバッファで編集し、この一致をその文字列で置換して次へ（C-g は質問ごとやめる）
+  void editReplacement(Editor& ed) {
+    const auto self = ed.keyState<QueryReplaceState>();
+    Editor* e = &ed;
+    MinibufferRequest r;
+    r.prompt = L"Edit replacement string: ";
+    r.initial = q_->replacement();
+    r.history = L"replace";
+    r.done = [e, self](const std::wstring& to) {
+      self->suspended_ = false;
+      e->pushKeyState(self);
+      self->q_->setReplacement(to);
+      self->answer(*e, L'y');
+    };
+    r.cancel = [e, self] {
+      self->suspended_ = false;
+      self->quit(*e);
+    };
+    suspended_ = true;
+    ed.popKeyState(this);
+    ed.read(std::move(r));
+  }
+  // C-r（deleteMatch=false）・C-w（一致を消してから）: 再帰編集に入る。C-M-c で質問に戻り、C-] で質問ごとやめる
+  void recursiveEdit(Editor& ed, bool deleteMatch) {
+    const auto self = ed.keyState<QueryReplaceState>();
+    Editor* e = &ed;
+    if (deleteMatch) q_->deleteCurrent();
+    suspended_ = true;
+    ed.popKeyState(this);
+    ed.pushKeyState(std::make_shared<RecursiveEditState>([e, self, deleteMatch](bool aborted) {
+      self->suspended_ = false;
+      if (aborted) {
+        self->quit(*e);
+        return;
+      }
+      e->pushKeyState(self);
+      self->q_->resumeAfterEdit(deleteMatch);
+      e->dirty = true;
+    }));
+  }
+  void diff(Editor& ed) { ed.showText(L"*Diff*", q_->diffText()); }
 
   // query-replace-act ほか: 答えを 1 つ与える。答えの列の語彙は y n , . ! ^ q（記録の answers。AD-2）。終わったら記録して状態を外す
   void answer(Editor& ed, wchar_t a) {
@@ -188,10 +384,11 @@ class QueryReplaceState final : public KeyState {
     ed.message(L"Quit");
   }
   void help(Editor& ed) {
-    ed.message(L"SPC/y 置換  , 置換して留まる  DEL/n 飛ばす  ! 全部  . 置換して終わる  ^ 戻る  RET/q 終わる");
+    ed.message(L"SPC/y 置換  , 置換して留まる  DEL/n 飛ばす  ! 全部  . 置換して終わる  ^ 戻る  u 取り消し  U 全部取り消し  e 置換文字列の編集  C-r 再帰編集  C-w 消して再帰編集  C-l 再描画  d diff  RET/q 終わる");
   }
 
  private:
+  bool suspended_ = false;  // ミニバッファ・再帰編集の間は外しても後片付けをしない
   // 記録の呼び出しは、いま動いているコマンドが戻った後に最も外側の呼び出しとして流す（記録の口は入れ子を記録しない）
   static void recordAfter(Editor& ed, const std::shared_ptr<QueryReplace>& q) {
     ed.afterCommand([q] { q->record(); });
@@ -223,6 +420,11 @@ void registerQueryReplaceCommands(Editor& ed) {
       return Value::integer(q->count());
     });
     c.collect = [e, regex](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+      // 検索から置換へ（isearch-query-replace）: from は検索語。to だけ尋ねる
+      if (auto pre = queryReplacePrefill()) {
+        if (!args.get(L"from")) args.set(L"from", Value::string(*pre));
+        queryReplacePrefill().reset();
+      }
       if (args.get(L"from") && args.get(L"to")) {
         proceed(std::move(args));
         return;
@@ -231,6 +433,18 @@ void registerQueryReplaceCommands(Editor& ed) {
       if (e->working().readOnly()) throw NemError(L"Buffer is read-only: " + e->working().name);
       const std::wstring head = regex ? L"Query replace regexp" : L"Query replace";
       const std::wstring history = regex ? L"replace-regexp" : L"replace";
+      if (const Value* given = args.get(L"from"); given && given->isString() && !given->s.empty()) {
+        MinibufferRequest t;
+        t.prompt = head + L" " + given->s + L" with: ";
+        t.history = history;
+        auto cont = proceed;
+        t.done = [args, cont](const std::wstring& to) mutable {
+          args.set(L"to", Value::string(to));
+          cont(args);
+        };
+        e->read(std::move(t));
+        return;
+      }
       MinibufferRequest r;
       r.prompt = head + L": ";
       r.history = history;
@@ -266,6 +480,76 @@ void registerQueryReplaceCommands(Editor& ed) {
   answerCommand(L"query-replace-automatic", L'!', L"query-replace の質問の途中だけ。残りを全部置換する（!。query-replace-map の automatic）");
   answerCommand(L"query-replace-backup", L'^', L"query-replace の質問の途中だけ。1 つ前の一致へ戻る（^。query-replace-map の backup）");
   answerCommand(L"query-replace-exit", L'q', L"query-replace の質問の途中だけ。終わる（変更は残す。RET・q。query-replace-map の exit）");
+  // ---- 段 7: query-replace-map の残りの答え（ad1-commands §7.1）
+  auto qr = [e](const std::wstring& name, const std::wstring& doc, std::function<void(QueryReplaceState&)> body) {
+    implementKeyStateCommand<QueryReplaceState>(*e, name, L"query-replace", doc, {}, [body](QueryReplaceState& s, const CallContext&) { body(s); });
+  };
+  qr(L"query-replace-undo", L"query-replace の質問の途中だけ。直前の置換を取り消して、その一致をもう一度尋ねる（u。query-replace-map の undo）",
+     [e](QueryReplaceState& s) { s.undo(*e, false); });
+  qr(L"query-replace-undo-all", L"query-replace の質問の途中だけ。これまでの置換を全部取り消す（U。query-replace-map の undo-all）",
+     [e](QueryReplaceState& s) { s.undo(*e, true); });
+  qr(L"query-replace-edit-replacement",
+     L"query-replace の質問の途中だけ。置換する文字列をミニバッファで編集し、この一致をそれで置換して次へ（e。以降もその文字列。query-replace-map の edit-replacement）",
+     [e](QueryReplaceState& s) { s.editReplacement(*e); });
+  qr(L"query-replace-edit-replacement-exact-case",
+     L"query-replace の質問の途中だけ。query-replace-edit-replacement と同じ（nem に大小の置き換え case-replace は無い。E。query-replace-map の edit-replacement-exact-case）",
+     [e](QueryReplaceState& s) { s.editReplacement(*e); });
+  qr(L"query-replace-edit", L"query-replace の質問の途中だけ。再帰編集に入る（バッファを自由に編集できる。C-M-c で質問に戻り、C-] で質問ごとやめる）（C-r。query-replace-map の edit）",
+     [e](QueryReplaceState& s) { s.recursiveEdit(*e, false); });
+  qr(L"query-replace-delete-and-edit", L"query-replace の質問の途中だけ。この一致を消して再帰編集に入る（C-M-c で質問に戻る。書いた物が置換になる）（C-w。query-replace-map の delete-and-edit）",
+     [e](QueryReplaceState& s) { s.recursiveEdit(*e, true); });
+  qr(L"query-replace-recenter", L"query-replace の質問の途中だけ。いまの行を窓の中央・上・下へ（recenter-top-bottom。C-l。query-replace-map の recenter）",
+     [e](QueryReplaceState&) { e->call(L"recenter-top-bottom"); });
+  qr(L"query-replace-diff", L"query-replace の質問の途中だけ。これからの置換を diff の形で *Diff* に出す（置換はしない）（d。query-replace-map の diff）",
+     [e](QueryReplaceState& s) { s.diff(*e); });
+  qr(L"query-replace-scroll-up", L"query-replace の質問の途中だけ。窓を 1 画面分進める（C-v・<next>。query-replace-map の scroll-up）",
+     [e](QueryReplaceState&) { e->call(L"scroll-up-command"); });
+  qr(L"query-replace-scroll-down", L"query-replace の質問の途中だけ。窓を 1 画面分戻す（M-v・<prior>。query-replace-map の scroll-down）",
+     [e](QueryReplaceState&) { e->call(L"scroll-down-command"); });
+  auto scrollOther = [e](const wchar_t* command) {
+    const WindowId self = e->selectedWindow().id;
+    Window* other = nullptr;
+    for (auto& w : e->currentFrame().windows)
+      if (w->id != self) {
+        other = w.get();
+        break;
+      }
+    if (!other) throw NemError(L"No other window to scroll");
+    e->selectWindow(other->id);
+    try {
+      e->call(command);
+    } catch (...) {
+      e->selectWindow(self);
+      throw;
+    }
+    e->selectWindow(self);
+  };
+  qr(L"query-replace-scroll-other-window", L"query-replace の質問の途中だけ。ほかの窓を 1 画面分進める（C-M-v・M-<next>。query-replace-map の scroll-other-window）",
+     [scrollOther](QueryReplaceState&) { scrollOther(L"scroll-up-command"); });
+  qr(L"query-replace-scroll-other-window-down", L"query-replace の質問の途中だけ。ほかの窓を 1 画面分戻す（C-M-S-v・M-<prior>。query-replace-map の scroll-other-window-down）",
+     [scrollOther](QueryReplaceState&) { scrollOther(L"scroll-down-command"); });
+
+  // 再帰編集の終わり（recursive-edit のキー状態のコマンド。割り当ては keymaps.recursive-edit）
+  auto recursive = [e](const std::wstring& name, const std::wstring& doc, bool aborted) {
+    Command& c = e->implement(name, [e, aborted](const CallContext&) {
+      const auto st = e->keyState<RecursiveEditState>();
+      if (!st) throw NemError(L"No recursive edit is in progress");
+      st->finishEdit(*e, aborted);
+      return Value::null();
+    });
+    c.doc = doc;
+    c.params.clear();
+    c.returnType = L"null";
+    c.returns.clear();
+    c.recordable = false;
+    c.interactive = false;
+    c.remote = L"write";
+    c.modifying = false;
+    c.collect = nullptr;
+  };
+  recursive(L"exit-recursive-edit", L"再帰編集の間だけ。再帰編集を終えて、元の操作（query-replace の質問）に戻る（C-M-c）", false);
+  recursive(L"abort-recursive-edit", L"再帰編集の間だけ。再帰編集を取りやめて、元の操作ごとやめる（C-]）", true);
+
   implementKeyStateCommand<QueryReplaceState>(ed, L"query-replace-quit", L"query-replace",
                                               L"query-replace の質問の途中だけ。やめる（Quit。C-g・C-]。query-replace-map の quit）", {},
                                               [e](QueryReplaceState& s, const CallContext&) { s.quit(*e); });

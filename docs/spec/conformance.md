@@ -195,6 +195,8 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 | `24-version` | `version`（features.md §22）: 引数なしで呼べて戻り値が `string`。文は commit・日時・場所でビルドごとに違うので expect を書かない |
 | `25-js-generate` | `nem.generate`（js-api.md §3.11・2026-12-02）: 送る前の検査の順と文言・`js-generate`・偽の提供元（`setup.llm`）との往復（ollama・anthropic・openai・grok・gemini）・送信のエコー・`sleep-for` の間の完了・同時 4 件・tag と `C-g` と `load-file` の取り消し・鍵が漏れない。（24 は空けてある） |
 | `25b-js-generate-nokey` | `nem.generate`: 鍵が無いときの棄却の文言（`setup.llmKeys` なし） |
+| `26b-isearch-extra-keys` | isearch の残りのキー（ad1-commands §6.7）: `M-s SPC`（ゆるい空白）・`C-q`・`C-y`・`M-c`・`M-s r`・`M-s w`・`ESC ESC ESC`・`C-M-y`・`C-M-d`・`M-s C-e`・`M-s M->`・`M-s M-<`・`M-s o`（occur の一覧）・`M-%`（検索から置換へ）・`highlight-regexp`・`unhighlight-regexp` |
+| `27b-query-replace-extra-keys` | query-replace の残りのキー（ad1-commands §7.4）: `u`・`U`・`e`・`C-r` と `C-M-c`・`C-]`・`C-w`・`d`（diff）・`C-l`・`C-v`・状態が無いときの誤り |
 | `26-packages` | パッケージ（js-api.md §3.12）: `nem.features()`・`nem.specVersion`・同梱の JS の記録と行の鍵の順・`list-packages`・`describe-package`。読み込みの順・`-q`・`package-load-list` は実行器の `setup.home`・`setup.args`（未）が要るので、実装の検査で確かめる |
 | `31-js-api-commands` | JS の API が登録簿のコマンドを呼ぶこと（ad1-commands §8.1）: `nem.insert` はキーの割り当てを引かず `self-insert-command`・`nem.gotoChar` は `goto-char`（範囲外は丸める）・`nem.message` は `message`・`nem.setBufferText` は `set-buffer-text`（いまのバッファを変えない・読み取り専用でも書く）。読み取り専用で `nem.insert` はエコーだけ（例外にならない） |
 | `35-decided-c` | W-16・S-90・S-33・S-39・S-48・S-88 の決定の手（2026-12-03）: 改行の判定（最初の 3 つの改行。files-state §3.2）・ファイルのバッファの `set-buffer-text` は変更あり・`set-buffer-modified-p`・mark ring（`C-u C-SPC`。concepts §4.2）・`*Messages*`（同じ文言は `[N times]`） |

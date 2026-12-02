@@ -137,6 +137,11 @@ std::vector<std::pair<std::wstring, std::wstring>> Keymap::bindings() const {
 
 void Keymap::clear() { root_->children.clear(); }
 bool Keymap::empty() const { return root_->children.empty(); }
+bool Keymap::hasMetaBindings() const {
+    for (const auto& kv : root_->children)
+        if (kv.first.rfind(L"M-", 0) == 0 || kv.first.rfind(L"C-M-", 0) == 0 || kv.first.rfind(L"M-C-", 0) == 0) return true;
+    return false;
+}
 
 // ------------------------------------------------------------
 // 引き順

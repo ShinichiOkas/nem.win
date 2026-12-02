@@ -57,6 +57,13 @@ std::optional<std::wstring> insertedText(const std::wstring& keyName);
 // キー状態の「文字のコマンド」（isearch-printing-char など）が、呼んだキーから取る文字列。Emacs の last-command-event に当たる。
 // 文字キー・SPC・S-SPC は文字、C-j は改行、TAB・C-i はタブ。それ以外は nullopt。キー名の翻訳層（この関数）が持つ。
 std::optional<std::wstring> eventText(const std::wstring& keyName);
+// 引用符つきの入力（read-quoted-char・isearch-quote-char）で、1 打が表す字。制御キーはその制御文字（C-a は U+0001・RET は U+000D・ESC は U+001B・DEL は U+007F）、
+// 印字できる字はその字。字にならないキー（矢印・ファンクション）は nullopt
+std::optional<std::wstring> quotedCharText(const std::wstring& keyName);
+// ESC か（Meta の前置き。keys §4.3）
+bool isEscapeKey(const std::wstring& keyName);
+// 8 進数の字コードの入力を終える打（RET・SPC。read-quoted-char はこの打を食う）
+bool endsQuotedNumber(const std::wstring& keyName);
 
 // マウスのボタンを離した事象か（<mouse-1>・<drag-mouse-1>・<double-mouse-1>・<triple-mouse-1>。修飾は問わない）。
 // 範囲を引いて離したときだけ動かす（mouse-drag-and-drop-region。S-33）ための判定。事象名を知るのは鍵の層だけ。

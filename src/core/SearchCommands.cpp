@@ -3,6 +3,8 @@
 #include <icu.h>
 
 #include <algorithm>
+#include <functional>
+#include <map>
 
 #include "SearchCommon.h"
 #include "Words.h"
@@ -37,8 +39,141 @@ Value searchCommand(Editor& ed, const CallContext& c, const wchar_t* param, bool
 
 // ---------------------------------------------------------------- isearch
 struct LastSearch {
-  std::wstring text, regex;
+  std::wstring text, regex;                   // 前回の語（C-s で語が空のときに使う。ring の先頭と同じ）
+  std::vector<std::wstring> ring, regexRing;  // 検索の履歴（新しい順。Emacs の search-ring・regexp-search-ring。最大 16）
 };
+
+constexpr std::size_t kSearchRingMax = 16;
+
+void updateRing(LastSearch& l, const std::wstring& s, bool regex) {
+  std::vector<std::wstring>& ring = regex ? l.regexRing : l.ring;
+  ring.erase(std::remove(ring.begin(), ring.end(), s), ring.end());
+  ring.insert(ring.begin(), s);
+  if (ring.size() > kSearchRingMax) ring.resize(kSearchRingMax);
+  (regex ? l.regex : l.text) = s;
+}
+
+// ICU の正規表現で字面の文字にする（ASCII の記号は \ で逃がす）
+std::wstring quoteRegex(const std::wstring& s) {
+  std::wstring r;
+  for (wchar_t c : s) {
+    if (c > 32 && c < 127 && !((c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z'))) r += L'\\';
+    r += c;
+  }
+  return r;
+}
+
+bool isWordCodeUnit(wchar_t c) { return wordChar(std::wstring(1, c)); }
+
+// 空白の連なりを [ \t\n]+ にする（Emacs の search-whitespace-regexp。逃がした空白・文字クラスの中は触らない）
+std::wstring laxWhitespace(const std::wstring& pattern) {
+  std::wstring r;
+  bool inClass = false;
+  for (std::size_t i = 0; i < pattern.size(); ++i) {
+    const wchar_t c = pattern[i];
+    if (c == L'\\' && i + 1 < pattern.size()) {
+      r += c;
+      r += pattern[++i];
+      continue;
+    }
+    if (c == L'[') inClass = true;
+    else if (c == L']') inClass = false;
+    if (c == L' ' && !inClass) {
+      while (i + 1 < pattern.size() && pattern[i + 1] == L' ') ++i;
+      r += L"[ \\t\\n]+";
+      continue;
+    }
+    r += c;
+  }
+  return r;
+}
+
+// word-search-regexp（Emacs。語の列を非語の連なりでつなぎ、前後を語の境目にする）
+std::wstring wordRegexp(const std::wstring& q) {
+  if (q.empty()) return q;
+  std::vector<std::wstring> words;
+  std::wstring cur;
+  for (wchar_t c : q) {
+    if (isWordCodeUnit(c)) cur += c;
+    else if (!cur.empty()) {
+      words.push_back(cur);
+      cur.clear();
+    }
+  }
+  if (!cur.empty()) words.push_back(cur);
+  if (words.empty()) return L"\\W+";
+  std::wstring r = isWordCodeUnit(q.front()) ? L"\\b" : L"\\W+";
+  for (std::size_t i = 0; i < words.size(); ++i) {
+    if (i) r += L"\\W+";
+    r += quoteRegex(words[i]);
+  }
+  r += isWordCodeUnit(q.back()) ? L"\\b" : L"\\W+";
+  return r;
+}
+
+// char-fold（Emacs の char-fold-to-regexp の簡約版）: 英字は、それを土台にする分音記号つきの字にも、分音記号つきの字は土台＋結合記号にも一致する。
+// 引用符（' "）は曲がった引用符にも一致する。変形は ICU の正規化（NFD）から作る
+const std::map<wchar_t, std::wstring>& charFoldVariants() {
+  static const std::map<wchar_t, std::wstring> table = [] {
+    std::map<wchar_t, std::wstring> t;
+    UErrorCode st = U_ZERO_ERROR;
+    const UNormalizer2* nfd = unorm2_getNFDInstance(&st);
+    if (U_FAILURE(st) || !nfd) return t;
+    auto scan = [&](UChar32 lo, UChar32 hi) {
+      for (UChar32 c = lo; c <= hi; ++c) {
+        UChar src[2] = {static_cast<UChar>(c), 0};
+        UChar dst[8] = {};
+        UErrorCode e2 = U_ZERO_ERROR;
+        const int32_t n = unorm2_normalize(nfd, src, 1, dst, 8, &e2);
+        if (U_FAILURE(e2) || n < 2) continue;
+        const wchar_t base = static_cast<wchar_t>(dst[0]);
+        if ((base >= L'a' && base <= L'z') || (base >= L'A' && base <= L'Z')) t[base] += static_cast<wchar_t>(c);
+      }
+    };
+    scan(0x00C0, 0x024F);
+    scan(0x1E00, 0x1EFF);
+    return t;
+  }();
+  return table;
+}
+
+std::wstring charFoldRegexp(const std::wstring& q, bool lax) {
+  const auto& variants = charFoldVariants();
+  UErrorCode st = U_ZERO_ERROR;
+  const UNormalizer2* nfd = unorm2_getNFDInstance(&st);
+  std::wstring r;
+  for (std::size_t i = 0; i < q.size(); ++i) {
+    const wchar_t c = q[i];
+    if (c == L'\'') {
+      r += L"['‘’‚‛]";
+    } else if (c == L'"') {
+      r += L"[\"“”„‟]";
+    } else if (lax && c == L' ') {
+      while (i + 1 < q.size() && q[i + 1] == L' ') ++i;
+      r += L"[ \\t\\n]+";
+    } else if (auto it = variants.find(c); it != variants.end()) {
+      r += L"[" + std::wstring(1, c) + it->second + L"]";
+    } else if (c > 0x7f && U_SUCCESS(st) && nfd && !(c >= 0xD800 && c <= 0xDFFF)) {
+      UChar src[2] = {static_cast<UChar>(c), 0};
+      UChar dst[8] = {};
+      UErrorCode e2 = U_ZERO_ERROR;
+      const int32_t n = unorm2_normalize(nfd, src, 1, dst, 8, &e2);
+      if (U_SUCCESS(e2) && n >= 2) {
+        std::wstring dec;
+        for (int32_t k = 0; k < n; ++k) dec += quoteRegex(std::wstring(1, static_cast<wchar_t>(dst[k])));
+        r += L"(?:" + std::wstring(1, c) + L"|" + dec + L")";
+      } else {
+        r += c;
+      }
+    } else {
+      r += quoteRegex(std::wstring(1, c));
+    }
+  }
+  return r;
+}
+
+class ISearch;
+void startISearch(Editor& e, const std::shared_ptr<LastSearch>& last, bool regex, bool backward);
 
 // isearch のキー状態（ad1-commands §5.1・§6）。キーは keymaps.isearch（bindings.js の宣言）が isearch-* のコマンドへ引く。
 // この型はキーを受けない。コマンド（下の registerSearchCommands）が Editor::keyState<ISearch>() で取り出して操作する
@@ -55,21 +190,7 @@ class ISearch final : public KeyState {
     if (Buffer* b = ed.buffer(buffer_)) b->isearchMatch.reset();
   }
 
-  std::wstring prompt() const override {
-    std::wstring s;
-    if (failing_) s += L"Failing ";
-    if (regex_) s += s.empty() ? L"Regexp " : L"Regexp ";
-    s += L"I-search";
-    if (backward_) s += L" backward";
-    s += L": ";
-    for (wchar_t c : query_) {  // C-w で改行・タブも足せる。エコーは 1 行なので Emacs と同じ ^J・^I で見せる
-      if (c == L'\n') s += L"^J";
-      else if (c == L'\t') s += L"^I";
-      else s += c;
-    }
-    if (incomplete_) s += L" [incomplete input]";
-    return s;
-  }
+  std::wstring prompt() const override { return promptHead() + (incomplete_ ? L" [incomplete input]" : L""); }
 
   // ---- 状態のコマンドの本体（コマンドは registerSearchCommands。検索の向き・回数・文字は引数で受ける）
 
@@ -112,13 +233,21 @@ class ISearch final : public KeyState {
       do shorten(ed);
       while (failing_ && !query_.empty());
     } else {
+      cancel(ed);
+    }
+    ed.dirty = true;
+  }
+
+  // isearch-cancel（ESC ESC ESC）: 検索をやめて始めた位置に戻る（成功・失敗にかかわらず。Quit）
+  void cancel(Editor& ed) {
+    if (Buffer* b = ed.buffer(buffer_)) {
       b->setPoint(origin_);
       b->isearchMatch.reset();
-      cancelled_ = true;
-      ed.popKeyState(this);
-      ed.message(L"Quit");
-      ed.beep();
     }
+    cancelled_ = true;
+    ed.popKeyState(this);
+    ed.message(L"Quit");
+    ed.beep();
     ed.dirty = true;
   }
 
@@ -131,19 +260,387 @@ class ISearch final : public KeyState {
     ed.dirty = true;
   }
 
-  // isearch-yank-word-or-char: ポイントの語（語でなければ 1 文字）を検索語へ足す。count 個分
-  void yankWordOrChar(Editor& ed, long long count) {
+  // isearch-yank-word-or-char・isearch-yank-symbol-or-char: ポイントの語（語でなければ 1 文字）を検索語へ足す。count 個分
+  // （GNU Emacs の isearch--yank-char-or-syntax と同じ条件。isearch.el 2780-2795・issue #61）:
+  // ポイント（後ろへの検索ではいまの一致の末尾）の文字（char-after）か、その次の文字が語の文字なら forward-word（間の非語を飛ばして語の終わりまで）、
+  // そうでなければ forward-char（1 文字）。これを count 回。ポイントの直前の文字は見ない。
+  // 語の文字は Emacs の語の構文 w（`_` は含めない。isearch--yank-char-or-syntax の '(?w)。features §9）。symbol=true（C-M-w の isearch-yank-symbol-or-char）は
+  // 語の構文 w と記号の構文 _（'(?w ?_)）で、`_` も語の字に数える
+  void yankWordOrChar(Editor& ed, long long count, bool symbol = false) {
     if (!alive(ed)) return;
-    yankWord(ed, std::max<long long>(count, 1));
+    count = std::max<long long>(count, 1);
+    yankFrom(ed, [count, symbol](Buffer& b, Pos p) -> std::optional<Pos> {
+      const Pos n = b.size();
+      auto wordAt = [&](Pos i) {
+        if (i < 0 || i >= n) return false;
+        const std::wstring g = b.substring(i, i + 1);
+        return symbol ? wordChar(g) : wordSyntaxChar(g);  // 語の構文 w は _ を含めない（記号 _ は C-M-w だけ）
+      };
+      Pos e = p;
+      for (long long i = 0; i < count && e < n; ++i) {
+        if (wordAt(e) || wordAt(e + 1)) {
+          while (e < n && !wordAt(e)) ++e;
+          while (e < n && wordAt(e)) ++e;
+        } else {
+          ++e;
+        }
+      }
+      return e;
+    });
+  }
+
+  // isearch-yank-char: ポイントの文字を count 文字検索語へ足す
+  void yankChar(Editor& ed, long long count) {
+    if (!alive(ed)) return;
+    count = std::max<long long>(count, 1);
+    yankFrom(ed, [count](Buffer& b, Pos p) -> std::optional<Pos> { return std::min<Pos>(b.size(), p + count); });
+  }
+
+  // isearch-yank-line: ポイントから行末まで（行末にいれば次の行の末尾まで）を count 行分
+  void yankLine(Editor& ed, long long count) {
+    if (!alive(ed)) return;
+    count = std::max<long long>(count, 1);
+    yankFrom(ed, [count](Buffer& b, Pos p) -> std::optional<Pos> {
+      const LineNo line = b.text.lineOf(p);
+      const bool atEol = p == b.text.lineEnd(line);
+      const LineNo target = std::min<LineNo>(b.text.lineCount() - 1, line + (atEol ? count : count - 1));
+      return b.text.lineEnd(target);
+    });
+  }
+
+  // isearch-yank-until-char: ポイントから、次の ch（count 個目）の手前までを検索語へ足す
+  void yankUntilChar(Editor& ed, const std::wstring& ch, long long count) {
+    if (!alive(ed)) return;
+    count = std::max<long long>(count, 1);
+    yankFrom(ed, [&ed, ch, count](Buffer& b, Pos p) -> std::optional<Pos> {
+      const text::SearchSpec spec = makeSpec(ch, false, false);
+      Pos from = p;
+      std::optional<text::Match> m;
+      for (long long i = 0; i < count; ++i) {
+        m = findOne(b, spec, from, b.size());
+        if (!m) break;
+        from = m->end;
+      }
+      if (!m) {
+        ed.message(L"`" + ch + L"' not found");
+        return p;
+      }
+      return m->start;
+    });
+  }
+
+  // isearch-yank-kill（C-y）・isearch-yank-pop-only（M-y）
+  void yankKill(Editor& ed) {
+    if (!alive(ed)) return;
+    const auto k = ed.currentKill(0);
+    if (!k) throw NemError(L"Kill ring is empty");
+    yankString(ed, *k, text::graphemeCount(*k));
+  }
+  void yankPopOnly(Editor& ed) {
+    if (!alive(ed)) return;
+    const std::wstring last = ed.lastCommand();
+    if ((last == L"isearch-yank-kill" || last == L"isearch-yank-pop-only") && !yanks_.empty()) {
+      // 直前に足した貼り付けを取り消し（isearch-pop-state）、前の kill を足す
+      restoreTo(ed, query_.substr(0, yanks_.back().first));
+      const auto k = ed.currentKill(1);
+      if (!k) throw NemError(L"Kill ring is empty");
+      yankString(ed, *k, text::graphemeCount(*k));
+    } else {
+      yankKill(ed);
+    }
+  }
+
+  // isearch-del-char（C-M-d）: 検索語の最後の count 文字だけを消し（ほかの操作は取り消さない）、いまの一致の頭から探し直す
+  void delChar(Editor& ed, long long count) {
+    if (!alive(ed)) return;
+    Buffer* b = ed.buffer(buffer_);
+    if (!b) return;
+    if (query_.empty()) {
+      ed.beep();
+    } else {
+      text::Text q(query_);
+      const Pos keep = std::max<Pos>(0, q.size() - std::max<long long>(count, 1));
+      query_ = q.substring(0, keep);
+      while (!yanks_.empty() && yanks_.back().second > query_.size()) yanks_.pop_back();
+    }
+    const Pos from = b->isearchMatch ? (backward_ ? b->isearchMatch->second : b->isearchMatch->first) : b->point();
+    b->isearchMatch.reset();
+    failing_ = incomplete_ = false;
+    repeats_ = 0;
+    b->setPoint(from);
+    if (!query_.empty()) find(ed, from);
     ed.dirty = true;
   }
 
+  // isearch-quote-char（C-q）: 次の 1 打を字として検索語へ足す（read-quoted-char。8 進数 3 桁までの字コードも）
+  void quoteChar(Editor& ed, long long count) {
+    if (!alive(ed)) return;
+    readQuoted(ed, std::max<long long>(count, 1), 0, 0);
+  }
+
+  // isearch-toggle-*（M-s c・r・w・_・'・SPC・i と M-c・M-r）
+  void toggleCaseFold(Editor& ed) {
+    const bool folding = fold_ ? *fold_ : !text::patternHasUppercase(query_, regex_);
+    fold_ = !folding;
+    ed.message(*fold_ ? L"[case insensitive]" : L"[case sensitive]");
+    refind(ed);
+  }
+  void toggleRegexp(Editor& ed) {
+    regex_ = !regex_;
+    if (regex_) word_ = symbol_ = charFold_ = false;
+    refind(ed);
+  }
+  void toggleWord(Editor& ed) {
+    word_ = !word_;
+    if (word_) symbol_ = charFold_ = regex_ = false;
+    refind(ed);
+  }
+  void toggleSymbol(Editor& ed) {
+    symbol_ = !symbol_;
+    if (symbol_) word_ = charFold_ = regex_ = false;
+    refind(ed);
+  }
+  void toggleCharFold(Editor& ed) {
+    charFold_ = !charFold_;
+    if (charFold_) word_ = symbol_ = regex_ = false;
+    refind(ed);
+  }
+  void toggleLaxWhitespace(Editor& ed) {
+    bool& lax = regex_ ? laxRegex_ : laxPlain_;
+    lax = !lax;
+    ed.message(lax ? L"[match spaces loosely]" : L"[match spaces literally]");
+    refind(ed);
+  }
+  void toggleInvisible(Editor& ed) {
+    invisible_ = !invisible_;  // 見えない文字（invisible 属性）は nem に無いので、状態の切り替えだけ（検索の結果は変わらない）
+    ed.message(invisible_ ? L"[match also invisible text]" : L"[match only visible text]");
+    ed.dirty = true;
+  }
+
+  // isearch-beginning-of-buffer・isearch-end-of-buffer（M-s M-<・M-s M->）: 先頭（末尾）から count 個目の一致へ。向きは変えない
+  void jumpToEnd(Editor& ed, bool toBeginning, long long count) {
+    if (!alive(ed)) return;
+    if (count < 0) {
+      toBeginning = !toBeginning;
+      count = -count;
+    }
+    count = std::max<long long>(count, 1);
+    Buffer* b = ed.buffer(buffer_);
+    if (!b || query_.empty()) return;
+    const bool original = backward_;
+    backward_ = !toBeginning;
+    Pos p = toBeginning ? 0 : b->size();
+    failing_ = incomplete_ = false;
+    b->isearchMatch.reset();
+    std::optional<text::Match> m;
+    try {
+      for (long long i = 0; i < count; ++i) {
+        m = findOne(*b, spec(backward_), p, backward_ ? 0 : b->size());
+        if (m && useRegex() && !backward_ && m->start == m->end && m->start == p && p < b->size()) m = findOne(*b, spec(false), p + 1, b->size());
+        if (!m) break;
+        p = backward_ ? m->start : m->end;
+      }
+    } catch (const NemError&) {
+      incomplete_ = true;
+      backward_ = original;
+      return;
+    }
+    if (!m) {
+      failing_ = true;
+      ed.beep();
+      b->setPoint(toBeginning ? 0 : b->size());
+    } else {
+      b->isearchMatch = std::make_pair(m->start, m->end);
+      good_ = query_;
+    }
+    backward_ = original;
+    if (m) b->setPoint(backward_ ? m->start : m->end);
+    repeats_ = 0;
+    if (Window* w = ed.windowShowing(buffer_)) w->followCursor = true;
+    ed.dirty = true;
+  }
+
+  // isearch-ring-advance・isearch-ring-retreat（M-n・M-p）: 検索の履歴の次（前）の語にして、ミニバッファで編集する
+  // （Emacs の search-ring-update が nil の既定: isearch-ring-adjust は isearch-edit-string を呼ぶ）
+  void ringAdjust(Editor& ed, bool advance) {
+    if (!alive(ed)) return;
+    const std::vector<std::wstring>& ring = regex_ ? last_->regexRing : last_->ring;
+    if (!ring.empty()) {
+      std::optional<long long>& ptr = regex_ ? ringRegexPos_ : ringPos_;
+      const long long n = static_cast<long long>(ring.size());
+      const long long cur = ptr ? *ptr : (advance ? 0 : -1);
+      long long idx = (cur + (advance ? -1 : 1)) % n;
+      if (idx < 0) idx += n;
+      ptr = idx;
+      query_ = ring[static_cast<std::size_t>(idx)];
+      yanks_.clear();
+    }
+    editString(ed);
+  }
+
+  // isearch-edit-string（M-e）: 検索を一時やめ、ミニバッファで検索語を編集する。RET で、編集した語で検索を続ける（C-g は Quit）
+  void editString(Editor& ed) {
+    Buffer* b = ed.buffer(buffer_);
+    if (!b) {
+      ed.popKeyState(this);
+      return;
+    }
+    const Pos resume = b->isearchMatch ? (backward_ ? b->isearchMatch->second : b->isearchMatch->first) : b->point();
+    const std::shared_ptr<LastSearch> last = last_;
+    const Flags flags = flags_();
+    const bool regex = regex_, backward = backward_;
+    const Pos origin = origin_;
+    const BufferId buffer = buffer_;
+    Editor* e = &ed;
+    MinibufferRequest r;
+    r.prompt = promptHead(false) + L": ";
+    r.initial = query_;
+    r.history = regex ? L"isearch-regexp" : L"isearch";
+    r.done = [e, last, flags, regex, backward, resume, buffer](const std::wstring& in) {
+      Buffer* nb = e->buffer(buffer);
+      if (!nb) return;
+      nb->setPoint(resume);
+      auto st = std::make_shared<ISearch>(*e, regex, backward, last);
+      st->applyFlags(flags);
+      st->query_ = in;
+      if (st->query_.empty()) st->query_ = regex ? last->regex : last->text;
+      e->pushKeyState(st);
+      if (!st->query_.empty()) st->find(*e, resume);
+      e->dirty = true;
+    };
+    r.cancel = [e, origin, buffer] {
+      if (Buffer* nb = e->buffer(buffer)) nb->setPoint(origin);
+      e->message(L"Quit");
+    };
+    ed.popKeyState(this);  // 検索を一時やめる（結果の確定・記録はしない）
+    ed.read(std::move(r));
+  }
+
+  // isearch-query-replace・isearch-query-replace-regexp（M-%・C-M-%）: 検索を終え、検索語を from にして query-replace を始める
+  // （ポイントは一致の頭へ。to をミニバッファで尋ねる）
+  void queryReplace(Editor& ed, bool regexp) {
+    Buffer* b = ed.buffer(buffer_);
+    if (!b) {
+      ed.popKeyState(this);
+      return;
+    }
+    if (b->readOnly()) throw NemError(L"Buffer is read-only: " + b->name);
+    if (query_.empty()) throw NemError(L"検索する文字列が空です");
+    const bool asRegex = regexp || useRegex();
+    std::wstring from = regexp ? query_ : effectivePattern();
+    if (asRegex && (fold_ || word_ || symbol_ || charFold_)) from = std::wstring(foldingNow() ? L"(?i)" : L"(?-i)") + from;
+    const Pos other = b->isearchMatch ? (backward_ ? b->isearchMatch->second : b->isearchMatch->first) : b->point();
+    finish(ed, false);
+    ed.popKeyState(this);
+    b->setPoint(other);
+    Editor* e = &ed;
+    const std::wstring name = asRegex ? L"query-replace-regexp" : L"query-replace";
+    ed.afterCommand([e, name, from] {
+      queryReplacePrefill() = from;
+      e->runCommand(name);
+    });
+  }
+
+  // isearch-occur・isearch-highlight-regexp・isearch-highlight-lines-matching-regexp: 検索を終えて、検索語（正規表現）で occur・hi-lock を呼ぶ
+  // （Emacs の isearch-occur・isearch--highlight-regexp-or-lines。askFace は hi-lock-read-face-name: 顔の名前をミニバッファで尋ねる）
+  void finishThen(Editor& ed, const std::wstring& command, bool askFace) {
+    if (!alive(ed)) return;
+    if (query_.empty()) throw NemError(L"検索する文字列が空です");
+    const std::wstring pattern = occurPattern();
+    Editor* e = &ed;
+    finish(ed, false);
+    ed.popKeyState(this);
+    ed.afterCommand([e, command, pattern, askFace] {
+      Value args = Value::obj();
+      args.set(L"regexp", Value::string(pattern));
+      if (!askFace) {
+        e->call(command, args);
+        return;
+      }
+      MinibufferRequest r;
+      r.prompt = L"Highlight using face (default hi-yellow): ";
+      r.history = L"face";
+      r.done = [e, command, args](const std::wstring& face) mutable {
+        if (!face.empty()) args.set(L"face", Value::string(face));
+        e->call(command, args);
+      };
+      e->read(std::move(r));
+    });
+  }
+
+  bool failing() const { return failing_; }
+
  private:
+  struct Flags {
+    std::optional<bool> fold;
+    bool word = false, symbol = false, charFold = false, laxPlain = false, laxRegex = false, invisible = false;
+  };
+  Flags flags_() const { return {fold_, word_, symbol_, charFold_, laxPlain_, laxRegex_, invisible_}; }
+  void applyFlags(const Flags& f) {
+    fold_ = f.fold;
+    word_ = f.word;
+    symbol_ = f.symbol;
+    charFold_ = f.charFold;
+    laxPlain_ = f.laxPlain;
+    laxRegex_ = f.laxRegex;
+    invisible_ = f.invisible;
+  }
+
+  // エコーの頭（失敗・方式・I-search・向き）。withColon なら「: 語」まで
+  std::wstring promptHead(bool withQuery = true) const {
+    std::wstring s;
+    if (failing_) s += L"Failing ";
+    if (regex_) s += L"Regexp ";
+    else if (word_) s += L"Word ";
+    else if (symbol_) s += L"Symbol ";
+    else if (charFold_) s += L"Char-fold ";
+    s += L"I-search";
+    if (backward_) s += L" backward";
+    if (!withQuery) return s;
+    s += L": ";
+    for (wchar_t c : query_) {  // C-w で改行・タブも足せる。エコーは 1 行なので Emacs と同じ ^J・^I で見せる
+      if (c == L'\n') s += L"^J";
+      else if (c == L'\t') s += L"^I";
+      else if (c == L'\r') s += L"^M";
+      else if (c < 32) {
+        s += L'^';
+        s += static_cast<wchar_t>(c + 64);
+      } else s += c;
+    }
+    return s;
+  }
+
   // 検索していた本文がまだあるか（無ければ状態を外す）
   bool alive(Editor& ed) {
     if (ed.buffer(buffer_)) return true;
     ed.popKeyState(this);
     return false;
+  }
+
+  // ---- 検索の方式（M-s の切り替え）。query_ は打った字のまま持ち、照合の直前に実効の検索（spec）へ直す
+  bool useRegex() const { return regex_ || word_ || symbol_ || charFold_ || (laxPlain_ && query_.find(L' ') != std::wstring::npos); }
+  bool foldingNow() const { return fold_ ? *fold_ : !text::patternHasUppercase(query_, regex_); }
+  std::wstring effectivePattern() const {
+    if (regex_) return laxRegex_ ? laxWhitespace(query_) : query_;
+    if (word_) return wordRegexp(query_);
+    if (symbol_) return L"(?<!\\w)" + quoteRegex(query_) + L"(?!\\w)";
+    if (charFold_) return charFoldRegexp(query_, laxPlain_);
+    if (laxPlain_ && query_.find(L' ') != std::wstring::npos) return laxWhitespace(quoteRegex(query_));
+    return query_;
+  }
+  text::SearchSpec spec(bool backward) const {
+    text::SearchSpec s;
+    s.pattern = effectivePattern();
+    s.regex = useRegex();
+    s.backward = backward;
+    s.caseFold = foldingNow();
+    return s;
+  }
+  // occur・hi-lock へ渡す正規表現（Emacs の isearch-occur: 正規表現の検索はそのまま、文字列は regexp-quote、語・記号などは実効の正規表現）
+  std::wstring occurPattern() const {
+    std::wstring p = useRegex() ? effectivePattern() : quoteRegex(query_);
+    if (fold_ || word_ || symbol_ || charFold_) p = std::wstring(foldingNow() ? L"(?i)" : L"(?-i)") + p;
+    return p;
   }
 
   // 検索語の最後の 1 文字（書記素）を消し、始めた位置から探し直す
@@ -164,12 +661,32 @@ class ISearch final : public KeyState {
         query_ = q.substring(0, q.size() - 1);
       }
     }
+    restoreTo(ed, query_);
+  }
+
+  // 検索語を s にして、始めた位置から探し直す
+  void restoreTo(Editor& ed, const std::wstring& s) {
+    Buffer* b = ed.buffer(buffer_);
+    if (!b) return;
+    query_ = s;
     while (!yanks_.empty() && yanks_.back().second > query_.size()) yanks_.pop_back();
     b->setPoint(origin_);
     b->isearchMatch.reset();
     failing_ = incomplete_ = false;
     repeats_ = 0;
+    yankPrev_.reset();
     if (!query_.empty()) find(ed, origin_);
+  }
+
+  // 方式を切り替えた後: いまの一致の頭（後ろ向きは末尾）から探し直す
+  void refind(Editor& ed) {
+    Buffer* b = ed.buffer(buffer_);
+    if (!b) return;
+    const Pos from = b->isearchMatch ? (backward_ ? b->isearchMatch->second : b->isearchMatch->first) : b->point();
+    b->isearchMatch.reset();
+    failing_ = incomplete_ = false;
+    if (!query_.empty()) find(ed, from);
+    ed.dirty = true;
   }
 
   // advance: 検索語に足した分が本文の何文字に当たるか（C-w は正規表現の逃がしで検索語のほうが長くなる）
@@ -186,38 +703,10 @@ class ISearch final : public KeyState {
     ed.dirty = true;
   }
 
-  // isearch-yank-word-or-char（GNU Emacs の isearch--yank-char-or-syntax と同じ条件。isearch.el 2780-2795・issue #61）:
-  // ポイント（後ろへの検索ではいまの一致の末尾）の文字（char-after）か、その次の文字が語の文字なら forward-word（間の非語を飛ばして語の終わりまで）、
-  // そうでなければ forward-char（1 文字）。これを count 回。ポイントの直前の文字は見ない。
-  // 検索語にまだ大文字が無ければ小文字にして足す（足した語が大小の区別を持ち込まない。Emacs の search-upper-case = not-yanks）。
-  // 正規表現の検索では正規表現の記号を逃がして足す。
-  // 語の文字は Emacs の語の構文（w。_ は含めない。#61）。足す範囲は char-after か、その次の文字が語なら語の終わりまで、そうでなければ 1 文字
-  void yankWord(Editor& ed, long long count) {
-    Buffer* b = ed.buffer(buffer_);
-    if (!b) return;
-    const Pos n = b->size();
-    const Pos p = b->isearchMatch ? b->isearchMatch->second : b->point();
-    // 語の構文は w だけ（Emacs の標準の構文表。_ は記号で語でない。isearch--yank-char-or-syntax の '(?w)。#61）
-    auto wordAt = [&](Pos i) {
-      if (i < 0 || i >= n) return false;
-      return wordSyntaxChar(b->substring(i, i + 1));
-    };
-    Pos e = p;
-    for (long long i = 0; i < count && e < n; ++i) {
-      if (wordAt(e) || wordAt(e + 1)) {
-        while (e < n && !wordAt(e)) ++e;
-        while (e < n && wordAt(e)) ++e;
-      } else {
-        ++e;
-      }
-    }
-    if (e <= p) {
-      ed.message(L"End of buffer");
-      ed.beep();
-      return;
-    }
-    std::wstring chunk = b->substring(p, e);
-    if (!text::patternHasUppercase(query_, regex_)) {
+  // 貼り付けた文字列を検索語へ足す（Emacs の isearch-yank-string）: 検索語に大文字がまだ無ければ小文字にして足す
+  // （足した語が大小の区別を持ち込まない。search-upper-case = not-yanks）。正規表現の検索では記号を逃がして足す
+  void yankString(Editor& ed, std::wstring chunk, Pos advance) {
+    if (foldingNow()) {
       std::wstring lower(chunk.size() * 3 + 4, L'\0');
       UErrorCode st = U_ZERO_ERROR;
       const int32_t len = u_strToLower(reinterpret_cast<UChar*>(lower.data()), static_cast<int32_t>(lower.size()), reinterpret_cast<const UChar*>(chunk.data()),
@@ -227,17 +716,60 @@ class ISearch final : public KeyState {
         chunk = lower;
       }
     }
-    if (regex_) {
-      std::wstring quoted;
-      for (wchar_t c : chunk) {
-        if (std::wstring_view(L"\\^$.|?*+()[]{}-").find(c) != std::wstring_view::npos) quoted += L'\\';
-        quoted += c;
-      }
-      chunk = quoted;
-    }
+    if (regex_) chunk = quoteRegex(chunk);
     const std::size_t start = query_.size();
-    extend(ed, chunk, e - p, true);
+    extend(ed, chunk, advance, true);
     yanks_.emplace_back(start, query_.size());
+  }
+
+  // isearch-yank-internal: ポイント（後ろへの検索ではいまの一致の末尾）から jump が返す位置までを検索語へ足す
+  void yankFrom(Editor& ed, const std::function<std::optional<Pos>(Buffer&, Pos)>& jump) {
+    Buffer* b = ed.buffer(buffer_);
+    if (!b) return;
+    Pos p = b->isearchMatch ? b->isearchMatch->second : b->point();
+    if (failing_ && yankPrev_) p = *yankPrev_;  // 失敗している間は、前に足した所の続きから（isearch--yank-prev-point）
+    const auto e = jump(*b, p);
+    if (!e || *e <= p) {
+      if (!e || b->size() <= p) {
+        ed.message(L"End of buffer");
+        ed.beep();
+      }
+      return;
+    }
+    yankPrev_ = *e;
+    yankString(ed, b->substring(p, *e), *e - p);
+    if (!failing_) yankPrev_.reset();
+    ed.dirty = true;
+  }
+
+  // read-quoted-char: 8 進の数字（最大 3 桁）か、1 打の字。count 回足す
+  void readQuoted(Editor& ed, long long count, int value, int digits) {
+    Editor* e = &ed;
+    const std::wstring p = promptHead() + L"^Q" + (digits ? L" " + std::to_wstring(value) : L"");
+    ed.readChar(p, [e, count, value, digits](const std::wstring& k) {
+      auto add = [&](const std::wstring& text) {
+        if (auto st = e->keyState<ISearch>()) st->printingChar(*e, text, count);
+      };
+      const int d = (k.size() == 1 && k[0] >= L'0' && k[0] <= L'7') ? k[0] - L'0' : -1;
+      if (d >= 0) {
+        const int v = value * 8 + d;
+        if (digits + 1 >= 3) {
+          add(std::wstring(1, static_cast<wchar_t>(v)));
+        } else if (auto st = e->keyState<ISearch>()) {
+          st->readQuoted(*e, count, v, digits + 1);
+        }
+        return;
+      }
+      if (digits > 0) {  // 数字の後の別の打: 字を確定する（RET・SPC は食う。ほかは普通に処理する）
+        add(std::wstring(1, static_cast<wchar_t>(value)));  // 終わりの打は食う（Emacs は RET・SPC 以外を読み戻すが、nem は捨てる。ad1-commands §6.7）
+        return;
+      }
+      if (const auto t = key::quotedCharText(k)) add(*t);
+      else {
+        e->message(k + L" is not a valid character");
+        e->beep();
+      }
+    });
   }
 
   void again(Editor& ed, bool backward) {
@@ -261,7 +793,7 @@ class ISearch final : public KeyState {
       // 重なる一致も 1 つずつ（前へは一致の頭の 1 つ先から、後ろへは末尾の 1 つ前から）。後ろ向きの正規表現は
       // 「頭がいまの一致の頭より前」（末尾の 1 つ前からだと同じ一致にまた当たる）
       if (turned) from = backward_ ? b->isearchMatch->second : b->isearchMatch->first;
-      else if (backward_) from = regex_ ? b->isearchMatch->first : std::max<Pos>(0, b->isearchMatch->second - 1);
+      else if (backward_) from = useRegex() ? b->isearchMatch->first : std::max<Pos>(0, b->isearchMatch->second - 1);
       else from = std::min(b->size(), b->isearchMatch->first + 1);
     }
     find(ed, from);
@@ -272,7 +804,7 @@ class ISearch final : public KeyState {
     incomplete_ = false;
     std::optional<text::Match> m;
     try {
-      m = findOne(*b, makeSpec(query_, regex_, backward_), from, backward_ ? 0 : b->size());
+      m = findOne(*b, spec(backward_), from, backward_ ? 0 : b->size());
     } catch (const NemError&) {
       incomplete_ = true;
       return;
@@ -304,26 +836,38 @@ class ISearch final : public KeyState {
 
   // 抜けたときの結果を、始めた位置から再生して同じ位置に着く呼び出しにして記録の口へ流す
   // 記録の呼び出しは、いま動いているコマンド（isearch-exit など）が戻った後に、最も外側の呼び出しとして流す（記録の口は入れ子を記録しない）
+  // 切り替え（M-s w・M-s _・M-s '・M-s SPC・M-c・M-r）を使った検索は、実効の正規表現（先頭に (?i)・(?-i)）の re-search-* で記録する
   void record(Editor& ed, Buffer& b) {
     if (cancelled_ || failing_ || incomplete_ || query_.empty() || !b.isearchMatch || !ed.commands().invocationObserver) return;
+    const bool switched = fold_ || word_ || symbol_ || charFold_ || (laxPlain_ && useRegex()) || (regex_ && laxRegex_);
+    const bool asRegex = regex_ || switched || useRegex();
+    const std::wstring pattern = switched ? std::wstring(foldingNow() ? L"(?i)" : L"(?-i)") + effectivePattern() : (useRegex() ? effectivePattern() : query_);
     auto calls = std::make_shared<std::vector<Invocation>>();
     auto emit = [&](bool backward, long long count) {
       Invocation inv;
-      inv.name = std::wstring(regex_ ? L"re-search-" : L"search-") + (backward ? L"backward" : L"forward");
+      inv.name = std::wstring(asRegex ? L"re-search-" : L"search-") + (backward ? L"backward" : L"forward");
       inv.args = Value::obj();
-      inv.args.set(regex_ ? L"regexp" : L"string", Value::string(query_));
+      inv.args.set(asRegex ? L"regexp" : L"string", Value::string(pattern));
       if (count != 1) inv.args.set(L"count", Value::integer(count));
       calls->push_back(std::move(inv));
     };
+    text::SearchSpec fwd = spec(false), back = spec(true);
+    if (switched) {
+      fwd.pattern = back.pattern = pattern;
+      fwd.regex = back.regex = true;
+      fwd.caseFold = back.caseFold = !text::patternHasUppercase(pattern, true);
+    }
+    const text::SearchSpec& cur = backward_ ? back : fwd;
+    const text::SearchSpec& other = backward_ ? fwd : back;
     const Pos target = b.point();
     try {
-      if (const long long n = stepsTo(b, makeSpec(query_, regex_, backward_), origin_, target)) {
+      if (const long long n = stepsTo(b, cur, origin_, target)) {
         emit(backward_, n);
       } else {
         bool done = false;
         const Pos farEnd = backward_ ? b.isearchMatch->second : b.isearchMatch->first;
-        if (const long long k = stepsTo(b, makeSpec(query_, regex_, !backward_), origin_, farEnd)) {
-          if (stepsTo(b, makeSpec(query_, regex_, backward_), farEnd, target) == 1) {
+        if (const long long k = stepsTo(b, other, origin_, farEnd)) {
+          if (stepsTo(b, cur, farEnd, target) == 1) {
             emit(!backward_, k);
             emit(backward_, 1);
             done = true;
@@ -344,7 +888,7 @@ class ISearch final : public KeyState {
   // recordResult: 結果を記録の口へ流すか（対話で終えたときだけ。call-command・MCP・AI のツールから終えても記録しない）
   void finish(Editor& ed, bool recordResult = true) {
     Buffer* b = ed.buffer(buffer_);
-    if (!query_.empty()) (regex_ ? last_->regex : last_->text) = query_;
+    if (!query_.empty()) updateRing(*last_, query_, regex_);
     if (!b) return;
     if (recordResult) record(ed, *b);
     b->isearchMatch.reset();
@@ -361,9 +905,61 @@ class ISearch final : public KeyState {
   std::wstring query_, good_;
   bool failing_ = false, incomplete_ = false, cancelled_ = false;
   long long repeats_ = 0;
-  std::vector<std::pair<std::size_t, std::size_t>> yanks_;  // C-w で足した検索語の範囲 [始まり, 終わり)（DEL が 1 まとまりで戻す）
+  std::vector<std::pair<std::size_t, std::size_t>> yanks_;  // 貼り付けた検索語の範囲 [始まり, 終わり)（DEL が 1 まとまりで戻す）
+  std::optional<Pos> yankPrev_;                            // 検索が失敗している間の貼り付けの続き（isearch--yank-prev-point）
+  // M-s の切り替え（Emacs の isearch-case-fold-search・isearch-regexp-function・isearch-lax-whitespace・isearch-invisible）
+  std::optional<bool> fold_;                // 大小の区別の強制（M-c）。nullopt は検索語から決める
+  bool word_ = false, symbol_ = false, charFold_ = false;
+  bool laxPlain_ = false, laxRegex_ = false, invisible_ = false;
+  std::optional<long long> ringPos_, ringRegexPos_;  // M-p・M-n の履歴の位置（検索を始めるたびに nullopt）
+
 };
 
+void startISearch(Editor& e, const std::shared_ptr<LastSearch>& last, bool regex, bool backward) {
+  if (auto old = e.keyState<ISearch>()) {  // 検索中にもう一度始めたら、前の検索を終えて（結果を確定・記録して）新しく始める
+    old->exitAndProcess(e);
+    e.popKeyState(old.get());
+  }
+  e.pushKeyState(std::make_shared<ISearch>(e, regex, backward, last));
+}
+
+}  // namespace
+
+namespace {
+const wchar_t* const kIsearchHelp =
+    L"Type a help option: [bkm] or ?\n\n"
+    L"You have typed the help character.  Type a Help option:\n"
+    L"(Type q to exit the Help command.)\n\n"
+    L"  b\tDisplay all Isearch key bindings.\n"
+    L"  k\tDisplay full documentation of Isearch key sequence.\n"
+    L"  m\tDisplay documentation of Isearch mode.\n\n"
+    L"You can't type here other help keys available in the global help map,\n"
+    L"but outside of this help window when you type them in Isearch mode,\n"
+    L"they exit Isearch mode before displaying global help.\n";
+
+// isearch のヘルプの画面（Emacs の make-help-screen）: 一覧を出して、次の 1 打（b・k・m・?・q）を読む。
+// キーは keymaps.isearch-help（bindings.js の宣言）→ コマンド。割り当ての無いキーは isearch-help-for-help（鳴らして続ける）。検索の状態は下に残る
+class IsearchHelpState final : public KeyState {
+ public:
+  std::wstring keymapName() const override { return L"isearch-help"; }
+  std::wstring defaultCommand() const override { return L"isearch-help-for-help"; }
+  std::wstring prompt() const override { return L"Type a help option: [bkm] or ?"; }
+};
+
+// ヘルプの画面を閉じる（b・k・m を実行する前）
+void leaveIsearchHelp(Editor& e) {
+  if (const auto h = e.keyState<IsearchHelpState>()) e.popKeyState(h.get());
+}
+
+// isearch-describe-bindings: isearch のキーマップの割り当て一覧（Emacs の「Isearch Mode Bindings:」）
+std::wstring isearchBindingsText(Editor& e) {
+  std::wstring out = L"Isearch Mode Bindings:\n";
+  auto row = [&](const std::wstring& k, const std::wstring& c) { out += k + std::wstring(k.size() < 22 ? 22 - k.size() : 1, L' ') + c + L"\n"; };
+  row(L"SPC .. ~", L"isearch-printing-char");
+  if (const Keymap* m = e.keymaps().find(L"isearch"))
+    for (const auto& [seq, cmd] : m->bindings()) row(seq, cmd);
+  return out;
+}
 }  // namespace
 
 void registerSearchCommands(Editor& ed) {
@@ -371,11 +967,7 @@ void registerSearchCommands(Editor& ed) {
   auto last = std::make_shared<LastSearch>();
   auto isearch = [e, last](const std::wstring& name, bool regex, bool backward) {
     Command& c = e->implement(name, [e, last, regex, backward](const CallContext&) {
-      if (auto old = e->keyState<ISearch>()) {  // 検索中にもう一度始めたら、前の検索を終えて（結果を確定・記録して）新しく始める
-        old->exitAndProcess(*e);
-        e->popKeyState(old.get());
-      }
-      e->pushKeyState(std::make_shared<ISearch>(*e, regex, backward, last));
+      startISearch(*e, last, regex, backward);
       return Value::null();
     });
     c.collect = nullptr;
@@ -390,6 +982,27 @@ void registerSearchCommands(Editor& ed) {
   // （検索の結果は終えたとき 1 つの search-forward などで記録する。AD-2・§5.3）・int: false・戻り値 null
   auto stateCommand = [e](const std::wstring& name, const std::wstring& doc, std::vector<Param> params, std::function<void(ISearch&, const CallContext&)> body) {
     implementKeyStateCommand<ISearch>(*e, name, L"isearch", doc, std::move(params), std::move(body));
+  };
+  // 検索中でなければ、文字列の前向きの検索を始めてから効くコマンド（Emacs の (unless isearch-mode (isearch-mode t))。isearch-yank-kill・isearch-toggle-*）
+  auto startable = [e, last](const std::wstring& name, const std::wstring& doc, std::vector<Param> params, std::function<void(ISearch&, const CallContext&)> body) {
+    Command& c = e->implement(name, [e, last, body](const CallContext& ctx) {
+      auto s = e->keyState<ISearch>();
+      if (!s) {
+        startISearch(*e, last, false, false);
+        s = e->keyState<ISearch>();
+      }
+      body(*s, ctx);
+      return Value::null();
+    });
+    c.doc = doc;
+    c.params = std::move(params);
+    c.returnType = L"null";
+    c.returns.clear();
+    c.recordable = false;
+    c.interactive = false;
+    c.remote = L"write";
+    c.modifying = false;
+    c.collect = nullptr;
   };
   stateCommand(L"isearch-repeat-forward", L"検索中だけ。次の一致へ進む（向きを替えたときは同じ一致から逆向き）。検索語が空なら前回の語。失敗した後にもう一度で先頭から回り込む。count 回、負は逆向き（isearch-mode-map の C-s・C-M-s）",
                {Param::count()}, [e](ISearch& s, const CallContext& c) { s.repeat(*e, false, c.integer(L"count", 1)); });
@@ -416,6 +1029,123 @@ void registerSearchCommands(Editor& ed) {
                  s.printingChar(*e, text, c.integer(L"count", 1));
                });
 
+  // ---- 段 7: Emacs の isearch-mode-map の残り（ad1-commands §6.1。割り当ては bindings.js）
+  stateCommand(L"isearch-cancel", L"検索中だけ。検索をやめて、始めた位置に戻る（成功・失敗にかかわらず。Quit。記録しない）（isearch-mode-map の ESC ESC ESC）", {},
+               [e](ISearch& s, const CallContext&) { s.cancel(*e); });
+  stateCommand(L"isearch-quote-char", L"検索中だけ。次の 1 打を字としてそのまま検索語に足す（C-q C-j は改行。8 進数 3 桁までの字コードも読む）。count 回（isearch-mode-map の C-q）",
+               {Param::count(1, L"足す回数")}, [e](ISearch& s, const CallContext& c) { s.quoteChar(*e, c.integer(L"count", 1)); });
+  startable(L"isearch-yank-kill", L"検索語の末尾に、キルリングの先頭（直近に切り取った・コピーした文字列）を足す。検索中でなければ、文字列の前向きの検索を始める（isearch-mode-map の C-y）", {},
+            [e](ISearch& s, const CallContext&) { s.yankKill(*e); });
+  stateCommand(L"isearch-yank-pop-only",
+               L"検索中だけ。直前に isearch-yank-kill で足した文字列を取り消し、ひとつ前に切り取った文字列を足す。直前がそうでなければ isearch-yank-kill と同じ（isearch-mode-map の M-y）", {},
+               [e](ISearch& s, const CallContext&) { s.yankPopOnly(*e); });
+  stateCommand(L"isearch-ring-advance", L"検索中だけ。検索の履歴の次の語にして、ミニバッファで編集する（RET で検索を続ける）（isearch-mode-map の M-n）", {},
+               [e](ISearch& s, const CallContext&) { s.ringAdjust(*e, true); });
+  stateCommand(L"isearch-ring-retreat", L"検索中だけ。検索の履歴の前の語にして、ミニバッファで編集する（RET で検索を続ける）（isearch-mode-map の M-p）", {},
+               [e](ISearch& s, const CallContext&) { s.ringAdjust(*e, false); });
+  stateCommand(L"isearch-edit-string", L"検索中だけ。検索語をミニバッファで編集する。RET で、編集した語で検索を続ける（C-g は Quit）（isearch-mode-map の M-e・M-s e）", {},
+               [e](ISearch& s, const CallContext&) { s.editString(*e); });
+  stateCommand(L"isearch-yank-char", L"検索中だけ。ポイントの文字を検索語へ足す。count 文字（isearch-mode-map の C-M-y）", {Param::count(1, L"足す文字の数")},
+               [e](ISearch& s, const CallContext& c) { s.yankChar(*e, c.integer(L"count", 1)); });
+  stateCommand(L"isearch-yank-symbol-or-char",
+               L"検索中だけ。ポイントの記号（語の字と _ の連なり）か 1 文字を検索語へ足す。count 個分（isearch-mode-map の C-M-w）",
+               {Param::count(1, L"足す記号・文字の数")}, [e](ISearch& s, const CallContext& c) { s.yankWordOrChar(*e, c.integer(L"count", 1), true); });
+  stateCommand(L"isearch-yank-line", L"検索中だけ。ポイントから行末までを検索語へ足す（行末にいれば次の行の末尾まで）。count 行分（isearch-mode-map の M-s C-e）",
+               {Param::count(1, L"足す行の数")}, [e](ISearch& s, const CallContext& c) { s.yankLine(*e, c.integer(L"count", 1)); });
+  stateCommand(L"isearch-yank-until-char",
+               L"検索中だけ。ポイントから、次の char（count 個目）の手前までを検索語へ足す。char を省くと次の 1 打を読む（isearch-mode-map の C-M-z）",
+               {Param::optional(L"char", L"string", L"この文字の手前まで（省略で次の 1 打を読む）"), Param::count(1, L"何個目の char か")},
+               [e](ISearch& s, const CallContext& c) {
+                 const long long count = c.integer(L"count", 1);
+                 if (c.has(L"char") && !c.string(L"char").empty()) {
+                   s.yankUntilChar(*e, c.string(L"char"), count);
+                   return;
+                 }
+                 e->readChar(L"Yank until character: ", [e, count](const std::wstring& k) {
+                   const auto t = key::quotedCharText(k);
+                   if (!t) {
+                     e->message(k + L" is not a valid character");
+                     e->beep();
+                     return;
+                   }
+                   if (auto st = e->keyState<ISearch>()) st->yankUntilChar(*e, *t, count);
+                 });
+               });
+  stateCommand(L"isearch-del-char", L"検索中だけ。検索語の最後の count 文字だけを消して、いまの一致の頭から探し直す（isearch-delete-char と違い、ほかの操作は取り消さない）（isearch-mode-map の C-M-d）",
+               {Param::count(1, L"消す文字の数")}, [e](ISearch& s, const CallContext& c) { s.delChar(*e, c.integer(L"count", 1)); });
+  startable(L"isearch-toggle-case-fold", L"検索の大小の区別を切り替える（検索語から決める既定 → 区別する・しないを強制）。検索中でなければ検索を始める（isearch-mode-map の M-c・M-s c）", {},
+            [e](ISearch& s, const CallContext&) { s.toggleCaseFold(*e); });
+  startable(L"isearch-toggle-regexp", L"正規表現の検索と文字列の検索を切り替える。検索中でなければ検索を始める（isearch-mode-map の M-r・M-s r）", {},
+            [e](ISearch& s, const CallContext&) { s.toggleRegexp(*e); });
+  startable(L"isearch-toggle-word", L"語の検索（語の並びを、間の非語を無視して語の境目で探す）を切り替える。正規表現の検索は切れる。検索中でなければ検索を始める（isearch-mode-map の M-s w）", {},
+            [e](ISearch& s, const CallContext&) { s.toggleWord(*e); });
+  startable(L"isearch-toggle-symbol", L"記号の検索（前後が語の字でない一致だけ）を切り替える。正規表現の検索は切れる。検索中でなければ検索を始める（isearch-mode-map の M-s _）", {},
+            [e](ISearch& s, const CallContext&) { s.toggleSymbol(*e); });
+  startable(L"isearch-toggle-char-fold", L"文字の折り畳みの検索（e が é・è にも、' が ’ にも一致）を切り替える。正規表現の検索は切れる。検索中でなければ検索を始める（isearch-mode-map の M-s '）", {},
+            [e](ISearch& s, const CallContext&) { s.toggleCharFold(*e); });
+  startable(L"isearch-toggle-lax-whitespace", L"空白をゆるく照合する（検索語の空白の連なりが、空白・タブ・改行の連なりに一致）かを切り替える。検索中でなければ検索を始める（isearch-mode-map の M-s SPC）", {},
+            [e](ISearch& s, const CallContext&) { s.toggleLaxWhitespace(*e); });
+  startable(L"isearch-toggle-invisible", L"見えない文字も検索するかを切り替える（nem に見えない文字の属性は無いので、結果は変わらない）。検索中でなければ検索を始める（isearch-mode-map の M-s i）", {},
+            [e](ISearch& s, const CallContext&) { s.toggleInvisible(*e); });
+  stateCommand(L"isearch-beginning-of-buffer", L"検索中だけ。バッファの先頭から count 個目の一致へ移る（向きは変えない。負は isearch-end-of-buffer）（isearch-mode-map の M-s M-<）",
+               {Param::count(1, L"先頭から何個目か")}, [e](ISearch& s, const CallContext& c) { s.jumpToEnd(*e, true, c.integer(L"count", 1)); });
+  stateCommand(L"isearch-end-of-buffer", L"検索中だけ。バッファの末尾から数えて count 個目の一致へ移る（向きは変えない。負は isearch-beginning-of-buffer）（isearch-mode-map の M-s M->）",
+               {Param::count(1, L"末尾から何個目か")}, [e](ISearch& s, const CallContext& c) { s.jumpToEnd(*e, false, c.integer(L"count", 1)); });
+  stateCommand(L"isearch-query-replace", L"検索中だけ。検索を終え、検索語を from にして query-replace を始める（ポイントは一致の頭へ。to を尋ねる）（isearch-mode-map の M-%）", {},
+               [e](ISearch& s, const CallContext&) { s.queryReplace(*e, false); });
+  stateCommand(L"isearch-query-replace-regexp", L"検索中だけ。検索を終え、検索語を正規表現の from にして query-replace-regexp を始める（isearch-mode-map の C-M-%）", {},
+               [e](ISearch& s, const CallContext&) { s.queryReplace(*e, true); });
+  stateCommand(L"isearch-occur", L"検索中だけ。検索を終え、検索語に合う行の一覧を *Occur* に出す（occur。isearch-mode-map の M-s o）", {},
+               [e](ISearch& s, const CallContext&) { s.finishThen(*e, L"occur", false); });
+  stateCommand(L"isearch-highlight-regexp", L"検索中だけ。検索を終え、検索語に合う所を顔（既定 hi-yellow。尋ねる）で強調したままにする（highlight-regexp。isearch-mode-map の M-s h r）", {},
+               [e](ISearch& s, const CallContext&) { s.finishThen(*e, L"highlight-regexp", true); });
+  stateCommand(L"isearch-highlight-lines-matching-regexp",
+               L"検索中だけ。検索を終え、検索語に合う行を顔（既定 hi-yellow。尋ねる）で強調したままにする（highlight-lines-matching-regexp。isearch-mode-map の M-s h l）", {},
+               [e](ISearch& s, const CallContext&) { s.finishThen(*e, L"highlight-lines-matching-regexp", true); });
+
+  // ヘルプ（isearch-help-map。検索は続く）。検索中でなくても使える
+  auto helpCommand = [e](const std::wstring& name, const std::wstring& doc, std::function<void(const CallContext&)> body) {
+    Command& c = e->implement(name, [body](const CallContext& ctx) {
+      body(ctx);
+      return Value::null();
+    });
+    c.doc = doc;
+    c.params.clear();
+    c.returnType = L"null";
+    c.returns.clear();
+    c.recordable = false;
+    c.interactive = false;
+    c.remote = L"write";
+    c.modifying = false;
+    c.collect = nullptr;
+  };
+  helpCommand(L"isearch-help-for-help", L"isearch のヘルプの一覧を出し、次の 1 打（b・k・m・?・q）を読む。検索は続く（isearch-mode-map の C-h C-h・<f1> <f1>・C-h ?）",
+              [e](const CallContext&) {
+                if (e->keyState<IsearchHelpState>()) {  // 画面を出している間に別の打: 鳴らして続ける
+                  e->beep();
+                  return;
+                }
+                e->showText(L"*Help*", kIsearchHelp);
+                e->pushKeyState(std::make_shared<IsearchHelpState>());
+              });
+  helpCommand(L"isearch-describe-bindings", L"isearch のキーの割り当ての一覧を *Help* に出す（isearch-help-map の b）", [e](const CallContext&) {
+    leaveIsearchHelp(*e);
+    e->showText(L"*Help*", isearchBindingsText(*e));
+  });
+  helpCommand(L"isearch-describe-key", L"次に打つキー（isearch のキーマップで引く）の説明を *Help* に出す（isearch-help-map の k）", [e](const CallContext&) {
+    leaveIsearchHelp(*e);
+    e->call(L"describe-key");
+  });
+  helpCommand(L"isearch-describe-mode", L"isearch の説明（isearch-forward のコマンドの説明）を *Help* に出す（isearch-help-map の m）", [e](const CallContext&) {
+    leaveIsearchHelp(*e);
+    Value args = Value::obj();
+    args.set(L"name", Value::string(L"isearch-forward"));
+    const Value r = e->call(L"describe-command", args);
+    e->showText(L"*Help*", r.isString() ? r.s : std::wstring());
+  });
+  implementKeyStateCommand<IsearchHelpState>(*e, L"help-quit", L"help", L"ヘルプの画面（isearch-help-for-help）の間だけ。画面を閉じて検索に戻る（isearch-help-map の q）", {},
+                                             [e](IsearchHelpState& h, const CallContext&) { e->popKeyState(&h); });
+
   auto searcher = [e](const std::wstring& name, const wchar_t* param, bool regex, bool backward, const std::wstring& prompt) {
     Command& c = e->implement(name, [e, param, regex, backward](const CallContext& ctx) { return searchCommand(*e, ctx, param, regex, backward); });
     const Editor::Collect ask = e->askString(param, [prompt] {
@@ -434,7 +1164,6 @@ void registerSearchCommands(Editor& ed) {
   searcher(L"search-backward", L"string", false, true, L"Search backward: ");
   searcher(L"re-search-forward", L"regexp", true, false, L"RE search: ");
   searcher(L"re-search-backward", L"regexp", true, true, L"RE search backward: ");
-
 }
 
 }  // namespace nem::core

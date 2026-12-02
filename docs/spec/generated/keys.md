@@ -281,20 +281,56 @@
 | `,` | `query-replace-act-and-show` |
 | `.` | `query-replace-act-and-exit` |
 | `<f1>` | `query-replace-help` |
+| `<next>` | `query-replace-scroll-up` |
+| `<prior>` | `query-replace-scroll-down` |
 | `?` | `query-replace-help` |
+| `C-M-S-v` | `query-replace-scroll-other-window-down` |
+| `C-M-v` | `query-replace-scroll-other-window` |
 | `C-]` | `query-replace-quit` |
 | `C-g` | `query-replace-quit` |
 | `C-h` | `query-replace-help` |
+| `C-l` | `query-replace-recenter` |
 | `C-m` | `query-replace-exit` |
+| `C-r` | `query-replace-edit` |
+| `C-v` | `query-replace-scroll-up` |
+| `C-w` | `query-replace-delete-and-edit` |
 | `DEL` | `query-replace-skip` |
+| `E` | `query-replace-edit-replacement-exact-case` |
+| `M-<next>` | `query-replace-scroll-other-window` |
+| `M-<prior>` | `query-replace-scroll-other-window-down` |
+| `M-v` | `query-replace-scroll-down` |
 | `N` | `query-replace-skip` |
 | `RET` | `query-replace-exit` |
 | `SPC` | `query-replace-act` |
+| `U` | `query-replace-undo-all` |
 | `Y` | `query-replace-act` |
 | `^` | `query-replace-backup` |
+| `d` | `query-replace-diff` |
+| `e` | `query-replace-edit-replacement` |
 | `n` | `query-replace-skip` |
 | `q` | `query-replace-exit` |
+| `u` | `query-replace-undo` |
 | `y` | `query-replace-act` |
+
+## 検索のヘルプの画面の間（isearch-help。キー状態のキーマップ）
+
+| キー | コマンド |
+|---|---|
+| `<f1>` | `isearch-help-for-help` |
+| `<help>` | `isearch-help-for-help` |
+| `?` | `isearch-help-for-help` |
+| `C-h` | `isearch-help-for-help` |
+| `b` | `isearch-describe-bindings` |
+| `k` | `isearch-describe-key` |
+| `m` | `isearch-describe-mode` |
+| `q` | `help-quit` |
+
+## 再帰編集の間（recursive-edit。キー状態のキーマップ）
+
+| キー | コマンド |
+|---|---|
+| `C-M-c` | `exit-recursive-edit` |
+| `C-]` | `abort-recursive-edit` |
 
 ## 質問の途中（y-or-n-p。キー状態のキーマップ）
 

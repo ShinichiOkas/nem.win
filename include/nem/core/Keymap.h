@@ -72,6 +72,8 @@ public:
     void clear();
 
     bool empty() const;
+    // M-…・C-M-… で始まる割り当てがあるか（ESC を Meta の前置きとして引くかの判断。keys §4.3）
+    bool hasMetaBindings() const;
 
     // 前置きの木の節（実装の都合で公開。外からは触らない）。
     struct Node;

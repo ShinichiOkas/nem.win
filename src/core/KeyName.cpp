@@ -139,6 +139,27 @@ bool isMouseReleaseEvent(const std::wstring& eventName) {
     return false;
 }
 
+std::optional<std::wstring> quotedCharText(const std::wstring& keyName) {
+    if (auto t = eventText(keyName)) return t;
+    const std::wstring n = normalize(keyName);
+    if (n == L"RET") return std::wstring(L"\r");
+    if (n == L"ESC") return std::wstring(1, L'\x1b');
+    if (n == L"DEL") return std::wstring(1, L'\x7f');
+    if (n.size() == 3 && n[0] == L'C' && n[1] == L'-') {
+        const wchar_t c = n[2];
+        if (c >= L'a' && c <= L'z') return std::wstring(1, static_cast<wchar_t>(c - L'a' + 1));
+        if (c >= L'@' && c <= L'_') return std::wstring(1, static_cast<wchar_t>(c - L'@'));
+    }
+    return std::nullopt;
+}
+
+bool isEscapeKey(const std::wstring& keyName) { return normalize(keyName) == L"ESC"; }
+
+bool endsQuotedNumber(const std::wstring& keyName) {
+    const std::wstring n = normalize(keyName);
+    return n == L"RET" || n == L"SPC";
+}
+
 bool isQuitKey(const std::wstring& keyName) {
     return normalize(keyName) == L"C-g";
 }

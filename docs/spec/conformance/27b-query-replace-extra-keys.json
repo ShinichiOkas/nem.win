@@ -1,0 +1,252 @@
+{
+  "doc": "query-replace の残りのキー（ad1-commands 段 7）: u・U（置換の取り消し）・e（置換する文字列の編集）・C-r と C-M-c（再帰編集）・C-] （取りやめ）・C-w（消して再帰編集）・d（diff）・C-l・C-v（質問が続く）。状態が無いときは誤り。再帰編集の状態は割り当ての無いキーを終えずに通す",
+  "name": "27b-query-replace-extra-keys",
+  "steps": [
+    {
+      "args": {
+        "text": "foo foo foo\n"
+      },
+      "call": "insert",
+      "expect": 12
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "M-%"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "X"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "y"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "X foo foo\n"
+    },
+    {
+      "keys": "u"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "foo foo foo\n"
+    },
+    {
+      "keys": "y y U"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "foo foo foo\n"
+    },
+    {
+      "call": "current-message",
+      "expect": "Undid 2 replacements"
+    },
+    {
+      "keys": "u"
+    },
+    {
+      "call": "current-message",
+      "expect": "Nothing to undo"
+    },
+    {
+      "keys": "C-l C-v M-v"
+    },
+    {
+      "keys": "e"
+    },
+    {
+      "keys": "DEL"
+    },
+    {
+      "type": "Y"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "Y foo foo\n"
+    },
+    {
+      "keys": "!"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "Y Y Y\n"
+    },
+    {
+      "call": "query-replace-undo",
+      "error": true
+    },
+    {
+      "call": "exit-recursive-edit",
+      "error": true
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "args": {
+        "text": "foo foo\nbar foo\n"
+      },
+      "call": "insert",
+      "expect": 16
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "M-%"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "Z"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "d"
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "var t = nem.call('buffer-lines',{start:0,count:12,buffer:'*Diff*'}); (t.indexOf('@@ -1 +1 @@') >= 0 && t.indexOf('-foo foo') >= 0 && t.indexOf('+Z Z') >= 0 && t.indexOf('@@ -2 +2 @@') >= 0 && t.indexOf('+bar Z') >= 0) ? 'ok' : 'NG: ' + t"
+      },
+      "expect": "ok"
+    },
+    {
+      "keys": "q"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "foo foo\nbar foo\n"
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "M-%"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "X"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "C-r"
+    },
+    {
+      "type": "-"
+    },
+    {
+      "keys": "C-M-c"
+    },
+    {
+      "keys": "y q"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "X- foo\nbar foo\n"
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "M-%"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "X"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "C-r"
+    },
+    {
+      "keys": "C-]"
+    },
+    {
+      "call": "current-message",
+      "expect": "Quit"
+    },
+    {
+      "call": "query-replace-act",
+      "error": true
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "args": {
+        "text": "foo foo\n"
+      },
+      "call": "insert",
+      "expect": 8
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "M-%"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "X"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "C-w"
+    },
+    {
+      "type": "Q"
+    },
+    {
+      "keys": "C-M-c"
+    },
+    {
+      "keys": "y y"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "Q X\n"
+    }
+  ]
+}

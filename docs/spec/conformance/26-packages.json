@@ -27,7 +27,7 @@
         "code" : "nem.packages().map(function(p){return p.name+':'+p.origin+':'+p.status+':'+p.version}).join(',')"
       },
       "call" : "eval-expression",
-      "expect" : "bindings:built-in:loaded:1.0,faces:built-in:loaded:1.0,ai-presets:built-in:loaded:null,c-family:built-in:loaded:null,doctor:built-in:loaded:null,grep:built-in:loaded:null,markdown:built-in:loaded:null,packages:built-in:loaded:1.2,project-types:built-in:loaded:null,survival-card:built-in:loaded:null,tetris:built-in:loaded:null"
+      "expect" : "bindings:built-in:loaded:1.0,faces:built-in:loaded:1.0,ai-presets:built-in:loaded:null,c-family:built-in:loaded:null,doctor:built-in:loaded:null,grep:built-in:loaded:null,markdown:built-in:loaded:null,occur:built-in:loaded:1.0,packages:built-in:loaded:1.2,project-types:built-in:loaded:null,survival-card:built-in:loaded:null,tetris:built-in:loaded:null"
     },
     {
       "args" : {

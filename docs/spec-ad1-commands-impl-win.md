@@ -116,20 +116,20 @@ nem.mac には AppleScript・サービス・Dock メニュー・ドラッグ＆�
 | `RET`・`<return>` | `isearch-exit` | `RET` だけ直接処理 | 同じ | `RET`・`C-m` を割り当て（段 1） |
 | `C-g` | `isearch-abort` | 直接処理 | 直接処理 | 割り当て（段 1） |
 | `C-u`・`M-0`〜`M-9`・`M--`（`isearch-allow-prefix`。`isearch.el:3119`・`3195-3270`） | `universal-argument`・`digit-argument`・`negative-argument`（`isearch-mode-map` には無く、`isearch-pre-command-hook` が前置引数のコマンドなら検索を終えない） | 検索を終えて処理 | 同じ | **検索を終えず、前置引数だけ積む**（段 1。§5.1 の規則。続く `C-s` が `count` を使う。見える変更） |
-| `ESC ESC ESC` | `isearch-cancel` | 検索を終えて `keyboard-escape-quit` | 同じ | 段 7（追加） |
+| `ESC ESC ESC` | `isearch-cancel` | 検索を終えて `keyboard-escape-quit` | 同じ | **実装済（段 7・0.1.30）** |
 | `C-w` | `isearch-yank-word-or-char` | 直接処理（#53） | 無い（保留） | 割り当て（段 1） |
 | 文字・`SPC`・`S-SPC` | `isearch-printing-char`（`(char count)`） | 直接処理（`isSelfInsertable`・`SPC`） | 直接処理 | 暗黙の割り当て（§5.1。段 1） |
 | `C-j`・`TAB` | `isearch-printing-char`（改行・タブを検索語へ） | 検索を終えて処理 | 同じ | 割り当て（段 1。Emacs と同じ） |
-| `C-q` | `isearch-quote-char` | 検索を終えて処理 | 同じ | 段 7 |
-| `C-y` | `isearch-yank-kill` | 検索を終えて `yank` | 同じ | 段 7 |
-| `M-y` | `isearch-yank-pop-only` | 検索を終えて `yank-pop` | 同じ | 段 7 |
-| `M-n`・`M-p` | `isearch-ring-advance`・`isearch-ring-retreat` | 検索を終えて処理 | 同じ（保留） | 段 7 |
-| `C-M-w`・`C-M-d`・`C-M-y`・`C-M-z`・`M-s C-e` | `isearch-yank-symbol-or-char`・`isearch-del-char`・`isearch-yank-char`・`isearch-yank-until-char`・`isearch-yank-line` | 無い | 無い | 段 7 |
-| `M-c`・`M-s c`／`M-r`・`M-s r`／`M-s w`・`M-s _`・`M-s '`・`M-s SPC`・`M-s i` | `isearch-toggle-case-fold`・`isearch-toggle-regexp`・`isearch-toggle-word`・`-symbol`・`-char-fold`・`-lax-whitespace`・`-invisible` | 無い | 無い | 段 7 |
-| `M-e`・`M-s e` | `isearch-edit-string` | 無い（保留） | 無い（保留） | 段 7 |
-| `M-%`・`C-M-%` | `isearch-query-replace`・`isearch-query-replace-regexp` | 無い（保留） | 無い（保留） | 段 7 |
-| `M-s o`・`M-s h r`・`M-s h l`・`M-s M-<`・`M-s M->` | `isearch-occur`・`isearch-highlight-regexp`・`isearch-highlight-lines-matching-regexp`・`isearch-beginning-of-buffer`・`isearch-end-of-buffer` | 無い | 無い | 段 7 |
-| `C-h` ほか（`isearch-help-map`・`<f1>`・`?`） | `isearch-help-for-help` ほか | 無い | 無い | 段 7 |
+| `C-q` | `isearch-quote-char` | 検索を終えて処理 | 同じ | **実装済（段 7・0.1.30）** |
+| `C-y` | `isearch-yank-kill` | 検索を終えて `yank` | 同じ | **実装済（段 7・0.1.30）** |
+| `M-y` | `isearch-yank-pop-only` | 検索を終えて `yank-pop` | 同じ | **実装済（段 7・0.1.30）** |
+| `M-n`・`M-p` | `isearch-ring-advance`・`isearch-ring-retreat` | 検索を終えて処理 | 同じ（保留） | **実装済（段 7・0.1.30）** |
+| `C-M-w`・`C-M-d`・`C-M-y`・`C-M-z`・`M-s C-e` | `isearch-yank-symbol-or-char`・`isearch-del-char`・`isearch-yank-char`・`isearch-yank-until-char`・`isearch-yank-line` | 無い | 無い | **実装済（段 7・0.1.30）** |
+| `M-c`・`M-s c`／`M-r`・`M-s r`／`M-s w`・`M-s _`・`M-s '`・`M-s SPC`・`M-s i` | `isearch-toggle-case-fold`・`isearch-toggle-regexp`・`isearch-toggle-word`・`-symbol`・`-char-fold`・`-lax-whitespace`・`-invisible` | 無い | 無い | **実装済（段 7・0.1.30）** |
+| `M-e`・`M-s e` | `isearch-edit-string` | 無い（保留） | 無い（保留） | **実装済（段 7・0.1.30）** |
+| `M-%`・`C-M-%` | `isearch-query-replace`・`isearch-query-replace-regexp` | 無い（保留） | 無い（保留） | **実装済（段 7・0.1.30）** |
+| `M-s o`・`M-s h r`・`M-s h l`・`M-s M-<`・`M-s M->` | `isearch-occur`・`isearch-highlight-regexp`・`isearch-highlight-lines-matching-regexp`・`isearch-beginning-of-buffer`・`isearch-end-of-buffer` | 無い | 無い | **実装済（段 7・0.1.30）** |
+| `C-h` ほか（`isearch-help-map`・`<f1>`・`?`） | `isearch-help-for-help` ほか | 無い | 無い | **実装済（段 7・0.1.30）** |
 | `C-\`・`C-^`・`C-x \`・`C-x 8 RET`・`M-TAB`・マウス 2・貼り付け | 入力法・文字名・補完・貼り付け | 無い | 無い | 対象外（入力法・OS の貼り付けは nem の仕様に合わせて別に決める） |
 
 **確認できず**: 本文中の `isearch-other-control-char`・`isearch-other-meta-char`（旧い版にあった「割り当てのない制御文字を扱う」関数）は、**この版（master）に存在しない**。現行の仕組みは `isearch-pre-command-hook` の `search-exit-option`（上記）。Emacs マニュアルの該当節（gnu.org）は、規約により直列の取得が要るため今回は読んでいない（ソースで足りた）。

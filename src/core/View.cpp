@@ -6,6 +6,7 @@
 
 #include "Display.h"
 #include "EditorImpl.h"
+#include "HiLock.h"
 
 namespace nem::core {
 
@@ -228,6 +229,7 @@ view::SnapshotPtr Editor::buildSnapshot() {
         highlighter_->spans(*this, *b, w.top, wanted, spans, clip.empty() ? nullptr : &clip);
         spans.resize(static_cast<std::size_t>(count));
       }
+      if (!cells) addHiLockSpans(*this, *b, w.top, count, spans);  // highlight-regexp の強調
       auto& cache = impl_->lineCache[w.id.v];
       std::map<std::pair<LineNo, int>, view::LinePtr> next;
       w.shown.clear();

@@ -210,6 +210,7 @@ class KeyState {
   virtual bool allowsPrefix() const { return false; }          // 前置引数のキーで終えずに前置引数だけ積む（isearch-allow-prefix）
   // 割り当ての無いキーの既定のコマンド（y-or-n-p の y-or-n-p-insert-other）。空なら exit-and-process（終えて、そのキーを普通に処理する）
   virtual std::wstring defaultCommand() const { return {}; }
+  virtual bool passesThrough() const { return false; }         // 割り当ての無いキーで終えず、普通に処理する（再帰編集）
   virtual std::wstring prompt() const { return {}; }           // エコーの行に出し続ける文字
   virtual bool wantsASCII() const { return false; }            // 英字だけを打つ問い（y/n。keys §7.2）。真なら入力ソースを英字にする（IME を閉じる）
   virtual void exitAndProcess(Editor&) {}                      // 割り当ての無いキーで終えるとき（外す前）。結果の確定・記録

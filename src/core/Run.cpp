@@ -222,9 +222,10 @@ void Editor::dispatchKey(const std::wstring& rawKey) {
     if (const Keymap* m = keymaps_.find(state->keymapName())) {
       const Keymap::WhenFn* when = keymaps_.keyWhen ? &keymaps_.keyWhen : nullptr;
       bound = m->lookup({k}, when).kind != Keymap::Kind::None;
+      if (!bound && key::isEscapeKey(k)) bound = m->hasMetaBindings();  // ESC は Meta の前置き（keys §4.3）: 状態のキーマップに M-… があれば ESC x も状態で引く
     }
     if (!bound && !state->printingCommand().empty() && key::eventText(k)) bound = true;  // 文字キーの暗黙の割り当て
-    if (bound) break;
+    if (bound || state->passesThrough()) break;  // 再帰編集の状態は、割り当ての無いキーを終えずに普通に処理する
     if (const std::wstring fallback = state->defaultCommand(); !fallback.empty()) {  // 割り当ての無いキーの既定のコマンド（y-or-n-p）
       impl_->lastEvent = k;
       runCommand(fallback);
@@ -273,6 +274,19 @@ void Editor::dispatchKey(const std::wstring& rawKey) {
   lastKeys.push_back(k);
   const KeymapStack stack = modes_.keymapStack(current().id, minibufferSelected());  // キー状態・ミニバッファ（補完の問いは minibuffer-completion）・全体まで
   const KeyDispatcher::Outcome o = impl_->dispatcher.feed(k, stack);
+  // ESC で始まった列（ESC x → M-x）が状態のキーマップの外のコマンドに当たったら、状態を終えてから普通に処理する（exit-and-process）
+  if (o.kind == KeyDispatcher::Kind::Command || o.kind == KeyDispatcher::Kind::Undefined) {
+    if (auto top = topKeyState(); top && o.sequence.size() >= 1) {
+      const Keymap* sm = keymaps_.find(top->keymapName());
+      const Keymap::WhenFn* when = keymaps_.keyWhen ? &keymaps_.keyWhen : nullptr;
+      const Keymap::Lookup own = sm ? sm->lookup(o.sequence, when) : Keymap::Lookup{};
+      const bool fromState = own.kind == Keymap::Kind::Command && own.command == o.command;
+      if (!fromState && o.kind == KeyDispatcher::Kind::Command) {
+        top->exitAndProcess(*this);
+        popKeyState(top.get());
+      }
+    }
+  }
   std::optional<long long> prefix;
   auto takePrefix = [&] {
     if (!impl_->prefixActive) return;
@@ -359,6 +373,7 @@ void Editor::handleText(const std::wstring& s) {
   // 状態が積み重なっていれば（前置引数の入力の下に isearch など）、上から順に: 文字のコマンドを持つ状態はそれを呼び、
   // 既定のコマンドのある状態は質問を続け、ほかは終えて下の状態へ
   while (auto state = (single || readerFirst ? nullptr : topKeyState())) {
+    if (state->passesThrough()) break;  // 再帰編集の間は、確定列もそのまま入れる
     if (!state->printingCommand().empty()) {  // IME の確定列: 状態の文字のコマンド（文字キーと同じ暗黙の割り当て。§5.1）
       impl_->dispatcher.reset();
       clearMessage();

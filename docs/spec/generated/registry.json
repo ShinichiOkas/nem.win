@@ -1,6 +1,22 @@
 {
   "commands" : [
     {
+      "doc" : "再帰編集の間だけ。再帰編集を取りやめて、元の操作ごとやめる（C-]）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-] (recursive-edit)"
+      ],
+      "name" : "abort-recursive-edit",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "AI にやってほしいことを渡し、nem のコマンドをツールとして呼びながら進めてもらう（経過は *AI*。C-g か M-x ai-stop で止める）",
       "implemented" : true,
       "interactive" : true,
@@ -1872,6 +1888,22 @@
       "returnType" : "null"
     },
     {
+      "doc" : "再帰編集の間だけ。再帰編集を終えて、元の操作（query-replace の質問）に戻る（C-M-c）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-M-c (recursive-edit)"
+      ],
+      "name" : "exit-recursive-edit",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "段落を fill-column の幅に詰め直す（M-q。行頭の \/\/ や # はそろえる）",
       "implemented" : true,
       "interactive" : false,
@@ -2182,6 +2214,22 @@
       "returnType" : "null"
     },
     {
+      "doc" : "ヘルプの画面（isearch-help-for-help）の間だけ。画面を閉じて検索に戻る（isearch-help-map の q）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "q (isearch-help)"
+      ],
+      "name" : "help-quit",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "nem の基本の操作の一覧（Survival Card と同じ粒度・<f1> t。本格的なチュートリアルは後で）",
       "implemented" : true,
       "interactive" : false,
@@ -2222,7 +2270,7 @@
       ],
       "recordable" : true,
       "remote" : "write",
-      "returns" : "",
+      "returns" : "強調した正規表現",
       "returnType" : "string"
     },
     {
@@ -2250,7 +2298,7 @@
       ],
       "recordable" : true,
       "remote" : "write",
-      "returns" : "",
+      "returns" : "強調した正規表現",
       "returnType" : "string"
     },
     {
@@ -4255,7 +4303,7 @@
       ],
       "recordable" : true,
       "remote" : "write",
-      "returns" : "",
+      "returns" : "一致の数",
       "returnType" : "integer"
     },
     {
@@ -4755,6 +4803,86 @@
       "returnType" : "null"
     },
     {
+      "doc" : "query-replace の質問の途中だけ。この一致を消して再帰編集に入る（C-M-c で質問に戻る。書いた物が置換になる）（C-w。query-replace-map の delete-and-edit）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-w (query-replace)"
+      ],
+      "name" : "query-replace-delete-and-edit",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。これからの置換を diff の形で *Diff* に出す（置換はしない）（d。query-replace-map の diff）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "d (query-replace)"
+      ],
+      "name" : "query-replace-diff",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。再帰編集に入る（バッファを自由に編集できる。C-M-c で質問に戻り、C-] で質問ごとやめる）（C-r。query-replace-map の edit）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-r (query-replace)"
+      ],
+      "name" : "query-replace-edit",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。置換する文字列をミニバッファで編集し、この一致をそれで置換して次へ（e。以降もその文字列。query-replace-map の edit-replacement）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "e (query-replace)"
+      ],
+      "name" : "query-replace-edit-replacement",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。query-replace-edit-replacement と同じ（nem に大小の置き換え case-replace は無い。E。query-replace-map の edit-replacement-exact-case）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "E (query-replace)"
+      ],
+      "name" : "query-replace-edit-replacement-exact-case",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "query-replace の質問の途中だけ。終わる（変更は残す。RET・q。query-replace-map の exit）",
       "implemented" : true,
       "interactive" : false,
@@ -4808,6 +4936,22 @@
       "returnType" : "null"
     },
     {
+      "doc" : "query-replace の質問の途中だけ。いまの行を窓の中央・上・下へ（recenter-top-bottom。C-l。query-replace-map の recenter）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-l (query-replace)"
+      ],
+      "name" : "query-replace-recenter",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "正規表現の一致を一つずつ確かめながら置き換える（C-M-%）",
       "implemented" : true,
       "interactive" : true,
@@ -4842,6 +4986,74 @@
       "returnType" : "integer"
     },
     {
+      "doc" : "query-replace の質問の途中だけ。窓を 1 画面分戻す（M-v・<prior>。query-replace-map の scroll-down）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<prior> (query-replace)",
+        "M-v (query-replace)"
+      ],
+      "name" : "query-replace-scroll-down",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。ほかの窓を 1 画面分進める（C-M-v・M-<next>。query-replace-map の scroll-other-window）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-M-v (query-replace)",
+        "M-<next> (query-replace)"
+      ],
+      "name" : "query-replace-scroll-other-window",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。ほかの窓を 1 画面分戻す（C-M-S-v・M-<prior>。query-replace-map の scroll-other-window-down）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-M-S-v (query-replace)",
+        "M-<prior> (query-replace)"
+      ],
+      "name" : "query-replace-scroll-other-window-down",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。窓を 1 画面分進める（C-v・<next>。query-replace-map の scroll-up）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<next> (query-replace)",
+        "C-v (query-replace)"
+      ],
+      "name" : "query-replace-scroll-up",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "query-replace の質問の途中だけ。置換せず次へ（DEL・n・N。query-replace-map の skip）",
       "implemented" : true,
       "interactive" : false,
@@ -4851,6 +5063,38 @@
         "n (query-replace)"
       ],
       "name" : "query-replace-skip",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。直前の置換を取り消して、その一致をもう一度尋ねる（u。query-replace-map の undo）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "u (query-replace)"
+      ],
+      "name" : "query-replace-undo",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。これまでの置換を全部取り消す（U。query-replace-map の undo-all）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "U (query-replace)"
+      ],
+      "name" : "query-replace-undo-all",
       "params" : [
 
       ],
@@ -5373,7 +5617,7 @@
       ],
       "recordable" : false,
       "remote" : "write",
-      "returns" : "",
+      "returns" : "設定した flag",
       "returnType" : "boolean"
     },
     {
@@ -6220,7 +6464,7 @@
       ],
       "recordable" : true,
       "remote" : "write",
-      "returns" : "",
+      "returns" : "外した数",
       "returnType" : "integer"
     },
     {
@@ -7663,6 +7907,40 @@
         "key" : "TAB"
       }
     ],
+    "isearch-help" : [
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "<f1>"
+      },
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "<help>"
+      },
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "?"
+      },
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "C-h"
+      },
+      {
+        "command" : "isearch-describe-bindings",
+        "key" : "b"
+      },
+      {
+        "command" : "isearch-describe-key",
+        "key" : "k"
+      },
+      {
+        "command" : "isearch-describe-mode",
+        "key" : "m"
+      },
+      {
+        "command" : "help-quit",
+        "key" : "q"
+      }
+    ],
     "kmacro-repeat" : [
       {
         "command" : "call-last-kbd-macro",
@@ -7739,8 +8017,24 @@
         "key" : "<f1>"
       },
       {
+        "command" : "query-replace-scroll-up",
+        "key" : "<next>"
+      },
+      {
+        "command" : "query-replace-scroll-down",
+        "key" : "<prior>"
+      },
+      {
         "command" : "query-replace-help",
         "key" : "?"
+      },
+      {
+        "command" : "query-replace-scroll-other-window-down",
+        "key" : "C-M-S-v"
+      },
+      {
+        "command" : "query-replace-scroll-other-window",
+        "key" : "C-M-v"
       },
       {
         "command" : "query-replace-quit",
@@ -7755,12 +8049,44 @@
         "key" : "C-h"
       },
       {
+        "command" : "query-replace-recenter",
+        "key" : "C-l"
+      },
+      {
         "command" : "query-replace-exit",
         "key" : "C-m"
       },
       {
+        "command" : "query-replace-edit",
+        "key" : "C-r"
+      },
+      {
+        "command" : "query-replace-scroll-up",
+        "key" : "C-v"
+      },
+      {
+        "command" : "query-replace-delete-and-edit",
+        "key" : "C-w"
+      },
+      {
         "command" : "query-replace-skip",
         "key" : "DEL"
+      },
+      {
+        "command" : "query-replace-edit-replacement-exact-case",
+        "key" : "E"
+      },
+      {
+        "command" : "query-replace-scroll-other-window",
+        "key" : "M-<next>"
+      },
+      {
+        "command" : "query-replace-scroll-other-window-down",
+        "key" : "M-<prior>"
+      },
+      {
+        "command" : "query-replace-scroll-down",
+        "key" : "M-v"
       },
       {
         "command" : "query-replace-skip",
@@ -7775,12 +8101,24 @@
         "key" : "SPC"
       },
       {
+        "command" : "query-replace-undo-all",
+        "key" : "U"
+      },
+      {
         "command" : "query-replace-act",
         "key" : "Y"
       },
       {
         "command" : "query-replace-backup",
         "key" : "^"
+      },
+      {
+        "command" : "query-replace-diff",
+        "key" : "d"
+      },
+      {
+        "command" : "query-replace-edit-replacement",
+        "key" : "e"
       },
       {
         "command" : "query-replace-skip",
@@ -7791,8 +8129,22 @@
         "key" : "q"
       },
       {
+        "command" : "query-replace-undo",
+        "key" : "u"
+      },
+      {
         "command" : "query-replace-act",
         "key" : "y"
+      }
+    ],
+    "recursive-edit" : [
+      {
+        "command" : "exit-recursive-edit",
+        "key" : "C-M-c"
+      },
+      {
+        "command" : "abort-recursive-edit",
+        "key" : "C-]"
       }
     ],
     "terminal" : [

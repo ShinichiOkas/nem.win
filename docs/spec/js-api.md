@@ -746,7 +746,7 @@ const r = await nem.generate({provider: "anthropic", model: "claude-opus-5-5", s
 2. コアの設定項目の既定値
 3. `<状態の置き場>/custom.json`（customize が書く。宣言前の項目の値も保持・§3.3。**`@faces`〔顔〕は同梱の `faces.js` を読んだ直後に当てる**〔顔の既定の宣言が先・利用者の保存値が後。§3.6・§7.12〕。読めない顔の知らせは今の順のまま）
 4. **同梱の JS**: 同梱の `modes` ディレクトリの `*.js` を、**`bindings.js`・`faces.js` の順に最初に**、続けて**ファイル名の順**（バイトの順）に 1 つずつ評価する。いまは
-   `bindings.js` → `faces.js` → `ai-presets.js` → `c-family.js` → `doctor.js` → `grep.js` → `markdown.js` → `packages.js` → `project-types.js` → `survival-card.js` → `tetris.js`
+   `bindings.js` → `faces.js` → `ai-presets.js` → `c-family.js` → `doctor.js` → `grep.js` → `markdown.js` → `occur.js` → `packages.js` → `project-types.js` → `survival-card.js` → `tetris.js`
    - 1 つのファイルの誤りで後のファイルを止めない。誤りは `init.js` の後でまとめてエコーに出す（§2.2）。
    - どの JS もヘッダの要求を評価の前に確かめ、読んだ結果を記録する（§3.12）。
 5. **user package**（2026-12-02）: `user-scripts-directory`（既定 `<状態の置き場>/scripts`）の直下の `*.js` を名前の順。`package-load-list` で選ぶ（files-state.md §1.3）。`-q` では読まない。

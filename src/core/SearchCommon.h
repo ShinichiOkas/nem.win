@@ -8,6 +8,12 @@
 
 namespace nem::core {
 
+// 検索から置換へ（isearch-query-replace）: 次の query-replace・query-replace-regexp の from の既定。1 回使ったら消える
+inline std::optional<std::wstring>& queryReplacePrefill() {
+  static std::optional<std::wstring> v;
+  return v;
+}
+
 inline text::SearchSpec makeSpec(const std::wstring& pattern, bool regex, bool backward) {
   text::SearchSpec s;
   s.pattern = pattern;
