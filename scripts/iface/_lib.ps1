@@ -52,6 +52,7 @@ function Invoke-DumpRegistry([hashtable]$Ctx) {
     if (Test-Path -LiteralPath (Join-Path $iso "home")) { Remove-Item -LiteralPath (Join-Path $iso "home") -Recurse -Force }   # webview2 の子が local\ を握っていることがあるので home だけ作り直す
     New-Item -ItemType Directory -Force -Path (Join-Path $iso "home"), (Join-Path $iso "local") | Out-Null
     # 空のプロファイルの WebView2 の初回の起動は、混んでいると 120 秒を超える（#72・#80）。暖めた雛形を写す（scripts\webview-profile.ps1）
+    . (Join-Path (Split-Path $PSScriptRoot -Parent) "lock.ps1")   # 雛形を作る Get-NemWebViewTemplate が Enter-NemLock を使う（先に読む。#81）
     . (Join-Path (Split-Path $PSScriptRoot -Parent) "webview-profile.ps1")
     Copy-NemWebViewProfile -Template (Get-NemWebViewTemplate -Exe $Ctx.Exe -Repo $Ctx.Root) -LocalDir (Join-Path $iso "local")
     $p = Join-Path $dir "registry.json"
