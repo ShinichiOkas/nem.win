@@ -5,6 +5,72 @@ param([string]$Party, [hashtable]$Ctx)
 . (Join-Path $PSScriptRoot "_lib.ps1")
 . (Join-Path $PSScriptRoot "_dfam.ps1")
 $out = New-Object System.Collections.ArrayList
+# ---------- §6.5 判定の例（表）----------
+# 仕様: 「例 `<番号>`: …」の行ごとに、あとに続くコードの段落 2 つ（バッファ・画面）を取る。段落の囲みは同じ長さの囲みで閉じる（中に ``` を含む例は 4 つ）。取れない例は未抽出。
+function Get-DFences2([string[]]$Lines) {
+    $res = @(); $open = $null; $buf = @()
+    foreach ($l in $Lines) {
+        if ($null -eq $open) { if ($l -match '^(`{3,})(.*)$') { $open = $Matches[1]; $buf = @() } }
+        elseif ($l.Trim() -eq $open) { $res += , @($buf); $open = $null }
+        else { $buf += $l }
+    }
+    , $res
+}
+function Get-DTableCases($spec) {
+    $cases = @(); $bad = @()
+    $sec = Get-DSection $spec "^6\.5"
+    $groups = @(); $cur = $null
+    foreach ($l in $sec) {
+        if ($l -match '^例 `([A-Za-z0-9_-]+)`') { $cur = @{ id = $Matches[1]; lines = @() }; $groups += $cur } elseif ($cur) { $cur.lines += $l }
+    }
+    foreach ($g in $groups) {
+        $f = Get-DFences2 $g.lines
+        if ($f.Count -ne 2) { $bad += ("§6.5 の例 " + $g.id + " のコードの段落が 2 つでない: " + $f.Count + " 個"); continue }
+        $cases += @{ id = $g.id; buffer = @($f[0]); screen = @($f[1] | ForEach-Object { $_.TrimEnd() }) }
+    }
+    if ($cases.Count -lt 10) { $bad += "§6.5 の判定の例が 10 件以上取れない: $($cases.Count) 件" }
+    @{ cases = $cases; bad = $bad }
+}
+# 実機: バッファを入れて markdown-mode にし、dump cells の桁の置き方から画面を組み直す（字は自分の桁に置く。空けた桁は空白、区切りの行の fill は -）
+function Convert-DRowsToScreen($Rows, $Ranges, $EmojiPres) {
+    $screen = @()
+    foreach ($r in $Rows) {
+        if ($r.x.Count -lt 1) { continue }
+        $elems = @(); $en = [System.Globalization.StringInfo]::GetTextElementEnumerator($r.text); while ($en.MoveNext()) { $elems += [string]$en.Current }
+        $width = ($r.x[$r.x.Count - 1]); foreach ($f in $r.fills) { $width = [Math]::Max($width, $f[1]) }
+        $cells = New-Object 'object[]' ($width + 2); for ($i = 0; $i -lt $cells.Length; $i++) { $cells[$i] = " " }
+        for ($i = 0; $i -lt $elems.Count -and $i -lt $r.x.Count; $i++) {
+            $w = Get-DWidth $elems[$i] $Ranges $EmojiPres
+            $cells[$r.x[$i]] = $elems[$i]; for ($q = 1; $q -lt $w; $q++) { if ($r.x[$i] + $q -lt $cells.Length) { $cells[$r.x[$i] + $q] = $null } }
+        }
+        foreach ($f in $r.fills) { for ($q = $f[0]; $q -lt $f[1]; $q++) { $cells[$q] = "-" } }
+        $screen += (($cells | Where-Object { $null -ne $_ }) -join "").TrimEnd()
+    }
+    , $screen
+}
+function Get-DTableCasesWin($Ctx, $Cases, $Ranges, $EmojiPres) {
+    $res = @()
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.AppendLine($script:DReady)
+    $bsl = [string][char]92
+    $i = 0
+    foreach ($c in $Cases) {
+        $i++
+        $t = ($c.buffer -join "`n").Replace($bsl, $bsl + $bsl).Replace('"', $bsl + '"').Replace("`n", $bsl + "n")
+        [void]$sb.AppendLine((New-DJsEval ('nem.setBufferText("*scratch*", "' + $t + '"); nem.call("markdown-mode")')))
+        [void]$sb.AppendLine("dump cells tc$i")
+    }
+    $ds = Invoke-DDrive $Ctx "display-tablecases" $sb.ToString()
+    $i = 0
+    foreach ($c in $Cases) {
+        $i++
+        if (-not $ds.Contains("tc$i")) { continue }
+        $rows = @(); foreach ($rw in (Get-DRows $ds["tc$i"])) { $rows += , (ConvertFrom-DRow $rw) }
+        $scr = Convert-DRowsToScreen $rows $Ranges $EmojiPres
+        $res += New-IfaceRec -Family display -Id ("tablecase:" + $c.id) -Attrs @{ screen = ($scr -join "`n") }
+    }
+    , $res
+}
 # ---------- §11 罫線（表 11.1 と倍率）----------
 # 仕様: 11.1 の表（符号位置|字|上|右|下|左|破線|丸|字形）を全行取る。取れない行は未抽出。倍率は §11 の文（「太線は細線の N 倍」「細線の太さの N 倍ずつ」）。
 function Get-DBoxSpec($spec) {
@@ -66,6 +132,7 @@ $bt = $script:BT
 # ---------- 仕様のモデル ----------
 $spec = Get-DSpecLines $Ctx "display.md"
 $specReg = Get-SpecRegistry $Ctx
+$tcSpec = Get-DTableCases $spec
 function Get-ScopeWord([string]$s) { if ($s -match "バッファごと") { "buffer" } elseif ($s -match "全体") { "global" } else { "" } }
 # §0 の表
 $items = @()
@@ -159,6 +226,8 @@ if ($Party -eq "spec") {
     Add (New-IfaceRec -Family display -Id "table:example" -Attrs @{ screen = (($screenLines | ForEach-Object { $_.TrimEnd() }) -join "`n") })
     # §11 罫線: 各字の形の表（11.1）と、太線・二重線の倍率（§11 の文）。win は src\boundary\BoxDrawing.cpp の表と定数を静的に読む
     foreach ($r in (Get-DBoxSpec $spec)) { Add $r }
+    foreach ($m in $tcSpec.bad) { Add (New-IfaceRec -Family "_unextracted:display" -Id $m -Attrs @{}) }
+    foreach ($c in $tcSpec.cases) { Add (New-IfaceRec -Family display -Id ("tablecase:" + $c.id) -Attrs @{ screen = ($c.screen -join "`n") }) }
     return $out.ToArray()
 }
 
@@ -287,4 +356,5 @@ Add (New-IfaceRec -Family display -Id "table:example" -Attrs @{ screen = ($scree
 $aligned = (@($tab | Where-Object { $_.fills.Count -gt 0 }).Count -gt 0)
 foreach ($it in $items) { if ($it.attrs.kind -eq "grammar-key") { Add (New-IfaceRec -Family display -Id ("item:" + $it.name) -Attrs @{ kind = "grammar-key"; aligned = [string]$aligned.ToString().ToLower() }) } }
 foreach ($r in (Get-DBoxWin $Ctx)) { Add $r }
+foreach ($r in (Get-DTableCasesWin $Ctx $tcSpec.cases $ranges $emojiPres)) { Add $r }
 $out.ToArray()
