@@ -1,5 +1,5 @@
 {
-  "doc" : "isearch のキー状態とコマンド（ad1-commands 段 1）: キーはキー状態のキーマップ（keymaps.isearch）→ コマンドで引く・where-is は検索中だけ状態のキーマップを引く・検索中でなければ状態のコマンドは誤り・状態のキーマップへ割り当てを足せる（nem.bindKey の keymap）・C-M-s は検索の種類によらず繰り返す・検索中の前置引数は検索を終えない・割り当ての無いキーは検索を終えて普通に処理する・C-w は isearch-yank-word-or-char（Emacs の isearch--yank-char-or-syntax と同じ条件）・マクロには結果だけが 1 つの search-forward で記録される",
+  "doc" : "isearch のキー状態とコマンド（ad1-commands 段 1）: キーはキー状態のキーマップ（keymaps.isearch）→ コマンドで引く・where-is は検索中だけ状態のキーマップを引く・検索中でなければ状態のコマンドは誤り・状態のキーマップへ割り当てを足せる（nem.bindKey の keymap）・C-M-s は検索の種類によらず繰り返す・検索中の前置引数は検索を終えない・割り当ての無いキーは検索を終えて普通に処理する・C-w は isearch-yank-word-or-char（Emacs の isearch--yank-char-or-syntax と同じ条件）・マクロには結果だけが 1 つの search-forward で記録される・describe-bindings は検索中だけ状態の節（isearch）を先頭に出す（文字キーは SPC .. ~ の 1 行）・検索中に呼んだ describe-key の次の 1 打は状態のキーマップで引く（isearch-printing-char）",
   "name" : "26-isearch-commands",
   "steps" : [
     {
@@ -32,6 +32,26 @@
       "expect" : "SPC .. ~"
     },
     {
+      "call" : "describe-bindings",
+      "expect" : null
+    },
+    {
+      "call" : "eval-expression",
+      "args" : { "code" : "var t = nem.call('search-lines', {regexp: 'isearch-repeat-forward|SPC [.][.] ~|isearch-printing-char', buffer: '*Help*'}); (t.indexOf('isearch-repeat-forward') >= 0 && t.indexOf('SPC .. ~') >= 0 && t.indexOf('isearch-printing-char') >= 0) ? 'ok' : 'NG: ' + t.slice(0, 200)" },
+      "expect" : "ok"
+    },
+    {
+      "call" : "describe-key",
+      "expect" : null
+    },
+    {
+      "keys" : "a"
+    },
+    {
+      "call" : "current-message",
+      "expect" : "a runs the command isearch-printing-char"
+    },
+    {
       "keys" : "C-s DEL"
     },
     {
@@ -49,6 +69,15 @@
       "call" : "where-is",
       "args" : { "name" : "isearch-repeat-forward" },
       "expect" : null
+    },
+    {
+      "call" : "describe-bindings",
+      "expect" : null
+    },
+    {
+      "call" : "eval-expression",
+      "args" : { "code" : "var t = nem.call('search-lines', {regexp: 'isearch-repeat-forward|SPC [.][.] ~|find-file', buffer: '*Help*'}); (t.indexOf('isearch-repeat-forward') < 0 && t.indexOf('SPC .. ~') < 0 && t.indexOf('C-x C-f') >= 0) ? 'ok' : 'NG: ' + t.slice(0, 200)" },
+      "expect" : "ok"
     },
     {
       "call" : "beginning-of-buffer"
