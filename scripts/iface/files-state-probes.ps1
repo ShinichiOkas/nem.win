@@ -23,7 +23,7 @@ function Invoke-FsRun([hashtable]$Ctx, [string]$Dir, [string]$Expr, [string[]]$E
     $resultFile = Join-Path $Dir "result.txt"
     if (Test-Path -LiteralPath $resultFile) { Remove-Item -LiteralPath $resultFile -Force }
     $slash = $resultFile.Replace([string][char]92, "/")
-    $lines = @("dump") + @($Before) + @("key M-:", "type nem.setBufferText('*scratch*', ($Expr)); nem.call('write-file', {path: '$slash'}); 1", "key RET") + @($After) + @("dump")
+    $lines = @("dump") + @($Before) + @("key M-:", "type nem.call('create-file', {path: '$slash', text: ($Expr)}); 1", "key RET") + @($After) + @("dump")
     $text = Invoke-IfaceDrive $Ctx $Dir $lines $ExtraArgs
     $res = if (Test-Path -LiteralPath $resultFile) { Read-Utf8 $resultFile } else { $null }
     $first = ($text -split "##### dump")[1]
