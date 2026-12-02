@@ -78,7 +78,7 @@ Windows 専用・ネイティブの Emacs 系エディタ。`../nem.mac`（macOS
 - 新しいファイルの既定は UTF-8・LF（Windows でも CRLF を既定にしない）。バッチだけ ASCII・CRLF（`.gitattributes`）。**`.ps1` だけは UTF-8 BOM 付き**（Windows PowerShell 5.1 が BOM 無しの日本語コメントを誤って読み構文エラーになるため。2026-11-30 骨格の役が確認）
 - Emacs のキーを OS の標準キーより優先する。CUA（Ctrl+C／Ctrl+V）は持たない。Alt＝Meta。Alt+F4・Alt+Space は OS に残し、F10 はメニュー（W-15）
 - 変更したら `scripts/` の自動の試験（仕様の台本・regress など）を通す。ビルドと試験は `scripts/lock.ps1` を通し、ビルドだけの時は `build.ps1 -NoInstall`（付けないと本物の置き場へ入れる）。画面に関わる変更は画面の外の窓の撮影で確かめる（`scripts/launch-check.ps1`）
-- **JS（built-in／user package）の追加・更新だけでは、実行ファイルを作り直さず、`version.txt` の修正番号も上げない**（2026-12-02 利用者「JS増えただけでバイナリビルドしなおせって言ってる？」。上げるのはコア〈C++〉を変えたときだけ。`docs/spec-versioning.md`・`docs/proposal-packages.md` §8）。用語は Emacs 文化に揃える: library・package・built-in・user・feature（「拡張」「extension」「user-mode」を使わない。2026-12-02 利用者「できるだけ用語はemacs文化に沿いたい」）
+- **JS（built-in／user package）の追加・更新だけでは、実行ファイルを作り直さず、`version.txt` の修正番号も上げない**（2026-12-02 利用者「JS増えただけでバイナリビルドしなおせって言ってる？」。上げるのはコア〈C++〉を変えたときだけ。`docs/spec-versioning.md`・`docs/spec-packages.md` §8）。用語は Emacs 文化に揃える: library・package・built-in・user・feature（「拡張」「extension」「user-mode」を使わない。2026-12-02 利用者「できるだけ用語はemacs文化に沿いたい」）
 - 自動化・ビルドのスクリプトは PowerShell（`.ps1`）。bash は使わない
 - 環境は `install.bat`（clone と pull の後はこれだけで整う。Build Tools・CMake・submodule の確認）
 - `CLAUDE.md` と `GEMINI.md` は同じ内容に保つ
