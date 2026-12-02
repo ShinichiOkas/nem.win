@@ -191,13 +191,18 @@ class ISearch final : public KeyState {
   // そうでなければ forward-char（1 文字）。これを count 回。ポイントの直前の文字は見ない。
   // 検索語にまだ大文字が無ければ小文字にして足す（足した語が大小の区別を持ち込まない。Emacs の search-upper-case = not-yanks）。
   // 正規表現の検索では正規表現の記号を逃がして足す。
-  // 語の文字は concepts §3.4（forward-word と同じ定義。_ を含む。決定: forward-word を呼ぶ条件なので、語の定義を forward-word とそろえる）
+  // 語の文字は Emacs の語の構文（w。_ は含めない。#61）。足す範囲は char-after か、その次の文字が語なら語の終わりまで、そうでなければ 1 文字
   void yankWord(Editor& ed, long long count) {
     Buffer* b = ed.buffer(buffer_);
     if (!b) return;
     const Pos n = b->size();
     const Pos p = b->isearchMatch ? b->isearchMatch->second : b->point();
-    auto wordAt = [&](Pos i) { return i >= 0 && i < n && wordChar(b->substring(i, i + 1)); };
+    // 語の構文は w だけ（Emacs の標準の構文表。_ は記号で語でない。isearch--yank-char-or-syntax の '(?w)。#61）
+    auto wordAt = [&](Pos i) {
+      if (i < 0 || i >= n) return false;
+      const std::wstring g = b->substring(i, i + 1);
+      return g != L"_" && wordChar(g);
+    };
     Pos e = p;
     for (long long i = 0; i < count && e < n; ++i) {
       if (wordAt(e) || wordAt(e + 1)) {

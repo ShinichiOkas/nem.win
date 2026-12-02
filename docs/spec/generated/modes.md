@@ -70,7 +70,7 @@
 | `type` | `{"fg":{"indexed":6}}` |
 | `url` | `{"fg":{"named":"secondary"}}` |
 | `variable` | `{"fg":{"indexed":4}}` |
-| `warning` | `{"fg":{"indexed":3}}` |
+| `warning` | `{"bold":true,"fg":{"named":"orange"}}` |
 
 ## フック
 

@@ -99,6 +99,9 @@ class Text {
   void setUndoRecording(bool on);     // 端末のバッファは記録しない
   bool canUndo() const;
   Result<Pos> undoOnce();             // 1 回分を戻し、ポイントの行き先を返す。尽きたら "No further undo information"
+  // 取り消しの記録の「いまの状態の印」。同じ印なら同じ本文（取り消しで保存した状態まで戻ったかを知る。Emacs の primitive-undo の `(t . TIME)`）。
+  // 記録を捨てた（resetContent・記録しない書き換え）後は新しい印になり、前の印とは決して一致しない。
+  std::uint64_t undoMark() const;
 
   // ---- 差分の購読
   // since より後の差分。古すぎて捨てた差分を含むなら空で、truncated が真（読み手は全部を作り直す）。

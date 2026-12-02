@@ -3,6 +3,7 @@
 // 名前を付けたマクロは ~/.nem/macros.json（files-state §1.5）。書く前に読み直し、知らない項目も残す。
 #include <algorithm>
 #include <map>
+#include <optional>
 
 #include "EditCommon.h"
 #include "nem/core/Persist.h"
@@ -18,6 +19,12 @@ struct MacroState {
   std::map<std::wstring, Calls> named;
   int replaying = 0;
   int mxDepth = -1;  // M-x の本体の中の深さ（そこで run したコマンドは「いちばん外側」として記録する）
+  // 直前の記録（誤りで終わったら捨てる。Emacs の cancel-kbd-macro-events）。serial は記録した runCommand の通し番号
+  struct Undo {
+    unsigned long long serial = 0;
+    std::size_t size = 0;                // 記録の前の件数
+    std::optional<Invocation> lastCopy;  // 記録の前の最後の 1 件（1 字ずつの結合で書き換わるので）
+  } lastRecord;
 };
 using StatePtr = std::shared_ptr<MacroState>;
 
@@ -182,7 +189,23 @@ void registerMacroCommands(Editor& ed) {
     if (!s->recording || s->replaying || e->minibufferSelected()) return;
     const int depth = e->commands().depth();
     if (depth > 0 && depth != s->mxDepth) return;
+    s->lastRecord.serial = e->runSerial();
+    s->lastRecord.size = s->current.size();
+    s->lastRecord.lastCopy = s->current.empty() ? std::nullopt : std::optional<Invocation>(s->current.back());
     append(s->current, inv);
+  };
+  // 対話で走らせたコマンドが誤りで終わったら、そのコマンドを記録から捨てて定義を終える（W-16 の 5・S-90。Emacs の
+  // command-error-default-function → discard-input → cancel-kbd-macro-events と end_kbd_macro）。最後のマクロは、捨てた後の記録になる
+  ed.onCommandError = [e, s](unsigned long long serial) {
+    if (!s->recording || e->minibufferSelected()) return;
+    if (s->lastRecord.serial == serial && s->lastRecord.serial != 0) {
+      if (s->current.size() > s->lastRecord.size) s->current.erase(s->current.begin() + static_cast<std::ptrdiff_t>(s->lastRecord.size), s->current.end());
+      if (s->lastRecord.lastCopy && !s->current.empty()) s->current.back() = *s->lastRecord.lastCopy;
+    }
+    s->lastRecord.serial = 0;
+    s->recording = false;
+    s->last = std::move(s->current);
+    s->current.clear();
   };
   if (Command* c = ed.commands().findMutable(L"execute-extended-command")) {
     if (auto body = c->body) {

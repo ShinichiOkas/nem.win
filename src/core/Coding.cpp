@@ -96,7 +96,8 @@ LineEnding normalizeLineEndings(std::wstring& text) {
     std::wstring out;
     out.reserve(text.size());
     for (size_t i = 0; i < text.size(); ++i) {
-        if (text[i] == L'\r' && i + 1 < text.size() && text[i + 1] == L'\n') continue; // CR LF の CR を落とす
+        if (text[i] == L'' && i + 1 < text.size() && text[i + 1] == L'
+') continue; // CR LF の CR を落とす
         out.push_back(text[i]);
     }
     text = std::move(out);

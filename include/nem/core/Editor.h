@@ -64,7 +64,15 @@ class Buffer {
   std::optional<std::pair<Pos, Pos>> region() const;
 
   bool modified() const { return modified_; }
-  void setModified(bool m) { modified_ = m; }
+  // 偽にしたとき、その時点の取り消しの印を覚える（保存した状態。undo でそこまで戻ったら変更の印を下ろす。concepts §2.6・Emacs の primitive-undo）
+  void setModified(bool m) {
+    modified_ = m;
+    if (!m) cleanMark_ = text.undoMark();
+  }
+  // 取り消しの後で呼ぶ: 保存した状態まで戻っていれば変更の印を下ろす
+  void settleModifiedAfterUndo() {
+    if (text.undoMark() == cleanMark_) modified_ = false;
+  }
 
   std::wstring lineText(LineNo l) const { return text.lineText(l); }
   LineNo currentLine() const { return text.lineOf(point()); }
@@ -111,6 +119,7 @@ class Buffer {
   text::MarkerId point_;
   std::optional<text::MarkerId> mark_;
   bool modified_ = false;
+  std::uint64_t cleanMark_ = 0;  // 変更の印が最後に下りた時点の text.undoMark()
   const ModeRegistry* modeRegistry_ = nullptr;
 };
 
@@ -551,6 +560,11 @@ class Editor {
   void runDueTimers(std::chrono::steady_clock::time_point now);
   std::optional<std::chrono::steady_clock::time_point> nextTimer() const;
   bool dirty = true;                           // 次に写しを出す
+  // 対話で走らせたコマンド（キー・M-x）が誤りで終わった。Emacs の command-error-default-function が呼ぶ discard-input に当たる
+  // （定義中のキーボードマクロは、その誤りのコマンドを捨てて定義を終える。ミニバッファの C-g〈quit〉はここに来ない）。
+  // 引数は、そのコマンドを始めた runCommand の通し番号（runSerial()）
+  std::function<void(unsigned long long)> onCommandError;
+  unsigned long long runSerial() const { return runSerial_; }
   std::function<void()> redisplay;             // 本体の中で長く待つ間にいまの画面を出す（sleep-for・features §21。Core が入れる）
 
  private:
@@ -571,6 +585,7 @@ class Editor {
   std::vector<view::PreviewView> previews_;
   std::wstring echo_;
   std::wstring lastCommand_, thisCommand_;
+  unsigned long long runSerial_ = 0;
   std::optional<long long> prefix_;
   bool exitRequested_ = false;
   bool dark_ = false;

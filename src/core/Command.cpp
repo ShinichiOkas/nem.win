@@ -160,7 +160,7 @@ Value CommandRegistry::execute(const Command& c, Value checkedArgs, bool interac
         --depth_;
         if (!quiet) {
             if (hooks.afterBody) hooks.afterBody(c.name);
-            if (depth_ == 0 && hooks.setLastCommand && !keepsLastCommand(c.name)) hooks.setLastCommand(c.name);
+            if ((depth_ == 0 || replaying) && hooks.setLastCommand && !keepsLastCommand(c.name)) hooks.setLastCommand(c.name);
         }
         throw;
     }
@@ -169,8 +169,8 @@ Value CommandRegistry::execute(const Command& c, Value checkedArgs, bool interac
         // 6. 本体の後
         if (hooks.afterBody) hooks.afterBody(c.name);
         if (hooks.afterSuccess) hooks.afterSuccess(c.name);
-        // 7. 直前のコマンド（いちばん外側だけ）
-        if (depth_ == 0 && hooks.setLastCommand && !keepsLastCommand(c.name)) hooks.setLastCommand(c.name);
+        // 7. 直前のコマンド（いちばん外側と、マクロの再生で流れた 1 つ 1 つ。Emacs の execute-kbd-macro は 1 つ 1 つを command_loop_1 で走らせる）
+        if ((depth_ == 0 || replaying) && hooks.setLastCommand && !keepsLastCommand(c.name)) hooks.setLastCommand(c.name);
     }
     return result;
 }

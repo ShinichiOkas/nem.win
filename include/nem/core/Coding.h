@@ -85,7 +85,7 @@ LineEnding parseEolName(const std::wstring& value);
 // 対話の補完の候補（§3.6）
 std::vector<std::wstring> codingNameCandidates();
 
-// 改行の判定: CR LF が 1 つでもあれば crlf とし、すべての CR LF を LF にする（単独の CR は残す）。
+// 改行の判定: 最初の 3 つの改行がそろって CR LF なら crlf とし、すべての CR LF を LF にする。混在は lf（CR は文字のまま残る。S-39）。
 LineEnding normalizeLineEndings(std::wstring& text);
 
 } // namespace nem::core

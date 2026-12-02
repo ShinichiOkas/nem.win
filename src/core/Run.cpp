@@ -16,15 +16,19 @@ void Editor::runCommand(const std::wstring& requested, std::optional<long long> 
   const std::optional<long long> saved = prefix_;
   prefix_ = prefix;
   thisCommand_.clear();
+  if (impl_->runDepth == 0) ++runSerial_;
+  const unsigned long long serial = runSerial_;
   ++impl_->runDepth;
   try {
     commands_.run(name, prefix, typed, nullptr, eventKey);
   } catch (const NemError& e) {
     message(e.message);
     beep();
+    if (onCommandError) onCommandError(serial);
   } catch (const std::exception& e) {
     message(name + L": " + utf8ToWide(e.what()));
     beep();
+    if (onCommandError) onCommandError(serial);
   }
   --impl_->runDepth;
   prefix_ = saved;
@@ -38,6 +42,7 @@ void Editor::runCommand(const std::wstring& requested, std::optional<long long> 
     } catch (const NemError& e) {
       message(e.message);
       beep();
+      if (onCommandError) onCommandError(serial);
     }
     --impl_->runDepth;
   }
@@ -71,9 +76,15 @@ void Editor::installExecuteHooks() {
     Buffer& b = e->working();
     e->impl_->versionBeforeBody = b.text.version();
     e->impl_->bufferBeforeBody = b.id.v;
-    // 続けて打った字・続けて消した字は 1 回の取り消しにまとめる（concepts §6.1。直前が同じ名前なら区切らない・上限は無い）
+    // 続けて打った字・続けて消した字は 1 回の取り消しにまとめる（concepts §6.1。直前が同じ名前なら区切らない。
+    // 1 つの束は 20 コマンドまで。Emacs の amalgamating-undo-limit の既定）
+    constexpr int kAmalgamatingUndoLimit = 20;
     const bool joins = name == L"self-insert-command" || name == L"delete-char" || name == L"delete-backward-char";
-    if (joins && e->lastCommand_ == name) return;
+    if (joins && e->lastCommand_ == name && e->impl_->amalgamated < kAmalgamatingUndoLimit) {
+      ++e->impl_->amalgamated;
+      return;
+    }
+    e->impl_->amalgamated = joins ? 1 : 0;
     if (name != L"undo") b.text.undoBoundary();
   };
   commands_.hooks.afterBody = [e](const std::wstring&) {

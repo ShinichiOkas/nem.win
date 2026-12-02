@@ -11,8 +11,7 @@ struct Register {
   std::wstring text;
   BufferId buffer;
   text::MarkerId marker{};
-  std::wstring bufferName;                    // 位置はバッファを名前で覚える（concepts §11）
-  std::shared_ptr<Pos> last{};                // バッファを閉じた時の目印の位置
+  // 位置はバッファそのもの（id）と目印で覚える（Emacs の marker）。バッファを閉じたら位置を失う（同名で作り直しても飛ばない）
 };
 using Registers = std::map<std::wstring, Register>;
 
@@ -64,7 +63,7 @@ void registerRegisterCommands(Editor& ed) {
     if (!r) throw NemError(L"The mark is not set now, so there is no region");
     const std::wstring name = c.string(L"register");
     release(name);
-    (*regs)[name] = Register{true, b.substring(r->first, r->second), {}, {}, {}, {}};
+    (*regs)[name] = Register{true, b.substring(r->first, r->second), {}, {}};
     b.markActive = false;
     e->message(L"Copied to register " + name);
     return Value::null();
@@ -91,13 +90,7 @@ void registerRegisterCommands(Editor& ed) {
     const std::wstring name = c.string(L"register");
     release(name);
     const text::MarkerId marker = b.text.addMarker(b.point());
-    auto last = std::make_shared<Pos>(b.point());
-    Buffer* kept = &b;
-    // レジスタを上書きしたら目印は外れる。その時は last も捨てられるので、閉じる時に何もしない
-    b.onKill.push_back([kept, marker, weak = std::weak_ptr<Pos>(last)] {
-      if (auto p = weak.lock()) *p = kept->text.markerPos(marker);
-    });
-    (*regs)[name] = Register{false, {}, b.id, marker, b.name, last};
+    (*regs)[name] = Register{false, {}, b.id, marker};
     e->message(L"Saved position in register " + name);
     return Value::null();
   });
@@ -106,9 +99,9 @@ void registerRegisterCommands(Editor& ed) {
   Command& jump = ed.implement(L"jump-to-register", [e, regs](const CallContext& c) {
     auto it = regs->find(c.string(L"register"));
     if (it == regs->end() || it->second.isText) throw NemError(L"Register doesn't contain a buffer position");
-    Buffer* target = e->findBuffer(it->second.bufferName);
+    Buffer* target = e->buffer(it->second.buffer);  // 閉じたバッファの id では見つからない（同名で作り直したバッファへは飛ばない）
     if (!target) throw NemError(L"That register's buffer no longer exists");
-    const Pos p = target->id == it->second.buffer ? target->text.markerPos(it->second.marker) : target->text.clamp(*it->second.last);
+    const Pos p = target->text.markerPos(it->second.marker);
     if (e->working().id != target->id) e->switchToBuffer(*target);
     target->setPoint(p);
     return Value::null();

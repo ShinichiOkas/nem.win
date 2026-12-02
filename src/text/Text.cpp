@@ -30,6 +30,7 @@ std::vector<Line> splitLines(std::wstring_view s, bool keepTail) {
 // 取り消しの記録 1 件。位置は UTF-16（書記素がまとまり直しても逆の操作が正確になる）。
 struct UndoRecord {
   bool boundary = false;
+  std::uint64_t serial = 0;  // 区切りでない記録の通し番号（Text::undoMark）
   U16 at = 0;
   std::wstring removed;
   std::wstring inserted;
@@ -53,6 +54,8 @@ struct Text::Impl {
   std::vector<Marker> markers;
   std::vector<std::uint32_t> freeMarkers;
   std::vector<UndoRecord> undo;
+  std::uint64_t nextSerial = 1;
+  std::uint64_t baseMark = 0;  // 記録が空（または区切りだけ）のときの印。捨てるたびに新しくする
   bool recording = true;
 
   Pos size() const { return tree.sum().graphemes; }
@@ -181,10 +184,12 @@ struct Text::Impl {
       r.at = from;
       r.removed = substringU16(from, to);
       r.inserted = std::wstring(s);
+      r.serial = nextSerial++;
       replaceU16(from, to, s);
       undo.push_back(std::move(r));
     } else {
       undo.clear();  // 記録しない書き換えの後は、前の記録の位置が合わない
+      baseMark = nextSerial++;
       replaceU16(from, to, s);
     }
   }
@@ -285,6 +290,7 @@ Status Text::replace(Pos start, Pos end, std::wstring_view s) {
 void Text::resetContent(std::wstring_view s) {
   impl_->tree.reset(splitLines(s, true));
   impl_->undo.clear();
+  impl_->baseMark = impl_->nextSerial++;
   impl_->changes.clear();
   impl_->changeFloor = ++impl_->version;
   for (Marker& m : impl_->markers)
@@ -328,6 +334,11 @@ void Text::undoBoundary() {
   impl_->undo.push_back(std::move(r));
 }
 void Text::setUndoRecording(bool on) { impl_->recording = on; }
+std::uint64_t Text::undoMark() const {
+  for (auto it = impl_->undo.rbegin(); it != impl_->undo.rend(); ++it)
+    if (!it->boundary) return it->serial;
+  return impl_->baseMark;
+}
 bool Text::canUndo() const {
   for (const auto& r : impl_->undo)
     if (!r.boundary) return true;

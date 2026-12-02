@@ -168,6 +168,8 @@ void registerBasicCommands(Editor& ed) {
   // nem.message の本体（js-api §3.1・ad1-commands §8.1）。エコー領域に出すだけ
   ed.implement(L"message", v([e](const CallContext& c) { e->message(c.string(L"text")); }));
   // nem.setBufferText の本体（同）。名前のバッファを丸ごと置き換える。無ければ作る。選んでいるバッファ・窓・ポイントは変えない。読み取り専用でも書く
+  // いまのバッファの変更の印（Emacs の set-buffer-modified-p）。偽にしたその時点の本文が「保存した状態」になる（undo で戻ると下りる）
+  ed.implement(L"set-buffer-modified-p", v([e](const CallContext& c) { e->working().setModified(c.boolean(L"flag", false)); }));
   ed.implement(L"set-buffer-text", v([e](const CallContext& c) { e->getOrCreate(c.string(L"name")).setTextKeepingUndo(c.string(L"text")); }));
   // Emacs の set-buffer-modified-p（S-48）。変更の印を flag にする。戻り値は flag。いまのバッファが対象（引数・戻り値の型は登録簿）
   {
@@ -416,6 +418,7 @@ void registerBasicCommands(Editor& ed) {
                    if (!r.status.isOk()) throw NemError(r.status.message);
                    b.setPoint(r.value);
                    b.setModified(true);
+                   b.settleModifiedAfterUndo();  // 保存した状態まで戻れば変更の印を下ろす（Emacs の primitive-undo）
                  }
                  e->message(L"Undo");
                }));

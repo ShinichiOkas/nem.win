@@ -78,7 +78,7 @@ void Buffer::setContent(std::wstring_view s, bool keepPoint) {
   const Pos p = point();
   text.resetContent(s);
   text.setMarker(point_, keepPoint ? text.clamp(p) : 0);
-  modified_ = false;
+  setModified(false);
   markActive = false;
 }
 void Buffer::setTextKeepingUndo(std::wstring_view s) {
@@ -93,8 +93,14 @@ void Buffer::setTextKeepingUndo(std::wstring_view s) {
     text.undoBoundary();
     text.setMarker(point_, text.clamp(p));
     markActive = false;
+    // ファイルを訪れているバッファは、書き換えたら変更ありにする（Emacs の insert・erase-buffer と同じ。S-48）。
+    // ファイルの無い特殊なバッファ（*Hanoi*・*Tick* など。描画に使う）は今までどおり変更なし（js-api §3.1）
+    if (file.path) {
+      modified_ = true;
+      return;
+    }
   }
-  modified_ = file.path.has_value();  // ファイルを訪れているバッファは変更あり（Emacs の insert・erase-buffer と同じ。S-48）。特殊なバッファは変更なし
+  if (!file.path) setModified(false);
 }
 void Buffer::appendOutput(std::wstring_view s) {
   if (s.empty()) return;
