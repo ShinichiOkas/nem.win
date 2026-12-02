@@ -58,7 +58,7 @@
 | `dabbrev-expand` | `M-/` |  | `null`  | write | ✓ |  | ポイントの前の語を、バッファにある語で補う（M-/。続けて押すと次の候補。近い順: 前 → 後ろ → ほかのバッファ） |
 | `delete-backward-char` | `C-h` `DEL` | count:integer=`1` | `null`  | write | ✓ |  | ポイントの前の count 文字を消す |
 | `delete-char` | `<deletechar>` `C-d` | count:integer=`1` | `null`  | write | ✓ |  | ポイントの後ろの count 文字を消す（負なら前） |
-| `delete-frame` | `C-x 5 0` |  | `null`  | write | ✓ |  | いまのフレームを閉じる（C-x 5 0） |
+| `delete-frame` | `C-x 5 0` | frame:integer=null | `null`  | write | ✓ |  | フレームを閉じる（C-x 5 0）。frame を省くといまのフレーム。最後の 1 つは閉じられない（窓の閉じるボタンは最後の 1 つなら save-buffers-kill-terminal を呼ぶ） |
 | `delete-kbd-macro` |  | **name**:string | `null`  | write |  | ✓ | 名前を付けたマクロを消す（保存からも） |
 | `delete-other-frames` | `C-x 5 1` |  | `null`  | write | ✓ |  | いまのフレームだけを残す（C-x 5 1） |
 | `delete-other-windows` | `C-x 1` |  | `null`  | write | ✓ |  | いまの窓だけにする |
@@ -97,6 +97,7 @@
 | `doctor-quit` | `C-c C-q (doctor-mode)` | args:object=null | `null`  | write | ✓ |  | doctor: 会話を終えて *doctor* を閉じる |
 | `doctor-send` | `RET (doctor-mode)` | args:object=null | `null`  | write | ✓ |  | doctor: 入力欄の文を LLM へ送る |
 | `downcase-word` | `M-l` |  | `null`  | write |  |  | （未実装）未実装 |
+| `drag-region` |  |  | `null`  | write |  |  | 領域の文字を OS のドラッグで外へ出す（領域の中を左ボタンで押して引いたとき。ボタンを離していれば何もしない） |
 | `end-kbd-macro` | `C-x )` |  | `integer` 記録したコマンドの数 | write |  |  | キーボードマクロの記録を終える（C-x )） |
 | `end-of-buffer` | `M->` `> (special-mode)` |  | `null`  | write | ✓ |  | バッファの末尾へ（元の位置にマークを置く） |
 | `erase-buffer` |  |  | `null`  | write | ✓ |  | いまのバッファを空にする |
@@ -105,7 +106,7 @@
 | `execute-extended-command` | `M-x` | **command**:string<br>prefix:integer=null | `null`  | write |  | ✓ | 名前でコマンドを実行する（M-x） |
 | `exit-minibuffer` | `C-j (minibuffer)` `C-m (minibuffer)` `RET (minibuffer)` |  | `null`  | write |  |  | ミニバッファの入力を確定する |
 | `fill-paragraph` | `M-q` |  | `null`  | write | ✓ |  | 段落を fill-column の幅に詰め直す（M-q。行頭の // や # はそろえる） |
-| `find-file` | `C-x C-f` | **path**:string | `string` バッファ名 | write | ✓ | ✓ | ファイルを開いて表示する（無ければ新しいバッファ） |
+| `find-file` | `C-x C-f` | **path**:string<br>line:integer=null<br>column:integer=null | `string` バッファ名 | write | ✓ | ✓ | ファイルを開いて表示する（無ければ新しいバッファ）。line があればその行（column があればその桁）へ移り、窓の中央に寄せる（OS から行つきで開く・ジャンプリスト・コマンドラインの +行 もこのコマンドを呼ぶ） |
 | `find-file-other-frame` | `C-x 5 C-f` `C-x 5 f` | **path**:string | `string` バッファ名 | write | ✓ | ✓ | ファイルを新しいフレームで開く（C-x 5 f） |
 | `forward-char` | `<right>` `C-f` | count:integer=`1` | `null`  | write | ✓ |  | ポイントを count 文字進める |
 | `forward-word` | `M-f` | count:integer=`1` | `null`  | write | ✓ |  | count 語進める |
@@ -235,6 +236,7 @@
 | `set-mark` |  | **position**:integer | `null`  | write | ✓ |  | 位置 position にマークを置き、領域を有効にする |
 | `set-mark-command` | `C-@` `C-SPC` |  | `null`  | write | ✓ |  | ポイントにマークを置き、領域を有効にする |
 | `set-option` |  | **name**:string<br>**value**:any<br>local:boolean=`false` | `null`  | write | ✓ | ✓ | 設定項目 name に value を設定する（local: いまのバッファにだけ） |
+| `share-region` |  |  | `null`  | write |  |  | 選んでいる窓の領域（C-SPC で選んだ範囲）を OS の共有の画面へ送る（メニューの共有）。範囲が無ければ「共有する範囲がありません」と出す |
 | `shell` |  |  | `string` バッファ名 | write | ✓ |  | バッファの中でシェルを開く（M-x terminal と同じ。行単位の shell-mode は保留） |
 | `shell-command` | `M-!` | **command**:string<br>insert:boolean=`false` | `object\|string` {status, output, timedOut}（& のときは端末のバッファ名） | write | ✓ | ✓ | シェルのコマンドを走らせて出力を見せる（M-!。insert が真ならポイントに入れる・C-u M-!） |
 | `shell-command-on-region` | `M-\|` | **command**:string<br>replace:boolean=`false` | `object` {status, output, timedOut} | write | ✓ | ✓ | 領域を標準入力にしてシェルのコマンドを走らせる（M-\|。replace が真なら領域を出力で置き換える・C-u M-\|） |

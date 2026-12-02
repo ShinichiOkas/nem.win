@@ -6,11 +6,10 @@ include/nem/core/Editor.h	177	R2	virtual bool onText(Editor& ed, const std::wstr
 include/nem/core/Editor.h	217	R2	virtual bool key(Editor& ed, const std::wstring& rawKey) = 0; // 真なら食べた（前置きの途中・ミニバッファでは呼ばない）	KeyReader・CellSource の仮想の入口の宣言。読み取りの状態をキーマップを持つ状態へ統一したら（spec/ad1-commands.md §9 の段 2）消す。CellSource::key・text は端末のキー振り分けを端末のキーマップへ移したとき（段 4）、mouse はマウスをキー事象にしたとき（段 5）に消す
 include/nem/core/Editor.h	218	R2	virtual bool text(Editor& ed, const std::wstring& s) = 0; // IME の確定文字列。真なら食べた	KeyReader・CellSource の仮想の入口の宣言。読み取りの状態をキーマップを持つ状態へ統一したら（spec/ad1-commands.md §9 の段 2）消す。CellSource::key・text は端末のキー振り分けを端末のキーマップへ移したとき（段 4）、mouse はマウスをキー事象にしたとき（段 5）に消す
 include/nem/core/Editor.h	219	R2	virtual bool mouse(Editor& ed, Window& w, const input::MouseEvent& e) = 0; // 真なら中核の既定の処理をしない	KeyReader・CellSource の仮想の入口の宣言。読み取りの状態をキーマップを持つ状態へ統一したら（spec/ad1-commands.md §9 の段 2）消す。CellSource::key・text は端末のキー振り分けを端末のキーマップへ移したとき（段 4）、mouse はマウスをキー事象にしたとき（段 5）に消す
-src/app/Conformance.cpp	221	R5	ed.switchToBuffer(b);	検査用の実行器の前提づくり（*scratch* を選ぶ。台本の初期化で、利用者の操作ではない）。台本の前提を cd・switch-to-buffer 相当のコマンド経由に直すか対象外に決める（段 5 の監査）
-src/app/Conformance.cpp	223	R5	if (b.size() > 0) b.erase(0, b.size());	検査用の実行器の前提づくり（*scratch* を空にする・変更の印を消す。台本の初期化で、利用者の操作ではない）。台本の前提を cd・erase 相当のコマンド経由に直すか対象外に決める（段 5 の監査）
-src/app/Conformance.cpp	224	R5	b.setPoint(0);	検査用の実行器の前提づくり（*scratch* を空にしてポイントを 0 へ。台本の実行の初期化で、利用者の操作ではない）。台本の前提を cd・erase 相当のコマンド経由に直すか対象外に決める（段 5 の監査）
-src/app/Conformance.cpp	225	R5	b.setModified(false);	検査用の実行器の前提づくり（*scratch* を空にする・変更の印を消す。台本の初期化で、利用者の操作ではない）。台本の前提を cd・erase 相当のコマンド経由に直すか対象外に決める（段 5 の監査）
-src/core/Core.cpp	90	R6	if (exists && !editor.deleteFrame(x.frame)) {	窓の閉じる事象が deleteFrame を直接呼ぶ。delete-frame に frame 引数を足して名前で呼ぶ（段 5）
+src/app/Conformance.cpp	251	R5	ed.switchToBuffer(b);	検査用の実行器の前提づくり（*scratch* を選ぶ。台本の初期化で、利用者の操作ではない）。台本の前提を cd・switch-to-buffer 相当のコマンド経由に直すか対象外に決める（段 5 の監査）
+src/app/Conformance.cpp	253	R5	if (b.size() > 0) b.erase(0, b.size());	検査用の実行器の前提づくり（*scratch* を空にする・変更の印を消す。台本の初期化で、利用者の操作ではない）。台本の前提を cd・erase 相当のコマンド経由に直すか対象外に決める（段 5 の監査）
+src/app/Conformance.cpp	254	R5	b.setPoint(0);	検査用の実行器の前提づくり（*scratch* を空にしてポイントを 0 へ。台本の実行の初期化で、利用者の操作ではない）。台本の前提を cd・erase 相当のコマンド経由に直すか対象外に決める（段 5 の監査）
+src/app/Conformance.cpp	255	R5	b.setModified(false);	検査用の実行器の前提づくり（*scratch* を空にする・変更の印を消す。台本の初期化で、利用者の操作ではない）。台本の前提を cd・erase 相当のコマンド経由に直すか対象外に決める（段 5 の監査）
 src/core/CoreCommands.cpp	275	R3	ed.implement(L"universal-argument", nothing([e](const CallContext&) { e->handleKey(L"C-u"); }));	universal-argument・negative-argument・digit-argument が handleKey を呼ぶ逆向き。前置引数の状態を直接変える作りに直す（段 2・§5.1）
 src/core/CoreCommands.cpp	276	R3	ed.implement(L"negative-argument", nothing([e](const CallContext&) { e->handleKey(L"M--"); }));	universal-argument・negative-argument・digit-argument が handleKey を呼ぶ逆向き。前置引数の状態を直接変える作りに直す（段 2・§5.1）
 src/core/CoreCommands.cpp	281	R3	e->handleKey(L"M-" + d);	universal-argument・negative-argument・digit-argument が handleKey を呼ぶ逆向き。前置引数の状態を直接変える作りに直す（段 2・§5.1）
@@ -29,27 +28,27 @@ src/core/Modes.cpp	537	R7	{L"s", L"dired-sort-toggle-or-edit"}, {L"u", L"dired-u
 src/core/Modes.cpp	539	R7	{{L"RET", L"buffer-menu-this-window"}, {L"f", L"buffer-menu-this-window"}});	registerCoreModes の中の機能のモード（special・customize・dired・buffer-menu・compilation）のキー表。AD-5「コアのままでよい」機能と一体のモードで、恒久の例外（ad1-commands §5.5 の 3。空にしない）。言語モード・markdown は JS の built-in が宣言する
 src/core/Modes.cpp	541	R7	{{L"C-c C-c", L"compile-goto-error"}, {L"C-c C-k", L"kill-compilation"}, {L"RET", L"compile-goto-error"},	registerCoreModes の中の機能のモード（special・customize・dired・buffer-menu・compilation）のキー表。AD-5「コアのままでよい」機能と一体のモードで、恒久の例外（ad1-commands §5.5 の 3。空にしない）。言語モード・markdown は JS の built-in が宣言する
 src/core/Modes.cpp	542	R7	{L"n", L"compilation-next-error"}, {L"p", L"compilation-previous-error"}});	registerCoreModes の中の機能のモード（special・customize・dired・buffer-menu・compilation）のキー表。AD-5「コアのままでよい」機能と一体のモードで、恒久の例外（ad1-commands §5.5 の 3。空にしない）。言語モード・markdown は JS の built-in が宣言する
-src/core/Run.cpp	57	R1	std::wstring s = L"C-u";	前置引数の表示用の文字列（C-u）の組み立て。前置引数をコマンドに直す段 2 で、キー名の整形を鍵の層の関数へ
-src/core/Run.cpp	160	R1	if (k == L"C-u") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	166	R1	if (k == L"M--") { // 数字の後の M-- は符号を返す（M-5 M-- は −5）	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	171	R1	std::wstring bare = k.size() == 3 && k.compare(0, 2, L"M-") == 0 ? k.substr(2) : k;	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	178	R1	if (!impl_->prefixDigitsDone && !impl_->prefixHasDigits && !impl_->prefixNegative && bare == L"-") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	183	R1	} else if (k == L"C-u") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	191	R1	} else if (k.size() == 3 && k.compare(0, 2, L"M-") == 0 && (isDigitKey(k.substr(2), d) || k[2] == L'-')) {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	194	R1	impl_->prefixHasDigits = k[2] != L'-';	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	195	R1	impl_->prefixNegative = k[2] == L'-';	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	366	R1	handleKey(s == L" " ? std::wstring(L"SPC") : s);	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	402	R1	if (!minibufferSelected() || !impl_->mb->complete || !impl_->mb->spaceCompletes || (text != L" " && text != L"?")) return false;	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	403	R1	runCommand(text == L" " ? L"minibuffer-complete-word" : L"minibuffer-completion-help");	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	784	R1	if (key == L"C-g") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	802	R1	if (key == L"y" || key == L"SPC" || key == L"n" || key == L"DEL") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	804	R1	const bool yes = key == L"y" || key == L"SPC";	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	807	R1	} else if (key == L"C-g") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
-src/core/Run.cpp	778	R2	class OneChar final : public KeyReader {	OneChar（read-char。段 3 で免除の規則）・YesNoKey（y-or-n-p。段 2 で y-or-n-p のキーマップに）
-src/core/Run.cpp	781	R2	bool onKey(Editor& ed, const std::wstring& key) override {	OneChar（read-char。段 3 で免除の規則）・YesNoKey（y-or-n-p。段 2 で y-or-n-p のキーマップに）
-src/core/Run.cpp	798	R2	class YesNoKey final : public KeyReader {	OneChar（read-char。段 3 で免除の規則）・YesNoKey（y-or-n-p。段 2 で y-or-n-p のキーマップに）
-src/core/Run.cpp	801	R2	bool onKey(Editor& ed, const std::wstring& key) override {	OneChar（read-char。段 3 で免除の規則）・YesNoKey（y-or-n-p。段 2 で y-or-n-p のキーマップに）
-src/core/Run.cpp	366	R3	handleKey(s == L" " ? std::wstring(L"SPC") : s);	handleText の SPC を handleKey("SPC") へ渡す内部の翻訳。鍵の層の関数に寄せて handleKey を呼ばない作りへ（段 3）
+src/core/Run.cpp	56	R1	std::wstring s = L"C-u";	前置引数の表示用の文字列（C-u）の組み立て。前置引数をコマンドに直す段 2 で、キー名の整形を鍵の層の関数へ
+src/core/Run.cpp	159	R1	if (k == L"C-u") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	165	R1	if (k == L"M--") { // 数字の後の M-- は符号を返す（M-5 M-- は −5）	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	170	R1	std::wstring bare = k.size() == 3 && k.compare(0, 2, L"M-") == 0 ? k.substr(2) : k;	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	177	R1	if (!impl_->prefixDigitsDone && !impl_->prefixHasDigits && !impl_->prefixNegative && bare == L"-") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	182	R1	} else if (k == L"C-u") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	190	R1	} else if (k.size() == 3 && k.compare(0, 2, L"M-") == 0 && (isDigitKey(k.substr(2), d) || k[2] == L'-')) {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	193	R1	impl_->prefixHasDigits = k[2] != L'-';	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	194	R1	impl_->prefixNegative = k[2] == L'-';	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	365	R1	handleKey(s == L" " ? std::wstring(L"SPC") : s);	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	401	R1	if (!minibufferSelected() || !impl_->mb->complete || !impl_->mb->spaceCompletes || (text != L" " && text != L"?")) return false;	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	402	R1	runCommand(text == L" " ? L"minibuffer-complete-word" : L"minibuffer-completion-help");	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	783	R1	if (key == L"C-g") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	801	R1	if (key == L"y" || key == L"SPC" || key == L"n" || key == L"DEL") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	803	R1	const bool yes = key == L"y" || key == L"SPC";	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	806	R1	} else if (key == L"C-g") {	前置引数 C-u・M-数字・M-- と C-g・y-or-n-p の直接処理、補完の SPC・?（段 2）。handleText の SPC→handleKey の翻訳（292 行）は鍵の層の関数へ（段 3）
+src/core/Run.cpp	777	R2	class OneChar final : public KeyReader {	OneChar（read-char。段 3 で免除の規則）・YesNoKey（y-or-n-p。段 2 で y-or-n-p のキーマップに）
+src/core/Run.cpp	780	R2	bool onKey(Editor& ed, const std::wstring& key) override {	OneChar（read-char。段 3 で免除の規則）・YesNoKey（y-or-n-p。段 2 で y-or-n-p のキーマップに）
+src/core/Run.cpp	797	R2	class YesNoKey final : public KeyReader {	OneChar（read-char。段 3 で免除の規則）・YesNoKey（y-or-n-p。段 2 で y-or-n-p のキーマップに）
+src/core/Run.cpp	800	R2	bool onKey(Editor& ed, const std::wstring& key) override {	OneChar（read-char。段 3 で免除の規則）・YesNoKey（y-or-n-p。段 2 で y-or-n-p のキーマップに）
+src/core/Run.cpp	365	R3	handleKey(s == L" " ? std::wstring(L"SPC") : s);	handleText の SPC を handleKey("SPC") へ渡す内部の翻訳。鍵の層の関数に寄せて handleKey を呼ばない作りへ（段 3）
 src/core/SearchCommands.cpp	447	R1	case L'y':	isearch・query-replace がキー名を直接比べている。isearch-mode-map・query-replace-map（コマンドへの割り当て）に直す（段 1・段 2）。398-422 は query-replace の答えの文字の switch（段 2 で答えをコマンドにして消す）
 src/core/SearchCommands.cpp	452	R1	case L'n': return go();	isearch・query-replace がキー名を直接比べている。isearch-mode-map・query-replace-map（コマンドへの割り当て）に直す（段 1・段 2）。398-422 は query-replace の答えの文字の switch（段 2 で答えをコマンドにして消す）
 src/core/SearchCommands.cpp	453	R1	case L',': replaceCurrent(); return true;	isearch・query-replace がキー名を直接比べている。isearch-mode-map・query-replace-map（コマンドへの割り当て）に直す（段 1・段 2）。398-422 は query-replace の答えの文字の switch（段 2 で答えをコマンドにして消す）
@@ -65,7 +64,6 @@ src/core/SearchCommands.cpp	535	R1	else if (k == L"C-g") {	isearch・query-repla
 src/core/SearchCommands.cpp	540	R1	} else if (k == L"?") {	isearch・query-replace がキー名を直接比べている。isearch-mode-map・query-replace-map（コマンドへの割り当て）に直す（段 1・段 2）。398-422 は query-replace の答えの文字の switch（段 2 で答えをコマンドにして消す）
 src/core/SearchCommands.cpp	524	R2	class QueryReplaceReader final : public KeyReader {	ISearch・QueryReplaceReader の onKey・onText と KeyReader の派生。キー状態（キーマップを持つ状態）に作り替える（段 1・段 2）
 src/core/SearchCommands.cpp	529	R2	bool onKey(Editor& ed, const std::wstring& k) override {	ISearch・QueryReplaceReader の onKey・onText と KeyReader の派生。キー状態（キーマップを持つ状態）に作り替える（段 1・段 2）
-src/core/Startup.cpp	227	R6	findFile(f);	コマンドラインのファイルを findFile で直接開く（find-file を名前で呼ぶ。段 5）
 src/core/View.cpp	362	R1	if (e.modifiers.find(L"S-") != std::wstring::npos) { // 横のホイール（Shift+ホイールも）: 手の横スクロール（display.md §8）	ホイールの横スクロールを modifiers の S- 文字列で判定（マウスをキー事象にして mwheel-scroll の割り当てへ。段 5）
 src/core/View.cpp	341	R6	selectMinibuffer();	handleMouse がポイント・マーク・窓の選択・スクロール・ミニバッファの移動を直に行う（マウスをキー事象にして mouse-set-point・mouse-set-region・mouse-select-window・mwheel-scroll へ。段 5）
 src/core/View.cpp	343	R6	m->setPoint(e.grapheme);	handleMouse がポイント・マーク・窓の選択・スクロール・ミニバッファの移動を直に行う（マウスをキー事象にして mouse-set-point・mouse-set-region・mouse-select-window・mwheel-scroll へ。段 5）
@@ -83,8 +81,6 @@ src/features/edit/Macros.cpp	249	R1	if (key != L"e") return false;	C-x e の直�
 src/features/edit/Macros.cpp	246	R2	class AgainReader final : public KeyReader {	AgainReader の onKey と KeyReader の派生。kmacro-repeat の一時のキーマップに直す（段 2）
 src/features/edit/Macros.cpp	248	R2	bool onKey(Editor& ed2, const std::wstring& key) override {	AgainReader の onKey と KeyReader の派生。kmacro-repeat の一時のキーマップに直す（段 2）
 src/features/edit/Registers.cpp	43	R1	const std::wstring name = key == L"SPC" ? std::wstring(L" ") : key;	レジスタ名を 1 打読む read-char の SPC の直し。SPC の比較は鍵の層の関数へ出す（段 3）
-src/features/os/OpenRequest.cpp	193	R6	core::Buffer& b = ed.findFile(r.path);	OS からの open が findFile・setPoint を直接（find-file に line・column を足して名前で呼ぶ。段 5）
-src/features/os/OpenRequest.cpp	199	R6	b.setPoint(std::min<Pos>(start + column, b.text.lineEnd(line)));	OS からの open が findFile・setPoint を直接（find-file に line・column を足して名前で呼ぶ。段 5）
 src/features/terminal/Terminal.cpp	129	R1	m.shift = e.modifiers.find(L"S-") != std::wstring::npos;	キー事象の修飾（M-・C-・S-）の文字列検査を端末の送出へ翻訳する所。鍵の層の関数へ寄せる（段 4。端末のキー送出そのものは対象外・§2.1）
 src/features/terminal/Terminal.cpp	130	R1	m.meta = e.modifiers.find(L"M-") != std::wstring::npos;	キー事象の修飾（M-・C-・S-）の文字列検査を端末の送出へ翻訳する所。鍵の層の関数へ寄せる（段 4。端末のキー送出そのものは対象外・§2.1）
 src/features/terminal/Terminal.cpp	131	R1	m.control = e.modifiers.find(L"C-") != std::wstring::npos;	キー事象の修飾（M-・C-・S-）の文字列検査を端末の送出へ翻訳する所。鍵の層の関数へ寄せる（段 4。端末のキー送出そのものは対象外・§2.1）

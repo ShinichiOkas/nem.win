@@ -55,14 +55,6 @@ struct CommandEvent { Seq seq = 0; FrameId frame; std::wstring name; Value args;
 // OS からの知らせをエコー領域に出す（Windows の終了を止めた理由・W-29。役 K が追加）
 struct NoticeEvent { Seq seq = 0; std::wstring text; };
 
-// 窓の操作で、中核が持つ文字が要る OS 連携（役 R が追加）。中核は選んでいる窓の領域の文字を Platform の口へ返す
-struct OsRequestEvent {
-  enum class Kind : std::uint8_t { ShareRegion /*共有の画面へ*/, DragRegion /*領域の中を押して引いた: 外へ出す*/ };
-  Seq seq = 0;
-  FrameId frame;
-  Kind kind = Kind::ShareRegion;
-};
-
 // JsHost から来た物（JS → 中核の nem.*・入口の終わり・入口の外の非同期の源から来た nem.*）。
 // 中身の符号は JsPort と JsHost の包みの JS で閉じる（同じ役の持ち場。ここでは開かない）。
 struct JsInbound { std::uint64_t realm = 0; std::wstring wire; };
@@ -74,7 +66,7 @@ struct RemoteRequest { std::uint64_t connection = 0; std::wstring line; };
 struct Quit {};
 
 using Event = std::variant<KeyEvent, TextEvent, MouseEvent, ResizeEvent, FocusEvent, FrameClosed, ThemeEvent,
-                           CommandEvent, NoticeEvent, OsRequestEvent, JsInbound, WorkerDone, RemoteRequest, Quit>;
+                           CommandEvent, NoticeEvent, JsInbound, WorkerDone, RemoteRequest, Quit>;
 
 // 多くのスレッドが積み、中核のスレッドだけが取る列。
 class Inbox {

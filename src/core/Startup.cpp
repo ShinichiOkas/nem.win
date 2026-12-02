@@ -232,7 +232,7 @@ void Editor::startup() {
   if (!parts.empty()) message(join(parts, L"／"));
   for (const auto& f : config.openFiles) {
     try {
-      findFile(f);
+      call(L"find-file", Value::obj({{L"path", Value::string(f)}}));  // コマンドラインのファイルも名前で開く（AD-1）
     } catch (const NemError& e) {
       message(e.message);
     }

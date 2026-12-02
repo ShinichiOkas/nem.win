@@ -837,7 +837,7 @@ Customize  RET 変える（t/nil は切り替え）・C-c C-c 保存・r 既定�
 | コマンド | キー | 振る舞い・戻り値 |
 |---|---|---|
 | `make-frame` | `C-x 5 2` | 新しいフレームにいまのバッファを出して選ぶ。戻り値はフレームの数 |
-| `delete-frame` | `C-x 5 0` | いまのフレームを閉じる。最後の 1 つなら誤り「`Attempt to delete the sole visible or iconified frame`」 |
+| `delete-frame` | `C-x 5 0` | フレームを閉じる（引数 `frame` は `frame-list` の id。省略でいまのフレーム）。最後の 1 つなら誤り「`Attempt to delete the sole visible or iconified frame`」 |
 | `delete-other-frames` | `C-x 5 1` | いまのフレームだけ残す |
 | `other-frame` | `C-x 5 o` | `count` 個先のフレームへ（回る）。1 つなら何もしない |
 | `find-file-other-frame` | `C-x 5 f`・`C-x 5 C-f` | ファイルを新しいフレームで開く（ディレクトリなら Dired）。戻り値はバッファ名 |

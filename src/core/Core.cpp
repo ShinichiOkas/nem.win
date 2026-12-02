@@ -87,10 +87,10 @@ struct Core::Impl {
             // もう無いフレームの通知（閉じるボタンを続けて押した）は捨てる。ほかのフレームがあるのに終了へ進まない
             bool exists = false;
             for (Frame* f : editor.frameList()) exists = exists || f->id == x.frame;
-            if (exists && !editor.deleteFrame(x.frame)) {
-              // 問いの前に対話（検索・置換・ミニバッファ）を終える。残すと、答えの y が置換の応答になって本文が変わる
-              editor.leaveTransientInput();
-              editor.runCommand(L"save-buffers-kill-terminal");
+            // 閉じる → delete-frame {frame}。最後の 1 つなら save-buffers-kill-terminal（終了の問いを含む）。どちらも名前で呼ぶ（AD-1。ad1-commands §8.1）
+            if (exists) {
+              if (editor.frameList().size() > 1) editor.call(L"delete-frame", Value::obj({{L"frame", Value::integer(x.frame.v)}}));
+              else editor.runCommand(L"save-buffers-kill-terminal");
             }
           } else if constexpr (std::is_same_v<T, input::ThemeEvent>) {
             editor.processedSeq = x.seq;
@@ -98,26 +98,9 @@ struct Core::Impl {
           } else if constexpr (std::is_same_v<T, input::NoticeEvent>) {
             editor.processedSeq = x.seq;
             editor.message(x.text);
-          } else if constexpr (std::is_same_v<T, input::OsRequestEvent>) {
-            editor.processedSeq = x.seq;
-            editor.selectFrame(x.frame);
-            Buffer* b = editor.buffer(editor.selectedWindow().buffer);
-            std::optional<std::pair<Pos, Pos>> region;
-            if (b && b->markActive) region = b->region();
-            if (!region || region->first >= region->second) {
-              if (x.kind == input::OsRequestEvent::Kind::ShareRegion) editor.message(L"共有する範囲がありません（C-SPC で選ぶ）");
-            } else {
-              const std::wstring text = b->substring(region->first, region->second);
-              if (x.kind == input::OsRequestEvent::Kind::DragRegion) {
-                if (editor.platform.dragText) editor.platform.dragText(x.frame, text);
-              } else if (editor.platform.shareText) {
-                editor.platform.shareText(x.frame, b->name, text);
-              }
-            }
           } else if constexpr (std::is_same_v<T, input::CommandEvent>) {
             editor.processedSeq = x.seq;
             editor.selectFrame(x.frame);
-            if (x.name == L"save-buffers-kill-terminal") editor.leaveTransientInput();  // メニューの終了も閉じるボタンと同じ
             if (x.interactive && (!x.args.isObject() || x.args.object.empty())) {
               editor.runCommand(x.name);
             } else {

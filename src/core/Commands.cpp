@@ -441,8 +441,12 @@ void registerBasicCommands(Editor& ed) {
     e->makeFrame();
     return Value::integer(static_cast<long long>(e->frameList().size()));
   });
-  ed.implement(L"delete-frame", v([e](const CallContext&) {
-                 if (!e->deleteFrame(e->currentFrame().id)) throw NemError(L"Attempt to delete the sole visible or iconified frame");
+  ed.implement(L"delete-frame", v([e](const CallContext& c) {  // frame 省略はいまのフレーム（窓の閉じるボタンは frame を渡して呼ぶ。AD-1）
+                 const FrameId id = c.has(L"frame") ? FrameId{static_cast<std::uint32_t>(c.integer(L"frame"))} : e->currentFrame().id;
+                 bool exists = false;
+                 for (Frame* f : e->frameList()) exists = exists || f->id == id;
+                 if (!exists) throw NemError(L"No such frame: " + std::to_wstring(id.v));
+                 if (!e->deleteFrame(id)) throw NemError(L"Attempt to delete the sole visible or iconified frame");
                }));
   ed.implement(L"other-frame", v([e](const CallContext& c) {
                  auto fs = e->frameList();
@@ -467,7 +471,21 @@ void registerBasicCommands(Editor& ed) {
   };
   auto typedPath = [](const CallContext& c) { return substituteTypedPath(c.string(L"path")); };
 
-  Command& ff = ed.implement(L"find-file", [e, typedPath](const CallContext& c) { return Value::string(e->findFile(typedPath(c)).name); });
+  // line・column（1 始まり）があればそこへ移り、窓の中央に寄せる（OS から行つきで開く・ジャンプリスト・コマンドラインのファイルの口。AD-1）
+  Command& ff = ed.implement(L"find-file", [e, typedPath](const CallContext& c) {
+    Buffer& b = e->findFile(typedPath(c));
+    if (c.has(L"line")) {
+      const LineNo last = std::max<LineNo>(0, b.text.lineCount() - 1);
+      const LineNo line = std::clamp<LineNo>(c.integer(L"line") - 1, 0, last);
+      const Pos start = b.text.lineStart(line);
+      const Pos column = std::max<long long>(0, c.integer(L"column", 1) - 1);
+      b.setPoint(std::min<Pos>(start + column, b.text.lineEnd(line)));
+      Window& w = e->selectedWindow();
+      w.recenter = true;  // その行を窓の中央に
+      w.recenterOnFirstSize = !e->currentFrame().sized;  // 起動の時は窓の大きさがまだ届いていないことがある
+    }
+    return Value::string(b.name);
+  });
   ff.collect = ed.askString(L"path", askFile(L"Find file: "));
 
   // バッファをファイルに結び付ける: 名前を変え、モードをファイル名から決め直す（Builtins.swift save-buffer・write-file。保存の前）
@@ -595,7 +613,10 @@ void registerBasicCommands(Editor& ed) {
                }));
 
   // 呼び方（キー・JS・call-command・ツール）によらず、未保存のファイルがあれば確かめる（nem.mac と同じ。commands.md §6 の注）
-  ed.implement(L"save-buffers-kill-terminal", v([e](const CallContext&) {
+  ed.implement(L"save-buffers-kill-terminal", v([e](const CallContext& c) {
+                 // 問いの前に対話（検索・置換・ミニバッファ）を終える。残すと、答えの y が置換の応答になって本文が変わる。
+                 // 窓の閉じるボタン・メニューの終了はこのコマンドを名前で呼ぶ（AD-1）ので、前処理はここに置く
+                 if (c.calledInteractively) e->leaveTransientInput();
                  std::wstring names;
                  const std::vector<Buffer*> recent = e->bufferList();
                  for (auto it = recent.rbegin(); it != recent.rend(); ++it)  // 使った順で古いものから

@@ -366,7 +366,7 @@ Editor（1 つ）
   | コマンド | キー | 振る舞い |
   |---|---|---|
   | `make-frame` | `C-x 5 2` | いまのバッファを出す新しいフレームを作って選ぶ。戻り値はフレームの数 |
-  | `delete-frame` | `C-x 5 0` | いまのフレームを閉じる。最後の 1 つは誤り `Attempt to delete the sole visible or iconified frame`。閉じたら同じ番号（無ければ最後）のフレームを選んで前に出す |
+  | `delete-frame {frame?}` | `C-x 5 0` | フレームを閉じる（`frame` は `frame-list` の id。省略でいまのフレーム。Emacs の `delete-frame` は `frame` を取る）。最後の 1 つは誤り `Attempt to delete the sole visible or iconified frame`。閉じたら同じ番号（無ければ最後）のフレームを選んで前に出す |
   | `delete-other-frames` | `C-x 5 1` | いまのフレームだけを残す |
   | `other-frame {count}` | `C-x 5 o` | フレームの並び（作った順）で count 個先へ。前に出す |
   | `find-file-other-frame {path}` | `C-x 5 f`・`C-x 5 C-f` | 新しいフレームで開く（ディレクトリなら Dired） |
@@ -374,7 +374,7 @@ Editor（1 つ）
   | `dired-other-frame {directory}` | `C-x 5 d` | 新しいフレームで Dired |
   | `frame-list` | | `[{id, buffer, windows, selected}]`（commands.md §11） |
 
-- **必須**: OS の窓を閉じるボタンで閉じたとき、フレームが 2 つ以上なら `delete-frame` と同じに扱う。最後の 1 つなら `save-buffers-kill-terminal`（`C-x C-c`。未保存のファイルがあれば確かめてから終了）を対話で呼ぶ。
+- **必須**: OS の窓を閉じるボタンで閉じたとき、フレームが 2 つ以上なら `delete-frame {frame}`（閉じられたフレームの id）を**名前で呼ぶ**（ad1-commands §8.1）。最後の 1 つなら `save-buffers-kill-terminal`（`C-x C-c`。未保存のファイルがあれば確かめてから終了）を対話で呼ぶ。
 - **必須**（2026-12-02 に足した）: 打鍵でない口（閉じるボタン・メニューの終了・OS からの終了の求め）から終了を問う前に、打鍵をミニバッファより先に取る対話——isearch・query-replace（いまの位置のまま終える）・1 字の読み取り・`describe-key` のキーの読み取り・前置きキーの途中——を終える。残したまま問うと、答えが検索などに入り問いに届かない（以前の実装で再現した）。ミニバッファで別の問いの最中なら、尋ねられない誤り「`Command attempted to use minibuffer while in minibuffer`」を出して、その問いと入力を残す（終えない）。
 - **必須**（2026-12-02 に足した）: OS の終了（ログアウト・システム終了・再起動）でも、ファイルを持つ未保存のバッファがあれば黙って失わない。nem はその終了を止め、上と同じ `save-buffers-kill-terminal` の問いを出す（未保存が無ければ止めない）。
   - **固有**: 終了を止める仕組みと、OS が出す表示（実装が決める。osdepend）。窓を前に出して問う。`yes` で終わる（二度は問わない）。OS のランチャーの「終了」も同じ経路。強制の終了は止められない。

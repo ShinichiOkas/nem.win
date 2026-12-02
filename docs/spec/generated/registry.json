@@ -960,7 +960,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "いまのフレームを閉じる（C-x 5 0）",
+      "doc" : "フレームを閉じる（C-x 5 0）。frame を省くといまのフレーム。最後の 1 つは閉じられない（窓の閉じるボタンは最後の 1 つなら save-buffers-kill-terminal を呼ぶ）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -968,7 +968,13 @@
       ],
       "name" : "delete-frame",
       "params" : [
-
+        {
+          "default" : null,
+          "doc" : "閉じるフレームの番号（frame-list の id。省略でいまのフレーム）",
+          "name" : "frame",
+          "required" : false,
+          "type" : "integer"
+        }
       ],
       "recordable" : true,
       "remote" : "write",
@@ -1696,6 +1702,29 @@
       "returnType" : "null"
     },
     {
+      "doc" : "領域の文字を OS のドラッグで外へ出す（領域の中を左ボタンで押して引いたとき。ボタンを離していれば何もしない）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "returnType",
+        "remote",
+        "recordable",
+        "name",
+        "interactive",
+        "returns",
+        "params",
+        "doc"
+      ],
+      "name" : "drag-region",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "キーボードマクロの記録を終える（C-x )）",
       "implemented" : true,
       "interactive" : false,
@@ -1842,7 +1871,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "ファイルを開いて表示する（無ければ新しいバッファ）",
+      "doc" : "ファイルを開いて表示する（無ければ新しいバッファ）。line があればその行（column があればその桁）へ移り、窓の中央に寄せる（OS から行つきで開く・ジャンプリスト・コマンドラインの +行 もこのコマンドを呼ぶ）",
       "implemented" : true,
       "interactive" : true,
       "keys" : [
@@ -1855,6 +1884,20 @@
           "name" : "path",
           "required" : true,
           "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "移る行（1 始まり。範囲の外は端に丸める。省略で動かさない）",
+          "name" : "line",
+          "required" : false,
+          "type" : "integer"
+        },
+        {
+          "default" : null,
+          "doc" : "移る桁（1 始まり。行の端に丸める。line があるときだけ。省略で 1）",
+          "name" : "column",
+          "required" : false,
+          "type" : "integer"
         }
       ],
       "recordable" : true,
@@ -4363,6 +4406,29 @@
         }
       ],
       "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "選んでいる窓の領域（C-SPC で選んだ範囲）を OS の共有の画面へ送る（メニューの共有）。範囲が無ければ「共有する範囲がありません」と出す",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "returnType",
+        "remote",
+        "recordable",
+        "name",
+        "interactive",
+        "returns",
+        "params",
+        "doc"
+      ],
+      "name" : "share-region",
+      "params" : [
+
+      ],
+      "recordable" : false,
       "remote" : "write",
       "returns" : "",
       "returnType" : "null"

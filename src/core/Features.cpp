@@ -23,6 +23,7 @@ void registerExternalTools(Editor& ed);
 void registerDisplayCommands(Editor& ed);
 void registerVersion(Editor& ed);  // M-x version（W-34）
 void registerPackageCommands(Editor& ed);  // M-x describe-package（docs/spec/packages.md）
+void registerEventCommands(Editor& ed);  // 窓・OS の事象が呼ぶコマンド（share-region・drag-region・mouse-*・mwheel-scroll。ad1-commands §8.1）
 
 void registerAllFeatures(Editor& ed) {
   registerBasicCommands(ed);
@@ -43,6 +44,7 @@ void registerAllFeatures(Editor& ed) {
   registerDisplayCommands(ed);  // W-32
   registerVersion(ed);
   registerPackageCommands(ed);
+  registerEventCommands(ed);
   registerExternalTools(ed);  // customize のコマンドを差し替えるので customize より後
 }
 

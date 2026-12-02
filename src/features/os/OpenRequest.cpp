@@ -190,16 +190,13 @@ void openRequests(core::Editor& ed, const std::vector<OpenRequest>& requests) {
       continue;
     }
     try {
-      core::Buffer& b = ed.findFile(r.path);
-      if (!r.line) continue;
-      const LineNo last = std::max<LineNo>(0, b.text.lineCount() - 1);
-      const LineNo line = std::clamp<LineNo>(*r.line - 1, 0, last);
-      const Pos start = b.text.lineStart(line);
-      const Pos column = std::max<long long>(0, r.column.value_or(1) - 1);
-      b.setPoint(std::min<Pos>(start + column, b.text.lineEnd(line)));
-      core::Window& w = ed.selectedWindow();
-      w.recenter = true;  // その行を窓の中央に
-      w.recenterOnFirstSize = !ed.currentFrame().sized;  // 起動の時は窓の大きさがまだ届いていないことがある
+      // 開く要求は find-file {path, line, column} を名前で呼ぶだけ（AD-1。行・桁の移動と中央寄せはコマンドが持つ）
+      Value args = Value::obj({{L"path", Value::string(r.path)}});
+      if (r.line) {
+        args.set(L"line", Value::integer(*r.line));
+        if (r.column) args.set(L"column", Value::integer(*r.column));
+      }
+      ed.call(L"find-file", args);
     } catch (const NemError& e) {
       ed.message(e.message);
     }

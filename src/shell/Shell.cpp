@@ -568,14 +568,8 @@ struct Shell::Impl {
       showAbout(f.hwnd);
       return;
     }
-    if (wcscmp(name, kMenuShare) == 0) {
-      ime.commitComposition();
-      inbox.push(input::OsRequestEvent{nextSeq(), f.id, input::OsRequestEvent::Kind::ShareRegion});
-      return;
-    }
-    std::wstring command = name;
-    // 端末の char モードのペーストは端末へ（keys §3・terminal §6）
-    if (command == L"yank" && current && current->input.terminalCharMode) command = L"terminal-paste";
+    // 共有もほかの項目と同じに、コマンド（share-region）を名前で呼ぶ。端末の char モードの貼り付けは yank の本体が解決する（AD-1）
+    const std::wstring command = wcscmp(name, kMenuShare) == 0 ? std::wstring(L"share-region") : std::wstring(name);
     ime.commitComposition();
     Value args;
     args.kind = Value::Kind::Object;
@@ -967,7 +961,7 @@ struct Shell::Impl {
             f.regionPress = false;
             f.dragging = false;
             f.buttonDown = -1;
-            inbox.push(input::OsRequestEvent{nextSeq(), f.id, input::OsRequestEvent::Kind::DragRegion});
+            inbox.push(input::CommandEvent{nextSeq(), f.id, L"drag-region", Value::obj(), true});
             return 0;
           }
           if (f.dragging) sendMouse(f, input::MouseEvent::Kind::Drag, 0, lp, wp, 0);
