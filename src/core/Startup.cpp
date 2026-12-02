@@ -68,42 +68,9 @@ std::wstring Editor::userScriptsDirectory() {
   return resolveScriptsDirectory(optionString(L"user-scripts-directory", L"~/.nem/scripts"));
 }
 
-void Editor::startup() {
-  // *scratch* の初期の本文（ポイントは末尾。変更の印なし・取り消しの記録なし）
-  if (Buffer* scratch = findBuffer(L"*scratch*"); scratch && scratch->size() == 0 && !config.scratchText.empty()) {
-    scratch->setContent(config.scratchText);
-    scratch->setPoint(scratch->size());
-  }
-  std::vector<std::wstring> problems;
-  // 覚えている物（history.json ほか）→ 利用者の設定
-  for (const auto& load : onStartupLoad) {
-    try {
-      load(problems);
-    } catch (const NemError& e) {
-      problems.push_back(e.message);
-    }
-  }
-  // 起動の知らせは決まった順に 1 つにまとめる（files-state §1.3）:
-  //   読めなかったもの → custom.json の飛ばした値 → JS の誤り → 宣言の時点で捨てた値
-  const std::wstring kUnreadable = L"読めなかったもの: ";
-  std::vector<std::wstring> unreadable, others;
-  auto sortProblem = [&](const std::wstring& m) {
-    if (m.rfind(kUnreadable, 0) == 0) unreadable.push_back(m.substr(kUnreadable.size()));
-    else others.push_back(m);
-  };
-  for (const auto& m : problems) sortProblem(m);
-  if (config.quick) options_.customFileRefusal = L"-q で起動しているので custom.json に保存しません";
-  if (config.loadUserFiles && !config.quick) try {
-    options_.customFilePath = stateFilePath(StateFile::CustomJson);
-    for (const auto& m : options_.loadCustomJsonFile()) sortProblem(m);
-  } catch (const NemError& e) {
-    others.push_back(e.message);
-  }
-  startupTrace("core.state");
-  // built-in package → user package → init.js（利用者の ~/.nem は読むだけ）
-  // 割り当ての宣言（built-in の bindings.js）を最後まで読めたか。global に 1 行でもあるか（packages.js の <f1> P など別の built-in が
-  // 足す）では決めない（ad1-commands §5.5 の 5）
-  bool declarationsLoaded = false;
+// built-in package → user package → init.js を読む（起動と、JS の中断・時間切れの後の回復〔recoverJs〕が使う）。
+// 誤りは others に足す。bindings.js（割り当ての宣言）を読めたら declarationsLoaded を真にする
+void Editor::loadJsPackages(std::vector<std::wstring>& others, bool& declarationsLoaded) {
   if (js && config.loadStartup) {
     // 撮影の起動は利用者の ~/.nem を読まない（files-state §1.1）。NEM_HOME で置き場を分けた撮影は、場面を作る init.js を読む
     const bool userFiles = config.loadUserFiles && (!isSnapshotLaunch() || GetEnvironmentVariableW(L"NEM_HOME", nullptr, 0) > 0);
@@ -211,6 +178,45 @@ void Editor::startup() {
       if (e.status == L"skipped") skipped += (skipped.empty() ? L"" : L", ") + e.name + L"（" + e.reason + L"）";
     if (!skipped.empty()) others.push_back(L"パッケージを読み込まなかった: " + skipped);
   }
+}
+
+void Editor::startup() {
+  // *scratch* の初期の本文（ポイントは末尾。変更の印なし・取り消しの記録なし）
+  if (Buffer* scratch = findBuffer(L"*scratch*"); scratch && scratch->size() == 0 && !config.scratchText.empty()) {
+    scratch->setContent(config.scratchText);
+    scratch->setPoint(scratch->size());
+  }
+  std::vector<std::wstring> problems;
+  // 覚えている物（history.json ほか）→ 利用者の設定
+  for (const auto& load : onStartupLoad) {
+    try {
+      load(problems);
+    } catch (const NemError& e) {
+      problems.push_back(e.message);
+    }
+  }
+  // 起動の知らせは決まった順に 1 つにまとめる（files-state §1.3）:
+  //   読めなかったもの → custom.json の飛ばした値 → JS の誤り → 宣言の時点で捨てた値
+  const std::wstring kUnreadable = L"読めなかったもの: ";
+  std::vector<std::wstring> unreadable, others;
+  auto sortProblem = [&](const std::wstring& m) {
+    if (m.rfind(kUnreadable, 0) == 0) unreadable.push_back(m.substr(kUnreadable.size()));
+    else others.push_back(m);
+  };
+  for (const auto& m : problems) sortProblem(m);
+  if (config.quick) options_.customFileRefusal = L"-q で起動しているので custom.json に保存しません";
+  if (config.loadUserFiles && !config.quick) try {
+    options_.customFilePath = stateFilePath(StateFile::CustomJson);
+    for (const auto& m : options_.loadCustomJsonFile()) sortProblem(m);
+  } catch (const NemError& e) {
+    others.push_back(e.message);
+  }
+  startupTrace("core.state");
+  // built-in package → user package → init.js（利用者の ~/.nem は読むだけ）
+  // 割り当ての宣言（built-in の bindings.js）を最後まで読めたか。global に 1 行でもあるか（packages.js の <f1> P など別の built-in が
+  // 足す）では決めない（ad1-commands §5.5 の 5）
+  bool declarationsLoaded = false;
+  loadJsPackages(others, declarationsLoaded);
   // キーの割り当ては built-in の宣言（bindings.js）だけが入れる（コアに最小の表は残さない）。読めなければ起動の誤り。
   // メニュー（F10・マウス）と窓の閉じるはコマンドを名前で呼ぶので動き、利用者は終了できる
   if (config.loadStartup && !declarationsLoaded) {
@@ -237,6 +243,28 @@ void Editor::startup() {
       message(e.message);
     }
   }
+}
+
+void Editor::recoverJs() {
+  if (!js || jsRecoveryGivenUp || !js->recoverable()) return;
+  const std::wstring why = js->unusableReason();
+  const Status st = js->resetRealm();
+  if (!st.isOk()) {
+    jsRecoveryGivenUp = true;
+    message(why + L"。JS を作り直せません: " + st.message);
+    return;
+  }
+  std::vector<std::wstring> others;
+  bool declarationsLoaded = false;
+  loadJsPackages(others, declarationsLoaded);
+  if (!js->unusableReason().empty()) {  // 読み直しの最中にまた止まった: 続けても同じなので諦める（JS は使えないまま）
+    jsRecoveryGivenUp = true;
+    message(why + L"。読み直しでも止まったので、JS を使えないままにします");
+    return;
+  }
+  std::wstring m = why + L"。JS を読み込み直しました";
+  for (const auto& o : others) m += L"／" + o;
+  message(m);
 }
 
 }  // namespace nem::core

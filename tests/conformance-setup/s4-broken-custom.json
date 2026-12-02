@@ -1,0 +1,14 @@
+{
+  "_why": "nem.win の自前の台本（S-30）: 読めない custom.json は上書きしない。保存（save-options）は誤りを返す（起動の知らせは実起動の regress で見る）",
+  "setup": {
+    "home": {
+      "custom.json": "{not json"
+    }
+  },
+  "steps": [
+    {
+      "call": "save-options",
+      "error": true
+    }
+  ]
+}

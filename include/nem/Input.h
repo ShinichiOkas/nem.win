@@ -5,6 +5,7 @@
 // 守る仕様: keys §1.2（キー名）・§2.1（一打の流れ）・§2.4（確定文字列）・§7（IME）、concepts §7・§12、remote-mcp §2（要求は中核の列へ）。
 #pragma once
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <variant>
@@ -78,6 +79,9 @@ class Inbox {
   std::optional<Event> take(std::optional<std::chrono::steady_clock::time_point> deadline);
   // JS を待つ間だけ: JsInbound だけを取り出す。ほかの事象は順のまま残す。
   std::optional<JsInbound> takeJs(std::optional<std::chrono::steady_clock::time_point> deadline);
+  // JS を待つ間の中断（C-g。S-28）: 待っているキーの事象のうち、キー名が isQuit を満たす最初の 1 つを取り出して true を返す。
+  // ほかの事象は順のまま残す（C-g の前に打たれたキーは、JS が終わった後に順に処理される）。待たない。
+  bool takeKeyIf(const std::function<bool(const std::wstring&)>& isQuit);
   // 起動の同梱の JS と init.js の前に使う: Shell が最初の窓を作った時に積んだ大きさ（フレームの番号は 0）だけを取る。待たない。
   std::optional<ResizeEvent> takeInitialSize();
 

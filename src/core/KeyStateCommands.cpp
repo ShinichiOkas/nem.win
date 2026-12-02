@@ -22,6 +22,7 @@ class YesNoState final : public KeyState {
   std::wstring keymapName() const override { return L"y-or-n-p"; }
   std::wstring defaultCommand() const override { return L"y-or-n-p-insert-other"; }
   std::wstring prompt() const override { return prompt_ + L"(y or n) "; }
+  bool wantsASCII() const override { return true; }  // y/n の答えは英字だけ（S-62。keys §7.2）
   // 答える: 質問を終えてから、答えを渡す（答えの中で次の質問が始まってもよい）
   void answer(Editor& ed, bool yes) {
     const auto done = done_;

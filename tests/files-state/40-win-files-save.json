@@ -1,0 +1,334 @@
+{
+  "name": "40-win-files-save",
+  "doc": "nem.win の自前の台本（S-37・S-39・S-48）: 改行の判定は最初の 3 つの改行・外で書き換わったファイルの保存の確認・既存のファイルへの write-file の上書きの確認・set-buffer-text の変更の印・set-buffer-modified-p",
+  "setup": {
+    "files": {
+      "a.txt": "orig\n",
+      "b.txt": "bee\n",
+      "mixed.txt": "a\r\nb\r\nc\nd\r\n",
+      "crlf3.txt": "a\r\nb\r\nc\r\nd\n",
+      "lf3.txt": "a\nb\nc\r\nd\r\n"
+    }
+  },
+  "steps": [
+    {
+      "call": "find-file",
+      "args": {
+        "path": "mixed.txt"
+      },
+      "expect": "mixed.txt"
+    },
+    {
+      "call": "describe-coding-system",
+      "expect": {
+        "coding": "utf-8",
+        "eol": "lf",
+        "bom": false,
+        "name": "utf-8-unix"
+      }
+    },
+    {
+      "call": "buffer-string",
+      "expect": "a\r\nb\r\nc\nd\r\n"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "X"
+      },
+      "expect": 1
+    },
+    {
+      "call": "save-buffer",
+      "expect": null
+    },
+    {
+      "readFile": "mixed.txt",
+      "expect": "WGENCmINCmMKZA0K"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "crlf3.txt"
+      },
+      "expect": "crlf3.txt"
+    },
+    {
+      "call": "describe-coding-system",
+      "expect": {
+        "coding": "utf-8",
+        "eol": "crlf",
+        "bom": false,
+        "name": "utf-8-dos"
+      }
+    },
+    {
+      "call": "buffer-string",
+      "expect": "a\nb\nc\nd\n"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "X"
+      },
+      "expect": 1
+    },
+    {
+      "call": "save-buffer",
+      "expect": null
+    },
+    {
+      "readFile": "crlf3.txt",
+      "expect": "WGENCmINCmMNCmQNCg=="
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "lf3.txt"
+      },
+      "expect": "lf3.txt"
+    },
+    {
+      "call": "describe-coding-system",
+      "expect": {
+        "coding": "utf-8",
+        "eol": "lf",
+        "bom": false,
+        "name": "utf-8-unix"
+      }
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "b.txt"
+      },
+      "expect": "b.txt"
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "String(nem.call(\"buffer-list\").filter(function(b){return b.name===\"b.txt\"})[0].modified)"
+      },
+      "expect": "false"
+    },
+    {
+      "call": "set-buffer-text",
+      "args": {
+        "name": "b.txt",
+        "text": "new\n"
+      },
+      "expect": null
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "String(nem.call(\"buffer-list\").filter(function(b){return b.name===\"b.txt\"})[0].modified)"
+      },
+      "expect": "true"
+    },
+    {
+      "call": "set-buffer-text",
+      "args": {
+        "name": "*spec*",
+        "text": "x"
+      },
+      "expect": null
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "String(nem.call(\"buffer-list\").filter(function(b){return b.name===\"*spec*\"})[0].modified)"
+      },
+      "expect": "false"
+    },
+    {
+      "call": "set-buffer-modified-p",
+      "args": {
+        "flag": false
+      },
+      "expect": false
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "String(nem.call(\"buffer-list\").filter(function(b){return b.name===\"b.txt\"})[0].modified)"
+      },
+      "expect": "false"
+    },
+    {
+      "call": "set-buffer-modified-p",
+      "args": {
+        "flag": true
+      },
+      "expect": true
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "String(nem.call(\"buffer-list\").filter(function(b){return b.name===\"b.txt\"})[0].modified)"
+      },
+      "expect": "true"
+    },
+    {
+      "call": "set-buffer-modified-p",
+      "args": {
+        "flag": false
+      },
+      "expect": false
+    },
+    {
+      "call": "set-buffer-modified-p",
+      "error": true
+    },
+    {
+      "call": "set-buffer-modified-p",
+      "args": {
+        "flag": "yes"
+      },
+      "error": true
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "a.txt"
+      },
+      "expect": "a.txt"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "Y"
+      },
+      "expect": 1
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "*scratch*"
+      },
+      "expect": "*scratch*"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "hi"
+      },
+      "expect": 2
+    },
+    {
+      "sleep": 60
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "a.txt"
+      },
+      "expect": null
+    },
+    {
+      "readFile": "a.txt",
+      "expect": "aGk="
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "a.txt"
+      },
+      "expect": "a.txt"
+    },
+    {
+      "call": "save-buffer",
+      "error": true
+    },
+    {
+      "readFile": "a.txt",
+      "expect": "aGk="
+    },
+    {
+      "keys": "C-x C-s"
+    },
+    {
+      "type": "no"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "current-message",
+      "expect": "Save not confirmed"
+    },
+    {
+      "readFile": "a.txt",
+      "expect": "aGk="
+    },
+    {
+      "keys": "C-x C-s"
+    },
+    {
+      "type": "yes"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "readFile": "a.txt",
+      "expect": "WW9yaWcK"
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "String(nem.call(\"buffer-list\").filter(function(b){return b.name===\"a.txt\"})[0].modified)"
+      },
+      "expect": "false"
+    },
+    {
+      "keys": "C-x C-w"
+    },
+    {
+      "type": "b.txt"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "n"
+    },
+    {
+      "call": "current-message",
+      "expect": "Canceled"
+    },
+    {
+      "readFile": "b.txt",
+      "expect": "YmVlCg=="
+    },
+    {
+      "keys": "C-x C-w"
+    },
+    {
+      "type": "b.txt"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "y"
+    },
+    {
+      "readFile": "b.txt",
+      "expect": "WW9yaWcK"
+    },
+    {
+      "keys": "C-x C-w"
+    },
+    {
+      "type": "c.txt"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "readFile": "c.txt",
+      "expect": "WW9yaWcK"
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+﻿# ファイル・保存・IME・JS の回復の確かめ（追跡表 S-28・S-30・S-37・S-39・S-48・S-62）。regress.ps1 から呼ばれる。単独でも走る:
+#   powershell -File scripts\files-state-test.ps1 [-Exe build\nem.exe]
+# 1. 台本 tests\files-state（setup.files の改行の判定・保存の確認・write-file の上書きの確認・set-buffer-text の変更の印）と
+#    tests\conformance-setup（読めない custom.json は上書きしない）を実行器で通す
+# 2. 自動の打鍵（--drive）: y/n・yes/no の問いの間は入力ソースを英字にする・JS の時間切れと C-g の中断の後の回復
+param([string]$Exe = "")
+$ErrorActionPreference = "Stop"
+$root = Split-Path $PSScriptRoot -Parent
+if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
+$ps = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\files-state")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL conformance tests\files-state"; exit 1 }
+$work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-files-state-" + $PID)
+New-Item -ItemType Directory -Force -Path (Join-Path $work "dir") | Out-Null
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+$script:failed = 0
+function Run-Case([string]$name, [string]$steps, [string[]]$expect) {
+    $file = Join-Path $work "$name.txt"
+    [System.IO.File]::WriteAllText($file, $steps.Replace("{W}", $work), $utf8)
+    $out = (& (Join-Path $PSScriptRoot "drive-check.ps1") -Script $file -Exe $Exe 6>&1 | Out-String)
+    $missing = @($expect | Where-Object { -not $out.Contains($_.Replace("{W}", $work)) })
+    if ($missing.Count) { $script:failed++; Write-Host "FAIL $name"; $missing | ForEach-Object { Write-Host "  無い: $_" }; Write-Host $out }
+    else { Write-Host "PASS $name" }
+}
+try {
+    [System.IO.File]::WriteAllText((Join-Path $work "dir\a.txt"), "a`n", $utf8)
+    # ---- y/n・yes/no の問いの間は入力ソースを英字にする（S-62）・ファイルの無いバッファの保存先が既存なら上書きを聞く（S-37）
+    #   dump に ascii-input が出る（英字だけの問い。keys §7.2）。n は Canceled で名前もファイルも変えない
+    Run-Case "ime-ascii-yn" @"
+sleep 1500
+type x
+key C-x
+key C-s
+key C-a
+key C-k
+type {W}\dir\a.txt
+key RET
+dump overwrite-ask
+type n
+dump overwrite-no
+"@ @("overwrite? (y or n) ", "ascii-input", "Canceled")
+    Run-Case "ime-ascii-yesno" @"
+sleep 1500
+key C-x
+key C-f
+key C-a
+key C-k
+type {W}\dir\a.txt
+key RET
+type x
+key C-x
+key C-c
+dump exit-ask
+type no
+key RET
+dump exit-no
+"@ @("exit anyway? (yes or no) ", "ascii-input")
+    # ---- JS の時間切れ・C-g の中断の後の回復（S-28・#17）: 止まらない JS を打ち切り、JS を読み直して、以後の JS が使える
+    $env:NEM_JS_TIMEOUT_MS = "1500"   # 試験用に上限を 1.5 秒へ（既定は 30 秒）
+    Run-Case "js-timeout-recover" @"
+sleep 2500
+key M-:
+type for(;;){}
+key RET
+sleep 4000
+dump after-timeout
+key M-:
+type nem.insert("ALIVE")
+key RET
+sleep 500
+dump js-alive
+"@ @("時間切れ", "JS を読み込み直しました", "| ALIVE")
+    Remove-Item Env:\NEM_JS_TIMEOUT_MS -ErrorAction SilentlyContinue
+    Run-Case "js-interrupt-cg" @"
+sleep 2500
+key M-:
+type for(;;){}
+key RET
+keynow C-g
+sleep 500
+dump after-cg
+key M-:
+type nem.insert("ALIVE")
+key RET
+sleep 500
+dump js-alive
+"@ @("C-g", "JS を読み込み直しました", "| ALIVE")
+} finally {
+    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+}
+Write-Host "--- 失敗 $script:failed"
+exit ([int]($script:failed -gt 0))

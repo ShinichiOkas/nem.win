@@ -94,7 +94,7 @@ void Buffer::setTextKeepingUndo(std::wstring_view s) {
     text.setMarker(point_, text.clamp(p));
     markActive = false;
   }
-  modified_ = false;
+  modified_ = file.path.has_value();  // ファイルを訪れているバッファは変更あり（Emacs の insert・erase-buffer と同じ。S-48）。特殊なバッファは変更なし
 }
 void Buffer::appendOutput(std::wstring_view s) {
   if (s.empty()) return;

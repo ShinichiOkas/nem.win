@@ -25,11 +25,13 @@ std::wstring escapeHtml(const std::wstring& s) {
 }
 
 // モードの preview の HTML。列に preview が無ければ nullopt。JS の誤りは <pre> にして出す。
-std::optional<std::wstring> renderPreview(Editor& ed, Buffer& b) {
+// error が渡されていれば、誤りの文言をそこへ入れる（preview-buffer が呼び手へ誤りとして返すため。S-58）
+std::optional<std::wstring> renderPreview(Editor& ed, Buffer& b, std::wstring* error = nullptr) {
   std::optional<std::wstring> html;
   try {
     ed.withBuffer(b, [&] { html = ed.modes().previewHTML(b.id, b.allText(), b.directory); });
   } catch (const NemError& e) {
+    if (error) *error = e.message;
     return L"<pre>" + escapeHtml(e.message) + L"</pre>";
   }
   return html;
@@ -72,7 +74,8 @@ void registerPreview(Editor& ed) {
   auto st = std::make_shared<PreviewState>();
   ed.implement(L"preview-buffer", [&ed, st](const CallContext&) -> Value {
     Buffer& b = ed.working();
-    const std::optional<std::wstring> html = renderPreview(ed, b);
+    std::wstring renderError;
+    const std::optional<std::wstring> html = renderPreview(ed, b, &renderError);
     if (!html) throw NemError(L"このモードにはプレビューがありません: " + ed.modes().modeInfo(b.id).get(L"major")->s);
     if (!ed.platform.previewWindows) throw NemError(L"未実装: preview-buffer（表示側が無い）");
     view::PreviewView p;
@@ -84,6 +87,8 @@ void registerPreview(Editor& ed) {
     p.showSerial = ++st->showSerial;  // 既にある窓は前に出す
     ed.showPreview(p);
     scheduleFollow(ed, st);
+    // 誤りは頁（<pre>）にも出したうえで、呼んだコマンドの誤りとして返す（js-api §2.2 の表。コマンドの失敗は誤りとして返る。S-58）
+    if (!renderError.empty()) throw NemError(renderError);
     return Value::boolean(true);
   });
 }

@@ -79,8 +79,20 @@ std::optional<std::wstring> strictDecodeCp932(const unsigned char* data, size_t 
     return strictDecode(932, data, size);
 }
 
+// 改行の判定は GNU Emacs の detect_eol（src/coding.c）と同じ（S-39）: 最初の 3 つの改行（LF か CR LF。nem は単独の CR を改行にしない）を見て、
+// そろって CR LF なら crlf、そろって LF（または改行が無い）なら lf、混ざっていれば lf（CR は文字のまま残る）。
+// crlf のときだけ、すべての CR LF の CR を落とす（後ろに混ざった LF はそのまま。保存で全行 CR LF にそろう）
 LineEnding normalizeLineEndings(std::wstring& text) {
-    if (text.find(L"\r\n") == std::wstring::npos) return LineEnding::Lf;
+    constexpr int kEolCheckCount = 3;  // Emacs の MAX_EOL_CHECK_COUNT
+    int seen = 0;
+    bool anyCrlf = false, anyLf = false;
+    for (size_t i = 0; i < text.size() && seen < kEolCheckCount; ++i) {
+        if (text[i] != L'\n') continue;
+        ++seen;
+        if (i > 0 && text[i - 1] == L'\r') anyCrlf = true;
+        else anyLf = true;
+    }
+    if (!anyCrlf || anyLf) return LineEnding::Lf;  // 改行が無い・そろって LF・混ざっている
     std::wstring out;
     out.reserve(text.size());
     for (size_t i = 0; i < text.size(); ++i) {

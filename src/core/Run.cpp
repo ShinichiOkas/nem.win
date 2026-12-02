@@ -813,6 +813,7 @@ void Editor::readChar(const std::wstring& prompt, std::function<void(const std::
 void Editor::yesOrNo(const std::wstring& prompt, std::function<void(bool)> done) {
   MinibufferRequest r;
   r.prompt = prompt + L"(yes or no) ";
+  r.asciiOnly = true;  // yes/no の答えは英字だけ（S-62。keys §7.2）
   r.done = [this, prompt, done](const std::wstring& in) {
     if (in == L"yes") done(true);
     else if (in == L"no") done(false);

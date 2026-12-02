@@ -156,6 +156,14 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
     pos = end + 1;
     if (!line.empty() && line.back() == L'\r') line.pop_back();
     if (!line.empty() && line.front() == 0xFEFF) line.erase(0, 1);
+    if (line.rfind(L"keynow ", 0) == 0) {  // "keynow <キー>": 前の入力の処理が終わるのを待たずに積む（JS の実行中の C-g の中断を確かめる。S-28）
+      input::KeyEvent e;
+      e.seq = ++seq;
+      e.frame = FrameId{1};
+      e.key = line.substr(7);
+      core.inbox().push(e);
+      continue;
+    }
     auto snap = sink.waitFor(seq);
     if (snap && snap->exit) break;
     const FrameId current = [&] {

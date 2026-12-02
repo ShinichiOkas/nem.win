@@ -440,9 +440,9 @@
     keys: voidS("keys"),
     bindKey: function (seq, command, o) { inv("bindKey", [S(seq), S(command), spec(o, [])]); },   // 第 3 引数 {keymap?, when?}（js-api §3.2）
     defineKeymap: function (name, s) { inv("defineKeymap", [S(name), spec(s, [])]); },
-    defineCommand: function (name, fn, doc) {
+    defineCommand: function (name, fn, doc, opts) {   // 第 4 引数 {returnType?}（js-api §3.4・S-56）
       inv("defineCommand", [S(name), typeof fn === "function" ? fnTag(fn) : null,
-                            typeof doc === "string" ? doc : "JavaScript で定義"]);
+                            typeof doc === "string" ? doc : "JavaScript で定義", spec(opts, [])]);
     },
     defineOption: function (s) { inv("defineOption", [spec(s, [])]); },
     setOption: function (name, value, local) { inv("setOption", [S(name), convOrNull(value), !!local]); },

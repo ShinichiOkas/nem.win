@@ -168,6 +168,10 @@ class JsPort {
   Status resetRealm();
   // JS の場が使えないならその理由（立ち上げの失敗・時間切れ）。使えるなら空。状態の画面と eval-expression の誤りが使う（役 N が追加）
   std::wstring unusableReason() const;
+  // 使えなくなった理由が時間切れか C-g の中断（S-28）。真なら resetRealm して読み直せば回復する（WebView2 の落ちなどは偽）
+  bool recoverable() const;
+  // 答えを待つ間に 100 ミリ秒ごとに呼ぶ。真なら（C-g が打たれていた）走っている JS を打ち切る（S-28）。中核が入れる
+  void setInterruptPoll(std::function<bool()> poll);
   // 入口の外（JS の非同期の源）から来た nem.* を中核の列で処理する（その中で JS を要しても同じ折り返し）。
   void handleOutside(const input::JsInbound& m);
   // 中核のタイマー（nem.setTimeout。番号は 1 から増え、読み直しでも戻らない）。期限は clock で判定する。

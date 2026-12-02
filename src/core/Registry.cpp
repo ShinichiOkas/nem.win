@@ -157,6 +157,20 @@ void setupRegistry(Editor& ed) {
   ed.installExecuteHooks();
 }
 
+// 登録簿（共通仕様の registry.json）にある名前の戻り値の型（無ければ nullopt）。JS の defineCommand が既存の宣言を変えないために引く（S-56）
+std::optional<std::wstring> registryReturnType(const std::wstring& name) {
+  static const std::map<std::wstring, std::wstring> types = [] {
+    std::map<std::wstring, std::wstring> m;
+    const Value reg = Value::parseJson(utf8ToWide(std::string(reinterpret_cast<const char*>(kRegistryBytes), sizeof(kRegistryBytes) - 1)));
+    if (const Value* commands = reg.get(L"commands"))
+      for (const Value& e : commands->list) m[str(e, L"name")] = str(e, L"returnType", L"null");
+    return m;
+  }();
+  const auto it = types.find(name);
+  if (it == types.end()) return std::nullopt;
+  return it->second;
+}
+
 // 本体を入れた定義が宣言（戻り値の型・外の口の区分）を変えていても、registry.json の宣言にそろえる。
 void enforceRegistryDeclarations(Editor& ed) {
   // 読み取り専用のバッファでは本体の前に拒むもの（commands §7。kill ring などの副作用を起こさない）。

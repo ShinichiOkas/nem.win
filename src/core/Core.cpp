@@ -6,6 +6,7 @@
 #include <thread>
 
 #include "NemApi.h"
+#include "nem/core/KeyName.h"
 #include "nem/core/Persist.h"
 #include "nem/StartupTrace.h"
 
@@ -148,6 +149,8 @@ struct Core::Impl {
     }
     port = std::make_unique<js::JsPort>(host, inbox, *api, clock);
     editor.js = port.get();
+    // JS の答えを待つ間の C-g（keyboard-quit）の検出（S-28）。打たれていれば取り出して、走っている JS を打ち切らせる
+    port->setInterruptPoll([this] { return inbox.takeKeyIf([](const std::wstring& k) { return key::isQuitKey(k); }); });
   }
 
   void run() {
@@ -182,6 +185,7 @@ struct Core::Impl {
           editor.dirty = true;
         }
       }
+      if (editor.js) guard([&] { editor.recoverJs(); });  // JS が時間切れ・C-g の中断で使えなくなっていたら、読み直して回復する（S-28）
       publish();
     }
     for (auto& f : editor.onShutdown) guard(f);

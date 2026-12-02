@@ -169,6 +169,17 @@ void registerBasicCommands(Editor& ed) {
   ed.implement(L"message", v([e](const CallContext& c) { e->message(c.string(L"text")); }));
   // nem.setBufferText の本体（同）。名前のバッファを丸ごと置き換える。無ければ作る。選んでいるバッファ・窓・ポイントは変えない。読み取り専用でも書く
   ed.implement(L"set-buffer-text", v([e](const CallContext& c) { e->getOrCreate(c.string(L"name")).setTextKeepingUndo(c.string(L"text")); }));
+  // Emacs の set-buffer-modified-p（S-48）。変更の印を flag にする。戻り値は flag。いまのバッファが対象（引数・戻り値の型は登録簿）
+  {
+    Command& c = ed.implement(L"set-buffer-modified-p", [e](const CallContext& cx) {
+      const bool flag = cx.boolean(L"flag");
+      e->working().setModified(flag);
+      return Value::boolean(flag);
+    });
+    c.params = {Param{L"flag", L"boolean", L"変更の印（true で変更あり・false で変更なし）", std::nullopt}};
+    c.returnType = L"boolean";
+    c.recordable = false;
+  }
   ed.implement(L"newline", v([e](const CallContext& c) {
                  Buffer& b = e->working();
                  for (long long i = 0, n = repeatOf(c); i < n; ++i) {
@@ -495,13 +506,26 @@ void registerBasicCommands(Editor& ed) {
   // バッファをファイルに結び付ける: 名前を変え、モードをファイル名から決め直す（Builtins.swift save-buffer・write-file。保存の前）
   auto visit = [e](Buffer& b, const std::wstring& path) {
     b.file.path = path;
+    b.file.lastWrite = 0;  // 別のファイルになった: 前のファイルの時刻を持ち越さない（0 は外の書き換えを確かめない。Emacs の set-visited-file-name）
     b.directory = directoryOf(path);
     e->renameForFile(b, path);
     b.setModified(true);  // 保存に失敗したら、新しいパスにまだ書けていないので変更の印を残す
     e->modes().applyModeForFile(b.id, path);
     e->rehighlight(b.id);
   };
-  ed.implement(L"save-buffer", [e, typedPath, askFile, visit](const CallContext& c) {
+  // 既存のファイルへ書く前の上書きの確認（Emacs の write-file・basic-save-buffer の「File `%s' exists; overwrite? 」を y-or-n-p で。S-37）。
+  // 対話のときだけ。「いいえ」は Emacs の user-error「Canceled」。済んだら next を呼ぶ
+  auto confirmOverwrite = [e](const std::wstring& path, std::function<void()> next) {
+    if (!fileExists(path)) {
+      next();
+      return;
+    }
+    e->yOrN(L"File `" + path + L"' exists; overwrite? ", [e, next](bool yes) {
+      if (yes) next();
+      else e->message(L"Canceled");
+    });
+  };
+  ed.implement(L"save-buffer", [e, typedPath, askFile, visit, confirmOverwrite](const CallContext& c) {
     Buffer& b = e->working();
     if (c.has(L"path")) visit(b, e->expandPath(typedPath(c)));
     // ファイルの無いバッファは、変更の有無より先に保存先を聞く（Builtins.swift save-buffer の順）
@@ -509,26 +533,49 @@ void registerBasicCommands(Editor& ed) {
       if (!c.calledInteractively) throw NemError(L"Buffer has no file（path を与える）");
       MinibufferRequest r = askFile(L"File to save in: ")();
       const BufferId id = b.id;
-      r.done = [e, id, visit](const std::wstring& input) {
+      r.done = [e, id, visit, confirmOverwrite](const std::wstring& input) {
         if (Buffer* x = e->buffer(id)) {
-          visit(*x, e->expandPath(substituteTypedPath(input)));
-          e->saveBuffer(*x);
+          const std::wstring path = e->expandPath(substituteTypedPath(input));
+          confirmOverwrite(path, [e, id, visit, path] {
+            if (Buffer* y = e->buffer(id)) {
+              visit(*y, path);
+              e->saveBuffer(*y);
+            }
+          });
         }
       };
       e->read(std::move(r));
     } else if (!b.modified()) {
       e->message(L"(No changes need to be saved)");
+    } else if (modifiedOutside(b.file)) {
+      // 開いた・保存した後でファイルが外で書き換わっている（Emacs の basic-save-buffer の verify-visited-file-modtime。S-37）
+      const std::wstring question = fileNameOf(*b.file.path) + L" has changed since visited or saved.  Save anyway? ";
+      if (!c.calledInteractively) throw NemError(fileNameOf(*b.file.path) + L" has changed since visited or saved; save not confirmed");
+      const BufferId id = b.id;
+      e->yesOrNo(question, [e, id](bool yes) {
+        if (!yes) {
+          e->message(L"Save not confirmed");
+          return;
+        }
+        if (Buffer* x = e->buffer(id)) e->saveBuffer(*x);
+      });
     } else {
       e->saveBuffer(b);
     }
     return b.file.path ? Value::string(*b.file.path) : Value::null();
   });
 
-  Command& wf = ed.implement(L"write-file", [e, typedPath, visit](const CallContext& c) {
+  Command& wf = ed.implement(L"write-file", [e, typedPath, visit, confirmOverwrite](const CallContext& c) {
     Buffer& b = e->working();
     const std::wstring path = e->expandPath(typedPath(c));
-    visit(b, path);
-    e->saveBuffer(b);
+    auto write = [e, id = b.id, path, visit] {
+      if (Buffer* x = e->buffer(id)) {
+        visit(*x, path);
+        e->saveBuffer(*x);
+      }
+    };
+    if (c.calledInteractively) confirmOverwrite(path, write);  // 対話のときだけ上書きを確かめる（Emacs は confirm を対話の呼び出しで真にする）
+    else write();
     return Value::string(path);
   });
   wf.collect = ed.askString(L"path", askFile(L"Write file: "));
@@ -632,6 +679,7 @@ void registerBasicCommands(Editor& ed) {
                  // 尋ね方は nem.mac と同じ 1 問（features §19）。y で始まる答えで終了する
                  MinibufferRequest r;
                  r.prompt = L"Modified buffers exist (" + names + L"); exit anyway? (yes or no) ";
+                 r.asciiOnly = true;  // yes/no の答えは英字だけ（S-62）
                  r.done = [e](const std::wstring& answer) {
                    if (!answer.empty() && (answer[0] == L'y' || answer[0] == L'Y')) e->requestExit();
                    else e->clearMessage();

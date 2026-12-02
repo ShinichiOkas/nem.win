@@ -19,7 +19,20 @@ namespace nem::js {
 namespace {
 
 // 1 通の答えを待つ上限。暴走した JS で中核が止まり続けないように（超えたら realm を使えない物として誤りを返す）
-constexpr auto kReplyTimeout = std::chrono::seconds(30);
+constexpr auto kReplyTimeoutDefault = std::chrono::seconds(30);
+// 試験用: 環境変数 NEM_JS_TIMEOUT_MS で上限を縮める（台本で時間切れの回復を確かめるため。既定は 30 秒）
+std::chrono::milliseconds replyTimeout() {
+  static const std::chrono::milliseconds t = [] {
+    wchar_t buf[16] = {};
+    const DWORD n = GetEnvironmentVariableW(L"NEM_JS_TIMEOUT_MS", buf, 16);
+    if (n > 0 && n < 16) {
+      const long v = wcstol(buf, nullptr, 10);
+      if (v > 0) return std::chrono::milliseconds(v);
+    }
+    return std::chrono::duration_cast<std::chrono::milliseconds>(kReplyTimeoutDefault);
+  }();
+  return t;
+}
 // JS がまだ 1 度も答えていない間（起動の最初の入口）の上限。空の WebView2 利用者データの初回起動は、遅いディスクで 25〜45 秒かかる
 // （issue #72）。暴走ではなく初期化なので長く待ち、「インストールの破損」と誤報しない
 constexpr auto kFirstReplyTimeout = std::chrono::seconds(180);
@@ -244,6 +257,9 @@ struct JsPort::Impl {
   bool awaiting = false;   // worker が nem.* の答えを待っている（この間の enter は折り返しになる）
   bool answered = false;   // この realm の JS が 1 度でも答えた（最初の答えまでは kFirstReplyTimeout）
   std::wstring dead;       // 空でなければこの realm はもう使えない（理由）
+  std::function<bool()> pollInterrupt;  // C-g が打たれていれば取り出して真（中核の主ループが入れる。S-28）
+  bool timedOut = false;   // dead の理由が時間切れ（S-28。回復の対象）
+  bool interrupted = false;  // dead の理由が C-g の中断（S-28。回復の対象）
 
   struct Timer {
     FnRef fn;
@@ -387,10 +403,20 @@ struct JsPort::Impl {
     host.post((turnback ? std::wstring(L"A") : std::wstring()) + type + payload);
 
     EntryOutcome result;
+    const auto limit = std::chrono::steady_clock::now() + (answered ? replyTimeout() : std::chrono::milliseconds(kFirstReplyTimeout));
     for (;;) {
-      auto m = inbox.takeJs(std::chrono::steady_clock::now() + (answered ? kReplyTimeout : kFirstReplyTimeout));
+      // 答えを待つ間、100 ミリ秒ごとに C-g（keyboard-quit）を見る。打たれていれば走っている JS を打ち切る（S-28。Emacs の quit-flag に当たる）
+      auto m = inbox.takeJs(std::min(limit, std::chrono::steady_clock::now() + std::chrono::milliseconds(100)));
       if (!m) {
+        if (pollInterrupt && pollInterrupt()) {
+          dead = L"JavaScript を中断しました（C-g）";
+          interrupted = true;
+          result = broken(dead);
+          break;
+        }
+        if (std::chrono::steady_clock::now() < limit) continue;
         dead = L"JavaScript の応答がありません（時間切れ）";
+        timedOut = true;
         result = broken(dead);
         break;
       }
@@ -432,6 +458,8 @@ void JsPort::handleOutside(const input::JsInbound& m) {
 }
 
 std::wstring JsPort::unusableReason() const { return impl_->dead; }
+void JsPort::setInterruptPoll(std::function<bool()> poll) { impl_->pollInterrupt = std::move(poll); }
+bool JsPort::recoverable() const { return !impl_->dead.empty() && (impl_->timedOut || impl_->interrupted); }
 
 Status JsPort::resetRealm() {
   auto r = impl_->host.newRealm();
@@ -439,6 +467,7 @@ Status JsPort::resetRealm() {
   impl_->realm = r.value;
   impl_->awaiting = false;
   impl_->dead.clear();
+  impl_->timedOut = impl_->interrupted = false;
   impl_->timers.clear();
   return Status::ok();
 }

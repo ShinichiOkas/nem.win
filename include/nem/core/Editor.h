@@ -79,7 +79,8 @@ class Buffer {
   void replace(Pos start, Pos end, std::wstring_view s);
   // 特別なバッファの作り直し（*Help*・Dired）。読み取り専用でも書き、取り消しを捨て、modified を偽にする。
   void setContent(std::wstring_view s, bool keepPoint = false);
-  // nem.setBufferText: 読み取り専用でも書き、modified を偽にする。利用者の内容がありうるバッファ（ファイル・打った跡）では
+  // nem.setBufferText: 読み取り専用でも書く。ファイルを訪れているバッファは modified を真に（S-48）、ファイルの無い特殊なバッファは偽にする。
+  // 利用者の内容がありうるバッファ（ファイル・打った跡）では
   // 取り消しで戻せる（nem.mac と同じ）。作り物だけのバッファ（描き直しの繰り返し）では記録を貯めない。
   void setTextKeepingUndo(std::wstring_view s);
   // プロセスの出力の追記（読み取り専用でも書く・modified を立てない・ポイントが末尾なら追う）
@@ -196,6 +197,7 @@ class KeyState {
   // 割り当ての無いキーの既定のコマンド（y-or-n-p の y-or-n-p-insert-other）。空なら exit-and-process（終えて、そのキーを普通に処理する）
   virtual std::wstring defaultCommand() const { return {}; }
   virtual std::wstring prompt() const { return {}; }           // エコーの行に出し続ける文字
+  virtual bool wantsASCII() const { return false; }            // 英字だけを打つ問い（y/n。keys §7.2）。真なら入力ソースを英字にする（IME を閉じる）
   virtual void exitAndProcess(Editor&) {}                      // 割り当ての無いキーで終えるとき（外す前）。結果の確定・記録
   virtual void onLeave(Editor&) {}                             // 外されるとき（どの経路でも）。後片付け
 };
@@ -539,6 +541,11 @@ class Editor {
   bool dark() const { return dark_; }
   input::Seq processedSeq = 0;
   void startup();                              // 起動の順（js-api §5）
+  void loadJsPackages(std::vector<std::wstring>& others, bool& declarationsLoaded);  // built-in → user → init.js を読む（起動と recoverJs）
+  // JS が時間切れか C-g の中断で使えなくなったとき（S-28）、JS の状態（realm）を作り直して built-in・user・init.js を読み直す。
+  // 回復に失敗したら諦める（jsRecoveryGivenUp）。中核の主ループが、どの事象の後でも呼ぶ
+  void recoverJs();
+  bool jsRecoveryGivenUp = false;
   void installExecuteHooks();
   static bool graphemeCountOne(const std::wstring& s);
   void runDueTimers(std::chrono::steady_clock::time_point now);

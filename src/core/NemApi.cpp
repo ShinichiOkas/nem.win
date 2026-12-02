@@ -14,6 +14,9 @@
 #define NEM_VERSION_WIDE NEM_WIDE(NEM_VERSION)
 
 namespace nem::core {
+
+std::optional<std::wstring> registryReturnType(const std::wstring& name);  // Registry.cpp
+
 namespace {
 
 const Value& at(const std::vector<Value>& v, std::size_t i) {
@@ -351,14 +354,37 @@ class NemApiImpl final : public NemApi {
     return absolutePath(p, ed_.workingBuffer().directory);
   }
 
-  void defineCommand(const std::wstring& name, const Value& fn, const std::wstring& doc) {
+  // 戻り値の型の宣言（commands §11.0・S-56）: 作者が opts.returnType に書いた型。書かなければ、登録簿に同じ名前があればその型（同梱の JS の
+  // 既存の null は変えない）、無ければ any（Lisp の関数と同じく何を返してもよい）
+  static std::wstring declaredReturnType(const std::wstring& name, const Value& opts) {
+    if (opts.isObject()) {
+      const Value* t = opts.get(L"returnType");
+      if (t && !t->isNull()) {
+        if (!t->isString()) throw NemError(L"defineCommand: returnType は文字列（integer・string・boolean・array・object・any・null を | でつなぐ）");
+        static const std::set<std::wstring> kTypes = {L"integer", L"string", L"boolean", L"array", L"object", L"any", L"null"};
+        std::wstring rest = t->s;
+        while (true) {
+          const std::size_t bar = rest.find(L'|');
+          const std::wstring one = rest.substr(0, bar);
+          if (!kTypes.count(one)) throw NemError(L"defineCommand: returnType の型が違います: " + t->s);
+          if (bar == std::wstring::npos) break;
+          rest = rest.substr(bar + 1);
+        }
+        return t->s;
+      }
+    }
+    if (const auto declared = registryReturnType(name)) return *declared;
+    return L"any";
+  }
+
+  void defineCommand(const std::wstring& name, const Value& fn, const std::wstring& doc, const Value& opts) {
     if (name.empty()) throw NemError(L"defineCommand: name が要ります");
     if (!fn.isFunction()) return;
     Command c;
     c.name = name;
     c.doc = doc;
     c.params = {Param::optional(L"args", L"object", L"コマンドに渡す引数（JS の関数の第 1 引数）", Value::null())};
-    c.returnType = L"null";  // registry の形（JS のコマンドの戻り値は宣言しない）
+    c.returnType = declaredReturnType(name, opts);
     c.implemented = true;
     c.recordable = true;
     c.remote = L"write";
@@ -591,7 +617,7 @@ class NemApiImpl final : public NemApi {
     } else if (op == L"defineKeymap") {
       defineKeymap(str(a, 0), at(a, 1));
     } else if (op == L"defineCommand") {
-      defineCommand(str(a, 0), at(a, 1), str(a, 2));
+      defineCommand(str(a, 0), at(a, 1), str(a, 2), at(a, 3));
     } else if (op == L"defineOption") {
       defineOption(at(a, 0));
     } else if (op == L"setOption") {
