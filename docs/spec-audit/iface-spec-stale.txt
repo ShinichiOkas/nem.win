@@ -1,0 +1,5 @@
+# 仕様（nem.mac の docs/spec）が nem.win の決定・仕様の他の章に古い物。ID<TAB>#nem.mac の issue<TAB>理由
+# nem.win の合否に入れない。nem.mac 側が直ったら（nem.win が docs/spec の写しを更新したら）この行は消す（差が無くなると「古い項」として失敗する）
+win:js-api.extra.key:defineMajorMode.revert	#3	js-api.md §3.4 の鍵の表に revert が無い（packages.md §6.2 は書いている・機能 mode 1.1）
+win:js-api.extra.key:setFace.dim	#3	js-api.md §3.6 の鍵の表に dim が無い（conformance.md の faces.style にはある）
+win:js-api.extra.key:setFace.inverse	#3	js-api.md §3.6 の鍵の表に inverse が無い（同上）

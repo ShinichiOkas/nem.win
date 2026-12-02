@@ -96,19 +96,19 @@ $diffs = New-Object System.Collections.ArrayList
 function Compare-Party([string]$fam, [string]$party, $spec, $impl) {
     $si = @{}; foreach ($r in $spec) { $si[$r.id] = $r }
     $ii = @{}; foreach ($r in $impl) { $ii[$r.id] = $r }
-    foreach ($id in ($si.Keys | Sort-Object)) {
+    foreach ($id in ($si.psbase.Keys | Sort-Object)) {
         if (-not $ii.ContainsKey($id)) {
             if (-not $si[$id].planned) { [void]$diffs.Add(@{ id = "${party}:${fam}.missing.$id"; party = $party; family = $fam; kind = "missing"; detail = "仕様にあって $party に無い: $id" }) }
             continue
         }
         $sa = $si[$id].attrs; $ia = $ii[$id].attrs
-        foreach ($k in (@($sa.Keys) + @($ia.Keys) | Sort-Object -Unique)) {
+        foreach ($k in (@($sa.psbase.Keys) + @($ia.psbase.Keys) | Sort-Object -Unique)) {
             $sv = if ($sa.Contains($k)) { $sa[$k] } else { "<無>" }
             $iv = if ($ia.Contains($k)) { $ia[$k] } else { "<無>" }
             if ($sv -ne $iv) { [void]$diffs.Add(@{ id = "${party}:${fam}.attr.$id.$k"; party = $party; family = $fam; kind = "attr"; detail = "$id の ${k}: 仕様=$sv / $party=$iv" }) }
         }
     }
-    foreach ($id in ($ii.Keys | Sort-Object)) {
+    foreach ($id in ($ii.psbase.Keys | Sort-Object)) {
         if (-not $si.ContainsKey($id)) { [void]$diffs.Add(@{ id = "${party}:${fam}.extra.$id"; party = $party; family = $fam; kind = "extra"; detail = "$party にあって仕様に無い: $id" }) }
     }
 }
@@ -172,10 +172,10 @@ function Read-IdTable([string]$path, [int]$minCols, [string]$what) {
     $res
 }
 $debt = Read-IdTable (Join-Path $repo "docs\spec-audit\iface-diff-baseline.txt") 4 "基線（ID<TAB>#issue<TAB>期限 yyyy-mm-dd<TAB>理由）"
-foreach ($k in @($debt.Keys)) { if ($debt[$k][2] -lt $Today) { [void]$violations.Add("基線の期限切れ: $k ($($debt[$k][2]))") } }
+foreach ($k in @($debt.psbase.Keys)) { if ($debt[$k][2] -lt $Today) { [void]$violations.Add("基線の期限切れ: $k ($($debt[$k][2]))") } }
 $specStale = Read-IdTable (Join-Path $repo "docs\spec-audit\iface-spec-stale.txt") 3 "仕様が古い物の一覧（ID<TAB>#nem.mac の issue<TAB>理由）"
-foreach ($k in @($debt.Keys)) { if (-not ($winDiffs | Where-Object { $_.id -eq $k })) { [void]$violations.Add("古い基線（差が実在しない。基線は減らす方向だけ）: $k") } }
-foreach ($k in @($specStale.Keys)) { if (-not ($winDiffs | Where-Object { $_.id -eq $k })) { [void]$violations.Add("古い「仕様が古い」の項（差が実在しない）: $k") } }
+foreach ($k in @($debt.psbase.Keys)) { if (-not ($winDiffs | Where-Object { $_.id -eq $k })) { [void]$violations.Add("古い基線（差が実在しない。基線は減らす方向だけ）: $k") } }
+foreach ($k in @($specStale.psbase.Keys)) { if (-not ($winDiffs | Where-Object { $_.id -eq $k })) { [void]$violations.Add("古い「仕様が古い」の項（差が実在しない）: $k") } }
 
 # ---- 4. 判定（nem.win の差だけ）
 $results = New-Object System.Collections.ArrayList

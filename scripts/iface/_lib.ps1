@@ -7,7 +7,7 @@ $script:Utf8 = New-Object System.Text.UTF8Encoding($false)
 
 function New-IfaceRec([string]$Family, [string]$Id, [hashtable]$Attrs = @{}, [switch]$Planned) {
     $a = [ordered]@{}
-    foreach ($k in ($Attrs.Keys | Sort-Object)) { $a[$k] = [string]$Attrs[$k] }
+    foreach ($k in ($Attrs.psbase.Keys | Sort-Object)) { $a[$k] = [string]$Attrs[$k] }
     [pscustomobject]@{ family = $Family; id = $Id; attrs = $a; planned = [bool]$Planned }
 }
 
