@@ -1,4 +1,4 @@
-# 設計思想（大原則と AD の原文）
+# 大原則と AD の原文
 
 この文書は、利用者の大原則（`CLAUDE.md`）と nem.mac の `docs/architecture.md`（AD-1〜AD-6。nem.mac と nem.win の共通仕様の一部）の**原文の引用**と、判定の質問だけを置く。解釈・分類・例外の規則は足さない（利用者の指示 2026-12-03: 「ルールを複雑にするなよ、大原則に従えばほとんどのことはあいまい性なくおのずと決まるはずだ」）。違いと逸脱の一覧は [deviations.md](deviations.md)、完了の確認の表は [review-checklist.md](review-checklist.md)。
 
@@ -204,7 +204,7 @@
 | 2 | JS は nem.mac のファイルを 1 バイトも変えず、共通仕様の `nem.*` だけを使っているか | `tests/builtin-bytes`・台本 |
 | 3 | この操作は名前付きコマンドとして登録簿に載り、キー・メニュー・マウス・OS の事象・JS・外の口・AI のツールは、そのコマンドを名前で呼ぶだけか | `registry.json`・`scripts/ad1-check.ps1` |
 | 3 | コマンドの名前・引数・戻り値・doc は Mac と同じか | `scripts/conformance.ps1` |
-| 4 | Mac と違う見える動きは、OS の性能の活用との対立が書けるか（`docs/decisions.md` に書いて `docs/deviations.md` の表 1 に載せる）、または利用者の決定か | 該当の行 |
+| 4 | Mac と違う見える動きは、OS の性能の活用との対立が書けるか（`docs/decisions.md` に書いて `docs/deviations.md` の表 1 に載せる）。利用者が決めた違いも、決定として記録して残る（大原則 4） | 該当の行 |
 | 5 | nem.mac の側に大原則に反する実装・仕様の文があるとき、nem.win は追従せず、追跡表の行（nem.mac を直す項目）と issue があるか | `docs/spec-sync.md`・issue |
 
 ## 4. 利用者の確認待ち
