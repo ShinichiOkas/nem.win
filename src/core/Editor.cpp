@@ -463,6 +463,11 @@ void Editor::showInWindow(Window& w, Buffer& b) {
   const bool selected = !impl_->frames.empty() && w.id == selectedWindow().id;
   if (w.buffer == b.id) return;
   if (Buffer* old = buffer(w.buffer)) removeWindowMarkers(*old, w);
+  if (w.buffer.v) {
+    std::erase(w.prevBuffers, w.buffer.v);
+    w.prevBuffers.push_back(w.buffer.v);
+    if (w.prevBuffers.size() > 32) w.prevBuffers.erase(w.prevBuffers.begin());
+  }
   w.buffer = b.id;
   w.point = b.text.addMarker(b.point());
   w.start = {};
@@ -723,6 +728,11 @@ void Editor::message(const std::wstring& m) {
   echo_ = m;
   dirty = true;
   if (!m.empty()) logMessage(m);
+}
+
+void Editor::echoKeystrokes(const std::wstring& m) {
+  echo_ = m;
+  dirty = true;
 }
 
 // *Messages*: message の文言を 1 行ずつ末尾に足す（Emacs の message_dolog）。直前と同じ文言は 1 行にまとめて「<文言> [N times]」にする。

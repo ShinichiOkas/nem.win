@@ -481,10 +481,19 @@ void registerBasicCommands(Editor& ed) {
                }));
   ed.implement(L"delete-other-windows", v([e](const CallContext&) { e->deleteOtherWindows(e->selectedWindow()); }));
   ed.implement(L"other-window", v([e](const CallContext& c) { e->otherWindow(countOf(c)); }));
-  // この窓にほかのバッファ（C-x b の既定）を出し、外したバッファは一覧の古い側へ（concepts §2.4。窓は閉じない）
+  // この窓に前のバッファを出し、外したバッファは一覧の古い側へ（concepts §2.4。窓は閉じない）。前のバッファは「この窓にこれまで出ていた
+  // バッファのうち最近の生きている物」（Emacs の quit-restore-window → switch-to-prev-buffer は window-prev-buffers を見る）。無ければ
+  // C-x b の既定（otherBuffer）。*Messages* は一覧で最も古い物なので、前に出ていた物があればそれが先
   ed.implement(L"quit-window", v([e](const CallContext&) {
                  const BufferId shown = e->current().id;
-                 if (Buffer* o = e->otherBuffer(); o && o->id != shown) e->switchToBuffer(*o);
+                 Buffer* prev = nullptr;
+                 const Window& w = e->selectedWindow();
+                 for (auto it = w.prevBuffers.rbegin(); it != w.prevBuffers.rend() && !prev; ++it) {
+                   Buffer* c = e->buffer(BufferId{*it});
+                   if (c && c->id != shown && !c->internal) prev = c;
+                 }
+                 if (!prev) prev = e->otherBuffer();
+                 if (prev && prev->id != shown) e->switchToBuffer(*prev);
                  e->buryBuffer(shown);
                }));
   ed.implement(L"make-frame", [e](const CallContext&) {

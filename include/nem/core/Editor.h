@@ -132,6 +132,7 @@ class Buffer {
 struct Window {
   WindowId id;
   BufferId buffer;
+  std::vector<std::uint32_t> prevBuffers;  // この窓にこれまで出ていたバッファ（新しい物が末尾。Emacs の window-prev-buffers。quit-window が戻る先）
   text::MarkerId point;     // 選んでいない間のポイント（選んでいる窓のポイントは Buffer::point()）
   LineNo top = 0;           // 先頭に見える行（端末の格子はこれが正。文章の窓では start から作る写し）
   text::MarkerId start{};   // 先頭の表示行の頭の位置（nem.mac の Window.start と同じ本文の目印。v == 0 はまだ無い＝top の行の頭）
@@ -371,6 +372,9 @@ class Editor {
 
   // ---- 表示
   void message(const std::wstring& m);      // エコー（最後の 1 つ）。*Messages* にも残す
+  // 打ちかけのキーのエコー（「C-x-」「C-u 3-」）。エコーの 1 つ（currentMessage に出る）だが *Messages* には残さない
+  // （Emacs の echo_keystrokes は message3_nolog で出す。src/keyboard.c の echo_now）
+  void echoKeystrokes(const std::wstring& m);
   const std::wstring& currentMessage() const { return echo_; }
   void clearMessage();
   void beep();

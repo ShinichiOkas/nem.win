@@ -276,7 +276,7 @@ void Editor::dispatchKey(const std::wstring& rawKey) {
   };
   switch (o.kind) {
     case KeyDispatcher::Kind::Prefix:
-      message(impl_->prefixActive ? impl_->prefixEcho + L" " + o.echo : o.echo);
+      echoKeystrokes(impl_->prefixActive ? impl_->prefixEcho + L" " + o.echo : o.echo);
       break;
     case KeyDispatcher::Kind::Command:
       clearMessage();

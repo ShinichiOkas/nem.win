@@ -245,6 +245,8 @@ key (
 key C-x
 key (
 dump already
+key C-x
+key (
 type ab
 key C-u
 type 3
@@ -510,6 +512,30 @@ key C-c
 type yes
 key RET
 "@ @("echo: Attempt to delete the sole visible or iconified frame", " MR Buffer                Size  File", " -- ------                ----  ----", " .  *scratch*                 0  ", "echo: この行にバッファはありません", '{"id":2,"buffer":"*scratch*","windows":1,"selected":true}', "echo: Quit", "mb: Modified buffers exist (dirty.txt); exit anyway? (yes or no) ", "##### [exit]") @("読み直せません")
+
+    # 打ちかけのキーのエコー（C-x-・C-x 5-・C-u 3-）は echo には出るが *Messages* に残さない（Emacs の echo_keystrokes は nolog。#81）。
+    # q で一覧を閉じた窓は、その窓に出ていたバッファ（*scratch*）へ戻り、表示していない最も古い *Messages* にはならない
+    Run-Case "echo-not-logged" @"
+sleep 2000
+key C-x
+key 5
+dump prefix-echo
+key C-g
+key C-u
+type 3
+dump arg-echo
+key C-g
+key C-x
+key C-b
+key C-x
+key o
+key q
+dump quit-list
+key M-:
+type JSON.stringify(nem.call("buffer-lines",{buffer:"*Messages*",start:0,count:50}))
+key RET
+dump log
+"@ @("echo: C-x 5-", "echo: C-u 3-", "Quit") @('"C-x-"', '"C-x 5-"', '"C-u-"', '"C-u 3-"')
 
     # §21 部分編集
     Run-Case "partial" @"

@@ -49,7 +49,7 @@ void Editor::universalArgument() {
   s.prefixEcho = L"C-u";
   if (!keyState<UniversalArgumentState>()) pushKeyState(std::make_shared<UniversalArgumentState>());
   clearMessage();
-  message(L"C-u-");
+  echoKeystrokes(L"C-u-");
 }
 
 void Editor::universalArgumentMore() {
@@ -63,7 +63,7 @@ void Editor::universalArgumentMore() {
   if (s.prefixHasDigits || s.prefixNegative) popKeyState(state.get());  // 数字の入力を終える（続くキーは普通に処理される）
   else s.prefixValue *= 4;
   s.prefixEcho = key::prefixArgumentEcho(s.prefixHasDigits, s.prefixNegative, s.prefixValue);
-  message(s.prefixEcho + L"-");
+  echoKeystrokes(s.prefixEcho + L"-");
 }
 
 void Editor::digitArgument(int digit) {
@@ -87,7 +87,7 @@ void Editor::digitArgument(int digit) {
   }
   if (!keyState<UniversalArgumentState>()) pushKeyState(std::make_shared<UniversalArgumentState>());
   s.prefixEcho = key::prefixArgumentEcho(s.prefixHasDigits, s.prefixNegative, s.prefixValue);
-  message(s.prefixEcho + L"-");
+  echoKeystrokes(s.prefixEcho + L"-");
 }
 
 void Editor::negativeArgument() {
@@ -102,7 +102,7 @@ void Editor::negativeArgument() {
   }
   if (!keyState<UniversalArgumentState>()) pushKeyState(std::make_shared<UniversalArgumentState>());
   s.prefixEcho = key::prefixArgumentEcho(s.prefixHasDigits, s.prefixNegative, s.prefixValue);
-  message(s.prefixEcho + L"-");
+  echoKeystrokes(s.prefixEcho + L"-");
 }
 
 void Editor::endPrefixInput() {
