@@ -9,7 +9,7 @@
 // 共通仕様の nem.* だけを使う（nem.mac が採るときは同じファイルを nem.mac の built-in の置き場に置く（nem.mac も置き場を scripts に改める。docs/spec-sync.md S-79））。
 (function () {
   const BUF = "*Packages*";
-  const FIRST_ROW = 2;   // 0 行目は要約・1 行目は列の見出し・2 行目から 1 行 1 パッケージ
+  const FIRST_ROW = 3;   // 0 行目は要約・1 行目は user package の置き場・2 行目は列の見出し・3 行目から 1 行 1 パッケージ
 
   const st = {
     rows: [],      // 表の行 i（= 行 FIRST_ROW + i）のパッケージ（nem.packages() の要素）
@@ -87,15 +87,14 @@
     });
     wName += 2;
     wVer += 2;
-    let text = summary(list) + "\n" + pad("名前", wName - 2) + pad("版", wVer - 1) + pad("状態", 8) + pad("由来", 8) + "説明\n";   // 見出しの日本語は 1 字が 2 桁
+    let dir = "";
+    try { dir = String(nem.call("package-user-directory")); } catch (e) { /* 置き場の行が出せなくても一覧は出す */ }
+    let text = summary(list) + "\nuser package の置き場: " + (dir || "（不明）") + "（user-scripts-directory。無ければ作って *.js を置く）\n" + pad("名前", wName - 2) + pad("版", wVer - 1) + pad("状態", 8) + pad("由来", 8) + "説明\n";   // 見出しの日本語は 1 字が 2 桁
     list.forEach(function (p) {
       let desc = p.description === null ? "" : p.description;
       if (p.status !== "loaded" && p.reason) desc += (desc ? "  ※ " : "※ ") + p.reason;
       text += pad(p.name, wName) + pad(p.version === null ? "-" : p.version, wVer) + pad(p.status, 10) + pad(p.origin, 10) + desc + "\n";
     });
-    let dir = "";
-    try { dir = String(nem.call("package-user-directory")); } catch (e) { /* 置き場の行が無くても一覧は出す */ }
-    if (dir) text += "\nuser package の置き場: " + dir + "（user-scripts-directory。無ければ作って *.js を置く）\n";
     text += "\nRET / ? 説明・g 読み直し・q 閉じる（i d x U は予約: パッケージ管理は未実装）\n";
     nem.setBufferText(BUF, text);
     if (nem.bufferName() === BUF) {

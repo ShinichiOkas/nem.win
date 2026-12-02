@@ -295,6 +295,7 @@ Emacs と同名。**同梱の JS（built-in package）として書く**（nem.wi
 
 - **`M-x list-packages`**: バッファ `*Packages*`（メジャーモード `package-menu-mode`。`special-mode` から導く＝読み取り専用）。1 行 1 パッケージで、**列の順（必須）**: 名前・版（無ければ `-`）・状態（`loaded`・`skipped`・`error`・`disabled`。Emacs の `installed`・`built-in` に当たる物は「由来」の列）・由来（`built-in`・`user`）・説明。**空白の数と見出しの飾りは参考**。先頭に 1 行: `nem <実行ファイルの版>（共通仕様 <大.小>）  built-in <n>・user <m>`。並びは名前の順（built-in と user を分けない。`name`・`origin`・`status` で引いて同じ名前の 2 行を見分ける）。
   - 同名の 2 行（built-in と user）の両方を出す。
+  - **置き場の行（決定 2026-12-03・#52）**: 要約の行の次（列の見出しの前）に `user package の置き場: <user-scripts-directory を絶対パスにした物>` を 1 行出す。無ければ作って `*.js` を置く旨を添える。読むだけで、フォルダは作らない（置き場が見えない問題の解決）。コアは問い合わせの `package-user-directory`（引数なし・戻り値は文字列）を持つ。
   - **キー（必須）**: `RET`・`?`（その行を `describe-package`）・`g`（読み直し）・`q`（閉じる。`quit-window`）。Emacs の `i`・`d`・`x`・`U`（インストール・削除・実行・更新の印）は**予約**（§9。v1 は押すと `未実装: package-menu-mark-install` など、`defineUnimplemented` と同じ答え）。
   - ユーザーに見えるのは UI だけで、中身（パッケージの管理）は無いので、UI ファーストの順で**最初に作れる**（§13 の段階 1）。
 - **`M-x describe-package {name}`**（`C-h P`。引数 `name` は省略できず、対話では補完つきで尋ねる）: `*Help*` に、名前・版・由来・状態・理由・ファイル・説明・要求（満たしているかを `✓`・`✗` で）・`Keywords`・`URL`・`Author` を出す。名前が無ければ誤り `describe-package: 知らないパッケージ: <名前>`（文言は必須）。同名が 2 つあれば両方を続けて出す。
