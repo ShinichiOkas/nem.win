@@ -3,22 +3,3 @@
 win:js-api.extra.key:defineMajorMode.revert	#3	js-api.md §3.4 の鍵の表に revert が無い（packages.md §6.2 は書いている・機能 mode 1.1）
 win:js-api.extra.key:setFace.dim	#3	js-api.md §3.6 の鍵の表に dim が無い（conformance.md の faces.style にはある）
 win:js-api.extra.key:setFace.inverse	#3	js-api.md §3.6 の鍵の表に inverse が無い（同上）
-win:commands.attr.package-menu-execute.implemented	#4	packages.js 1.2: implemented false の予約（packages.md）。registry.json が古い
-win:commands.attr.package-menu-execute.param.args	#4	同上
-win:commands.attr.package-menu-mark-delete.implemented	#4	同上
-win:commands.attr.package-menu-mark-delete.param.args	#4	同上
-win:commands.attr.package-menu-mark-install.implemented	#4	同上
-win:commands.attr.package-menu-mark-install.param.args	#4	同上
-win:commands.attr.package-menu-mark-upgrades.implemented	#4	同上
-win:commands.attr.package-menu-mark-upgrades.param.args	#4	同上
-win:commands.attr.package-menu-refresh.implemented	#4	package-menu-refresh は廃止（packages.md §6.2）。registry.json が古い
-win:commands.extra.customize-external-tools	#4	external-tools.md §1 が定める新コマンド。registry.json に無い
-win:commands.extra.global-set-key	#4	ad1-commands.md §5.5・A8 のコマンド。registry.json に無い
-win:commands.extra.local-set-key	#4	同上
-win:commands.extra.package-user-directory	#4	packages.md のコマンド。registry.json に無い
-win:keymaps.missing.mode:package-menu-mode/g	#4	g・q は親 special-mode から受け継ぐ（packages.md §6.2）。registry.json が古い
-win:keymaps.missing.mode:package-menu-mode/q	#4	同上
-win:keymaps.extra.mode:package-menu-mode/r	#4	r（revert-buffer）を足した（packages.md §6.2）。registry.json が古い
-win:hooks.missing.doctor-mode-hook	#4	JS が宣言するモードのフックの載せ方（nem.mac issue #1 の追従待ち。docs/spec-sync.md）
-win:hooks.missing.package-menu-mode-hook	#4	同上
-win:hooks.missing.tetris-mode-hook	#4	同上
