@@ -20,6 +20,9 @@ namespace {
 
 // 1 通の答えを待つ上限。暴走した JS で中核が止まり続けないように（超えたら realm を使えない物として誤りを返す）
 constexpr auto kReplyTimeout = std::chrono::seconds(30);
+// JS がまだ 1 度も答えていない間（起動の最初の入口）の上限。空の WebView2 利用者データの初回起動は、遅いディスクで 25〜45 秒かかる
+// （issue #72）。暴走ではなく初期化なので長く待ち、「インストールの破損」と誤報しない
+constexpr auto kFirstReplyTimeout = std::chrono::seconds(180);
 
 // ---- JSON（nem の値 6 種＋関数の札 {"\u0001fn": 番号}）
 void writeString(std::wstring& out, const std::wstring& s) {
@@ -239,6 +242,7 @@ struct JsPort::Impl {
   const Clock& clock;
   std::uint64_t realm = 1;
   bool awaiting = false;   // worker が nem.* の答えを待っている（この間の enter は折り返しになる）
+  bool answered = false;   // この realm の JS が 1 度でも答えた（最初の答えまでは kFirstReplyTimeout）
   std::wstring dead;       // 空でなければこの realm はもう使えない（理由）
 
   struct Timer {
@@ -384,7 +388,7 @@ struct JsPort::Impl {
 
     EntryOutcome result;
     for (;;) {
-      auto m = inbox.takeJs(std::chrono::steady_clock::now() + kReplyTimeout);
+      auto m = inbox.takeJs(std::chrono::steady_clock::now() + (answered ? kReplyTimeout : kFirstReplyTimeout));
       if (!m) {
         dead = L"JavaScript の応答がありません（時間切れ）";
         result = broken(dead);
@@ -392,6 +396,7 @@ struct JsPort::Impl {
       }
       if (m->realm < realm || m->wire.empty()) continue;  // 作り直す前の realm の残り
       const wchar_t k = m->wire[0];
+      if (k == L'Q' || k == L'T') answered = true;
       if (k == L'Q') {
         request(m->wire);
         if (mine != realm) return broken(L"realm を作り直しました");
