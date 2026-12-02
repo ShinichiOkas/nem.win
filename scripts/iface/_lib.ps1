@@ -1,4 +1,4 @@
-﻿# scripts\iface-diff.ps1 の抽出器が使う道具（dot-source して使う）。
+# scripts\iface-diff.ps1 の抽出器が使う道具（dot-source して使う）。
 #   レコードの形（抽出器の契約。docs\spec-audit\iface-families.md §2）:
 #     New-IfaceRec -Family <種類> -Id <種類の中で一意の ID> -Attrs @{属性名 = 文字列値} [-Planned]
 #     -Planned: 仕様が「予定」と書いた物（実装に無くても欠けとは数えない）
@@ -30,18 +30,61 @@ function ConvertTo-Canon($v) {
 function Get-SpecRegistry([hashtable]$Ctx) {
     ConvertFrom-Json (Read-Utf8 (Join-Path $Ctx.Root "docs\spec\generated\registry.json"))
 }
-# 実機の登録簿（--dump-registry。-Static のときは out\nem\registry.json＝直近の起動版の出力）
+# 実機の登録簿（`nem --dump-registry`）。偽の合格を作らない作り:
+#   - 古い出力を先に消す。exe の終了コード・出力の更新時刻（今回の起動以降）・JSON として読めること・commands と hooks があることを確かめ、
+#     どれか欠ければ例外（抽出器の失敗 = エラー。前の回の registry.json を黙って読まない）。
+#   - -Static のときは、out\nem\registry.json が「Ctx.Exe と同じ場所の exe」より新しく、中身が読めるときだけ使う（deploy.ps1 が置く物）。
+#     無い・古い・別の exe のときは実機を起こして作り直す（古い写しを読まない）。
+function Test-WinRegistryShape($reg) {
+    $null -ne $reg -and @($reg.commands).Count -gt 0 -and @($reg.hooks).Count -gt 0 -and $null -ne $reg.keymaps -and $null -ne $reg.options
+}
+function Invoke-DumpRegistry([hashtable]$Ctx) {
+    if (-not (Test-Path -LiteralPath $Ctx.Exe)) { throw "実機の登録簿が取れない: 実行ファイルが無い（$($Ctx.Exe)）" }
+    $dir = Join-Path $Ctx.OutDir "registry"
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $iso = Join-Path $dir "iso"
+    if (Test-Path -LiteralPath (Join-Path $iso "home")) { Remove-Item -LiteralPath (Join-Path $iso "home") -Recurse -Force }   # webview2 の子が local\ を握っていることがあるので home だけ作り直す
+    New-Item -ItemType Directory -Force -Path (Join-Path $iso "home"), (Join-Path $iso "local") | Out-Null
+    $p = Join-Path $dir "registry.json"
+    if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force }   # 前の回の出力を残さない
+    $envs = @{ NEM_HOME = (Join-Path $iso "home"); USERPROFILE = $iso; LOCALAPPDATA = (Join-Path $iso "local"); NEM_NO_SHELL_REGISTER = "1"
+        NEM_NO_CLIPBOARD = "1"; NEM_NO_CREDENTIALS = "1"; NEM_SHELL_OFFSCREEN = "1" }
+    $saved = @{}
+    . (Join-Path (Split-Path $PSScriptRoot -Parent) "lock.ps1")
+    $lock = Enter-NemLock
+    $code = $null
+    $started = [DateTime]::UtcNow.AddSeconds(-2)
+    try {
+        foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
+        $proc = Start-Process -FilePath $Ctx.Exe -ArgumentList @("--dump-registry", ('"' + $p + '"')) -WorkingDirectory $iso -PassThru -WindowStyle Hidden
+        $null = $proc.Handle
+        if (-not $proc.WaitForExit(120000)) { $proc.Kill(); $proc.WaitForExit(5000) | Out-Null; throw "実機の登録簿が取れない: nem --dump-registry が 120 秒で終わらない" }
+        $code = $proc.ExitCode
+    } finally {
+        Exit-NemLock $lock
+        foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
+    }
+    if ($code -ne 0) { throw "実機の登録簿が取れない: nem --dump-registry の終了コード $code" }
+    if (-not (Test-Path -LiteralPath $p)) { throw "実機の登録簿が取れない: nem --dump-registry が出力（$p）を作らない" }
+    if ((Get-Item -LiteralPath $p).LastWriteTimeUtc -lt $started) { throw "実機の登録簿が取れない: 出力の更新時刻が今回の起動より前（古い物）" }
+    try { $reg = ConvertFrom-Json (Read-Utf8 $p) } catch { throw "実機の登録簿が取れない: 出力が JSON として読めない（$($_.Exception.Message)）" }
+    if (-not (Test-WinRegistryShape $reg)) { throw "実機の登録簿が取れない: 出力に commands・hooks・keymaps・options のどれかが無い・空" }
+    $reg
+}
 function Get-WinRegistry([hashtable]$Ctx) {
     if (-not $Ctx.WinRegistry) {
+        $reg = $null
         if ($Ctx.Static) {
             $p = Join-Path $Ctx.Root "out\nem\registry.json"
-        } else {
-            $dir = Join-Path $Ctx.OutDir "registry"
-            New-Item -ItemType Directory -Force -Path $dir | Out-Null
-            $null = & (Join-Path $Ctx.Root "scripts\conformance.ps1") -Exe $Ctx.Exe -Out $dir -SkipScripts 6>&1 2>&1
-            $p = Join-Path $dir "registry.json"
+            $same = (Test-Path -LiteralPath $p) -and (Test-Path -LiteralPath $Ctx.Exe) -and
+                ((Split-Path (Resolve-Path -LiteralPath $Ctx.Exe).Path -Parent) -ieq (Split-Path (Resolve-Path -LiteralPath $p).Path -Parent)) -and
+                ((Get-Item -LiteralPath $p).LastWriteTimeUtc -ge (Get-Item -LiteralPath $Ctx.Exe).LastWriteTimeUtc)
+            if ($same) {
+                try { $r = ConvertFrom-Json (Read-Utf8 $p); if (Test-WinRegistryShape $r) { $reg = $r } } catch { $reg = $null }
+            }
         }
-        $Ctx.WinRegistry = ConvertFrom-Json (Read-Utf8 $p)
+        if (-not $reg) { $reg = Invoke-DumpRegistry $Ctx }
+        $Ctx.WinRegistry = $reg
     }
     $Ctx.WinRegistry
 }
