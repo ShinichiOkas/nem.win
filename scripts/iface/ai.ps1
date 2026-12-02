@@ -83,6 +83,33 @@ for ($i = 0; $i -lt $lines.Count; $i++) {
     if ($l -match '16000' -and $l -match 'max_tokens') { $consts["max_tokens"] = "16000" }
     if ($l -match '^- 要求の待ち時間: (\d+) 秒') { $consts["request-timeout-sec"] = $Matches[1] }
 }
+# generate.md（nem.generate）: 失敗の文言（§2.5 の表・検査の順の文）を実装が持つか。ほかの表は下のとおり引き受け先がある
+$gl = Get-SpecLines $Ctx "generate.md"
+foreach ($t in (Get-SpecTables $gl)) {
+    switch -Wildcard ($t.no) {
+        "2.2" { }          # 提供元ごとの発言の変換の表: 実機の要求の形は scripts\generate-test.ps1（tests\generate\fake\check_requests.py。regress が通す）
+        "request*" { }     # request の鍵: js-api の種類（key:generate.*）
+        "2.4" { }          # response の鍵: js-api の種類（key:generate.*）
+        "2.5" { }          # 文言は下の文の走査で取る
+        "1" { }            # 設計の議論の表（インタフェースでない）
+        "3" { }
+        "5.2" { }
+        "5.3" { }
+        "8.1" { }
+        default { Unex ("表 generate.md §" + $t.no + "（" + $t.heading + "）: " + ($t.header -join " | ")) }
+    }
+}
+$gfence = $false
+foreach ($l in $gl) {
+    if ($l.TrimStart() -match '^(```|~~~)') { $gfence = -not $gfence; continue }
+    if ($gfence -or $l.Contains('\`')) { continue }
+    foreach ($c in (Get-InlineCode $l)) {
+        if ($c -match '^(generate: |<名前>: |<表示名>: )' -and $c -match '[\u3040-\u30ff\u4e00-\u9fff]' -and $c -notmatch '[{}]') {
+            $t = $c.Trim()
+            if ($t -notmatch 'foo|messages\[0\]|"x"' -and (Get-MessageFragments ($t -replace '^generate: ', '')).Count -gt 0) { [void]$msgs.Add($t) }   # 例の値（foo・messages[0]・"x"）を含む文は雛形の見本
+        }
+    }
+}
 # §6.2 の default のツール（コードの柵の中。「ツール（24 個）:」の次の柵）
 for ($i = 0; $i -lt $lines.Count; $i++) {
     if ($lines[$i] -match '^ツール（(\d+) 個）:') {
@@ -161,9 +188,10 @@ foreach ($s in $settings) {
 }
 # 文言・バッファ名: 仕様の文言の断片が、実装のどこかに全部ある（仕様の語彙を実装が持つか）
 foreach ($m in ($msgs | Sort-Object)) {
-    $frags = Get-MessageFragments $m
+    $frags = New-Object System.Collections.ArrayList
+    foreach ($f0 in (Get-MessageFragments ($m -replace '^generate: ', ''))) { $f1 = $f0 -replace '^[:：]\s*', ''; if ($f1.Length -ge 3) { [void]$frags.Add($f1) } }   # 実行時に足す前置き（generate: ）と区切りの : は外して探す
     $ok = $frags.Count -gt 0
-    foreach ($f in $frags) { if (-not $corpus.Contains($f)) { $ok = $false; break } }
+    foreach ($f in $frags) { if (-not $corpus.Contains($f) -and -not $corpus.Contains(($f -replace '^[\]\.\w\[]+\s', ''))) { $ok = $false; break } }   # 道筋（messages[0].toolCalls[].arguments など）を実行時に組み立てる文は、道筋の後ろの語で確かめる
     Add (New-IfaceRec -Family $fam -Id ("msg:" + $m) -Attrs @{ inImpl = [string]$ok })
 }
 foreach ($b in ($buffers | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("buffer:" + $b) -Attrs @{ inImpl = [string]($corpus.Contains('L"' + $b + '"')) }) }
