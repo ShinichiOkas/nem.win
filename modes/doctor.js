@@ -9,8 +9,8 @@
   const HEADER = "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\n" +
     "RET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\n";
 
-  // 状態はグローバルに 1 つだけ持つ（load-file で読み直しても会話が切れない）
-  const st = globalThis.__doctorState || (globalThis.__doctorState = {
+  // 会話の状態（グローバルには何も足さない。load-file で読み直すと会話の記憶は空に戻り、*doctor* の本文だけが残る。C-c C-k で始め直せる）
+  const st = {
     turns: [],      // {role: "user" | "assistant", text}
     dropped: 0,     // 上限で落とした発言の数
     pending: null,  // {text} 送信中の利用者の発言
@@ -19,7 +19,7 @@
     seq: 0,         // 会話の世代（古い返事を捨てる）
     watch: null,    // 送信中だけ走る見張りのタイマー
     faces: false    // 顔を作ったか
-  });
+  };
 
   nem.defineOption({
     name: "doctor-system", type: "string", group: "doctor",

@@ -183,15 +183,52 @@
    }
   },
   {
-   "call": "eval-expression",
+   "call": "buffer-string",
+   "expect": "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\n（古い発言 2 件は省きました）\n\nあなた> a\nAI> 返事 a\n\nあなた> b\nAI> 返事 b\n\nあなた> "
+  },
+  {
+   "call": "get-option",
    "args": {
-    "code": "var s=globalThis.__doctorState;s.turns.length+'/'+s.dropped"
+    "name": "doctor-max-history"
    },
-   "expect": "4/2"
+   "expect": 4
+  },
+  {
+   "type": "c"
+  },
+  {
+   "keys": "RET"
+  },
+  {
+   "type": "入力中"
+  },
+  {
+   "call": "switch-to-buffer",
+   "args": {
+    "name": "*scratch*"
+   },
+   "expect": "*scratch*"
+  },
+  {
+   "call": "sleep-for",
+   "args": {
+    "seconds": 1
+   }
   },
   {
    "call": "buffer-string",
-   "expect": "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\n（古い発言 2 件は省きました）\n\nあなた> a\nAI> 返事 a\n\nあなた> b\nAI> 返事 b\n\nあなた> "
+   "expect": ""
+  },
+  {
+   "call": "switch-to-buffer",
+   "args": {
+    "name": "*doctor*"
+   },
+   "expect": "*doctor*"
+  },
+  {
+   "call": "buffer-string",
+   "expect": "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\n（古い発言 4 件は省きました）\n\nあなた> b\nAI> 返事 b\n\nあなた> c\nAI> 返事 c\n\nあなた> 入力中"
   },
   {
    "type": "閉じる"
@@ -221,9 +258,9 @@
   {
    "call": "eval-expression",
    "args": {
-    "code": "var s=globalThis.__doctorState;[s.pending===null,s.watch===null,s.turns.length,nem.cancelGenerate('doctor-chat')].join(',')"
+    "code": "String(nem.cancelGenerate('doctor-chat'))"
    },
-   "expect": "true,true,0,0"
+   "expect": "0"
   },
   {
    "call": "doctor",
@@ -274,9 +311,9 @@
   {
    "call": "eval-expression",
    "args": {
-    "code": "var s=globalThis.__doctorState;[s.pending===null,s.watch===null,s.turns.length].join(',')"
+    "code": "String(nem.cancelGenerate('doctor-chat'))"
    },
-   "expect": "true,true,0"
+   "expect": "0"
   }
  ]
 }

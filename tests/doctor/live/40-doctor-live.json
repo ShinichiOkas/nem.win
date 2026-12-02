@@ -1,0 +1,73 @@
+{
+ "_why": "M-x doctor を本物のモデル（ollama の gemma4:31b-cloud）で 1 回通す。3 往復。合否は出さない（expect は必ず外れて、実際の本文が出る）。目で見て確かめる。scripts\\conformance.ps1 -SkipRegistry -ScriptDir tests\\doctor\\live で走らせる",
+ "steps": [
+  {
+   "call": "llm-select-provider",
+   "args": {
+    "provider": "ollama",
+    "model": "gemma4:31b-cloud"
+   }
+  },
+  {
+   "call": "doctor"
+  },
+  {
+   "type": "こんにちは。あなたの得意なことを一文で教えてください。"
+  },
+  {
+   "keys": "RET"
+  },
+  {
+   "call": "sleep-for",
+   "args": {
+    "seconds": 10
+   }
+  },
+  {
+   "call": "sleep-for",
+   "args": {
+    "seconds": 10
+   }
+  },
+  {
+   "type": "では、いま答えた一文を英語にしてください。"
+  },
+  {
+   "keys": "RET"
+  },
+  {
+   "call": "sleep-for",
+   "args": {
+    "seconds": 10
+   }
+  },
+  {
+   "call": "sleep-for",
+   "args": {
+    "seconds": 10
+   }
+  },
+  {
+   "type": "ありがとう。さようなら。"
+  },
+  {
+   "keys": "RET"
+  },
+  {
+   "call": "sleep-for",
+   "args": {
+    "seconds": 10
+   }
+  },
+  {
+   "call": "sleep-for",
+   "args": {
+    "seconds": 10
+   }
+  },
+  {
+   "call": "buffer-string",
+   "expect": "@"
+  }
+ ]
+}

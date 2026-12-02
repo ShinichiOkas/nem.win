@@ -27,8 +27,8 @@ def u(t): return {"role": "user", "content": t}
 def a(t): return {"role": "assistant", "content": t}
 
 
-check("doctor: 要求は 9 本（成功 6・失敗 1・取り消し 1・閉じた 1）", len(chat) == 9, len(chat))
-if len(chat) == 9:
+check("doctor: 要求は 10 本（成功 7・失敗 1・取り消し 1・閉じた 1）", len(chat) == 10, len(chat))
+if len(chat) == 10:
     m = [r["body"]["messages"] for r in chat]
     check("doctor: 1 回目は system と利用者の発言だけ", m[0] == [S, u("こんにちは")], m[0])
     check("doctor: 2 回目は履歴（AI の返事を含む）と複数行の発言", m[1] == [S, u("こんにちは"), a(A1), u("二つ目\nです")], m[1])
@@ -36,7 +36,8 @@ if len(chat) == 9:
     check("doctor: 取り消した発言は次の要求の履歴に入らない（新しい会話では履歴が空）", m[5] == [S, u("新しい会話")], m[5])
     check("doctor: 取り消し前の要求は直前までの履歴を持つ", m[4][-1] == u("四つ目") and len(m[4]) == 8, m[4])
     check("doctor: 上限 4 のとき 履歴は続く（新しい会話の 2 発言を落として a から）", m[7] == [S, u("a"), a("返事 a"), u("b")], m[7])
-    check("doctor: 上限を超えたら古い発言を落とす（先頭が AI の発言にならない）", m[8][1:] == [u("b"), a("返事 b"), u("閉じる")], m[8])
+    check("doctor: 上限を超えたら古い発言を落とす（先頭が AI の発言にならない）", m[8][1:] == [u("b"), a("返事 b"), u("c")], m[8])
+    check("doctor: 閉じる前の最後の要求も同じ（上限 4）", m[9][1:] == [u("c"), a("返事 c"), u("閉じる")], m[9])
     check("doctor: 要求の鍵は model・stream・messages だけ（tag・ツールを送らない）",
           all(sorted(r["body"].keys()) == ["messages", "model", "stream"] for r in chat), [sorted(r["body"].keys()) for r in chat])
     check("doctor: 送信は利用者の会話だけ（system は設定項目の既定）", all(x[0] == S for x in m), [x[0] for x in m])

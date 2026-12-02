@@ -77,6 +77,17 @@
    }
   },
   {
+   "body": {
+    "model": "fake-model",
+    "message": {
+     "role": "assistant",
+     "content": "返事 c"
+    },
+    "done": true,
+    "done_reason": "stop"
+   }
+  },
+  {
    "hold": true,
    "body": {}
   }
