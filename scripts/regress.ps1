@@ -528,6 +528,7 @@ key C-g
     # 検索中は M-x・M-: が検索を終えるので、isearch のキーマップに C-t（describe-bindings）・C-y（describe-key）を足して検索中に呼ぶ。
     # describe-key の次の 1 打（a）は状態のキーマップで引き isearch-printing-char（読み取りは状態より新しい）。検索語は変わらない
     # describe-bindings の一覧は行数が増える（isearch の割り当て）ので、利用者の割り当て C-t が窓に見える行数に頼らず、*Help* の全体から探す（search-lines）`n    Run-Case "isearch-describe-bindings" @"
+    Run-Case "isearch-describe-bindings" @"
 sleep 1500
 key M-:
 type nem.bindKey("C-t","describe-bindings",{keymap:"isearch"}); nem.bindKey("C-y","describe-key",{keymap:"isearch"})
