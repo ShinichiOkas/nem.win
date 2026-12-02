@@ -92,7 +92,13 @@ try {
     Edit (Join-Path $r5 "docs\spec\js-api.md") '| `electric` | string |' '| `electricX` | string |'
     Ok ((Run $r5 @("-Family", "js-api")) -eq 1 -and $out -match "missing.key:defineMajorMode.electricX") "仕様の鍵の表の違いを検出する"
     # 9. 抽出器の不在・知らない種類は失敗（黙って合格にしない）
-    Ok ((Run $r @("-Family", "cli")) -eq 1 -and $out -match "抽出器なし") "抽出器の不在は失敗"
+    # 抽出器の無い scripts（iface-diff.ps1 と _lib.ps1 だけ）を根にして、どの種類も「抽出器なし」で失敗する（全種類に抽出器ができたので、無い状態を作る）
+    $rx = Fresh "noext"
+    New-Item -ItemType Directory -Force -Path (Join-Path $rx "scripts\iface") | Out-Null
+    Copy-Item -LiteralPath $script -Destination (Join-Path $rx "scripts")
+    Copy-Item -LiteralPath (Join-Path $repo "scripts\iface\_lib.ps1") -Destination (Join-Path $rx "scripts\iface")
+    $ox = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $rx "scripts\iface-diff.ps1") -Root $rx -Static -Today 2026-12-03 -Family cli 2>&1 | Out-String
+    Ok ($LASTEXITCODE -eq 1 -and $ox -match "抽出器なし") "抽出器の不在は失敗"
     Ok ((Run $r @("-Family", "nosuch")) -eq 1) "知らない種類は失敗"
     # 10. 仕様の取りこぼし（§4 の表と §3 の見出しの不一致）は「未抽出」として失敗
     $r6 = Fresh "mut5"
