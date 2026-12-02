@@ -197,6 +197,9 @@ public:
     // 割り当ての無い 1 文字は "<文字> runs the command self-insert-command"。
     std::wstring describeKeyBriefly(const std::wstring& sequence) const;
     std::wstring describeBindings() const;
+    // 有効なキー状態（isearch など。引き順の 0 番）の、いま実際に効く割り当ての行（キー列の順。文字キーは範囲の 1 行 "SPC .. ~"）。
+    // 状態が無ければ空。name にその状態のキーマップ名を返す。describe-bindings（help 側の節の一覧）が使う（ad1-commands §5.2・features §9）
+    std::vector<std::pair<std::wstring, std::wstring>> keyStateBindings(std::wstring* name = nullptr) const;
 
     // 登録簿へ define する。
     void registerCommands(CommandRegistry& reg);

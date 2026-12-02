@@ -32,6 +32,7 @@
 | D-20 | JS の置き場の名前は `scripts` に一本化（nem.mac の `Resources/modes` を改める） | — | `nem-resources\scripts`・`~/.nem/scripts` | 2026-12-03 利用者「同じ種類のものを入れるのにmodesとscriptsが両方あるのはおかしい」「もちろんmac側もmodesはやめなくてはならない」 | W-37・S-79・#52 |
 | D-21 | パッケージ管理（`package-install` など）は v1 の範囲外。`list-packages` は読み取りだけ | `package.el` 一式 | 範囲外 | 2026-12-02 利用者（U-1・U-2。ほかの未決は推奨のとおり。[spec/packages.md](spec/packages.md)・#51） | S-74・S-77 |
 | D-22 | 設定・パッケージ・モード・フック・戻り値の宣言は JS（`defineOption`・`custom.json`・`init.js`・パッケージのヘッダ・`defineMajorMode`・`returnType`）。Lisp の変数・関数が無いので、`set-variable`・`describe-variable`・`describe-function` に当たる物は `set-option`・`describe-option`・`describe-command`。マイナーモードの `toggled` の誤りは入り切りを戻してコマンドの誤りにする（options-modes §2.7） | Emacs Lisp（`defcustom`・`custom-file`・`init.el`・`Package-Requires`・`define-minor-mode` など） | JS（`nem.*`）。モードとフックの界面は AD-5 の 2・4・6 | 大原則 1（「lispを捨てている時点でEmacsとは全く異なる」）・2（コアと JS の界面）。2026-11-30 利用者「JSで行きましょう」（D-19 を含めた。番号は使い回さない） | W-2・S-56・S-57 |
+| D-23 | 「語」の定義: 語の文字は Unicode の文字・数字・`_`。日本語は漢字とかなを 1 語（形態素で区切らない）。`forward-word`・`isearch-yank-word-or-char` など語を使う動きすべて | Emacs の標準の構文表では `_` は語でなく（記号）、`isearch-yank-symbol-or-char` が `w` と `_` を扱う | 共通仕様どおり `_` を語の文字にする（`foo_bar` は 1 語） | 共通仕様 [concepts §3.4](spec/concepts.md)・[features §9](spec/features.md) が正（`CLAUDE.md` の決め方: 大原則 → 共通仕様 → Emacs の慣習）。2026-12-03 決定（独立レビューの指摘で S-80 の本文を共通仕様に合わせた） | S-80・#61 |
 
 ## 追加（Emacs・nem.mac に無い名前・引数・事象名を足した物。大原則 3（AD-1・AD-2）の帰結）
 

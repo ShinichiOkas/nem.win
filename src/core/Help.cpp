@@ -22,7 +22,7 @@ class KeySequenceReader final : public KeyValueReader {
     if (o.kind == KeyDispatcher::Kind::Prefix) return;
     std::wstring command;
     if (o.kind == KeyDispatcher::Kind::Command || o.kind == KeyDispatcher::Kind::KeyboardQuit) command = o.command;
-    if (o.kind == KeyDispatcher::Kind::SelfInsert) command = L"self-insert-command";
+    if (o.kind == KeyDispatcher::Kind::SelfInsert) command = o.command.empty() ? L"self-insert-command" : o.command;  // 検索中は状態の文字のコマンド（isearch-printing-char）
     const std::wstring seq = key::joinSequence(o.sequence);
     // 割り当てを宣言した所（引いた結果の節が持つ。文字の自己挿入・キーボードの C-g は空）
     std::wstring origin;

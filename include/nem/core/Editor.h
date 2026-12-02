@@ -178,6 +178,9 @@ class KeyReader {
   virtual void onExit(Editor&) {}
   virtual std::wstring prompt() const { return {}; }  // エコーの行に出し続ける文字（空なら echo のまま）
   bool wantsASCII = false;
+  // 読み取りを積んだときに有効だったキー状態の数（Editor::pushReader が入れる）。状態の最中に積んだ読み取り（検索中の describe-key など）は
+  // 状態より新しいので、次のキーを状態より先に受ける（Emacs の <f1> k が isearch-describe-key で状態のキーマップを引くのと同じ見え方。ad1-commands §5.1）
+  std::size_t keyStateDepth = 0;
 };
 
 // キー状態（ad1-commands §5.1）: キーマップを持つ一時の状態（isearch など。Emacs の overriding-terminal-local-map・set-transient-map と
@@ -206,6 +209,7 @@ class KeyValueReader {
   virtual ~KeyValueReader() = default;
   virtual void take(Editor& ed, const std::wstring& key) = 0;  // 1 打（キー名。IME の確定文字列のときは文字列）を値として受ける
   virtual std::wstring prompt() const { return {}; }           // エコーの行に出し続ける文字
+  std::size_t keyStateDepth = 0;                               // 積んだときに有効だったキー状態の数（KeyReader と同じ。Editor::pushKeyValueReader が入れる）
 };
 
 // キー列を 1 打ずつ読んで引く読み取り（<f1> k・<f1> c）。引けたら done(列, コマンド名)、無ければ "<列> is undefined"
@@ -415,6 +419,8 @@ class Editor {
   void popKeyState(KeyState* s);                 // onLeave を呼んで外す。スタックに無ければ何もしない
   std::shared_ptr<KeyState> topKeyState() const; // スタックの最上位（無ければ空）
   // 最上位にある T の状態だけ（終えた後・上に別の状態があるときは空。「検索中だけ」の定義）
+  // いちばん新しい読み取りが、いまのキー状態より新しいか（状態の最中に積んだ読み取り）。真ならキーは読み取りが先に受ける
+  bool readerAboveKeyState() const;
   template <class T> std::shared_ptr<T> keyState() const { return std::dynamic_pointer_cast<T>(topKeyState()); }
   // いまのコマンドを呼んだキー（Emacs の last-command-event）。キーから呼ばれていなければ空
   const std::wstring& lastCommandEvent() const;

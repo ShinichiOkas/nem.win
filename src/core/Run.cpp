@@ -116,6 +116,7 @@ void Editor::keyboardQuit() {
 }
 
 void Editor::pushKeyValueReader(std::shared_ptr<KeyValueReader> r) {
+  r->keyStateDepth = impl_->keyStates.size();
   impl_->valueReaders.push_back(std::move(r));
   dirty = true;
 }
@@ -130,6 +131,7 @@ void Editor::popKeyValueReader(KeyValueReader* r) {
 }
 
 void Editor::pushReader(std::shared_ptr<KeyReader> r) {
+  r->keyStateDepth = impl_->keyStates.size();
   impl_->readers.push_back(std::move(r));
   dirty = true;
 }
@@ -167,6 +169,13 @@ void Editor::popKeyState(KeyState* s) {
   }
 }
 
+bool Editor::readerAboveKeyState() const {
+  if (impl_->keyStates.empty()) return false;
+  const std::size_t depth = impl_->keyStates.size();
+  return (!impl_->valueReaders.empty() && impl_->valueReaders.back()->keyStateDepth == depth) ||
+         (!impl_->readers.empty() && impl_->readers.back()->keyStateDepth == depth);
+}
+
 std::shared_ptr<KeyState> Editor::topKeyState() const { return impl_->keyStates.empty() ? nullptr : impl_->keyStates.back(); }
 
 const std::wstring& Editor::lastCommandEvent() const { return impl_->lastEvent; }
@@ -179,7 +188,7 @@ void Editor::dispatchKey(const std::wstring& rawKey) {
   // ---- キー状態（引き順の 0 番。ad1-commands §5.1）: 状態のキーマップに割り当てがあれば、そのコマンドを呼ぶ。
   // 無いキーは、状態を終えて、そのキーを普通に処理する（exit-and-process）。前置引数だけは状態を保つ（isearch-allow-prefix）
   // 状態が積み重なっていても（前置引数の入力の下に isearch など）、上から順に引く。割り当ての無い状態は終えて、下の状態で同じキーをもう一度引く
-  std::shared_ptr<KeyState> state = topKeyState();
+  std::shared_ptr<KeyState> state = readerAboveKeyState() ? nullptr : topKeyState();  // 状態の最中に積んだ読み取りが先
   while (state && !impl_->dispatcher.pending()) {
     bool bound = false;
     if (const Keymap* m = keymaps_.find(state->keymapName())) {
@@ -334,9 +343,10 @@ void Editor::handleText(const std::wstring& s) {
   // 1 文字は打鍵と同じに扱う（前置き・C-u の途中・読み取りの途中）
   // 打鍵として扱うのは 1 つの字（1 コードポイント）。国旗・結合文字などの 1 書記素は文字列として入れる
   const bool single = s.size() == 1 || (s.size() == 2 && IS_HIGH_SURROGATE(s[0]) && IS_LOW_SURROGATE(s[1]));
+  const bool readerFirst = readerAboveKeyState();  // 状態の最中に積んだ読み取りが先
   // 状態が積み重なっていれば（前置引数の入力の下に isearch など）、上から順に: 文字のコマンドを持つ状態はそれを呼び、
   // 既定のコマンドのある状態は質問を続け、ほかは終えて下の状態へ
-  while (auto state = (single ? nullptr : topKeyState())) {
+  while (auto state = (single || readerFirst ? nullptr : topKeyState())) {
     if (!state->printingCommand().empty()) {  // IME の確定列: 状態の文字のコマンド（文字キーと同じ暗黙の割り当て。§5.1）
       impl_->dispatcher.reset();
       clearMessage();
@@ -351,12 +361,12 @@ void Editor::handleText(const std::wstring& s) {
     state->exitAndProcess(*this);  // 文字のコマンドの無い状態は、終えてから普通に入れる
     popKeyState(state.get());
   }
-  if (impl_->keyStates.empty() && !impl_->valueReaders.empty()) {  // 1 打を値として読む入力待ちは、確定した文字列もそのまま値として受ける
+  if ((impl_->keyStates.empty() || readerFirst) && !impl_->valueReaders.empty()) {  // 1 打を値として読む入力待ちは、確定した文字列もそのまま値として受ける
     auto r = impl_->valueReaders.back();
     r->take(*this, s);
     return;
   }
-  if (impl_->keyStates.empty() && !impl_->readers.empty()) {  // 状態があるときの 1 文字は、下の handleKey が状態のキーマップで引く
+  if ((impl_->keyStates.empty() || readerFirst) && !impl_->readers.empty()) {  // 状態があるときの 1 文字は、下の handleKey が状態のキーマップで引く
     auto r = impl_->readers.back();
     if (r->onText(*this, s)) return;
     popReader(r.get());

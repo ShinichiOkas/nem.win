@@ -135,12 +135,12 @@ const wchar_t* const kHelpForHelp =
     L"  <f1> <f1> help-for-help         この一覧（<f1> ? も）\n\n"
     L"M-x のあと TAB・SPC でコマンド名を補完できる。\n";
 
-// describe-bindings（features §15）: マイナーモード → メジャーモードの連なり（子 → 親）→ 全体の順で、キーとコマンド
+// describe-bindings（features §15）: 有効なキー状態（isearch など）→ 端末 → マイナーモード → メジャーモードの連なり（子 → 親）→ 全体の順で、キーとコマンド
 std::wstring bindingsText(Editor& ed) {
   const BufferId id = ed.working().id;
   std::wstring out;
-  auto section = [&out](const std::wstring& title, const Keymap& map) {
-    const auto rows = map.bindings();
+  using Rows = std::vector<std::pair<std::wstring, std::wstring>>;
+  auto sectionRows = [&out](const std::wstring& title, const Rows& rows) {
     if (rows.empty()) return;
     if (!out.empty()) out += L"\n";
     out += title + L":\n";
@@ -150,6 +150,13 @@ std::wstring bindingsText(Editor& ed) {
       out += L" " + command + L"\n";
     }
   };
+  auto section = [&sectionRows](const std::wstring& title, const Keymap& map) { sectionRows(title, map.bindings()); };
+  // 有効なキー状態（isearch など）は引き順の 0 番なので先頭。割り当てはコアが引き直した物（文字キーは範囲の 1 行 SPC .. ~）
+  {
+    std::wstring stateName;
+    const Rows rows = ed.keymaps().keyStateBindings(&stateName);
+    sectionRows(stateName, rows);
+  }
   const BufferModeState* state = ed.modes().findState(id);
   if (state && state->terminal) section(L"端末", ed.keymaps().terminal);
   for (const std::wstring& name : ed.modes().enabledMinorModes(id))
@@ -203,9 +210,8 @@ void registerHelpFeature(Editor& ed) {
   });
   dkb.params.clear();
   plain(L"describe-bindings", [e](const CallContext&) {
-    const std::wstring text = bindingsText(*e);
-    e->showText(L"*Help*", text);
-    return Value::string(text);
+    e->showText(L"*Help*", bindingsText(*e));
+    return Value::null();  // registry の returnType は null（commands.md）。一覧は *Help* に出す
   });
 
   Command& dc = ed.implement(L"describe-command", [e](const CallContext& c) {

@@ -380,6 +380,22 @@ std::wstring KeymapService::describeKeyBriefly(const std::wstring& sequence) con
     }
 }
 
+std::vector<std::pair<std::wstring, std::wstring>> KeymapService::keyStateBindings(std::wstring* name) const {
+    std::vector<std::pair<std::wstring, std::wstring>> rows;
+    if (name) name->clear();
+    const auto st = stack();
+    if (!st.keyState) return rows;
+    if (name && activeKeyState) *name = activeKeyState().first;
+    std::map<std::wstring, std::wstring> effective;
+    for (const auto& [seq, cmd] : st.keyState->bindings()) {
+        auto r = resolveKey(st, key::splitSequence(seq));  // 引き直す（when・前置きの途中を含め、実際に効くものだけ）
+        if (r.kind == Keymap::Kind::Command) effective.emplace(seq, r.command);
+    }
+    if (!st.keyStatePrinting.empty()) effective.emplace(L"SPC .. ~", st.keyStatePrinting);  // 文字キーの暗黙の割り当て（範囲の 1 行。§5.1）
+    rows.assign(effective.begin(), effective.end());
+    return rows;
+}
+
 std::wstring KeymapService::describeBindings() const {
     // いまのバッファで効く割り当てを、引き順で引き直して重なりを除く（辞書順）。
     const auto st = stack();
