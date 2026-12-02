@@ -1,6 +1,1 @@
 # iface-diff の基線（nem.win 自身の負債の一覧。ID<TAB>#issue<TAB>期限 yyyy-mm-dd<TAB>理由。減る方向だけ。docs/spec-audit/iface-families.md §0 の 4）
-win:conformance-scripts.missing.setupkey:args	#71	2026-12-10	実行器が setup.args を受けない（packages.md §12.1）
-win:conformance-scripts.missing.setupkey:home	#71	2026-12-10	実行器が setup.home を受けない（packages.md §12.1）
-win:conformance-scripts.missing.setupkey:llm	#71	2026-12-10	実行器が setup.llm を受けない（conformance.md §2）
-win:conformance-scripts.attr.script:25-js-generate.executable	#71	2026-12-10	台本 25 が setup.llm を使うので共通の実行器で走らない
-win:conformance-scripts.attr.script:30-doctor.executable	#71	2026-12-10	台本 30 が setup.llm を使うので共通の実行器で走らない

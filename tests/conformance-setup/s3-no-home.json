@@ -1,0 +1,19 @@
+{
+  "_why": "nem.win の自前の台本: setup.home が無ければ何も読まない（隔離）",
+  "steps": [
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "String(JSON.stringify(globalThis.ORDER))"
+      },
+      "expect": "undefined"
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "nem.packages().filter(function(p){return p.origin==='user'}).map(function(p){return p.name+':'+p.status}).join(',')"
+      },
+      "expect": ""
+    }
+  ]
+}

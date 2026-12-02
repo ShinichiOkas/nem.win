@@ -25,8 +25,6 @@ foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable(
 . (Join-Path $PSScriptRoot "lock.ps1")
 $lock = Enter-NemLock
 $code = 0
-# 偽の提供元が要る台本（共通仕様の既定の走りでは外す。scripts\generate-test.ps1・doctor-test.ps1 が偽の提供元を立てて通す）
-$needsFakeProvider = @("25-js-generate", "30-doctor")
 try {
     function Invoke-Nem([string[]]$ArgList, [int]$Seconds) {
         $p = Start-Process -FilePath (Resolve-Path $Exe).Path -ArgumentList $ArgList -WorkingDirectory $tmp -PassThru
@@ -38,8 +36,6 @@ try {
         $sharedDefault = $false
         if (-not $ScriptDir) { $ScriptDir = Join-Path $repo "docs\spec\conformance"; $sharedDefault = $true }
         $scripts = @(Get-ChildItem -LiteralPath $ScriptDir -Filter *.json | Sort-Object Name)
-        # 偽の提供元が要る台本（needsFakeProvider）は、共通仕様の台本の既定の走りでは外す。scripts\generate-test.ps1・doctor-test.ps1 が偽の提供元を立てて通す
-        if ($sharedDefault) { $scripts = @($scripts | Where-Object { $needsFakeProvider -notcontains $_.BaseName }) }
         $Only = @($Only | ForEach-Object { $_ -split "," } | Where-Object { $_ })   # powershell -File は "a,b" を 1 つで渡す
         if ($Only.Count -gt 0) { $scripts = @($scripts | Where-Object { $n = $_.Name; @($Only | Where-Object { $n -like $_ }).Count -gt 0 }) }
         if ($scripts.Count -eq 0) { Write-Host "[spec] FAIL: no scripts"; exit 1 }   # 台本が 0 本なら nem を起こさない

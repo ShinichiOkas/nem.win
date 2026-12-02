@@ -1,0 +1,27 @@
+{
+  "_why": "nem.win の自前の台本（packages.md §12.1・12.2 の 1・7）: setup.home の scripts と init.js が名前の順（a → init）で読まれ、custom.json の package-load-list で b が読まれない",
+  "setup": {
+    "home": {
+      "scripts/b.js": "globalThis.ORDER=(globalThis.ORDER||[]).concat(['b']);\n",
+      "scripts/a.js": "globalThis.ORDER=(globalThis.ORDER||[]).concat(['a']);\n",
+      "init.js": "globalThis.ORDER=(globalThis.ORDER||[]).concat(['init']);\n",
+      "custom.json": "{\"package-load-list\": [\"all\", \"!b\"]}\n"
+    }
+  },
+  "steps": [
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "String(JSON.stringify(globalThis.ORDER))"
+      },
+      "expect": "[\"a\",\"init\"]"
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "nem.packages().filter(function(p){return p.origin==='user'}).map(function(p){return p.name+':'+p.status}).join(',')"
+      },
+      "expect": "a:loaded,b:disabled"
+    }
+  ]
+}

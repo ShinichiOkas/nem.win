@@ -213,7 +213,7 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
   // 試験の形でなければ資格情報マネージャーに書かないよう、ここで必ず止める。
   if (nem::assist::testAiEndpoint()) {
     nem::assist::Secrets secrets;
-    for (const wchar_t* provider : {L"anthropic", L"openai", L"gemini", L"grok"}) secrets.erase(provider);
+    for (const wchar_t* name : {L"anthropic", L"openai", L"gemini", L"grok"}) secrets.erase(name);
     if (setup)
       if (const Value* keys = setup->get(L"llmKeys"))
         for (const auto& kv : keys->object) secrets.write(kv.first, wideToUtf8(kv.second.s));
@@ -360,8 +360,7 @@ int conformance(const std::wstring& out, const std::vector<std::wstring>& script
   FakeProvider provider;
   if (!provider.start()) {
     std::ofstream o(fs::path(core::absolutePath(out, core::startupDirectory())), std::ios::binary | std::ios::trunc);
-    o << "FAIL : 偽の提供元（127.0.0.1）を起こせません
-";
+    o << "FAIL : 偽の提供元（127.0.0.1）を起こせません\n";
     return 1;
   }
   const std::wstring cwd = core::startupDirectory();

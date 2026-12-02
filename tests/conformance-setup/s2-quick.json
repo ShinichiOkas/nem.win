@@ -1,0 +1,30 @@
+{
+  "_why": "nem.win の自前の台本（packages.md §12.2 の 6）: setup.args の -q で init.js・custom.json・scripts が読まれない。user は disabled",
+  "setup": {
+    "home": {
+      "scripts/b.js": "globalThis.ORDER=(globalThis.ORDER||[]).concat(['b']);\n",
+      "scripts/a.js": "globalThis.ORDER=(globalThis.ORDER||[]).concat(['a']);\n",
+      "init.js": "globalThis.ORDER=(globalThis.ORDER||[]).concat(['init']);\n",
+      "custom.json": "{\"package-load-list\": [\"all\", \"!b\"]}\n"
+    },
+    "args": [
+      "-q"
+    ]
+  },
+  "steps": [
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "String(JSON.stringify(globalThis.ORDER))"
+      },
+      "expect": "undefined"
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "nem.packages().filter(function(p){return p.origin==='user'}).map(function(p){return p.name+':'+p.status}).join(',')"
+      },
+      "expect": "a:disabled,b:disabled"
+    }
+  ]
+}

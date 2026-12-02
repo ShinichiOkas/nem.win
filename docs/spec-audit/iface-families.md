@@ -36,7 +36,7 @@
 | display | display.md・options-modes.md §3（桁・顔の名前と既定・行番号・表の桁揃え・罫線） | registry の faces・display 台本 | display | `iface\display.ps1` | 実装済（§0 の表・§1.1 の桁数・§2 折り返し・§3 横スクロールの式とエコー・§6.3 の表の例。`--drive` の dump cells で観測。§5 行番号の欄は折り返しの字数で観測。§11 罫線は dump に出ない＝観測の口が未整備〈#73〉） |
 | minibuffer | concepts.md §9・keys.md（ミニバッファのキー・補完の形・`completing-read-candidates`） | registry の keymaps.minibuffer・台本 14 | concepts | `iface\minibuffer.ps1` | 実装済（§9.2 の表〈SPC・一致を要る・履歴の名前〉・通知の文言・履歴の名前と上限・`*Completions*` の見出し。`--drive` で観測。キーは keymaps） |
 | macros-registers | commands.md §9・features.md §5・§6（マクロ `{name,args}` の形・register・前置引数） | 台本 12・13 の実行 | commands | `iface\macros-registers.ps1` | 実装済（features §5・§6 の入口の表〈コマンドとキー〉と「誤り」「エコー」の文言。`--drive` で観測。マクロの `{name,args}` の形は台本 12 が受け持つ） |
-| conformance-scripts | conformance.md（台本の形・段の種類・`setup`・`expect`・必須の台本の一覧）・`docs\spec\conformance\*.json` | 実行器が受ける段の種類（`src\app` の実行器） | conformance | `iface\conformance-scripts.ps1` | 実装済（実行器 src/app/Conformance.cpp の静的抽出。基線 #71 が残る間は regress に入れない） |
+| conformance-scripts | conformance.md（台本の形・段の種類・`setup`・`expect`・必須の台本の一覧）・`docs\spec\conformance\*.json` | 実行器が受ける段の種類（`src\app` の実行器） | conformance | `iface\conformance-scripts.ps1` | 実装済（実行器 src/app/Conformance.cpp の静的抽出。#71 で setup.llm・home・args を実行器が受けるようになり差 0。regress の速い版に入る） |
 | cli | files-state.md §4・packages.md §5（`-q`・`--no-init-file`・`--drive`・`--conformance`・`--dump-registry`・環境変数） | `nem.exe` の引数の解釈（ソースの静的抽出と実機） | platform | `iface\cli.ps1` | 実装済 |
 | help-output | features.md §15・§22（`describe-*`・`where-is`・`apropos-command`・`version` の出力の形） | 台本で呼んだ戻り値の形 | features | `iface\help-output.ps1` | 実装済（§15 のキー表・文言の雛形・`describe-option` の 1 行目・`describe-command` の文の骨組み・§22 の版の表記と状態 1〜4 の文〈状態 2〜4 は実行ファイルの差し替えの握手で観測〉。`--drive` で観測） |
 

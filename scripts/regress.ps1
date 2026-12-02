@@ -34,6 +34,8 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（features・packages・f
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（mcp・cli・external-open。宣言のない差はバグ）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run-mcp-cli-open.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験 mcp・cli・external-open（抽出器が差を見逃す）"; exit 1 }
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "iface-diff.ps1") -Static -Family conformance-scripts
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（conformance-scripts。実行器が受けない段・setup の鍵がある。宣言のない差はバグ）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run-C.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験 C（features・packages・files-state・conformance-scripts の抽出器が差を見逃す）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "iface-diff.ps1") -Static -Exe $Exe -Family ai,terminal
@@ -48,9 +50,12 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（display・minibuffer・
 & $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run-D.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験（display・minibuffer・macros-registers・help-output）"; exit 1 }
 # 共通仕様との適合（nem.win と docs\spec の二者だけ。nem.mac は見ない。差は全部エラー）: 振る舞いの台本（scripts\conformance.ps1。登録簿の突き合わせは上の iface-diff）。
-# 偽の提供元が要る台本（25-js-generate・30-doctor）は偽の提供元を立てて通す（scripts\generate-test.ps1・doctor-test.ps1。隔離環境・127.0.0.1 だけ）
+# 25-js-generate・30-doctor は共通の実行器が setup.llm の偽の提供元（プロセス内・127.0.0.1 だけ）で通す（#71）。下の generate-test・doctor-test は、
+# 本体が提供元へ送った要求の形も python の偽の提供元で調べる追加の確かめ。tests\conformance-setup は setup.home・setup.args（packages.md §12.1）の自前の台本
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL conformance（共通仕様との差。scripts\conformance.ps1 の出力を見る）"; exit 1 }
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\conformance-setup")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL conformance-setup（setup.home・setup.args の台本。scripts\conformance.ps1 -ScriptDir tests\conformance-setup の出力を見る）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "generate-test.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL generate-test（25-js-generate。scripts\generate-test.ps1 の出力を見る）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "doctor-test.ps1") -Exe $Exe
