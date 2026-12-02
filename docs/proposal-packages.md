@@ -418,7 +418,7 @@ Emacs の根拠: `M-x list-packages` は「パッケージメニューを開く�
 
 ### 13.1 nem.win（C++）— 大きさ: **中**
 
-読んだ所: `src\core\Startup.cpp`（起動の順の組み立て。同梱の JS → `init.js` を `js->loadStartup(modesDir, init)` で読む所と、知らせの組み立て）・`src\core\JsPort.cpp` の `loadStartup`（ディレクトリを数えて名前順に 1 つずつ入口を走らせる）・`src\app\main.cpp`（`resourceDirectory()` は `exeDirectory() + \nem-resources`・引数の検査 `--drive`・`--conformance`・`--dump-registry`・`config.loadUserFiles`）・`js\worker.js`（`nem.*` の束ね）・`src\features\externaltools\Probes.cpp`（状態を調べて表に出す前例。ファイルを書かず外へ送らない）。
+読んだ所: `src\core\Startup.cpp`（起動の順の組み立て。同梱の JS → `init.js` を `js->loadStartup(<built-in の置き場>, init)` で読む所と、知らせの組み立て）・`src\core\JsPort.cpp` の `loadStartup`（ディレクトリを数えて名前順に 1 つずつ入口を走らせる）・`src\app\main.cpp`（`resourceDirectory()` は `exeDirectory() + \nem-resources`・引数の検査 `--drive`・`--conformance`・`--dump-registry`・`config.loadUserFiles`）・`js\worker.js`（`nem.*` の束ね）・`src\features\externaltools\Probes.cpp`（状態を調べて表に出す前例。ファイルを書かず外へ送らない）。
 
 - **ヘッダの読み取りと要求の確かめ**: 新しい `src\core\Packages.{h,cpp}`（Win32 に依存させない・AD-5 でコア。同じ処理を Swift でも書く）。入力はファイルの文字列、出力は `{name, file, origin, version, description, requires, keywords, url, author, status, reason}`。**同じ入力から同じ出力が出る関数**にして、`tests\` の単体の試験（ヘッダの形の表）で確かめる。
 - **読み込み**: `JsPort::loadStartup` に、ディレクトリの組と状態の表を渡す形に直す（built-in → user → init）。評価の前に `Packages` の結果を見て、`skipped`・`disabled` は走らせない。評価の結果（`error`）は状態の表に書き戻す。

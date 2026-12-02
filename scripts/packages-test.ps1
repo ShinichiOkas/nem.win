@@ -112,7 +112,7 @@ try {
         }
         # 読み込みの順: built-in → a → b → f → init（名前の順・init.js が最後）。読まない物は評価されない
         Check "default.order" $out.Contains("a,b,f,init C=undefined D=undefined G=undefined H=undefined TEMP=undefined") "ORDER が違う"
-        foreach ($row in @("user:a loaded 1.2 []", "user:b loaded null []", "user:f loaded null []", "user:e error null [SyntaxError", "user:c skipped null [nosuch 1 が要る", "user:d skipped null [Package-Requires の形が読めない", "built-in:packages loaded 1.0 []", "built-in:doctor loaded null []", "user:doctor loaded null []")) {
+        foreach ($row in @("user:a loaded 1.2 []", "user:b loaded null []", "user:f loaded null []", "user:e error null [SyntaxError", "user:c skipped null [nosuch 1 が要る", "user:d skipped null [Package-Requires の形が読めない", "built-in:packages loaded 1.1 []", "built-in:doctor loaded null []", "user:doctor loaded null []")) {
             Check "default.row $row" $out.Contains($row) "表に無い"
         }
         Check "default.no-temp-files" (-not $out.Contains("user:#y") -and -not $out.Contains("user:s ") -and -not $out.Contains("user:w ") -and -not $out.Contains("user:z") -and -not $out.Contains(":.#x")) "一時ファイル・下位・.txt が表にある"
@@ -190,6 +190,7 @@ try {
         Check "list.mode" ($out.Contains("(Packages)") -and $out.Contains("*Packages*")) "モード名・バッファ名"
         Check "list.header" ($out -match "nem 0\.1\.\d+ \([^)]*\)（共通仕様 0\.1）  built-in \d+・user \d+") "先頭の要約の行"
         Check "list.columns" $out.Contains("名前") "列の見出し"
+        Check "list.user-dir-line" $out.Contains("user package の置き場: ") "user package の置き場の行（user-scripts-directory の絶対パス）"
         Check "list.describe-key" $out.Contains("パッケージ ") "? で説明が出ない"
         Check "list.q-closes" $out.Contains("##### dump") "q"
     }

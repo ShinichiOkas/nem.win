@@ -195,6 +195,18 @@ nem.mac の `isearchHandle` は、失敗した後にもう一度 `C-s` を押し
 #### S-66
 利用者の指示で Windows 版で追加した。引数なし。戻り値は文字列で、エコーに出す文と同じ。動いている実行ファイルの commit とビルド日時・場所を出し、起動した後に同じ場所の実行ファイルが置き換えられていたら、起動し直すよう出す。置かれている版より後に作られた版は分からないので「最新」とは言わない。文面と remote の扱いは W-34（仮）。長い文は既定の窓の幅で右が切れる（[#36][i36]）。版の番号の付け方は S-67。nem.mac の仕様に同じ名前のコマンドが入った場合は、その事実に合わせてこの行を書き直す。
 
+#### S-79
+利用者の決定（2026-12-03）。原文: 「同じ種類のものを入れるのにmodesとscriptsが両方あるのはおかしい」「もちろんmac側もmodesはやめなくてはならない」。**nem.win で実装を決めたので、nem.mac でも決定。** nem.mac で直す場所（`external/nem.mac` を読んで挙げた。読むだけで変えていない）:
+
+1. **配布物**: `nem.app/Contents/Resources/modes/` → `Resources/scripts/`（`scripts/build-app.sh` の `cp -R Resources/modes "$APP/Contents/Resources/modes"`）。
+2. **ソースのフォルダ**: `Resources/modes/*.js`（`ai-presets.js`・`c-family.js`・`grep.js`・`markdown.js`・`project-types.js`・`survival-card.js`）→ `Resources/scripts/`（`git mv`。ファイルの中身は変えない）。
+3. **Swift**: `Sources/NemScript/Scripting.swift` の `bundledModesDirectory`（`appendingPathComponent("modes")`・`Resources/modes`）と `loadStartup(modes:…)` の引数名、その呼び出し（`Sources/nem/AppDelegate.swift`・`Sources/nem-agent/main.swift`・`Sources/nem-bench/main.swift`・`Sources/nem-spec/main.swift`・`Sources/nem-spec/Conformance.swift`・`Sources/nem-selftest/{main,DisplayTests,IndentTests}.swift`。selftest の `tmp.appendingPathComponent("modes")` の試験の用意も）。`Sources/NemAssist/Agent.swift`・`Sources/NemCore/Builtins.swift` の説明文と、設定項目 `ai-preset` の説明の「同梱は Resources/modes/ai-presets.js」。
+4. **台本・道具**: `scripts/build-app.sh`、`scripts/spec-diff.py`（`allowed("modes", n)` は別の意味の modes か確かめる）、`README.md`・`docs/architecture.md` の `Resources/modes`。`.pair-agent/sprints/S004.json` は過去の記録なので書き換えない。
+5. **共通仕様**: `docs/spec/files-state.md`・`options-modes.md`（§1.6 の読み込みの順の「同梱のモード（`Resources/modes/*.js`）」・§4.2〜§4.3 の見出し・§6 の表の「同梱のモード / `modes\*.js`」の行・§7）・`js-api.md`（§1 の目標・§5 の「同梱のファイルの置き場所（固有）」）・`README.md`（「同梱の JS `Resources/modes/*.js`」）・`platform.md` の W-9・`features.md`・`ai.md` の根拠の行・`generated/options.md`（`ai-preset` の説明）・`registry.json`（同じ説明）の「同梱のモード」「`Resources/modes`」「modes ディレクトリ」を、built-in package と `scripts` の言い方に。`generated/modes.md`（メジャー・マイナーモードの一覧）の `modes` は**別の意味**なので変えない。
+6. **nem.win の側の追従（nem.mac の名前が変わるとき）**: submodule の経路が `Resources/modes` から `Resources/scripts` に変わるので、nem.win の写しの台本 `scripts/copy-builtin-scripts.ps1`（`Resources/modes` の 2 か所）・`install.bat`・`install.ps1`・`scripts/spec-test.ps1`・`scripts/survival-todo.ps1` がその経路を読む所を直す。
+
+nem.win の側: 旧 `nem-resources\modes\` は読まない（読む場所は `scripts` だけ）。`install.ps1`・`scripts/deploy.ps1` は、前の台本が置いた物を新しい置き場へ移した後に消し、自分が置いていない物があれば消さずに警告する。built-in の置き場が空のときの誤りに「旧い modes は読まない・install.bat で入れ直す」を足した。リポジトリ内の nem.win だけの built-in（`doctor.js`・`tetris.js`・`packages.js`）は `resources/scripts/`（nem.mac の `Resources/` に倣う）へ移した。`list-packages` の末尾に user package の置き場（`user-scripts-directory` の絶対パス）を 1 行出す（`package-user-directory` コマンドで読むだけ。フォルダは作らない）。
+
 ### nem.mac の更新
 
 #### S-50
@@ -276,18 +288,6 @@ nem には今 `-q` が無い。Emacs の `-q` は init ファイルとインス�
 
 #### S-76
 nem.win の決まりは [spec-versioning.md](spec-versioning.md) に書いた。0.1.5（`tetris`）・0.1.7（`doctor`）は JS だけの追加でも修正番号を上げていたが、この決まり以降は上げない。nem.mac の built-in package は署名したアプリの中なので、更新はアプリの更新（固有）。
-
-#### S-79
-利用者の決定（2026-12-03）。原文: 「同じ種類のものを入れるのにmodesとscriptsが両方あるのはおかしい」「もちろんmac側もmodesはやめなくてはならない」。**nem.win で実装を決めたので、nem.mac でも決定。** nem.mac で直す場所（`external/nem.mac` を読んで挙げた。読むだけで変えていない）:
-
-1. **配布物**: `nem.app/Contents/Resources/modes/` → `Resources/scripts/`（`scripts/build-app.sh` の `cp -R Resources/modes "$APP/Contents/Resources/modes"`）。
-2. **ソースのフォルダ**: `Resources/modes/*.js`（`ai-presets.js`・`c-family.js`・`grep.js`・`markdown.js`・`project-types.js`・`survival-card.js`）→ `Resources/scripts/`（`git mv`。ファイルの中身は変えない）。
-3. **Swift**: `Sources/NemScript/Scripting.swift` の `bundledModesDirectory`（`appendingPathComponent("modes")`・`Resources/modes`）と `loadStartup(modes:…)` の引数名、その呼び出し（`Sources/nem/AppDelegate.swift`・`Sources/nem-agent/main.swift`・`Sources/nem-bench/main.swift`・`Sources/nem-spec/main.swift`・`Sources/nem-spec/Conformance.swift`・`Sources/nem-selftest/{main,DisplayTests,IndentTests}.swift`。selftest の `tmp.appendingPathComponent("modes")` の試験の用意も）。`Sources/NemAssist/Agent.swift`・`Sources/NemCore/Builtins.swift` の説明文と、設定項目 `ai-preset` の説明の「同梱は Resources/modes/ai-presets.js」。
-4. **台本・道具**: `scripts/build-app.sh`、`scripts/spec-diff.py`（`allowed("modes", n)` は別の意味の modes か確かめる）、`README.md`・`docs/architecture.md` の `Resources/modes`。`.pair-agent/sprints/S004.json` は過去の記録なので書き換えない。
-5. **共通仕様**: `docs/spec/files-state.md`・`options-modes.md`（§1.6 の読み込みの順の「同梱のモード（`Resources/modes/*.js`）」・§4.2〜§4.3 の見出し・§6 の表の「同梱のモード / `modes\*.js`」の行・§7）・`js-api.md`（§1 の目標・§5 の「同梱のファイルの置き場所（固有）」）・`README.md`（「同梱の JS `Resources/modes/*.js`」）・`platform.md` の W-9・`features.md`・`ai.md` の根拠の行・`generated/options.md`（`ai-preset` の説明）・`registry.json`（同じ説明）の「同梱のモード」「`Resources/modes`」「modes ディレクトリ」を、built-in package と `scripts` の言い方に。`generated/modes.md`（メジャー・マイナーモードの一覧）の `modes` は**別の意味**なので変えない。
-6. **nem.win の側の追従（nem.mac の名前が変わるとき）**: submodule の経路が `Resources/modes` から `Resources/scripts` に変わるので、nem.win の写しの台本 `scripts/copy-builtin-scripts.ps1`（`Resources/modes` の 2 か所）・`install.bat`・`install.ps1`・`scripts/spec-test.ps1`・`scripts/survival-todo.ps1` がその経路を読む所を直す。
-
-nem.win の側: 旧 `nem-resources\modes\` は読まない（読む場所は `scripts` だけ）。`install.ps1`・`scripts/deploy.ps1` は、前の台本が置いた物を新しい置き場へ移した後に消し、自分が置いていない物があれば消さずに警告する。built-in の置き場が空のときの誤りに「旧い modes は読まない・install.bat で入れ直す」を足した。リポジトリ内の nem.win だけの built-in（`doctor.js`・`tetris.js`・`packages.js`）は `resources/scripts/`（nem.mac の `Resources/` に倣う）へ移した。`list-packages` の末尾に user package の置き場（`user-scripts-directory` の絶対パス）を 1 行出す（`package-user-directory` コマンドで読むだけ。フォルダは作らない）。
 
 #### S-77
 Emacs の `package.el` に当たる物。ダウンロードして実行する形になるので、署名・信頼の方針が先。置き場の推奨: 管理される物は `~/.nem/packages/<名前>-<版>/`（`package-user-dir`）、手で置く物は `scripts/`。

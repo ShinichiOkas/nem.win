@@ -117,7 +117,7 @@ ToolReport probeGrep(Editor& ed, const std::wstring& directory, const std::wstri
     note = L"。そのまま使う";
     chosen = L"利用者の値";
   } else if (!value.empty() && value != coreDefault) {
-    note = L"。同梱の grep.js などが替えた値をそのまま使う";
+    note = L"。built-in の grep.js などが替えた値をそのまま使う";
     chosen = L"置き換えた既定値";
   } else {
     note = L"。場所に合わせて git grep --untracked -n か git grep --no-index -n を選ぶ（git が無ければ findstr /s /n）";
@@ -230,7 +230,7 @@ ToolReport probeCompile(Editor& ed, const std::wstring& directory) {
   std::wstring types;
   for (const Value& t : ed.projectTypes)
     if (const Value* n = t.get(L"name"); n && n->isString()) types += (types.empty() ? L"" : L"・") + n->s;
-  r.add(L"登録されたプロジェクトの種類", types.empty() ? L"無し（同梱の project-types.js は JavaScript が動くと入る）" : types);
+  r.add(L"登録されたプロジェクトの種類", types.empty() ? L"無し（built-in の project-types.js は JavaScript が動くと入る）" : types);
   for (const wchar_t* tool : {L"cmake", L"make", L"cargo", L"go", L"npm", L"pnpm", L"yarn", L"swift"}) {
     const std::wstring label = std::wstring(L"道具 ") + tool;
     if (const auto path = findProgram(tool)) {
@@ -506,7 +506,7 @@ std::vector<ToolEntry> toolEntries(const std::wstring& coreGrepDefault) {
       {L"shell", L"シェルのコマンド（cmd.exe）", L"shell-command（M-!）、shell-command-on-region（M-|）", probeShell},
       {L"terminal", L"端末（ConPTY とシェル）", L"terminal、shell、shell-command の末尾 &、terminal-*", probeTerminal},
       {L"compile", L"ビルド（compile の既定コマンドと道具）", L"compile、recompile、next-error", probeCompile},
-      {L"webview2", L"WebView2 ランタイム（JavaScript）", L"init.js と同梱の JS（色付け・字下げ・AI の組）、eval-expression、load-file、preview-buffer",
+      {L"webview2", L"WebView2 ランタイム（JavaScript）", L"init.js と built-in の JS（色付け・字下げ・AI の組）、eval-expression、load-file、preview-buffer",
        probeWebView2},
       {L"llm", L"AI の提供元（選択中）", L"llm、ai、llm-select-provider、llm-set-model、llm-list-models", probeProvider},
       {L"ollama", L"ollama（ローカルの LLM）", L"提供元を ollama にした llm、ai", probeOllama},
