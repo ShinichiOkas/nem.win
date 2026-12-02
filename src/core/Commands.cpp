@@ -8,13 +8,11 @@
 
 #include "nem/core/Editor.h"
 #include "Display.h"
+#include "Words.h"
 
 namespace nem::core {
-namespace {
 
-long long countOf(const CallContext& c, long long dflt = 1) { return c.integer(L"count", dflt); }
-
-// 語の文字は Unicode の文字（L*）・数字（N*）・_（concepts §3.4）
+// 語の文字は Unicode の文字（L*）・数字（N*）・_（concepts §3.4）。isearch の C-w（SearchCommands.cpp）も同じ規則を使う
 bool wordChar(const std::wstring& g) {
   if (g.empty()) return false;
   UChar32 c = g[0];
@@ -22,6 +20,10 @@ bool wordChar(const std::wstring& g) {
   if (c == L'_') return true;
   return (U_GET_GC_MASK(c) & (U_GC_L_MASK | U_GC_N_MASK)) != 0;
 }
+
+namespace {
+
+long long countOf(const CallContext& c, long long dflt = 1) { return c.integer(L"count", dflt); }
 
 std::wstring at(const Buffer& b, Pos p) { return b.substring(p, p + 1); }
 

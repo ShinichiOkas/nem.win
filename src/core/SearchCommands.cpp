@@ -1,6 +1,10 @@
 // 検索と置換（features §8 query-replace・§9 isearch・§11 大小の規則・§12 正規表現）。照合は本文（役 C の uregex＋UText）。
+#include <windows.h>
+#include <icu.h>
+
 #include <algorithm>
 
+#include "Words.h"
 #include "nem/core/Editor.h"
 
 namespace nem::core {
@@ -62,7 +66,12 @@ class ISearch final : public KeyReader {
     if (regex_) s += s.empty() ? L"Regexp " : L"Regexp ";
     s += L"I-search";
     if (backward_) s += L" backward";
-    s += L": " + query_;
+    s += L": ";
+    for (wchar_t c : query_) {  // C-w で改行・タブも足せる。エコーは 1 行なので Emacs と同じ ^J・^I で見せる
+      if (c == L'\n') s += L"^J";
+      else if (c == L'\t') s += L"^I";
+      else s += c;
+    }
     if (incomplete_) s += L" [incomplete input]";
     return s;
   }
@@ -97,6 +106,8 @@ class ISearch final : public KeyReader {
         ed.message(L"Quit");
         ed.beep();
       }
+    } else if (k == L"C-w") {
+      yankWord(ed);
     } else if (k == L"SPC") {
       extend(ed, L" ");
     } else if (key::isSelfInsertable(k)) {
@@ -123,9 +134,16 @@ class ISearch final : public KeyReader {
       return;
     }
     if (!query_.empty()) {
-      text::Text q(query_);
-      query_ = q.substring(0, q.size() - 1);
+      if (!yanks_.empty() && yanks_.back().second == query_.size()) {
+        // C-w で足した分は 1 まとまりで戻す（Emacs の DEL と同じ単位）
+        query_.resize(yanks_.back().first);
+        yanks_.pop_back();
+      } else {
+        text::Text q(query_);
+        query_ = q.substring(0, q.size() - 1);
+      }
     }
+    while (!yanks_.empty() && yanks_.back().second > query_.size()) yanks_.pop_back();
     b->setPoint(origin_);
     b->isearchMatch.reset();
     failing_ = incomplete_ = false;
@@ -133,15 +151,64 @@ class ISearch final : public KeyReader {
     if (!query_.empty()) find(ed, origin_);
   }
 
-  void extend(Editor& ed, const std::wstring& t) {
+  // advance: 検索語に足した分が本文の何文字に当たるか（C-w は正規表現の逃がしで検索語のほうが長くなる）
+  void extend(Editor& ed, const std::wstring& t, std::optional<Pos> advance = std::nullopt, bool yank = false) {
     query_ += t;
     Buffer* b = ed.buffer(buffer_);
     if (!b) return;
+    const Pos adv = advance ? *advance : text::graphemeCount(t);
     // いまの一致の頭から探し直す
     Pos from = origin_;
-    if (b->isearchMatch) from = backward_ ? b->isearchMatch->second + text::graphemeCount(t) : b->isearchMatch->first;
+    if (b->isearchMatch) from = backward_ ? b->isearchMatch->second + adv : b->isearchMatch->first;
+    else if (yank && backward_) from = origin_ + adv;  // 一致がまだ無い C-r C-w: 足した語がポイントの直後にあるので、そこまでを探す
     find(ed, std::min(from, b->size()));
     ed.dirty = true;
+  }
+
+  // C-w（isearch-yank-word-or-char。GNU Emacs と同じ）: ポイント（後ろへの検索ではいまの一致の末尾）から、語の中・語の直後なら
+  // その語の終わりまで（語の直後なら次の語の終わりまで）、そうでなければ 1 文字を検索語の末尾に足す。
+  // 検索語にまだ大文字が無ければ小文字にして足す（足した語が大小の区別を持ち込まない。Emacs の search-upper-case = not-yanks）。
+  // 正規表現の検索では正規表現の記号を逃がして足す。
+  void yankWord(Editor& ed) {
+    Buffer* b = ed.buffer(buffer_);
+    if (!b) return;
+    const Pos n = b->size();
+    const Pos p = b->isearchMatch ? b->isearchMatch->second : b->point();
+    auto wordAt = [&](Pos i) { return wordChar(b->substring(i, i + 1)); };
+    Pos e = p;
+    if ((p < n && wordAt(p)) || (p > 0 && wordAt(p - 1))) {
+      while (e < n && !wordAt(e)) ++e;
+      while (e < n && wordAt(e)) ++e;
+    } else if (p < n) {
+      e = p + 1;
+    }
+    if (e <= p) {
+      ed.message(L"End of buffer");
+      ed.beep();
+      return;
+    }
+    std::wstring chunk = b->substring(p, e);
+    if (!text::patternHasUppercase(query_, regex_)) {
+      std::wstring lower(chunk.size() * 3 + 4, L'\0');
+      UErrorCode st = U_ZERO_ERROR;
+      const int32_t len = u_strToLower(reinterpret_cast<UChar*>(lower.data()), static_cast<int32_t>(lower.size()), reinterpret_cast<const UChar*>(chunk.data()),
+                                       static_cast<int32_t>(chunk.size()), "", &st);
+      if (U_SUCCESS(st) && len >= 0 && static_cast<std::size_t>(len) <= lower.size()) {
+        lower.resize(static_cast<std::size_t>(len));
+        chunk = lower;
+      }
+    }
+    if (regex_) {
+      std::wstring quoted;
+      for (wchar_t c : chunk) {
+        if (std::wstring_view(L"\\^$.|?*+()[]{}-").find(c) != std::wstring_view::npos) quoted += L'\\';
+        quoted += c;
+      }
+      chunk = quoted;
+    }
+    const std::size_t start = query_.size();
+    extend(ed, chunk, e - p, true);
+    yanks_.emplace_back(start, query_.size());
   }
 
   void again(Editor& ed, bool backward) {
@@ -256,6 +323,7 @@ class ISearch final : public KeyReader {
   std::wstring query_, good_;
   bool failing_ = false, incomplete_ = false, cancelled_ = false;
   long long repeats_ = 0;
+  std::vector<std::pair<std::size_t, std::size_t>> yanks_;  // C-w で足した検索語の範囲 [始まり, 終わり)（DEL が 1 まとまりで戻す）
 };
 
 // ---------------------------------------------------------------- query-replace

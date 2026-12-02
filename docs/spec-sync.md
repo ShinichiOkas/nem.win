@@ -8,7 +8,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 |---|---|
 | nem.mac の最新（この表が調べた所まで） | `main` の [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637) |
 | nem.win が合わせている nem.mac の版 | [72bc637](https://github.com/ShinichiOkas/nem.mac/commit/72bc637)（`main` の submodule） |
-| nem.win の起動版 | `nem 0.1.9`（`nem.generate`・`M-x doctor`・パッケージ（S-71〜S-76）を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
+| nem.win の起動版 | `nem 0.1.10`（`C-s C-w`（S-80）・`nem.generate`・`M-x doctor`・パッケージ（S-71〜S-76）を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
 
@@ -17,7 +17,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | 向き | 件数 | 表 |
 |---|---:|---|
 | **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
-| **Win → Mac**（決定済み。nem.win が先に実装した・実装の決定がある。nem.mac は未反映で、Mac も同じにする） | 32 | [2](#2-win--mac-の反映が要る決定済み) |
+| **Win → Mac**（決定済み。nem.win が先に実装した・実装の決定がある。nem.mac は未反映で、Mac も同じにする） | 33 | [2](#2-win--mac-の反映が要る決定済み) |
 | **未決**（利用者の判断待ち。決まるまで両版とも今のまま） | 19 | [3](#3-未決利用者の判断待ち) |
 | 反映が済んでいるもの | 18 | [4](#4-反映が済んでいるもの) |
 | Windows 固有（nem.mac は対象外） | 10 | [5](#5-windows-固有nemmac-は対象外) |
@@ -66,6 +66,7 @@ nem.win（Windows 版）と nem.mac（macOS 版）は同じ仕様で作る。こ
 | [S-77](#s-77) | 12-02 | 両方（決定） | パッケージ管理（Emacs の `package-install`・`package-archives`・`package-check-signature`・`package-upgrade`）は **v1 の範囲外**。名前・置き場（`package-user-dir`）だけ将来に予約 | [共通仕様の文書 §9][spec-pkg] | 未実装（将来） | 未反映（決定済み。Mac も同じにする） | [#51][i51] | 未定 |
 | [S-78](#s-78) | 12-02 | 両方（決定） | **用語の統一**（Emacs 文化に揃える）: library・package・built-in package・user package・feature。「拡張」「extension」「user-mode」を使わない | [共通仕様の文書 §2][spec-pkg] | 一部（文書の用語を直した。コードでは built-in package・user package・feature の語を `list-packages` などに使った） | 未反映（決定済み。Mac も同じにする） | [#51][i51] | 未定 |
 | [S-79](#s-79) | 12-03 | Win（決定） | **nem.mac の `modes` の撤廃・`scripts` への一本化**: JS のパッケージを入れる置き場の名前を `scripts` の 1 つにする。built-in は実行ファイルの隣（nem.win は `nem-resources\scripts\`、nem.mac は `nem.app/Contents/Resources/scripts/` とソースの `Resources/scripts/`）、user は `~/.nem/scripts/`。nem.win は旧 `nem-resources\modes\` を読まない | [共通仕様の文書 §2・§14 の 9][spec-pkg]・[#52][i52] | 起動版（`nem 0.1.9`。00:30 に置いた） | **未反映（決定済み。Mac も同じにする）** | [#52][i52] | 0.2 候補 |
+| [S-80](#s-80) | 12-03 | Win（決定） | **isearch の `C-w`**（Emacs の `isearch-yank-word-or-char`）: ポイント（後ろへの検索ではいまの一致の末尾）の語の終わりまで（語の直後なら次の語の終わりまで）、語でなければ 1 文字を検索語に足す。足した分は `DEL` が 1 まとまりで戻す。検索語に大文字が無ければ小文字にして足し、正規表現では記号を逃がす。以前は検索を終えて `kill-region` が走り、マークから先の本文が消えた | [features §9][spec-feat]・[#53][i53] | 起動版（`nem 0.1.10`。確かめた後に置く） | **未反映（決定済み。Mac も同じにする）** | [#53][i53] | 0.2 候補 |
 
 ## 3. 未決（利用者の判断待ち）
 
@@ -207,6 +208,19 @@ nem.mac の `isearchHandle` は、失敗した後にもう一度 `C-s` を押し
 
 nem.win の側: 旧 `nem-resources\modes\` は読まない（読む場所は `scripts` だけ）。`install.ps1`・`scripts/deploy.ps1` は、前の台本が置いた物を新しい置き場へ移した後に消し、自分が置いていない物があれば消さずに警告する。built-in の置き場が空のときの誤りに「旧い modes は読まない・install.bat で入れ直す」を足した。リポジトリ内の nem.win だけの built-in（`doctor.js`・`tetris.js`・`packages.js`）は `resources/scripts/`（nem.mac の `Resources/` に倣う）へ移した。`list-packages` の要約の次の行に user package の置き場（`user-scripts-directory` の絶対パス）を 1 行出す（`package-user-directory` コマンドで読むだけ。フォルダは作らない）。
 
+#### S-80
+利用者の報告（2026-12-03）: 「C-s C-w の挙動がおかしい。仕様を確認して正しく実装して」。**nem.win で実装を決めたので、nem.mac でも決定。** 仕様（features §9）は検索中のキーに `C-w` を定めず、「既知の保留」に「`C-w`（ポイントの語を足す）は無い」と書いていた。「そのほかのキーは検索を終えてから普通に処理する」ので、`C-w` は検索を終えて `kill-region` になり、検索を始めた位置のマーク（`Mark saved where search started`）から一致までの本文が消えた（nem.mac の `ISearch.swift` も `C-w` を扱わず、同じ挙動）。次の決定で、この保留を外す（Emacs の `isearch-yank-word-or-char` と同じ）:
+
+1. `C-w`: 足す文字列の始点は、ポイント（後ろへの検索で一致があれば、いまの一致の末尾）。始点の前か後ろの文字が語の文字（文字・数字・`_`。concepts §3.4 の `forward-word` と同じ規則）なら、`forward-word` と同じに語の終わりまで（語の直後なら間の記号と空白を飛ばして次の語の終わりまで）、そうでなければ 1 文字（改行を含む）。足せない（バッファの終わり）ときは「End of buffer」と出して鳴らす。足したあとは、文字を打ったときと同じに、いまの一致の頭から探し直す。
+2. 大小: 検索語にまだ大文字が無いときは、足す文字列を小文字にして足す（Emacs の `search-upper-case` = `not-yanks`。足した語の大文字が検索を大小の区別ありに変えない）。大文字があるときは見たままで足す。
+3. 正規表現の検索（`C-M-s`・`C-M-r`）: 足す文字列の正規表現の記号（`\ ^ $ . | ? * + ( ) [ ] { } -`）を `\` で逃がして足す（エコーにも逃がした形が出る）。
+4. `DEL`: `C-w` で足した分は 1 まとまりで戻す（Emacs と同じ単位）。それ以外は今までどおり 1 文字。戻したあとは始めた位置から探し直す（features §9 の `DEL` と同じ）。
+5. 後ろへの検索で一致がまだ無いときの `C-r C-w`: 足した語はポイントの後ろにあるので、ポイントの位置にその語がちょうど当たるところまでを探す（`C-r C-w` でポイントの語が見つかり、続けて `C-r` で前の同じ語へ）。
+6. エコー: 検索語の改行・タブは `^J`・`^I` で見せる（エコーは 1 行）。
+7. 記録（マクロ）・終わるときのマーク・`C-g`・`RET` は変えない。
+
+確かめ: `scripts/regress.ps1` の `isearch-cw`（語の途中・続けて・`DEL`・大小・正規表現・後ろ・日本語・改行・バッファの終わり・本文が消えないこと・先に文字を打った後）。nem.mac は `ISearch.swift` の `isearchHandle` に `C-w` を足し、features §9 の表・既知の保留・台本（`conformance/*.json` に `C-s C-w` の台本）を直す。
+
 ### nem.mac の更新
 
 #### S-50
@@ -331,7 +345,7 @@ nem.win だけの built-in の置き場は根の `resources/scripts/`（nem.mac 
 
 **何を書くか。**
 
-- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-80。
+- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-81。
 - 日付は、変更・決定した日（未決は記録した日）。2026 年は月日だけを書く。
 - 「側」は **Win**（nem.win で変えた・気づいて違えた）、**Mac**（nem.mac で変えた）、**両方（決定）**（両版に効く決定。どちらもまだ変えていない物を含む）、**両方（未決）**（どちらもまだ変えていない。利用者が決めていない）。根拠（commit か文書）が無ければ「不明」と書き、推測で埋めない。
 - 仕様書があれば、節までのリンクを付ける。nem.mac の文書は commit を固定した URL、nem.win の文書は相対リンク。無ければ「仕様書なし」。
@@ -376,7 +390,7 @@ nem.win だけの built-in の置き場は根の `resources/scripts/`（nem.mac 
 [f33]: https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/files-state.md#33-保存必須
 [f42]: https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/files-state.md#42-コマンド-nem起動用のコマンド
 [fe3]: https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/features.md#3-m-x-grep
-[fe9]: https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/features.md#9-isearchインクリメンタル検索
+[fe9]: https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/features.md
 [fe17]: https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/features.md#17-customize
 [fe18]: https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/features.md#18-markdown-モードのプレビュー
 [om16]: https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/options-modes.md#16-customjsonnemcustomjson-必須
@@ -488,3 +502,5 @@ nem.win だけの built-in の置き場は根の `resources/scripts/`（nem.mac 
 [i47]: https://github.com/ShinichiOkas/nem.win/issues/47
 [i49]: https://github.com/ShinichiOkas/nem.win/issues/49
 [i51]: https://github.com/ShinichiOkas/nem.win/issues/51
+[spec-feat]: https://github.com/ShinichiOkas/nem.mac/blob/72bc637/docs/spec/features.md
+[i53]: https://github.com/ShinichiOkas/nem.win/issues/53

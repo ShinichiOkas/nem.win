@@ -327,6 +327,118 @@ key C-s
 dump long
 "@ @("| Zkeep", "echo: Wrote {W}\$long")
 
+    # isearch の C-w（features §9。Emacs の isearch-yank-word-or-char。2026-12-03 の決定は spec-sync）。以前は検索を終えてから kill-region が走り、マークから一致までの本文が消えた
+    Run-Case "isearch-cw" @"
+sleep 1500
+key M-:
+type nem.setBufferText("*scratch*","alpha beta"); nem.call("goto-char",{position:1}); nem.call("set-mark",{position:1})
+key RET
+key C-s
+key C-w
+dump cw-mid
+key C-g
+key C-g
+key M-:
+type nem.setBufferText("*scratch*","one two three"); nem.call("goto-char",{position:0}); nem.call("set-mark",{position:0})
+key RET
+key C-s
+key C-w
+key C-w
+dump cw-seq2
+key DEL
+dump cw-seq-del1
+key DEL
+dump cw-seq-del2
+key C-g
+key C-g
+key M-:
+type nem.setBufferText("*scratch*","Hello hello HELLO"); nem.call("goto-char",{position:0}); nem.call("set-mark",{position:0})
+key RET
+key C-s
+key C-w
+key C-s
+key C-s
+dump cw-fold
+key C-g
+key C-g
+key M-:
+type nem.setBufferText("*scratch*","a.b x a.b"); nem.call("goto-char",{position:0}); nem.call("set-mark",{position:0})
+key RET
+key C-M-s
+key C-w
+key C-w
+key C-s
+dump cw-regex
+key C-g
+key C-g
+key M-:
+type nem.setBufferText("*scratch*","red green red"); nem.call("goto-char",{position:10}); nem.call("set-mark",{position:10})
+key RET
+key C-r
+key C-w
+dump cw-back1
+key C-r
+dump cw-back2
+key C-g
+key C-g
+key M-:
+type nem.setBufferText("*scratch*","日本語 テスト z"); nem.call("goto-char",{position:0}); nem.call("set-mark",{position:0})
+key RET
+key C-s
+key C-w
+key C-w
+dump cw-ja
+key C-g
+key C-g
+key M-:
+type nem.setBufferText("*scratch*","ab\ncd"); nem.call("goto-char",{position:2}); nem.call("set-mark",{position:2})
+key RET
+key C-s
+key C-w
+dump cw-eol
+key C-g
+key C-g
+key M-:
+type nem.setBufferText("*scratch*","endword"); nem.call("goto-char",{position:7}); nem.call("set-mark",{position:7})
+key RET
+key C-s
+key C-w
+dump cw-eob
+key C-g
+key C-g
+key M-:
+type nem.setBufferText("*scratch*","keep this text"); nem.call("goto-char",{position:0}); nem.call("set-mark",{position:14})
+key RET
+key C-s
+key C-w
+key C-w
+key RET
+dump cw-keep
+key C-g
+key C-g
+key M-:
+type nem.setBufferText("*scratch*","foo bar foo"); nem.call("goto-char",{position:0}); nem.call("set-mark",{position:0})
+key RET
+key C-s
+type b
+key C-w
+dump cw-typed
+key C-g
+key C-g
+"@ @(
+        "| alpha beta    <cursor 5>    <region 1-5>    <isearch 1-5>", "echo: I-search: lpha",
+        "| one two three    <cursor 7>    <region 0-7>    <isearch 0-7>", "echo: I-search: one two",
+        "| one two three    <cursor 3>    <region 0-3>    <isearch 0-3>", "echo: I-search: one",
+        "| Hello hello HELLO    <cursor 17>    <region 0-17>    <isearch 12-17>", "echo: I-search: hello",
+        "echo: Regexp I-search: a\.b",
+        "| red green red    <cursor 10>    <isearch 10-13>", "echo: I-search backward: red",
+        "echo: I-search: 日本語 テスト",
+        "echo: I-search: ^Jcd",
+        "echo: I-search:  End of buffer",
+        "| keep this text    <cursor 9>",
+        "echo: I-search: bar"
+    )
+
     # ---- 保存のバイト一致（利用者のファイルを壊さない）
     $enc932 = $null
     try { [System.Text.Encoding]::RegisterProvider([System.Text.CodePagesEncodingProvider]::Instance) } catch { }
