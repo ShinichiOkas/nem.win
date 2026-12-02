@@ -1,4 +1,4 @@
-# インタフェースの機械比較（iface-diff）: 種類の一覧と枠組み
+﻿# インタフェースの機械比較（iface-diff）: 種類の一覧と枠組み
 
 利用者の指示（2026-12-03・原文）: 「現時点でコアとJSの界面に見えているIFを列挙してバージョンとともに仕様書と比較せよ。機械的に比較せよ」「差分があればルール通りOSの性能を最大限生かすための差分であるか否かを問え、Yesならosdependに書き加える。Noならバグとして修正する。これをスクリプトにして常に検査させろ」「このやり方を仕様で定義されたあらゆるインタフェースに対して行え」「ルールへの適合検査はてっていてきに機械比較させろ。そして差分は警告ではなくエラー扱いにせよ。」「そもそもmacと比較するな、仕様書をOS非依存にして両方がもつことにしたのだからmacと比較する意味はもうないはずだ」
 
@@ -29,7 +29,7 @@
 | features | js-api.md §3.12・packages.md §4.4（機能名と版）・`nem.specVersion`・README の仕様の版・`version.txt` との整合・features.md §22 | `nem.features()`・`nem.specVersion` | packages | `iface\features.ps1` | 実装済（実機の写し out/iface/win-features.json を -Static が読む。無い・実行ファイルの印が違うときは実機を起こして作り直す） |
 | packages | packages.md（ヘッダの鍵・`nem.packages()` の行の鍵と順・状態の値・`package-load-list`・`-q`・要求の判定の文言） | `nem.packages()`・`list-packages` | packages | `iface\packages.ps1` | 実装済（実機の写し out/iface/win-packages.json を -Static が読む。無い・実行ファイルの印が違うときは実機を起こして作り直す） |
 | mcp | remote-mcp.md §2〜§3（通信路の要求/応答の形・ツール名・スキーマ・読み取り/書き込みの区別・`tools/list`） | `nem-mcp.exe` の `tools/list`・口へ 1 行ずつ | remote-mcp | `iface\mcp.ps1` | 実装済 |
-| external-open | external-tools.md・files-state.md §4（URL スキーム・OS のオープン要求・外部ツールの行の種類・失敗の表示） | 起動の口（`nem <file>`・`nem://`）と外部ツールの画面 | external-tools | `iface\external-open.ps1` | 未着手 |
+| external-open | external-tools.md・files-state.md §4（URL スキーム・OS のオープン要求・外部ツールの行の種類・失敗の表示） | 起動の口（`nem <file>`・`nem://`）と外部ツールの画面 | external-tools | `iface\external-open.ps1` | 実装済 |
 | ai | ai.md・generate.md（提供元 6・設定項目・ツール・request/response の鍵・検査の順と文言） | 台本 `25-js-generate`（偽の提供元）・registry | ai | `iface\ai.ps1` | 実装済（仕様の表・文言・組のツール・要求の形を取る。-Static は静的な読みだけ、完全な回は偽の提供元で要求のパス・ヘッダ名・本体の鍵・ミニバッファの問いを実機から取る） |
 | terminal | terminal.md（状態・キー・制御列の対応表・`terminal-screen` の形） | registry の terminal 系・台本 | terminal | `iface\terminal.ps1` | 実装済（制御列・環境変数・定数・色・物理キー・文言は静的。完全な回は偽の端末の --drive でキー → バイト列・マウスの符号化・terminal-screen の形を実機から取る） |
 | files-state | files-state.md（`~/.nem` の配置・ファイル名・永続ファイルの形式〈custom.json・macros.json・history.json〉・読み込みの順） | 隔離した `NEM_HOME` を起動して書き出させたファイルの鍵 | files-state | `iface\files-state.ps1` | 実装済（実機の写し out/iface/win-files-state.json を -Static が読む。無い・実行ファイルの印が違うときは実機を起こして作り直す） |
@@ -37,10 +37,12 @@
 | minibuffer | concepts.md §9・keys.md（ミニバッファのキー・補完の形・`completing-read-candidates`） | registry の keymaps.minibuffer・台本 14 | concepts | `iface\minibuffer.ps1` | 未着手 |
 | macros-registers | commands.md §9・features.md §5・§6（マクロ `{name,args}` の形・register・前置引数） | 台本 12・13 の実行 | commands | `iface\macros-registers.ps1` | 未着手 |
 | conformance-scripts | conformance.md（台本の形・段の種類・`setup`・`expect`・必須の台本の一覧）・`docs\spec\conformance\*.json` | 実行器が受ける段の種類（`src\app` の実行器） | conformance | `iface\conformance-scripts.ps1` | 実装済（実行器 src/app/Conformance.cpp の静的抽出。基線 #71 が残る間は regress に入れない） |
-| cli | files-state.md §4・packages.md §5（`-q`・`--no-init-file`・`--drive`・`--conformance`・`--dump-registry`・環境変数） | `nem.exe` の引数の解釈（ソースの静的抽出と実機） | platform | `iface\cli.ps1` | 未着手 |
+| cli | files-state.md §4・packages.md §5（`-q`・`--no-init-file`・`--drive`・`--conformance`・`--dump-registry`・環境変数） | `nem.exe` の引数の解釈（ソースの静的抽出と実機） | platform | `iface\cli.ps1` | 実装済 |
 | help-output | features.md §15・§22（`describe-*`・`where-is`・`apropos-command`・`version` の出力の形） | 台本で呼んだ戻り値の形 | features | `iface\help-output.ps1` | 未着手 |
 
 状態が「未着手」の種類は、抽出器の不在としてエラーになる（方針 5）。担当の役が抽出器を足すたびに、この表の状態を直す。
+
+mcp・cli・external-open（`scripts\iface\_live.ps1` が隔離した nem・nem-mcp.exe を起こす。NEM_HOME・USERPROFILE・LOCALAPPDATA は TEMP の下の短い名前＝WebView2 のユーザーデータと AF_UNIX の道が長い道で壊れるため）は、実機の観測を `build\iface-diff\live-<種類>.json` に残す。`-Static` は、残しが nem.exe・抽出器・`_live.ps1` より新しければそれを読み、無い・古ければ実機を起こして作り直す（フルの回は常に実機）。抽出の規則と ID の形は各抽出器の頭に書いてある。変異試験は `tests\iface-diff\run-mcp-cli-open.ps1`（残しと docs を一時フォルダに写して、仕様の文・表・観測を壊して検出されることを確かめる。nem は起こさない）。
 
 ## 2. 抽出器の契約
 

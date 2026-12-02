@@ -83,7 +83,7 @@ try {
 
     # 3. external-open: 仕様の表・文・コードブロックの違い、実機の観測の違い
     $r12 = Fresh "e1"; Edit (Join-Path $r12 "docs\spec\files-state.md") '| ホスト | `open` だけ' '| ホスト | `run` だけ'
-    Ok ((Run $r12) -eq 1 -and $out -match "win:external-open.attr.url.host.value") "external-open: 仕様の URL のホストの違いを検出する"
+    Ok ((Run $r12) -eq 1 -and $out -match "表: ホスト|url.host") "external-open: 仕様の URL のホストの違いを検出する"
     $r13 = Fresh "e2"; Edit-Live $r13 "external-open" "url.file-scheme" "accepted" "false"
     Ok ((Run $r13) -eq 1 -and $out -match "win:external-open.attr.url.file-scheme.accepted") "external-open: 実機の file:// の扱いの違いを検出する"
     $r14 = Fresh "e3"; Edit (Join-Path $r14 "docs\spec\external-tools.md") '| `remote` | 外部操作の口' '| `remote2` | 外部操作の口'

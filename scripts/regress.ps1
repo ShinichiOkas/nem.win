@@ -27,6 +27,11 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（仕様との差。宣�
 # features・packages・files-state は実機の写し（out\iface\win-*.json）を読む。無い・実行ファイルが変わったときは実機を起こして作り直す（初回は約 2〜3 分）
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "iface-diff.ps1") -Static -Exe $Exe -Family features,packages,files-state
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（features・packages・files-state。宣言のない差はバグ）"; exit 1 }
+# mcp・cli・external-open は実機の観測の残し（build\iface-diff\live-*.json）を読む。無い・exe か抽出器が新しいときは実機を起こして作り直す（初回は約 3〜5 分）
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "iface-diff.ps1") -Static -Exe $Exe -Family mcp,cli,external-open
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（mcp・cli・external-open。宣言のない差はバグ）"; exit 1 }
+& $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run-mcp-cli-open.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験 mcp・cli・external-open（抽出器が差を見逃す）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run-C.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験 C（features・packages・files-state・conformance-scripts の抽出器が差を見逃す）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "iface-diff.ps1") -Static -Exe $Exe -Family ai,terminal
