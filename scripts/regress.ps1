@@ -29,6 +29,10 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（仕様との差。宣�
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（features・packages・files-state。宣言のない差はバグ）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run-C.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験 C（features・packages・files-state・conformance-scripts の抽出器が差を見逃す）"; exit 1 }
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "iface-diff.ps1") -Static -Exe $Exe -Family ai,terminal
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（ai・terminal。宣言のない差はバグ。キー・マウス・要求の形を実機で通す完全な回は scripts\iface-diff.ps1 -Family ai,terminal）"; exit 1 }
+& $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run-B.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験 B（ai・terminal の抽出器が差を見逃す）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験（検査が差を見逃す）"; exit 1 }
 # 共通仕様との適合（nem.win と docs\spec の二者だけ。nem.mac は見ない。差は全部エラー）: 振る舞いの台本（scripts\conformance.ps1。登録簿の突き合わせは上の iface-diff）。
