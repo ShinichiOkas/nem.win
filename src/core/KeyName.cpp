@@ -131,6 +131,14 @@ std::optional<std::wstring> eventText(const std::wstring& keyName) {
     return insertedText(k);
 }
 
+bool isMouseReleaseEvent(const std::wstring& eventName) {
+    const auto k = parse(eventName);
+    if (!k) return false;
+    for (const wchar_t* prefix : {L"<mouse-", L"<drag-mouse-", L"<double-mouse-", L"<triple-mouse-"})
+        if (k->base.rfind(prefix, 0) == 0) return true;
+    return false;
+}
+
 bool isQuitKey(const std::wstring& keyName) {
     return normalize(keyName) == L"C-g";
 }

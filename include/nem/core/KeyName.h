@@ -58,6 +58,10 @@ std::optional<std::wstring> insertedText(const std::wstring& keyName);
 // 文字キー・SPC・S-SPC は文字、C-j は改行、TAB・C-i はタブ。それ以外は nullopt。キー名の翻訳層（この関数）が持つ。
 std::optional<std::wstring> eventText(const std::wstring& keyName);
 
+// マウスのボタンを離した事象か（<mouse-1>・<drag-mouse-1>・<double-mouse-1>・<triple-mouse-1>。修飾は問わない）。
+// 範囲を引いて離したときだけ動かす（mouse-drag-and-drop-region。S-33）ための判定。事象名を知るのは鍵の層だけ。
+bool isMouseReleaseEvent(const std::wstring& eventName);
+
 // 中断のキーか（C-g。Emacs の quit）。1 打を値として読む入力待ち（read-char・read-key-sequence）が中断する判定の 1 か所。
 bool isQuitKey(const std::wstring& keyName);
 

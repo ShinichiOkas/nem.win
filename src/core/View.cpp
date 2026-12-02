@@ -462,9 +462,16 @@ std::optional<Editor::PositionedEvent> Editor::mouseEvent(const input::MouseEven
 }
 
 // 位置つきの事象を、キーと同じ引き順（keys.md §4.2）で引いて、コマンドを名前で呼ぶ（ad1-commands §8.1）。キー名の比較で操作はしない。
+bool Editor::inMouseRelease() const { return impl_->mouseRelease; }
+
 void Editor::handleEvent(const PositionedEvent& ev) {
   dirty = true;
   const std::wstring name = key::normalize(ev.name);
+  impl_->mouseRelease = key::isMouseReleaseEvent(name);
+  struct ClearRelease {
+    bool& f;
+    ~ClearRelease() { f = false; }
+  } clearRelease{impl_->mouseRelease};
   // キー状態（isearch など）は、押す系の事象に割り当てが無ければ終えて、その事象を普通に処理する（§5.1。isearch-allow-prefix の対象は前置引数だけ）
   if (auto state = topKeyState(); state && ev.press && !impl_->dispatcher.pending()) {
     bool bound = false;

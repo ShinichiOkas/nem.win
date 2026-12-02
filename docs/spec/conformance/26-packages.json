@@ -6,7 +6,7 @@
         "code" : "JSON.stringify(nem.features())"
       },
       "call" : "eval-expression",
-      "expect" : "{\"buffer\":\"1.0\",\"command\":\"1.1\",\"option\":\"1.0\",\"mode\":\"1.1\",\"hook\":\"1.0\",\"face\":\"1.0\",\"project\":\"1.0\",\"timer\":\"1.0\",\"ai-preset\":\"1.0\",\"platform\":\"1.0\",\"generate\":\"1.0\",\"package\":\"1.0\"}"
+      "expect" : "{\"buffer\":\"1.0\",\"command\":\"1.1\",\"option\":\"1.0\",\"mode\":\"1.1\",\"hook\":\"1.0\",\"face\":\"1.1\",\"project\":\"1.0\",\"timer\":\"1.0\",\"ai-preset\":\"1.0\",\"platform\":\"1.0\",\"generate\":\"1.0\",\"package\":\"1.0\"}"
     },
     {
       "args" : {
@@ -27,7 +27,7 @@
         "code" : "nem.packages().map(function(p){return p.name+':'+p.origin+':'+p.status+':'+p.version}).join(',')"
       },
       "call" : "eval-expression",
-      "expect" : "bindings:built-in:loaded:1.0,ai-presets:built-in:loaded:null,c-family:built-in:loaded:null,doctor:built-in:loaded:null,grep:built-in:loaded:null,markdown:built-in:loaded:null,packages:built-in:loaded:1.2,project-types:built-in:loaded:null,survival-card:built-in:loaded:null,tetris:built-in:loaded:null"
+      "expect" : "bindings:built-in:loaded:1.0,faces:built-in:loaded:1.0,ai-presets:built-in:loaded:null,c-family:built-in:loaded:null,doctor:built-in:loaded:null,grep:built-in:loaded:null,markdown:built-in:loaded:null,packages:built-in:loaded:1.2,project-types:built-in:loaded:null,survival-card:built-in:loaded:null,tetris:built-in:loaded:null"
     },
     {
       "args" : {

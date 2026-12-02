@@ -1,0 +1,41 @@
+{
+  "doc" : "端末の char モードの外では terminal-char が引かれない（commands §11.5・ad1-commands §5.1・terminal.md §6.2）: where-is terminal-paste（C-y・S-<insert> は terminal-char の割り当て）と terminal-interrupt（terminal キーマップ）は端末のバッファの外では null。nem.bindKey で terminal-char に足した C-t は、端末でないバッファの where-is undo を変えない。char モードの端末のバッファでの where-is（terminal-char の登録簿から導く）は PTY が要るので各実装の自前の試験",
+  "name" : "32-terminal-char-keys",
+  "steps" : [
+    {
+      "args" : {
+        "name" : "terminal-paste"
+      },
+      "call" : "where-is",
+      "expect" : null
+    },
+    {
+      "args" : {
+        "name" : "terminal-interrupt"
+      },
+      "call" : "where-is",
+      "expect" : null
+    },
+    {
+      "args" : {
+        "code" : "nem.bindKey(\"C-t\", \"undo\", {keymap: \"terminal-char\"}); 1"
+      },
+      "call" : "eval-expression",
+      "expect" : "1"
+    },
+    {
+      "args" : {
+        "name" : "undo"
+      },
+      "call" : "where-is",
+      "expect" : "C-/"
+    },
+    {
+      "args" : {
+        "name" : "terminal-paste"
+      },
+      "call" : "where-is",
+      "expect" : null
+    }
+  ]
+}

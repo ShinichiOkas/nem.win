@@ -356,6 +356,181 @@
     {
       "call": "point",
       "expect": 9
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : {
+        "text" : "alpha beta gamma"
+      },
+      "call" : "insert",
+      "expect" : 16
+    },
+    {
+      "context" : {
+        "position" : 0
+      },
+      "event" : "<down-mouse-1>"
+    },
+    {
+      "context" : {
+        "position" : 5,
+        "start" : 0
+      },
+      "event" : "<drag-motion-mouse-1>"
+    },
+    {
+      "context" : {
+        "position" : 5,
+        "start" : 0
+      },
+      "event" : "<drag-mouse-1>"
+    },
+    {
+      "call" : "region",
+      "expect" : {
+        "active" : true,
+        "end" : 5,
+        "start" : 0,
+        "text" : "alpha"
+      }
+    },
+    {
+      "context" : {
+        "position" : 2
+      },
+      "event" : "<down-mouse-1>"
+    },
+    {
+      "context" : {
+        "position" : 8,
+        "start" : 2
+      },
+      "event" : "<drag-motion-mouse-1>"
+    },
+    {
+      "context" : {
+        "position" : 8,
+        "start" : 2
+      },
+      "event" : "<drag-mouse-1>"
+    },
+    {
+      "call" : "region",
+      "expect" : {
+        "active" : true,
+        "end" : 8,
+        "start" : 2,
+        "text" : "pha be"
+      }
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "alpha beta gamma"
+    },
+    {
+      "args" : {
+        "name" : "mouse-drag-and-drop-region",
+        "value" : true
+      },
+      "call" : "set-option"
+    },
+    {
+      "context" : {
+        "position" : 0
+      },
+      "event" : "<down-mouse-1>"
+    },
+    {
+      "context" : {
+        "position" : 5,
+        "start" : 0
+      },
+      "event" : "<drag-motion-mouse-1>"
+    },
+    {
+      "context" : {
+        "position" : 5,
+        "start" : 0
+      },
+      "event" : "<drag-mouse-1>"
+    },
+    {
+      "context" : {
+        "position" : 2
+      },
+      "event" : "<down-mouse-1>"
+    },
+    {
+      "call" : "region",
+      "expect" : {
+        "active" : true,
+        "end" : 5,
+        "start" : 0,
+        "text" : "alpha"
+      }
+    },
+    {
+      "context" : {
+        "position" : 10,
+        "start" : 2
+      },
+      "event" : "<drag-motion-mouse-1>"
+    },
+    {
+      "call" : "region",
+      "expect" : {
+        "active" : true,
+        "end" : 5,
+        "start" : 0,
+        "text" : "alpha"
+      }
+    },
+    {
+      "context" : {
+        "position" : 10,
+        "start" : 2
+      },
+      "event" : "<drag-mouse-1>"
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : " betaalpha gamma"
+    },
+    {
+      "call" : "region",
+      "expect" : {
+        "active" : true,
+        "end" : 10,
+        "start" : 5,
+        "text" : "alpha"
+      }
+    },
+    {
+      "context" : {
+        "position" : 7
+      },
+      "event" : "<down-mouse-1>"
+    },
+    {
+      "context" : {
+        "position" : 7
+      },
+      "event" : "<mouse-1>"
+    },
+    {
+      "call" : "region",
+      "expect" : {
+        "active" : false,
+        "end" : 7,
+        "start" : 5,
+        "text" : "al"
+      }
+    },
+    {
+      "call" : "point",
+      "expect" : 7
     }
   ]
 }

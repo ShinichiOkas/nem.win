@@ -88,27 +88,11 @@
       "call" : "save-buffer"
     },
     {
-      "call" : "buffer-list",
-      "expect" : [
-        {
-          "file" : null,
-          "modified" : false,
-          "name" : "*scratch*",
-          "size" : 0
-        },
-        {
-          "file" : "{tmp}/crlf.txt",
-          "modified" : false,
-          "name" : "crlf.txt",
-          "size" : 6
-        },
-        {
-          "file" : "{tmp}/new.txt",
-          "modified" : false,
-          "name" : "new.txt",
-          "size" : 1
-        }
-      ]
+      "args" : {
+        "code" : "nem.call('buffer-list').filter(function(b){return b.name!=='*Messages*'}).map(function(b){return b.name+':'+b.file+':'+b.modified+':'+b.size}).join('|')"
+      },
+      "call" : "eval-expression",
+      "expect" : "*scratch*:null:false:0|crlf.txt:{tmp}\/crlf.txt:false:6|new.txt:{tmp}\/new.txt:false:1"
     },
     {
       "args" : {

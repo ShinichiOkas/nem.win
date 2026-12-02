@@ -161,7 +161,7 @@ void registerEventCommands(Editor& ed) {
     Buffer* b = e->buffer(w.buffer);
     if (!b) return Value::null();
     if (dndSource->has_value()) {  // 範囲を引いている: 動いている間は何もせず、離したとき（<drag-mouse-1>）に動かす
-      if (e->lastCommandEvent() != L"<drag-mouse-1>") return Value::null();
+      if (!e->inMouseRelease()) return Value::null();
       dndSource->reset();
       Value args = Value::obj();
       args.set(L"position", Value::integer(c.integer(L"position")));

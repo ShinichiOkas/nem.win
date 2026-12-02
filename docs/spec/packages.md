@@ -186,7 +186,7 @@ js-api.md §3 の節のまとまりを機能にする。**この名前と版は�
 | `option` | `defineOption`・`setOption`・`getOption` | 3.3 | 1.0 |
 | `mode` | `defineMajorMode`・`defineMinorMode`・`highlight` | 3.4 | **1.1**（`defineMajorMode` の鍵 `revert` を足した小版。§6.2） |
 | `hook` | `addHook`・`removeHook` | 3.5 | 1.0 |
-| `face` | `setFace`・`setModeSyntax`・`setSurvivalCard` | 3.6 | 1.0 |
+| `face` | `setFace`・`setModeSyntax`・`setSurvivalCard` | 3.6 | **1.1**（同梱の JS が `setFace` で宣言した顔は「既定」になり、`custom.json` の `@faces` はその後に当たる小版。同梱の `faces.js`〔js-api §7.12〕が顔の既定を宣言する。ad1-commands §5.5） |
 | `project` | `defineProjectType`・`fileExists`・`readFile` | 3.7 | 1.0 |
 | `timer` | `setTimeout`・`clearTimeout`・`clearAllTimers` | 3.8 | 1.0 |
 | `ai-preset` | `defineAIPreset` | 3.9 | 1.0 |

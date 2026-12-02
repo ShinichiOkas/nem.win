@@ -175,7 +175,7 @@ nem のコマンドの引数・戻り値・設定の値は **JSON と同じ 6 �
 
 #### `nem.message(text: string): void`
 エコー領域に `text` を出す（前の文言を置き換える）。誤り: なし。中身はコマンド `message {text}`（非対話。ad1-commands §8.1）。
-`*Messages*` に残す仕組みは無い（現状）。
+文言は `message` の履歴として `*Messages*` に残る（concepts §10。2026-12-03 に決定。S-88）。
 
 #### `nem.insert(text: string): void`
 **打った文字と同じ経路**で `text` を挿入する（**必須**: 次の性質を揃える）。中身は `self-insert-command {text}` を**対話の経路**で走らせる:
@@ -457,7 +457,7 @@ nem.addHook("c-mode-hook", "my-c", function (name) { nem.setOption("c-basic-offs
 
 
 #### `nem.setFace(name: string, spec: object): void`
-顔 `name` の見た目を**丸ごと**置き換える（省いた鍵は既定に戻らず「なし」になる）。色付け済みのバッファは塗り直す。
+顔 `name` の見た目を**丸ごと**置き換える（省いた鍵は既定に戻らず「なし」になる）。色付け済みのバッファは塗り直す。**同梱の JS（built-in package）の評価の中で呼ぶと、その値は顔の「既定」の宣言になる**（customize の `[既定]`・`r`〔既定に戻す〕・保存する `@faces` の比べる相手。利用者の変更ではない）。user package・`init.js`・実行中の呼び出しは変更になる。`custom.json` の `@faces` は同梱の `faces.js` の評価の直後に当たるので、既定の宣言より後に勝つ（機能 `face` 1.1・§5）。
 
 | 鍵 | 型 | 意味 |
 |---|---|---|
@@ -744,9 +744,9 @@ const r = await nem.generate({provider: "anthropic", model: "claude-opus-5-5", s
 
 1. （初回だけ）旧い版の状態の置き場からの引き継ぎ（実装が持つ場合だけ・**固有**。具体は osdepend）
 2. コアの設定項目の既定値
-3. `<状態の置き場>/custom.json`（customize が書く。宣言前の項目の値も保持・§3.3）
-4. **同梱の JS**: 同梱の `modes` ディレクトリの `*.js` を**ファイル名の順**（バイトの順）に 1 つずつ評価する。いまは
-   `ai-presets.js` → `c-family.js` → `doctor.js` → `grep.js` → `markdown.js` → `packages.js` → `project-types.js` → `survival-card.js` → `tetris.js`
+3. `<状態の置き場>/custom.json`（customize が書く。宣言前の項目の値も保持・§3.3。**`@faces`〔顔〕は同梱の `faces.js` を読んだ直後に当てる**〔顔の既定の宣言が先・利用者の保存値が後。§3.6・§7.12〕。読めない顔の知らせは今の順のまま）
+4. **同梱の JS**: 同梱の `modes` ディレクトリの `*.js` を、**`bindings.js`・`faces.js` の順に最初に**、続けて**ファイル名の順**（バイトの順）に 1 つずつ評価する。いまは
+   `bindings.js` → `faces.js` → `ai-presets.js` → `c-family.js` → `doctor.js` → `grep.js` → `markdown.js` → `packages.js` → `project-types.js` → `survival-card.js` → `tetris.js`
    - 1 つのファイルの誤りで後のファイルを止めない。誤りは `init.js` の後でまとめてエコーに出す（§2.2）。
    - どの JS もヘッダの要求を評価の前に確かめ、読んだ結果を記録する（§3.12）。
 5. **user package**（2026-12-02）: `user-scripts-directory`（既定 `<状態の置き場>/scripts`）の直下の `*.js` を名前の順。`package-load-list` で選ぶ（files-state.md §1.3）。`-q` では読まない。
@@ -858,6 +858,12 @@ const r = await nem.generate({provider: "anthropic", model: "claude-opus-5-5", s
 - `// Package-Requires: nem 0.1`。`nem.defineKeymap` で `global`（140 件）・`minibuffer`（10）・`terminal`（3）を宣言する。**最初に読む**（ほかの同梱の JS・利用者の JS より前。`nem.packages()` の先頭）。
 - **`nem.defineKeymap` が無い実装（追従前）では何もしない**（`typeof nem.defineKeymap !== "function"` なら戻る）。その実装のキーの表がそのまま効く。
 - 宣言が読めない（`global` が空のまま）のは起動の誤り（インストールの破損）。メニューと窓の閉じるは動く。
+
+### 7.12 `faces.js`（2026-12-03・S-92 の 8b。顔の既定の宣言）
+- `// Package-Requires: nem 0.1`。`nem.setFace` を 32 回呼び、顔の既定の見た目（`generated/modes.md`「既定の顔」・`generated/registry.json` の `faces` と同じ値・同じ名前の順）を宣言する。**`bindings.js` の次に読む**（`nem.packages()` の 2 番目。ほかの同梱の JS・利用者の JS より前）。評価の直後に `custom.json` の `@faces` が当たる（§5 の 3）。
+- 色は 0〜15（16 色。外観に合わせる）・`"@名前"`（システムの色。明暗に合わせる実装の値）で書く。実装ごとに違う本物の色の値は実装が持ち（見た目の章・osdepend）、この宣言は名前だけを持つので、どの実装も同じファイルになる。
+- **`nem.features().face` が `1.1` 未満の実装（追従前）では何もしない**（その実装の顔の表がそのまま効く）。
+- 宣言が読めない（顔の表が空のまま）のは起動の誤り（インストールの破損）。コアに最小の顔の表は残さない。
 
 ---
 

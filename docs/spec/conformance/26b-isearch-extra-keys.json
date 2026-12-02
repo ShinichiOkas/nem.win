@@ -1,0 +1,230 @@
+{
+  "doc": "isearch の残りのキー（ad1-commands 段 7）: M-s SPC（ゆるい空白）・C-q（引用）・C-y（キルリング）・M-c・M-s r・M-s w（切り替え）・ESC ESC ESC（取り消し）・C-M-y・C-M-d・M-s C-e・M-s M->・M-s M-<・M-s o（occur）・M-%（検索から置換へ）と highlight-regexp",
+  "name": "26b-isearch-extra-keys",
+  "steps": [
+    {
+      "args": {
+        "text": "a  b foo  bar Foo\nsecond\nfoo Bar foo bar\n"
+      },
+      "call": "insert",
+      "expect": 41
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "a b"
+    },
+    {
+      "keys": "M-s SPC"
+    },
+    {
+      "call": "point",
+      "expect": 4
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "C-s C-q C-j"
+    },
+    {
+      "call": "point",
+      "expect": 18
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 18
+      },
+      "expect": 18
+    },
+    {
+      "call": "set-mark-command"
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 24
+      },
+      "expect": 24
+    },
+    {
+      "call": "kill-ring-save"
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "C-s C-y"
+    },
+    {
+      "call": "point",
+      "expect": 24
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "bar"
+    },
+    {
+      "call": "point",
+      "expect": 13
+    },
+    {
+      "keys": "M-c"
+    },
+    {
+      "call": "point",
+      "expect": 13
+    },
+    {
+      "keys": "M-s r"
+    },
+    {
+      "keys": "M-s r M-s w"
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "keys": "ESC ESC ESC"
+    },
+    {
+      "call": "point",
+      "expect": 0
+    },
+    {
+      "call": "isearch-cancel",
+      "error": true
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "fo"
+    },
+    {
+      "keys": "C-M-y"
+    },
+    {
+      "keys": "C-M-d C-M-d"
+    },
+    {
+      "keys": "M-s C-e"
+    },
+    {
+      "keys": "C-g C-g"
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "keys": "M-s M->"
+    },
+    {
+      "call": "point",
+      "expect": 36
+    },
+    {
+      "keys": "M-s M-<"
+    },
+    {
+      "call": "point",
+      "expect": 8
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "keys": "M-s o"
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "var t = nem.call('buffer-lines',{start:0,count:10,buffer:'*Occur*'}); (/4 matches in 2 lines for \"foo\" in buffer: /.test(t) && /      1:a  b foo  bar Foo/.test(t) && /      3:foo Bar foo bar/.test(t)) ? 'ok' : 'NG: ' + t"
+      },
+      "expect": "ok"
+    },
+    {
+      "call": "highlight-regexp",
+      "args": {
+        "regexp": "foo"
+      },
+      "expect": "foo"
+    },
+    {
+      "call": "unhighlight-regexp",
+      "expect": 1
+    },
+    {
+      "call": "beginning-of-buffer"
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "keys": "M-%"
+    },
+    {
+      "type": "Z"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "!"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "a  b Z  bar Z\nsecond\nZ Bar Z bar\n"
+    },
+    {
+      "call": "isearch-query-replace",
+      "error": true
+    }
+  ]
+}

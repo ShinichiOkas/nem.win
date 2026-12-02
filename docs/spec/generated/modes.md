@@ -2,7 +2,7 @@
 
 # モード
 
-## メジャーモード（20 個）
+## メジャーモード（21 個）
 
 | 名前 | 親 | 表示名 | 読取専用 | 字下げ | 色付け | プレビュー | ファイル名 | 説明 |
 |---|---|---|---|---|---|---|---|---|
@@ -20,6 +20,7 @@
 | `java-mode` | `c-mode` | Java |  | ✓ | ✓ |  | `\.java$` | Java の編集。 |
 | `js-mode` | `c-mode` | JavaScript |  | ✓ | ✓ |  | `\.js$` `\.mjs$` `\.cjs$` `\.ts$` `\.tsx$` `\.jsx$` | JavaScript・TypeScript の編集。 |
 | `markdown-mode` | `text-mode` | Markdown |  |  | ✓ | ✓ | `\.md$` `\.markdown$` `\.mdown$` `\.mkd$` `\.mdx$` | Markdown の編集。見出し・強調・コード（言語ごとに色付け）・リンク・リスト・表を見た目で出す。C-c C-c p でプレビュー |
+| `occur-mode` | `special-mode` | Occur |  |  |  |  |  | occur の結果。RET・C-c C-c でその行の一致の場所へ |
 | `package-menu-mode` | `special-mode` | Packages |  |  | ✓ |  |  | パッケージの一覧。RET か ? でその行の説明、g か r で読み直し（revert-buffer）、q で閉じる |
 | `prog-mode` | `fundamental-mode` | Prog |  |  |  |  |  | プログラム系のモードの親。prog-mode-hook は子のモードでも走る |
 | `special-mode` | `fundamental-mode` | Special | ✓ |  |  |  |  | 読み取り専用の一覧・表示の親。q 閉じる・g 読み直す・SPC / DEL 頁を送る・戻す・< > 先頭・末尾・h モードの説明 |

@@ -550,6 +550,7 @@ class Editor {
   };
   std::optional<PositionedEvent> mouseEvent(const input::MouseEvent& e);
   void handleEvent(const PositionedEvent& ev);
+  bool inMouseRelease() const;  // いま処理しているのはボタンを離した事象（handleEvent の間だけ真）
   void handleResize(const input::ResizeEvent& e);
   void setDark(bool dark) { dark_ = dark; }
   bool dark() const { return dark_; }

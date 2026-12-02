@@ -1,0 +1,164 @@
+{
+  "doc" : "W-16・S-90・S-33・S-39・S-48・S-88 の決定の手（2026-12-03）: 改行の判定（最初の 3 つの改行）・ファイルのバッファの set-buffer-text は変更あり・set-buffer-modified-p・mark ring（C-u C-SPC）・*Messages*（同じ文言は [N times]）",
+  "name" : "35-decided-c",
+  "setup" : {
+    "files" : {
+      "eol-crlf3.txt" : "a\r\nb\r\nc\r\nd\n",
+      "eol-mixed.txt" : "a\nb\r\nc\r\nd\r\n",
+      "st.txt" : "x\n"
+    }
+  },
+  "steps" : [
+    {
+      "args" : {
+        "path" : "eol-crlf3.txt"
+      },
+      "call" : "find-file",
+      "expect" : "eol-crlf3.txt"
+    },
+    {
+      "call" : "describe-coding-system",
+      "expect" : {
+        "bom" : false,
+        "coding" : "utf-8",
+        "eol" : "crlf",
+        "name" : "utf-8-dos"
+      }
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "a\nb\nc\nd\n"
+    },
+    {
+      "args" : {
+        "path" : "eol-mixed.txt"
+      },
+      "call" : "find-file",
+      "expect" : "eol-mixed.txt"
+    },
+    {
+      "call" : "describe-coding-system",
+      "expect" : {
+        "bom" : false,
+        "coding" : "utf-8",
+        "eol" : "lf",
+        "name" : "utf-8-unix"
+      }
+    },
+    {
+      "call" : "buffer-string",
+      "expect" : "a\nb\r\nc\r\nd\r\n"
+    },
+    {
+      "args" : {
+        "path" : "st.txt"
+      },
+      "call" : "find-file",
+      "expect" : "st.txt"
+    },
+    {
+      "args" : {
+        "code" : "String(nem.call('buffer-info',{}).modified)"
+      },
+      "call" : "eval-expression",
+      "expect" : "false"
+    },
+    {
+      "args" : {
+        "name" : "st.txt",
+        "text" : "y\n"
+      },
+      "call" : "set-buffer-text"
+    },
+    {
+      "args" : {
+        "code" : "String(nem.call('buffer-info',{}).modified)"
+      },
+      "call" : "eval-expression",
+      "expect" : "true"
+    },
+    {
+      "args" : {
+        "flag" : false
+      },
+      "call" : "set-buffer-modified-p"
+    },
+    {
+      "args" : {
+        "code" : "String(nem.call('buffer-info',{}).modified)"
+      },
+      "call" : "eval-expression",
+      "expect" : "false"
+    },
+    {
+      "args" : {
+        "name" : "*scratch*"
+      },
+      "call" : "switch-to-buffer",
+      "expect" : "*scratch*"
+    },
+    {
+      "args" : {
+        "text" : "one two three four"
+      },
+      "call" : "insert",
+      "expect" : 18
+    },
+    {
+      "args" : {
+        "position" : 0
+      },
+      "call" : "goto-char",
+      "expect" : 0
+    },
+    {
+      "keys" : "C-SPC M-f C-SPC M-f"
+    },
+    {
+      "call" : "point",
+      "expect" : 7
+    },
+    {
+      "keys" : "C-u C-SPC"
+    },
+    {
+      "call" : "point",
+      "expect" : 3
+    },
+    {
+      "call" : "region",
+      "expect" : {
+        "active" : true,
+        "end" : 3,
+        "start" : 0,
+        "text" : "one"
+      }
+    },
+    {
+      "keys" : "C-u C-SPC"
+    },
+    {
+      "call" : "point",
+      "expect" : 0
+    },
+    {
+      "args" : {
+        "text" : "zz-1"
+      },
+      "call" : "message"
+    },
+    {
+      "args" : {
+        "text" : "zz-1"
+      },
+      "call" : "message"
+    },
+    {
+      "args" : {
+        "code" : "var t = nem.call('search-lines', {regexp: 'zz-1', buffer: '*Messages*'}); (t.match(\/zz-1 \\[2 times\\]\/) || ['none'])[0]"
+      },
+      "call" : "eval-expression",
+      "expect" : "zz-1 [2 times]"
+    }
+  ]
+}

@@ -155,12 +155,16 @@
 | `M-h` | `mark-paragraph` |
 | `M-l` | `downcase-word` |
 | `M-q` | `fill-paragraph` |
+| `M-s h l` | `highlight-lines-matching-regexp` |
+| `M-s h r` | `highlight-regexp` |
+| `M-s h u` | `unhighlight-regexp` |
+| `M-s o` | `occur` |
 | `M-u` | `upcase-word` |
 | `M-v` | `scroll-down-command` |
 | `M-w` | `kill-ring-save` |
 | `M-x` | `execute-extended-command` |
 | `M-y` | `yank-pop` |
-| `M-\|` | `shell-command-on-region` |
+| `M-|` | `shell-command-on-region` |
 | `RET` | `newline` |
 | `S-<wheel-down>` | `mwheel-scroll` |
 | `S-<wheel-up>` | `mwheel-scroll` |
@@ -205,16 +209,66 @@
 
 | キー | コマンド |
 |---|---|
+| `<f1> <f1>` | `isearch-help-for-help` |
+| `<f1> <help>` | `isearch-help-for-help` |
+| `<f1> ?` | `isearch-help-for-help` |
+| `<f1> C-h` | `isearch-help-for-help` |
+| `<f1> b` | `isearch-describe-bindings` |
+| `<f1> k` | `isearch-describe-key` |
+| `<f1> m` | `isearch-describe-mode` |
+| `<help> <f1>` | `isearch-help-for-help` |
+| `<help> <help>` | `isearch-help-for-help` |
+| `<help> ?` | `isearch-help-for-help` |
+| `<help> C-h` | `isearch-help-for-help` |
+| `<help> b` | `isearch-describe-bindings` |
+| `<help> k` | `isearch-describe-key` |
+| `<help> m` | `isearch-describe-mode` |
+| `C-M-%` | `isearch-query-replace-regexp` |
+| `C-M-d` | `isearch-del-char` |
 | `C-M-r` | `isearch-repeat-backward` |
 | `C-M-s` | `isearch-repeat-forward` |
+| `C-M-w` | `isearch-yank-symbol-or-char` |
+| `C-M-y` | `isearch-yank-char` |
+| `C-M-z` | `isearch-yank-until-char` |
 | `C-g` | `isearch-abort` |
+| `C-h <f1>` | `isearch-help-for-help` |
+| `C-h <help>` | `isearch-help-for-help` |
+| `C-h ?` | `isearch-help-for-help` |
+| `C-h C-h` | `isearch-help-for-help` |
+| `C-h b` | `isearch-describe-bindings` |
+| `C-h k` | `isearch-describe-key` |
+| `C-h m` | `isearch-describe-mode` |
 | `C-i` | `isearch-printing-char` |
 | `C-j` | `isearch-printing-char` |
 | `C-m` | `isearch-exit` |
+| `C-q` | `isearch-quote-char` |
 | `C-r` | `isearch-repeat-backward` |
 | `C-s` | `isearch-repeat-forward` |
 | `C-w` | `isearch-yank-word-or-char` |
+| `C-y` | `isearch-yank-kill` |
 | `DEL` | `isearch-delete-char` |
+| `M-%` | `isearch-query-replace` |
+| `M-ESC ESC` | `isearch-cancel` |
+| `M-c` | `isearch-toggle-case-fold` |
+| `M-e` | `isearch-edit-string` |
+| `M-n` | `isearch-ring-advance` |
+| `M-p` | `isearch-ring-retreat` |
+| `M-r` | `isearch-toggle-regexp` |
+| `M-s '` | `isearch-toggle-char-fold` |
+| `M-s C-e` | `isearch-yank-line` |
+| `M-s M-<` | `isearch-beginning-of-buffer` |
+| `M-s M->` | `isearch-end-of-buffer` |
+| `M-s SPC` | `isearch-toggle-lax-whitespace` |
+| `M-s _` | `isearch-toggle-symbol` |
+| `M-s c` | `isearch-toggle-case-fold` |
+| `M-s e` | `isearch-edit-string` |
+| `M-s h l` | `isearch-highlight-lines-matching-regexp` |
+| `M-s h r` | `isearch-highlight-regexp` |
+| `M-s i` | `isearch-toggle-invisible` |
+| `M-s o` | `isearch-occur` |
+| `M-s r` | `isearch-toggle-regexp` |
+| `M-s w` | `isearch-toggle-word` |
+| `M-y` | `isearch-yank-pop-only` |
 | `RET` | `isearch-exit` |
 | `S-SPC` | `isearch-printing-char` |
 | `TAB` | `isearch-printing-char` |
@@ -362,6 +416,13 @@
 | `C-c C-s s` | `markdown-insert-strike` |
 | `C-c C-x` | `markdown-toggle-checkbox` |
 | `RET` | `markdown-enter` |
+
+## メジャーモード occur-mode
+
+| キー | コマンド |
+|---|---|
+| `C-c C-c` | `occur-mode-goto-occurrence` |
+| `RET` | `occur-mode-goto-occurrence` |
 
 ## メジャーモード package-menu-mode
 

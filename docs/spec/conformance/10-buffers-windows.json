@@ -23,27 +23,11 @@
       "expect" : "x.txt<2>"
     },
     {
-      "call" : "buffer-list",
-      "expect" : [
-        {
-          "file" : null,
-          "modified" : false,
-          "name" : "*scratch*",
-          "size" : 0
-        },
-        {
-          "file" : "{tmp}/a/x.txt",
-          "modified" : false,
-          "name" : "x.txt",
-          "size" : 2
-        },
-        {
-          "file" : "{tmp}/b/x.txt",
-          "modified" : false,
-          "name" : "x.txt<2>",
-          "size" : 2
-        }
-      ]
+      "args" : {
+        "code" : "nem.call('buffer-list').filter(function(b){return b.name!=='*Messages*'}).map(function(b){return b.name+':'+b.file+':'+b.modified+':'+b.size}).join('|')"
+      },
+      "call" : "eval-expression",
+      "expect" : "*scratch*:null:false:0|x.txt:{tmp}\/a\/x.txt:false:2|x.txt<2>:{tmp}\/b\/x.txt:false:2"
     },
     {
       "call" : "split-window-below"
@@ -53,12 +37,14 @@
       "expect" : [
         {
           "buffer" : "x.txt<2>",
+          "hscroll" : 0,
           "index" : 0,
           "point" : 0,
           "selected" : true
         },
         {
           "buffer" : "x.txt<2>",
+          "hscroll" : 0,
           "index" : 1,
           "point" : 0,
           "selected" : false
@@ -73,12 +59,14 @@
       "expect" : [
         {
           "buffer" : "x.txt<2>",
+          "hscroll" : 0,
           "index" : 0,
           "point" : 0,
           "selected" : false
         },
         {
           "buffer" : "x.txt<2>",
+          "hscroll" : 0,
           "index" : 1,
           "point" : 0,
           "selected" : true
@@ -100,6 +88,7 @@
       "expect" : [
         {
           "buffer" : "*scratch*",
+          "hscroll" : 0,
           "index" : 0,
           "point" : 0,
           "selected" : true
@@ -113,21 +102,11 @@
       "call" : "kill-buffer"
     },
     {
-      "call" : "buffer-list",
-      "expect" : [
-        {
-          "file" : "{tmp}/b/x.txt",
-          "modified" : false,
-          "name" : "x.txt<2>",
-          "size" : 2
-        },
-        {
-          "file" : null,
-          "modified" : false,
-          "name" : "*scratch*",
-          "size" : 0
-        }
-      ]
+      "args" : {
+        "code" : "nem.call('buffer-list').filter(function(b){return b.name!=='*Messages*'}).map(function(b){return b.name+':'+b.file+':'+b.modified+':'+b.size}).join('|')"
+      },
+      "call" : "eval-expression",
+      "expect" : "x.txt<2>:{tmp}\/b\/x.txt:false:2|*scratch*:null:false:0"
     }
   ]
 }

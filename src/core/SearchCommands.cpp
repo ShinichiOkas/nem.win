@@ -200,8 +200,7 @@ class ISearch final : public KeyState {
     // 語の構文は w だけ（Emacs の標準の構文表。_ は記号で語でない。isearch--yank-char-or-syntax の '(?w)。#61）
     auto wordAt = [&](Pos i) {
       if (i < 0 || i >= n) return false;
-      const std::wstring g = b->substring(i, i + 1);
-      return g != L"_" && wordChar(g);
+      return wordSyntaxChar(b->substring(i, i + 1));
     };
     Pos e = p;
     for (long long i = 0; i < count && e < n; ++i) {

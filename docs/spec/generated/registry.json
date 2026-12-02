@@ -2198,6 +2198,62 @@
       "returnType" : "null"
     },
     {
+      "doc" : "正規表現に合う行を丸ごと顔（既定 hi-yellow）で強調したままにする（バッファごと。unhighlight-regexp で外す）。戻り値は正規表現",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s h l"
+      ],
+      "name" : "highlight-lines-matching-regexp",
+      "params" : [
+        {
+          "doc" : "強調する正規表現（ICU）",
+          "name" : "regexp",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "顔の名前（省略で hi-yellow）",
+          "name" : "face",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "正規表現に合う所を顔（既定 hi-yellow）で強調したままにする（バッファごと。unhighlight-regexp で外す）。戻り値は正規表現",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s h r"
+      ],
+      "name" : "highlight-regexp",
+      "params" : [
+        {
+          "doc" : "強調する正規表現（ICU）",
+          "name" : "regexp",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "顔の名前（省略で hi-yellow）",
+          "name" : "face",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "string"
+    },
+    {
       "doc" : "モードの規則で行を字下げする（モードに字下げが無ければタブを挿入する）",
       "implemented" : true,
       "interactive" : false,
@@ -2303,6 +2359,66 @@
       "returnType" : "null"
     },
     {
+      "doc" : "検索中だけ。バッファの先頭から count 個目の一致へ移る（向きは変えない。負は isearch-end-of-buffer）（isearch-mode-map の M-s M-<）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s M-< (isearch)"
+      ],
+      "name" : "isearch-beginning-of-buffer",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "先頭から何個目か",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。検索をやめて、始めた位置に戻る（成功・失敗にかかわらず。Quit。記録しない）（isearch-mode-map の ESC ESC ESC）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-ESC ESC (isearch)"
+      ],
+      "name" : "isearch-cancel",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。検索語の最後の count 文字だけを消して、いまの一致の頭から探し直す（isearch-delete-char と違い、ほかの操作は取り消さない）（isearch-mode-map の C-M-d）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-M-d (isearch)"
+      ],
+      "name" : "isearch-del-char",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "消す文字の数",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "検索中だけ。検索語の最後の 1 文字（C-w で足した分は 1 まとまり）を消して、始めた位置から探し直す（isearch-mode-map の DEL）",
       "implemented" : true,
       "interactive" : false,
@@ -2312,6 +2428,99 @@
       "name" : "isearch-delete-char",
       "params" : [
 
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "isearch のキーの割り当ての一覧を *Help* に出す（isearch-help-map の b）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<f1> b (isearch)",
+        "<help> b (isearch)",
+        "C-h b (isearch)"
+      ],
+      "name" : "isearch-describe-bindings",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "次に打つキー（isearch のキーマップで引く）の説明を *Help* に出す（isearch-help-map の k）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<f1> k (isearch)",
+        "<help> k (isearch)",
+        "C-h k (isearch)"
+      ],
+      "name" : "isearch-describe-key",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "isearch の説明（isearch-forward のコマンドの説明）を *Help* に出す（isearch-help-map の m）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<f1> m (isearch)",
+        "<help> m (isearch)",
+        "C-h m (isearch)"
+      ],
+      "name" : "isearch-describe-mode",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。検索語をミニバッファで編集する。RET で、編集した語で検索を続ける（C-g は Quit）（isearch-mode-map の M-e・M-s e）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-e (isearch)",
+        "M-s e (isearch)"
+      ],
+      "name" : "isearch-edit-string",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。バッファの末尾から数えて count 個目の一致へ移る（向きは変えない。負は isearch-beginning-of-buffer）（isearch-mode-map の M-s M->）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s M-> (isearch)"
+      ],
+      "name" : "isearch-end-of-buffer",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "末尾から何個目か",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
       ],
       "recordable" : false,
       "remote" : "write",
@@ -2368,6 +2577,81 @@
       "returnType" : "null"
     },
     {
+      "doc" : "isearch のヘルプの一覧を出し、次の 1 打（b・k・m・?・q）を読む。検索は続く（isearch-mode-map の C-h・<f1>・<help>）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<f1> <f1> (isearch)",
+        "<f1> <help> (isearch)",
+        "<f1> ? (isearch)",
+        "<f1> C-h (isearch)",
+        "<help> <f1> (isearch)",
+        "<help> <help> (isearch)",
+        "<help> ? (isearch)",
+        "<help> C-h (isearch)",
+        "C-h <f1> (isearch)",
+        "C-h <help> (isearch)",
+        "C-h ? (isearch)",
+        "C-h C-h (isearch)"
+      ],
+      "name" : "isearch-help-for-help",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。検索を終え、検索語に合う行を顔（既定 hi-yellow。尋ねる）で強調したままにする（highlight-lines-matching-regexp。isearch-mode-map の M-s h l）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s h l (isearch)"
+      ],
+      "name" : "isearch-highlight-lines-matching-regexp",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。検索を終え、検索語に合う所を顔（既定 hi-yellow。尋ねる）で強調したままにする（highlight-regexp。isearch-mode-map の M-s h r）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s h r (isearch)"
+      ],
+      "name" : "isearch-highlight-regexp",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。検索を終え、検索語に合う行の一覧を *Occur* に出す（occur。isearch-mode-map の M-s o）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s o (isearch)"
+      ],
+      "name" : "isearch-occur",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "検索中だけ。文字を検索語の末尾に足し、いまの一致の頭から探し直す。文字キー・SPC・S-SPC・C-j（改行）・TAB（タブ）・IME の確定列が呼ぶ（text 省略で呼んだキーの文字）",
       "implemented" : true,
       "interactive" : false,
@@ -2389,6 +2673,60 @@
         {
           "default" : 1,
           "doc" : "text を足す回数",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。検索を終え、検索語を from にして query-replace を始める（ポイントは一致の頭へ。to を尋ねる）（isearch-mode-map の M-%）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-% (isearch)"
+      ],
+      "name" : "isearch-query-replace",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。検索を終え、検索語を正規表現の from にして query-replace-regexp を始める（isearch-mode-map の C-M-%）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-M-% (isearch)"
+      ],
+      "name" : "isearch-query-replace-regexp",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。次の 1 打を字としてそのまま検索語に足す（C-q C-j は改行。8 進数 3 桁までの字コードも読む）。count 回（isearch-mode-map の C-q）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-q (isearch)"
+      ],
+      "name" : "isearch-quote-char",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "足す回数",
           "name" : "count",
           "required" : false,
           "type" : "integer"
@@ -2435,6 +2773,279 @@
         {
           "default" : 1,
           "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。検索の履歴の次の語にして、ミニバッファで編集する（RET で検索を続ける）（isearch-mode-map の M-n）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-n (isearch)"
+      ],
+      "name" : "isearch-ring-advance",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。検索の履歴の前の語にして、ミニバッファで編集する（RET で検索を続ける）（isearch-mode-map の M-p）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-p (isearch)"
+      ],
+      "name" : "isearch-ring-retreat",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索の大小の区別を切り替える（検索語から決める既定 → 区別する・しないを強制）。検索中でなければ検索を始める（isearch-mode-map の M-c・M-s c）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-c (isearch)",
+        "M-s c (isearch)"
+      ],
+      "name" : "isearch-toggle-case-fold",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "文字の折り畳みの検索（e が é・è にも、' が ’ にも一致）を切り替える。正規表現の検索は切れる。検索中でなければ検索を始める（isearch-mode-map の M-s '）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s ' (isearch)"
+      ],
+      "name" : "isearch-toggle-char-fold",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "見えない文字も検索するかを切り替える（nem に見えない文字の属性は無いので、結果は変わらない）。検索中でなければ検索を始める（isearch-mode-map の M-s i）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s i (isearch)"
+      ],
+      "name" : "isearch-toggle-invisible",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "空白をゆるく照合する（検索語の空白の連なりが、空白・タブ・改行の連なりに一致）かを切り替える。検索中でなければ検索を始める（isearch-mode-map の M-s SPC）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s SPC (isearch)"
+      ],
+      "name" : "isearch-toggle-lax-whitespace",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "正規表現の検索と文字列の検索を切り替える。検索中でなければ検索を始める（isearch-mode-map の M-r・M-s r）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-r (isearch)",
+        "M-s r (isearch)"
+      ],
+      "name" : "isearch-toggle-regexp",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "記号の検索（前後が語の字でない一致だけ）を切り替える。正規表現の検索は切れる。検索中でなければ検索を始める（isearch-mode-map の M-s _）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s _ (isearch)"
+      ],
+      "name" : "isearch-toggle-symbol",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "語の検索（語の並びを、間の非語を無視して語の境目で探す）を切り替える。正規表現の検索は切れる。検索中でなければ検索を始める（isearch-mode-map の M-s w）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s w (isearch)"
+      ],
+      "name" : "isearch-toggle-word",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。ポイントの文字を検索語へ足す。count 文字（isearch-mode-map の C-M-y）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-M-y (isearch)"
+      ],
+      "name" : "isearch-yank-char",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "足す文字の数",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索語の末尾に、キルリングの先頭（直近に切り取った・コピーした文字列）を足す。検索中でなければ、文字列の前向きの検索を始める（isearch-mode-map の C-y）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-y (isearch)"
+      ],
+      "name" : "isearch-yank-kill",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。ポイントから行末までを検索語へ足す（行末にいれば次の行の末尾まで）。count 行分（isearch-mode-map の M-s C-e）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s C-e (isearch)"
+      ],
+      "name" : "isearch-yank-line",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "足す行の数",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。直前に isearch-yank-kill で足した文字列を取り消し、ひとつ前に切り取った文字列を足す。直前がそうでなければ isearch-yank-kill と同じ（isearch-mode-map の M-y）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-y (isearch)"
+      ],
+      "name" : "isearch-yank-pop-only",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。ポイントの記号（語と同じ範囲。nem の語の定義は _ を含む）か 1 文字を検索語へ足す。count 個分（isearch-mode-map の C-M-w）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-M-w (isearch)"
+      ],
+      "name" : "isearch-yank-symbol-or-char",
+      "params" : [
+        {
+          "default" : 1,
+          "doc" : "足す記号・文字の数",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。ポイントから、次の char（count 個目）の手前までを検索語へ足す。char を省くと次の 1 打を読む（isearch-mode-map の C-M-z）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-M-z (isearch)"
+      ],
+      "name" : "isearch-yank-until-char",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "この文字の手前まで（省略で次の 1 打を読む）",
+          "name" : "char",
+          "required" : false,
+          "type" : "string"
+        },
+        {
+          "default" : 1,
+          "doc" : "何個目の char か",
           "name" : "count",
           "required" : false,
           "type" : "integer"
@@ -3613,6 +4224,64 @@
           "required" : false,
           "type" : "integer"
         }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "正規表現に合う行を *Occur* に一覧する（行番号つき。RET・C-c C-c でその場所へ）。nlines で前後の行も添える。合う行が無ければ何も作らない。戻り値は一致の数",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s o"
+      ],
+      "name" : "occur",
+      "params" : [
+        {
+          "doc" : "行を選ぶ正規表現（ICU）",
+          "name" : "regexp",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "合う行の前後に添える行数（省略で 0）",
+          "name" : "nlines",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "integer"
+    },
+    {
+      "doc" : "Occur モードにする。occur の結果。RET・C-c C-c でその行の一致の場所へ",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "occur-mode",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "*Occur* の、カーソルの行の一致の場所へ移る（別の窓に元のバッファを出す）（occur-mode の RET・C-c C-c）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-c C-c (occur-mode)",
+        "RET (occur-mode)"
+      ],
+      "name" : "occur-mode-goto-occurrence",
+      "params" : [
+
       ],
       "recordable" : true,
       "remote" : "write",
@@ -5533,6 +6202,28 @@
       "returnType" : "null"
     },
     {
+      "doc" : "highlight-regexp・highlight-lines-matching-regexp の強調を外す（regexp を省くと全部）。戻り値は外した数",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "M-s h u"
+      ],
+      "name" : "unhighlight-regexp",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "外す正規表現（省略で全部）",
+          "name" : "regexp",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "integer"
+    },
+    {
       "doc" : "前置引数を始める（C-u: 4、C-u C-u: 16、C-u 数字）",
       "implemented" : true,
       "interactive" : false,
@@ -5873,6 +6564,34 @@
       }
     },
     {
+      "name" : "hi-blue",
+      "style" : {
+        "bg" : "#87cefa",
+        "fg" : "#000000"
+      }
+    },
+    {
+      "name" : "hi-green",
+      "style" : {
+        "bg" : "#98fb98",
+        "fg" : "#000000"
+      }
+    },
+    {
+      "name" : "hi-pink",
+      "style" : {
+        "bg" : "#ffb6c1",
+        "fg" : "#000000"
+      }
+    },
+    {
+      "name" : "hi-yellow",
+      "style" : {
+        "bg" : "#ffff00",
+        "fg" : "#000000"
+      }
+    },
+    {
       "name" : "hr",
       "style" : {
         "fg" : {
@@ -6001,8 +6720,9 @@
     {
       "name" : "warning",
       "style" : {
+        "bold" : true,
         "fg" : {
-          "indexed" : 3
+          "named" : "orange"
         }
       }
     }
@@ -6028,6 +6748,7 @@
     "java-mode-hook",
     "js-mode-hook",
     "markdown-mode-hook",
+    "occur-mode-hook",
     "package-menu-mode-hook",
     "prog-mode-hook",
     "read-only-mode-hook",
@@ -6628,6 +7349,22 @@
         "key" : "M-q"
       },
       {
+        "command" : "highlight-lines-matching-regexp",
+        "key" : "M-s h l"
+      },
+      {
+        "command" : "highlight-regexp",
+        "key" : "M-s h r"
+      },
+      {
+        "command" : "unhighlight-regexp",
+        "key" : "M-s h u"
+      },
+      {
+        "command" : "occur",
+        "key" : "M-s o"
+      },
+      {
         "command" : "upcase-word",
         "key" : "M-u"
       },
@@ -6674,6 +7411,70 @@
     ],
     "isearch" : [
       {
+        "command" : "isearch-help-for-help",
+        "key" : "<f1> <f1>"
+      },
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "<f1> <help>"
+      },
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "<f1> ?"
+      },
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "<f1> C-h"
+      },
+      {
+        "command" : "isearch-describe-bindings",
+        "key" : "<f1> b"
+      },
+      {
+        "command" : "isearch-describe-key",
+        "key" : "<f1> k"
+      },
+      {
+        "command" : "isearch-describe-mode",
+        "key" : "<f1> m"
+      },
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "<help> <f1>"
+      },
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "<help> <help>"
+      },
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "<help> ?"
+      },
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "<help> C-h"
+      },
+      {
+        "command" : "isearch-describe-bindings",
+        "key" : "<help> b"
+      },
+      {
+        "command" : "isearch-describe-key",
+        "key" : "<help> k"
+      },
+      {
+        "command" : "isearch-describe-mode",
+        "key" : "<help> m"
+      },
+      {
+        "command" : "isearch-query-replace-regexp",
+        "key" : "C-M-%"
+      },
+      {
+        "command" : "isearch-del-char",
+        "key" : "C-M-d"
+      },
+      {
         "command" : "isearch-repeat-backward",
         "key" : "C-M-r"
       },
@@ -6682,8 +7483,48 @@
         "key" : "C-M-s"
       },
       {
+        "command" : "isearch-yank-symbol-or-char",
+        "key" : "C-M-w"
+      },
+      {
+        "command" : "isearch-yank-char",
+        "key" : "C-M-y"
+      },
+      {
+        "command" : "isearch-yank-until-char",
+        "key" : "C-M-z"
+      },
+      {
         "command" : "isearch-abort",
         "key" : "C-g"
+      },
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "C-h <f1>"
+      },
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "C-h <help>"
+      },
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "C-h ?"
+      },
+      {
+        "command" : "isearch-help-for-help",
+        "key" : "C-h C-h"
+      },
+      {
+        "command" : "isearch-describe-bindings",
+        "key" : "C-h b"
+      },
+      {
+        "command" : "isearch-describe-key",
+        "key" : "C-h k"
+      },
+      {
+        "command" : "isearch-describe-mode",
+        "key" : "C-h m"
       },
       {
         "command" : "isearch-printing-char",
@@ -6698,6 +7539,10 @@
         "key" : "C-m"
       },
       {
+        "command" : "isearch-quote-char",
+        "key" : "C-q"
+      },
+      {
         "command" : "isearch-repeat-backward",
         "key" : "C-r"
       },
@@ -6710,8 +7555,100 @@
         "key" : "C-w"
       },
       {
+        "command" : "isearch-yank-kill",
+        "key" : "C-y"
+      },
+      {
         "command" : "isearch-delete-char",
         "key" : "DEL"
+      },
+      {
+        "command" : "isearch-query-replace",
+        "key" : "M-%"
+      },
+      {
+        "command" : "isearch-cancel",
+        "key" : "M-ESC ESC"
+      },
+      {
+        "command" : "isearch-toggle-case-fold",
+        "key" : "M-c"
+      },
+      {
+        "command" : "isearch-edit-string",
+        "key" : "M-e"
+      },
+      {
+        "command" : "isearch-ring-advance",
+        "key" : "M-n"
+      },
+      {
+        "command" : "isearch-ring-retreat",
+        "key" : "M-p"
+      },
+      {
+        "command" : "isearch-toggle-regexp",
+        "key" : "M-r"
+      },
+      {
+        "command" : "isearch-toggle-char-fold",
+        "key" : "M-s '"
+      },
+      {
+        "command" : "isearch-yank-line",
+        "key" : "M-s C-e"
+      },
+      {
+        "command" : "isearch-beginning-of-buffer",
+        "key" : "M-s M-<"
+      },
+      {
+        "command" : "isearch-end-of-buffer",
+        "key" : "M-s M->"
+      },
+      {
+        "command" : "isearch-toggle-lax-whitespace",
+        "key" : "M-s SPC"
+      },
+      {
+        "command" : "isearch-toggle-symbol",
+        "key" : "M-s _"
+      },
+      {
+        "command" : "isearch-toggle-case-fold",
+        "key" : "M-s c"
+      },
+      {
+        "command" : "isearch-edit-string",
+        "key" : "M-s e"
+      },
+      {
+        "command" : "isearch-highlight-lines-matching-regexp",
+        "key" : "M-s h l"
+      },
+      {
+        "command" : "isearch-highlight-regexp",
+        "key" : "M-s h r"
+      },
+      {
+        "command" : "isearch-toggle-invisible",
+        "key" : "M-s i"
+      },
+      {
+        "command" : "isearch-occur",
+        "key" : "M-s o"
+      },
+      {
+        "command" : "isearch-toggle-regexp",
+        "key" : "M-s r"
+      },
+      {
+        "command" : "isearch-toggle-word",
+        "key" : "M-s w"
+      },
+      {
+        "command" : "isearch-yank-pop-only",
+        "key" : "M-y"
       },
       {
         "command" : "isearch-exit",
@@ -7471,6 +8408,35 @@
       "preview" : true,
       "readOnly" : false,
       "syntax" : true
+    },
+    {
+      "doc" : "occur の結果。RET・C-c C-c でその行の一致の場所へ",
+      "electricChars" : [
+
+      ],
+      "filePatterns" : [
+
+      ],
+      "indent" : false,
+      "keymap" : [
+        {
+          "command" : "occur-mode-goto-occurrence",
+          "key" : "C-c C-c"
+        },
+        {
+          "command" : "occur-mode-goto-occurrence",
+          "key" : "RET"
+        }
+      ],
+      "lighter" : "Occur",
+      "name" : "occur-mode",
+      "optionDefaults" : {
+
+      },
+      "parent" : "special-mode",
+      "preview" : false,
+      "readOnly" : false,
+      "syntax" : false
     },
     {
       "doc" : "パッケージの一覧。RET か ? でその行の説明、g か r で読み直し（revert-buffer）、q で閉じる",
