@@ -22,6 +22,8 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL ad1-check の変異試験（検査�
 # registry 系 7 種類は、今の exe の --dump-registry（約 10 秒）で比べる（-Static は前に置いた古い registry.json を読むので、置き直していないと偽の差・偽の合格になる）
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "iface-diff.ps1") -Exe $Exe -Family commands,options,modes,keymaps,faces,hooks,remote
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（registry 系。宣言のない差はバグ）"; exit 1 }
+& $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run-R.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験 R（登録簿系が差・古い出力・dump の失敗を見逃す）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "iface-diff.ps1") -Static -Family js-api
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（仕様との差。宣言のない差はバグ。scripts\iface-diff.ps1 の出力を見る）"; exit 1 }
 # features・packages・files-state は実機の写し（out\iface\win-*.json）を読む。無い・実行ファイルが変わったときは実機を起こして作り直す（初回は約 2〜3 分）

@@ -1,4 +1,4 @@
-﻿# インタフェースの機械比較（iface-diff）: 種類の一覧と枠組み
+# インタフェースの機械比較（iface-diff）: 種類の一覧と枠組み
 
 利用者の指示（2026-12-03・原文）: 「現時点でコアとJSの界面に見えているIFを列挙してバージョンとともに仕様書と比較せよ。機械的に比較せよ」「差分があればルール通りOSの性能を最大限生かすための差分であるか否かを問え、Yesならosdependに書き加える。Noならバグとして修正する。これをスクリプトにして常に検査させろ」「このやり方を仕様で定義されたあらゆるインタフェースに対して行え」「ルールへの適合検査はてっていてきに機械比較させろ。そして差分は警告ではなくエラー扱いにせよ。」「そもそもmacと比較するな、仕様書をOS非依存にして両方がもつことにしたのだからmacと比較する意味はもうないはずだ」
 
@@ -39,6 +39,8 @@
 | conformance-scripts | conformance.md（台本の形・段の種類・`setup`・`expect`・必須の台本の一覧）・`docs\spec\conformance\*.json` | 実行器が受ける段の種類（`src\app` の実行器） | conformance | `iface\conformance-scripts.ps1` | 実装済（実行器 src/app/Conformance.cpp の静的抽出。基線 #71 が残る間は regress に入れない） |
 | cli | files-state.md §4・packages.md §5（`-q`・`--no-init-file`・`--drive`・`--conformance`・`--dump-registry`・環境変数） | `nem.exe` の引数の解釈（ソースの静的抽出と実機） | platform | `iface\cli.ps1` | 実装済 |
 | help-output | features.md §15・§22（`describe-*`・`where-is`・`apropos-command`・`version` の出力の形） | 台本で呼んだ戻り値の形 | features | `iface\help-output.ps1` | 実装済（§15 のキー表・文言の雛形・`describe-option` の 1 行目・`describe-command` の文の骨組み・§22 の版の表記と状態 1〜4 の文〈状態 2〜4 は実行ファイルの差し替えの握手で観測〉。`--drive` で観測） |
+
+registry 系（commands・options・modes・keymaps・faces・hooks・remote）の弱点: 実行ファイルは `docs/spec/generated/registry.json` をビルド時に埋め込み、コマンドの宣言（returnType・params・recordable・remote・options・faces）をそこから作る（`src/core/Registry.cpp`）。このため、それらの属性の比べは仕様と自分の写しの自己比較に近い。独立に効くのは、名前の集合・`implemented`・JS／コアによる上書き・hooks・keymaps。実装の宣言から作る形へ直す作り直しは大きいので issue にして先へ進める（#74）。実機の登録簿は `nem --dump-registry` を毎回隔離環境で起こして取り（前の回の出力を消す・終了コード・更新時刻・JSON の形を確かめ、失敗は抽出器の失敗＝エラー）、変異試験は `tests\iface-diff\run-R.ps1`。
 
 状態が「未着手」の種類は、抽出器の不在としてエラーになる（方針 5）。担当の役が抽出器を足すたびに、この表の状態を直す。
 
