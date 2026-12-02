@@ -499,6 +499,65 @@ key C-g
         "echo: I-search: bar"
     )
 
+    # isearch の C-w の条件（Emacs の isearch--yank-char-or-syntax。issue #61）: char-after かその次の文字が語なら forward-word、そうでなければ 1 文字。直前の文字は見ない
+    Run-Case "isearch-cw-emacs" @"
+sleep 1500
+key M-:
+type nem.setBufferText("*scratch*","foo, bar"); nem.call("goto-char",{position:3}); nem.call("set-mark",{position:3})
+key RET
+key C-s
+key C-w
+dump cw61-comma
+key C-g
+key C-g
+key M-:
+type nem.setBufferText("*scratch*","(foo"); nem.call("goto-char",{position:0}); nem.call("set-mark",{position:0})
+key RET
+key C-s
+key C-w
+dump cw61-paren
+key C-g
+key C-g
+key M-:
+type nem.setBufferText("*scratch*","foo  bar"); nem.call("goto-char",{position:3}); nem.call("set-mark",{position:3})
+key RET
+key C-s
+key C-w
+dump cw61-spaces
+key C-g
+key C-g
+"@ @(
+        "| foo, bar    <cursor 4>    <region 3-4>    <isearch 3-4>", "echo: I-search: ,",
+        "| (foo    <cursor 4>    <region 0-4>    <isearch 0-4>", "echo: I-search: (foo",
+        "| foo  bar    <cursor 4>    <region 3-4>    <isearch 3-4>", "echo: I-search:  "
+    )
+
+    # 検索中の文字キーは、下位のキーマップ（*Help* の n・q・SPC）に取られず検索語に入る（キー状態のキーマップが引き順の 0 番。ad1-commands §5.1）。割り当ての無いキーで検索を終えて普通に処理、前置引数は検索を終えない
+    Run-Case "isearch-state-keys" @"
+sleep 1500
+key <f1>
+key b
+key C-s
+type nq
+key SPC
+dump state-help-chars
+key C-g
+key C-g
+key M-:
+type nem.setBufferText("*scratch*","one two two two end"); nem.call("goto-char",{position:0})
+key RET
+key C-s
+type two
+key C-u
+key 2
+key C-s
+dump state-prefix
+key C-e
+dump state-exit
+"@ @(
+        "echo: Failing I-search: nq ", "| 全体:", "| one two two two end    <cursor 15>    <isearch 12-15>", "echo: I-search: two", "| one two two two end    <cursor 19>"
+    )
+
     # ---- 保存のバイト一致（利用者のファイルを壊さない）
     $enc932 = $null
     try { [System.Text.Encoding]::RegisterProvider([System.Text.CodePagesEncodingProvider]::Instance) } catch { }
