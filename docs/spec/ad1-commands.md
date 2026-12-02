@@ -292,7 +292,7 @@ Emacs の挙動（`isearch.el` を読んだ）: `isearch-yank-kill`（行 2655�
 | `.` | `query-replace-act-and-exit`（`act-and-exit`） | 置換して終わる |
 | `!` | `query-replace-automatic`（`automatic`） | 残りを全部 |
 | `^` | `query-replace-backup`（`backup`） | 戻る |
-| `RET`・`q` | `query-replace-exit`（`exit`） | 終わる（変更は残す） |
+| `RET`・`C-m`・`q` | `query-replace-exit`（`exit`） | 終わる（変更は残す）。`C-m` は `RET` と同じキー（isearch・minibuffer の割り当てに揃える。nem.win の段 2 で決定） |
 | `C-g`・`C-]` | `query-replace-quit`（`quit`） | `Quit`・終わる |
 | `?`・`C-h`・`<f1>` | `query-replace-help`（`help`） | 答えの一覧をエコーへ（今は `?` のみ） |
 | `e`・`E`・`C-r`・`C-w`・`C-l`・`u`・`U`・`d`・スクロール | `edit-replacement`・`edit`・`delete-and-edit`・`recenter`・`undo`・`undo-all`・`diff`・`scroll-up` … | 段 7（今は nem に無い） |

@@ -321,6 +321,7 @@ std::optional<long long> Editor::consumePendingPrefix() {
   long long v = impl_->prefixValue;
   if (impl_->prefixNegative) v = impl_->prefixHasDigits ? -v : -1;
   impl_->prefixActive = false;
+  endPrefixInput();  // 前置引数の入力は終わった（外から取り出された）
   clearMessage();
   return v;
 }
@@ -333,7 +334,9 @@ void Editor::handleText(const std::wstring& s) {
   // 1 文字は打鍵と同じに扱う（前置き・C-u の途中・読み取りの途中）
   // 打鍵として扱うのは 1 つの字（1 コードポイント）。国旗・結合文字などの 1 書記素は文字列として入れる
   const bool single = s.size() == 1 || (s.size() == 2 && IS_HIGH_SURROGATE(s[0]) && IS_LOW_SURROGATE(s[1]));
-  if (auto state = topKeyState(); state && !single) {
+  // 状態が積み重なっていれば（前置引数の入力の下に isearch など）、上から順に: 文字のコマンドを持つ状態はそれを呼び、
+  // 既定のコマンドのある状態は質問を続け、ほかは終えて下の状態へ
+  while (auto state = (single ? nullptr : topKeyState())) {
     if (!state->printingCommand().empty()) {  // IME の確定列: 状態の文字のコマンド（文字キーと同じ暗黙の割り当て。§5.1）
       impl_->dispatcher.reset();
       clearMessage();

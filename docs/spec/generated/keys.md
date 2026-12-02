@@ -201,6 +201,69 @@
 | `S-SPC` | `isearch-printing-char` |
 | `TAB` | `isearch-printing-char` |
 
+## 質問の途中（query-replace。キー状態のキーマップ）
+
+| キー | コマンド |
+|---|---|
+| `!` | `query-replace-automatic` |
+| `,` | `query-replace-act-and-show` |
+| `.` | `query-replace-act-and-exit` |
+| `<f1>` | `query-replace-help` |
+| `?` | `query-replace-help` |
+| `C-]` | `query-replace-quit` |
+| `C-g` | `query-replace-quit` |
+| `C-h` | `query-replace-help` |
+| `C-m` | `query-replace-exit` |
+| `DEL` | `query-replace-skip` |
+| `N` | `query-replace-skip` |
+| `RET` | `query-replace-exit` |
+| `SPC` | `query-replace-act` |
+| `Y` | `query-replace-act` |
+| `^` | `query-replace-backup` |
+| `n` | `query-replace-skip` |
+| `q` | `query-replace-exit` |
+| `y` | `query-replace-act` |
+
+## 質問の途中（y-or-n-p。キー状態のキーマップ）
+
+| キー | コマンド |
+|---|---|
+| `C-g` | `keyboard-quit` |
+| `DEL` | `y-or-n-p-insert-n` |
+| `SPC` | `y-or-n-p-insert-y` |
+| `n` | `y-or-n-p-insert-n` |
+| `y` | `y-or-n-p-insert-y` |
+
+## 前置引数の入力の途中（universal-argument。キー状態のキーマップ）
+
+| キー | コマンド |
+|---|---|
+| `-` | `negative-argument`（条件: prefix-not-integer） |
+| `0` | `digit-argument` |
+| `1` | `digit-argument` |
+| `2` | `digit-argument` |
+| `3` | `digit-argument` |
+| `4` | `digit-argument` |
+| `5` | `digit-argument` |
+| `6` | `digit-argument` |
+| `7` | `digit-argument` |
+| `8` | `digit-argument` |
+| `9` | `digit-argument` |
+| `C-u` | `universal-argument-more` |
+
+## C-x e の直後（kmacro-repeat。キー状態のキーマップ）
+
+| キー | コマンド |
+|---|---|
+| `e` | `call-last-kbd-macro` |
+
+## ミニバッファ（補完の問い。minibuffer-completion。親は minibuffer）
+
+| キー | コマンド |
+|---|---|
+| `?` | `minibuffer-completion-help` |
+| `SPC` | `minibuffer-complete-word` |
+
 ## メジャーモード buffer-menu-mode
 
 | キー | コマンド |

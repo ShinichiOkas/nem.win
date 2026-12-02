@@ -433,7 +433,8 @@
       "implemented" : true,
       "interactive" : false,
       "keys" : [
-        "C-x e"
+        "C-x e",
+        "e (kmacro-repeat)"
       ],
       "name" : "call-last-kbd-macro",
       "params" : [
@@ -1232,6 +1233,16 @@
       "implemented" : true,
       "interactive" : false,
       "keys" : [
+        "0 (universal-argument)",
+        "1 (universal-argument)",
+        "2 (universal-argument)",
+        "3 (universal-argument)",
+        "4 (universal-argument)",
+        "5 (universal-argument)",
+        "6 (universal-argument)",
+        "7 (universal-argument)",
+        "8 (universal-argument)",
+        "9 (universal-argument)",
         "M-0",
         "M-1",
         "M-2",
@@ -1245,7 +1256,13 @@
       ],
       "name" : "digit-argument",
       "params" : [
-
+        {
+          "default" : null,
+          "doc" : "数字 0〜9（省略で呼んだキーの数字。キーも数字でなければ誤り）",
+          "name" : "digit",
+          "required" : false,
+          "type" : "integer"
+        }
       ],
       "recordable" : false,
       "remote" : "write",
@@ -2538,7 +2555,8 @@
       "interactive" : false,
       "keys" : [
         "C-g",
-        "C-g (minibuffer)"
+        "C-g (minibuffer)",
+        "C-g (y-or-n-p)"
       ],
       "name" : "keyboard-quit",
       "params" : [
@@ -3190,7 +3208,8 @@
       "implemented" : true,
       "interactive" : false,
       "keys" : [
-        "SPC (minibuffer)"
+        "SPC (minibuffer)",
+        "SPC (minibuffer-completion)"
       ],
       "name" : "minibuffer-complete-word",
       "params" : [
@@ -3205,6 +3224,9 @@
       "doc" : "ミニバッファの入力に合う候補の一覧を *Completions* に出す（?）",
       "implemented" : true,
       "interactive" : false,
+      "keys" : [
+        "? (minibuffer-completion)"
+      ],
       "name" : "minibuffer-completion-help",
       "params" : [
 
@@ -3303,6 +3325,7 @@
       "implemented" : true,
       "interactive" : false,
       "keys" : [
+        "- (universal-argument)",
         "M--"
       ],
       "name" : "negative-argument",
@@ -3788,6 +3811,141 @@
       "returnType" : "integer"
     },
     {
+      "doc" : "query-replace の質問の途中だけ。この一致を置換して次へ（SPC・y・Y。query-replace-map の act）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "SPC (query-replace)",
+        "Y (query-replace)",
+        "y (query-replace)"
+      ],
+      "name" : "query-replace-act",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。置換して終わる（.。query-replace-map の act-and-exit）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        ". (query-replace)"
+      ],
+      "name" : "query-replace-act-and-exit",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。置換して、その一致に留まる（,。query-replace-map の act-and-show）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        ", (query-replace)"
+      ],
+      "name" : "query-replace-act-and-show",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。残りを全部置換する（!。query-replace-map の automatic）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "! (query-replace)"
+      ],
+      "name" : "query-replace-automatic",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。1 つ前の一致へ戻る（^。query-replace-map の backup）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "^ (query-replace)"
+      ],
+      "name" : "query-replace-backup",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。終わる（変更は残す。RET・q。query-replace-map の exit）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-m (query-replace)",
+        "RET (query-replace)",
+        "q (query-replace)"
+      ],
+      "name" : "query-replace-exit",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。答えの一覧をエコーに出す（?・C-h・<f1>。query-replace-map の help）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "<f1> (query-replace)",
+        "? (query-replace)",
+        "C-h (query-replace)"
+      ],
+      "name" : "query-replace-help",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。やめる（Quit。C-g・C-]。query-replace-map の quit）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-] (query-replace)",
+        "C-g (query-replace)"
+      ],
+      "name" : "query-replace-quit",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "正規表現の一致を一つずつ確かめながら置き換える（C-M-%）",
       "implemented" : true,
       "interactive" : true,
@@ -3820,6 +3978,24 @@
       "remote" : "write",
       "returns" : "置き換えた数",
       "returnType" : "integer"
+    },
+    {
+      "doc" : "query-replace の質問の途中だけ。置換せず次へ（DEL・n・N。query-replace-map の skip）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "DEL (query-replace)",
+        "N (query-replace)",
+        "n (query-replace)"
+      ],
+      "name" : "query-replace-skip",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
     },
     {
       "doc" : "この窓から今のバッファを外し、前のバッファを出す（q）",
@@ -5135,6 +5311,22 @@
       "returnType" : "null"
     },
     {
+      "doc" : "前置引数の入力の途中だけ。C-u を続けて打った（数字・- が無ければ 4 倍。あれば数字の入力を終える）（universal-argument-map の C-u）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-u (universal-argument)"
+      ],
+      "name" : "universal-argument-more",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "未実装",
       "implemented" : false,
       "interactive" : false,
@@ -5214,6 +5406,53 @@
         }
       ],
       "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "y-or-n-p の質問の途中だけ。いいえ（n・DEL）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "DEL (y-or-n-p)",
+        "n (y-or-n-p)"
+      ],
+      "name" : "y-or-n-p-insert-n",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "y-or-n-p の質問の途中だけ。y・n 以外のキー。「Please answer y or n.」を出して質問を続ける",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "y-or-n-p-insert-other",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "y-or-n-p の質問の途中だけ。はい（y・SPC）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "SPC (y-or-n-p)",
+        "y (y-or-n-p)"
+      ],
+      "name" : "y-or-n-p-insert-y",
+      "params" : [
+
+      ],
+      "recordable" : false,
       "remote" : "write",
       "returns" : "",
       "returnType" : "null"
@@ -6177,6 +6416,12 @@
         "key" : "TAB"
       }
     ],
+    "kmacro-repeat" : [
+      {
+        "command" : "call-last-kbd-macro",
+        "key" : "e"
+      }
+    ],
     "minibuffer" : [
       {
         "command" : "next-history-element",
@@ -6219,6 +6464,90 @@
         "key" : "TAB"
       }
     ],
+    "minibuffer-completion" : [
+      {
+        "command" : "minibuffer-completion-help",
+        "key" : "?"
+      },
+      {
+        "command" : "minibuffer-complete-word",
+        "key" : "SPC"
+      }
+    ],
+    "query-replace" : [
+      {
+        "command" : "query-replace-automatic",
+        "key" : "!"
+      },
+      {
+        "command" : "query-replace-act-and-show",
+        "key" : ","
+      },
+      {
+        "command" : "query-replace-act-and-exit",
+        "key" : "."
+      },
+      {
+        "command" : "query-replace-help",
+        "key" : "<f1>"
+      },
+      {
+        "command" : "query-replace-help",
+        "key" : "?"
+      },
+      {
+        "command" : "query-replace-quit",
+        "key" : "C-]"
+      },
+      {
+        "command" : "query-replace-quit",
+        "key" : "C-g"
+      },
+      {
+        "command" : "query-replace-help",
+        "key" : "C-h"
+      },
+      {
+        "command" : "query-replace-exit",
+        "key" : "C-m"
+      },
+      {
+        "command" : "query-replace-skip",
+        "key" : "DEL"
+      },
+      {
+        "command" : "query-replace-skip",
+        "key" : "N"
+      },
+      {
+        "command" : "query-replace-exit",
+        "key" : "RET"
+      },
+      {
+        "command" : "query-replace-act",
+        "key" : "SPC"
+      },
+      {
+        "command" : "query-replace-act",
+        "key" : "Y"
+      },
+      {
+        "command" : "query-replace-backup",
+        "key" : "^"
+      },
+      {
+        "command" : "query-replace-skip",
+        "key" : "n"
+      },
+      {
+        "command" : "query-replace-exit",
+        "key" : "q"
+      },
+      {
+        "command" : "query-replace-act",
+        "key" : "y"
+      }
+    ],
     "terminal" : [
       {
         "command" : "terminal-interrupt",
@@ -6257,6 +6586,79 @@
       {
         "command" : "terminal-paste",
         "key" : "S-<insert>"
+      }
+    ],
+    "universal-argument" : [
+      {
+        "command" : "negative-argument",
+        "key" : "-",
+        "when" : "prefix-not-integer"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "0"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "1"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "2"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "3"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "4"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "5"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "6"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "7"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "8"
+      },
+      {
+        "command" : "digit-argument",
+        "key" : "9"
+      },
+      {
+        "command" : "universal-argument-more",
+        "key" : "C-u"
+      }
+    ],
+    "y-or-n-p" : [
+      {
+        "command" : "keyboard-quit",
+        "key" : "C-g"
+      },
+      {
+        "command" : "y-or-n-p-insert-n",
+        "key" : "DEL"
+      },
+      {
+        "command" : "y-or-n-p-insert-y",
+        "key" : "SPC"
+      },
+      {
+        "command" : "y-or-n-p-insert-n",
+        "key" : "n"
+      },
+      {
+        "command" : "y-or-n-p-insert-y",
+        "key" : "y"
       }
     ]
   },

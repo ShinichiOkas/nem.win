@@ -151,6 +151,13 @@ std::optional<int> eventDigit(const std::wstring& keyName) {
     return k->base[0] - L'0';
 }
 
+std::wstring prefixArgumentEcho(bool hasDigits, bool negative, long long value) {
+    if (hasDigits || negative) return L"C-u " + std::wstring(negative ? L"-" : L"") + (hasDigits ? std::to_wstring(value) : std::wstring());
+    std::wstring s = L"C-u";
+    for (long long v = value; v > 4; v /= 4) s += L" C-u";
+    return s;
+}
+
 std::wstring withMeta(const std::wstring& keyName) {
     auto k = parse(keyName);
     if (!k) return L"M-" + keyName;

@@ -161,6 +161,8 @@ C-c C-c p      ESC x      M-g M-g      C-/         C-_
 | ミニバッファ | `RET`・`C-m`・`C-j` → `exit-minibuffer`、`TAB` → `minibuffer-complete`、`SPC` → `minibuffer-complete-word`、`C-g` → `keyboard-quit`、履歴（`M-p`・`M-n`・`<up>`・`<down>`） |
 | 端末 | 端末のバッファで使う。`C-c C-c` → `terminal-interrupt`、`C-c C-j` → `terminal-copy-mode`、`C-c C-k` → `terminal-char-mode` |
 | キー状態ごと（`isearch`） | 検索中だけ効くキーマップ（キー状態。ad1-commands §5.1）。`C-s`・`C-M-s` → `isearch-repeat-forward`、`C-r`・`C-M-r` → `isearch-repeat-backward`、`DEL` → `isearch-delete-char`、`RET`・`C-m` → `isearch-exit`、`C-g` → `isearch-abort`、`C-w` → `isearch-yank-word-or-char`、`C-j`・`C-i`・`TAB`・`S-SPC` → `isearch-printing-char`。文字キー・`SPC` は割り当てに並べず、`isearch-printing-char` へ暗黙に引く。割り当ては built-in の `bindings.js`（宣言）が持つ。registry の `keymaps.isearch` |
+| キー状態ごと（`query-replace`・`y-or-n-p`・`universal-argument`・`kmacro-repeat`） | `query-replace`: 質問の途中だけ（`SPC`・`y`・`Y` → `query-replace-act`、`DEL`・`n`・`N` → `-skip`、`,` → `-act-and-show`、`.` → `-act-and-exit`、`!` → `-automatic`、`^` → `-backup`、`RET`・`C-m`・`q` → `-exit`、`C-g`・`C-]` → `-quit`、`?`・`C-h`・`<f1>` → `-help`）。`y-or-n-p`: `y`・`SPC` → `y-or-n-p-insert-y`、`n`・`DEL` → `y-or-n-p-insert-n`、`C-g` → `keyboard-quit`（割り当ての無いキーは `y-or-n-p-insert-other`）。`universal-argument`: 前置引数の入力の途中だけ（`C-u` → `universal-argument-more`、`0`〜`9` → `digit-argument`、`-` → `negative-argument`〔`when: prefix-not-integer`〕）。`kmacro-repeat`: `C-x e` の直後だけ（`e` → `call-last-kbd-macro`）。割り当ての無いキーは状態を終えて、そのキーを普通に処理する（ad1-commands §5.1・§7） |
+| 補完の問い（`minibuffer-completion`） | コマンド名・設定項目の名前を読むミニバッファだけ（空白で補完する問い）。親は `minibuffer`。`SPC` → `minibuffer-complete-word`、`?` → `minibuffer-completion-help`（Emacs の `minibuffer-local-completion-map`。状態ではなく、ミニバッファを開いたコマンドの要求が選ぶキーマップ） |
 | マイナーモードごと | `nem.defineMinorMode({keys: {...}})` |
 | メジャーモードごと | `nem.defineMajorMode({keys: {...}})`。親のモードの割り当てを受け継ぐ（§4.2） |
 
@@ -170,7 +172,7 @@ C-c C-c p      ESC x      M-g M-g      C-/         C-_
 
 1 打ごとに、それまでの前置きを含む**キー列全体**（例 `["C-c", "C-s", "b"]`）を、次の順のキーマップで引き、**最初に何か（コマンドか前置き）を返したもの**を採る。
 
-0. **有効なキー状態のキーマップ**（あれば。最上位の 1 つ。isearch 中は `isearch`）。割り当ての無いキーは、状態ごとの規則（isearch は「検索を終えて、そのキーを普通に処理する」。ただし前置引数のキーは検索を終えず前置引数だけ積む）に従う（ad1-commands §5.1）
+0. **有効なキー状態のキーマップ**（あれば。最上位の 1 つ。isearch 中は `isearch`、置換の質問は `query-replace`、前置引数の入力の途中は `universal-argument`、`C-x e` の直後は `kmacro-repeat`、y/n の質問は `y-or-n-p`）。割り当ての無いキーは、状態ごとの規則（isearch・query-replace・universal-argument・kmacro-repeat は「状態を終えて、そのキーを普通に処理する」。ただし isearch は前置引数のキーを終えず前置引数だけ積む。y-or-n-p は `y-or-n-p-insert-other`）に従う（ad1-commands §5.1）。状態が積み重なっていれば（前置引数の入力の下に isearch など）上から順に引く
 1. ミニバッファのキーマップ（ミニバッファの窓を選んでいるときだけ）
 2. 端末のキーマップ（ミニバッファでなく、いまのバッファが端末のとき。char モードでもエディタ操作〈copy〉モードでも）
 3. マイナーモードのキーマップ（ミニバッファでないとき。§4.2.1 の順）
@@ -196,9 +198,9 @@ C-c C-c p      ESC x      M-g M-g      C-/         C-_
 `handleKey(キー名)` は、キーマップを引く前に次を順に行う。
 
 1. キー名を正規化する（修飾の順を `C-` `M-` `S-` `s-` に。§1.2）。
-2. 直前に `call-last-kbd-macro` が「e で繰り返せる」状態なら、前置きの無い `e` でマクロを繰り返す（この状態は対話で呼んだ `call-last-kbd-macro` だけが立てる。外の口・call から呼んでも立たない。2026-11-30 に直した。commands.md §9.5）。
-3. 1 文字の読み取り・キー列の読み取り（`<f1> k`）・置換の問い（`M-%`）・インクリメンタル検索の最中なら、そちらにキーを渡す（受けたらここで終わり）。
-4. 前置引数（`C-u`）の途中で、**キーの前置きが無く**（`C-u C-x 4` の `4` は前置引数にならない）、キーが数字 `0`〜`9`、または数字がまだ無いときの `-` なら、前置引数に足す。
+2. 直前に `call-last-kbd-macro` が「e で繰り返せる」状態（キー状態 `kmacro-repeat`。キーマップは `e` → `call-last-kbd-macro`）なら、前置きの無い `e` でマクロを繰り返す（この状態は対話で呼んだ `call-last-kbd-macro` だけが立てる。外の口・call から呼んでも立たない。2026-11-30 に直した。commands.md §9.5）。
+3. 1 文字の読み取り・キー列の読み取り（`<f1> k`）の最中なら、そちらにキーを渡す（受けたらここで終わり）。置換の問い（`M-%`）・インクリメンタル検索・y/n の質問・前置引数の入力の途中・`C-x e` の直後は、キー状態のキーマップ（引き順の 0 番。§4.2）で引く。
+4. 前置引数（`C-u`・`M-数字`・`M--`）は、キー状態 `universal-argument` のキーマップ（`C-u` → `universal-argument-more`、数字 → `digit-argument`、`-` → `negative-argument`。`-` は前置引数がまだ整数でないときだけ）で引く。キーの前置きが無いときだけ（`C-u C-x 4` の `4` は前置引数にならない）。`universal-argument`・`digit-argument`・`negative-argument`・`universal-argument-more` は `handleKey` を呼ばず、前置引数の状態を直接変える（`digit-argument` は引数 `digit`〈0〜9。省略で呼んだキーの数字〉を取る）。
 5. 端末の char モードなら端末へ送る（§6）。
 6. 前置きの途中（列が空でない）に `C-g` が来たら、列と前置引数を捨て、エコー `Quit` とビープ（Emacs と同じ。`keyboard-quit` は走らせないので、ミニバッファは閉じず、マクロの記録も続く。2026-11-29 に直した。以前は `C-x C-g is undefined`）。`ESC C-g` も同じ。
 7. **ESC の扱い**（`describe-key` も同じ規則。2026-11-29 に直した）:

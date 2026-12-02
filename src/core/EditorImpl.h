@@ -47,7 +47,6 @@ struct Editor::Impl {
   std::vector<std::wstring> pendingEchoKeys;
   bool prefixActive = false;
   bool prefixHasDigits = false;
-  bool prefixDigitsDone = false;
   bool prefixNegative = false;
   long long prefixValue = 4;
   std::wstring prefixEcho;

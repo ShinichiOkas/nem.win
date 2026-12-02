@@ -448,6 +448,7 @@ class Editor {
   void universalArgumentMore();             // 状態の中の C-u（4 倍。数字・- が既にあれば数字の入力を終える）。状態が無ければ誤り
   void digitArgument(int digit);            // 数字（M-5・状態の中の 5）
   void negativeArgument();                  // M--・状態の中の - （符号を返す）
+  void endPrefixInput();                    // 前置引数の入力の状態（universal-argument）が最上位にあれば外す（前置引数を外から取り出したとき）
   void keyboardQuit();
   std::vector<std::wstring> lastKeys;          // 直前に打ったキー列（describe-key 等）
 

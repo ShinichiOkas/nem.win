@@ -234,7 +234,7 @@ Param {
   5a. **読み取り専用の見張り**（2026-11-29 に直した）: 見張るのは**実行の始めのいまのバッファだけ**（`buffer` 引数で指した別のバッファは見張らない。それを書き換えるコマンド〈`apply-patch`・`replace-text`・`create-file`〉は本体で自分で拒む。§7）。本体の実行中に、そのバッファが読み取り専用のまま書き換えられたら（端末のバッファを除く）、書き換えを全部元に戻して（本文・見た目・取り消しの記録・変更の印・目印）誤り `Buffer is read-only: <バッファ名>` にする。本体が別の誤りを出したときも同じ。入れ子の内側で破ったときは内側が戻して誤りにする（外側の本体がその誤りを飲み込めば、外側は誤りにならない）。名前の一覧（§7）に無いコマンド（JS のコマンドなど）も、これで漏れない。
      - 正当な書き換え（表示のための作り直し）は見張りの外: ① 中身の作り直し（Dired・*Help*・*Customize*・*Completions* の生成）、② 書く間だけ読み取り専用を外すもの（`nem.setBufferText`・`help-with-tutorial`）、③ 読み取り専用を一時的に無視する仕組み（Emacs の `inhibit-read-only`）で包んだ書き換え（Dired の印・*compilation* と *AI* への追記）。各実装は同じ三つを用意する。
   6. いまのバッファの本文が変わっていれば領域を無効にする、など（concepts.md §4.3）。
-  7. いちばん外側の実行なら「直前のコマンド」をこのコマンドの名前にする。ただし `keyboard-quit`・`universal-argument`・`digit-argument`・`negative-argument` は変えない。
+  7. いちばん外側の実行なら「直前のコマンド」をこのコマンドの名前にする。ただし `keyboard-quit`・`universal-argument`・`universal-argument-more`・`digit-argument`・`negative-argument` は変えない。
 - **必須**: 「いちばん外側」とは、別のコマンドの本体の中から呼ばれたのではないこと。コマンドの中から `call` した内側のコマンドは、「直前のコマンド」を変えない。
 - **必須**: call も「直前のコマンド」を変える（外の口からの `kill-line` の後の `kill-line` は kill ring でつながる）。
 
@@ -343,7 +343,8 @@ Param {
 - **必須**: 記録は本体の実行の**前**に行う。したがって本体が誤りを出したコマンド（`C-f` を末尾で押したなど）も記録に残り、記録は続く。読み取り専用・未実装で拒まれたコマンドは記録しない（記録の前に拒む）。
 - **必須**: 記録しないもの（`recordable: false`）の主なもの:
   - マクロのコマンドそのもの（`start-kbd-macro`・`end-kbd-macro`・`call-last-kbd-macro`・`kmacro-*`・`name-last-kbd-macro` ほか）
-  - 前置引数（`universal-argument`・`digit-argument`・`negative-argument`）・`keyboard-quit`
+  - 前置引数（`universal-argument`・`universal-argument-more`・`digit-argument`・`negative-argument`）・`keyboard-quit`
+  - 質問の途中のコマンド（`query-replace-act`・`-skip`・`-act-and-show`・`-act-and-exit`・`-automatic`・`-backup`・`-exit`・`-quit`・`-help` と `y-or-n-p-insert-y`・`-n`・`-other`。質問の途中だけ効き、質問が無ければ誤り `<名前> is not active`。結果は終えたとき 1 つの `query-replace {from, to, answers}` で記録する）
   - ミニバッファの操作（`exit-minibuffer`・`minibuffer-complete*`・`*-history-element`）・`execute-extended-command`
   - 状態を読むだけのコマンド（`point`・`buffer-info`・`region`・`window-list`・`describe-*` ほか）
   - JS の `nem.message`・`nem.setBufferText` の本体（`message`・`set-buffer-text`。JS から名前で呼ばれる。ad1-commands §8.1）

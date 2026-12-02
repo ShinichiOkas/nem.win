@@ -72,6 +72,10 @@ bool isTerminalEditorKey(const std::wstring& keyName);
 // 数字のキーでなければ nullopt。キー名の翻訳層（この関数）が持つ。
 std::optional<int> eventDigit(const std::wstring& keyName);
 
+// 前置引数の入力の途中のエコー（末尾の - を除く）: C-u ・ C-u C-u ・ C-u 12 ・ C-u - ・ C-u -5（concepts §12.1）。value は 4 の冪か、数字の値（符号は negative）。
+// キー名の整形はキー名の翻訳層（この関数）が持つ。
+std::wstring prefixArgumentEcho(bool hasDigits, bool negative, long long value);
+
 // Meta を足す（ESC の畳み込みに使う。keys.md §4.3 の 7）: "x" → "M-x"、"C-s" → "C-M-s"、既に Meta つきならそのまま。
 std::wstring withMeta(const std::wstring& keyName);
 

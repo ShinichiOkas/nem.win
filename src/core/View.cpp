@@ -324,9 +324,12 @@ view::SnapshotPtr Editor::buildSnapshot() {
     if (fv.current) {
       fv.echo = echo_;
       std::wstring p;
-      if (!impl_->keyStates.empty()) p = impl_->keyStates.back()->prompt();
-      else if (!impl_->valueReaders.empty()) p = impl_->valueReaders.back()->prompt();
-      else if (!impl_->readers.empty()) p = impl_->readers.back()->prompt();
+      // 上の状態の問いが空なら下の状態の問い（前置引数の入力の下の isearch・query-replace など）
+      for (auto it = impl_->keyStates.rbegin(); it != impl_->keyStates.rend() && p.empty(); ++it) p = (*it)->prompt();
+      if (impl_->keyStates.empty()) {
+        if (!impl_->valueReaders.empty()) p = impl_->valueReaders.back()->prompt();
+        else if (!impl_->readers.empty()) p = impl_->readers.back()->prompt();
+      }
       if (!p.empty()) fv.echo = p + (echo_.empty() ? L"" : L" " + echo_);
     }
     s->frames.push_back(std::move(fv));

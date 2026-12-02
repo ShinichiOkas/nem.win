@@ -527,7 +527,7 @@ Editor（1 つ）
   | `ESC 5` | `M-5` と同じ | |
 
 - **必須**: `C-u` の後の数字（`0`〜`9`）と `-`（数字の前だけ）は前置引数の一部として受け、文字として入れない。それ以外のキーが来たら、そこで前置引数が決まり、そのキーのコマンドに渡る。
-- **必須**: `C-u`・`M-数字`・`M--` のコマンド（`universal-argument`・`digit-argument`・`negative-argument`）はマクロに記録せず、「直前のコマンド」も変えない。`C-g` は前置引数を捨てる。
+- **必須**: `C-u`・`M-数字`・`M--` のコマンド（`universal-argument`・`universal-argument-more`・`digit-argument`・`negative-argument`）はマクロに記録せず、「直前のコマンド」も変えない。`C-g` は前置引数を捨てる。
 
 ### 12.2 コマンドへの渡り方
 

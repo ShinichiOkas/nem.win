@@ -1,6 +1,6 @@
 <!-- 生成物: 各実装の登録簿を出す道具で作る。手で直さない -->
 
-# コマンドの登録簿（272 個）
+# コマンドの登録簿（285 個）
 
 列の意味は docs/spec/commands.md。remote: read＝既定で外から呼べる／write＝remote-allow-write のときだけ／never＝外からは呼べない。rec＝キーボードマクロに記録する。int＝対話で引数を集める。
 
@@ -28,7 +28,7 @@
 | `c-insert-block` | `C-c C-b (c-mode)` | args:object=null | `null`  | write | ✓ |  | JavaScript で定義 |
 | `c-mode` |  |  | `null`  | write | ✓ |  | C モードにする。C 言語の編集。TAB・RET で字下げ、} で字下げし直す。 |
 | `call-command` |  | **name**:string<br>args:object=`{}` | `any` コマンドの戻り値 | write |  |  | 名前 name のコマンドを引数 args で呼び、戻り値を返す（ツールの一覧に無いコマンドを呼ぶとき） |
-| `call-last-kbd-macro` | `C-x e` | count:integer=`1` | `null`  | write |  |  | 最後に記録したマクロを count 回流す（C-x e。続けて e で繰り返す。C-u 0 で誤りが出るまで） |
+| `call-last-kbd-macro` | `C-x e` `e (kmacro-repeat)` | count:integer=`1` | `null`  | write |  |  | 最後に記録したマクロを count 回流す（C-x e。続けて e で繰り返す。C-u 0 で誤りが出るまで） |
 | `capitalize-word` | `M-c` |  | `null`  | write |  |  | （未実装）未実装 |
 | `cd` |  | **directory**:string | `string` 新しいディレクトリ | write | ✓ | ✓ | いまのバッファのカレントディレクトリ（default-directory）を directory にする |
 | `clear-minibuffer-history` |  | name:string=null | `null`  | write |  | ✓ | ミニバッファの履歴を消す（name を省くと全部。保存した履歴からも） |
@@ -73,7 +73,7 @@
 | `describe-mode` | `<f1> m` `h (special-mode)` |  | `null`  | write |  |  | いまのバッファのモードの説明とキーを *Help* に出す |
 | `describe-option` | `<f1> o` `<f1> v` | **name**:string | `null`  | write |  | ✓ | 設定項目の説明を *Help* に出す |
 | `describe-package` | `<f1> P` | **name**:string | `null`  | write | ✓ | ✓ | パッケージの名前・版・由来・状態・理由・要求などを *Help* に出す。同名が 2 つ（built-in と user）あれば両方 |
-| `digit-argument` | `M-0` `M-1` `M-2` `M-3` `M-4` `M-5` `M-6` `M-7` `M-8` `M-9` |  | `null`  | write |  |  | 前置引数の数字（M-0〜M-9） |
+| `digit-argument` | `M-0` `M-1` `M-2` `M-3` `M-4` `M-5` `M-6` `M-7` `M-8` `M-9` `0 (universal-argument)` `1 (universal-argument)` `2 (universal-argument)` `3 (universal-argument)` `4 (universal-argument)` `5 (universal-argument)` `6 (universal-argument)` `7 (universal-argument)` `8 (universal-argument)` `9 (universal-argument)` | digit:integer=null | `null`  | write |  |  | 前置引数の数字（M-0〜M-9） |
 | `dired` | `C-x d` | **directory**:string | `string` バッファ名 | write | ✓ | ✓ | ディレクトリのファイルの一覧を開く（C-x d） |
 | `dired-do-copy` | `C (dired-mode)` | **to**:string | `null`  | write | ✓ | ✓ | ポイントの行のファイルを写す（C。行き先がディレクトリならその中へ） |
 | `dired-do-flagged-delete` | `x (dired-mode)` | confirm:boolean=`false` | `integer` 消した数 | write | ✓ | ✓ | 消す印のあるファイルを消す（x。確かめてから。既定はゴミ箱へ移す） |
@@ -140,7 +140,7 @@
 | `jump-to-register` | `C-x r j` | **register**:string | `null`  | write | ✓ | ✓ | レジスタに覚えた位置へ飛ぶ（C-x r j） |
 | `kbd-macro-contents` |  | name:string=null | `array` [{name, args}] | read |  |  | 最後のマクロ（または name のマクロ）の中身を返す。AI のツールコールと同じ形 |
 | `keyboard-escape-quit` | `M-ESC ESC` |  | `null`  | write |  |  | いまの「状態」を抜ける（ESC ESC ESC）: ミニバッファを閉じる・領域の強調をやめる・ほかの窓を閉じる、のどれか一つ（Emacs と同じ順） |
-| `keyboard-quit` | `C-g` `C-g (minibuffer)` |  | `null`  | write |  |  | いまの操作をやめる |
+| `keyboard-quit` | `C-g` `C-g (minibuffer)` `C-g (y-or-n-p)` |  | `null`  | write |  |  | いまの操作をやめる |
 | `kill-buffer` | `C-x k` | name:string=null | `null`  | write | ✓ | ✓ | バッファを閉じる（省略でいまのバッファ） |
 | `kill-compilation` | `C-c C-k (compilation-mode)` |  | `null`  | write | ✓ |  | 走っているコンパイルを止める（C-c C-k） |
 | `kill-line` | `C-k` | count:integer=null | `null`  | write | ✓ |  | 行末まで切り取る（行末なら改行を）。count を与えると count 行を改行ごと |
@@ -175,14 +175,14 @@
 | `markdown-toggle-checkbox` | `C-c C-x (markdown-mode)` | args:object=null | `null`  | write | ✓ |  | JavaScript で定義 |
 | `message` |  | **text**:string | `null`  | write |  |  | エコー領域に text を出す（前の文言を置き換える）。nem.message の本体 |
 | `minibuffer-complete` | `TAB (minibuffer)` |  | `null`  | write |  |  | ミニバッファの入力を候補の共通の頭まで補完する。伸ばせなければ候補の一覧を出す（TAB） |
-| `minibuffer-complete-word` | `SPC (minibuffer)` |  | `null`  | write |  |  | ミニバッファの入力を次の語の区切りまで補完する（SPC。補完の無いところでは空白を入れる） |
-| `minibuffer-completion-help` |  |  | `null`  | write |  |  | ミニバッファの入力に合う候補の一覧を *Completions* に出す（?） |
+| `minibuffer-complete-word` | `SPC (minibuffer)` `SPC (minibuffer-completion)` |  | `null`  | write |  |  | ミニバッファの入力を次の語の区切りまで補完する（SPC。補完の無いところでは空白を入れる） |
+| `minibuffer-completion-help` | `? (minibuffer-completion)` |  | `null`  | write |  |  | ミニバッファの入力に合う候補の一覧を *Completions* に出す（?） |
 | `minibuffer-history` |  | name:string=`"minibuffer"` | `array` [入力]（古い順） | read |  |  | ミニバッファの履歴を返す（name: command・file・buffer・minibuffer など） |
 | `mode-info` |  |  | `object` {major, lighter, minor: [名前]} | read |  |  | いまのバッファのモードを返す |
 | `move-beginning-of-line` | `<home>` `C-a` |  | `null`  | write | ✓ |  | 行頭へ |
 | `move-end-of-line` | `<end>` `C-e` |  | `null`  | write | ✓ |  | 行末へ |
 | `name-last-kbd-macro` |  | **name**:string | `null`  | write |  | ✓ | 最後のマクロに名前を付けてコマンドにする（M-x で呼べ、AI のツールにもなる） |
-| `negative-argument` | `M--` |  | `null`  | write |  |  | 前置引数を負にする（M--） |
+| `negative-argument` | `M--` `- (universal-argument)` |  | `null`  | write |  |  | 前置引数を負にする（M--） |
 | `newline` | `C-j` `C-m` `RET` `S-RET` | count:integer=`1` | `null`  | write | ✓ |  | 改行を count 個挿入する |
 | `next-error` | `C-x `` `M-g M-n` `M-g n` | count:integer=`1` | `null`  | write | ✓ |  | 次のエラーの場所へ（C-x `・M-g n） |
 | `next-history-element` | `<down> (minibuffer)` `M-n (minibuffer)` |  | `null`  | write |  |  | ミニバッファに履歴の一つ後の入力を出す（M-n・↓） |
@@ -208,7 +208,16 @@
 | `project-info` |  |  | `object\|null` {root, type, command} か null | read |  |  | 今のディレクトリのプロジェクト（根・種類・既定のコマンド）を返す |
 | `pwd` |  |  | `string` ディレクトリ | read |  |  | いまのバッファのカレントディレクトリを示す |
 | `query-replace` | `M-%` | **from**:string<br>**to**:string<br>answers:string=null | `integer` 置き換えた数 | write |  | ✓ | 一致を一つずつ確かめながら置き換える（M-%。領域があれば領域の中だけ） |
+| `query-replace-act` | `SPC (query-replace)` `Y (query-replace)` `y (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。この一致を置換して次へ（SPC・y・Y。query-replace-map の act） |
+| `query-replace-act-and-exit` | `. (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。置換して終わる（.。query-replace-map の act-and-exit） |
+| `query-replace-act-and-show` | `, (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。置換して、その一致に留まる（,。query-replace-map の act-and-show） |
+| `query-replace-automatic` | `! (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。残りを全部置換する（!。query-replace-map の automatic） |
+| `query-replace-backup` | `^ (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。1 つ前の一致へ戻る（^。query-replace-map の backup） |
+| `query-replace-exit` | `C-m (query-replace)` `RET (query-replace)` `q (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。終わる（変更は残す。RET・q。query-replace-map の exit） |
+| `query-replace-help` | `<f1> (query-replace)` `? (query-replace)` `C-h (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。答えの一覧をエコーに出す（?・C-h・<f1>。query-replace-map の help） |
+| `query-replace-quit` | `C-] (query-replace)` `C-g (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。やめる（Quit。C-g・C-]。query-replace-map の quit） |
 | `query-replace-regexp` | `C-M-%` | **from**:string<br>**to**:string<br>answers:string=null | `integer` 置き換えた数 | write |  | ✓ | 正規表現の一致を一つずつ確かめながら置き換える（C-M-%） |
+| `query-replace-skip` | `DEL (query-replace)` `N (query-replace)` `n (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。置換せず次へ（DEL・n・N。query-replace-map の skip） |
 | `quit-window` | `q (special-mode)` |  | `null`  | write | ✓ |  | この窓から今のバッファを外し、前のバッファを出す（q） |
 | `re-search-backward` |  | **regexp**:string<br>count:integer=`1` | `integer` 移った位置 | write | ✓ | ✓ | ポイントから前へ正規表現 regexp を探し、count 個目の一致の頭へ移る |
 | `re-search-forward` |  | **regexp**:string<br>count:integer=`1` | `integer` 移った位置 | write | ✓ | ✓ | ポイントから後ろへ正規表現 regexp を探し、count 個目の一致の後ろへ移る |
@@ -273,10 +282,14 @@
 | `transpose-chars` | `C-t` |  | `null`  | write |  |  | （未実装）未実装 |
 | `undo` | `C-/` `C-_` `C-x u` | count:integer=`1` | `null`  | write | ✓ |  | count 回取り消す |
 | `universal-argument` | `C-u` |  | `null`  | write |  |  | 前置引数を始める（C-u: 4、C-u C-u: 16、C-u 数字） |
+| `universal-argument-more` | `C-u (universal-argument)` |  | `null`  | write |  |  | 前置引数の入力の途中だけ。C-u を続けて打った（数字・- が無ければ 4 倍。あれば数字の入力を終える）（universal-argument-map の C-u） |
 | `upcase-word` | `M-u` |  | `null`  | write |  |  | （未実装）未実装 |
 | `version` |  |  | `string` エコーに出す文と同じ文字列 | write | ✓ |  | 動いている nem の版（版の番号・ビルドした commit と日時・実行ファイルの場所）と、起動の後に同じ場所の実行ファイルが置き換えられていないかを出す。置かれている版より後に作られた版があるかは分からない |
 | `where-is` | `<f1> w` | **name**:string | `string\|null` キー列か null | write |  | ✓ | コマンドに割り当てられたキーを示す |
 | `window-list` |  |  | `array` [{index, buffer, point, selected}] | read |  |  | 窓の一覧を返す |
 | `write-file` | `C-x C-w` | **path**:string | `null`  | write | ✓ | ✓ | バッファを path に保存し、以後そのファイルにする |
+| `y-or-n-p-insert-n` | `DEL (y-or-n-p)` `n (y-or-n-p)` |  | `null`  | write |  |  | y-or-n-p の質問の途中だけ。いいえ（n・DEL） |
+| `y-or-n-p-insert-other` |  |  | `null`  | write |  |  | y-or-n-p の質問の途中だけ。y・n 以外のキー。「Please answer y or n.」を出して質問を続ける |
+| `y-or-n-p-insert-y` | `SPC (y-or-n-p)` `y (y-or-n-p)` |  | `null`  | write |  |  | y-or-n-p の質問の途中だけ。はい（y・SPC） |
 | `yank` | `C-y` |  | `null`  | write | ✓ |  | 最後に切り取った（他のアプリでコピーした）文字列を貼る（端末では端末へ貼る） |
 | `yank-pop` | `M-y` | count:integer=`1` | `null`  | write | ✓ |  | 直前に貼った文字列を、kill ring の一つ前のものに入れ替える（M-y。C-y の直後だけ） |

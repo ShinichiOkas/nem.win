@@ -6,13 +6,6 @@
 namespace nem::core {
 namespace {
 
-// 前置引数の途中の表示: C-u- ・ C-u C-u- ・ C-u 12- ・ C-u -- ・ C-u -5-（concepts §12.1）
-std::wstring prefixEchoText(bool hasDigits, bool negative, long long value) {
-  if (hasDigits || negative) return L"C-u " + std::wstring(negative ? L"-" : L"") + (hasDigits ? std::to_wstring(value) : std::wstring());
-  std::wstring s = L"C-u";
-  for (long long v = value; v > 4; v /= 4) s += L" C-u";
-  return s;
-}
 
 // 前置引数の入力の途中（Emacs の universal-argument-map の set-transient-map）。C-u・数字・- は universal-argument-more・digit-argument・
 // negative-argument に割り当てる（keymaps.universal-argument）。割り当ての無いキーは状態を終えて、そのキーを前置引数つきで普通に処理する
@@ -68,7 +61,7 @@ void Editor::universalArgumentMore() {
   }
   if (s.prefixHasDigits || s.prefixNegative) popKeyState(state.get());  // 数字の入力を終える（続くキーは普通に処理される）
   else s.prefixValue *= 4;
-  s.prefixEcho = prefixEchoText(s.prefixHasDigits, s.prefixNegative, s.prefixValue);
+  s.prefixEcho = key::prefixArgumentEcho(s.prefixHasDigits, s.prefixNegative, s.prefixValue);
   message(s.prefixEcho + L"-");
 }
 
@@ -92,7 +85,7 @@ void Editor::digitArgument(int digit) {
     s.prefixValue = digit;
   }
   if (!keyState<UniversalArgumentState>()) pushKeyState(std::make_shared<UniversalArgumentState>());
-  s.prefixEcho = prefixEchoText(s.prefixHasDigits, s.prefixNegative, s.prefixValue);
+  s.prefixEcho = key::prefixArgumentEcho(s.prefixHasDigits, s.prefixNegative, s.prefixValue);
   message(s.prefixEcho + L"-");
 }
 
@@ -107,8 +100,12 @@ void Editor::negativeArgument() {
     s.prefixNegative = !s.prefixNegative;  // 数字の後の M-- は符号を返す（M-5 M-- は −5）
   }
   if (!keyState<UniversalArgumentState>()) pushKeyState(std::make_shared<UniversalArgumentState>());
-  s.prefixEcho = prefixEchoText(s.prefixHasDigits, s.prefixNegative, s.prefixValue);
+  s.prefixEcho = key::prefixArgumentEcho(s.prefixHasDigits, s.prefixNegative, s.prefixValue);
   message(s.prefixEcho + L"-");
+}
+
+void Editor::endPrefixInput() {
+  if (const auto input = keyState<UniversalArgumentState>()) popKeyState(input.get());
 }
 
 // ---------------------------------------------------------------- y-or-n-p

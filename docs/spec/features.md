@@ -379,17 +379,18 @@ M-x name-last-kbd-macro で名前を付けるとコマンドになる。
 **応答**（対話中のキー。必須。`answers` の文字も同じ）
 | キー（文字） | 意味 | 記録される文字 |
 |---|---|---|
-| `SPC`・`y` | 置き換えて次へ | `y` |
-| `,` | 置き換えて留まる（次の `y`・`SPC` で、置き換えずに次へ） | `,` |
-| `DEL`・`n` | 飛ばして次へ | `n` |
-| `!` | 残りをすべて置き換えて終わる | `!` |
-| `.` | 置き換えて終わる | `.` |
-| `^` | 一つ前に通った一致の頭へ戻り、そこから探し直す（置き換えは元に戻さない。置き換えた所はふつう飛び越えて次の一致になる）。戻れなければ鳴らし、`answers` に積まない | `^` |
-| `RET`・`q` | 終わる | `q` |
-| `C-g` | やめる（記録しない・「`Quit`」） | — |
-| `?` | 応答の一覧をエコーに出す | — |
+| `SPC`・`y`・`Y` | 置き換えて次へ（`query-replace-act`） | `y` |
+| `,` | 置き換えて留まる（次の `y`・`SPC` で、置き換えずに次へ。`query-replace-act-and-show`） | `,` |
+| `DEL`・`n`・`N` | 飛ばして次へ（`query-replace-skip`） | `n` |
+| `!` | 残りをすべて置き換えて終わる（`query-replace-automatic`） | `!` |
+| `.` | 置き換えて終わる（`query-replace-act-and-exit`） | `.` |
+| `^` | 一つ前に通った一致の頭へ戻り、そこから探し直す（置き換えは元に戻さない。置き換えた所はふつう飛び越えて次の一致になる）。戻れなければ鳴らし、`answers` に積まない（`query-replace-backup`） | `^` |
+| `RET`・`C-m`・`q` | 終わる（`query-replace-exit`） | `q` |
+| `C-g`・`C-]` | やめる（記録しない・「`Quit`」。`query-replace-quit`） | — |
+| `?`・`C-h`・`<f1>` | 応答の一覧をエコーに出す（`query-replace-help`） | — |
 
-- そのほかの 1 文字は鳴らして無視する。そのほかのキー（修飾付きなど）は置換を終えてから、そのキーを普通に処理する。
+- **応答のキーはコマンドへの割り当て**（AD-1）: 質問の途中はキー状態 `query-replace`（keymaps.query-replace。`bindings.js` の宣言）で、各キーは `query-replace-act`・`-skip`・`-act-and-show`・`-act-and-exit`・`-automatic`・`-backup`・`-exit`・`-quit`・`-help` の 9 つのコマンドへ引く（ad1-commands §7.1。Emacs の `query-replace-map` の答えに当たる。Emacs に無い名前の追加）。質問の途中だけ効き、質問が無ければ誤り `query-replace is not active`。
+- **割り当ての無いキー（1 文字も含む）は、置換を終えてから、そのキーを普通に処理する**（Emacs の `replace.el` の `mode-exited`。以前の「1 文字は鳴らして無視」は Emacs と違うので直した。2026-12-03）。
 - エコー: 「`Query replacing [regexp ]<from> with <to>: (? for help)`」、終わりに「`Replaced N occurrence(s)`」（1 なら単数）。最初の一致が無ければ「`Replaced 0 occurrences`」。
 - 終えた後のポイント（必須）: `!`・`.`・`,` で終えたら最後に置き換えた所の後ろ。`q`・`RET` で終えたらいまの一致の後ろ（始めた位置には戻らない）。応答が尽きて終えたときは、その時点の一致の後ろ。最後の一致を `y` で置き換えて一致が尽きたときも、置き換えた文字列の後ろ（Emacs と同じ）。
 - 対話で終えたら、`{name: "query-replace"|"query-replace-regexp", args: {from, to, answers: "<記録した文字の列>"}}` として記録の口へ流す（マクロ・AD-2）。
