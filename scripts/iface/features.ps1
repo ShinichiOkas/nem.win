@@ -1,0 +1,54 @@
+﻿# 抽出器: features（機能ごとの版・共通仕様の版・版の表記）。仕様の側: packages.md §4.4 の表・README.md の共通仕様の版・features.md §22 の版の表記・
+#   packages.md §4.5 の値の規則。win の側: 実機の nem.features()・nem.specVersion・version（隔離した nem --drive の M-:）。-Static のときは実機の写し（outifacewin-features.json）
+#   レコード: feature:<機能名>（version）・spec-version（値・version.txt との整合・書き換えられないこと）・version-format（版の表記の形・大.小が共通仕様の版と同じ）・features-fresh（呼ぶたびに新しい物）
+param([string]$Party, [hashtable]$Ctx)
+. (Join-Path $PSScriptRoot "_drive.ps1")
+$out = New-Object System.Collections.ArrayList
+function Add([object]$r) { [void]$out.Add($r) }
+$specDir = Join-Path $Ctx.Root "docs\spec"
+
+if ($Party -eq "spec") {
+    $pk = Read-Utf8 (Join-Path $specDir "packages.md")
+    $inTable = $false
+    $n = 0
+    foreach ($line in ($pk -split "\r?\n")) {
+        if ($line -match "^### 4\.4 ") { $inTable = $true; continue }
+        if ($inTable -and $line -match "^### ") { break }
+        if (-not $inTable -or $line -notmatch '^\|\s*`([a-z][a-z0-9-]*)`\s*\|') { continue }
+        $name = $Matches[1]
+        $cells = @($line.Trim().Trim("|") -split "\|" | ForEach-Object { $_.Trim() })
+        if ($cells.Count -lt 4) { Add (New-IfaceRec -Family "_unextracted:features" -Id $line); continue }
+        if ($cells[3] -notmatch '(\d+\.\d+)') { Add (New-IfaceRec -Family "_unextracted:features" -Id $line); continue }
+        Add (New-IfaceRec -Family features -Id "feature:$name" -Attrs @{ version = $Matches[1] }); $n++
+    }
+    if ($n -eq 0) { Add (New-IfaceRec -Family "_unextracted:features" -Id "packages.md §4.4 の表が取れない") }
+    $readme = Read-Utf8 (Join-Path $specDir "README.md")
+    if ($readme -notmatch '共通仕様の版[:：]\s*\*\*(\d+\.\d+)\*\*') { Add (New-IfaceRec -Family "_unextracted:features" -Id "README.md の共通仕様の版"); $sv = "" } else { $sv = $Matches[1] }
+    # 値の規則（packages.md §4.5）: 書き換えられない・呼ぶたびに新しいオブジェクト。版の表記（features.md §22）の形
+    $readonly = if ($pk -match "値のプロパティで書き換えられない") { "true" } else { "" }
+    $fresh = if ($pk -match "呼ぶたびに新しいオブジェクト") { "true" } else { "" }
+    if (-not $readonly -or -not $fresh) { Add (New-IfaceRec -Family "_unextracted:features" -Id "packages.md §4.5 の specVersion・features の規則") }
+    Add (New-IfaceRec -Family features -Id "spec-version" -Attrs @{ value = $sv; readonly = $readonly; versionTxtMajorMinor = $sv })
+    Add (New-IfaceRec -Family features -Id "features-fresh" -Attrs @{ freshObject = $fresh })
+    $fe = Read-Utf8 (Join-Path $specDir "features.md")
+    if ($fe -match '\*\*版の表記\*\*（必須）: `(nem <大版>\.<小版>\.<修正番号> \(<commit>, <ビルドの日時（分まで）>\))`') {
+        Add (New-IfaceRec -Family features -Id "version-format" -Attrs @{ shape = ($Matches[1] -replace "<大版>", "<大>" -replace "<小版>", "<小>" -replace "<修正番号>", "<修>" -replace "<ビルドの日時（分まで）>", "<日時>"); majorMinorEqSpecVersion = "true" })
+    } else { Add (New-IfaceRec -Family "_unextracted:features" -Id "features.md §22 の版の表記") }
+    return $out.ToArray()
+}
+
+# ---- win
+if ($Ctx.Static) { return @(Read-WinCache $Ctx "features") }
+$d = New-IfaceHome $Ctx "features"
+$vt = (Read-Utf8 (Join-Path $Ctx.Root "version.txt")).Trim()
+$expr = "JSON.stringify({s: nem.specVersion, f: nem.features(), ro: (function () { var a = nem.specVersion; try { nem.specVersion = 'x'; } catch (e) { return 'throws'; } return nem.specVersion === a ? 'true' : 'false'; })(), fresh: nem.features() !== nem.features(), v: nem.call('version')})"
+$r = ConvertFrom-Json (Invoke-IfaceEval $Ctx $d $expr)
+foreach ($p in $r.f.PSObject.Properties) { Add (New-IfaceRec -Family features -Id ("feature:" + $p.Name) -Attrs @{ version = [string]$p.Value }) }
+$vtMM = if ($vt -match '^(\d+\.\d+)') { $Matches[1] } else { $vt }
+Add (New-IfaceRec -Family features -Id "spec-version" -Attrs @{ value = [string]$r.s; readonly = [string]$r.ro; versionTxtMajorMinor = $vtMM })
+Add (New-IfaceRec -Family features -Id "features-fresh" -Attrs @{ freshObject = $(if ($r.fresh) { "true" } else { "false" }) })
+$shape = "<解釈できない: " + $r.v + ">"; $eq = "false"
+if ($r.v -match '^nem (\d+)\.(\d+)\.(\d+) \(([^,]+), ([^)]+)\)') { $shape = "nem <大>.<小>.<修> (<commit>, <日時>)"; if (("$($Matches[1]).$($Matches[2])") -eq [string]$r.s) { $eq = "true" } }
+Add (New-IfaceRec -Family features -Id "version-format" -Attrs @{ shape = $shape; majorMinorEqSpecVersion = $eq })
+Save-WinCache $Ctx "features" $out
+$out.ToArray()
