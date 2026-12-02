@@ -94,8 +94,8 @@ function Get-Recs([string]$ex, [string]$party, [string]$fam) {
 # ---- 2. 比較（種類の全レコードを突き合わせる）
 $diffs = New-Object System.Collections.ArrayList
 function Compare-Party([string]$fam, [string]$party, $spec, $impl) {
-    $si = @{}; foreach ($r in $spec) { $si[$r.id] = $r }
-    $ii = @{}; foreach ($r in $impl) { $ii[$r.id] = $r }
+    $si = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal); foreach ($r in $spec) { $si[$r.id] = $r }
+    $ii = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal); foreach ($r in $impl) { $ii[$r.id] = $r }
     foreach ($id in ($si.psbase.Keys | Sort-Object)) {
         if (-not $ii.ContainsKey($id)) {
             if (-not $si[$id].planned) { [void]$diffs.Add(@{ id = "${party}:${fam}.missing.$id"; party = $party; family = $fam; kind = "missing"; detail = "仕様にあって $party に無い: $id" }) }
@@ -184,7 +184,7 @@ function Test-Delegation([string]$basis) {
 $violations = New-Object System.Collections.ArrayList
 $winDiffs = @($diffs)
 function Test-Decl($d, [string]$id) { if ($d.id.EndsWith("*")) { $id.StartsWith($d.id.TrimEnd("*"), [System.StringComparison]::Ordinal) } else { $d.id -ceq $id } }
-$usedDecl = New-Object System.Collections.Hashtable   # 大文字小文字を区別する（@{} は区別しない）
+$usedDecl = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)   # 大文字小文字を区別する（@{} は区別しない）
 foreach ($d in $decls) {
     if ($d.id -notmatch "^win:([a-z0-9-]+)\.") { [void]$violations.Add("宣言の ID の形が違う（win:<種類>.… の形）: $($d.id)（$($d.file)）"); continue }
     if ($wantNames -notcontains $Matches[1]) { continue }   # 走らせていない種類の宣言は、その種類の回で確かめる
@@ -200,7 +200,7 @@ foreach ($d in $decls) {
     foreach ($h in $hit) { $usedDecl[$h.id] = $d }
 }
 function Read-IdTable([string]$path, [int]$minCols, [string]$what) {
-    $res = New-Object System.Collections.Hashtable
+    $res = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
     if (-not (Test-Path -LiteralPath $path)) { return $res }
     foreach ($line in (Read-Utf8 $path) -split "\r?\n") {
         if ($line.Trim() -eq "" -or $line.TrimStart().StartsWith("#")) { continue }
