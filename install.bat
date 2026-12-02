@@ -68,7 +68,7 @@ if errorlevel 1 goto :fail_no_cmake
 :have_cmake
 cmake --version | findstr /i version
 
-echo [5/%N%] install.ps1 (build + install nem and bundled JavaScript + check the installed files)
+echo [5/%N%] install.ps1 (running-nem check, selftest, build, install nem and bundled JavaScript, check the installed files)
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" %*
 if errorlevel 1 goto :fail_build
 echo OK: nem is built, installed and checked.

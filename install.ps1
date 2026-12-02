@@ -1,7 +1,8 @@
 ﻿# nem.win のインストール。ビルドして、nem.exe と built-in の JS を置き先へ置く。
-#   powershell -File install.ps1 [-InstallDir <dir>] [-BuildDir <dir>] [-NoBuild] [-StartMenuDir <dir>] [-NoShortcut] [-Unregister]
+#   powershell -File install.ps1 [-InstallDir <dir>] [-BuildDir <dir>] [-NoBuild] [-SelfTest <script>] [-StartMenuDir <dir>] [-NoShortcut] [-Unregister]
 # 置き先: 1. -InstallDir  2. 環境変数 AGENT_INSTALL_DIR  3. %USERPROFILE%\.local\bin
-# 置くのは nem.exe・nem-mcp.exe・nem-agent.exe と nem-resources\ だけ。作り直し前の nem が同じ置き先にあれば置き換える。
+# 置くのは nem.exe・nem-mcp.exe・nem-agent.exe と nem-resources\ だけ。作り直し前の nem が同じ置き先にあれば、消してから置く（上書きしない）。
+# 順: [1] 稼働中の nem があれば止めずに致命 → [2] 自己検査（scripts\selftest.ps1）→ [3] ビルド → [4] 確かめ → [5] 置く → [6] スタートメニュー（仕様 files-state.md 5.1）
 # レジストリはこの台本では書かない。nem は起動の時に自分で HKCU に「プログラムから開く」・右クリックの項目・nemac:
 #   （nem.exe でない exe が持っていれば取らない）を登録し、開いたファイルをジャンプリストの最近に足す（W-24）。
 #   止めるのは環境変数 NEM_NO_SHELL_REGISTER。
@@ -9,6 +10,7 @@ param(
     [string]$InstallDir = "",
     [string]$BuildDir = "",
     [switch]$NoBuild,
+    [string]$SelfTest = "",   # 自己検査の台本（既定 scripts\selftest.ps1。試験が偽の台本に差し替えるための口）
     [string]$StartMenuDir = "",
     [switch]$NoShortcut,
     [switch]$Unregister
@@ -50,13 +52,35 @@ if ($Unregister) {
     exit 0
 }
 
-Step "[1/4] build"
+Step "[1/6] running nem check (files-state.md 5.1: a running nem is never stopped; this is fatal)"
+# 稼働中の nem（置き先の nem.exe・nem-mcp.exe・nem-agent.exe を実行中のプロセス）があれば、止めずに致命で終える（利用者が作業中かもしれない）。
+# 何も作らず・何も置かない・何も消さない。見るのは置き先の実行ファイルのパスと一致するものだけ（別の場所の nem は関係ない）
+$running = @()
+foreach ($proc in @(Get-Process -Name "nem", "nem-mcp", "nem-agent" -ErrorAction SilentlyContinue)) {
+    $path = $null
+    try { $path = $proc.Path } catch { }
+    if ($path -and ((Split-Path -Parent $path).TrimEnd('\') -ieq $InstallDir.TrimEnd('\'))) { $running += "$($proc.ProcessName).exe (pid $($proc.Id))" }
+}
+if ($running.Count) {
+    Fail "nem is running from $InstallDir : $($running -join ', '). It is not stopped. Quit it (and the clients that use nem-mcp) and run the install again; nothing was built or installed"
+}
+Step "OK: no running nem under $InstallDir"
+
+Step "[2/6] selftest (the install is stopped when it fails; nothing is placed)"
+# 自己検査（selftest 相当。scripts\selftest.ps1: 窓も要らない単体の確かめ 3 種を作って走らせる）を通してからビルドし、置く。失敗なら配置しない・致命
+if (-not $SelfTest) { $SelfTest = Join-Path $root "scripts\selftest.ps1" }
+if (-not (Test-Path -LiteralPath $SelfTest -PathType Leaf)) { Fail "selftest script not found: $SelfTest; nothing installed" }
+& (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $SelfTest -BuildDir $BuildDir
+if ($LASTEXITCODE -ne 0) { Fail "selftest failed (exit $LASTEXITCODE); nothing built or installed" }
+Step "OK: selftest passed"
+
+Step "[3/6] build"
 if (-not $NoBuild) {
     & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "build.ps1") -NoInstall -BuildDir $BuildDir
     if ($LASTEXITCODE -ne 0) { Fail "build failed" }
 }
 
-Step "[2/4] check"
+Step "[4/6] check"
 $files = [ordered]@{ "nem.exe" = "nem.exe"; "nem-mcp.exe" = "nem-mcp.exe"; "nem-agent.exe" = "nem-agent.exe" }
 if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "nem.exe") -PathType Leaf)) { Fail "nem.exe was not built under $BuildDir; nothing installed" }
 $macScriptsSource = Join-Path $repo "external\nem.mac\Resources\modes"   # nem.mac のリポジトリの側の今の置き場の名前（docs/spec-sync.md S-79 で scripts に改める）
@@ -75,7 +99,7 @@ if ((Test-Path -LiteralPath $resourceDir) -and -not (Test-Path -LiteralPath $man
     Fail "$resourceDir has files but was not placed by this script; nothing installed"
 }
 
-Step "[3/4] copy -> $InstallDir"
+Step "[5/6] copy -> $InstallDir"
 $scriptsDir = Join-Path $resourceDir "scripts"
 New-Item -ItemType Directory -Force -Path $scriptsDir | Out-Null
 $stamp = (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + $PID
@@ -87,16 +111,13 @@ foreach ($name in $files.Keys) {
     $source = Join-Path $BuildDir $files[$name]
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { Write-Host "[install] WARN: $($files[$name]) is not built; $name is not installed"; continue }
     $dest = Join-Path $InstallDir $name
-    $backup = $null
     try {
-        # 起動中の exe は止めない。名前を変えて退けてから置く
-        if (Test-Path -LiteralPath $dest -PathType Leaf) { $backup = "$dest.$stamp.deleteme"; [System.IO.File]::Move($dest, $backup) }
+        # 上書きでなく、消してから置く（files-state.md 5.1）。稼働中の物は [1/6] で致命にしてあるので、ここで消せないのは想定外（失敗にする）
+        if (Test-Path -LiteralPath $dest -PathType Leaf) { [System.IO.File]::Delete($dest) }
         Copy-Item -LiteralPath $source -Destination $dest
     } catch {
-        if ($backup -and -not (Test-Path -LiteralPath $dest)) { [System.IO.File]::Move($backup, $dest) }
-        Fail "could not copy $name : $($_.Exception.Message)"
+        Fail "could not replace $name (is it in use?): $($_.Exception.Message)"
     }
-    if ($backup) { try { [System.IO.File]::Delete($backup) } catch { } }
     Step "OK: $dest"
 }
 # built-in の JS。前にこの台本が置いて、上流で無くなった物は消す（nem は *.js を全部読む）
@@ -135,7 +156,7 @@ foreach ($f in $builtinFiles) {
 }
 Step "OK: installed files match the build (SHA-256)"
 
-Step "[4/4] start menu"
+Step "[6/6] start menu"
 if ($NoShortcut) {
     Step "skipped (-NoShortcut)"
 } elseif ($env:NEM_NO_SHELL_REGISTER -and -not $StartMenuDir) {

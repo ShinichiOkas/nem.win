@@ -16,6 +16,9 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL privacy-check の試験（tests\priv
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL sync-spec（docs\spec が nem.mac の pin と違う。scripts\sync-spec.ps1 で同期する）"; exit 1 }
 & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\sync-spec\run.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL sync-spec の試験（tests\sync-spec\run.ps1）"; exit 1 }
+# インストーラ（files-state.md 5.1）: 稼働中の nem は止めずに致命・自己検査が失敗なら配置しない・消してから置く（隔離・ビルドしない。tests\install\run.ps1）
+& $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\install\run.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL インストーラの試験（tests\install\run.ps1）"; exit 1 }
 # AD-1・AD-2 の適合（再発防止）。基線に無い違反・登録簿の不整合があればここで止める（docs\spec\ad1-commands.md §3）
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "ad1-check.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL ad1-check（AD-1 の違反。scripts\ad1-check.ps1 の出力を見る）"; exit 1 }
@@ -32,8 +35,8 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験 R（登�
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "iface-diff.ps1") -Static -Family js-api
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（仕様との差。宣言のない差はバグ。scripts\iface-diff.ps1 の出力を見る）"; exit 1 }
 # features・packages・files-state は実機の写し（out\iface\win-*.json）を読む。無い・実行ファイルが変わったときは実機を起こして作り直す（初回は約 2〜3 分）
-& $ps -NoProfile -File (Join-Path $PSScriptRoot "iface-diff.ps1") -Static -Exe $Exe -Family features,packages
-if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（features・packages。宣言のない差はバグ。files-state は基線 #76 が残る間は入れない）"; exit 1 }
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "iface-diff.ps1") -Static -Exe $Exe -Family features,packages,files-state
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（features・packages・files-state。宣言のない差はバグ）"; exit 1 }
 # mcp・cli・external-open は実機の観測の残し（build\iface-diff\live-*.json）を読む。無い・exe か抽出器が新しいときは実機を起こして作り直す（初回は約 3〜5 分）
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "iface-diff.ps1") -Static -Exe $Exe -Family mcp,cli,external-open
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（mcp・cli・external-open。宣言のない差はバグ）"; exit 1 }

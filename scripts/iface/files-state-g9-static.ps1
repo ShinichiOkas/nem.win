@@ -36,9 +36,13 @@ function Test-FsG9Static([hashtable]$Ctx) {
     # §5.1
     $steps = $bat -match "\[\d/%N%\]" -and $ips -match "\[\d/\d\]"
     $hasInstall = (Test-Path -LiteralPath (Join-Path $Ctx.Root "install.bat")) -and (Test-Path -LiteralPath (Join-Path $Ctx.Root "install.ps1"))
-    $running = $inst -match "Get-Process\s+(-Name\s+)?[`"']?nem|tasklist|稼働中|is running|NEM running"
-    $selftest = $inst -match "selftest|nem-selftest|Selftest"
-    $moveAside = $ips -match "\[System\.IO\.File\]::Move\(\`$dest, \`$backup\)"
+    # 稼働中の確認（致命）と自己検査は、ビルドを呼ぶ前にあり、失敗が Fail（exit 1）になること。実行ファイルは消してから置く（退けてから置く Move は無い）
+    $iBuild = $ips.IndexOf('build.ps1")')
+    $iRun = $ips.IndexOf('Get-Process -Name "nem"')
+    $iSelf = $ips.IndexOf('scripts\selftest.ps1')
+    $running = ($iRun -ge 0) -and ($iBuild -gt $iRun) -and ($ips -match 'Fail "nem is running') -and ($ips -notmatch 'Stop-Process|taskkill')
+    $selftest = ($iSelf -ge 0) -and ($iBuild -gt $iSelf) -and ($ips -match 'Fail "selftest failed') -and (Test-Path -LiteralPath (Join-Path $Ctx.Root "scripts\selftest.ps1"))
+    $moveAside = ($ips -match '\[System\.IO\.File\]::Delete\(\$dest\)') -and ($ips -notmatch '\[System\.IO\.File\]::Move\(\$dest')
     $mcpEx = $inst -match "claude mcp add nem"
     $warnPath = $ips -match "WARN: \`$InstallDir is not on PATH"
     $okLine = $bat -match "OK: " -and $ips -match "OK: nem installed"
@@ -49,9 +53,9 @@ function Test-FsG9Static([hashtable]$Ctx) {
     Ver "§5.1#2" "498aa987" ($steps -and $fatal -and $noMachine) "満たすべき条件の総合"
     Ver "§5.1#3" "5a717ea1" $steps "手順の [n/N] が無い"
     Ver "§5.1#4" "bb4ac44c" (($bat -match ":fail_no_vs") -and ($bat -match ":fail_no_cmake") -and ($bat -match "exit /b 1")) "道具立てが無いとき致命にならない"
-    Ver "§5.1#5" "04adb6d4" $running "稼働中の nem を検出して止めずに致命として終える処理が無い（install.ps1 は使用中の nem.exe を .deleteme に退けて続ける）"
-    Ver "§5.1#6" "fb088a1f" $selftest "自己検査（selftest 相当）を通してからビルド・配置する手順が install・build に無い"
-    Ver "§5.1#7" "b15cacf1" $moveAside "実行ファイルを退けてから置く処理が無い"
+    Ver "§5.1#5" "04adb6d4" $running "稼働中の nem を検出して止めずに致命として終える処理が install.ps1 の最初（ビルドの前）に無い"
+    Ver "§5.1#6" "fb088a1f" $selftest "自己検査（scripts\selftest.ps1）をビルドの前に通し、失敗なら致命にする手順が install.ps1 に無い"
+    Ver "§5.1#7" "b15cacf1" $moveAside "実行ファイルを消してから置く処理（File.Delete）が無い・退けて置く Move が残っている"
     Ver "§5.1#8" "d90e6489" (Osd "2") "osdepend に §2（旧い名前の引き継ぎは不要）が無い"
     Ver "§5.1#9" "0107f0b8" ($okLine -and $mcpEx -and $warnPath) "OK 行=$okLine 登録の例（claude mcp add nem）=$mcpEx PATH の WARN=$warnPath"
     Ver "§5.1#10" "436807fb" $fatal "必須の手順の失敗で 0 以外にならない"
