@@ -336,5 +336,5 @@ Emacs の `y-or-n-p-map`（`subr.el` 行 4042）: 答え `act`系→`y-or-n-p-in
 
 - 追跡表 `docs/spec-sync.md` の S-81〜（決定。nem.mac は「未反映（決定済み。Mac も同じにする）」）。S-80（`C-w`）の補足にコマンド化は S-81 で行うと書いた。
 - 課題 #54（bug・AD-1 の逸脱の全体）と、段ごとの子 issue の案（issue の本文に書いた）。
-- `docs/decisions.md` の W-39（仮・利用者の決定 2026-12-03・原文）。
+- `docs/decisions.md` の W-40（仮・利用者の決定 2026-12-03・原文）。
 - 根拠にした一次資料: GNU Emacs `lisp/isearch.el`・`replace.el`・`subr.el`・`simple.el`（master・2026-12-03 に取得して読んだ）、`external/nem.mac/docs/architecture.md` AD-1・AD-2・AD-5、`docs/spec/features.md` §9・§5、`keys.md` §4、`commands.md` §9・§11。nem.win の読んだ所: `SearchCommands.cpp`・`Run.cpp`・`CoreCommands.cpp`・`Help.cpp`・`Macros.cpp`・`Keymap.cpp`・`Registers.cpp`・`TerminalSession.cpp`。nem.mac の読んだ所: `ISearch.swift`・`Editor.swift`（役の洗い出しで `Sources/` 全体）。
