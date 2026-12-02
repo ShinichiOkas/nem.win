@@ -187,7 +187,7 @@ void enforceRegistryDeclarations(Editor& ed) {
     Command* c = ed.commands().findMutable(str(e, L"name"));
     if (!c) continue;
     c->doc = str(e, L"doc", c->doc);  // 外の口と AI のツールの説明は仕様の文（K-MCP-1）
-    c->returns = str(e, L"returns", c->returns);  // 説明の「戻り値:」の行（remote-mcp.md §2.3）
+    if (const std::wstring r = str(e, L"returns"); !r.empty()) c->returns = r;  // 説明の「戻り値:」の行（remote-mcp.md §2.3）。仕様が空のときは実装側の説明を消さない
     if (const Value* params = e.get(L"params"))
       for (const Value& q : params->list)
         for (Param& mine : c->params)
