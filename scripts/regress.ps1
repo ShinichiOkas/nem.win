@@ -527,7 +527,7 @@ key C-g
     # 検索中の describe-bindings・describe-key（ad1-commands §5.1・§5.2・features §9。独立レビューの指摘）: 状態のキーマップ（isearch）の節と SPC .. ~ の行が出る。
     # 検索中は M-x・M-: が検索を終えるので、isearch のキーマップに C-t（describe-bindings）・C-y（describe-key）を足して検索中に呼ぶ。
     # describe-key の次の 1 打（a）は状態のキーマップで引き isearch-printing-char（読み取りは状態より新しい）。検索語は変わらない
-    Run-Case "isearch-describe-bindings" @"
+    # describe-bindings の一覧は行数が増える（isearch の割り当て）ので、利用者の割り当て C-t が窓に見える行数に頼らず、*Help* の全体から探す（search-lines）`n    Run-Case "isearch-describe-bindings" @"
 sleep 1500
 key M-:
 type nem.bindKey("C-t","describe-bindings",{keymap:"isearch"}); nem.bindKey("C-y","describe-key",{keymap:"isearch"})
@@ -540,10 +540,10 @@ dump key-a
 key C-t
 key RET
 key M-:
-type (function(){var t=nem.call("search-lines",{regexp:"isearch-repeat-forward|SPC [.][.] ~|isearch-printing-char",buffer:"*Help*"}); return (t.indexOf("isearch-repeat-forward")>=0 && t.indexOf("SPC .. ~")>=0 ? "BINDINGS-STATE-OK" : "BINDINGS-STATE-MISSING ") + t.length})()
+type (function(){var t=nem.call("search-lines",{regexp:"isearch-repeat-forward|SPC [.][.] ~|isearch-printing-char|C-t +describe-bindings",buffer:"*Help*"}); return (t.indexOf("isearch-repeat-forward")>=0 && t.indexOf("SPC .. ~")>=0 && /C-t +describe-bindings/.test(t) ? "BINDINGS-STATE-OK" : "BINDINGS-STATE-MISSING ") + t.length})()
 key RET
 dump bindings
-"@ @("two a runs the command isearch-printing-char", "echo: BINDINGS-STATE-OK", "|   C-t              describe-bindings")
+"@ @("two a runs the command isearch-printing-char", "echo: BINDINGS-STATE-OK")
 
     # isearch の C-w の条件（Emacs の isearch--yank-char-or-syntax。issue #61）: char-after かその次の文字が語なら forward-word、そうでなければ 1 文字。直前の文字は見ない
     Run-Case "isearch-cw-emacs" @"
