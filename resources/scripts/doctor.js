@@ -1,5 +1,5 @@
 // このファイルは Claude Code が作成した。GNU Emacs の M-x doctor の対話の作りを参考にした（コードは写していない）。
-// 中身は LLM とのチャット。返事は nem.generate（docs/proposal-generate.md・提案中）で取る。共通仕様の nem.* だけを使う。
+// 中身は LLM とのチャット。返事は nem.generate（docs/spec-generate.md。決定済み）で取る。共通仕様の nem.* だけを使う。
 (function () {
   const BUF = "*doctor*";
   const TAG = "doctor-chat";

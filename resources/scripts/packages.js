@@ -3,9 +3,9 @@
 // Version: 1.1
 // Package-Requires: nem 0.1, package 1
 // Keywords: package, help
-// URL: https://github.com/ShinichiOkas/nem.win/blob/main/docs/proposal-packages.md
+// URL: https://github.com/ShinichiOkas/nem.win/blob/main/docs/spec-packages.md
 //
-// Commentary: nem.win の built-in package（M-x describe-package の名前の確認と補完は本体。ここの package-describe が表示する）（docs/proposal-packages.md §7.2）。読み込みの記録は本体が持ち、ここは nem.packages() の値を表にして見せるだけ。
+// Commentary: nem.win の built-in package（M-x describe-package の名前の確認と補完は本体。ここの package-describe が表示する）（docs/spec-packages.md §7.2）。読み込みの記録は本体が持ち、ここは nem.packages() の値を表にして見せるだけ。
 // 共通仕様の nem.* だけを使う（nem.mac が採るときは同じファイルを nem.mac の built-in の置き場に置く（nem.mac も置き場を scripts に改める。docs/spec-sync.md S-79））。
 (function () {
   const BUF = "*Packages*";
@@ -123,7 +123,7 @@
     return null;
   }, "package-menu: 一覧を読み直す");
 
-  // 予約（パッケージ管理は v1 の範囲外。proposal-packages §9）
+  // 予約（パッケージ管理は v1 の範囲外。spec-packages §9）
   ["package-menu-mark-install", "package-menu-mark-delete", "package-menu-execute", "package-menu-mark-upgrades"].forEach(function (name) {
     nem.defineCommand(name, function () { nem.message("未実装: " + name); return null; }, "未実装（パッケージ管理は予約）");
   });

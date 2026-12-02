@@ -1,6 +1,6 @@
 # nem.generate の確かめ（scripts/generate-test.ps1）: 偽の提供元が受けた要求の形を調べる。
 #   python -I check_requests.py <要求の記録（fake_provider.py の jsonl）>
-# 台本（25-js-generate.json）は JS から見える応答を調べ、ここは本体が提供元へ送った形（提案 §4・§2.2 の対応表）を調べる。
+# 台本（25-js-generate.json）は JS から見える応答を調べ、ここは本体が提供元へ送った形（docs/spec-generate.md §4・§2.2 の対応表）を調べる。
 import json
 import sys
 

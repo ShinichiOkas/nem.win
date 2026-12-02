@@ -1,4 +1,4 @@
-// パッケージのヘッダの解析・要求の判定・package-load-list の単体の確かめ（docs/proposal-packages.md §4〜§6.3・§12 の 3・4・7）。
+// パッケージのヘッダの解析・要求の判定・package-load-list の単体の確かめ（docs/spec-packages.md §4〜§6.3・§12 の 3・4・7）。
 // Win32 も窓も JS も使わない。build.ps1 -Target nem-package-test で作り、そのまま走らせる（失敗があれば終了コード 1）。
 #include <cstdio>
 #include <string>

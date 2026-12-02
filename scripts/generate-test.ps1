@@ -1,4 +1,4 @@
-﻿# nem.generate（docs/proposal-generate.md）の確かめ: 偽の提供元（127.0.0.1 だけ・tests\generate\fake\fake_provider.py）に NEM_TEST_AI_ENDPOINT を向け、
+﻿# nem.generate（docs/spec-generate.md）の確かめ: 偽の提供元（127.0.0.1 だけ・tests\generate\fake\fake_provider.py）に NEM_TEST_AI_ENDPOINT を向け、
 # 台本 tests\generate\*.json を実行器（nem --conformance）で通し、偽の提供元が受けた要求の形を check_requests.py で調べる。
 # クラウドも本物の LLM も呼ばない。pwsh 7 で走らせる。
 #   pwsh -NoProfile -File scripts\generate-test.ps1 [-Exe build\nem.exe] [-Only 25*]
