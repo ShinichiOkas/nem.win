@@ -299,8 +299,16 @@ void Editor::insertFromScript(const std::wstring& s) {
   dirty = true;
   const bool idle = impl_->keyStates.empty() && impl_->readers.empty() && !impl_->dispatcher.pending() && !impl_->prefixActive &&
                     !minibufferSelected() && !current().cells;
-  if (!idle) {
-    handleText(s);  // 前置き・前置引数・キー状態・読み取り・ミニバッファ・端末 char モードの途中は、文字の入力として状態の処理へ
+  // 1 文字にモード（メジャー・マイナー）の割り当てがあれば、打った文字と同じにそれを呼ぶ（js-api §3.1「打った文字と同じ経路」。
+  // 全体のキーマップは引かない: 割り当てを付け替えても nem.insert は文字を入れる）
+  bool modeKey = false;
+  if (idle && graphemeCountOne(s) && s.size() <= 2) {
+    KeymapStack st = modes_.keymapStack(current().id, false);
+    st.global = nullptr;
+    modeKey = resolveKey(st, {s == L" " ? std::wstring(L"SPC") : s}).kind != Keymap::Kind::None;
+  }
+  if (!idle || modeKey) {
+    handleText(s);  // 前置き・前置引数・キー状態・読み取り・ミニバッファ・端末 char モードの途中・モードのキーは、文字の入力として状態の処理へ
     return;
   }
   clearMessage();
