@@ -6,6 +6,11 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 $ps = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
+# 個人・PC の情報（ユーザー名・C:\Users\<名前>\・個人のメール）が追跡中のファイルに入っていないこと（公開リポジトリ。scripts\privacy-check.ps1）と、その検査自体の試験
+& $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "privacy-check.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL privacy-check（個人・PC の情報の疑い。該当の行を <user>・<TEMP>・<repo> に直す。scripts\privacy-check.ps1 の出力を見る）"; exit 1 }
+& $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\privacy-check\run.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL privacy-check の試験（tests\privacy-check\run.ps1）"; exit 1 }
 # 共通仕様の写し docs\spec が nem.mac の pin と一致していること（差があれば失敗。scripts\sync-spec.ps1）と、その検査自体の試験
 & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "sync-spec.ps1") -Check
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL sync-spec（docs\spec が nem.mac の pin と違う。scripts\sync-spec.ps1 で同期する）"; exit 1 }

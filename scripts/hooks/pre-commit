@@ -10,4 +10,19 @@ if git diff --cached --name-only | grep -q -E "^(external/nem\.mac$|docs/spec/)"
     exit 1
   }
 fi
+# 個人・PC の情報（ユーザー名・C:\Users\<名前>\・個人のメール）が staged に入っていないか（scripts/privacy-check.ps1 -Staged）。
+# 先に sh の grep だけで候補を絞り、候補が無い commit では PowerShell を起こさない（速さのため）。
+cand=$({ git diff --cached --name-only; git diff --cached -U0 --no-color | grep '^+'; })
+hit=0
+printf '%s\n' "$cand" | grep -q -i -E 'Users[\\/]|[A-Za-z0-9]@[A-Za-z0-9-]+\.[A-Za-z]{2,}' && hit=1
+if [ "$hit" = 0 ] && [ -n "$USERNAME" ]; then printf '%s\n' "$cand" | grep -q -i -F -e "$USERNAME" && hit=1; fi
+if [ "$hit" = 0 ] && [ -n "$COMPUTERNAME" ]; then printf '%s\n' "$cand" | grep -q -i -F -e "$COMPUTERNAME" && hit=1; fi
+if [ "$hit" = 1 ]; then
+  here2=$(cd "$(dirname "$0")/.." && pwd -W)
+  root2=$(git rev-parse --show-toplevel)
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$here2/privacy-check.ps1" -Staged -Root "$root2" || {
+    echo "pre-commit: 個人・PC の情報の疑い。該当の行を <user>・<TEMP>・<repo> のような汎用の名前に直す（意図した物は scripts/privacy-allow.txt に理由つきで足す）" >&2
+    exit 1
+  }
+fi
 exit 0

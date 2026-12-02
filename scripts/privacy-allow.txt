@@ -1,0 +1,12 @@
+# privacy-check.ps1 の許可の一覧。1 行 = 種類<TAB>道の -like の型<TAB>一致した文字列の正規表現<TAB>理由（理由は必須）
+# 種類は users-path か email だけ。実行時の値（ユーザー名・コンピューター名）は許可できない。
+# 実際の個人の名前・アドレスをここに書かない（この文書も公開される）。
+users-path	*	(?i)[\\/]Users[\\/]+(Public|Default|All|user|username|yourname|you|me|name|foo|bar)$	OS の共通の場所と、置き換え用の汎用の名前
+email	*	(?i)^noreply@anthropic\.com$	Co-Authored-By の公式の noreply
+email	*	(?i)^[0-9]*\+?[A-Za-z0-9\-]*@users\.noreply\.github\.com$	GitHub の noreply の別名（個人のメールではない）
+email	*	(?i)^(noreply|git)@github\.com$	GitHub の公式の宛先・SSH の接続の形
+email	*	(?i)@(example\.(com|org|net)|[A-Za-z0-9.\-]+\.(example|invalid|test|localhost))$	RFC 2606 の予約ドメイン（実在しない）
+email	*	(?i)\.(png|jpg|jpeg|gif|ico|svg|webp|json|js|mjs|ts|md|txt|ps1|cpp|hpp|h|cc|exe|dll|lib|html|css|yml|yaml|toml|cmake|bat|py|swift|log|out|bak|orig)$	name@2x.png のような「@ の後がファイル名」の形（メールではない）
+users-path	docs/osdepend/terminal.md	(?i)[\\/]Users[\\/]+a$	OSC 7 の変換例（架空の名前 a）
+users-path	src/features/terminal/TerminalSession.h	(?i)[\\/]Users[\\/]+a$	OSC 7 の変換例（架空の名前 a）
+users-path	tests/term-spec/main.cpp	(?i)[\\/]Users[\\/]+a$	OSC 7 の変換の試験の入力（架空の名前 a）
