@@ -14,20 +14,13 @@ param(
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$exeGiven = [bool]$Exe
 if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
-# 既定の build\nem.exe は、古いまま黙って使わない（2026-12-03: 版 0.1.11 のまま使い、highlight-regexp の顔が出ない偽の失敗になった）。
-# 版（FileVersion）が version.txt と違う・コアのソース（src・include・CMakeLists.txt）がこの exe より新しい、のどちらでも失敗。-Exe で明示した exe は版を問わない（起動版の確かめ用）。
-if (-not $exeGiven) {
-    $want = ([System.IO.File]::ReadAllText((Join-Path $repo "version.txt"))).Trim()
-    $have = (Get-Item -LiteralPath $Exe).VersionInfo.FileVersion
-    if ($have -ne "$want.0") { Write-Host "FAIL stale-exe: $Exe は版 $have（version.txt は $want）。build.ps1 -NoInstall でビルドし直すか、-Exe で起動版を指す"; exit 1 }
-    $t0 = (Get-Item -LiteralPath $Exe).LastWriteTimeUtc
-    $newer = Get-ChildItem -LiteralPath (Join-Path $repo "src"), (Join-Path $repo "include") -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTimeUtc -gt $t0 } | Select-Object -First 1
-    if (-not $newer -and (Get-Item -LiteralPath (Join-Path $repo "CMakeLists.txt")).LastWriteTimeUtc -gt $t0) { $newer = Get-Item -LiteralPath (Join-Path $repo "CMakeLists.txt") }
-    if ($newer) { Write-Host "FAIL stale-exe: $Exe より新しいソース $($newer.FullName)。build.ps1 -NoInstall でビルドし直すか、-Exe で指す"; exit 1 }
-}
+# 使う exe は、古いまま黙って使わない（2026-12-03: 版 0.1.11 のまま使い、highlight-regexp の顔が出ない偽の失敗になった）。-Exe で明示した exe も同じ検査を通す（#115。前は「既定のときだけ」で、
+# regress は常に -Exe を渡すので一度も働かなかった。抜け道なし）: 版（FileVersion）が version.txt と違う・コアのソース（src・include・CMakeLists.txt・cmake・js・resources）が exe より新しい、のどちらでも失敗。
+. (Join-Path $repo "scripts\lib\exe-fresh.ps1")
+$fresh = Test-NemExeFresh -Exe $Exe -Root $repo
+if (-not $fresh.Ok) { Write-Host "FAIL stale-exe: $Exe（build.ps1 -NoInstall でビルドし直す）"; $fresh.Errors | ForEach-Object { Write-Host "  $_" }; exit 1 }
 if (-not $Out) { $Out = Join-Path $repo "build\verify-shots" }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path -LiteralPath $Out).Path

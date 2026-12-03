@@ -205,6 +205,20 @@ try {
     Ok (-not (Test-AttrSame "k" "C-x e" "C-x E")) "属性値の比較は既定で大文字小文字を区別する（C-x e と C-x E）"
     Ok (Test-AttrSame "header" "Content-Type" "content-type" @("header")) "ci の印がある属性だけ大文字小文字を区別しない"
     Ok (-not (Test-AttrSame "other" "Content-Type" "content-type" @("header"))) "ci の印は属性ごと（ほかの属性は区別する）"
+    # 14. 抽出の空振り（#117）: 抽出器が仕様側・実装側とも 0 件を返しても合格にしない。抽出器・入口の写しを置いた根で、js-api.ps1 の中身を空にして走らせる
+    $rz = Fresh "empty-extractor"
+    foreach ($d in "scripts\iface", "scripts\lib") { Copy-Item -LiteralPath (Join-Path $repo $d) -Destination (Join-Path $rz $d) -Recurse -Force }
+    foreach ($f in "scripts\iface-diff.ps1", "scripts\lock.ps1", "scripts\webview-profile.ps1") { Copy-Item -LiteralPath (Join-Path $repo $f) -Destination (Join-Path $rz $f) -Force }
+    $zr = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $rz "scripts\iface-diff.ps1") -Static -Today 2026-12-03 -Family js-api 2>&1 | Out-String
+    Ok ($LASTEXITCODE -eq 1 -and $zr -notmatch "下限未満") "（対照）抽出器が普通に動けば、失敗の理由は件数の下限ではない"
+    [System.IO.File]::WriteAllText((Join-Path $rz "scripts\iface\js-api.ps1"), "param([string]`$Party, [hashtable]`$Ctx)`nreturn @()`n", $u8)
+    $zr = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $rz "scripts\iface-diff.ps1") -Static -Today 2026-12-03 -Family js-api 2>&1 | Out-String
+    Ok ($LASTEXITCODE -eq 1 -and $zr -match "仕様の側の件数が下限未満" -and $zr -match "win の側の件数が下限未満" -and $zr -notmatch "iface-diff\] PASS") "抽出器が空を返せば、仕様側・実装側とも 0 件で『下限未満』の失敗（前は PASS だった）"
+    # 実機つき（-Static なし）の下限は表の min: 抽出器が下限より少なく返したら失敗。js-api の実機版は 97 件に対し min 48（表を変えずに少ない件数を作れないので、min の値そのものを読む）
+    $minLine = Select-String -LiteralPath $script -Pattern 'name = "js-api";.*min = (\d+)' | Select-Object -First 1
+    Ok ($minLine -and [int]$minLine.Matches[0].Groups[1].Value -ge 20) "表の min が入っている（js-api）"
+    Ok ((@(Select-String -LiteralPath $script -Pattern 'min = \d+' ).Count) -eq 21) "全 21 種類に min がある"
+    Ok ((& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Fresh -Static -Family js-api 2>&1 | Out-String) -match "両立しない") "-Fresh と -Static は両立しない"
     $rec = New-IfaceRec -Family f -Id i -Attrs @{ a = "1" } -CaseInsensitive @("a")
     Ok ($rec.ci -contains "a" -and $rec.attrs.Contains("a") -and -not $rec.attrs.Contains("A")) "レコードの属性名は大文字小文字を区別して持つ"
 } finally {

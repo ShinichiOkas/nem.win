@@ -142,8 +142,8 @@
 
   // ---- grep.js・ai-presets.js
   const grepOpt = nem.call("list-options").filter(function (o) { return o.name === "grep-command"; })[0];
-  ok("grep-command default", nem.fileExists("C:/ProgramData/chocolatey/bin/rg.exe")
-     ? grepOpt.default === "C:/ProgramData/chocolatey/bin/rg.exe -n --no-heading --color=never -e" : grepOpt.default === "git grep -n", grepOpt.default);
+  // コアの宣言の既定は全実装で同じ（features.md §grep の必須。2026-12-03。OS ごとの道具の選択は既定に入れない）
+  eq("grep-command default", grepOpt.default, "grep -rnHI --exclude-dir=.git -e");
   eq("llm options from ai-presets", [typeof nem.getOption("llm-instructions"), typeof nem.getOption("llm-default-models").ollama], ["string", "string"]);
   eq("siri defined", nem.commands().filter(function (c) { return c.name === "siri"; }).length, 1);
   ok("siri doc", nem.commands().filter(function (c) { return c.name === "siri"; })[0].description.indexOf("端末内の AI") > 0);

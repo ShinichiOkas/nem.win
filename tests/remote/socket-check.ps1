@@ -22,8 +22,8 @@ function Check([string]$name, [bool]$ok, [string]$info = "") {
 # 書き換えを許し、MCP の名前がぶつかる 2 つのコマンド（a.b と a/b はどちらも a_b）を足す
 [System.IO.File]::WriteAllText((Join-Path $home_ "init.js"), @'
 nem.call("set-option", {name: "remote-allow-write", value: true});
-nem.defineCommand("chk.dup", function () { return "dot"; }, {returns: "name"});
-nem.defineCommand("chk/dup", function () { return "slash"; }, {returns: "name"});
+nem.defineCommand("chk.dup", function () { return "dot"; });
+nem.defineCommand("chk/dup", function () { return "slash"; });
 '@, $utf8)
 [System.IO.File]::WriteAllText((Join-Path $home_ "macros.json"), '{"chk.dup":[{"name":"forward-char","args":{}}]}', $utf8)
 # 同梱の JS が後で宣言する設定の値（custom.json は JS より先に読むので、宣言まで預かる）

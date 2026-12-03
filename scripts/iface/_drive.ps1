@@ -129,7 +129,20 @@ function Get-SourceBlob([hashtable]$Ctx) {
 function Get-ExeStamp([hashtable]$Ctx) {
     if (-not (Test-Path -LiteralPath $Ctx.Exe)) { return "no-exe" }
     $i = Get-Item -LiteralPath $Ctx.Exe
-    "{0}:{1}" -f $i.Length, $i.LastWriteTimeUtc.Ticks
+    "{0}:{1}:{2}" -f $i.Length, $i.LastWriteTimeUtc.Ticks, (Get-IfaceExtractorsHash)
+}
+# 抽出器（scripts\iface\*.ps1 の全部。共通の部品 _lib・_drive・_live も含む）と lock.ps1 の中身の SHA-256。写しの印に入れる（#118: 抽出器を直しても exe が同じなら古い写しを読んだ）
+function Get-IfaceExtractorsHash {
+    if (-not $script:IfaceExtractorsHash) {
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        $buf = New-Object System.IO.MemoryStream
+        foreach ($f in (@(Get-ChildItem -LiteralPath $PSScriptRoot -Filter *.ps1 -File | Sort-Object Name) + @(Get-Item -LiteralPath (Join-Path $PSScriptRoot "..\lock.ps1")))) {
+            $n = [System.Text.Encoding]::UTF8.GetBytes($f.Name); $buf.Write($n, 0, $n.Length)
+            $b = [System.IO.File]::ReadAllBytes($f.FullName); $buf.Write($b, 0, $b.Length)
+        }
+        $script:IfaceExtractorsHash = -join ($sha.ComputeHash($buf.ToArray()) | Select-Object -First 8 | ForEach-Object { $_.ToString("x2") })
+    }
+    $script:IfaceExtractorsHash
 }
 function Save-WinCache([hashtable]$Ctx, [string]$Name, $Recs) {
     $dir = Join-Path $Ctx.Root "out\iface"

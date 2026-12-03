@@ -342,4 +342,7 @@ finally {
     Remove-Item -Recurse -Force -LiteralPath $work -ErrorAction SilentlyContinue
 }
 Write-Host ("ad1-check 変異試験: {0} 件中 {1} 件が失敗" -f $script:total, $script:failed)
+# 全件が走ったことの確かめ（0 件・途中で終わった走りを合格にしない。#120 併せて確認）: 2026-12-03 の実測は 175 件。試験を足したときは下限も実測に合わせて上げる（減らす変更は意図して直す）
+$mutationFloor = 175
+if ($script:total -lt $mutationFloor) { Write-Host ("FAIL ad1-check 変異試験が {0} 件しか走っていない（下限 {1}。途中で終わった・場面が抜けた）" -f $script:total, $mutationFloor); exit 1 }
 exit $(if ($script:failed) { 1 } else { 0 })

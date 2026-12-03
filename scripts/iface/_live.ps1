@@ -11,9 +11,11 @@ $script:LiveUtf8 = New-Object System.Text.UTF8Encoding($false)
 # 残しの読み出し。使えるときだけ値（ConvertFrom-Json -AsHashtable）を返し、無ければ $null
 function Get-IfaceLiveCache([hashtable]$Ctx, [string]$Name, [string]$ExtractorFile) {
     $p = Join-Path $Ctx.OutDir ("live-" + $Name + ".json")
-    if (-not $Ctx.Static -or -not (Test-Path -LiteralPath $p)) { return $null }
+    # -Fresh（regress の全種類の回。#118）は写しを一切使わない。-Static でも、exe・抽出器の部品（scripts\iface\*.ps1 の全部と lock.ps1。_lib・_drive などの共通の部品も含む）の
+    # どれかが写しより新しければ使わない（前は exe・その抽出器・_live.ps1 だけ見て、ほかの部品を直しても古い写しを読んだ）
+    if ($Ctx.Fresh -or -not $Ctx.Static -or -not (Test-Path -LiteralPath $p)) { return $null }
     $t = (Get-Item -LiteralPath $p).LastWriteTimeUtc
-    foreach ($dep in @($Ctx.Exe, $ExtractorFile, (Join-Path $PSScriptRoot "_live.ps1"))) {
+    foreach ($dep in (@($Ctx.Exe, $ExtractorFile, (Join-Path $PSScriptRoot "..\lock.ps1")) + @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter *.ps1 -File | ForEach-Object { $_.FullName }))) {
         if ((Test-Path -LiteralPath $dep) -and (Get-Item -LiteralPath $dep).LastWriteTimeUtc -gt $t) { return $null }
     }
     return (Read-Utf8 $p | ConvertFrom-Json -AsHashtable)

@@ -11,16 +11,19 @@ New-Item -ItemType Directory -Force -Path $work, (Join-Path $work "proj\src") | 
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $script:failed = 0
 # {W} = 一時ディレクトリ、{WW} = バックスラッシュを 2 つにした写し（fake の出力は \ を \\ と書く）
-function Run-Case([string]$name, [string]$steps, [string[]]$expect, [string[]]$forbid = @()) {
+. (Join-Path $PSScriptRoot "lib\drive-judge.ps1")   # drive の失敗（終了コード・[drive] FAIL・step-error）も失敗にする判定（#120）
+$script:CaseNames = @{}
+function Run-Case([string]$name, [string]$steps, [string[]]$expect, [string[]]$forbid = @(), [switch]$NoExpect) {
+    Assert-DriveCaseDefinition -Name $name -Expect $expect -NoExpect:$NoExpect -Seen $script:CaseNames
     if ($steps -match '(?m)(M-!|M-\||shell-command|compile|grep)' -and $steps -notmatch '(?m)^fake ') { throw "external-test: $name に fake の行がありません" }
     $file = Join-Path $work "$name.txt"
     [System.IO.File]::WriteAllText($file, $steps.Replace("{WW}", $work.Replace("\", "\\")).Replace("{W}", $work), $utf8)
+    $global:LASTEXITCODE = 0
     $out = (& (Join-Path $PSScriptRoot "drive-check.ps1") -Script $file -Exe $Exe -WorkDir $work 6>&1 | Out-String -Width 4000)
-    $missing = @($expect | Where-Object { -not $out.Contains($_.Replace("{W}", $work)) })
-    $present = @($forbid | Where-Object { $out.Contains($_.Replace("{W}", $work)) })
-    if ($missing.Count -or $present.Count) {
+    $problems = Get-DriveCaseProblems -Out $out -Code $LASTEXITCODE -Expect $expect -Forbid $forbid -Work $work -NoExpect:$NoExpect
+    if ($problems.Count) {
         $script:failed++; Write-Host "FAIL $name"
-        $missing | ForEach-Object { Write-Host "  無い: $_" }; $present | ForEach-Object { Write-Host "  あってはならない: $_" }
+        $problems | ForEach-Object { Write-Host "  $_" }
         Write-Host $out
     } else { Write-Host "PASS $name" }
 }

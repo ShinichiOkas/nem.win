@@ -9,9 +9,9 @@ $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if (-not $Inner) {
     $fail = 0
     $ErrorActionPreference = "Continue"
-    $ErrorActionPreference = "Continue"
     foreach ($host_ in @("powershell", "pwsh")) {
-        if (-not (Get-Command $host_ -ErrorAction SilentlyContinue)) { Write-Host "SKIP remove-tree ($host_ が無い)"; continue }
+        # ホスト（Windows PowerShell 5.1・pwsh 7）が無いのは失敗（前は SKIP を出して続け、1 本も走らせなくても「すべて通った」で exit 0 だった。#120。regress ではどちらも有る前提）
+        if (-not (Get-Command $host_ -ErrorAction SilentlyContinue)) { Write-Host "FAIL remove-tree ($host_ が無い。試験を走らせられないのは合格にしない)"; $fail++; continue }
         $o = & $host_ -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -Inner 2>&1 | ForEach-Object { "$_" }
         $o | ForEach-Object { Write-Host "[$host_] $_" }
         if ($LASTEXITCODE -ne 0) { $fail++ }

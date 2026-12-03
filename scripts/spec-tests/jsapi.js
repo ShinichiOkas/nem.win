@@ -29,18 +29,19 @@
   console.error("a", 1, null, undefined, {}, [1, 2]);
   eq("console join", TT.echo(), "a 1   [object Object] 1,2");
 
-  // §3.0 型の変換
-  nem.message(1); eq("message number", TT.echo(), "1");
-  nem.message(); eq("message undefined", TT.echo(), "undefined");
-  nem.message(null); eq("message null", TT.echo(), "null");
+  // §3.0 引数の型（2026-12-03 に「変換する」から「型違いは TypeError」へ改めた。変換しない・何も変えない）
+  eq("message number", err(function () { nem.message(1); }), "TypeError: nem.message: 引数 text は string です（1）");
+  eq("message undefined", err(function () { nem.message(); }), "TypeError: nem.message: 引数 text は string です（undefined）");
+  eq("message null", err(function () { nem.message(null); }), "TypeError: nem.message: 引数 text は string です（null）");
 
   // §3.1
   TT.buffer("b1", "hello\nworld\n");
   eq("point", nem.point(), 0);
-  nem.gotoChar(3.7); eq("gotoChar truncates", nem.point(), 3);
+  eq("gotoChar fraction is a TypeError", err(function () { nem.gotoChar(3.7); }), "TypeError: nem.gotoChar: 引数 n は integer です（3.7）");
+  eq("gotoChar fraction changes nothing", nem.point(), 0);
   nem.gotoChar(-5); eq("gotoChar clamps low", nem.point(), 0);
   nem.gotoChar(999); eq("gotoChar clamps high", nem.point(), 12);
-  nem.gotoChar(); eq("gotoChar undefined is 0", nem.point(), 0);
+  eq("gotoChar undefined is a TypeError", err(function () { nem.gotoChar(); }), "TypeError: nem.gotoChar: 引数 n は integer です（undefined）");
   eq("bufferString", nem.bufferString(), "hello\nworld\n");
   eq("bufferName", nem.bufferName(), "b1");
   eq("lineCount", nem.lineCount(), 3);
@@ -126,7 +127,8 @@
 
   // §3.2 runCommand・keys・bindKey はエコーだけ
   eq("runCommand unknown", [err(function () { nem.runCommand("no-such"); }), TT.echo()], ["no error", "no-such は定義されていません"]);
-  eq("keys no throw", err(function () { nem.keys("C-x C-z-z"); }), "no error");
+  // 修飾つきで 1 キーに読めない語（C-z-z）は誤り（keys.md §1.1。何も打たない）。2026-12-03 に「エコーだけ」から改めた
+  eq("keys bad modifier word is an error", err(function () { nem.keys("C-x C-z-z"); }), "Error: keys: 未知のキー名: C-z-z（修飾つきの語は 1 キーでなければならない）");
   nem.keys("C-g");
   nem.bindKey("C-c h", "js-hello");
   nem.defineCommand("js-hello", function () { nem.insert("hi"); }, "hi と入れる");

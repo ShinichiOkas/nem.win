@@ -11,6 +11,7 @@
 param(
     [string[]]$Family = @(),
     [switch]$Static,      # 実機を起こさない（out\nem の登録簿とソースだけ）。実機の列挙が要る種類は「実機を取れない」でエラーのまま
+    [switch]$Fresh,       # 全種類を実機つきで、実機の写し（out\iface\win-*.json・build\iface-diff\live-*.json）を使わずに観測し直す（regress の既定。#118）。-Static とは両立しない
     [switch]$Json,
     [string]$Out = "",
     [switch]$List,
@@ -29,27 +30,27 @@ if (-not $Today) { $Today = (Get-Date).ToString("yyyy-MM-dd") }
 
 # 種類の表（docs\spec-audit\iface-families.md §1 と同じ）。extractor は scripts\iface\<名前>.ps1（無ければ「抽出器なし」でエラー）。chapter は宣言を書く osdepend の章
 $families = @(
-    @{ name = "commands";    extractor = "registry";  chapter = "commands" }
-    @{ name = "options";     extractor = "registry";  chapter = "options-modes" }
-    @{ name = "modes";       extractor = "registry";  chapter = "options-modes" }
-    @{ name = "keymaps";     extractor = "registry";  chapter = "keys" }
-    @{ name = "faces";       extractor = "registry";  chapter = "options-modes" }
-    @{ name = "hooks";       extractor = "registry";  chapter = "options-modes" }
-    @{ name = "remote";      extractor = "registry";  chapter = "remote-mcp" }
-    @{ name = "js-api";      extractor = "js-api";    chapter = "js-api" }
-    @{ name = "features";    extractor = "features";  chapter = "packages" }
-    @{ name = "packages";    extractor = "packages";  chapter = "packages" }
-    @{ name = "mcp";         extractor = "mcp";       chapter = "remote-mcp" }
-    @{ name = "external-open"; extractor = "external-open"; chapter = "external-tools" }
-    @{ name = "ai";          extractor = "ai";        chapter = "ai" }
-    @{ name = "terminal";    extractor = "terminal";  chapter = "terminal" }
-    @{ name = "files-state"; extractor = "files-state"; chapter = "files-state" }
-    @{ name = "display";     extractor = "display";   chapter = "display" }
-    @{ name = "minibuffer";  extractor = "minibuffer"; chapter = "concepts" }
-    @{ name = "macros-registers"; extractor = "macros-registers"; chapter = "commands" }
-    @{ name = "conformance-scripts"; extractor = "conformance-scripts"; chapter = "conformance" }
-    @{ name = "cli";         extractor = "cli";       chapter = "platform" }
-    @{ name = "help-output"; extractor = "help-output"; chapter = "features" }
+    @{ name = "commands";    extractor = "registry";  chapter = "commands"; min = 178 }
+    @{ name = "options";     extractor = "registry";  chapter = "options-modes"; min = 14 }
+    @{ name = "modes";       extractor = "registry";  chapter = "options-modes"; min = 12 }
+    @{ name = "keymaps";     extractor = "registry";  chapter = "keys"; min = 194 }
+    @{ name = "faces";       extractor = "registry";  chapter = "options-modes"; min = 18 }
+    @{ name = "hooks";       extractor = "registry";  chapter = "options-modes"; min = 13 }
+    @{ name = "remote";      extractor = "registry";  chapter = "remote-mcp"; min = 14 }
+    @{ name = "js-api";      extractor = "js-api";    chapter = "js-api"; min = 48 }
+    @{ name = "features";    extractor = "features";  chapter = "packages"; min = 7 }
+    @{ name = "packages";    extractor = "packages";  chapter = "packages"; min = 14 }
+    @{ name = "mcp";         extractor = "mcp";       chapter = "remote-mcp"; min = 43 }
+    @{ name = "external-open"; extractor = "external-open"; chapter = "external-tools"; min = 24 }
+    @{ name = "ai";          extractor = "ai";        chapter = "ai"; min = 73 }
+    @{ name = "terminal";    extractor = "terminal";  chapter = "terminal"; min = 159 }
+    @{ name = "files-state"; extractor = "files-state"; chapter = "files-state"; min = 133 }
+    @{ name = "display";     extractor = "display";   chapter = "display"; min = 188 }
+    @{ name = "minibuffer";  extractor = "minibuffer"; chapter = "concepts"; min = 27 }
+    @{ name = "macros-registers"; extractor = "macros-registers"; chapter = "commands"; min = 21 }
+    @{ name = "conformance-scripts"; extractor = "conformance-scripts"; chapter = "conformance"; min = 34 }
+    @{ name = "cli";         extractor = "cli";       chapter = "platform"; min = 5 }
+    @{ name = "help-output"; extractor = "help-output"; chapter = "features"; min = 12 }
 )
 if ($List) {
     foreach ($f in $families) {
@@ -65,7 +66,8 @@ $wantNames = @($want | ForEach-Object { $_.name })
 
 $outDir = Join-Path $repo "build\iface-diff"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-$ctx = @{ Root = $repo; Exe = $Exe; Static = [bool]$Static; OutDir = $outDir; WinRegistry = $null }
+if ($Fresh -and $Static) { Write-Host "[iface-diff] FAIL: -Fresh（実機つき・写しなし）と -Static（実機を起こさない）は両立しない"; exit 1 }
+$ctx = @{ Root = $repo; Exe = $Exe; Static = [bool]$Static; Fresh = [bool]$Fresh; OutDir = $outDir; WinRegistry = $null }
 
 # ---- 1. 抽出（抽出器ごと・当事者ごと）
 $errors = New-Object System.Collections.ArrayList      # nem.win の検査の不成立（抽出器の不在・失敗・未抽出）。全部エラー
@@ -121,9 +123,16 @@ foreach ($f in $want) {
     $spec = Get-Recs $f.extractor "spec" $f.name
     if ($null -eq $spec) { [void]$errors.Add("仕様の側を抽出できない: 種類 $($f.name)"); continue }
     $c = @{ spec = $spec.Count; win = "-" }
+    # 抽出の空振りを合格にしない（#117）: 仕様側・実装側の件数が種類ごとの下限（表の min。今の件数の約半分）を下回れば失敗。0 件は常に失敗
+    $floor = if ($Static) { 1 } else { [Math]::Max(1, [int]$f.min) }   # -Static は実機の列挙を取らず件数が減る種類がある（ai・terminal の実機の項）ので、0 件でないことだけ見る。実機つき（regress）は表の下限
+    if ($spec.Count -lt $floor) { [void]$errors.Add("仕様の側の件数が下限未満（抽出の空振り）: 種類 $($f.name) $($spec.Count) 件（下限 $floor）") }
     $impl = Get-Recs $f.extractor "win" $f.name
     if ($null -eq $impl) { [void]$errors.Add("win の側を抽出できない: 種類 $($f.name)") }
-    else { $c.win = $impl.Count; Compare-Party $f.name "win" $spec $impl }
+    else {
+        $c.win = $impl.Count
+        if ($impl.Count -lt $floor) { [void]$errors.Add("win の側の件数が下限未満（抽出の空振り）: 種類 $($f.name) $($impl.Count) 件（下限 $floor）") }
+        Compare-Party $f.name "win" $spec $impl
+    }
     $counts[$f.name] = $c
     # 抽出器が拾えなかった仕様の行（family = "_unextracted:<種類>"。仕様の側の取りこぼしは nem.win の検査の不成立）
     $r = $cache[$f.extractor + "/spec"]

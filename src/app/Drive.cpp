@@ -201,6 +201,8 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
         r.rows = rows;
         r.cols = cols;
         core.inbox().push(r);
+      } else {
+        result += L"##### step-error\nresize の引数が読めません: " + line + L"\n";
       }
     } else if (line.rfind(L"ptyout ", 0) == 0) {  // 偽の端末の子の出力（\n \r \\ は読み替え）
       std::wstring text;
@@ -288,6 +290,8 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
         e.lineIndex = row;
         e.grapheme = column;
         core.inbox().push(e);
+      } else {
+        result += L"##### step-error\nmouse の引数が読めません: " + line + L"\n";
       }
     } else if (line.rfind(L"touch ", 0) == 0) {  // "touch <パス>": ここまで画面に出たことを外の台本へ知らせる（空のファイルを作る）
       sink.waitFor(seq);
@@ -314,6 +318,8 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
       result += L"##### " + line + L"\n";
       if (s) result += render(*s, line.rfind(L"dump cells", 0) == 0);
       result += L"beeps: " + std::to_wstring(beeps.load()) + L"\n";
+    } else if (!line.empty()) {  // 知らない行（綴りの誤り・インデント）を黙って無視しない。回帰の台本の実行器が "##### step-error" を失敗にする（#120）
+      result += L"##### step-error\n知らない行: " + line + L"\n";
     }
   }
   auto s = sink.waitFor(seq);

@@ -295,6 +295,7 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
 
   const Value* steps = script.get(L"steps");
   const std::size_t count = steps ? steps->list.size() : 0;
+  if (count == 0) fail(0, L"steps が無い・空です（段を 1 つも持たない台本は、何も確かめていないので合格にしない。#120）");
   // 記録の道具: NEM_CONFORMANCE_TRACE=<ファイル>・NEM_CONFORMANCE_TRACE_CALLS=point,buffer-string,…（段のあとに読む call。省けば point・buffer-string・current-message）
   std::optional<fs::path> traceFile;
   std::vector<std::wstring> traceCalls;
