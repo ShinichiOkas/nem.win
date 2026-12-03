@@ -41,6 +41,7 @@ $envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCAL
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 $p = $null
+$failures = New-Object System.Collections.Generic.List[string]   # 合否の判定（回帰の段として使う。regress.ps1）
 . (Join-Path $PSScriptRoot "lock.ps1")
 $lock = Enter-NemLock
 try {
@@ -68,7 +69,9 @@ try {
     if ($McpCheck) {
         # 既定の場所の口（NEM_SOCKET なしで <NEM_HOME>\nem.sock）と nem-mcp の往復
         $sock = Join-Path $envs["NEM_HOME"] "nem.sock"
-        Write-Host "[check] socket exists=$(Test-Path -LiteralPath $sock) ($sock)"
+        $sockOk = Test-Path -LiteralPath $sock
+        Write-Host "[check] socket exists=$sockOk ($sock)"
+        if (-not $sockOk) { $failures.Add("既定の口（<NEM_HOME>\nem.sock）が無い") }
         $mcp = Join-Path (Split-Path (Resolve-Path $Exe).Path -Parent) "nem-mcp.exe"
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $mcp; $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.CreateNoWindow = $true
@@ -79,7 +82,11 @@ try {
         $m.StandardInput.Close()
         $read = $m.StandardOutput.ReadToEndAsync()
         if (-not $m.WaitForExit(20000)) { $m.Kill() }
-        foreach ($line in ($read.Result -split "`n")) { if ($line.Trim()) { Write-Host ("[mcp] " + $line.Substring(0, [Math]::Min(300, $line.Length))) } }
+        $mcpText = $read.Result
+        foreach ($line in ($mcpText -split "`n")) { if ($line.Trim()) { Write-Host ("[mcp] " + $line.Substring(0, [Math]::Min(300, $line.Length))) } }
+        # 往復の判定: initialize の返事と buffer-info の返事（isError が false で *scratch* の情報）が返ること
+        if ($mcpText -notmatch '"id":1,[^\n]*"result"' -and $mcpText -notmatch '"result"[^\n]*"id":1') { $failures.Add("nem-mcp が initialize に返事しない") }
+        if ($mcpText -notmatch '"isError":false' -or $mcpText -notmatch 'scratch') { $failures.Add("nem-mcp の buffer-info の往復が成功しない（isError が false で *scratch* の情報が返らない）") }
     }
     $sb = New-Object System.Text.StringBuilder 256
     [NemWinProbe]::GetWindowText($h, $sb, 256) | Out-Null
@@ -98,11 +105,14 @@ try {
     $bmp.Save($Png, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
     Write-Host "[check] window title='$($sb.ToString())' saved $Png"
     [NemWinProbe]::PostMessage($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
-    if (-not $p.WaitForExit(5000)) { Write-Host "[check] WARN: did not exit on WM_CLOSE; killing the process this script started"; $p.Kill(); $p.WaitForExit(3000) | Out-Null }
-    else { Write-Host "[check] exit=$($p.ExitCode)" }
+    if (-not $p.WaitForExit(5000)) { Write-Host "[check] WARN: did not exit on WM_CLOSE; killing the process this script started"; $failures.Add("WM_CLOSE で 5 秒以内に終わらない（強制終了した）"); $p.Kill(); $p.WaitForExit(3000) | Out-Null }
+    else { Write-Host "[check] exit=$($p.ExitCode)"; if ($p.ExitCode -ne 0) { $failures.Add("WM_CLOSE で終わったが終了コードが $($p.ExitCode)") } }
+    if (-not (Test-Path -LiteralPath $Png) -or (Get-Item -LiteralPath $Png).Length -lt 1000) { $failures.Add("撮影した絵が無い・小さすぎる: $Png") }
 } finally {
     Exit-NemLock $lock
     if ($p -and -not $p.HasExited) { $p.Kill() }
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
+if ($failures.Count -gt 0) { foreach ($f in $failures) { Write-Host "[check] FAIL: $f" }; exit 1 }
+exit 0

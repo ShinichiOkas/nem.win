@@ -59,6 +59,22 @@ try {
     $p = Run "substr" (Mutate @{ "scripts/state-test.ps1" = "x`n"; "scripts/files-state-test.ps1" = "x`n"; "scripts/regress.ps1" = $baseRegress + "Invoke-Stage `"f`" { & `$ps -File (Join-Path `$PSScriptRoot `"files-state-test.ps1`") }`n" })
     Check "変異: 名前の一部の一致（files-state-test.ps1 で state-test.ps1）は呼んだことにならない" (@($p | Where-Object { $_ -match "孤児.*scripts/state-test.ps1" }).Count -eq 1 -and @($p | Where-Object { $_ -match "files-state-test" }).Count -eq 0) ($p -join " / ")
 
+    # ---- #123: 呼びの形（構文木）。失敗メッセージ・文字列・コメントの中の道は呼びに数えない
+    $callOff = "# 先頭`nInvoke-Stage `"a`" `"FAIL a（tests\a\run.ps1 の出力を見る）`" { }`n"
+    $p = Run "call-off" @{ "scripts/regress.ps1" = $callOff; "tests/a/run.ps1" = "Write-Host ok`n" }
+    Check "変異: 段の呼びを { } にして失敗メッセージに道だけ残すと孤児（段を無効にしても緑にならない）" (@($p | Where-Object { $_ -match "孤児.*tests/a/run.ps1" }).Count -eq 1) ($p -join " / ")
+    $p = Run "call-on" @{ "scripts/regress.ps1" = ($callOff -replace '\{ \}', '{ & $ps -File (Join-Path $root "tests\a\run.ps1") }'); "tests/a/run.ps1" = "Write-Host ok`n" }
+    Check "変異: 呼びを戻せば通る（失敗メッセージに道があっても）" ($p.Count -eq 0) ($p -join " / ")
+    $p = Run "call-write-host" @{ "scripts/regress.ps1" = "Invoke-Stage `"a`" `"FAIL`" { Write-Host `"tests\a\run.ps1`" }`n`$msg = `"tests\a\run.ps1 を見る`"`n"; "tests/a/run.ps1" = "Write-Host ok`n" }
+    Check "変異: Write-Host の文字列・メッセージの変数に道があるだけでは呼びでない" (@($p | Where-Object { $_ -match "孤児.*tests/a/run.ps1" }).Count -eq 1) ($p -join " / ")
+    $p = Run "call-forms" @{ "scripts/regress.ps1" = "Invoke-Stage `"a`" `"FAIL`" { & python -I tests\b\x.py }`nInvoke-Stage `"c`" `"FAIL`" { . (Join-Path `$PSScriptRoot `"lib\h.ps1`") }`nInvoke-Stage `"d`" `"FAIL`" { build.ps1 -Target t }`n"; "tests/b/x.py" = "x`n"; "scripts/lib/h.ps1" = "x`n" }
+    Check "変異: & python x.py・. (Join-Path …)・build.ps1 -Target は呼びの形" (@($p | Where-Object { $_ -match "孤児" }).Count -eq 0) ($p -join " / ")
+    $p = Run "docs-orphan" (Mutate @{ "docs/spec-audit/ck/run.ps1" = "x`n" })
+    Check "変異: docs 下の .ps1 も孤児の検査の範囲（呼ばれず表に無ければ失敗）" (@($p | Where-Object { $_ -match "孤児.*docs/spec-audit/ck/run.ps1" }).Count -eq 1) ($p -join " / ")
+    $p = Run "docs-excluded" @{ "scripts/regress.ps1" = $baseRegress + "# EXCLUDE: docs/spec-audit/ck/* | 古い仕様の監査の台本で、実行器の終了コードも失敗を返さない手動の道具`n"; "tests/a/run.ps1" = "Write-Host ok`n"; "docs/spec-audit/ck/run.ps1" = "x`n" }
+    Check "変異: docs 下の道具は表に理由つきで載せれば通る" ($p.Count -eq 0) ($p -join " / ")
+    $p = Run "parse-error" @{ "scripts/regress.ps1" = ($baseRegress + "Invoke-Stage `"e`" `"FAIL`" { & `$ps -File (Join-Path `$root `"tests\e\run.ps1`") }`n"); "tests/a/run.ps1" = "Write-Host ok`n"; "tests/e/run.ps1" = "if ( {`n" }
+    Check "変異: 構文の誤りで呼びを読めないファイルは失敗（黙って空にしない）" (@($p | Where-Object { $_ -match "構文の誤り" }).Count -ge 1) ($p -join " / ")
     $p = Run "json" (Mutate @{ "tests/d/30-x.json" = '{"name":"x","steps":[]}' })
     Check "変異: 実行器の置き場に出ない台本は失敗" (@($p | Where-Object { $_ -match "台本の置き場" }).Count -eq 1) ($p -join " / ")
     $p = Run "json-ok" (Mutate @{ "tests/d/30-x.json" = '{"name":"x","steps":[]}'; "scripts/regress.ps1" = $baseRegress + "foreach (`$d in `"d`") { Invoke-Stage `"c`" { & `$ps -File conformance.ps1 -ScriptDir tests\`$d } }`n" })

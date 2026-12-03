@@ -11,7 +11,7 @@
 #   ⑸ Run-Case は drive の失敗（終了コード・[drive] FAIL・step-error）も失敗にし、期待が空・同名の二重定義は定義の誤り（scripts\lib\drive-judge.ps1）
 #
 # regress に含めない物（理由つき。書式は「# EXCLUDE: <リポジトリの根からの道> | <理由>」。tests\regress-orphans\run.ps1 が読む）:
-# EXCLUDE: scripts/launch-check.ps1 | 窓を実際に出して起動・撮影・PostMessage を確かめる手動の道具（前面を取る）。画面の自動の確かめは tests\display-shots\verify.ps1 が画面の外の窓で通す
+# EXCLUDE: docs/spec-audit/ck/* | 2026-12 初期の仕様の監査（概念・コマンド・キー）の手動の道具。台本 29 本のうち 11 本が今の仕様と食い違って失敗し、run.ps1 も conformance の失敗を終了コードにしない（#124）。直すまで回帰に入れない
 # EXCLUDE: scripts/perf.ps1 | 速さと軽さの測定（docs\performance-next.md）。合否でなく数値を出す測定の道具で、負荷の下で揺れる値を回帰の合否に入れない
 # EXCLUDE: scripts/survival-todo.ps1 | docs\survival-todo.md を起動版の記録から作り直す道具（起動版を置くたびに走らせる生成物の道具。合否を出さない）
 # EXCLUDE: tests/*/capture.ps1 | 窓の絵を撮って人・AI が見る手動の撮影の道具（合否を出さない）。画面の自動の確かめは tests\display-shots\verify.ps1・各台本が持つ
@@ -99,6 +99,9 @@ foreach ($e in @($Exe) + @("nem-mcp.exe", "nem-agent.exe" | ForEach-Object { Joi
     else { $exeBad = $true; Write-Host "FAIL stale-exe: $e"; $fr.Errors | ForEach-Object { Write-Host "  $_" } }
 }
 if ($exeBad) { Write-Host "FAIL stale-exe（使う exe が今の作業ツリーのコアのソースと対応しない。scripts\lock.ps1 経由で build.ps1 -NoInstall でビルドし直す。-Exe で別の exe を指しても同じ検査を通る）"; $global:LASTEXITCODE = 1; Write-RegressSummary 1; exit 1 }
+# ---- 使う exe が実際に読む built-in の JS（<exe の置き場>\nem-resources\scripts）が、nem.mac の pin と nem.win の resources\scripts の blob と 1 バイトも違わないこと（#121。exe-fresh は exe 本体だけで、
+# build 後に built-in の JS を触る・pin を上げて exe を作り直さない、を見逃した）。build\ でも out\nem\ でも、-Exe が指す exe の隣を見る。無い・多い・違うなら失敗
+Invoke-Stage "exe-builtin-bytes" "FAIL exe-builtin-bytes（使う exe の隣の nem-resources\scripts の built-in JS が pin と違う。build.ps1 -NoInstall か install で置き直す。tests\builtin-bytes\check.ps1 -Placed の出力を見る）" { & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\builtin-bytes\check.ps1") -Placed (Join-Path (Split-Path $Exe -Parent) "nem-resources\scripts") }
 # ---- 検査の検査（速い。regress 自身の穴を塞ぐ部品の試験を、重い段の前に置く: 部品が壊れたら、長い走りの前に赤になる）
 # 使う exe を渡す入口に -Exe $Exe を必ず渡していること、exe の新しさの検査の変異試験（#115）
 Invoke-Stage "tests-regress-exe-run" "FAIL regress-exe（exe と作業ツリーの対応の検査が古い exe を見逃す・regress の呼びに -Exe が無い。tests\regress-exe\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\regress-exe\run.ps1") -Exe $Exe }
@@ -194,6 +197,8 @@ Invoke-Stage "spec-test" "FAIL spec-test（振る舞いの台本〔JS API・opti
 Invoke-Stage "version-test" "FAIL version-test（M-x version と起動中の exe の入れ替え。scripts\version-test.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "version-test.ps1") -Exe $Exe }
 Invoke-Stage "long-line-ime" "FAIL long-line-ime（長い行の IME の回帰。tests\long-line-ime\check.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\long-line-ime\check.ps1") -Exe $Exe }
 Invoke-Stage "width-sites" "FAIL width-sites（字の桁数の表が 1 か所であること。tests\width-sites\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\width-sites\run.ps1") -Exe $Exe }
+# 起動の確かめ（scripts\launch-check.ps1。隔離・画面の外・前面を取らず SendInput 不使用）: 窓が出る・PostMessage の打鍵・既定の口と nem-mcp の往復・WM_CLOSE で終わる・撮影が残る。約 10 秒
+Invoke-Stage "launch-check" "FAIL launch-check（窓が出ない・口の往復が失敗・WM_CLOSE で終わらない。scripts\launch-check.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "launch-check.ps1") -Exe $Exe -Png (Join-Path $root "out\launch-check.png") -Type abc -McpCheck }
 Invoke-Stage "socket-check" "FAIL socket-check（外の口と nem-mcp の本物の口の必須。-Slow なし。tests\remote\socket-check.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\remote\socket-check.ps1") -Exe $Exe }
 # 表のランダムな編集（持ち越した測りと測り直しの桁の置き方が一致するか。種 1〜16。最後の行が bad 0 なら一致）
 Invoke-Stage "display-table-fuzz" "FAIL display-table-fuzz（表の桁の置き方が一致しない。tests\display-table\fuzz.py の出力を見る）" {
