@@ -808,13 +808,22 @@ class ISearch final : public KeyState {
       find(ed, backward_ ? b->size() : 0);  // 回り込む
       return;
     }
+    // Emacs の isearch-repeat（isearch.el 1953）: 次の検索はポイントから始める（前向きの一致のポイントは一致の末尾、後ろ向きは頭）。
+    // 向きを替えたときも同じ（isearch-repeat-on-direction-change は nil）。重なる一致は 1 つの一致として次へ進む（issue #82。
+    // `aaaa` で `C-s aa C-s` は [0,2) の次に [2,4)）。一致が空のときだけ（ポイント＝isearch-other-end）、向きへ 1 文字進めてから探し、
+    // 端で進めなければ失敗にする（次の C-s／C-r で回り込む）。空の一致は正規表現（後ろ向きの正規表現は「頭が from より前」の規則なので、
+    // 1 文字戻さず from＝ポイントのままで、頭がポイントの 1 つ前以下の一致を探す）だけに出る
     Pos from = b->point();
     if (b->isearchMatch) {
-      // 重なる一致も 1 つずつ（前へは一致の頭の 1 つ先から、後ろへは末尾の 1 つ前から）。後ろ向きの正規表現は
-      // 「頭がいまの一致の頭より前」（末尾の 1 つ前からだと同じ一致にまた当たる）
-      if (turned) from = backward_ ? b->isearchMatch->second : b->isearchMatch->first;
-      else if (backward_) from = useRegex() ? b->isearchMatch->first : std::max<Pos>(0, b->isearchMatch->second - 1);
-      else from = std::min(b->size(), b->isearchMatch->first + 1);
+      const Pos mf = b->isearchMatch->first, ms = b->isearchMatch->second;
+      if (mf == ms) {
+        if (backward_ ? from <= 0 : from >= b->size()) {
+          failing_ = true;
+          ed.beep();
+          return;
+        }
+        if (!backward_) from += 1;
+      }
     }
     find(ed, from);
   }

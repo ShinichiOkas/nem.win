@@ -430,7 +430,9 @@ class Editor {
   void afterCommand(std::function<void()> fn);
 
   // ---- キー状態（ad1-commands §5.1）
-  void pushKeyState(std::shared_ptr<KeyState> s);
+  // entryKey: 状態に入ったキー（登録簿のキーマップの `<repeat-key>` の割り当てが、この 1 打に当たる。Emacs の set-transient-map の repeat-key。
+  // ad1-commands §5.2）。空なら呼んでいるコマンドを呼んだキー（lastCommandEvent）。キーが無ければ `<repeat-key>` はどのキーにも当たらない
+  void pushKeyState(std::shared_ptr<KeyState> s, const std::wstring& entryKey = L"");
   void popKeyState(KeyState* s);                 // onLeave を呼んで外す。スタックに無ければ何もしない
   std::shared_ptr<KeyState> topKeyState() const; // スタックの最上位（無ければ空）
   // 最上位にある T の状態だけ（終えた後・上に別の状態があるときは空。「検索中だけ」の定義）
@@ -438,6 +440,8 @@ class Editor {
   template <class T> std::shared_ptr<T> keyState() const { return std::dynamic_pointer_cast<T>(topKeyState()); }
   // いまのコマンドを呼んだキー（Emacs の last-command-event）。キーから呼ばれていなければ空
   const std::wstring& lastCommandEvent() const;
+  // いまのコマンドを呼んだキー列の長さ（Emacs の (length (this-single-command-keys))）。キーから呼ばれていなければ 0
+  std::size_t lastCommandKeyCount() const;
 
   // ---- コマンドの実行
   // 対話で実行する（キー・M-x）。誤りはエコーに出す。

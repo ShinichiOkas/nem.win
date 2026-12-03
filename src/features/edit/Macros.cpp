@@ -270,18 +270,25 @@ void registerMacroCommands(Editor& ed) {
   };
   ed.implement(L"end-kbd-macro", [finish](const CallContext&) { return finish(); });
 
-  // 直後の e でもう一度（対話で呼んだときだけ）。1 回限りの状態 kmacro-repeat（keymaps.kmacro-repeat: e → call-last-kbd-macro。Emacs の
-  // kmacro-call-macro が繰り返しのたびに積み直す set-transient-map）。ほかのキーが来たら外して普通に処理する（exit-and-process）
+  // 直後に繰り返しのキーでもう一度（対話で呼んだときだけ）。1 回限りの状態 kmacro-repeat（keymaps.kmacro-repeat: `<repeat-key>` →
+  // call-last-kbd-macro。Emacs の kmacro-call-macro が繰り返しのたびに積み直す set-transient-map）。繰り返しのキーは、呼んだキー列の最後のキー
+  // （Emacs の repeat-key = last-input-event。キー列が 2 打以上のときだけ。C-x e なら e。1 打の呼び出し〈F4 など〉は、その打を何度打っても
+  // 全体の割り当てが同じ働きをするので状態を作らない）。キー名はコアに書かない（issue #78）。繰り返しの中の 1 打は状態のキーなので同じキーを続ける。
+  // ほかのキーが来たら外して普通に処理する（exit-and-process）
   class KmacroRepeatState final : public KeyState {
    public:
     std::wstring keymapName() const override { return L"kmacro-repeat"; }
   };
   ed.implement(L"call-last-kbd-macro", nothing([e, callLast](const CallContext& c) {
-                 if (auto again = e->keyState<KmacroRepeatState>()) e->popKeyState(again.get());  // 直前の繰り返しは、この呼び出しが置き換える
+                 // 繰り返しのキーは、マクロを流す前に決める（流すと「いまのコマンドを呼んだキー」が変わる）
+                 const auto again = e->keyState<KmacroRepeatState>();
+                 std::wstring repeatKey;
+                 if (c.calledInteractively && (again || e->lastCommandKeyCount() >= 2)) repeatKey = e->lastCommandEvent();
+                 if (again) e->popKeyState(again.get());  // 直前の繰り返しは、この呼び出しが置き換える
                  callLast(c.integer(L"count", 1));
-                 if (c.calledInteractively) {
-                   e->message(L"(Type e to repeat macro)");
-                   e->pushKeyState(std::make_shared<KmacroRepeatState>());
+                 if (!repeatKey.empty()) {
+                   e->message(L"(Type " + repeatKey + L" to repeat macro)");
+                   e->pushKeyState(std::make_shared<KmacroRepeatState>(), repeatKey);
                  }
                }));
   ed.implement(L"kmacro-start-or-end", nothing([s, start, finish](const CallContext&) {

@@ -183,6 +183,10 @@ public:
     // 名前つきのキーマップ（nem.defineKeymap）。global・minibuffer・terminal は組み込みの名前。無ければ nullptr
     Keymap* find(const std::wstring& name);
     const Keymap* find(const std::wstring& name) const;
+    // キー状態が入っている間だけ、その名前のキーマップを差し替える（`<repeat-key>` を状態に入ったキーに解いた物。ad1-commands §5.2）。
+    // find(name) は差し替えがあればそれを返す。差し替えは状態が外れたら clearStateKeymap で戻す（登録簿のキーマップ自体は変えない）
+    void setStateKeymap(const std::wstring& name, std::unique_ptr<Keymap> m);
+    void clearStateKeymap(const std::wstring& name);
     // 作る（あれば同じ物を返す）。parent（任意）は既にある名前。輪になる・無い親は誤り
     Keymap& define(const std::wstring& name, const std::wstring& parent = L"");
     // 登録簿の keymaps に出す名前の順（global・minibuffer・terminal・あとは名前の順）
@@ -208,6 +212,7 @@ public:
 
 private:
     std::map<std::wstring, std::unique_ptr<Keymap>> extra_;  // nem.defineKeymap で作った物（組み込みの 3 つ以外）
+    std::map<std::wstring, std::unique_ptr<Keymap>> stateMaps_;  // キー状態の間だけの差し替え（setStateKeymap）
 };
 
 } // namespace nem::core

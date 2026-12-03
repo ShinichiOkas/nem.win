@@ -287,7 +287,11 @@ KeyDispatcher::Outcome KeyDispatcher::feed(const std::wstring& keyNameIn, const 
 // （nem.defineKeymap・nem.bindKey）がここへ入る。
 KeymapService::KeymapService() = default;
 
+void KeymapService::setStateKeymap(const std::wstring& name, std::unique_ptr<Keymap> m) { stateMaps_[name] = std::move(m); }
+void KeymapService::clearStateKeymap(const std::wstring& name) { stateMaps_.erase(name); }
+
 Keymap* KeymapService::find(const std::wstring& name) {
+    if (auto s = stateMaps_.find(name); s != stateMaps_.end()) return s->second.get();
     if (name == L"global") return &global;
     if (name == L"minibuffer") return &minibuffer;
     if (name == L"terminal") return &terminal;

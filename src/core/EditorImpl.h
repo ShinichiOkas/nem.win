@@ -45,6 +45,7 @@ struct Editor::Impl {
   std::vector<std::shared_ptr<KeyValueReader>> valueReaders;  // 1 打を値として読む入力待ち（read-char・read-key-sequence）
   std::vector<std::shared_ptr<KeyState>> keyStates;  // キー状態のスタック（最上位が有効。ad1-commands §5.1）
   std::wstring lastEvent;                            // いまのコマンドを呼んだキー（キーから呼ばれたときだけ）
+  std::size_t lastSeqLen = 0;                        // いまのコマンドを呼んだキー列の長さ（キーのキーマップ引きから呼ばれたときだけ。lastCommandKeyCount）
 
   // マウスの押し始めの覚え（事象の翻訳の持ち物。ad1-commands §8.1: start・click-count は事象の側が持ち、コマンドの引数に解決する）
   struct MouseTrack {
