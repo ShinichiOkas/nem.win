@@ -182,6 +182,10 @@ public:
     //   本体の前に呼ぶ。
     std::function<void(const Invocation&)> invocationObserver;
 
+    // 本体に入るコマンドの名前を渡す（台本の実行器が「どの台本からも呼ばれないコマンド」を数える。scripts\script-coverage.ps1）。
+    //   経路（キー・call・JS・外の口・マクロ）によらず execute を通るので、1 か所で全部見える。
+    std::function<void(const std::wstring&)> executeObserver;
+
     // いま本体の中か（入れ子の深さ）。0 なら「いちばん外側」。
     int depth() const { return depth_; }
 

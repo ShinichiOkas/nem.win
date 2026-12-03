@@ -9,7 +9,8 @@ param(
     [string[]]$Only = @(),
     [string]$ScriptDir = "",   # 台本の置き場（省けば共通仕様の台本）
     [switch]$SkipRegistry,   # 呼び出し側の互換。登録簿の突き合わせは iface-diff が持つので、ここでは何もしない（付けても付けなくても同じ）
-    [switch]$SkipScripts
+    [switch]$SkipScripts,
+    [string]$CoverageOut = ""   # 台本が本体まで走らせたコマンドの名前の一覧の写し先（実行器の <出力>.coverage。scripts\script-coverage.ps1 が束ねる）
 )
 $ErrorActionPreference = "Stop"
 $repo = Split-Path $PSScriptRoot -Parent
@@ -53,6 +54,7 @@ try {
                 else { Write-Host $l }
             }
         } else { Write-Host "[spec] FAIL: 実行器が結果を書かなかった（$log）" }
+        if ($CoverageOut -and (Test-Path -LiteralPath "$log.coverage")) { Copy-Item -LiteralPath "$log.coverage" -Destination $CoverageOut -Force }
         $failedScripts = @($scripts).Count - $passN
         if ($code -eq 0 -and ($failN -gt 0 -or $failedScripts -ne 0 -or -not (Test-Path -LiteralPath $log))) {
             Write-Host ("[spec] FAIL: 台本 {0} 本のうち PASS {1}・FAIL の行 {2}（終了コード 0 でも合格とは認めない）" -f @($scripts).Count, $passN, $failN)

@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <sstream>
 
 #include "../core/Core.h"
@@ -153,6 +154,9 @@ void writeFiles(const fs::path& dir, const Value& files) {
 // setup.llm の無い台本だけ、それを使い続ける
 std::optional<std::wstring> externalAiEndpoint;
 
+// 台本が本体まで走らせたコマンドの名前（経路によらない。conformance() の終わりに <出力>.coverage へ書く。scripts\script-coverage.ps1）
+std::set<std::wstring> coveredCommands;
+
 bool runScript(const fs::path& path, const std::wstring& resourceDirectory, const fs::path& root, Report& report, FakeProvider& provider) {
   const std::wstring stem = path.stem().wstring();
   const auto raw = readBytes(path);
@@ -243,6 +247,7 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
 
   std::wstring setupError;
   if (!onCore(ed, [&] {
+        ed.commands().executeObserver = [](const std::wstring& n) { coveredCommands.insert(n); };
         ed.platform.readClipboard = [fakeClipboard]() -> std::optional<std::wstring> { return *fakeClipboard; };
         ed.platform.writeClipboard = [fakeClipboard](const std::wstring& s) { *fakeClipboard = s; };
         try {
@@ -393,6 +398,11 @@ int conformance(const std::wstring& out, const std::vector<std::wstring>& script
     const std::string u8 = wideToUtf8(report.text);
     std::ofstream o(fs::path(outPath), std::ios::binary | std::ios::trunc);
     o.write(u8.data(), static_cast<std::streamsize>(u8.size()));
+    std::wstring names;
+    for (const auto& n : coveredCommands) names += n + L"\n";
+    const std::string cov = wideToUtf8(names);
+    std::ofstream c(fs::path(outPath + L".coverage"), std::ios::binary | std::ios::trunc);
+    c.write(cov.data(), static_cast<std::streamsize>(cov.size()));
   };
   for (const auto& s : scripts) {
     ++total;

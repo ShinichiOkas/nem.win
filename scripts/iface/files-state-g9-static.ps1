@@ -40,7 +40,9 @@ function Test-FsG9Static([hashtable]$Ctx) {
     $iBuild = $ips.IndexOf('build.ps1")')
     $iRun = $ips.IndexOf('Get-Process -Name "nem"')
     $iSelf = $ips.IndexOf('scripts\selftest.ps1')
-    $running = ($iRun -ge 0) -and ($iBuild -gt $iRun) -and ($ips -match 'Fail "nem is running') -and ($ips -notmatch 'Stop-Process|taskkill')
+    # 本体（nem.exe）が走っていれば止めずに致命（Fail）・止めてよいのは置き先の補助プロセス（nem-mcp・nem-agent）だけ（$helpers を Stop-Process -Id が 1 か所。taskkill は無い）。
+    $helperStop = ([regex]::Matches($ips, 'Stop-Process')).Count -eq 1 -and ($ips -match 'Stop-Process -Id \$helper\.Id') -and ($ips -notmatch 'taskkill') -and ($ips -match '\$proc\.ProcessName -eq "nem"') -and ($ips.IndexOf('Fail "nem is running') -lt $ips.IndexOf('Stop-Process'))
+    $running = ($iRun -ge 0) -and ($iBuild -gt $iRun) -and ($ips -match 'Fail "nem is running') -and $helperStop
     $selftest = ($iSelf -ge 0) -and ($iBuild -gt $iSelf) -and ($ips -match 'Fail "selftest failed') -and (Test-Path -LiteralPath (Join-Path $Ctx.Root "scripts\selftest.ps1"))
     $moveAside = ($ips -match '\[System\.IO\.File\]::Delete\(\$dest\)') -and ($ips -notmatch '\[System\.IO\.File\]::Move\(\$dest')
     $mcpEx = $inst -match "claude mcp add nem"

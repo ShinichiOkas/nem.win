@@ -1,4 +1,4 @@
-﻿# インストーラの試験（files-state.md 5.1）: 稼働中の nem があれば止めずに致命・自己検査が失敗なら配置しない・消してから置く・.deleteme の残骸の掃除。
+﻿# インストーラの試験（files-state.md 5.1）: 稼働中の nem（nem.exe）があれば止めずに致命・置き先の補助プロセス（nem-mcp.exe・nem-agent.exe）は止めて続ける（別の場所のものは止めない）・自己検査が失敗なら配置しない・消してから置く・.deleteme の残骸の掃除。
 #   powershell -File tests\install\run.ps1
 # 隔離: 置き先・ビルドの場所・NEM_HOME・USERPROFILE・LOCALAPPDATA は out\install-test\<pid> の下。利用者の置き先・インストール済みの nem・~\.nem・稼働中の nem には触れない（止めない）。
 # ビルドはしない（-NoBuild・偽のビルドの場所・偽の自己検査の台本）。レジストリ・スタートメニューは触らない（NEM_NO_SHELL_REGISTER・-NoShortcut）。
@@ -30,7 +30,7 @@ function Run-Install([string]$dir, [string]$selftest) {
     $o = & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "install.ps1") -InstallDir $dir -BuildDir $build -NoBuild -NoShortcut -SelfTest $selftest 2>&1 | Out-String
     return @{ code = $LASTEXITCODE; out = $o }
 }
-$dummy = $null
+$dummy = $null; $helpers = @(); $mainP = $null; $agentP = $null; $other = $null
 try {
     # 1. 正常: 自己検査が通り、稼働中の nem が無ければ置く（置いた物は build と同じ）。残骸の .deleteme は掃除する
     $d1 = Join-Path $work "bin1"
@@ -68,6 +68,40 @@ try {
     $r = Run-Install $d2 $okTest
     Check "2c after it quit: install succeeds and replaces by delete-then-place" (($r.code -eq 0) -and ((Hash $runExe) -eq (Hash (Join-Path $build "nem.exe")))) $r.out
 
+    # 4. 補助プロセス（nem-mcp.exe・nem-agent.exe）: 置き先で走っていれば止めて置く。別の置き先で走っているものは止めない。nem.exe も走っていれば致命で、補助も止めない
+    $d4 = Join-Path $work "bin4"
+    $d5 = Join-Path $work "bin5"
+    New-Item -ItemType Directory -Force -Path $d4, $d5 | Out-Null
+    $helpers = @()
+    foreach ($n in "nem-mcp.exe", "nem-agent.exe") {
+        Copy-Item -LiteralPath $ping -Destination (Join-Path $d4 $n)
+        $h = Start-Process -FilePath (Join-Path $d4 $n) -ArgumentList "-n", "300", "127.0.0.1" -PassThru -WindowStyle Hidden
+        $null = $h.Handle
+        $helpers += $h
+    }
+    Copy-Item -LiteralPath $ping -Destination (Join-Path $d5 "nem-mcp.exe")
+    $other = Start-Process -FilePath (Join-Path $d5 "nem-mcp.exe") -ArgumentList "-n", "300", "127.0.0.1" -PassThru -WindowStyle Hidden
+    $null = $other.Handle
+    Start-Sleep -Milliseconds 800
+    $r = Run-Install $d4 $okTest
+    Check "4 helpers running: install succeeds" ($r.code -eq 0) $r.out
+    Check "4 helpers running: nem-mcp.exe and nem-agent.exe under the install dir were stopped" (($helpers | Where-Object { -not $_.WaitForExit(10000) }).Count -eq 0)
+    Check "4 helpers running: the message says they were stopped" ($r.out -match "stopping helper nem-mcp\.exe" -and $r.out -match "stopping helper nem-agent\.exe")
+    Check "4 helpers running: the files are replaced by the build" ((Hash (Join-Path $d4 "nem-mcp.exe")) -eq (Hash (Join-Path $build "nem-mcp.exe")))
+    Check "4 helpers running: a nem-mcp.exe running in another dir is untouched" (-not $other.HasExited)
+    # 本体も走っていれば致命（補助も止めない・何も置かない）
+    $d6 = Join-Path $work "bin6"
+    New-Item -ItemType Directory -Force -Path $d6 | Out-Null
+    Copy-Item -LiteralPath $ping -Destination (Join-Path $d6 "nem.exe")
+    Copy-Item -LiteralPath $ping -Destination (Join-Path $d6 "nem-agent.exe")
+    $mainP = Start-Process -FilePath (Join-Path $d6 "nem.exe") -ArgumentList "-n", "300", "127.0.0.1" -PassThru -WindowStyle Hidden
+    $null = $mainP.Handle
+    $agentP = Start-Process -FilePath (Join-Path $d6 "nem-agent.exe") -ArgumentList "-n", "300", "127.0.0.1" -PassThru -WindowStyle Hidden
+    $null = $agentP.Handle
+    Start-Sleep -Milliseconds 800
+    $r = Run-Install $d6 $okTest
+    Check "4b nem.exe and a helper running: fatal, nothing stopped" (($r.code -ne 0) -and ($r.out -match "nem is running") -and (-not $mainP.HasExited) -and (-not $agentP.HasExited)) $r.out
+    foreach ($x in @($mainP, $agentP, $other)) { if ($x -and -not $x.HasExited) { $x.Kill(); $x.WaitForExit(10000) | Out-Null } }
     # 3. 自己検査が失敗: 致命（exit 非 0）・配置しない（新しい置き先に何も置かれない）・ビルドへ進まない
     $d3 = Join-Path $work "bin3"
     $r = Run-Install $d3 $ngTest
@@ -85,6 +119,7 @@ try {
     Check "3c missing selftest script: fatal" (($r.code -ne 0) -and ($r.out -match "selftest script not found"))
 } finally {
     if ($dummy -and -not $dummy.HasExited) { $dummy.Kill(); $dummy.WaitForExit(10000) | Out-Null }
+    foreach ($x in @($helpers) + @($mainP, $agentP, $other)) { if ($x -and -not $x.HasExited) { $x.Kill(); $x.WaitForExit(10000) | Out-Null } }
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }

@@ -2,7 +2,7 @@
 #   powershell -File install.ps1 [-InstallDir <dir>] [-BuildDir <dir>] [-NoBuild] [-SelfTest <script>] [-StartMenuDir <dir>] [-NoShortcut] [-Unregister]
 # 置き先: 1. -InstallDir  2. 環境変数 AGENT_INSTALL_DIR  3. %USERPROFILE%\.local\bin
 # 置くのは nem.exe・nem-mcp.exe・nem-agent.exe と nem-resources\ だけ。作り直し前の nem が同じ置き先にあれば、消してから置く（上書きしない）。
-# 順: [1] 稼働中の nem があれば止めずに致命 → [2] 自己検査（scripts\selftest.ps1）→ [3] ビルド → [4] 確かめ → [5] 置く → [6] スタートメニュー（仕様 files-state.md 5.1）
+# 順: [1] 稼働中の nem があれば止めずに致命（置き先の補助プロセス nem-mcp・nem-agent は止めて続ける）→[2] 自己検査（scripts\selftest.ps1）→ [3] ビルド → [4] 確かめ → [5] 置く → [6] スタートメニュー（仕様 files-state.md 5.1）
 # レジストリはこの台本では書かない。nem は起動の時に自分で HKCU に「プログラムから開く」・右クリックの項目・nemac:
 #   （nem.exe でない exe が持っていれば取らない）を登録し、開いたファイルをジャンプリストの最近に足す（W-24）。
 #   止めるのは環境変数 NEM_NO_SHELL_REGISTER。
@@ -52,19 +52,27 @@ if ($Unregister) {
     exit 0
 }
 
-Step "[1/6] running nem check (files-state.md 5.1: a running nem is never stopped; this is fatal)"
-# 稼働中の nem（置き先の nem.exe・nem-mcp.exe・nem-agent.exe を実行中のプロセス）があれば、止めずに致命で終える（利用者が作業中かもしれない）。
-# 何も作らず・何も置かない・何も消さない。見るのは置き先の実行ファイルのパスと一致するものだけ（別の場所の nem は関係ない）
+Step "[1/6] running nem check (files-state.md 5.1: a running nem is never stopped and is fatal; the helpers nem-mcp.exe and nem-agent.exe under the install dir are stopped)"
+# 稼働中の nem（置き先の nem.exe を実行中のプロセス）があれば、止めずに致命で終える（利用者が作業中かもしれない）。何も作らず・何も置かず・何も消さない。
+# 補助プロセス（置き先の nem-mcp.exe・nem-agent.exe。Claude Code などのクライアントや本体が起こす。使用中の実行ファイルは消せない）は、止めて先へ進む。
+# 見るのは置き先の実行ファイルのパスと一致するものだけ（別の場所の nem・nem-mcp は関係なく、止めない）
 $running = @()
+$helpers = @()
 foreach ($proc in @(Get-Process -Name "nem", "nem-mcp", "nem-agent" -ErrorAction SilentlyContinue)) {
     $path = $null
     try { $path = $proc.Path } catch { }
-    if ($path -and ((Split-Path -Parent $path).TrimEnd('\') -ieq $InstallDir.TrimEnd('\'))) { $running += "$($proc.ProcessName).exe (pid $($proc.Id))" }
+    if (-not ($path -and ((Split-Path -Parent $path).TrimEnd('\') -ieq $InstallDir.TrimEnd('\')))) { continue }
+    if ($proc.ProcessName -eq "nem") { $running += "$($proc.ProcessName).exe (pid $($proc.Id))" } else { $helpers += $proc }
 }
 if ($running.Count) {
-    Fail "nem is running from $InstallDir : $($running -join ', '). It is not stopped. Quit it (and the clients that use nem-mcp) and run the install again; nothing was built or installed"
+    Fail "nem is running from $InstallDir : $($running -join ', '). It is not stopped. Quit it and run the install again; nothing was built or installed"
 }
-Step "OK: no running nem under $InstallDir"
+foreach ($helper in $helpers) {
+    Step "stopping helper $($helper.ProcessName).exe (pid $($helper.Id)) under $InstallDir"
+    try { Stop-Process -Id $helper.Id -Force -ErrorAction Stop } catch { }
+    if (-not $helper.WaitForExit(15000)) { Fail "could not stop $($helper.ProcessName).exe (pid $($helper.Id)); nothing was built or installed" }
+}
+Step "OK: no running nem under $InstallDir$(if ($helpers.Count) { " ($($helpers.Count) helper process(es) stopped)" })"
 
 Step "[2/6] selftest (the install is stopped when it fails; nothing is placed)"
 # 自己検査（selftest 相当。scripts\selftest.ps1: 窓も要らない単体の確かめ 3 種を作って走らせる）を通してからビルドし、置く。失敗なら配置しない・致命

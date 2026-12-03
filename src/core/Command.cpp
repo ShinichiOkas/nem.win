@@ -149,6 +149,7 @@ Value CommandRegistry::execute(const Command& c, Value checkedArgs, bool interac
     // 4. 記録（run で・recordable・実装済み。本体の前）
     if (interactive && c.recordable && invocationObserver) invocationObserver(recordedInvocation(c, checkedArgs));
     // 5. 本体
+    if (executeObserver) executeObserver(c.name);
     Value result;
     ++depth_;
     try {

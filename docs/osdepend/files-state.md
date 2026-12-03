@@ -71,7 +71,7 @@ CLAUDE.md の全プロジェクト共通の規則（install.bat の作法・exe 
 | `nem-mcp.exe` | 同上 |
 
 - リポジトリの根に `install.bat` を置く。先頭で `cd /d "%~dp0"`。手順を `[n/N]` で出す。必須の手順の失敗は `exit /b 1`。
-- 稼働中の `nem.exe` があれば**止めずに**失敗で終える（実装済み。`install.ps1` の `[1/6]`。置き先の `nem.exe`・`nem-mcp.exe`・`nem-agent.exe` を実行中のプロセスがあれば、何もビルドも配置もせず exit 1。別の場所の nem は見ない。`nem-mcp.exe`（Claude Code などが起こす）も使用中の実行ファイルは消せないので同じく致命にする）。
+- 稼働中の `nem.exe`（編集中の本体）があれば**止めずに**失敗で終える（実装済み。`install.ps1` の `[1/6]`。置き先の `nem.exe` を実行中のプロセスがあれば、何もビルドも配置もせず exit 1。別の場所の nem は見ない）。補助プロセス `nem-mcp.exe`（Claude Code などが起こす）・`nem-agent.exe` は、置き先のパスのものだけを `Stop-Process` で止めて先へ進む（使用中の実行ファイルは消せないため。2026-12-03 利用者の指示「kill しろ」。別の置き先で走っているものは止めない。本体が稼働中なら補助も止めずに致命）。
 - selftest を通してからビルドし、置く（実装済み。`[2/6]` で `scripts\selftest.ps1`: 窓も WebView2 も要らない単体の確かめ `nem-package-test`・`nem-term-test`・`nem-term-spec` を作って走らせ、失敗なら exit 1・何も置かない）。実行ファイルは上書きでなく消してから置く（`[5/6]`。使用中の物を退けて続ける作りはしない）。試験は `tests\install\run.ps1`（隔離。`regress.ps1` から走る）。
 - URL スキーム `nemac` を `HKCU\Software\Classes\nemac` に登録する。
 - バッチは ASCII・CRLF（`.gitattributes` で `*.bat text eol=crlf`）。

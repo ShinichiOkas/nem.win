@@ -71,9 +71,12 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験 D2（罫�
 # 共通仕様との適合（nem.win と docs\spec の二者だけ。nem.mac は見ない。差は全部エラー）: 振る舞いの台本（scripts\conformance.ps1。登録簿の突き合わせは上の iface-diff）。
 # 25-js-generate・30-doctor は共通の実行器が setup.llm の偽の提供元（プロセス内・127.0.0.1 だけ）で通す（#71）。下の generate-test・doctor-test は、
 # 本体が提供元へ送った要求の形も python の偽の提供元で調べる追加の確かめ。tests\conformance-setup は setup.home・setup.args（packages.md §12.1）の自前の台本
-& $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe
+$covDir = Join-Path $root "build\coverage"   # 台本が走らせたコマンドの名前の一覧（scripts\script-coverage.ps1 が束ねる）
+New-Item -ItemType Directory -Force -Path $covDir | Out-Null
+Get-ChildItem -LiteralPath $covDir -Filter "*.txt" -ErrorAction SilentlyContinue | Remove-Item -Force
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -CoverageOut (Join-Path $covDir "spec.txt")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL conformance（共通仕様との差。scripts\conformance.ps1 の出力を見る）"; exit 1 }
-& $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\conformance-setup")
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\conformance-setup") -CoverageOut (Join-Path $covDir "setup.txt")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL conformance-setup（setup.home・setup.args の台本。scripts\conformance.ps1 -ScriptDir tests\conformance-setup の出力を見る）"; exit 1 }
 # 外部コマンドの失敗の案内（別の行）・場所の行の形（S-11・S-16）: 偽の子で確かめる
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "external-test.ps1") -Exe $Exe
@@ -89,8 +92,14 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL doctor-test（30-doctor。scripts\do
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "bindings-test.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL bindings-test（bindings.js の読み込み・起動の誤り・定義した場所。scripts\bindings-test.ps1 の出力を見る）"; exit 1 }
 # キー状態と読み取りの順（AD-1 段 2 の独立レビュー A1・A2。nem.mac の台本に載るまでの自前の台本 tests\ad1-state）
-& $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\ad1-state")
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\ad1-state") -CoverageOut (Join-Path $covDir "ad1-state.txt")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL ad1-state（キー状態と読み取りの順の台本。scripts\conformance.ps1 -ScriptDir tests\ad1-state の出力を見る）"; exit 1 }
+# どの台本からも呼ばれないコマンドが 0 件（AD-1: 全コマンドが台本から対話なしで呼べ、確かめられる。conformance.md「全コマンドが台本から走る」。0 件でなければ失敗）。
+# 上の 3 回の実行器が書いた一覧を束ねて、今の exe の登録簿（--dump-registry）と突き合わせる
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "script-coverage.ps1") -Exe $Exe -Files (Join-Path $covDir "spec.txt"), (Join-Path $covDir "setup.txt"), (Join-Path $covDir "ad1-state.txt")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL script-coverage（どの台本からも呼ばれないコマンドがある。scripts\script-coverage.ps1 の出力を見て、台本に足す）"; exit 1 }
+& $ps -NoProfile -File (Join-Path $root "tests\script-coverage\run.ps1") -Exe $Exe
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL script-coverage の試験（検査が欠けた一覧を見逃す）"; exit 1 }
 # ファイル・保存・IME・JS の回復（S-28・S-30・S-37・S-39・S-48・S-62）: 台本 tests\files-state・tests\conformance-setup と、自動の打鍵（scripts\files-state-test.ps1）
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "files-state-test.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL files-state-test（scripts\files-state-test.ps1 の出力を見る）"; exit 1 }
