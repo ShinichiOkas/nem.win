@@ -62,7 +62,7 @@ std::optional<std::wstring> eventText(const std::wstring& keyName);
 std::optional<std::wstring> quotedCharText(const std::wstring& keyName);
 // ESC か（Meta の前置き。keys §4.3）
 bool isEscapeKey(const std::wstring& keyName);
-// 8 進数の字コードの入力を終える打（RET・SPC。read-quoted-char はこの打を食う）
+// 8 進数の字コードの入力を終える打のうち、捨てられる打（RET だけ。read-quoted-char はこの打を食い、ほかの終わりの打はその打として処理される）
 bool endsQuotedNumber(const std::wstring& keyName);
 
 // マウスのボタンを離した事象か（<mouse-1>・<drag-mouse-1>・<double-mouse-1>・<triple-mouse-1>。修飾は問わない）。

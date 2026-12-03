@@ -157,7 +157,7 @@ bool isEscapeKey(const std::wstring& keyName) { return normalize(keyName) == L"E
 
 bool endsQuotedNumber(const std::wstring& keyName) {
     const std::wstring n = normalize(keyName);
-    return n == L"RET" || n == L"SPC";
+    return n == L"RET";  // Emacs の read-quoted-char は RET だけを捨てる（SPC はほかの打と同じに、その打として処理する）
 }
 
 bool isQuitKey(const std::wstring& keyName) {
