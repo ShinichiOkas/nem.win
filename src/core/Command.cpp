@@ -138,7 +138,7 @@ Value CommandRegistry::execute(const Command& c, Value checkedArgs, bool interac
         if (auto ro = hooks.readOnlyBufferName()) throw NemError(L"Buffer is read-only: " + *ro);
     }
     // 2.5. 外で書き換わったファイルの最初の編集（問う呼び出しは、答えの後に本体を走り直す）
-    if (c.modifying && hooks.supersession) {
+    if ((c.modifying || c.name == L"yank") && hooks.supersession) {  // yank は読み取り専用の検査が本体なので modifying ではない（端末の char モード）が、ファイルのバッファへ書くので問う
         if (hooks.supersession(c, interactive && !replaying, [this, c, checkedArgs, interactive] { execute(c, checkedArgs, interactive, false); })) return Value::null();
     }
     // 外（MCP・JS・ツール）から読むだけのコマンドを呼んでも、利用者の操作のつながり

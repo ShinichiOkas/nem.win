@@ -366,7 +366,17 @@ class QueryReplaceState final : public KeyState {
   void answer(Editor& ed, wchar_t a) {
     ed.clearMessage();
     if (a != L'^' || q_->canGoBack()) q_->note(a);
-    if (!q_->answer(a)) exitWithRecord(ed);
+    bool more = false;
+    try {
+      more = q_->answer(a);
+    } catch (const NemError&) {
+      // 書き換えを拒まれた（外で書き換わったファイル・読み取り専用など）: Emacs と同じく誤りで query-replace を抜ける（誤りの文をそのまま出す）
+      const auto keep = q_;
+      ed.popKeyState(this);
+      keep->abandon();
+      throw;
+    }
+    if (!more) exitWithRecord(ed);
     ed.dirty = true;
   }
   // query-replace-exit 以外で終わる（. ! で全部済んだ）・quit: 結果の記録とまとめのメッセージ

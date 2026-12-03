@@ -85,6 +85,28 @@ void Editor::insertText(const std::wstring& text, long long count) {
     indentLine(b, b.currentLine());
 }
 
+// 外で書き換わったファイルの確かめの判定（入口 ⑴〔コマンドの実行の手順〕と ⑵〔バッファの書き換えの直前〕が共有する。files-state §3.3）。
+// 対象はファイルを訪れていて、まだ変更の印が立っていないバッファ。y と答えた書き換えの間（supersessionApproved）は問わない。
+bool Editor::supersessionThreat(Buffer& b) {
+  if (b.isMinibuffer || !b.file.path || b.modified() || b.file.lastWrite == 0) return false;
+  if (impl_->supersessionApproved == b.id.v) return false;  // y と答えた書き換えの続き
+  if (!modifiedOutside(b.file)) return false;
+  if (b.file.approvedWrite != 0) {  // y と答えた書き換えの続き（query-replace の置換など）。ファイルがまた書き換わって時刻が変われば、また問う
+    const auto t = lastWriteTime(*b.file.path);
+    if (t && *t == b.file.approvedWrite) return false;
+  }
+  // 中身が同じなら問わない（Emacs の userlock--check-content-unchanged。時刻だけ覚え直す）
+  try {
+    const LoadResult r = loadFile(*b.file.path, b.file.coding.encoding);
+    if (r.existed && r.text == b.allText()) {
+      b.file.lastWrite = r.lastWrite;
+      return false;
+    }
+  } catch (const NemError&) {
+  }
+  return true;
+}
+
 void Editor::installExecuteHooks() {
   Editor* e = this;
   commands_.hooks.readOnlyBufferName = [e]() -> std::optional<std::wstring> {
@@ -97,21 +119,7 @@ void Editor::installExecuteHooks() {
   // 開いた・保存した後に外で書き換わっていて（かつ中身がバッファと違い）、まだ変更していないバッファだけ。
   commands_.hooks.supersession = [e](const Command&, bool askable, std::function<void()> resume) -> bool {
     Buffer& b = e->working();
-    if (b.isMinibuffer || !b.file.path || b.modified() || b.file.lastWrite == 0) return false;
-    if (e->impl_->supersessionApproved == b.id.v) {  // y と答えた後の走り直し
-      e->impl_->supersessionApproved = 0;
-      return false;
-    }
-    if (!modifiedOutside(b.file)) return false;
-    // 中身が同じなら問わない（Emacs の userlock--check-content-unchanged。時刻だけ覚え直す）
-    try {
-      const LoadResult r = loadFile(*b.file.path, b.file.coding.encoding);
-      if (r.existed && r.text == b.allText()) {
-        b.file.lastWrite = r.lastWrite;
-        return false;
-      }
-    } catch (const NemError&) {
-    }
+    if (!e->supersessionThreat(b)) return false;
     if (!askable) throw NemError(fileNameOf(*b.file.path) + L" changed on disk; edit not confirmed");  // 問えない呼び出し（JS・外の口・マクロの再生）
     e->askSupersession(b.id, std::move(resume));
     return true;

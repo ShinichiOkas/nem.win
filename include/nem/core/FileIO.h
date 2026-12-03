@@ -80,6 +80,7 @@ struct FileState {
     std::optional<Encoding> readExplicit;  // revert-buffer-with-coding-system で指定して読んだ文字コード
     std::optional<FileCoding> saveExplicit;// set-buffer-file-coding-system で明示した coding
     unsigned long long lastWrite = 0;      // 読んだ・書いたときのファイルの最終更新時刻（0 は無い）
+    unsigned long long approvedWrite = 0;  // 外で書き換わったファイルの編集に y と答えたときの、ファイルの最終更新時刻。同じ時刻の間は再び問わない（files-state §3.3。0 は無い）
     std::shared_ptr<const Cp932Originals> originals; // cp932 で符号化し直すと変わる行の元のバイト（無ければ空）
 };
 

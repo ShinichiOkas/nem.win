@@ -99,6 +99,9 @@ class Buffer {
   void appendOutput(std::wstring_view s);
 
   bool readOnly() const;                         // 中身は ModeRegistry（Editor::setReadOnly で変える）
+  // バッファへの書き換えの直前（変更の印がまだ無いときだけ）に呼ぶ。外で書き換わったファイルの確かめ（files-state §3.3 の入口 ⑵。Editor が入れる）。
+  // 誤りは NemError を投げて何も変えない。insert・insertAtPoint・erase・replace・setTextKeepingUndo の書き換えが通る
+  std::function<void(Buffer&)> prepareToModify;
 
   // 機能ごとの状態（Dired の一覧・compile の出力の場所・端末の画面など）。鍵は機能の名前。
   std::map<std::wstring, std::shared_ptr<void>> data;
@@ -386,6 +389,9 @@ class Editor {
   void yOrN(const std::wstring& prompt, std::function<void(bool)> done);     // y/n の 1 打
   // 外で書き換わったファイルの最初の編集の問い（Emacs の ask-user-about-supersession-threat。y・n・r・C-h を 1 打で）。y なら resume を呼ぶ
   void askSupersession(BufferId id, std::function<void()> resume);
+  // 外で書き換わったファイルの確かめ（Emacs の prepare_to_modify_buffer の lock_file の部分。files-state §3.3）。開いた・保存した後にファイルが外で書き換わっていて、
+  // 中身がバッファと違い、まだ変更していないバッファなら true（y と答えた書き換えの間は false）。中身が同じなら覚えた時刻だけ更新して false
+  bool supersessionThreat(Buffer& b);
   bool minibufferActive() const;
   bool minibufferSelected() const;          // 開いていて、ミニバッファの窓を選んでいる
   void leaveMinibuffer(WindowId to);        // ミニバッファの窓から to へ移る（閉じた時に戻る窓も to になる）

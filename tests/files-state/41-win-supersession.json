@@ -1,6 +1,6 @@
 {
   "name": "41-win-supersession",
-  "doc": "nem.win の自前の台本（S-37 第 2 段・S-38）: 外で書き換わったファイルの最初の編集の前の問い（y・n・r・C-h・C-g・中身が同じなら問わない・対話でない呼び出しは誤り）と、対話の kill-buffer の確認（yes・no・save and then kill）",
+  "doc": "nem.win の自前の台本（S-37 第 2 段・S-38）: 外で書き換わったファイルの最初の編集の前の問い（y・n・r・C-h・C-g・中身が同じなら問わない・対話でない呼び出しは誤り）と、対話の kill-buffer の確認（yes・no・save and then kill）。入口 ⑵（files-state §3.3）: コマンドの入口を通らない道（set-buffer-text〔nem.setBufferText〕・replace-text・apply-patch・create-file）も、バッファの書き換えの直前に同じ確かめをして誤りにし、何も変えない",
   "setup": {
     "files": {
       "s1.txt": "orig\n",
@@ -12,7 +12,11 @@
       "s7.txt": "orig\n",
       "k1.txt": "orig\n",
       "k2.txt": "orig\n",
-      "k3.txt": "orig\n"
+      "k3.txt": "orig\n",
+      "m1.txt": "orig\n",
+      "m2.txt": "orig\n",
+      "m3.txt": "orig\n",
+      "m4.txt": "orig\n"
     }
   },
   "steps": [
@@ -483,6 +487,203 @@
         "code": "String(nem.call(\"buffer-list\").map(function(b){return b.name}).indexOf(\"k3.txt\")>=0)"
       },
       "expect": "false"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "m1.txt"
+      },
+      "expect": "m1.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmpm1"
+      },
+      "expect": "tmpm1"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "hi"
+      }
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "m1.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "m1.txt"
+      },
+      "expect": "m1.txt"
+    },
+    {
+      "call": "set-buffer-text",
+      "args": {
+        "name": "m1.txt",
+        "text": "new"
+      },
+      "error": true
+    },
+    {
+      "call": "buffer-string",
+      "expect": "orig\n"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "m2.txt"
+      },
+      "expect": "m2.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmpm2"
+      },
+      "expect": "tmpm2"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "hi"
+      }
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "m2.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "m2.txt"
+      },
+      "expect": "m2.txt"
+    },
+    {
+      "call": "replace-text",
+      "args": {
+        "old": "orig",
+        "new": "N",
+        "buffer": "m2.txt"
+      },
+      "error": true
+    },
+    {
+      "call": "buffer-string",
+      "expect": "orig\n"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "m3.txt"
+      },
+      "expect": "m3.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmpm3"
+      },
+      "expect": "tmpm3"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "hi"
+      }
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "m3.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "m3.txt"
+      },
+      "expect": "m3.txt"
+    },
+    {
+      "call": "apply-patch",
+      "args": {
+        "patch": "@@ -1,1 +1,1 @@\n-orig\n+N\n",
+        "buffer": "m3.txt"
+      },
+      "error": true
+    },
+    {
+      "call": "buffer-string",
+      "expect": "orig\n"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "m4.txt"
+      },
+      "expect": "m4.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmpm4"
+      },
+      "expect": "tmpm4"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "hi"
+      }
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "m4.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "m4.txt"
+      },
+      "expect": "m4.txt"
+    },
+    {
+      "call": "create-file",
+      "args": {
+        "path": "m4.txt",
+        "text": "x"
+      },
+      "error": true
+    },
+    {
+      "call": "buffer-string",
+      "expect": "orig\n"
     }
   ]
 }

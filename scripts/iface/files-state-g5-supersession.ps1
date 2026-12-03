@@ -32,7 +32,7 @@ function Invoke-FsG5SuperOnce([hashtable]$Ctx) {
         $w = Join-Path (Split-Path $h -Parent) "work"
         if (Test-Path -LiteralPath $w) { Remove-Item -LiteralPath $w -Recurse -Force }
         New-Item -ItemType Directory -Force -Path $w | Out-Null
-        foreach ($n in @("e1", "d1", "a", "c", "k1", "k2", "k3", "k4", "k5", "s1", "s2", "s3")) { Write-F (Join-Path $w "$n.txt") "orig`n" }
+        foreach ($n in @("e1", "d1", "a", "c", "k1", "k2", "k3", "k4", "k5", "s1", "s2", "s3", "m1", "m2", "m3", "m4", "q1")) { Write-F (Join-Path $w "$n.txt") "orig`n" }
     }
     $w = Join-Path $d "work"
     $wj = $w.Replace([string][char]92, "/")
@@ -49,6 +49,7 @@ function Invoke-FsG5SuperOnce([hashtable]$Ctx) {
     $L += (Open "k3") + (Ext "k3") + @("type Z", "key r", "sleep 300", "dump")                                                                          # D15
     $L += (Open "k4") + (Ext "k4") + @("type Z", "key ?", "dump", "key C-g", "dump")                                                                    # D16 D17
     $L += (Open "k5") + (Ext "k5") + @("type Z", "key C-]", "dump")                                                                                     # D18
+    $L += (Open "q1") + (Ext "q1") + @("key M-%", "type orig", "key RET", "type N", "key RET", "sleep 500", "dump", "key y", "sleep 500", "key y", "sleep 600", "dump")                          # D19 D20（query-replace: 入口で問い・y の後の置換の続きでは再び問わない）
     $text = Invoke-IfaceDrive $Ctx $d $L
     [System.IO.File]::WriteAllText((Join-Path $d "run1.txt"), $text, $script:Utf8)
     $Dm = Get-FsDumps $text
@@ -66,6 +67,17 @@ function Invoke-FsG5SuperOnce([hashtable]$Ctx) {
         "nem.call('write-file', {path: W + '/s3.txt'}); nem.call('switch-to-buffer', {name: 's3.txt'}); R.s3b = t(function () { return nem.call('insert', {text: 'B'}); }); R.s3Text = nem.bufferString();",
         "nem.call('switch-to-buffer', {name: 'tmp5'}); nem.call('insert', {text: 'w'}); R.wfExisting = t(function () { nem.call('write-file', {path: W + '/s3.txt'}); return 'noerr'; });"
     )
+    # 入口 ⑵: コマンドの入口を通らない道（nem.setBufferText・replace-text・apply-patch・create-file）。外の書き換え（別バッファの write-file）の後に呼ぶ
+    $ops = @(
+        @("m1", "nem.setBufferText('m1.txt', 'new'); return 'noerr';"),
+        @("m2", "return nem.call('replace-text', {old: 'orig', new: 'N', buffer: 'm2.txt'});"),
+        @("m3", "return nem.call('apply-patch', {patch: '@@ -1,1 +1,1 @@\n-orig\n+N\n', buffer: 'm3.txt'});"),
+        @("m4", "return nem.call('create-file', {path: W + '/m4.txt', text: 'x'});"))
+    foreach ($o in $ops) {
+        $n = $o[0]
+        $stmts += "nem.call('find-file', {path: W + '/$n.txt'}); nem.call('switch-to-buffer', {name: 'tmp$n'}); nem.call('insert', {text: 'hi'});"
+        $stmts += "nem.call('write-file', {path: W + '/$n.txt'}); nem.call('switch-to-buffer', {name: '$n.txt'}); R.$n = t(function () { $($o[1]) }); R.${n}Text = nem.bufferString();"
+    }
     $before = @(); foreach ($s in $stmts) { $before += @("key M-:", "type $s", "key RET", "sleep 150") }
     $r2 = Invoke-FsRun $Ctx $d "JSON.stringify(R)" @() $before
     $R = ConvertFrom-Json $r2.result
@@ -121,8 +133,16 @@ function Invoke-FsG5SuperOnce([hashtable]$Ctx) {
     $why13 = "commands=$(@($cmdNames | Where-Object { $_ -like 'supersession-threat*' }) -join ',') keymap=$(($kmMap.Keys | Sort-Object) -join ' ')"
     # #14 確かめは書き換えるコマンド全般の共通の入口に 1 か所
     $cnt14 = ([regex]::Matches($blob, "edit not confirmed")).Count
-    $s14 = ($cnt14 -eq 1) -and ($blob -match "c\.modifying && hooks\.supersession")
-    $why14 = "文言の出現=$cnt14"
+    $edit = "edit not confirmed"
+    $t14 = @(
+        ($cnt14 -le 3), ($blob -match "hooks\.supersession"), ($blob -match "prepareToModify"),
+        ([string]$R.m1 -eq "ERR m1.txt changed on disk; $edit"), ($R.m1Text -eq "orig`n"),
+        ([string]$R.m2 -eq "ERR m2.txt changed on disk; $edit"), ($R.m2Text -eq "orig`n"),
+        ([string]$R.m3 -eq "ERR m3.txt changed on disk; $edit"), ($R.m3Text -eq "orig`n"),
+        ([string]$R.m4 -eq "ERR m4.txt changed on disk; $edit"), ((Disk "m4") -eq "hi"),
+        ($Dm[19].echo -eq "q1.txt changed on disk; really edit the buffer? (y, n, r or C-h) "), ($Dm[20].first -match "^N$"), ($Dm[20].mode -match "\*\*"), ($Dm[20].echo -notmatch "changed on disk"))
+    $s14 = -not ($t14 -contains $false)
+    $why14 = "偽の項=$((0..($t14.Count-1) | Where-Object { -not $t14[$_] }) -join ',') 文言の出現=$cnt14 m1=$($R.m1) m2=$($R.m2) m3=$($R.m3) m4=$($R.m4)/$(Disk 'm4') D19=$($Dm[19].echo) D20=$($Dm[20].echo)/$($Dm[20].first)"
     # #15 対話でない呼び出しは誤りにして編集しない
     $s15 = ([string]$R.s1 -eq "ERR s1.txt changed on disk; edit not confirmed") -and ($R.s1Text -eq "orig`n")
     $why15 = "s1=$($R.s1) text=$($R.s1Text)"
@@ -138,7 +158,7 @@ function Invoke-FsG5SuperOnce([hashtable]$Ctx) {
     Ver "§3.3#11" "5a972cf8" $s11 $why11
     Ver "§3.3#12" "6331b14b" $s12 $why12
     Ver "§3.3#13" "570c0597" $s13 $why13
-    Ver "§3.3#14" "c067d0cd" $s14 $why14
+    Ver "§3.3#14" "283f499a" $s14 $why14
     Ver "§3.3#15" "b7518bc1" $s15 $why15
     Ver "§3.3#16" "7074b647" $s16 $why16
     Ver "§3.3#4" "1ba11d71" ($s5 -and $s6 -and $s7 -and $s8 -and $s9 -and $s10 -and $s11 -and $s12 -and $s13 -and $s14 -and $s15 -and $s16) "保存の前の確認の箇条のどれかが不合格"

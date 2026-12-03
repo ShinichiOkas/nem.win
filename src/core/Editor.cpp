@@ -65,12 +65,14 @@ static void check(const Status& s) {
 void Buffer::insert(Pos at, std::wstring_view s) {
   checkWritable();
   if (s.empty()) return;
+  if (prepareToModify && !modified_) prepareToModify(*this);
   check(text.insert(text.clamp(at), s));
   modified_ = true;
 }
 void Buffer::insertAtPoint(std::wstring_view s) {
   checkWritable();
   if (s.empty()) return;
+  if (prepareToModify && !modified_) prepareToModify(*this);
   const Pos at = point();
   const Pos before = text.size();
   check(text.insert(at, s));
@@ -83,6 +85,7 @@ void Buffer::erase(Pos start, Pos end) {
   end = text.clamp(end);
   if (start > end) std::swap(start, end);
   if (start == end) return;
+  if (prepareToModify && !modified_) prepareToModify(*this);
   check(text.erase(start, end));
   modified_ = true;
 }
@@ -91,6 +94,7 @@ void Buffer::replace(Pos start, Pos end, std::wstring_view s) {
   start = text.clamp(start);
   end = text.clamp(end);
   if (start > end) std::swap(start, end);
+  if (prepareToModify && !modified_ && !(start == end && s.empty())) prepareToModify(*this);
   check(text.replace(start, end, s));
   modified_ = true;
 }
@@ -107,6 +111,7 @@ void Buffer::setTextKeepingUndo(std::wstring_view s) {
     return;
   }
   if (allText() != s) {
+    if (prepareToModify && !modified_) prepareToModify(*this);
     const Pos p = point();
     text.undoBoundary();  // 直前に打った分と同じ束にしない（取り消しのやり直しが無いので戻しすぎない）
     check(text.replace(0, size(), s));
@@ -216,6 +221,9 @@ Buffer& Editor::createBuffer(const std::wstring& base) {
   b->directory = dir;
   b->internal = name == L" *Minibuf*";  // 空白で始まる名前を一般に隠す規則は無い（concepts §2.2）
   b->modeRegistry_ = &modes_;
+  b->prepareToModify = [this](Buffer& x) {  // 書き換えの直前の確かめ（files-state §3.3 の入口 ⑵）
+    if (supersessionThreat(x)) throw NemError(fileNameOf(*x.file.path) + L" changed on disk; edit not confirmed");
+  };
   Buffer& r = *b;
   impl_->buffers[id] = std::move(b);
   impl_->mru.insert(impl_->mru.begin(), id);
