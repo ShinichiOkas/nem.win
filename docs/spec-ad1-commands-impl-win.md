@@ -193,9 +193,14 @@ nem.mac には AppleScript・サービス・Dock メニュー・ドラッグ＆�
 | D-11〜D-18・D-20・D-21（利用者の決定） | 同上 | 利用者の決定（日付つき） | 根拠あり: 大原則 4「利用者が決めた違い」 | 残す |
 | D-22・D-23・T-1〜T-6 | 同上 | 大原則・共通仕様・AD-1・AD-2 | 根拠あり（大原則 1・2／共通仕様 concepts §3.4／AD-1・AD-2） | 残す |
 | G-07（nem.win にも同じ型の逸脱） | 同上 | 基線が残る | 基線 0 になり、`ad1-check` の見える範囲では解消 | **解消と記した**（検査の限界は #57） |
-| W-3（`llm.json`） | `docs/decisions.md` | 「nem.mac が UserDefaults のままでも」 | 根拠あり: 共通仕様 files-state §の推奨（両実装とも `<状態の置き場>/llm.json`）。理由を Mac の現状にしない | 根拠を共通仕様に書き直した |
+| W-3（`llm.json`） | `docs/decisions.md` | 「nem.mac が UserDefaults のままでも」 | 根拠あり: 共通仕様 files-state.md の「状態の置き場」の表（LLM の選択の行）の推奨（両実装とも `<状態の置き場>/llm.json`）。理由を Mac の現状にしない | 根拠を共通仕様に書き直した |
 | W-6（`nemac:` を残す） | 同上 | 「改名の益が無ければそのまま」 | 根拠は大原則 4（両版同じ・OS の性能と対立しない）。「そのまま」は理由にならない | 根拠を書き直した |
+| W-5（`git grep --untracked` を nem.mac の `grep -r` に合わせる） | 同上 | 「Mac に合わせる」 | 根拠あり: 大原則 4（見える動き＝探す範囲を同じにする）。OS の道具の選び方は D-09。理由は「Mac がそうだから」でなく、利用者に見える結果を同じにするため | 残す |
+| W-22（Ctrl+Shift+文字は `C-a` として扱う〔mac と同じ〕） | 同上 | 「mac と同じ」 | 根拠あり: 共通仕様 keys.md §2 と大原則 4 | 残す |
+| W-32（画面: 桁より広い字形は縮めず桁の頭から描く） | 同上 | 「nem.mac の `FrameView.swift` と同じ」 | 根拠あり: 共通仕様 display.md §1（決定。S-63 の 3）。実装の写しを理由にしていない | 残す |
+| W-33（暗い表示のメニュー） | 同上 | 「nem.mac のメニューは OS の明暗に従うので同じにする」 | 根拠あり: 大原則 4（見た目を同じにする）と 1（OS の明暗に従う） | 残す |
+| W-16 の osdepend の行（「直すまでは nem.mac の現状が仕様で、nem.win もそれに合わせる」） | `docs/osdepend/platform.md`・nem.mac の `docs/osdepend/platform.md` | 「Mac の現状が仕様・基準」 | **根拠なし**（上の W-16 と同じ） | **撤回して書き直した**（両方） |
 | W-16（「直すまでは nem.mac の現状が仕様」） | 同上 | 「Mac の現状が仕様」 | **根拠なし**。仕様は共通仕様（docs/spec）で、Mac の現状は仕様でない（大原則 5・決め方） | **撤回して書き直した**（共通仕様と Emacs が正） |
 | W-30（マウス「nem.mac の `FrameView.swift` に合わせる」） | 同上 | 「Mac の実装に合わせる」 | **根拠なし**。正は共通仕様 display.md §8・ad1-commands §8.1。違い①②③（ミニバッファのクリック・端末のホイール・押下で状態を終える）は OS の性能と対立しない物で、共通仕様か Emacs の慣習に照らして決め直す。④（ホイールの 1 目盛りの行数は OS の設定）は大原則 1 で残す | **issue #83 と追跡表（S-95）**（期限 2026-12-10） |
 
-見つからなかった物: 上の検索（`ad1-check.ps1`・`ad1-baseline.txt`・`deviations.md`・`decisions.md`・`spec-sync.md`・`src`・`tests` を「恒久」「従来どおり」「今までどおり」「Mac がそう」「過去の整理」「免除」「例外」で検索）で、これ以外に過去を根拠にした例外は無かった。W-20 の「細かいもの」（CRLF・BOM・AltGr など）は項目ごとに根拠が違い（D-04・D-14・Windows のキーボード配列など）、今回の検索の語には当たらなかったので再判定していない。
+検索の範囲: `ad1-check.ps1`・`ad1-baseline.txt`・`deviations.md`・`decisions.md`・`spec-sync.md`・`docs/osdepend/`・`docs/spec-audit/`・`src`・`include`・`tests` を「恒久」「従来どおり」「今までどおり」「Mac がそう」「Mac に合わせ」「過去の整理」「免除」「例外」「現状が仕様」で検索した（上の表が、当たった物の全部）。未確認: `docs/spec-audit/options-js-files.md` の「利用者の内容に関わる振る舞いの変化（どれも nem.mac に合わせた）」は、過去の記録（変更の経緯）で例外の宣言ではないので再判定していない。`docs/spec-audit/iface-diff-baseline.txt` の負債は issue と期限つきで別に管理されている（過去を理由にした例外ではない）。W-20 の「細かいもの」（CRLF・BOM・AltGr など）は項目ごとに根拠が違い（D-04・D-14・Windows のキーボード配列など）、今回の検索の語には当たらなかったので再判定していない。
