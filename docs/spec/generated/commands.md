@@ -29,7 +29,7 @@
 | `c-insert-block` | `C-c C-b (c-mode)` | args:object=null | `null`  | write | ✓ |  | JavaScript で定義 |
 | `c-mode` |  |  | `null`  | write | ✓ |  | C モードにする。C 言語の編集。TAB・RET で字下げ、} で字下げし直す。 |
 | `call-command` |  | **name**:string<br>args:object=`{}` | `any` コマンドの戻り値 | write |  |  | 名前 name のコマンドを引数 args で呼び、戻り値を返す（ツールの一覧に無いコマンドを呼ぶとき） |
-| `call-last-kbd-macro` | `C-x e` `e (kmacro-repeat)` | count:integer=`1` | `null`  | write |  |  | 最後に記録したマクロを count 回流す（C-x e。続けて e で繰り返す。C-u 0 で誤りが出るまで） |
+| `call-last-kbd-macro` | `C-x e` `<repeat-key> (kmacro-repeat)` | count:integer=`1` | `null`  | write |  |  | 最後に記録したマクロを count 回流す（C-x e。続けて e で繰り返す。C-u 0 で誤りが出るまで） |
 | `capitalize-word` | `M-c` |  | `null`  | write |  |  | （未実装）未実装 |
 | `cd` |  | **directory**:string | `string` 新しいディレクトリ | write | ✓ | ✓ | いまのバッファのカレントディレクトリ（default-directory）を directory にする |
 | `clear-minibuffer-history` |  | name:string=null | `null`  | write |  | ✓ | ミニバッファの履歴を消す（name を省くと全部。保存した履歴からも） |

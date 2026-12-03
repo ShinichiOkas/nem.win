@@ -78,8 +78,11 @@ try {
     Ok ((Run $r8) -eq 1 -and $out -match "win:cli.attr.flag/-q.skips") "cli: 実機の -q の効きの違いを検出する"
     $r9 = Fresh "c3"; Edit (Join-Path $r9 "docs\osdepend\platform.md") '| `win:cli.extra.env/NEM_TEST_*` |' '| `win:cli.extra.env/NEM_TEST_X_*` |'
     Ok ((Run $r9) -eq 1 -and $out -match "宣言なし＝バグ）: win:cli.extra.env/NEM_TEST_" -and $out -match "古い宣言.*NEM_TEST_X_") "cli: 宣言の欠落と古い宣言を検出する"
-    $r10 = Fresh "c4"; Remove-Item (Join-Path $r10 "docs\spec-audit\iface-spec-stale.txt")
-    Ok ((Run $r10) -eq 1 -and $out -match "宣言なし＝バグ）: win:cli.missing.install.param/-AppDir") "cli: 仕様が古い物の一覧から外すと失敗する（-AppDir）"
+    $r10 = Fresh "c4"; Edit (Join-Path $r10 "docs\spec\files-state.md") 'install [-InstallDir <dir>]' 'install [-InstallDir <dir>] [-Bogus <dir>]'
+    Ok ((Run $r10) -eq 1 -and $out -match "宣言なし＝バグ）: win:cli.missing.install.param/-Bogus") "cli: 仕様にあって win に無い引数は宣言なしの差として失敗する（-Bogus）"
+    $r10b = Fresh "c4b"; Edit (Join-Path $r10b "docs\spec\files-state.md") 'install [-InstallDir <dir>]' 'install [-InstallDir <dir>] [-Bogus <dir>]'
+    [System.IO.File]::AppendAllText((Join-Path $r10b "docs\spec-audit\iface-spec-stale.txt"), "win:cli.missing.install.param/-Bogus`t#6`t試験用（仕様が古い物の一覧）`n", $u8)
+    Ok ((Run $r10b) -eq 0 -and $out -match "仕様が古い 1") "cli: 仕様が古い物の一覧に載せると仕様が古い物として数え、合否に入れない（-Bogus）"
     $r11 = Fresh "c5"; Edit (Join-Path $r11 "docs\osdepend\platform.md") '| `win:cli.extra.flag/--drive` | `nem.exe --drive <台本> <出力>` | platform.md §1「実装が持つ検査と撮影の道具」 |' '| `win:cli.extra.flag/--drive` | `nem.exe --drive <台本> <出力>` | 未記入 |'
     Ok ((Run $r11) -eq 1 -and $out -match "仕様の委任の根拠が検証できない: win:cli.extra.flag/--drive") "cli: 委任の根拠の未記入（検証できない根拠）を検出する"
 

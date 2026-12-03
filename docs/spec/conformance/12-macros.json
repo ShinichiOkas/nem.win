@@ -182,6 +182,225 @@
     {
       "call" : "buffer-string",
       "expect" : "bb\n"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "keys": "C-x ("
+    },
+    {
+      "keys": "a"
+    },
+    {
+      "keys": "C-x )"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "a"
+    },
+    {
+      "keys": "C-x e"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aa"
+    },
+    {
+      "keys": "e"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaa"
+    },
+    {
+      "keys": "e"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaaa"
+    },
+    {
+      "keys": "a"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaaaa"
+    },
+    {
+      "keys": "e"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaaaae"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "keys": "C-x ("
+    },
+    {
+      "keys": "a"
+    },
+    {
+      "keys": "C-x )"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "a"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "keys": "<f3>"
+    },
+    {
+      "keys": "a"
+    },
+    {
+      "keys": "<f4>"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "a"
+    },
+    {
+      "keys": "<f4> <f4> <f4>"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaaa"
+    },
+    {
+      "keys": "e"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaaae"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "keys": "C-x ("
+    },
+    {
+      "keys": "a"
+    },
+    {
+      "keys": "C-x )"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "a"
+    },
+    {
+      "keys": "C-u 3 C-x e"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaaa"
+    },
+    {
+      "keys": "e"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaaaa"
+    },
+    {
+      "keys": "e"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaaaaa"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "keys": "C-x ("
+    },
+    {
+      "keys": "a"
+    },
+    {
+      "keys": "C-x )"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "a"
+    },
+    {
+      "call": "global-set-key",
+      "args": {"key":"C-c m","command":"call-last-kbd-macro"}
+    },
+    {
+      "keys": "C-c m"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aa"
+    },
+    {
+      "keys": "m"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaa"
+    },
+    {
+      "keys": "m"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaaa"
+    },
+    {
+      "keys": "e"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaaae"
+    },
+    {
+      "keys": "e"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaaaee"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "keys": "C-x ("
+    },
+    {
+      "keys": "a"
+    },
+    {
+      "keys": "C-x )"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "a"
+    },
+    {
+      "call": "call-last-kbd-macro"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aa"
+    },
+    {
+      "keys": "e"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aae"
     }
   ]
 }

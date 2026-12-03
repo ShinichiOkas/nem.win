@@ -63,7 +63,7 @@ throw new Error('boom-init');
     $o4 = ($logP -match "builtin=$($names.Count) ")
     $o5 = ($logI -match "P=1 A=1")
     $src = Get-Content -Raw -LiteralPath (Join-Path $Ctx.Root "src\core\Startup.cpp") -Encoding UTF8
-    $posLoad = $src.IndexOf("for (const auto& load : onStartupLoad)"); $posCustom = $src.IndexOf("loadCustomJsonFile()"); $posBuiltin = $src.IndexOf('load(p, L"built-in"')
+    $posLoad = $src.IndexOf("for (const auto& load : onStartupLoad)"); $posCustom = $src.IndexOf("loadCustomJsonFile()"); $posBuiltin = $src.IndexOf('loadJsPackages(others, declarationsLoaded, facesLoaded);')
     $osd = Read-Utf8 (Join-Path $Ctx.Root "docs\osdepend\files-state.md")
     Put "order:1-before-2" @{ holds = [string]($osd -match "(?m)^## 2\. ") }
     Put "order:2-before-3" @{ holds = [string]($posLoad -ge 0 -and $posLoad -lt $posCustom) }
@@ -102,9 +102,15 @@ throw new Error('boom-init');
     Ver "§1.3#3" "22f7c799" ($o.initTab -eq 7 -and $o.initUnknown -eq 5) "tab=$($o.initTab) unknown=$($o.initUnknown)"
     $cust = Get-FsText $d "custom.json"; $custObj = if ($cust) { ConvertFrom-Json $cust } else { $null }
     Ver "§1.3#17" "0017af8f" ($o.initBad -eq 2 -and $msgOk[5] -and $custObj -and ($custObj.PSObject.Properties.Name -notcontains "zzz-bad")) "bad=$($o.initBad) msg5=$($msgOk[5]) custom=$cust"
-    $ordOk = $true; $prev = ""
-    foreach ($n in ($names | Where-Object { $_ -ne "bindings" })) { if ($prev -ne "" -and [string]::CompareOrdinal($prev + ".js", $n + ".js") -gt 0) { $ordOk = $false }; $prev = $n }
-    Ver "§1.3#4" "b22b360a" $ordOk "built-in の順: $($names -join ',')"
+    # 4: bindings.js・faces.js をこの順に最初に、続けてファイル名のバイトの順。custom.json の @faces は faces.js の直後（他の同梱の JS より前）に当たる
+    #    （実際に当たったことは、保存した custom.json に @faces の keyword が残ること〔既定と違う顔だけ書く〕と、faces.js の直後に顔の既定の宣言の後処理を走らせる呼び出しで確かめる）
+    $ordOk = ($names.Count -ge 2 -and $names[0] -eq "bindings" -and $names[1] -eq "faces"); $prev = ""
+    foreach ($n in ($names | Select-Object -Skip 2)) { if ($prev -ne "" -and [string]::CompareOrdinal($prev + ".js", $n + ".js") -gt 0) { $ordOk = $false }; $prev = $n }
+    $facesAfter = [regex]::IsMatch($src, 'path\.filename\(\) == L"faces\.js"\)\s*\{[^}]*?runFaceHooks\(\);')
+    $facesApplied = [bool]($custObj -and $custObj."@faces" -and ($custObj."@faces".PSObject.Properties.Name -contains "keyword") -and $custObj."@faces".keyword.bold -eq $true)
+    $script:G1.facesAtStep4 = ($facesAfter -and $facesApplied)
+    Ver "§1.3#4" "13d540df" ($ordOk -and $facesAfter -and $facesApplied) "built-in の順: $($names -join ',') faces.js の直後に @faces を当てる呼び出し=$facesAfter 当たった=$facesApplied"
+
     $ran = $o.ran
     $userOk = (($userNames -join ",") -eq "Z,a,b,p,q,r,tetris") -and -not ($ran.hid -or $ran.hash -or $ran.tilde -or $ran.sub -or $ran.txt -or $ran.q -or $ran.r) -and $o.tetris -eq "USER-TETRIS" -and ($names -contains "tetris")
     Ver "§1.3#5" "223f2ed3" $userOk "user=$($userNames -join ',') ran=$($ran | ConvertTo-Json -Compress) tetris=$($o.tetris)"

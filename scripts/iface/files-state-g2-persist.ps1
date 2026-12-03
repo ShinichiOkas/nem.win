@@ -74,10 +74,10 @@ function Test-FsG2Persist([hashtable]$Ctx) {
     $faceKeysOk = $true
     foreach ($fp in $fc.PSObject.Properties) { foreach ($k in $fp.Value.PSObject.Properties) { if ($k.Name -notin @("fg", "bg", "bold", "italic", "underline", "strike")) { $faceKeysOk = $false }; if ($k.Name -in @("bold", "italic", "underline", "strike") -and $k.Value -ne $true) { $faceKeysOk = $false } } }
     $names = @($c.PSObject.Properties.Name)
-    Ver "§1.4#1" "2be01208" ($names -contains "@faces" -and $c."tab-width" -is [int]) "custom=$($FS['custom.json'].txt)"
+    Ver "§1.4#1" "2be01208" ($names -contains "@faces" -and ($c."tab-width" -is [int] -or $c."tab-width" -is [long])) "custom=$($FS['custom.json'].txt)"
     Ver "§1.4#2" "4d554166" (($names -contains "tab-width") -and ($names -contains "never-declared") -and ($names -notcontains "fill-column")) "names=$($names -join ',')（tab-width は全体・never-declared は未宣言の書き戻し・fill-column は local で書かない）"
     Ver "§1.4#3" "95482df9" ($faceKeysOk -and ($fc.type.PSObject.Properties.Name -notcontains "underline") -and $fc.type.strike -eq $true) "faces=$($fc | ConvertTo-Json -Compress)"
-    Ver "§1.4#4" "20c0c1d6" ($fc.type.bg -is [int] -and $fc.type.bg -eq 17) "type.bg=$($fc.type.bg)"
+    Ver "§1.4#4" "20c0c1d6" (($fc.type.bg -is [int] -or $fc.type.bg -is [long]) -and $fc.type.bg -eq 17) "type.bg=$($fc.type.bg)"
     Ver "§1.4#5" "996f9219" ($fc.keyword.fg -ceq "#c03030" -and $fc.string.fg -ceq "#00ff00") "keyword=$($fc.keyword.fg) string=$($fc.string.fg)（大文字で与えた色を小文字で書く）"
     Ver "§1.4#6" "ea741ff8" ($fc.number.fg -ceq "@link" -and $fc.function.fg -ceq "@nosuchcolorname") "number=$($fc.number.fg) function=$($fc.function.fg)"
     $m = $FS["macros.json"].j

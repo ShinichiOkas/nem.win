@@ -15,6 +15,8 @@ function Test-FsG5Read([hashtable]$Ctx) {
         Write-B (Join-Path $w "sjis.txt") ($cp.GetBytes(([string][char]0x65E5) + [char]0x672C + [char]0x2460 + [char]0xFF5E + "`r`nx`r`n"))
         Write-B (Join-Path $w "bad.txt") ([byte[]](0xFF, 0xFF, 0xFF, 0x41))
         Write-B (Join-Path $w "mixed.txt") ($u8.GetBytes("a`r`nb`nc`rd"))
+        Write-B (Join-Path $w "late.txt") ($u8.GetBytes("a`r`nb`r`nc`r`nd`ne`n"))
+        Write-B (Join-Path $w "cronly.txt") ($u8.GetBytes("x`ry`r`nz`r`nw`r`n"))
         Write-B (Join-Path $w "empty.txt") ([byte[]]@())
         Write-B (Join-Path $w "plain.txt") ($u8.GetBytes("caf" + [char]0xE9 + "`n"))
         Write-F (Join-Path $w "sub1\same.txt") "one`n"
@@ -36,6 +38,8 @@ function Test-FsG5Read([hashtable]$Ctx) {
   bn = open('sjis.txt'); r.sjis = {bn: bn, d: desc(), codes: codes()};
   bn = open('bad.txt'); r.bad = {bn: bn};
   bn = open('mixed.txt'); r.mixed = {bn: bn, d: desc(), codes: codes()};
+  bn = open('late.txt'); r.late = {bn: bn, d: desc(), codes: codes()};
+  bn = open('cronly.txt'); r.cronly = {bn: bn, d: desc(), codes: codes()};
   bn = open('empty.txt'); r.empty = {bn: bn, d: desc(), s: nem.bufferString()};
   bn = open('plain.txt'); r.plain = {bn: bn, d: desc()};
   r.again = open('plain.txt');
@@ -71,6 +75,7 @@ function Test-FsG5Write([hashtable]$Ctx) {
         Write-B (Join-Path $w "bom.txt") ([byte[]](0xEF, 0xBB, 0xBF) + $u8.GetBytes("h" + [char]0xE9 + "llo`n"))
         Write-B (Join-Path $w "e.txt") ($u8.GetBytes("caf" + [char]0xE9 + "`n"))
         Write-B (Join-Path $w "mixed.txt") ($u8.GetBytes("a`r`nb`nc`rd"))
+        Write-B (Join-Path $w "late.txt") ($u8.GetBytes("a`r`nb`r`nc`r`nd`ne`n"))
         Write-B (Join-Path $w "sjis.txt") ($cp.GetBytes(([string][char]0x65E5) + [char]0x672C + "`r`nx`r`n"))
     }
     $w = (Join-Path $d "work").Replace([string][char]92, "/")
@@ -111,6 +116,8 @@ function Test-FsG5Write([hashtable]$Ctx) {
   r.wf = t(function () { nem.call('write-file', {path: W + '/wf.txt'}); return nem.bufferName(); });
   nem.call('find-file', {path: W + '/mixed.txt'}); r.mixedD = desc(); nem.call('insert', {text: 'Q'});
   r.mixedSave = t(function () { return nem.call('save-buffer'); });
+  nem.call('find-file', {path: W + '/late.txt'}); nem.call('insert', {text: 'Q'});
+  r.lateSave = t(function () { return nem.call('save-buffer'); });
   nem.addHook('find-file-hook', 'bad', function () { globalThis.BADN++; throw new Error('hook-boom'); });
   nem.call('find-file', {path: W + '/plain2.txt'}); r.badMsg = msg(); r.badN1 = globalThis.BADN;
   globalThis.FFH.length = 0;
@@ -216,14 +223,16 @@ function Test-FsG5ZVerify([hashtable]$Ctx) {
     $codesA = @($a.mixed.codes)
     Put "shape:describe-coding-system" @{ keys = ((@($a.plain.d.PSObject.Properties | ForEach-Object { $_.Name + ":" + (Get-Shape $_.Value $false) }) | Sort-Object) -join ",") }
     # §3.1
-    Ver "§3.1#1" "57c98328" (-not $a.bom.hasBomChar -and ($codesA -join ",") -eq "61,a,62,a,63,d,64" -and (@($a.sjis.codes) -join ",") -eq "65e5,672c,2460,ff5e,a,78,a") "bom=$($a.bom.hasBomChar) mixed=$($codesA -join ',') sjis=$(@($a.sjis.codes) -join ',')"
+    Ver "§3.1#1" "57c98328" (-not $a.bom.hasBomChar -and ($codesA -join ",") -eq "61,d,a,62,a,63,d,64" -and (@($a.sjis.codes) -join ",") -eq "65e5,672c,2460,ff5e,a,78,a") "bom=$($a.bom.hasBomChar) mixed=$($codesA -join ',') sjis=$(@($a.sjis.codes) -join ',')"
     Ver "§3.1#2" "145368e7" ((IsD $a.newDesc "utf-8" "lf" $false) -and (IsD $a.bom.d "utf-8" "lf" $true) -and (IsD $a.sjis.d "cp932" "crlf" $false)) "new=$($a.newDesc | ConvertTo-Json -Compress) bom=$($a.bom.d | ConvertTo-Json -Compress)"
     Ver "§3.1#3" "f3ad6cad" (([string]$a.bad.bn) -match "^ERR Cannot read" -and ([string]$c.bad.coding) -match "^ERR 文字コードは utf-8・utf-8-with-signature・cp932 のどれか") "bad=$($a.bad.bn) coding=$($c.bad.coding)"
     # §3.2
     Ver "§3.2#1" "4cbb8f57" ((IsD $a.bom.d "utf-8" "lf" $true) -and -not $a.bom.hasBomChar -and ((([string]$b.rcBom) -match "Cannot read") -or ($b.rcBom.bom -eq $false -and $b.rcBomFirst -ne "feff"))) "bom=$($a.bom.d | ConvertTo-Json -Compress) rcBom=$($b.rcBom | ConvertTo-Json -Compress) first=$($b.rcBomFirst)"
     Ver "§3.2#2" "503fb784" ((IsD $a.sjis.d "cp932" "crlf" $false) -and ([string]$a.bad.bn) -eq ("ERR Cannot read " + $script:G5a.work.Replace('/', '\') + "\bad.txt: 文字コードが読めません（utf-8・cp932 のどれでもない）") -and (@($b.rc1Text) -join ",") -eq "63,61,66,ff83,ff69,a") "bad=$($a.bad.bn) rc1=$(@($b.rc1Text) -join ',')"
-    Ver "§3.2#3" "838f9ed4" ((IsD $a.mixed.d "utf-8" "lf" $false) -and ($codesA -join ",") -eq "61,a,62,a,63,d,64" -and (IsD $a.plain.d "utf-8" "lf" $false)) "mixed=$($a.mixed.d | ConvertTo-Json -Compress) codes=$($codesA -join ',')"
-    Ver "§3.2#4" "9efa6638" ((Get-Hex $f["mixed.txt"]) -match "^(51 )?61 0a 62 0a 63 0d 64") "mixed bytes=$(Get-Hex $f['mixed.txt'])"
+    # 3: 最初の 3 つの改行（LF か CR LF。単独の CR は数えない）。混ざれば lf（CR はそのまま文字）・そろって CR LF なら crlf（すべての CR LF を LF に。後ろの LF はそのまま）
+    $lateCodes = @($a.late.codes) -join ","; $crCodes = @($a.cronly.codes) -join ","
+    Ver "§3.2#3" "b0dd62b1" ((IsD $a.mixed.d "utf-8" "lf" $false) -and ($codesA -join ",") -eq "61,d,a,62,a,63,d,64" -and (IsD $a.plain.d "utf-8" "lf" $false) -and (IsD $a.late.d "utf-8" "crlf" $false) -and $lateCodes -eq "61,a,62,a,63,a,64,a,65,a" -and (IsD $a.cronly.d "utf-8" "crlf" $false) -and $crCodes -eq "78,d,79,a,7a,a,77,a") "mixed=$($a.mixed.d | ConvertTo-Json -Compress) codes=$($codesA -join ',') late=$($a.late.d | ConvertTo-Json -Compress) $lateCodes cronly=$($a.cronly.d | ConvertTo-Json -Compress) $crCodes"
+    Ver "§3.2#4" "8f965513" ((Get-Hex $f["mixed.txt"]) -eq "51 61 0d 0a 62 0a 63 0d 64" -and (Get-Hex $f["late.txt"]) -eq "51 61 0d 0a 62 0d 0a 63 0d 0a 64 0d 0a 65 0d 0a") "mixed bytes=$(Get-Hex $f['mixed.txt']) late bytes=$(Get-Hex $f['late.txt'])"
     Ver "§3.2#5" "145c6ccb" ((IsD $a.sjis.d "cp932" "crlf" $false) -and $b.cp.bom -eq $false) "sjis=$($a.sjis.d | ConvertTo-Json -Compress)"
     Ver "§3.2#6" "7ab4abfb" ((IsD $a.empty.d "utf-8" "lf" $false) -and $a.empty.s -eq "") "empty=$($a.empty.d | ConvertTo-Json -Compress)"
     # §3.3
@@ -233,11 +242,11 @@ function Test-FsG5ZVerify([hashtable]$Ctx) {
     $wrote = "Wrote " + $script:G5b.work.Replace('/', '\') + "\new1.txt"
     Ver "§3.3#3" "521ebc17" ($atomic -and $b.save1Msg -eq $wrote -and $b.save1Info.modified -eq $false -and (@($b.ah1) -join ",") -eq "new1.txt") "atomic=$atomic msg=$($b.save1Msg) want=$wrote modified=$($b.save1Info.modified) hook=$(@($b.ah1) -join ',')"
     $promptOk = $script:G5b.text -match "File to save in: "
-    Ver "§3.3#4" "8f0e7d1a" ($b.save2Msg -eq "(No changes need to be saved)" -and $b.nofile -eq "ERR Buffer has no file（path を与える）" -and $b.nofilePath -eq "saved-nofile.txt" -and $b.dup -eq "n.txt<2>" -and $promptOk -and ([string]($b.jsMode | ConvertTo-Json -Compress) -match "js") -and ([string]($b.nofileMode | ConvertTo-Json -Compress) -notmatch "js")) "save2=$($b.save2Msg) nofile=$($b.nofile) path=$($b.nofilePath) dup=$($b.dup) prompt=$promptOk jsMode=$($b.jsMode | ConvertTo-Json -Compress) nofileMode=$($b.nofileMode | ConvertTo-Json -Compress)"
-    Ver "§3.3#5" "42f88942" ($b.wf -eq "wf.txt" -and (Get-Hex $f["wf.txt"]) -eq "77 66") "wf=$($b.wf) bytes=$(Get-Hex $f['wf.txt'])"
+    Ver "§3.3#17" "8f0e7d1a" ($b.save2Msg -eq "(No changes need to be saved)" -and $b.nofile -eq "ERR Buffer has no file（path を与える）" -and $b.nofilePath -eq "saved-nofile.txt" -and $b.dup -eq "n.txt<2>" -and $promptOk -and ([string]($b.jsMode | ConvertTo-Json -Compress) -match "js") -and ([string]($b.nofileMode | ConvertTo-Json -Compress) -notmatch "js")) "save2=$($b.save2Msg) nofile=$($b.nofile) path=$($b.nofilePath) dup=$($b.dup) prompt=$promptOk jsMode=$($b.jsMode | ConvertTo-Json -Compress) nofileMode=$($b.nofileMode | ConvertTo-Json -Compress)"
+    Ver "§3.3#18" "42f88942" ($b.wf -eq "wf.txt" -and (Get-Hex $f["wf.txt"]) -eq "77 66") "wf=$($b.wf) bytes=$(Get-Hex $f['wf.txt'])"
     $noBackup = @($f.Keys | Where-Object { $_ -match "~$|(^|/)#.*#$" }).Count -eq 0
-    Ver "§3.3#6" "aea258f2" $noBackup "files=$(@($f.Keys) -join ',')"
-    Ver "§3.3#7" "e5fb786a" (-not ($blob -match "before-save-hook")) "ソースに before-save-hook がある"
+    Ver "§3.3#19" "aea258f2" $noBackup "files=$(@($f.Keys) -join ',')"
+    Ver "§3.3#20" "e5fb786a" (-not ($blob -match "before-save-hook")) "ソースに before-save-hook がある"
     # §3.4
     Ver "§3.4#1" "a7376e8f" ($a.again -eq "plain.txt" -and $a.norm -eq "plain.txt" -and $a.relBn -eq "n.txt" -and $a.rel -eq "n.txt" -and ([string]$a.home) -match "home-probe\.txt$") "again=$($a.again) norm=$($a.norm) rel=$($a.rel) home=$($a.home)"
     Ver "§3.4#2" "1acdb885" ($a.dir -eq "sub1/" -and ([string]($a.dirMode | ConvertTo-Json -Compress) -match "dired")) "dir=$($a.dir) mode=$($a.dirMode | ConvertTo-Json -Compress)"

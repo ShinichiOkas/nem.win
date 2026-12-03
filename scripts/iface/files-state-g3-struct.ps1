@@ -8,7 +8,7 @@ function Test-FsG3Struct([hashtable]$Ctx) {
     Put "load-step:1" @{ files = "" }
     Put "load-step:2" @{ files = (($s2 | Sort-Object) -join ",") }
     Put "load-step:3" @{ files = $(if ($g.custom) { "custom.json" } else { "" }) }
-    Put "load-step:4" @{ files = "" }
+    Put "load-step:4" @{ files = $(if ($g.facesAtStep4) { "custom.json" } else { "" }) }   # 4 の中で faces.js の直後に custom.json の @faces を当てる（g1 の §1.3#4 で確かめた）
     Put "load-step:5" @{ files = "" }
     Put "load-step:6" @{ files = $(if ($g.init) { "init.js" } else { "" }) }
     Put "load-step:7" @{ files = $(if ($script:G4 -and $script:G4.sockOpened) { "nem.sock" } else { "" }) }

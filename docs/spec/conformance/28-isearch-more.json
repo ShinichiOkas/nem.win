@@ -473,6 +473,388 @@
     {
       "call": "buffer-string",
       "expect": "fZ_bar baz fZ\n"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {"text":"aaaa"},
+      "expect": 4
+    },
+    {
+      "call": "goto-char",
+      "args": {"position":0},
+      "expect": 0
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "aa"
+    },
+    {
+      "call": "point",
+      "expect": 2
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 4
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 4
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 2
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "goto-char",
+      "args": {"position":4},
+      "expect": 4
+    },
+    {
+      "keys": "C-r"
+    },
+    {
+      "type": "aa"
+    },
+    {
+      "call": "point",
+      "expect": 2
+    },
+    {
+      "keys": "C-r"
+    },
+    {
+      "call": "point",
+      "expect": 0
+    },
+    {
+      "keys": "C-r"
+    },
+    {
+      "call": "point",
+      "expect": 0
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "goto-char",
+      "args": {"position":0},
+      "expect": 0
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "aa"
+    },
+    {
+      "call": "point",
+      "expect": 2
+    },
+    {
+      "keys": "C-r"
+    },
+    {
+      "call": "point",
+      "expect": 0
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 2
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "goto-char",
+      "args": {"position":0},
+      "expect": 0
+    },
+    {
+      "keys": "C-M-s"
+    },
+    {
+      "type": "aa"
+    },
+    {
+      "call": "point",
+      "expect": 2
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 4
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "goto-char",
+      "args": {"position":4},
+      "expect": 4
+    },
+    {
+      "keys": "C-M-r"
+    },
+    {
+      "type": "aa"
+    },
+    {
+      "call": "point",
+      "expect": 2
+    },
+    {
+      "keys": "C-r"
+    },
+    {
+      "call": "point",
+      "expect": 0
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {"text":"aaa"},
+      "expect": 3
+    },
+    {
+      "call": "goto-char",
+      "args": {"position":0},
+      "expect": 0
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "aa"
+    },
+    {
+      "call": "point",
+      "expect": 2
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 2
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "goto-char",
+      "args": {"position":3},
+      "expect": 3
+    },
+    {
+      "keys": "C-r"
+    },
+    {
+      "type": "aa"
+    },
+    {
+      "call": "point",
+      "expect": 1
+    },
+    {
+      "keys": "C-r"
+    },
+    {
+      "call": "point",
+      "expect": 1
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {"text":"ab\ncd"},
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {"position":0},
+      "expect": 0
+    },
+    {
+      "keys": "C-M-s"
+    },
+    {
+      "type": "^"
+    },
+    {
+      "call": "point",
+      "expect": 0
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "call": "point",
+      "expect": 0
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "goto-char",
+      "args": {"position":5},
+      "expect": 5
+    },
+    {
+      "keys": "C-M-r"
+    },
+    {
+      "type": "^"
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "keys": "C-r"
+    },
+    {
+      "call": "point",
+      "expect": 0
+    },
+    {
+      "keys": "C-r"
+    },
+    {
+      "call": "point",
+      "expect": 0
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {"text":"aaaaaa"},
+      "expect": 6
+    },
+    {
+      "call": "goto-char",
+      "args": {"position":0},
+      "expect": 0
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "aa"
+    },
+    {
+      "call": "point",
+      "expect": 2
+    },
+    {
+      "keys": "C-u 2 C-s"
+    },
+    {
+      "call": "point",
+      "expect": 6
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {"text":"aaaa"},
+      "expect": 4
+    },
+    {
+      "call": "goto-char",
+      "args": {"position":0},
+      "expect": 0
+    },
+    {
+      "keys": "C-x ("
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "type": "aa"
+    },
+    {
+      "keys": "C-s"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "C-x )"
+    },
+    {
+      "call": "point",
+      "expect": 4
+    },
+    {
+      "call": "kbd-macro-contents",
+      "expect": [{"name":"search-forward","args":{"string":"aa","count":2}}]
+    },
+    {
+      "call": "goto-char",
+      "args": {"position":0},
+      "expect": 0
+    },
+    {
+      "call": "call-last-kbd-macro"
+    },
+    {
+      "call": "point",
+      "expect": 4
     }
   ]
 }

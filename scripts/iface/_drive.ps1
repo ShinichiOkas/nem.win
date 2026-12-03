@@ -67,7 +67,15 @@ function Invoke-IfaceEval([hashtable]$Ctx, [string]$Dir, [string]$Expr, [string[
 function Get-SpecMessages([string]$Text) {
     $res = New-Object System.Collections.ArrayList
     $jp = "[぀-ヿ一-鿿]"
-    foreach ($line in ($Text -split "\r?\n")) {
+    foreach ($line0 in ($Text -split "\r?\n")) {
+        # 文言の中にバッククォートを含むものは二重のバッククォートで囲んで書く（`` File `<パス>' exists; overwrite?  ``。前後の空白 1 つは囲みの一部）。先に取り、行から除く
+        $line = $line0
+        foreach ($dm in [regex]::Matches($line0, '(?<!`)``\s(.+?)\s``(?!`)')) {
+            $ds = $dm.Groups[1].Value
+            if ([regex]::Matches($ds, $jp).Count -lt 4) { continue }
+            if (($ds -match "<[^>]+>") -or $line0 -match '文言は|誤り\s*`|エコー|聞く') { [void]$res.Add($ds.Trim()) }
+        }
+        $line = [regex]::Replace($line0, '(?<!`)``\s.+?\s``(?!`)', "")
         foreach ($m in [regex]::Matches($line, "``([^``\r\n]+)``")) {
             $s = $m.Groups[1].Value.Trim()
             if ([regex]::Matches($s, $jp).Count -lt 4) { continue }

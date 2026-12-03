@@ -60,6 +60,7 @@ function Test-FsG9Static([hashtable]$Ctx) {
     Ver "§5.1#9" "0107f0b8" ($okLine -and $mcpEx -and $warnPath) "OK 行=$okLine 登録の例（claude mcp add nem）=$mcpEx PATH の WARN=$warnPath"
     Ver "§5.1#10" "436807fb" $fatal "必須の手順の失敗で 0 以外にならない"
     Ver "§5.1#11" "6f7b5d0d" ($noMachine -and $agentDir) "マシン固有の置き先が既定にある・AGENT_INSTALL_DIR の決め方が無い"
+    Ver "§5.1:row:nem 本体" "c870aa17" (($ips -match "nem\.exe") -and (Osd "5.2")) "install.ps1 が nem.exe を置かない・osdepend に §5.2（置き場の決め方）が無い"
     Ver "§5.1:row:nem（起動用のコマンド。§4.2。本体が兼ねるなら不要）" "bf520896" $agentDir "置き先の決め方（-InstallDir ＞ AGENT_INSTALL_DIR ＞ 既定 .local\bin）が install.ps1 に無い"
     Ver "§5.1:row:nem-mcp（標準入出力の MCP サーバー。AD-3）" "94818753" ($agentDir -and ($ips -match "nem-mcp\.exe")) "nem-mcp.exe の置き先の決め方が無い"
 }

@@ -376,7 +376,7 @@
 
 | キー | コマンド |
 |---|---|
-| `e` | `call-last-kbd-macro` |
+| `<repeat-key>` | `call-last-kbd-macro` |
 
 ## ミニバッファ（補完の問い。minibuffer-completion。親は minibuffer）
 

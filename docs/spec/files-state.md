@@ -191,7 +191,7 @@
 - 書き方は一時ファイルに書いて置き換える（atomic）。成功したら変更の印を外し、エコー領域に「`Wrote <絶対パス>`」、それから `after-save-hook` を走らせる。
 - **保存の前の確認（必須。2026-12-03。追跡表 S-37。GNU Emacs の `basic-save-buffer`・`write-file`）**:
   - `save-buffer` は、変更があり、**開いた・保存した後でファイルが外で書き換わっている**（ファイルの最終更新時刻が、開いた・保存したときに覚えた時刻と違う。ファイルが無くなっているときは確かめない）とき、書く前に `yes-or-no-p`「`<ファイル名（ディレクトリを除く）> has changed since visited or saved.  Save anyway? `」と聞く（`(yes or no) ` が付く）。`no` ならエコー「`Save not confirmed`」で書かない。**対話でない呼び出し**（JS の `nem.call`・外の口・台本の `call`）は問えないので、誤り「`<ファイル名> has changed since visited or saved; save not confirmed`」にして書かない。
-  - **対話の `write-file`**（`C-x C-w`・`M-x write-file`）と、ファイルの無いバッファの保存先の問い（「`File to save in: `」）は、指したファイルが**すでに在れば**書く前に `y-or-n-p`「`File `<絶対パス>' exists; overwrite? `」と聞く（`(y or n) ` が付く。いま訪れているファイルと同じでも聞く）。`n` ならエコー「`Canceled`」で、名前・ファイル・モードを変えない。対話でない `write-file` は聞かない（Emacs は `confirm` を対話の呼び出しでだけ真にする）。
+  - **対話の `write-file`**（`C-x C-w`・`M-x write-file`）と、ファイルの無いバッファの保存先の問い（「`File to save in: `」）は、指したファイルが**すでに在れば**書く前に `y-or-n-p`「`` File `<絶対パス>' exists; overwrite?  ``」と聞く（`(y or n) ` が付く。いま訪れているファイルと同じでも聞く）。`n` ならエコー「`Canceled`」で、名前・ファイル・モードを変えない。対話でない `write-file` は聞かない（Emacs は `confirm` を対話の呼び出しでだけ真にする）。
   - これらの問いの間は、入力ソースを英字にする（keys §7.2）。
   - **最初の変更の前の確認（必須。2026-12-03。追跡表 S-37 の第 2 段。GNU Emacs の `prepare_to_modify_buffer` → `lock_file` → `ask-user-about-supersession-threat`〔lisp/userlock.el〕）**: ファイルを訪れているバッファの**最初の変更**（変更の印がまだ立っていないバッファを書き換える最初のコマンド）の前に、開いた・保存した後でファイルが外で書き換わっている（上の `save-buffer` と同じ判定）なら、**ファイルの中身を読んでバッファの本文と比べ、同じなら問わない**（`userlock--check-content-unchanged`。覚えた時刻だけを更新する）。違えば 1 打の問い「`<ファイル名（ディレクトリを除く）> changed on disk; really edit the buffer? (y, n, r or C-h) `」を出す（入力ソースを英字にする。keys §7.2）。
     - `y`: そのまま編集する（問いの前のコマンドを実行し直す。同じバッファへの続きの編集では、変更の印が立つので問わない）。Emacs が出す「`File on disk now will become a backup file if you save these changes.`」は出さない（nem はバックアップファイルを作らない）。
@@ -319,12 +319,12 @@ nemac://open?path=<パーセント符号化した絶対パス>&line=<行>&column
 リポジトリの根にインストール用のスクリプトを置く（OS ごとに別のスクリプトでよい。名前と手順の具体は osdepend）。
 
 ```
-install [-InstallDir <dir>] [-AppDir <dir>]
+install [-InstallDir <dir>]
 ```
 
 | 置くもの | 置き先の決め方 |
 |---|---|
-| nem 本体 | `-AppDir` ＞ 実装の既定（OS 差分） |
+| nem 本体 | 実装の既定（置き場の決め方と、実装が足す引数は OS 差分。osdepend） |
 | `nem`（起動用のコマンド。§4.2。本体が兼ねるなら不要） | `-InstallDir` ＞ 環境変数 `AGENT_INSTALL_DIR` ＞ 既定（利用者の領域の `.local/bin`） |
 | `nem-mcp`（標準入出力の MCP サーバー。AD-3） | 同上 |
 
