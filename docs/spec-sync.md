@@ -518,6 +518,22 @@ nem.win だけの built-in の置き場は根の `resources/scripts/`（nem.mac 
 #### S-70
 `resources/scripts/doctor.js` 1 本だけ（コアは変えていない）。使っているのは共通仕様の `nem.*` だけ（`defineCommand`・`defineMajorMode`・`defineOption`・`setBufferText`・`setTimeout`・`getOption` ほか）と、決定済みの `nem.generate`・`nem.cancelGenerate`（S-69。nem.mac は未実装）。`nem.generate` が無い版では、送ろうとしたときに画面へ「この nem には nem.generate がありません」と出し、落ちない。コマンドは `doctor`・`doctor-new`・`doctor-send`・`doctor-newline`・`doctor-cancel`・`doctor-clear`・`doctor-quit` とモード `doctor-mode`、設定項目 `doctor-system`・`doctor-max-history`。`M-x doctor` は前置引数（C-u）を JS へ渡さない仕様（js-api §3.2）なので、新しい会話は `doctor-new` か `C-c C-k`。
 
+## 版番号の記録（commit の題と `version.txt` の食い違い）
+
+履歴は書き換えない。2026-12-03 の並行作業で、commit の題の版と、その commit の `version.txt` の値がずれた物がある。**正しい版は、その commit の `version.txt` の値**（`git show <commit>:version.txt`）。`version.txt` の値は 0.1.31 から 0.1.45 まで 1 つずつ増えていて、重複はない。
+
+| commit | 題の版 | `version.txt` の値（正） | 備考 |
+|---|---|---|---|
+| `401f21f` | 0.1.33 | 0.1.33 | AD-1 段 8b。一致 |
+| `c3cc47a` | 0.1.34 | 0.1.34 | AD-1 段 4 のレビューの直し。一致 |
+| `9fb0202`・`bfcf00b` | 0.1.35 | 0.1.35 | 字の桁数の表を 1 か所に。**同じ題・同じ時刻・同じ内容の 2 つ**（並行の枝で同じ作業を 2 度 commit した複製。`HEAD` の履歴にあるのは `9fb0202`。0.1.35 を名乗る版は 1 つ） |
+| `12c25e6`（複製 `12d1c06`） | 0.1.33（誤り） | 0.1.36 | AD-1 段 7。題は 0.1.33 だが実際は **0.1.36**（段 7 は 0.1.35〜0.1.36 の仕事。上の N3 で直した記録の版）。`12d1c06` は同じ題・同じ内容の複製 |
+| `a0d9f9b` | 0.1.36（誤り） | 0.1.37 | 外部コマンド・端末の決定済み項目。題は 0.1.36 だが実際は **0.1.37** |
+| `841c58a` | 0.1.38 | 0.1.38 | 一致 |
+| `06ff39e` | 0.1.37（誤り） | 0.1.39 | AD-1 段 2 の独立レビューの直し。題は 0.1.37 だが実際は **0.1.39** |
+| `424ccc7`・`50b8393`・`4e626ae`・`e8ae60e`・`bb11e48`・`8941f6d` | 0.1.40〜0.1.45 | 0.1.40〜0.1.45 | 順に一致 |
+
+題の版を読むときは、この表の `version.txt` の値を正とする。以後は、版を上げる commit の題と `version.txt` を同じ値にする（上げ直したときは題も直す）。
 ## 追記の仕方
 
 **いつ書くか。** 外から見える面の仕様を足す・変える・違える commit と同じときに、行を足すか直す。nem.mac の版（submodule）を進めるときは、進める前に nem.mac の[変更の記録][readme-log]の新しい行を、この表に 1 件ずつ足す。相手側に反映されたら、状態を書き換えて行を「反映が済んでいるもの」へ移す。冒頭の基準の版と件数も直す。

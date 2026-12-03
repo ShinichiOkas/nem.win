@@ -253,7 +253,7 @@ $bom = New-Object System.Text.UTF8Encoding($true)
 if ($Out) {
     $L = New-Object System.Collections.ArrayList
     [void]$L.Add("# iface-diff の結果（nem.win の実機 と 仕様。$Today）"); [void]$L.Add("")
-    [void]$L.Add("種類: $($wantNames -join '・')。実機: $(if ($Static) { '取らない（-Static）' } else { $Exe })。比べるのは nem.win の実機と仕様の二者だけ。"); [void]$L.Add("")
+    [void]$L.Add("種類: $($wantNames -join '・')。実機: $(if ($Static) { '取らない（-Static）' } else { $Exe.Replace($repo, '<repo>') })。比べるのは nem.win の実機と仕様の二者だけ。"); [void]$L.Add("")
     [void]$L.Add("| 種類 | 仕様 | win |"); [void]$L.Add("|---|---|---|")
     foreach ($n in $wantNames) { if ($counts.ContainsKey($n)) { [void]$L.Add("| $n | $($counts[$n].spec) | $($counts[$n].win) |") } }
     [void]$L.Add(""); [void]$L.Add("## エラー（検査の不成立・宣言の違反）"); [void]$L.Add("")

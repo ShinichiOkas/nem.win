@@ -2,7 +2,7 @@
 
 ## 起動版
 
-**06:01 の朝の版**: `S:\work\develop\nem.win\out\next\nem-next.exe`
+**06:01 の朝の版**: `<repo>\out\next\nem-next.exe`
 試す前に、開いている nem-next をすべて閉じてください。入れてある nem は置き換えていません。
 
 **試せること**: Markdown の表の列揃え（編集画面のまま）、長い行の折り返し（既定）と横スクロール（`C-x x t`、`C-x <`・`C-x >`）、行番号（`M-x display-line-numbers-mode`）、`C-x 5` のフレーム、逐次検索と置換、Dired、customize、`M-x llm-select-provider` と `M-x llm`・`M-x ai`、外部の道具の口（`nem-mcp.exe`）。
@@ -55,7 +55,7 @@
 - ①②③ や ☎★ などの記号と罫線の字は、隣と重なるか途切れて見えます。記号は Mac のコードに合わせて縮めずに描いています。罫線が途切れて見える原因は調べていません。
 - git が無い PC の grep は、日本語を見つけられません。
 
-残りの票は GitHub Issues: https://github.com/ShinichiOkas/nem.win/issues 。章ごとの突き合わせの表は `S:\work\develop\nem.win\.claude\worktrees\rewrite-lead\docs\spec-audit\`（作り直しの枝。朝の版と同じ commit 7f92415）。
+残りの票は GitHub Issues: https://github.com/ShinichiOkas/nem.win/issues 。章ごとの突き合わせの表は `<repo>\.claude\worktrees\rewrite-lead\docs\spec-audit\`（作り直しの枝。朝の版と同じ commit 7f92415）。
 
 ## 利用者の判断が要る物（5 件）
 

@@ -1,6 +1,6 @@
 # iface-diff の結果（nem.win の実機 と 仕様。2026-12-03）
 
-種類: commands・options・modes・keymaps・faces・hooks・remote・js-api。実機: S:\work\develop\nem.win\out\nem\nem.exe。比べるのは nem.win の実機と仕様の二者だけ。
+種類: commands・options・modes・keymaps・faces・hooks・remote・js-api。実機: <repo>\out\nem\nem.exe。比べるのは nem.win の実機と仕様の二者だけ。
 
 | 種類 | 仕様 | win |
 |---|---|---|
