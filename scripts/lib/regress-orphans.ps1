@@ -71,7 +71,8 @@ function Get-RegressOrphanProblems {
             if ($reached.Contains($e)) { continue }
             if (Test-MentionsFile $texts[$cur] $cur $e $nameCount) {
                 [void]$reached.Add($e)
-                $texts[$e] = Read-NonCommentText (Join-Path $Root $e)
+                # この検査自身の試験（変異用の入口の名前を文字列で持つ）の中身は、ほかの入口を「呼んでいる」証拠にしない（作り物の名前が本物の孤児を隠した）
+                $texts[$e] = if ($e -eq "tests/regress-orphans/run.ps1") { "" } else { Read-NonCommentText (Join-Path $Root $e) }
                 $queue.Enqueue($e)
             }
         }

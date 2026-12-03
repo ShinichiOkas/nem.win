@@ -112,7 +112,10 @@ foreach ($theme in @("light", "dark")) {
         $s = Start-NemShot -Exe $Exe -Init $open -Theme $theme -Files $files
         try {
             if ($s.Hwnd -eq [IntPtr]::Zero) { Assert-Shot $false "modeline-$theme" "窓が無い"; return }
-            $before = Get-NemBmp $s -Ready $hasText
+            # 基準の絵は、本文が出て、かつエコー行が空になってから（findFile の起動直後のエコー〔Opened …〕が残っている絵を基準にすると、最初の入力でエコーが消えて、
+            # エコー行の差が 20654 画素など大きく出て 4 件とも落ちた。2026-12-03 run5 の揺れ）。エコーは最下段の 20 行で見る（モードラインの探し方に依らない）
+            $echoBlank = { param($b) $b.NotBg(0, $b.H - 20, $b.W, 20, $b.Px(300, 300), 40) -eq 0 }
+            $before = Get-NemBmp $s -Ready { param($b) (& $hasText $b) -and (& $echoBlank $b) }
             Save-NemPng $before (Join-Path $Out "modeline-$theme-0-before.png")
             $lay = Get-NemLayout $before
             $w = $before.W
