@@ -71,12 +71,7 @@ struct Editor::Impl {
   // コマンド
   Version versionBeforeBody = 0;
   bool mouseRelease = false;  // handleEvent が処理している事象はボタンを離した事象
-  // 「外で書き換わった」の問いに y と答えたバッファと、そのときのディスクの最終更新時刻。同じ外の書き換えには再び問わない
-  // （query-replace のように、問いの後に続く別のキーで書き換わる道も通す）。ファイルがまた書き換わって時刻が変われば、また問う
-  std::uint32_t supersessionApproved = 0;
-  unsigned long long supersessionApprovedTime = 0;
-  // すべての書き換えの入口（Buffer の insert・erase・replace・setTextKeepingUndo）の前に呼ぶ（Emacs の prepare_to_modify_buffer。S-37）
-  std::function<void(Buffer&)> prepareToModify;
+  std::uint32_t supersessionApproved = 0;  // 「外で書き換わった」の問いに y と答えたバッファ（答えの後の走り直しの間だけ確かめを飛ばす。同じ書き換えの続きは FileState::approvedWrite）
   int amalgamated = 0;  // いまの取り消しの束にまとめた連続入力のコマンドの数（上限 kAmalgamatingUndoLimit）
   std::uint32_t bufferBeforeBody = 0;
   int runDepth = 0;

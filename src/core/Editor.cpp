@@ -62,10 +62,6 @@ static void check(const Status& s) {
   if (!s.isOk()) throw NemError(s.message);
 }
 
-void Buffer::prepareToModify() {
-  if (prepare_ && *prepare_) (*prepare_)(*this);
-}
-
 void Buffer::insert(Pos at, std::wstring_view s) {
   checkWritable();
   if (s.empty()) return;

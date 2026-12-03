@@ -123,10 +123,6 @@ class Buffer {
  private:
   friend class Editor;
   void checkWritable() const;
-  // Emacs の prepare_to_modify_buffer の lock_file の部分: 外で書き換わったファイルの最初の変更を確かめる（Editor が差し込む。S-37）。
-  // 問えない経路なので、確認が要るときは誤り「<名前> changed on disk; edit not confirmed」で書き換えない
-  void prepareToModify();
-  const std::function<void(Buffer&)>* prepare_ = nullptr;
   text::MarkerId point_;
   std::optional<text::MarkerId> mark_;
   std::vector<text::MarkerId> markRing_;  // 新しい順（先頭が直前のマーク）
