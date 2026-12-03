@@ -96,6 +96,7 @@ AD-5 の線では同梱の JS の宣言になるが、**今はコアの宣言の
 | `win:cli.extra.flag/--dump-registry` | `nem.exe --dump-registry <出力>` | platform.md §1「実装が持つ検査と撮影の道具」 |
 | `win:cli.extra.flag/--unregister-shell` | `nem.exe --unregister-shell` | platform.md §1「OS の連携機能」 |
 | `win:cli.extra.env/NEM_TEST_*` | `NEM_TEST_…` | platform.md §1「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_CONFORMANCE_*` | `NEM_CONFORMANCE_TRACE`・`NEM_CONFORMANCE_TRACE_CALLS`（台本の実行の記録の道具） | platform.md §1「実装が持つ検査と撮影の道具」 |
 | `win:cli.extra.env/NEM_SHELL_*` | `NEM_SHELL_OFFSCREEN` ほか | platform.md §1「実装が持つ検査と撮影の道具」 |
 | `win:cli.extra.env/NEM_NO_*` | `NEM_NO_ACTIVATE` ほか | platform.md §1「実装が持つ検査と撮影の道具」 |
 | `win:cli.extra.env/NEM_PREVIEW_*` | `NEM_PREVIEW_SNAPSHOT` ほか | platform.md §1「実装が持つ検査と撮影の道具」 |
