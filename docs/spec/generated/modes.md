@@ -56,6 +56,10 @@
 | `heading-2` | `{"bold":true,"fg":{"named":"purple"}}` |
 | `heading-3` | `{"bold":true,"fg":{"named":"teal"}}` |
 | `heading-4` | `{"bold":true,"fg":{"named":"indigo"}}` |
+| `hi-blue` | `{"bg":"#87cefa","fg":"#000000"}` |
+| `hi-green` | `{"bg":"#98fb98","fg":"#000000"}` |
+| `hi-pink` | `{"bg":"#ffb6c1","fg":"#000000"}` |
+| `hi-yellow` | `{"bg":"#ffff00","fg":"#000000"}` |
 | `hr` | `{"fg":{"named":"tertiary"},"strike":true}` |
 | `italic` | `{"italic":true}` |
 | `keyword` | `{"fg":{"indexed":5}}` |
@@ -94,6 +98,7 @@
 - `java-mode-hook`
 - `js-mode-hook`
 - `markdown-mode-hook`
+- `occur-mode-hook`
 - `package-menu-mode-hook`
 - `prog-mode-hook`
 - `read-only-mode-hook`

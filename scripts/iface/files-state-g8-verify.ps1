@@ -50,12 +50,13 @@ function Test-FsG8ZVerify([hashtable]$Ctx) {
     Ver "§4.2#6" "bdbd2bdb" ($ne -and $ne.size -eq 0) "nonexist=$($ne | ConvertTo-Json -Compress)"
     Ver "§4.2#7" "9264ef09" (Osd "4.2") "osdepend に §4.2 が無い"
     # §4.3
-    $run = $script:G8.run.o; $rel = $script:G8.relative.o; $fi = $script:G8.file.o; $up = $script:G8.upper.o
+    $run = $script:G8.run.o; $rel = $script:G8.relative.o; $fi = $script:G8.file.o; $up = $script:G8.upper.o; $unc = $script:G8.unc.o
     $onlyScratch = { param($o) (@(Names $o) -join ",") -eq "*scratch*" }
     Ver "§4.3#1" "2904ad71" ((& $onlyScratch $run) -and (& $onlyScratch $rel)) "run=$((Names $run) -join ',') rel=$((Names $rel) -join ',')"
-    Ver "§4.3#2" "7ea091ec" ($null -ne $ob) "日本語・空白のパスの URL が開かない: $((Names $script:G8.open.o) -join ',')"
-    Ver "§4.3#3" "4f26624b" ($null -ne (Buf $fi "f5.txt")) "file:// が開かない: $((Names $fi) -join ',')"
-    Ver "§4.3#4" "7cbe0c9a" (($blob -match "Software.{1,2}Classes" -and $blob.Contains('L"nemac", L"URL Protocol"')) -and ($null -ne $up)) "nemac の登録がソースに無い"
+    Ver "§4.3#2" "5de05a2b" (($null -ne $unc) -and (@($unc.bufs | Where-Object { $_.file }).Count -eq 0) -and ([string]$unc.msg -match "ネットワーク|開きません")) "unc=$((Names $unc) -join ',') msg=$($unc.msg)"
+    Ver "§4.3#3" "7ea091ec" ($null -ne $ob) "日本語・空白のパスの URL が開かない: $((Names $script:G8.open.o) -join ',')"
+    Ver "§4.3#4" "4f26624b" ($null -ne (Buf $fi "f5.txt")) "file:// が開かない: $((Names $fi) -join ',')"
+    Ver "§4.3#5" "7cbe0c9a" (($blob -match "Software.{1,2}Classes" -and $blob.Contains('L"nemac", L"URL Protocol"')) -and ($null -ne $up)) "nemac の登録がソースに無い"
     Ver "§4.3:row:スキーム" "f0093ed8" ($null -ne (Buf $up "f7.txt")) "大文字のスキームが開かない: $((Names $up) -join ',')"
     Ver "§4.3:row:ホスト" "f3e24049" ((& $onlyScratch $run) -and $null -ne (Buf $up "f7.txt")) "run=$((Names $run) -join ',')"
     Ver "§4.3:row:path" "d8c9b570" ((& $onlyScratch $rel)) "相対パスの URL が開いた: $((Names $rel) -join ',')"

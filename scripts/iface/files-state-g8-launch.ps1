@@ -40,6 +40,7 @@ globalThis.OBS = {initSock: nem.fileExists('$s'), ffh: []};
 nem.addHook('find-file-hook', 'obs', function (b) { OBS.ffh.push({b: b, sock: nem.fileExists('$s')}); });
 nem.setTimeout(function () {
   try {
+    OBS.msg = nem.call('current-message');
     OBS.sockAfter = nem.fileExists('$s');
     var names = nem.call('buffer-list');
     OBS.list = names;
@@ -77,6 +78,7 @@ function Test-FsG8Launch([hashtable]$Ctx) {
     $urls = [ordered]@{}
     $sp = Join-Path $w "日本語 hoge.txt"; Write-F $sp "abcde`nfghij`nklmno`n"
     $urls["open"] = @{ url = ("nemac://open?path=" + [System.Uri]::EscapeDataString($sp) + "&line=2&column=3"); files = @() }
+    $urls["unc"] = @{ url = ("nemac://open?path=" + [System.Uri]::EscapeDataString("\\example.invalid\share\secret.txt")); files = @() }
     $urls["run"] = @{ url = "nemac://run?command=kill-buffer"; files = @() }
     $urls["relative"] = @{ url = "nemac://open?path=relative.txt"; files = @() }
     $f5 = Join-Path $w "f5.txt"; Write-F $f5 "five`n"

@@ -1,3 +1,7 @@
 # 仕様（nem.mac の docs/spec）が nem.win の決定・仕様の他の章に古い物。ID<TAB>#nem.mac の issue<TAB>理由
 # nem.win の合否に入れない。nem.mac 側が直ったら（nem.win が docs/spec の写しを更新したら）この行は消す（差が無くなると「古い項」として失敗する）
+win:keymaps.extra.terminal-char/<f10>	#12	8a9e100 の nem-spec/main.swift keymap() が passThroughKeys（command: null）を registry.json に出力していない（keys.md にはある）
+win:keymaps.extra.terminal-char/C-c	#12	8a9e100 の nem-spec/main.swift keymap() が passThroughKeys（command: null）を registry.json に出力していない（keys.md にはある）
+win:keymaps.extra.terminal-char/C-x	#12	8a9e100 の nem-spec/main.swift keymap() が passThroughKeys（command: null）を registry.json に出力していない（keys.md にはある）
+win:keymaps.extra.terminal-char/M-x	#12	8a9e100 の nem-spec/main.swift keymap() が passThroughKeys（command: null）を registry.json に出力していない（keys.md にはある）
 

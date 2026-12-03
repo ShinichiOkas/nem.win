@@ -101,7 +101,7 @@ JS の中で捕まえられなかった例外は、入口ごとに次のよう�
 | JS のコマンドが返した Promise が**戻った後で**失敗した（`await` の後・タイマーの後） | エコーに出す（コマンドはもう null を返している） | `JS error（async）: <reject の理由の文字列>`（2026-11-29 に直した） |
 | `nem.setTimeout` のコールバック | エコーに出す。タイマーは 1 回きりなので続きは無い。コールバックが Promise を返した（async function）なら、その失敗も後からエコーに出す | `JS error（setTimeout）: <例外の文字列>`／Promise の失敗は `JS error（async）: …` |
 | フック | そのフックを**外し**、エコーに出す。エディタは止めない | `<フック名> のフック <id> を外しました: JS error: …` |
-| マイナーモードの `toggled` | エコーに出す。モードの入り切りそのものは済んでいる | `<モード名>: JS error: …` |
+| マイナーモードの `toggled` | 入り切りを戻し、**コマンドの誤り**にする（options-modes §2.7） | `JS error: …` |
 | モードの `indent` | 字下げをあきらめ、エコーに出す（TAB は字下げの代わりにタブを入れる） | `indent: JS error: …` |
 | モードの `preview`・AI の組の `system`・プロジェクトの種類の `command` | 呼んだコマンドの誤りになる（`command` は誤りなら「この種類ではない」扱い） | `JS error: …` |
 
@@ -423,7 +423,7 @@ nem.defineOption({name: "c-basic-offset", type: "integer", default: 4, scope: "b
 `code` を言語 `lang` のモードの `syntax` で色付けした **HTML の断片**を返す（プレビュー用）。
 - 言語の名前 → モード: `x.<lang>` のファイル名で選ばれるモード → `<lang>-mode`（小文字にして引く）。見つからなければエスケープだけした文字列。
 - 形（**必須**）: 色の付いた区間を `<span class="f-<顔の名前>">…</span>` で包む。`&`・`<`・`>` をエスケープする（`"` はしない）。改行はそのまま `\n`。色の無い区間は包まない。
-- 例: `nem.highlight("int x;", "c")` → `<span class="f-type">int</span> x;`
+- 例: `nem.highlight("int x;", "c")` → `<span class="f-builtin">int</span> x;`（見た目が同じ顔は名前の順で最初の名前になる。options-modes §3.5）
 
 ---
 

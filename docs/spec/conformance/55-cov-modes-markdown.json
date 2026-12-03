@@ -49,7 +49,7 @@
     {"call":"yank-pop","args":{"count":-1},"check":[{"call":"buffer-string","expect":" bbb ccc"}]},
     {"call":"beginning-of-buffer"},
     {"call":"drag-region"},
-    {"call":"siri","check":[{"call":"current-message","expect":"Siri: Apple Intelligence が使えません（Windows には端末内モデルの口がありません。M-x llm-select-provider で提供元を選んでください）"}]},
+    {"call":"siri","check":[{"call":"eval-expression","args":{"code":"nem.call('current-message').indexOf('Siri: ') === 0 ? 'ok' : nem.call('current-message')"},"expect":"ok"}]},
     {"call":"share-region","check":[{"call":"current-message","expect":"共有する範囲がありません（C-SPC で選ぶ）"}]}
   ]
 }

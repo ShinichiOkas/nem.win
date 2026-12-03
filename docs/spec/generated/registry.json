@@ -1249,16 +1249,6 @@
       "implemented" : true,
       "interactive" : false,
       "keys" : [
-        "0 (universal-argument)",
-        "1 (universal-argument)",
-        "2 (universal-argument)",
-        "3 (universal-argument)",
-        "4 (universal-argument)",
-        "5 (universal-argument)",
-        "6 (universal-argument)",
-        "7 (universal-argument)",
-        "8 (universal-argument)",
-        "9 (universal-argument)",
         "M-0",
         "M-1",
         "M-2",
@@ -1268,7 +1258,17 @@
         "M-6",
         "M-7",
         "M-8",
-        "M-9"
+        "M-9",
+        "0 (universal-argument)",
+        "1 (universal-argument)",
+        "2 (universal-argument)",
+        "3 (universal-argument)",
+        "4 (universal-argument)",
+        "5 (universal-argument)",
+        "6 (universal-argument)",
+        "7 (universal-argument)",
+        "8 (universal-argument)",
+        "9 (universal-argument)"
       ],
       "name" : "digit-argument",
       "params" : [
@@ -1738,16 +1738,6 @@
       "doc" : "領域の文字を OS のドラッグで外へ出す（領域の中を左ボタンで押して引いたとき。ボタンを離していれば何もしない）",
       "implemented" : true,
       "interactive" : false,
-      "keys" : [
-        "returnType",
-        "remote",
-        "recordable",
-        "name",
-        "interactive",
-        "returns",
-        "params",
-        "doc"
-      ],
       "name" : "drag-region",
       "params" : [
 
@@ -2214,7 +2204,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "ヘルプの画面（isearch-help-for-help）の間だけ。画面を閉じて検索に戻る（isearch-help-map の q）",
+      "doc" : "ヘルプの画面（isearch-help）を閉じる（q）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2246,7 +2236,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "正規表現に合う行を丸ごと顔（既定 hi-yellow）で強調したままにする（バッファごと。unhighlight-regexp で外す）。戻り値は正規表現",
+      "doc" : "いまのバッファで正規表現 regexp に合う行全体を顔 face（既定 hi-yellow）で強調する（M-s h l）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2274,7 +2264,7 @@
       "returnType" : "string"
     },
     {
-      "doc" : "正規表現に合う所を顔（既定 hi-yellow）で強調したままにする（バッファごと。unhighlight-regexp で外す）。戻り値は正規表現",
+      "doc" : "いまのバッファで正規表現 regexp に合う箇所を顔 face（既定 hi-yellow）で強調する（M-s h r）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2359,7 +2349,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。失敗している部分があれば成功するところまで検索語を削る。成功していれば始めた位置に戻って検索をやめる（Quit。記録しない）（isearch-mode-map の C-g）",
+      "doc" : "検索中だけ。失敗部分があれば削り、成功していれば始めた位置に戻ってやめる（C-g）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2407,7 +2397,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。バッファの先頭から count 個目の一致へ移る（向きは変えない。負は isearch-end-of-buffer）（isearch-mode-map の M-s M-<）",
+      "doc" : "検索中だけ。先頭から count 個目の一致へ（M-s M-<）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2417,7 +2407,7 @@
       "params" : [
         {
           "default" : 1,
-          "doc" : "先頭から何個目か",
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
           "name" : "count",
           "required" : false,
           "type" : "integer"
@@ -2429,7 +2419,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索をやめて、始めた位置に戻る（成功・失敗にかかわらず。Quit。記録しない）（isearch-mode-map の ESC ESC ESC）",
+      "doc" : "検索中だけ。始めた位置に戻って検索をやめる（ESC ESC ESC）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2445,7 +2435,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索語の最後の count 文字だけを消して、いまの一致の頭から探し直す（isearch-delete-char と違い、ほかの操作は取り消さない）（isearch-mode-map の C-M-d）",
+      "doc" : "検索中だけ。検索語の末尾 count 文字だけを消し、いまの一致の頭から探し直す（C-M-d）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2455,7 +2445,7 @@
       "params" : [
         {
           "default" : 1,
-          "doc" : "消す文字の数",
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
           "name" : "count",
           "required" : false,
           "type" : "integer"
@@ -2467,7 +2457,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索語の最後の 1 文字（C-w で足した分は 1 まとまり）を消して、始めた位置から探し直す（isearch-mode-map の DEL）",
+      "doc" : "検索中だけ。検索語の最後（C-w 等のまとまり）を消して探し直す（DEL）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2483,13 +2473,14 @@
       "returnType" : "null"
     },
     {
-      "doc" : "isearch のキーの割り当ての一覧を *Help* に出す（isearch-help-map の b）",
+      "doc" : "isearch のキー割り当て一覧を *Help* に出す（C-h b）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
         "<f1> b (isearch)",
         "<help> b (isearch)",
-        "C-h b (isearch)"
+        "C-h b (isearch)",
+        "b (isearch-help)"
       ],
       "name" : "isearch-describe-bindings",
       "params" : [
@@ -2501,13 +2492,14 @@
       "returnType" : "null"
     },
     {
-      "doc" : "次に打つキー（isearch のキーマップで引く）の説明を *Help* に出す（isearch-help-map の k）",
+      "doc" : "次の 1 打を isearch のキーマップで引いて *Help* に出す（C-h k）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
         "<f1> k (isearch)",
         "<help> k (isearch)",
-        "C-h k (isearch)"
+        "C-h k (isearch)",
+        "k (isearch-help)"
       ],
       "name" : "isearch-describe-key",
       "params" : [
@@ -2519,13 +2511,14 @@
       "returnType" : "null"
     },
     {
-      "doc" : "isearch の説明（isearch-forward のコマンドの説明）を *Help* に出す（isearch-help-map の m）",
+      "doc" : "isearch-forward の説明を *Help* に出す（C-h m）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
         "<f1> m (isearch)",
         "<help> m (isearch)",
-        "C-h m (isearch)"
+        "C-h m (isearch)",
+        "m (isearch-help)"
       ],
       "name" : "isearch-describe-mode",
       "params" : [
@@ -2537,7 +2530,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索語をミニバッファで編集する。RET で、編集した語で検索を続ける（C-g は Quit）（isearch-mode-map の M-e・M-s e）",
+      "doc" : "検索中だけ。検索語をミニバッファで編集する（M-e・M-s e）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2554,7 +2547,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。バッファの末尾から数えて count 個目の一致へ移る（向きは変えない。負は isearch-beginning-of-buffer）（isearch-mode-map の M-s M->）",
+      "doc" : "検索中だけ。末尾から count 個目の一致へ（M-s M->）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2564,7 +2557,7 @@
       "params" : [
         {
           "default" : 1,
-          "doc" : "末尾から何個目か",
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
           "name" : "count",
           "required" : false,
           "type" : "integer"
@@ -2576,7 +2569,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索を終える（ポイントは動かさない。マークを置き、結果を search-forward などの形で記録する）（isearch-mode-map の RET）",
+      "doc" : "検索中だけ。検索を終える（RET・C-m）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2625,7 +2618,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "isearch のヘルプの一覧を出し、次の 1 打（b・k・m・?・q）を読む。検索は続く（isearch-mode-map の C-h・<f1>・<help>）",
+      "doc" : "isearch のヘルプ画面を出して次の 1 打を読む（C-h C-h・C-h ?）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2640,7 +2633,11 @@
         "C-h <f1> (isearch)",
         "C-h <help> (isearch)",
         "C-h ? (isearch)",
-        "C-h C-h (isearch)"
+        "C-h C-h (isearch)",
+        "<f1> (isearch-help)",
+        "<help> (isearch-help)",
+        "? (isearch-help)",
+        "C-h (isearch-help)"
       ],
       "name" : "isearch-help-for-help",
       "params" : [
@@ -2652,7 +2649,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索を終え、検索語に合う行を顔（既定 hi-yellow。尋ねる）で強調したままにする（highlight-lines-matching-regexp。isearch-mode-map の M-s h l）",
+      "doc" : "検索中だけ。検索語に合う行を強調する（M-s h l）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2668,7 +2665,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索を終え、検索語に合う所を顔（既定 hi-yellow。尋ねる）で強調したままにする（highlight-regexp。isearch-mode-map の M-s h r）",
+      "doc" : "検索中だけ。検索語を highlight-regexp で強調する（M-s h r）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2684,7 +2681,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索を終え、検索語に合う行の一覧を *Occur* に出す（occur。isearch-mode-map の M-s o）",
+      "doc" : "検索中だけ。検索語で occur を開く（M-s o）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2700,7 +2697,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。文字を検索語の末尾に足し、いまの一致の頭から探し直す。文字キー・SPC・S-SPC・C-j（改行）・TAB（タブ）・IME の確定列が呼ぶ（text 省略で呼んだキーの文字）",
+      "doc" : "検索中だけ。文字を検索語へ足す（暗黙の割り当て・C-j・TAB・SPC）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2720,7 +2717,7 @@
         },
         {
           "default" : 1,
-          "doc" : "text を足す回数",
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
           "name" : "count",
           "required" : false,
           "type" : "integer"
@@ -2732,7 +2729,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索を終え、検索語を from にして query-replace を始める（ポイントは一致の頭へ。to を尋ねる）。delimited（C-u）は語の境目に挟まれた一致だけ、backward（M--）は後ろ向きに置換する（isearch-mode-map の M-%）",
+      "doc" : "検索中だけ。検索語で query-replace を始める（M-%。C-u で語境目、M-- で後ろ向き）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2742,14 +2739,14 @@
       "params" : [
         {
           "default" : false,
-          "doc" : "語の境目に挟まれた一致だけ置換する（C-u）",
+          "doc" : "語の境目に挟まれた一致だけ（C-u M-%）",
           "name" : "delimited",
           "required" : false,
           "type" : "boolean"
         },
         {
           "default" : false,
-          "doc" : "後ろ向きに置換する（M--。負の前置引数）",
+          "doc" : "後ろ向きに置換する（M-- M-%）",
           "name" : "backward",
           "required" : false,
           "type" : "boolean"
@@ -2761,7 +2758,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索を終え、検索語を正規表現の from にして query-replace-regexp を始める。delimited・backward は isearch-query-replace と同じ（isearch-mode-map の C-M-%）",
+      "doc" : "検索中だけ。検索語で query-replace-regexp を始める（C-M-%）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2771,14 +2768,14 @@
       "params" : [
         {
           "default" : false,
-          "doc" : "語の境目に挟まれた一致だけ置換する（C-u）",
+          "doc" : "語の境目に挟まれた一致だけ",
           "name" : "delimited",
           "required" : false,
           "type" : "boolean"
         },
         {
           "default" : false,
-          "doc" : "後ろ向きに置換する（M--。負の前置引数）",
+          "doc" : "後ろ向きに置換する",
           "name" : "backward",
           "required" : false,
           "type" : "boolean"
@@ -2790,7 +2787,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。次の 1 打を字としてそのまま検索語に足す（C-q C-j は改行。8 進数 3 桁までの字コードも読む）。count 回（isearch-mode-map の C-q）",
+      "doc" : "検索中だけ。次の 1 打（または 8 進コード）を検索語へ足す（C-q）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2800,7 +2797,7 @@
       "params" : [
         {
           "default" : 1,
-          "doc" : "足す回数",
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
           "name" : "count",
           "required" : false,
           "type" : "integer"
@@ -2812,7 +2809,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。前の一致へ戻る（向きを替えたときは同じ一致から逆向き）。count 回、負は逆向き（isearch-mode-map の C-r・C-M-r）",
+      "doc" : "検索中だけ。前の一致へ戻る（C-r・C-M-r）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2835,7 +2832,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。次の一致へ進む（向きを替えたときは同じ一致から逆向き）。検索語が空なら前回の語。失敗した後にもう一度で先頭から回り込む。count 回、負は逆向き（isearch-mode-map の C-s・C-M-s）",
+      "doc" : "検索中だけ。次の一致へ進む（C-s・C-M-s）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2858,7 +2855,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索の履歴の次の語にして、ミニバッファで編集する（RET で検索を続ける）（isearch-mode-map の M-n）",
+      "doc" : "検索中だけ。検索履歴の新しい語を選んで編集する（M-n）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2874,7 +2871,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索の履歴の前の語にして、ミニバッファで編集する（RET で検索を続ける）（isearch-mode-map の M-p）",
+      "doc" : "検索中だけ。検索履歴の古い語を選んで編集する（M-p）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2890,7 +2887,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索の大小の区別を切り替える（検索語から決める既定 → 区別する・しないを強制）。検索中でなければ検索を始める（isearch-mode-map の M-c・M-s c）",
+      "doc" : "検索中（外なら開始）。大文字小文字の区別を切り替える（M-c・M-s c）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2907,7 +2904,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "文字の折り畳みの検索（e が é・è にも、' が ’ にも一致）を切り替える。正規表現の検索は切れる。検索中でなければ検索を始める（isearch-mode-map の M-s '）",
+      "doc" : "検索中（外なら開始）。文字の折り畳み（char-fold）を切り替える（M-s '）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2923,7 +2920,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。入力法（OS の入力ソース。IME の開閉）を切り替えて検索を続ける（isearch-mode-map の C-\\）",
+      "doc" : "検索中だけ。入力法を切り替えて検索を続ける（C-\\）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2939,7 +2936,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "見えない文字も検索するかを切り替える（nem に見えない文字の属性は無いので、結果は変わらない）。検索中でなければ検索を始める（isearch-mode-map の M-s i）",
+      "doc" : "検索中（外なら開始）。見えない文字の一致を切り替える（M-s i）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2955,7 +2952,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "空白をゆるく照合する（検索語の空白の連なりが、空白・タブ・改行の連なりに一致）かを切り替える。検索中でなければ検索を始める（isearch-mode-map の M-s SPC）",
+      "doc" : "検索中（外なら開始）。空白のゆるい照合を切り替える（M-s SPC）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2971,7 +2968,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "正規表現の検索と文字列の検索を切り替える。検索中でなければ検索を始める（isearch-mode-map の M-r・M-s r）",
+      "doc" : "検索中（外なら開始）。正規表現の検索を切り替える（M-r・M-s r）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2988,7 +2985,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。入力法（OS の入力ソース）を名前で選んで有効にし、検索を続ける（isearch-mode-map の C-^）",
+      "doc" : "検索中だけ。入力法の名前を選んで切り替えて検索を続ける（C-^）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -3004,7 +3001,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "記号の検索（前後が語の字でない一致だけ）を切り替える。正規表現の検索は切れる。検索中でなければ検索を始める（isearch-mode-map の M-s _）",
+      "doc" : "検索中（外なら開始）。記号の検索を切り替える（M-s _）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -3020,7 +3017,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "語の検索（語の並びを、間の非語を無視して語の境目で探す）を切り替える。正規表現の検索は切れる。検索中でなければ検索を始める（isearch-mode-map の M-s w）",
+      "doc" : "検索中（外なら開始）。語の検索を切り替える（M-s w）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -3036,7 +3033,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。ポイントの文字を検索語へ足す。count 文字（isearch-mode-map の C-M-y）",
+      "doc" : "検索中だけ。ポイントから count 文字を検索語へ足す（C-M-y）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -3046,7 +3043,7 @@
       "params" : [
         {
           "default" : 1,
-          "doc" : "足す文字の数",
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
           "name" : "count",
           "required" : false,
           "type" : "integer"
@@ -3058,7 +3055,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索を一時やめ、キルリングの 1 つをミニバッファで選んで検索語の末尾に足す（RET の既定は先頭。C-g は Quit）（C-u M-y からも呼ばれる。Emacs の isearch-yank-from-kill-ring）",
+      "doc" : "検索中だけ。キルリングから選んで検索語へ足す（C-u M-y）",
       "implemented" : true,
       "interactive" : false,
       "name" : "isearch-yank-from-kill-ring",
@@ -3071,7 +3068,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索語の末尾に、キルリングの先頭（直近に切り取った・コピーした文字列）を足す。検索中でなければ、文字列の前向きの検索を始める（isearch-mode-map の C-y）",
+      "doc" : "検索中（外なら前方検索開始）。キルリングの先頭を検索語へ足す（C-y）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -3087,7 +3084,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。ポイントから行末までを検索語へ足す（行末にいれば次の行の末尾まで）。count 行分（isearch-mode-map の M-s C-e）",
+      "doc" : "検索中だけ。行末まで（行末なら次の行末まで）を検索語へ足す（M-s C-e）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -3097,7 +3094,7 @@
       "params" : [
         {
           "default" : 1,
-          "doc" : "足す行の数",
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
           "name" : "count",
           "required" : false,
           "type" : "integer"
@@ -3109,7 +3106,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。直前が isearch-yank-kill・isearch-yank-pop・isearch-yank-pop-only なら足した分を取り消してひとつ前の kill を足す。そうでなければ isearch-yank-from-kill-ring（Emacs の isearch-yank-pop）",
+      "doc" : "検索中だけ。直前が yank 系なら 1 つ前の kill に差し替え、そうでなければキルリングから選ぶ",
       "implemented" : true,
       "interactive" : false,
       "name" : "isearch-yank-pop",
@@ -3122,7 +3119,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。直前に isearch-yank-kill で足した文字列を取り消し、ひとつ前に切り取った文字列を足す。直前がそうでなければ isearch-yank-kill と同じ。C-u M-y（count が 4）は isearch-yank-from-kill-ring と同じ（isearch-mode-map の M-y）",
+      "doc" : "検索中だけ。直前が C-y\/M-y なら 1 つ前の kill に差し替え、C-u 1 回だけならキルリングから選ぶ（M-y）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -3132,7 +3129,7 @@
       "params" : [
         {
           "default" : 1,
-          "doc" : "4（C-u）ならキルリングから選ぶ",
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
           "name" : "count",
           "required" : false,
           "type" : "integer"
@@ -3144,7 +3141,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。ポイントの記号（語と同じ範囲。nem の語の定義は _ を含む）か 1 文字を検索語へ足す。count 個分（isearch-mode-map の C-M-w）",
+      "doc" : "検索中だけ。ポイントの記号（語の字と _）を検索語へ足す（C-M-w）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -3154,7 +3151,7 @@
       "params" : [
         {
           "default" : 1,
-          "doc" : "足す記号・文字の数",
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
           "name" : "count",
           "required" : false,
           "type" : "integer"
@@ -3166,7 +3163,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。ポイントから、次の char（count 個目）の手前までを検索語へ足す。char を省くと次の 1 打を読む（isearch-mode-map の C-M-z）",
+      "doc" : "検索中だけ。次の char の手前までを検索語へ足す（C-M-z）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -3176,14 +3173,14 @@
       "params" : [
         {
           "default" : null,
-          "doc" : "この文字の手前まで（省略で次の 1 打を読む）",
+          "doc" : "区切りの 1 文字（省略で次の 1 打を読む）",
           "name" : "char",
           "required" : false,
           "type" : "string"
         },
         {
           "default" : 1,
-          "doc" : "何個目の char か",
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
           "name" : "count",
           "required" : false,
           "type" : "integer"
@@ -3195,7 +3192,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。ポイントの語（語でなければ 1 文字）を検索語の末尾に足す。count 個分（isearch-mode-map の C-w。Emacs の isearch-yank-word-or-char と同じ）",
+      "doc" : "検索中だけ。ポイントの語（語でなければ 1 文字）を検索語へ足す（C-w）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -3205,7 +3202,7 @@
       "params" : [
         {
           "default" : 1,
-          "doc" : "足す語・文字の数",
+          "doc" : "繰り返し回数。負なら逆向き（C-u の前置引数）",
           "name" : "count",
           "required" : false,
           "type" : "integer"
@@ -3303,11 +3300,11 @@
       "implemented" : true,
       "interactive" : false,
       "keys" : [
-        "C-] (supersession-threat)",
-        "C-] (y-or-n-p)",
         "C-g",
         "C-g (minibuffer)",
+        "C-] (supersession-threat)",
         "C-g (supersession-threat)",
+        "C-] (y-or-n-p)",
         "C-g (y-or-n-p)"
       ],
       "name" : "keyboard-quit",
@@ -3621,7 +3618,7 @@
       "returnType" : "string"
     },
     {
-      "doc" : "JavaScript のファイルを nem に読み込む（user package。誤りがあれば投げる）",
+      "doc" : "JavaScript のファイルを nem に読み込む（拡張。誤りがあれば投げる）",
       "implemented" : true,
       "interactive" : true,
       "name" : "load-file",
@@ -4110,7 +4107,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "マウスのクリック（動かずに離した <mouse-1>）: 窓を選び、ポイントをその位置に置く。ミニバッファの入力ならそこへ置く。ミニバッファを選んでいる間にほかの窓の位置を指しても何もしない（記録しない）",
+      "doc" : "マウスでクリックした位置へポイントを移す（<mouse-1>）。窓を選び、マークの強調を外す（記録しない）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -4134,11 +4131,11 @@
       ],
       "recordable" : false,
       "remote" : "write",
-      "returns" : "移った位置（何もしなかったときは null）",
+      "returns" : "移った位置（ミニバッファが開いていないのにミニバッファの窓を指したときは null）",
       "returnType" : "integer|null"
     },
     {
-      "doc" : "マウスのドラッグ（押したまま動いた <drag-motion-mouse-1>・動いてから離した <drag-mouse-1>）: 引き始めの位置 start から今の位置 position までを領域にする（マークを start に置いて有効にし、ポイントを position へ）。選んでいる窓の中だけ。start と position が同じなら何もしない（記録しない）",
+      "doc" : "ドラッグで領域を作る（<drag-motion-mouse-1>・<drag-mouse-1>）。start から position までを領域にする（記録しない）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -4270,8 +4267,8 @@
       "implemented" : true,
       "interactive" : false,
       "keys" : [
-        "- (universal-argument)",
-        "M--"
+        "M--",
+        "- (universal-argument)"
       ],
       "name" : "negative-argument",
       "params" : [
@@ -4372,7 +4369,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "正規表現に合う行を *Occur* に一覧する（行番号つき。RET・C-c C-c でその場所へ）。nlines で前後の行も添える。合う行が無ければ何も作らない。戻り値は一致の数",
+      "doc" : "正規表現に合う行を *Occur*（occur-mode）に一覧する（M-s o）。戻り値は一致の数",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -4381,14 +4378,14 @@
       "name" : "occur",
       "params" : [
         {
-          "doc" : "行を選ぶ正規表現（ICU）",
+          "doc" : "探す正規表現（ICU）",
           "name" : "regexp",
           "required" : true,
           "type" : "string"
         },
         {
           "default" : null,
-          "doc" : "合う行の前後に添える行数（省略で 0）",
+          "doc" : "前後に見せる文脈の行数",
           "name" : "nlines",
           "required" : false,
           "type" : "integer"
@@ -4413,7 +4410,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "*Occur* の、カーソルの行の一致の場所へ移る（別の窓に元のバッファを出す）（occur-mode の RET・C-c C-c）",
+      "doc" : "*Occur* のいまの行の一致の場所（元のバッファ）へ移る（RET・C-c C-c）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -4974,7 +4971,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "query-replace の質問の途中だけ。再帰編集に入る（バッファを自由に編集できる。C-M-c で質問に戻り、C-] で質問ごとやめる）（C-r。query-replace-map の edit）",
+      "doc" : "query-replace の質問の途中だけ。再帰編集に入る（C-M-c で質問に戻る）（C-r。query-replace-map の edit）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -4990,7 +4987,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "query-replace の質問の途中だけ。置換する文字列をミニバッファで編集し、この一致をそれで置換して次へ（e。以降もその文字列。query-replace-map の edit-replacement）",
+      "doc" : "query-replace の質問の途中だけ。置換する文字列をミニバッファで編集し、この一致以降をそれで置換する（e。query-replace-map の edit-replacement）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -5006,7 +5003,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "query-replace の質問の途中だけ。query-replace-edit-replacement と同じ（nem に大小の置き換え case-replace は無い。E。query-replace-map の edit-replacement-exact-case）",
+      "doc" : "query-replace の質問の途中だけ。置換する文字列をミニバッファで編集し、大文字小文字そのまま置換する（E。query-replace-map の edit-replacement-exact-case）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -5022,7 +5019,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "query-replace の質問の途中だけ。終わる（変更は残す。RET・q。query-replace-map の exit）",
+      "doc" : "query-replace の質問の途中だけ。置換を終える（RET・C-m・q。query-replace-map の exit）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -5040,7 +5037,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "query-replace の質問の途中だけ。答えの一覧をエコーに出す（?・C-h・<f1>。query-replace-map の help）",
+      "doc" : "query-replace の質問の途中だけ。答えの一覧をエコー領域に出す（?・C-h・<f1>。query-replace-map の help）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -5449,8 +5446,8 @@
       "implemented" : true,
       "interactive" : false,
       "keys" : [
-        "g (special-mode)",
-        "r (package-menu-mode)"
+        "r (package-menu-mode)",
+        "g (special-mode)"
       ],
       "name" : "revert-buffer",
       "params" : [
@@ -5825,7 +5822,7 @@
     {
       "doc" : "ポイントにマークを置き、領域を有効にする",
       "implemented" : true,
-      "interactive" : false,
+      "interactive" : true,
       "keys" : [
         "C-@",
         "C-SPC"
@@ -5880,16 +5877,6 @@
       "doc" : "選んでいる窓の領域（C-SPC で選んだ範囲）を OS の共有の画面へ送る（メニューの共有）。範囲が無ければ「共有する範囲がありません」と出す",
       "implemented" : true,
       "interactive" : false,
-      "keys" : [
-        "returnType",
-        "remote",
-        "recordable",
-        "name",
-        "interactive",
-        "returns",
-        "params",
-        "doc"
-      ],
       "name" : "share-region",
       "params" : [
 
@@ -6342,6 +6329,10 @@
       "doc" : "端末へ貼り付ける（相手が対応していれば bracketed paste で囲む）",
       "implemented" : true,
       "interactive" : false,
+      "keys" : [
+        "C-y (terminal-char)",
+        "S-<insert> (terminal-char)"
+      ],
       "name" : "terminal-paste",
       "params" : [
         {
@@ -6628,7 +6619,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "入力法を切り替える（C-\\）。nem の入力法は OS の入力ソース（IME・キーボード配列）。method を与える（C-u C-\\ は尋ねる）と、その入力ソースに切り替える。method なしは IME の開閉を切り替える",
+      "doc" : "入力法（OS の入力ソース）を切り替える（C-\\）。method を渡す（C-u C-\\）と指定の入力ソースへ切り替える",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -6638,7 +6629,7 @@
       "params" : [
         {
           "default" : null,
-          "doc" : "切り替える入力ソースの名前（省略で IME の開閉を切り替える）",
+          "doc" : "入力ソースの名前（省略で IME 開閉を切り替え）",
           "name" : "method",
           "required" : false,
           "type" : "string"
@@ -6706,7 +6697,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "highlight-regexp・highlight-lines-matching-regexp の強調を外す（regexp を省くと全部）。戻り値は外した数",
+      "doc" : "いまのバッファの強調（highlight-regexp 等）を外す（M-s h u）。regexp を省くと全部外す",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -6724,7 +6715,7 @@
       ],
       "recordable" : true,
       "remote" : "write",
-      "returns" : "外した数",
+      "returns" : "外した件数",
       "returnType" : "integer"
     },
     {
@@ -6819,7 +6810,7 @@
       ],
       "recordable" : false,
       "remote" : "read",
-      "returns" : "[{index, buffer, point, selected}]",
+      "returns" : "[{index, buffer, point, selected, hscroll}]",
       "returnType" : "array"
     },
     {
@@ -8465,24 +8456,8 @@
     ],
     "terminal-char" : [
       {
-        "command" : null,
-        "key" : "<f10>"
-      },
-      {
-        "command" : null,
-        "key" : "C-c"
-      },
-      {
-        "command" : null,
-        "key" : "C-x"
-      },
-      {
         "command" : "terminal-paste",
         "key" : "C-y"
-      },
-      {
-        "command" : null,
-        "key" : "M-x"
       },
       {
         "command" : "terminal-paste",

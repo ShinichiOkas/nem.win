@@ -165,7 +165,7 @@
 | `M-w` | `kill-ring-save` |
 | `M-x` | `execute-extended-command` |
 | `M-y` | `yank-pop` |
-| `M-|` | `shell-command-on-region` |
+| `M-\|` | `shell-command-on-region` |
 | `RET` | `newline` |
 | `S-<wheel-down>` | `mwheel-scroll` |
 | `S-<wheel-up>` | `mwheel-scroll` |
@@ -362,7 +362,7 @@
 
 | キー | コマンド |
 |---|---|
-| `-` | `negative-argument`（条件: prefix-not-integer） |
+| `-` | `negative-argument`（条件: `prefix-not-integer`） |
 | `0` | `digit-argument` |
 | `1` | `digit-argument` |
 | `2` | `digit-argument` |
