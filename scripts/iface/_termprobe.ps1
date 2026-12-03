@@ -126,8 +126,13 @@ function Invoke-TermDrive([hashtable]$Ctx, [string]$ScriptText, [string]$Name) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $f = Join-Path $dir ($Name + ".txt")
     [System.IO.File]::WriteAllText($f, $ScriptText, (New-Object System.Text.UTF8Encoding($false)))
+    . (Join-Path $Ctx.Root "scripts\lib\drive-judge.ps1")   # drive の終了コード・step-error を失敗にする（#122）
+    $global:LASTEXITCODE = 0
     $o = & (Join-Path $Ctx.Root "scripts\drive-check.ps1") -Script $f -Exe $Ctx.Exe 6>&1 2>&1
+    $driveCode = $LASTEXITCODE
     $text = (($o | ForEach-Object { [string]$_ }) -join "`n")
+    $dp = @(Get-DriveCaseProblems -Out $text -Code $driveCode -NoExpect)
+    if ($dp.Count) { throw "drive の台本が失敗（$Name）: $($dp -join '; ')" }
     [System.IO.File]::WriteAllText((Join-Path $dir ($Name + ".out.txt")), $text, (New-Object System.Text.UTF8Encoding($false)))
     $text
 }

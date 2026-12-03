@@ -27,3 +27,16 @@ function Assert-DriveCaseDefinition {
     if ($Seen.ContainsKey($Name)) { throw "Run-Case ${Name}: 同名の場面が二重に定義されている（行が重なった・コピーの取り残し）" }
     $Seen[$Name] = $true
 }
+# nem --drive を Start-Process で直に起こして出力ファイルを読む入口（state-test・packages-test・bindings-test・version-test・width-sites など。#122）の判定。
+# drive-check.ps1 を通らないので "[drive] FAIL"・"[drive] exit=" の行が無い。終了コード（$p.ExitCode。0 以外・取れない）と、出力の "##### step-error"（台本の知らない行）・
+# "##### key-error"（読めないキー）を失敗にする。-NoKeyError: key-error を意図して確かめる台本（state-test の C-xy）は key-error を見ない（step-error と終了コードは見る）
+#   $problems = @(Get-DriveRawProblems -Out $text -Code $p.ExitCode [-NoKeyError])
+function Get-DriveRawProblems {
+    param([string]$Out, $Code, [switch]$NoKeyError)
+    $p = New-Object System.Collections.Generic.List[string]
+    if ($null -eq $Code) { $p.Add("nem --drive の終了コードが取れない（終わっていない）") }
+    elseif ([int]$Code -ne 0) { $p.Add("nem --drive の終了コードが $Code") }
+    $kinds = if ($NoKeyError) { 'step-error' } else { 'step-error|key-error' }
+    foreach ($m in [regex]::Matches($Out, "(?m)^##### ($kinds)\r?\n(.*)$")) { $p.Add("$($m.Groups[1].Value): $($m.Groups[2].Value.TrimEnd())") }
+    $p.ToArray()
+}

@@ -40,6 +40,7 @@ $envs = @{ "NEM_HOME" = $home_; "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Pat
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 . (Join-Path $repo "scripts\lock.ps1")
+. (Join-Path $repo "scripts\lib\drive-judge.ps1")   # drive の終了コード・step-error を失敗にする（#122）
 $lock = Enter-NemLock
 $app = $null
 function New-Conn {
@@ -114,6 +115,10 @@ try {
     $r = Ask '{"id":5,"command":"buffer-lines","args":{"buffer":"*grep*"}}'
     Check "S-29 取り消した後の *grep* に Grep interrupted" ($r -like '*Grep interrupted*') $r
     [System.IO.File]::WriteAllText($done, "done")
+    if (-not $app.WaitForExit(40000)) { $app.Kill(); $app.WaitForExit(5000) | Out-Null }
+    $appOut = Join-Path $tmp "out.txt"
+    $dp = @(Get-DriveRawProblems -Out $(if (Test-Path -LiteralPath $appOut) { [System.IO.File]::ReadAllText($appOut) } else { "" }) -Code $(if ($app.HasExited) { $app.ExitCode } else { $null }))
+    Check "本体の台本（nem --drive）が正常に終わる（終了コード 0・step-error なし）" ($dp.Count -eq 0) ($dp -join "; ")
 } finally {
     if ($app -and -not $app.HasExited) { if (-not $app.WaitForExit(40000)) { $app.Kill(); $app.WaitForExit(5000) | Out-Null } }
     Exit-NemLock $lock

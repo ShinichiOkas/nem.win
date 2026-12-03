@@ -36,6 +36,7 @@ $envs = @{ "NEM_HOME" = $home_; "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Pat
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 . (Join-Path $repo "scripts\lock.ps1")
+. (Join-Path $repo "scripts\lib\drive-judge.ps1")   # drive の終了コード・step-error を失敗にする（#122）
 $lock = Enter-NemLock
 $app = $null
 function New-Conn {
@@ -188,6 +189,9 @@ try {
 
     # 登録簿の出力は利用者の init.js・macros.json を読まない（conformance.md §1）。同じ NEM_HOME に種を置いたまま出す
     if (-not $app.WaitForExit(40000)) { $app.Kill(); $app.WaitForExit(5000) | Out-Null }
+    $appOut = Join-Path $tmp "out.txt"
+    $dp = @(Get-DriveRawProblems -Out $(if (Test-Path -LiteralPath $appOut) { [System.IO.File]::ReadAllText($appOut) } else { "" }) -Code $(if ($app.HasExited) { $app.ExitCode } else { $null }))
+    Check "§2 本体の台本（nem --drive）が正常に終わる（終了コード 0・step-error なし）" ($dp.Count -eq 0) ($dp -join "; ")
     Check "§2.1 終わると口のファイルが消える" (-not (Test-Path -LiteralPath $sockPath))
     [System.IO.File]::WriteAllText((Join-Path $home_ "macros.json"), '{"chk-macro":[{"name":"forward-char","args":{}}]}', $utf8)
     $reg = Join-Path $tmp "registry.json"

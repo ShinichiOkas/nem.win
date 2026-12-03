@@ -18,6 +18,7 @@ $work = Join-Path $repo ("out\bindings-test-" + $PID)
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 . (Join-Path $PSScriptRoot "lock.ps1")
+. (Join-Path $PSScriptRoot "lib\drive-judge.ps1")   # drive の終了コード・step-error を失敗にする（#122）
 . (Join-Path $PSScriptRoot "webview-profile.ps1")
 
 $script:fail = 0
@@ -57,13 +58,15 @@ function Invoke-Drive([string]$dir, [string[]]$lines) {
         $a = @("--drive", ('"' + $scriptFile + '"'), ('"' + $outFile + '"'))
         $p = Start-Process -FilePath (Join-Path $dir "bin\nem.exe") -ArgumentList $a -WorkingDirectory $dir -PassThru -WindowStyle Hidden
         $null = $p.Handle
-        if (-not $p.WaitForExit(120000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; Write-Host "FAIL timeout"; $script:fail++ }
+        if (-not $p.WaitForExit(120000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; Write-Host "FAIL timeout"; $script:fail++; throw "nem --drive が時間切れ（応答しない exe。以降の場面を中止して失敗にする）" }
+        $driveCode = if ($p.HasExited) { $p.ExitCode } else { $null }
     } finally {
         Exit-NemLock $lock
         foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
     }
     if (-not (Test-Path -LiteralPath $outFile)) { return "" }
     $text = [System.IO.File]::ReadAllText($outFile, [System.Text.Encoding]::UTF8)
+    foreach ($dp in @(Get-DriveRawProblems -Out $text -Code $driveCode)) { Write-Host "FAIL drive: $dp"; $script:fail++ }   # 終了コード・step-error・key-error（#122）
     return ($text -replace "\\ *(\{[^}]*\})?[ ]*\r?\n\| ", "")   # 折り返しの印を戻す
 }
 

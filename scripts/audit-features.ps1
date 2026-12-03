@@ -6,6 +6,7 @@
 param([string]$Exe = "", [string[]]$Only = @())
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "lib\only-filter.ps1")
+. (Join-Path $PSScriptRoot "lib\drive-judge.ps1")   # drive の失敗（終了コード・[drive] FAIL・step-error）も失敗にする判定（#120・#122）
 Initialize-NemOnly "audit-features" $Only $args   # "a,b"・"a","b"・-Only a b を全部読む。0 件・当たらない指定は終わりで失敗
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
@@ -14,19 +15,21 @@ New-Item -ItemType Directory -Force -Path $work, (Join-Path $work "dir\sub"), (J
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $script:failed = 0
 $script:count = 0
-function Run-Case([string]$name, [string]$steps, [string[]]$expect, [string[]]$forbid = @()) {
+$script:CaseNames = @{}
+function Run-Case([string]$name, [string]$steps, [string[]]$expect, [string[]]$forbid = @(), [switch]$NoExpect) {
     if (-not (Test-NemWanted $name)) { return }
+    Assert-DriveCaseDefinition -Name $name -Expect $expect -NoExpect:$NoExpect -Seen $script:CaseNames
     # 外のコマンドを起こしうる打鍵がある台本は、偽の子が入っていること（fake の行）
     if ($steps -match '(?m)(M-!|M-\||shell-command|compile|grep)' -and $steps -notmatch '(?m)^fake ') { throw "audit-features: $name に fake の行がありません" }
     $file = Join-Path $work "$name.txt"
     [System.IO.File]::WriteAllText($file, $steps.Replace("{J}", $work.Replace("\", "/")).Replace("{W}", $work), $utf8)
+    $global:LASTEXITCODE = 0
     $out = (& (Join-Path $PSScriptRoot "drive-check.ps1") -Script $file -Exe $Exe -WorkDir $work 6>&1 | Out-String -Width 4000)
     $script:count++
-    $missing = @($expect | Where-Object { -not $out.Contains($_.Replace("{W}", $work)) })
-    $present = @($forbid | Where-Object { $out.Contains($_.Replace("{W}", $work)) })
-    if ($missing.Count -or $present.Count) {
+    $problems = @(Get-DriveCaseProblems -Out $out -Code $LASTEXITCODE -Expect $expect -Forbid $forbid -Work $work -NoExpect:$NoExpect)
+    if ($problems.Count) {
         $script:failed++; Write-Host "FAIL $name"
-        $missing | ForEach-Object { Write-Host "  無い: $_" }; $present | ForEach-Object { Write-Host "  あってはならない: $_" }
+        $problems | ForEach-Object { Write-Host "  $_" }
         Write-Host $out
     } else { Write-Host "PASS $name" }
 }

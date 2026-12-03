@@ -100,7 +100,11 @@ function Invoke-AiFakeProbe([hashtable]$Ctx, [string]$DriveScriptText) {
         foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
         $script = Join-Path $dir "probe.txt"
         [System.IO.File]::WriteAllText($script, $DriveScriptText, $u8)
+        . (Join-Path $Ctx.Root "scripts\lib\drive-judge.ps1")   # drive の終了コード・step-error を失敗にする（#122）
+        $global:LASTEXITCODE = 0
         $drive = & (Join-Path $Ctx.Root "scripts\drive-check.ps1") -Script $script -Exe $Ctx.Exe 6>&1 2>&1
+        $dp = @(Get-DriveCaseProblems -Out (($drive | ForEach-Object { [string]$_ }) -join "`n") -Code $LASTEXITCODE -NoExpect)
+        if ($dp.Count) { throw "ai の実機の台本が失敗: $($dp -join '; ')" }
     } finally {
         foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
         if ($server -and -not $server.HasExited) { $server.Kill(); [void]$server.WaitForExit(5000) }

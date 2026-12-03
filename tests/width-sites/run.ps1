@@ -17,6 +17,7 @@ $in = Join-Path $tmp "in.txt"; $out = Join-Path $tmp "out.txt"
 $envs = @{ NEM_HOME = (Join-Path $tmp "home"); USERPROFILE = $tmp; LOCALAPPDATA = (Join-Path $tmp "local"); NEM_NO_SHELL_REGISTER = "1"; NEM_NO_CLIPBOARD = "1"; NEM_NO_CREDENTIALS = "1"; NEM_SHELL_OFFSCREEN = "1" }
 $saved = @{}; foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 . (Join-Path $repo "scripts\lock.ps1")
+. (Join-Path $repo "scripts\lib\drive-judge.ps1")   # 終了コード・step-error を失敗にする（#122）
 $lock = Enter-NemLock
 try {
     $p = Start-Process -FilePath $Exe -ArgumentList "--drive", ('"' + $in + '"'), ('"' + $out + '"') -WorkingDirectory $tmp -PassThru
@@ -26,6 +27,9 @@ try {
     Exit-NemLock $lock
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
 }
+$driveText = [System.IO.File]::ReadAllText($out, (New-Object System.Text.UTF8Encoding($false)))
+$dp = @(Get-DriveRawProblems -Out $driveText -Code $p.ExitCode)
+if ($dp.Count) { Write-Host ("FAIL drive: " + ($dp -join "; ")); exit 1 }
 $rows = @(Get-Content -LiteralPath $out -Encoding UTF8 | Where-Object { $_ -match '^\|' })
 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 if ($rows.Count -eq 1) { Write-Host "PASS fill-paragraph: U+F8FF は 1 桁（段落は 1 行）"; exit 0 }

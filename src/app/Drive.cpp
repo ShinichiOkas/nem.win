@@ -318,6 +318,7 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
       result += L"##### " + line + L"\n";
       if (s) result += render(*s, line.rfind(L"dump cells", 0) == 0);
       result += L"beeps: " + std::to_wstring(beeps.load()) + L"\n";
+    } else if (line.rfind(L"preview-windows", 0) == 0) {  // 台本の先頭の宣言（上で読み済み。ここでは何もしない。知らない行にしない）
     } else if (!line.empty()) {  // 知らない行（綴りの誤り・インデント）を黙って無視しない。回帰の台本の実行器が "##### step-error" を失敗にする（#120）
       result += L"##### step-error\n知らない行: " + line + L"\n";
     }

@@ -144,6 +144,9 @@ function Get-VersionStates([hashtable]$Ctx, [int]$Wait = 9000) {
         }
         if (-not $p.WaitForExit(120000)) { throw "終わらない" }
         $txt = [System.IO.File]::ReadAllText($outf, $script:DUtf8)
+        . (Join-Path $Ctx.Root "scripts\lib\drive-judge.ps1")   # drive の終了コード・step-error を失敗にする（#122）
+        $dp = @(Get-DriveRawProblems -Out $txt -Code $p.ExitCode -NoKeyError)
+        if ($dp.Count) { throw "nem --drive が失敗: $($dp -join '; ')" }
         $ready = $false
         foreach ($part in ($txt -split "##### ")) {
             $head = ($part -split "`r?`n")[0].Trim()

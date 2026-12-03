@@ -71,6 +71,7 @@ $envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCAL
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 . (Join-Path $PSScriptRoot "lock.ps1")
+. (Join-Path $PSScriptRoot "lib\drive-judge.ps1")   # drive の終了コード・step-error を失敗にする（#122）
 $lock = Enter-NemLock
 $p = $null
 $placed = $null
@@ -106,6 +107,8 @@ try {
     }
     if (-not $p.WaitForExit(90000)) { throw "終わらない" }
     $text = Get-Content -Raw -Encoding UTF8 -LiteralPath $out
+    $dp = @(Get-DriveRawProblems -Out $text -Code $p.ExitCode)
+    if ($dp.Count) { throw "nem --drive が失敗: $($dp -join '; ')" }
     $echo = @{}
     foreach ($part in ($text -split "##### ")) {
         $head = ($part -split "`r?`n")[0].Trim()

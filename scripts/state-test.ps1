@@ -33,6 +33,8 @@ function Run-Nem([string]$steps) {
     if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "timeout" }
     $text = [System.IO.File]::ReadAllText($out, $utf8)
     if ($ShowOutput) { Write-Host $text }
+    $dp = @(Get-DriveRawProblems -Out $text -Code $p.ExitCode -NoKeyError)   # key-error は C-xy の場面が意図して確かめる
+    if ($dp.Count) { throw "nem --drive が失敗: $($dp -join '; ')" }
     return $text
 }
 # dump の名前ごとの出力
@@ -57,6 +59,7 @@ foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable(
 $savedSnapshot = [Environment]::GetEnvironmentVariable("NEM_SNAPSHOT")
 [Environment]::SetEnvironmentVariable("NEM_SNAPSHOT", $null)
 . (Join-Path $PSScriptRoot "lock.ps1")
+. (Join-Path $PSScriptRoot "lib\drive-judge.ps1")   # drive の終了コード・step-error を失敗にする（#122）
 $lock = Enter-NemLock
 try {
     # ---- 1) 起動の知らせの順と、読めない物を飛ばして続けること（files-state §1.3・§1.4・§1.5）

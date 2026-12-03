@@ -12,6 +12,7 @@ if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 . (Join-Path $repo "scripts\lock.ps1")
+. (Join-Path $repo "scripts\lib\drive-judge.ps1")   # drive の終了コード・step-error を失敗にする（#122）
 # 落ちた時に Windows の誤りの窓を画面に出さない（この殻が起こす子に引き継がれる）
 Add-Type -Namespace NemTest -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
 $oldMode = [NemTest.Native]::SetErrorMode(0x8003)
@@ -38,7 +39,10 @@ try {
     foreach ($c in $cases) {
         $script = Join-Path $work ($c.name + ".txt")
         [System.IO.File]::WriteAllText($script, (($open + $moves[$c.name] + @("dump cells " + $c.name)) -join "`n") + "`n", $utf8)
+        $global:LASTEXITCODE = 0
         $out = @(& (Join-Path $repo "scripts\drive-check.ps1") -Script $script -Exe $Exe -WorkDir $work 6>&1 | ForEach-Object { "$_" })
+        $dp = @(Get-DriveCaseProblems -Out ($out -join "`n") -Code $LASTEXITCODE -NoExpect)
+        if ($dp.Count) { $failed++; Write-Host "FAIL $($c.name)（打鍵）: drive が失敗: $($dp -join '; ')"; continue }
         $rows = @($out | Where-Object { $_ -match "<cursor (-?\d+)>" -and $_ -match "<x [\d ]+" })
         if ($rows.Count -ne 1) { $failed++; Write-Host "FAIL $($c.name)（打鍵）: カーソルの行が出ない"; continue }
         $cursor = [long]([regex]::Match($rows[0], "<cursor (-?\d+)>").Groups[1].Value)

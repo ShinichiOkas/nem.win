@@ -2,6 +2,7 @@
 #   隔離環境: NEM_HOME・USERPROFILE・LOCALAPPDATA を $Ctx.OutDir の下へ向け、NEM_NO_SHELL_REGISTER・NEM_NO_CLIPBOARD・NEM_NO_CREDENTIALS・NEM_SHELL_OFFSCREEN を立てる。
 #   利用者の nem・%USERPROFILE%\.nem・窓・クリップボードには触れない。
 . (Join-Path $PSScriptRoot "_lib.ps1")
+. (Join-Path (Split-Path $PSScriptRoot -Parent) "lib\drive-judge.ps1")   # drive の終了コード・step-error を失敗にする（#122）
 $script:IfaceDriveDir = $PSScriptRoot   # 読み込んだ時点の置き場（関数の中の $PSScriptRoot は呼んだ側の置き場になることがある）
 
 # 隔離した状態の置き場を作る（毎回空から。$Setup = { param($home) ... } で中身を置く）
@@ -45,6 +46,8 @@ function Invoke-IfaceDrive1([hashtable]$Ctx, [string]$Dir, [string[]]$Lines, [st
     }
     if (-not (Test-Path -LiteralPath $outFile)) { throw "nem --drive が出力を作らない" }
     $text = [System.IO.File]::ReadAllText($outFile, [System.Text.Encoding]::UTF8)
+    $dp = @(Get-DriveRawProblems -Out $text -Code $p.ExitCode -NoKeyError)   # key-error を意図して引く台本があるので、終了コードと step-error だけ
+    if ($dp.Count) { throw "nem --drive が失敗: $($dp -join '; ')" }
     $text = $text -replace " +<cursor \d+>", ""
     $text -replace "\\ *(\{[^}]*\})?[ ]*\r?\n\| ", ""   # 折り返しの印（行末の \ と色の範囲の注記）を戻す
 }

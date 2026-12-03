@@ -135,6 +135,9 @@ function Invoke-DDriveOnce([hashtable]$Ctx, [string]$Name, [string]$Script) {
             foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
         }
         if (-not (Test-Path -LiteralPath $out)) { throw "実機の台本の出力が無い（$Name）" }
+        . (Join-Path $Ctx.Root "scripts\lib\drive-judge.ps1")   # drive の終了コード・step-error を失敗にする（#122）
+        $dp = @(Get-DriveRawProblems -Out (Read-Utf8 $out) -Code $p.ExitCode -NoKeyError)
+        if ($dp.Count) { throw "実機の台本が失敗（$Name）: $($dp -join '; ')" }
         $text = Hide-DLocal (Read-Utf8 $out) $Ctx
         New-Item -ItemType Directory -Force -Path $Ctx.OutDir | Out-Null
         [System.IO.File]::WriteAllText($keep, $text, $script:DUtf8)
