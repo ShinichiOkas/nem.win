@@ -1,0 +1,32 @@
+{
+  "name": "56-cov-dired",
+  "doc": "Dired のコマンドを呼ぶ（どの台本からも呼ばれないコマンドを 0 にする）: dired-mode・dired-next-line・dired-previous-line・dired-flag-file-deletion（印を付けて次の行へ）・dired-unmark・dired-do-flagged-delete（confirm: true が要る・ゴミ箱を使わない設定）・dired-sort-toggle-or-edit・dired-find-file・dired-up-directory・dired-do-copy",
+  "setup": {"files": {"d/a.txt": "a\n", "d/b.txt": "b\n", "d/c.txt": "c\n", "d/sub/c.txt": "c\n", "e/keep.txt": "k\n"}},
+  "steps": [
+    {"call":"set-option","args":{"name":"delete-by-moving-to-trash","value":false}},
+    {"call":"dired","args":{"directory":"{tmp}/d"}},
+    {"call":"dired-mode"},
+    {"call":"dired-next-line"},
+    {"call":"dired-next-line"},
+    {"call":"dired-flag-file-deletion"},
+    
+    {"call":"eval-expression","args":{"code":"nem.call(\u0027dired-list\u0027).entries.map(function(e){return e.name+(e.flagged?\u0027*\u0027:\u0027\u0027)}).join(\u0027,\u0027)"},"expect":"..,a.txt,b.txt,c.txt*,sub"},
+    {"call":"dired-previous-line"},
+    {"call":"dired-unmark"},
+        {"call":"eval-expression","args":{"code":"nem.call(\u0027dired-list\u0027).entries.map(function(e){return e.name+(e.flagged?\u0027*\u0027:\u0027\u0027)}).join(\u0027,\u0027)"},"expect":"..,a.txt,b.txt,c.txt,sub"},
+    {"call":"dired-previous-line"},
+    {"call":"dired-flag-file-deletion","args":{"count":2}},
+        {"call":"eval-expression","args":{"code":"nem.call(\u0027dired-list\u0027).entries.map(function(e){return e.name+(e.flagged?\u0027*\u0027:\u0027\u0027)}).join(\u0027,\u0027)"},"expect":"..,a.txt,b.txt,c.txt*,sub*"},
+    {"call":"dired-do-copy","args":{"to":"{tmp}/e"}},
+    {"call":"dired-do-flagged-delete","args":{"confirm":false},"error":true},
+    {"call":"dired-do-flagged-delete","args":{"confirm":true},"expect":2},
+        {"call":"eval-expression","args":{"code":"nem.call(\u0027dired-list\u0027).entries.map(function(e){return e.name+(e.flagged?\u0027*\u0027:\u0027\u0027)}).join(\u0027,\u0027)"},"expect":"..,a.txt,b.txt"},
+    {"call":"dired-sort-toggle-or-edit"},
+    {"call":"dired-previous-line"},
+    {"call":"dired-find-file"},
+    {"call":"buffer-name","expect":"56-cov-dired/"},
+    {"call":"switch-to-buffer","args":{"name":"d/"}},
+    {"call":"dired-up-directory"},
+    {"call":"buffer-name","expect":"56-cov-dired/"}
+  ]
+}

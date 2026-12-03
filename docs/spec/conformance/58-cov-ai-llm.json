@@ -1,0 +1,33 @@
+{
+  "name": "58-cov-ai-llm",
+  "doc": "AI・LLM のコマンドを呼ぶ（どの台本からも呼ばれないコマンドを 0 にする。偽の提供元 setup.llm）: llm-list-models（`*LLM Models*`）・llm-set-model・ai（偽の提供元の返事で完了）・ai-status（running・steps）・ai-stop（走っている最中に止める）・llm-set-api-key（鍵はミニバッファで読む。外の口からは呼べない）・doctor-new・customize-save（custom ファイルの場所が決まっていなければ誤り）",
+  "setup": {
+    "llm": {"/localhost/api/chat": [
+      {"body": {"done": true, "done_reason": "stop", "message": {"content": "了解です。", "role": "assistant"}, "model": "fake-model"}},
+      {"body": {}, "hold": true}
+    ]}
+  },
+  "steps": [
+    {"call":"llm-select-provider","args":{"provider":"ollama","model":"fake-model"}},
+    {"call":"llm-list-models"},
+    {"sleep":4000},
+    {"call":"buffer-lines","args":{"start":1,"count":3,"buffer":"*LLM Models*"},"expect":"*LLM Models*: 1-3 行目 / 全 3 行\n1| # ollama のモデル（M-x llm-set-model で選ぶ）\n2| fake-model\n3| \n"},
+    {"call":"llm-set-model","args":{"model":"other-model"},"expect":"ollama:other-model"},
+    {"call":"ai-status","expect":{"running":false}},
+    {"call":"ai","args":{"task":"hello"},"expect":true},
+    {"sleep":4000},
+    {"call":"ai-status","expect":{"model":"other-model","provider":"ollama","running":false,"steps":1}},
+    {"call":"buffer-lines","args":{"start":4,"count":3,"buffer":"*AI*"},"expect":"*AI*: 4-6 行目 / 全 10 行\n4| > hello\n5| \n6| 了解です。\n"},
+    {"call":"ai","args":{"task":"again"},"expect":true},
+    {"sleep":1500},
+    {"call":"ai-status","expect":{"model":"other-model","provider":"ollama","running":true,"steps":1}},
+    {"call":"ai-stop"},
+    {"call":"ai-status","expect":{"model":"other-model","provider":"ollama","running":false,"steps":1}},
+    {"call":"llm-set-api-key"},
+    {"call":"buffer-name","expect":" *Minibuf*"},
+    {"keys":"C-g"},
+    {"call":"customize-save","error":true},
+    {"call":"doctor-new"},
+    {"call":"buffer-name","expect":"*doctor*"}
+  ]
+}

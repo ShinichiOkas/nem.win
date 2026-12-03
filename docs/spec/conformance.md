@@ -165,7 +165,14 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 - **文言の扱い（必須／比べない）**: 台本に入る文言——コマンドの戻り値の文字列（`ok: …` など）・`buffer-lines`／`search-lines` の書式・`describe-command` の文・`*grep*`／`*compilation*`／`*AI*` の見出しと終わりの行・エコーの文言（誤りの文言を含む）——は**必須**（一字一句そろえる）。AI や外のエージェントが読む面だからである。それ以外の doc・説明・プロンプトの言い回しは比べない（揃えるのが望ましいが、互換の条件にしない）。この規則は commands.md §0・features.md §0 と同じ。
   - 理由: AI のツールの戻り値は、エージェントにとっての画面であり、両版で同じに見えるべきだから。
 
-### いまの台本（38 本）
+### 全コマンドが台本から走る（必須。2026-12-03）
+
+- AD-1: 全コマンドは対話なしで呼べ、台本・AI・外部操作から確かめられる。**エコー・窓・バッファの中身も、読む手はコマンド**（`current-message`・`window-list`・`frame-list`・`buffer-info`・`buffer-lines {buffer}`・`buffer-string`・`mode-info`。複合の確かめは `eval-expression`）で、台本の `call` で読んで `expect` と比べる。**実行器に「エコーを読む段」「窓を読む段」は要らない**（読めないことを台本に足せない理由にしない。読む手が足りなければ、足すのはコマンドで、実行器の段ではない）。
+- 各実装の実行器は、台本の実行中に**本体に入ったコマンドの名前**（キー・`call`・JS・外部操作・マクロの再生のどの経路でも）を集めて書き出せる（必須。道具の具体は固有）。
+- 登録簿の**実装済みのコマンドは、どれも少なくとも 1 つの台本から走る**（登録簿の全コマンドの名前から、集めた名前を引いて 0 件であること。各実装の CI が機械で確かめる）。誤りになる呼び出し（`"error": true`）も、引数の検査を通って本体に入れば走ったと数える。OS の外へ出るもの（外のコマンド・端末・子プロセス）は、台本の中で閉じる形（`echo`・`sort`・偽の提供元〔`setup.llm`〕）で呼ぶ。実行器ごと終わるコマンド（`save-buffers-kill-terminal`）は、未保存のファイルを作って尋ねさせ、`no` と答えて続ける。
+- 新しいコマンドを足したら、同じ変更で台本に足す。
+
+### いまの台本（49 本）
 
 | 台本 | 確かめること |
 |---|---|
@@ -192,7 +199,7 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 | 21-search-case | 大文字小文字: 小文字だけなら区別しない・大文字があれば区別する・エスケープの文字（`\S`・`\W`）は数えない |
 | `22-display` | 画面（display.md）: 折り返しの上下の移動・保つ桁は表示の桁・`truncate-lines`・`line-move-visual`・行番号の切り替え。表の桁揃えと印は画面だけなので台本に入らない（§3 で確かめる） |
 | `23-indent` | C 系の字下げ（options-modes.md §4.2）: C・C++・Java・「;」の無い JavaScript・ほかの言語の字下げを消して 1 行ずつ TAB、打つ流れの `electricWhen`（`:`・`{`）と `C-u 3 :` |
-| `24-js-engine` | JS エンジンの作りに依らない振る舞い（conformance-js-engine.md・2026-12-03）: 入れ子の中の `async` の即時の失敗は null で、一番外が戻るときにエコー・入れ子の同期の失敗は外の JS の例外・型付きの引数の橋の端の値（`gotoChar("x")`・`gotoChar(1.7)`・`message(undefined)`）・戻り値が小数のコマンドは null・大域に Web の名前（`window`・`setTimeout` など）が無い・`nem === ne`・`console` は `log`・`error` だけ。エンジンのメッセージは比べない |
+| `24-js-engine` | JS エンジンの作りに依らない振る舞い（conformance-js-engine.md・2026-12-03）: 入れ子の中の `async` の即時の失敗は null で、一番外が戻るときにエコー・入れ子の同期の失敗は外の JS の例外・型付きの引数の橋の端の値（`gotoChar("x")`・`gotoChar(1.7)`・`message(undefined)` は TypeError）・戻り値が小数のコマンドは null・大域に Web の名前（`window`・`setTimeout` など）が無い・`nem === ne`・`console` は `log`・`error` だけ。エンジンのメッセージは比べない |
 | `24-version` | `version`（features.md §22）: 引数なしで呼べて戻り値が `string`。文は commit・日時・場所でビルドごとに違うので expect を書かない |
 | `25-js-generate` | `nem.generate`（js-api.md §3.11・2026-12-02）: 送る前の検査の順と文言・`js-generate`・偽の提供元（`setup.llm`）との往復（ollama・anthropic・openai・grok・gemini）・送信のエコー・`sleep-for` の間の完了・同時 4 件・tag と `C-g` と `load-file` の取り消し・鍵が漏れない。（24 は `24-js-engine`・`24-version`） |
 | `25b-js-generate-nokey` | `nem.generate`: 鍵が無いときの棄却の文言（`setup.llmKeys` なし） |
@@ -204,14 +211,23 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 | `35-decided-c` | 2026-12-03 に決定した手: 改行の判定（最初の 3 つの改行。files-state §3.2）・ファイルのバッファの `set-buffer-text` は変更あり・`set-buffer-modified-p`・mark ring（`C-u C-SPC`。concepts §4.2）・`*Messages*`（同じ文言は `[N times]`） |
 | `29-mouse-events` | マウスの事象（ad1-commands §8.1・keys.md §1.3）: 事象名（`<down-mouse-1>` ほか）が `mouse-*`・`mwheel-scroll` に引かれる（`describe-key-briefly`）・押す・ドラッグ・離す・2 回押しの語・3 回押しの行・離しで領域が消えない・修飾つきのクリックは捨てる・押す系の事象は isearch を終える・窓の指定の誤り・ホイールの縦 |
 | `30-doctor` | 同梱の `doctor.js`（js-api.md §7.8）: 画面の文言・送信・待ち・改行・失敗・取り消し。偽の提供元（`setup.llm`） |
+| `50-cov-isearch-query-replace` | isearch・query-replace の残り（ad1-commands §6.7・§7.4）: `isearch-describe-key`（`C-h k` の次の 1 打を引いて `*Help*`・検索は続く）・`isearch-describe-mode`・`query-replace-edit-replacement-exact-case`（`E`）・`query-replace-scroll-other-window`／`-down`（`C-M-v`・`C-M-S-v`。窓が 1 つなら `No other window to scroll`）。検索の外の `isearch-describe-key` は次の 1 打を待つ（`C-g` で止める） |
+| `51-cov-editing` | 編集: `kill-word`・`backward-kill-word`・`delete-char`・`open-line`・`delete-region`・`exchange-point-and-mark`・`mark-paragraph`・`fill-paragraph`・`dabbrev-expand`・`comment-line`／`comment-dwim`（コメントの書き方が無ければ誤り）・`keyboard-escape-quit`・`yank-pop`（直前が `yank` でなければ誤り） |
+| `52-cov-windows-frames-buffers` | 窓・フレーム・バッファの一覧: `split-window-right`・`delete-window`・`make-frame`・`other-frame`・`find-file-other-frame`・`switch-to-buffer-other-frame`・`dired-other-frame`・`frame-list`・`delete-frame`・`delete-other-frames`・`pwd`・`create-file`・`project-info`・`list-buffers`・`buffer-menu-mode`・`buffer-menu-this-window` |
+| `53-cov-help-customize` | ヘルプと customize: `describe-mode`・`describe-option`・`describe-key-briefly`・`help-for-help`・`help-with-tutorial`・`list-options`・`customize` 系（`-next`・`-previous`・`-refresh`・`-set`・`-reset`・`-group`・`-option`・`-mode`・`-external-tools`） |
+| `54-cov-macros-minibuffer` | キーボードマクロ・キー割り当て・ミニバッファ: `kmacro-start-or-end`（F3・F4。何も記録せずに終えるとマクロは無くなる）・`kmacro-end-or-call-macro`・`describe-kbd-macro`・`global-set-key`・`local-set-key`・`minibuffer-complete`・`-complete-word`・`-completion-help`・`minibuffer-history`・`previous-history-element`・`next-history-element`・`clear-minibuffer-history` |
+| `55-cov-modes-markdown` | モードのコマンドと markdown: `c-mode`・`c++-mode`・`java-mode`・`js-mode`・`swift-mode`・`text-mode`・`prog-mode`・`special-mode`・`c-insert-block`・`markdown-insert-*`・`markdown-next-heading`／`-previous-heading`・`markdown-toggle-checkbox`・`isearch-backward-regexp`・`yank-pop`・`drag-region`・`siri`・`share-region`・`preview-buffer`（表示側が無ければ誤り） |
+| `56-cov-dired` | Dired: `dired-mode`・`dired-next-line`・`dired-previous-line`・`dired-flag-file-deletion`・`dired-unmark`・`dired-do-flagged-delete`（`confirm: true` が要る）・`dired-sort-toggle-or-edit`・`dired-find-file`・`dired-up-directory`・`dired-do-copy` |
+| `57-cov-compile-grep` | compile・grep: `compile`（`echo`）・`recompile`・`kill-compilation`（走っていなければ誤り）・`grep`・`grep-mode`・`compilation-mode`・`completion-list-mode`・`compile-goto-error`・`compilation-next-error`／`-previous-error`・`next-error`・`previous-error`。見出しの長さが一時ディレクトリで変わるので point でなく `buffer-info` の行・桁で比べる |
+| `58-cov-ai-llm` | AI・LLM: `llm-list-models`・`llm-set-model`・`ai`・`ai-status`・`ai-stop`・`llm-set-api-key`・`doctor-new`・`customize-save`（保存先が無ければ誤り）。偽の提供元（`setup.llm`） |
+| `59-cov-shell-terminal-misc` | 外のコマンド・端末ほか: `shell-command`・`shell-command-on-region`・`shell`・`terminal`・`terminal-send-string`・`-send-key`・`-paste`・`-copy-mode`・`-char-mode`・`-interrupt`・`-mouse`・`-screen`・`tetris` 系・`package-menu-describe-package`・`occur-mode`・`occur-mode-goto-occurrence`・`y-or-n-p-insert-other`・`save-buffers-kill-terminal`（未保存があれば尋ね、`no` で続く） |
 
 ### これから足す台本（未着手）
 
 - 端末: terminal-screen の形、制御列の解釈。疑似端末（PTY）を使わずに、エミュレータに列を食わせる段 `{"terminal-feed": "..."}` を足す。
 - 色付け: 顔の割り当てを読むコマンドが要る（未実装）。
-- Dired・compile・grep: 一時ディレクトリのファイルを使う。外のコマンドに頼るものは OS 固有になるので、出力の解析だけを台本にする。
 - JS: 18-js-api の続き。`load-file` で拡張を読み込み、モード・フック・`setFace` など残りの `nem.*` の振る舞いを確かめる。
-- ミニバッファの補完・履歴: 対話の経路（`keys`）で流す。
+- 50〜59 は「全コマンドが台本から走る」ための呼び出しが主で、各コマンドの細かい振る舞い（Dired の並び・compile の画面・端末の制御列・Tetris の動き）の台本は、これから足す。
 
 ## 3. 画面の確かめ（参考）
 

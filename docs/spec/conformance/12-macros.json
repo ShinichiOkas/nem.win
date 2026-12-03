@@ -401,6 +401,84 @@
     {
       "call": "buffer-string",
       "expect": "aae"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "keys": "C-x ("
+    },
+    {
+      "keys": "a"
+    },
+    {
+      "keys": "C-x )"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "a"
+    },
+    {
+      "call": "global-set-key",
+      "args": {"key":"C-c k","command":"kmacro-end-or-call-macro"}
+    },
+    {
+      "keys": "C-c k"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aa"
+    },
+    {
+      "keys": "k"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaa"
+    },
+    {
+      "keys": "k"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaaa"
+    },
+    {
+      "keys": "e"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaaae"
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "keys": "<f3>"
+    },
+    {
+      "keys": "a"
+    },
+    {
+      "keys": "C-c k"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "a"
+    },
+    {
+      "keys": "k"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aa"
+    },
+    {
+      "keys": "k"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "aaa"
     }
   ]
 }

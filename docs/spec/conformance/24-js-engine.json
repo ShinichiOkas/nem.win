@@ -1,10 +1,10 @@
 {
-  "doc" : "JS エンジンの作りに依らない振る舞い（js-api.md §1.2・§1.3・§3.0 の引数の型の変換）: 入れ子の中の async の即時の失敗は null で後からエコー・入れ子の同期の失敗は例外・型付きの引数の橋の端の値・大域に Web の名前が無いこと。エンジンのメッセージの文字列と、入れ子の内側の失敗を外が捕まえた後のエコーは比べない（conformance-js-engine.md）",
+  "doc" : "JS エンジンの作りに依らない振る舞い（js-api.md §1.2・§1.3・§3.0 の引数の型。型違いは TypeError）: 入れ子の中の async の即時の失敗は null で後からエコー・入れ子の同期の失敗は例外・型付きの引数の橋の端の値・大域に Web の名前が無いこと。エンジンのメッセージの文字列と、入れ子の内側の失敗を外が捕まえた後のエコーは比べない（conformance-js-engine.md）",
   "name" : "24-js-engine",
   "steps" : [
     {
       "args" : {
-        "code" : "nem.defineCommand('t-async-boom', async function(){ throw new Error('async bad'); }); nem.defineCommand('t-boom', function(){ throw new Error('bad'); }); nem.defineCommand('t-outer-async', function(){ try { var r = nem.call('t-async-boom'); return 'returned ' + JSON.stringify(r); } catch (e) { return String(e); } }); nem.defineCommand('t-outer-sync', function(){ try { nem.call('t-boom'); return 'returned'; } catch (e) { return String(e); } }); nem.defineCommand('t-frac', function(){ return 1.5; }); nem.defineCommand('t-msg', function(){ nem.message(undefined); }); 'ok'"
+        "code" : "nem.defineCommand('t-async-boom', async function(){ throw new Error('async bad'); }); nem.defineCommand('t-boom', function(){ throw new Error('bad'); }); nem.defineCommand('t-outer-async', function(){ try { var r = nem.call('t-async-boom'); return 'returned ' + JSON.stringify(r); } catch (e) { return String(e); } }); nem.defineCommand('t-outer-sync', function(){ try { nem.call('t-boom'); return 'returned'; } catch (e) { return String(e); } }); nem.defineCommand('t-frac', function(){ return 1.5; }); nem.defineCommand('t-msg', function(){ try { nem.message(undefined); return 'returned'; } catch (e) { return e.name + ': ' + e.message; } }); 'ok'"
       },
       "call" : "eval-expression",
       "expect" : "ok"
@@ -38,18 +38,22 @@
       "args" : {
         "name" : "t-msg"
       },
-      "call" : "call-command"
-    },
-    {
-      "call" : "current-message",
-      "expect" : "undefined"
+      "call" : "call-command",
+      "expect" : "TypeError: nem.message: 引数 text は string です（undefined）"
     },
     {
       "args" : {
-        "code" : "nem.insert('abcdef'); nem.gotoChar('x'); var a = nem.point(); nem.gotoChar(1.7); [a, nem.point()].join(',')"
+        "code" : "nem.insert('abcdef'); var r = []; ['x', 1.7, NaN, undefined, '3'].forEach(function(v){ try { nem.gotoChar(v); r.push('ok'); } catch (e) { r.push(e.name); } }); nem.gotoChar(1); r.push(nem.point()); r.join(',')"
       },
       "call" : "eval-expression",
-      "expect" : "0,1"
+      "expect" : "TypeError,TypeError,TypeError,TypeError,TypeError,1"
+    },
+    {
+      "args" : {
+        "code" : "var r = []; [function(){ nem.message(1); }, function(){ nem.insert(null); }, function(){ nem.charCount(undefined); }, function(){ nem.setTimeout('x', 1); }, function(){ nem.clearTimeout('1'); }, function(){ nem.lineText(0.5); }].forEach(function(f){ try { f(); r.push('ok'); } catch (e) { r.push(e.name); } }); r.push(nem.bufferString()); r.join(',')"
+      },
+      "call" : "eval-expression",
+      "expect" : "TypeError,TypeError,TypeError,TypeError,TypeError,TypeError,abcdef"
     },
     {
       "args" : {

@@ -8,7 +8,7 @@
 
 1. 入れ子（JS → `nem.call` → JS のコマンド）の中の `async` の即時の失敗の扱い（js-api.md §1.3 の「入れ子」）。
 2. 入れ子の内側の同期の失敗が、外の JS の例外になること。
-3. 型付きの引数の橋の端の値（`nem.gotoChar("x")`・`nem.gotoChar(1.7)`・`nem.message(undefined)`。js-api.md §3.0 の「引数の型の変換」）の扱いと、大域に Web の名前（`window`・`document`・`setTimeout` など）が無いこと（js-api.md §1.2）。
+3. 型付きの引数の橋の端の値（`nem.gotoChar("x")`・`nem.gotoChar(1.7)`・`nem.message(undefined)`。js-api.md §3.0 の「引数の型」。型違いは TypeError）の扱いと、大域に Web の名前（`window`・`document`・`setTimeout` など）が無いこと（js-api.md §1.2）。
 
 見た目の読み出し専用のコマンド（色付けの区間・画面の格子・プレビューの HTML を返す口）は**作らない**。色付けの区間は中核の規則で決まり、プレビューの HTML は同梱の JS が返す物そのものなので、それぞれ別に比べられる。タイマーの順（コールバック → マイクロタスク → 描き直し）と `load-file` がタイマーを止めることは js-api.md で定める。
 
@@ -19,14 +19,14 @@
 ```json
 {"name": "24-js-engine", "doc": "…（台本の doc）",
  "steps": [
-  {"args": {"code": "nem.defineCommand('t-async-boom', async function(){ throw new Error('async bad'); }); nem.defineCommand('t-boom', function(){ throw new Error('bad'); }); nem.defineCommand('t-outer-async', function(){ try { var r = nem.call('t-async-boom'); return 'returned ' + JSON.stringify(r); } catch (e) { return String(e); } }); nem.defineCommand('t-outer-sync', function(){ try { nem.call('t-boom'); return 'returned'; } catch (e) { return String(e); } }); nem.defineCommand('t-frac', function(){ return 1.5; }); nem.defineCommand('t-msg', function(){ nem.message(undefined); }); 'ok'"}, "call": "eval-expression", "expect": "ok"},
+  {"args": {"code": "nem.defineCommand('t-async-boom', async function(){ throw new Error('async bad'); }); nem.defineCommand('t-boom', function(){ throw new Error('bad'); }); nem.defineCommand('t-outer-async', function(){ try { var r = nem.call('t-async-boom'); return 'returned ' + JSON.stringify(r); } catch (e) { return String(e); } }); nem.defineCommand('t-outer-sync', function(){ try { nem.call('t-boom'); return 'returned'; } catch (e) { return String(e); } }); nem.defineCommand('t-frac', function(){ return 1.5; }); nem.defineCommand('t-msg', function(){ try { nem.message(undefined); return 'returned'; } catch (e) { return e.name + ': ' + e.message; } }); 'ok'"}, "call": "eval-expression", "expect": "ok"},
   {"args": {"name": "t-outer-async"}, "call": "call-command", "expect": "returned null"},
   {"call": "current-message", "expect": "JS error（async）: Error: async bad"},
   {"args": {"name": "t-outer-sync"}, "call": "call-command", "expect": "Error: JS error: Error: bad"},
   {"args": {"name": "t-frac"}, "call": "call-command", "expect": null},
-  {"args": {"name": "t-msg"}, "call": "call-command"},
-  {"call": "current-message", "expect": "undefined"},
-  {"args": {"code": "nem.insert('abcdef'); nem.gotoChar('x'); var a = nem.point(); nem.gotoChar(1.7); [a, nem.point()].join(',')"}, "call": "eval-expression", "expect": "0,1"},
+  {"args": {"name": "t-msg"}, "call": "call-command", "expect": "TypeError: nem.message: 引数 text は string です（undefined）"},
+  {"args": {"code": "nem.insert('abcdef'); var r = []; ['x', 1.7, NaN, undefined, '3'].forEach(function(v){ try { nem.gotoChar(v); r.push('ok'); } catch (e) { r.push(e.name); } }); nem.gotoChar(1); r.push(nem.point()); r.join(',')"}, "call": "eval-expression", "expect": "TypeError,TypeError,TypeError,TypeError,TypeError,1"},
+  {"args": {"code": "var r = []; [function(){ nem.message(1); }, function(){ nem.insert(null); }, function(){ nem.charCount(undefined); }, function(){ nem.setTimeout('x', 1); }, function(){ nem.clearTimeout('1'); }, function(){ nem.lineText(0.5); }].forEach(function(f){ try { f(); r.push('ok'); } catch (e) { r.push(e.name); } }); r.push(nem.bufferString()); r.join(',')"}, "call": "eval-expression", "expect": "TypeError,TypeError,TypeError,TypeError,TypeError,TypeError,abcdef"},
   {"args": {"code": "['window','document','location','name','top','self','setTimeout','clearTimeout','setInterval','queueMicrotask','require','process','fetch','XMLHttpRequest'].map(function(n){ return n + ':' + typeof globalThis[n]; }).join(' ')"}, "call": "eval-expression", "expect": "window:undefined document:undefined location:undefined name:undefined top:undefined self:undefined setTimeout:undefined clearTimeout:undefined setInterval:undefined queueMicrotask:undefined require:undefined process:undefined fetch:undefined XMLHttpRequest:undefined"},
   {"args": {"code": "[nem === ne, Object.keys(console).join('+'), typeof Promise, (async function(){})() instanceof Promise, /(?<=a)b/.test('ab')].join(' ')"}, "call": "eval-expression", "expect": "true log+error function true true"}]}
 ```
@@ -38,7 +38,7 @@
 1. **入れ子では、マイクロタスクを流すのは一番外の入口が戻るときだけ**（js-api.md §1.3）。内側の `async` のコマンドがすぐ失敗しても、内側の `nem.call` は null を返し、失敗は一番外が戻るときにエコーへ `JS error（async）: <理由>` と出る。台本の段 2・3 がこれを確かめる。
 2. **入れ子の内側の同期の失敗**は、外の JS には例外（`Error`。文言は `JS error: <例外の文字列>`、js-api.md §2.2）として見える。台本の段 4 がこれを確かめる（`String(e)` は `Error: JS error: Error: bad`）。
 3. **委任（比べない）**: 入れ子の内側の失敗を外の JS が `catch` した後に、エコーに内側の `JS error: …` が**残るか**は、仕様が定めない。実装は何も出さなくても、内側の誤りを出してもよい。拡張はエコーの残りに頼らない。台本は、この後の `current-message` を比べない。
-4. **引数の型の橋の端の値は必須**: 文字列を受ける引数への `undefined` は `"undefined"`、整数を受ける引数への小数・数に読めない値は 0 へ向けた切り捨て（js-api.md §3.0。例外にしない）。戻り値が小数・`NaN` などの変換できない値の JS のコマンドは、null を返す（js-api.md §3.4）。台本の段 5〜8 がこれを確かめる。
+4. **引数の型違いは必須で TypeError**: 文字列を受ける引数への `undefined`・数、整数を受ける引数への小数・`NaN`・文字列は、`TypeError`（`nem.<関数>: 引数 <名前> は <型> です（<値の JSON>）`。js-api.md §3.0。変換しない・何も変えない）。戻り値が小数・`NaN` などの変換できない値の JS のコマンドは、null を返す（js-api.md §3.4）。台本の段 5〜7 がこれを確かめる。
 5. **大域に無い名前**: `window`・`document`・`location`・`name`・`top`・`self` と、`setTimeout`・`clearTimeout`・`setInterval`・`queueMicrotask`・`require`・`process`・`fetch`・`XMLHttpRequest`（js-api.md §1.2）。`nem === ne`・`console` は `log`・`error` だけ・`Promise` と `async` と後読みの正規表現がある、ことも、段 9・10 が確かめる。
 
 ## 3. 記録と判定 — 必須
