@@ -3,25 +3,27 @@
   "name" : "01-position-units",
   "steps" : [
     {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 6
+        },
+        {
+          "call" : "buffer-info",
+          "expect" : {
+            "column" : 2,
+            "file" : null,
+            "line" : 2,
+            "lines" : 2,
+            "mark" : null,
+            "modified" : true,
+            "name" : "*scratch*",
+            "point" : 6,
+            "size" : 6
+          }
+        }
+      ],
       "type" : "日本語\n🇯🇵x"
-    },
-    {
-      "call" : "point",
-      "expect" : 6
-    },
-    {
-      "call" : "buffer-info",
-      "expect" : {
-        "column" : 2,
-        "file" : null,
-        "line" : 2,
-        "lines" : 2,
-        "mark" : null,
-        "modified" : true,
-        "name" : "*scratch*",
-        "point" : 6,
-        "size" : 6
-      }
     },
     {
       "args" : {
@@ -35,19 +37,21 @@
       "expect" : 4
     },
     {
-      "call" : "forward-char"
-    },
-    {
-      "call" : "point",
-      "expect" : 5
-    },
-    {
-      "args" : {
-        "end" : 6,
-        "start" : 4
-      },
-      "call" : "buffer-substring",
-      "expect" : "🇯🇵x"
+      "call" : "forward-char",
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 5
+        },
+        {
+          "args" : {
+            "end" : 6,
+            "start" : 4
+          },
+          "call" : "buffer-substring",
+          "expect" : "🇯🇵x"
+        }
+      ]
     },
     {
       "args" : {

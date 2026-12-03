@@ -16,7 +16,13 @@
       "args" : {
         "register" : "a"
       },
-      "call" : "point-to-register"
+      "call" : "point-to-register",
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "Saved position in register a"
+        }
+      ]
     },
     {
       "call" : "end-of-buffer"
@@ -25,18 +31,22 @@
       "args" : {
         "register" : "a"
       },
-      "call" : "jump-to-register"
+      "call" : "jump-to-register",
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ]
     },
     {
-      "call" : "point",
-      "expect" : 0
-    },
-    {
-      "call" : "forward-word"
-    },
-    {
-      "call" : "point",
-      "expect" : 5
+      "call" : "forward-word",
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 5
+        }
+      ]
     },
     {
       "call" : "upcase-word",
@@ -69,7 +79,22 @@
       "args" : {
         "register" : "b"
       },
-      "call" : "copy-to-register"
+      "call" : "copy-to-register",
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "Copied to register b"
+        },
+        {
+          "call" : "region",
+          "expect" : {
+            "active" : false,
+            "end" : 11,
+            "start" : 0,
+            "text" : "hello world"
+          }
+        }
+      ]
     },
     {
       "call" : "end-of-buffer"
@@ -78,15 +103,17 @@
       "args" : {
         "register" : "b"
       },
-      "call" : "insert-register"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "hello worldhello world"
-    },
-    {
-      "call" : "point",
-      "expect" : 11
+      "call" : "insert-register",
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "hello worldhello world"
+        },
+        {
+          "call" : "point",
+          "expect" : 11
+        }
+      ]
     },
     {
       "args" : {

@@ -4,15 +4,13 @@
  {"type":"|---|--:|"},{"keys":"RET"},
  {"type":"| りんご | 3 |"},{"keys":"RET"},
  {"type":"| x | 1000 |"},
- {"keys":"M-< C-n C-n C-f C-f C-f C-f C-f C-f C-f C-f"},
- {"call":"point","expect":29},
- {"keys":"C-n"},{"call":"point","expect":42},
- {"keys":"C-p"},{"call":"point","expect":29},
- {"keys":"C-p"},{"call":"point","expect":17},
- {"keys":"C-p"},{"call":"point","expect":7},
+ {"keys":"M-< C-n C-n C-f C-f C-f C-f C-f C-f C-f C-f","check":[{"call":"point","expect":29}]},
+ {"keys":"C-n","check":[{"call":"point","expect":42}]},
+ {"keys":"C-p","check":[{"call":"point","expect":29}]},
+ {"keys":"C-p","check":[{"call":"point","expect":17}]},
+ {"keys":"C-p","check":[{"call":"point","expect":7}]},
  {"call":"scroll-left","args":{"columns":4},"expect":null},
  {"call":"scroll-right","expect":null},
  {"call":"fundamental-mode"},
- {"keys":"M-< C-n C-n C-f C-f C-f C-f C-f C-f C-f C-f C-n"},
- {"call":"point","expect":44}
+ {"keys":"M-< C-n C-n C-f C-f C-f C-f C-f C-f C-f C-f C-n","check":[{"call":"point","expect":44}]}
 ]}

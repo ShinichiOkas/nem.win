@@ -53,11 +53,13 @@
         },
         "name" : "conf-test"
       },
-      "call" : "call-command"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "héllo 🇯🇵<3>"
+      "call" : "call-command",
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "héllo 🇯🇵<3>"
+        }
+      ]
     },
     {
       "args" : {

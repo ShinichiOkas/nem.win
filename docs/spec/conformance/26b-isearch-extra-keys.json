@@ -19,11 +19,13 @@
       "type": "a b"
     },
     {
-      "keys": "M-s SPC"
-    },
-    {
-      "call": "point",
-      "expect": 4
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 4
+        }
+      ],
+      "keys" : "M-s SPC"
     },
     {
       "keys": "RET"
@@ -32,11 +34,13 @@
       "call": "beginning-of-buffer"
     },
     {
-      "keys": "C-s C-q C-j"
-    },
-    {
-      "call": "point",
-      "expect": 18
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 18
+        }
+      ],
+      "keys" : "C-s C-q C-j"
     },
     {
       "keys": "RET"
@@ -65,11 +69,13 @@
       "call": "beginning-of-buffer"
     },
     {
-      "keys": "C-s C-y"
-    },
-    {
-      "call": "point",
-      "expect": 24
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 24
+        }
+      ],
+      "keys" : "C-s C-y"
     },
     {
       "keys": "RET"
@@ -81,18 +87,22 @@
       "keys": "C-s"
     },
     {
-      "type": "bar"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 13
+        }
+      ],
+      "type" : "bar"
     },
     {
-      "call": "point",
-      "expect": 13
-    },
-    {
-      "keys": "M-c"
-    },
-    {
-      "call": "point",
-      "expect": 13
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 13
+        }
+      ],
+      "keys" : "M-c"
     },
     {
       "keys": "M-s r"
@@ -113,11 +123,13 @@
       "type": "foo"
     },
     {
-      "keys": "ESC ESC ESC"
-    },
-    {
-      "call": "point",
-      "expect": 0
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
+      "keys" : "ESC ESC ESC"
     },
     {
       "call": "isearch-cancel",
@@ -130,13 +142,67 @@
       "type": "fo"
     },
     {
-      "keys": "C-M-y"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 8
+        },
+        {
+          "call" : "window-list",
+          "expect" : [
+            {
+              "buffer" : "*scratch*",
+              "hscroll" : 0,
+              "index" : 0,
+              "point" : 8,
+              "selected" : true
+            }
+          ]
+        }
+      ],
+      "keys" : "C-M-y"
     },
     {
-      "keys": "C-M-d C-M-d"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 6
+        },
+        {
+          "call" : "window-list",
+          "expect" : [
+            {
+              "buffer" : "*scratch*",
+              "hscroll" : 0,
+              "index" : 0,
+              "point" : 6,
+              "selected" : true
+            }
+          ]
+        }
+      ],
+      "keys" : "C-M-d C-M-d"
     },
     {
-      "keys": "M-s C-e"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 17
+        },
+        {
+          "call" : "window-list",
+          "expect" : [
+            {
+              "buffer" : "*scratch*",
+              "hscroll" : 0,
+              "index" : 0,
+              "point" : 17,
+              "selected" : true
+            }
+          ]
+        }
+      ],
+      "keys" : "M-s C-e"
     },
     {
       "keys": "C-g C-g"
@@ -151,18 +217,22 @@
       "type": "foo"
     },
     {
-      "keys": "M-s M->"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 36
+        }
+      ],
+      "keys" : "M-s M->"
     },
     {
-      "call": "point",
-      "expect": 36
-    },
-    {
-      "keys": "M-s M-<"
-    },
-    {
-      "call": "point",
-      "expect": 8
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 8
+        }
+      ],
+      "keys" : "M-s M-<"
     },
     {
       "keys": "RET"
@@ -177,7 +247,32 @@
       "type": "foo"
     },
     {
-      "keys": "M-s o"
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "Mark saved where search started"
+        },
+        {
+          "call" : "window-list",
+          "expect" : [
+            {
+              "buffer" : "*scratch*",
+              "hscroll" : 0,
+              "index" : 0,
+              "point" : 8,
+              "selected" : true
+            },
+            {
+              "buffer" : "*Occur*",
+              "hscroll" : 0,
+              "index" : 1,
+              "point" : 0,
+              "selected" : false
+            }
+          ]
+        }
+      ],
+      "keys" : "M-s o"
     },
     {
       "call": "eval-expression",
@@ -216,11 +311,13 @@
       "keys": "RET"
     },
     {
-      "keys": "!"
-    },
-    {
-      "call": "buffer-string",
-      "expect": "a  b Z  bar Z\nsecond\nZ Bar Z bar\n"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "a  b Z  bar Z\nsecond\nZ Bar Z bar\n"
+        }
+      ],
+      "keys" : "!"
     },
     {
       "call": "isearch-query-replace",

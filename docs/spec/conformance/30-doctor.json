@@ -129,28 +129,30 @@
    "type": "こんにちは"
   },
   {
-   "keys": "RET"
+    "check" : [
+      {
+        "call" : "buffer-string",
+        "expect" : "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\n… 応答待ち（C-c C-c で取り消し）\n"
+      }
+    ],
+    "keys" : "RET"
   },
   {
-   "call": "buffer-string",
-   "expect": "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\n… 応答待ち（C-c C-c で取り消し）\n"
-  },
-  {
-   "args": {
-    "seconds": 1
-   },
-   "call": "sleep-for"
-  },
-  {
-   "call": "buffer-string",
-   "expect": "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\nAI> はい、こんにちは。\n  何かお話ししますか？\n\nあなた> "
+    "args" : {
+      "seconds" : 1
+    },
+    "call" : "sleep-for",
+    "check" : [
+      {
+        "call" : "buffer-string",
+        "expect" : "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\nAI> はい、こんにちは。\n  何かお話ししますか？\n\nあなた> "
+      }
+    ]
   },
   {
    "type": "二つ目"
   },
-  {
-   "keys": "C-j"
-  },
+  {"keys":"C-j","check":[{"call":"buffer-string","expect":"doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\nAI> はい、こんにちは。\n  何かお話ししますか？\n\nあなた> 二つ目\n"},{"call":"point","expect":163}]},
   {
    "type": "です"
   },
@@ -158,14 +160,16 @@
    "keys": "RET"
   },
   {
-   "args": {
-    "seconds": 1
-   },
-   "call": "sleep-for"
-  },
-  {
-   "call": "buffer-string",
-   "expect": "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\nAI> はい、こんにちは。\n  何かお話ししますか？\n\nあなた> 二つ目\n  です\nAI> 了解です。\n\nあなた> "
+    "args" : {
+      "seconds" : 1
+    },
+    "call" : "sleep-for",
+    "check" : [
+      {
+        "call" : "buffer-string",
+        "expect" : "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\nAI> はい、こんにちは。\n  何かお話ししますか？\n\nあなた> 二つ目\n  です\nAI> 了解です。\n\nあなた> "
+      }
+    ]
   },
   {
    "type": "三つ目"
@@ -174,27 +178,31 @@
    "keys": "RET"
   },
   {
-   "args": {
-    "seconds": 1
-   },
-   "call": "sleep-for"
-  },
-  {
-   "call": "buffer-string",
-   "expect": "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\nAI> はい、こんにちは。\n  何かお話ししますか？\n\nあなた> 二つ目\n  です\nAI> 了解です。\n\n※ 失敗: ollama:fake-model: HTTP 500: boom（送った文を入力欄へ戻しました）\n\nあなた> 三つ目"
+    "args" : {
+      "seconds" : 1
+    },
+    "call" : "sleep-for",
+    "check" : [
+      {
+        "call" : "buffer-string",
+        "expect" : "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\nAI> はい、こんにちは。\n  何かお話ししますか？\n\nあなた> 二つ目\n  です\nAI> 了解です。\n\n※ 失敗: ollama:fake-model: HTTP 500: boom（送った文を入力欄へ戻しました）\n\nあなた> 三つ目"
+      }
+    ]
   },
   {
    "keys": "RET"
   },
   {
-   "args": {
-    "seconds": 1
-   },
-   "call": "sleep-for"
-  },
-  {
-   "call": "buffer-string",
-   "expect": "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\nAI> はい、こんにちは。\n  何かお話ししますか？\n\nあなた> 二つ目\n  です\nAI> 了解です。\n\nあなた> 三つ目\nAI> 三つ目への返事です。\n\nあなた> "
+    "args" : {
+      "seconds" : 1
+    },
+    "call" : "sleep-for",
+    "check" : [
+      {
+        "call" : "buffer-string",
+        "expect" : "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\nAI> はい、こんにちは。\n  何かお話ししますか？\n\nあなた> 二つ目\n  です\nAI> 了解です。\n\nあなた> 三つ目\nAI> 三つ目への返事です。\n\nあなた> "
+      }
+    ]
   },
   {
    "type": "四つ目"
@@ -203,34 +211,38 @@
    "keys": "RET"
   },
   {
-   "args": {
-    "seconds": 1
-   },
-   "call": "sleep-for"
+    "args" : {
+      "seconds" : 1
+    },
+    "call" : "sleep-for",
+    "check" : [
+      {
+        "call" : "buffer-string",
+        "expect" : "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\nAI> はい、こんにちは。\n  何かお話ししますか？\n\nあなた> 二つ目\n  です\nAI> 了解です。\n\nあなた> 三つ目\nAI> 三つ目への返事です。\n\nあなた> 四つ目\n… 応答待ち（C-c C-c で取り消し）\n"
+      }
+    ]
+  },
+  {"keys":"C-c C-c","check":[{"call":"current-message","expect":"doctor: 取り消しています…"}]},
+  {
+    "args" : {
+      "seconds" : 1
+    },
+    "call" : "sleep-for",
+    "check" : [
+      {
+        "call" : "buffer-string",
+        "expect" : "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\nAI> はい、こんにちは。\n  何かお話ししますか？\n\nあなた> 二つ目\n  です\nAI> 了解です。\n\nあなた> 三つ目\nAI> 三つ目への返事です。\n\n※ 取り消しました（送った文を入力欄へ戻しました）\n\nあなた> 四つ目"
+      }
+    ]
   },
   {
-   "call": "buffer-string",
-   "expect": "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\nAI> はい、こんにちは。\n  何かお話ししますか？\n\nあなた> 二つ目\n  です\nAI> 了解です。\n\nあなた> 三つ目\nAI> 三つ目への返事です。\n\nあなた> 四つ目\n… 応答待ち（C-c C-c で取り消し）\n"
-  },
-  {
-   "keys": "C-c C-c"
-  },
-  {
-   "args": {
-    "seconds": 1
-   },
-   "call": "sleep-for"
-  },
-  {
-   "call": "buffer-string",
-   "expect": "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> こんにちは\nAI> はい、こんにちは。\n  何かお話ししますか？\n\nあなた> 二つ目\n  です\nAI> 了解です。\n\nあなた> 三つ目\nAI> 三つ目への返事です。\n\n※ 取り消しました（送った文を入力欄へ戻しました）\n\nあなた> 四つ目"
-  },
-  {
-   "keys": "C-c C-k"
-  },
-  {
-   "call": "buffer-string",
-   "expect": "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> "
+    "check" : [
+      {
+        "call" : "buffer-string",
+        "expect" : "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> "
+      }
+    ],
+    "keys" : "C-c C-k"
   },
   {
    "type": "新しい会話"
@@ -239,14 +251,16 @@
    "keys": "RET"
   },
   {
-   "args": {
-    "seconds": 1
-   },
-   "call": "sleep-for"
-  },
-  {
-   "call": "buffer-string",
-   "expect": "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> 新しい会話\nAI> 新しい会話ですね。\n\nあなた> "
+    "args" : {
+      "seconds" : 1
+    },
+    "call" : "sleep-for",
+    "check" : [
+      {
+        "call" : "buffer-string",
+        "expect" : "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\nあなた> 新しい会話\nAI> 新しい会話ですね。\n\nあなた> "
+      }
+    ]
   },
   {
    "args": {
@@ -275,21 +289,23 @@
    "keys": "RET"
   },
   {
-   "args": {
-    "seconds": 1
-   },
-   "call": "sleep-for"
-  },
-  {
-   "call": "buffer-string",
-   "expect": "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\n（古い発言 2 件は省きました）\n\nあなた> a\nAI> 返事 a\n\nあなた> b\nAI> 返事 b\n\nあなた> "
-  },
-  {
-   "args": {
-    "name": "doctor-max-history"
-   },
-   "call": "get-option",
-   "expect": 4
+    "args" : {
+      "seconds" : 1
+    },
+    "call" : "sleep-for",
+    "check" : [
+      {
+        "call" : "buffer-string",
+        "expect" : "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\n（古い発言 2 件は省きました）\n\nあなた> a\nAI> 返事 a\n\nあなた> b\nAI> 返事 b\n\nあなた> "
+      },
+      {
+        "args" : {
+          "name" : "doctor-max-history"
+        },
+        "call" : "get-option",
+        "expect" : 4
+      }
+    ]
   },
   {
    "type": "c"
@@ -308,14 +324,16 @@
    "expect": "*scratch*"
   },
   {
-   "args": {
-    "seconds": 1
-   },
-   "call": "sleep-for"
-  },
-  {
-   "call": "buffer-string",
-   "expect": ""
+    "args" : {
+      "seconds" : 1
+    },
+    "call" : "sleep-for",
+    "check" : [
+      {
+        "call" : "buffer-string",
+        "expect" : ""
+      }
+    ]
   },
   {
    "args": {
@@ -379,14 +397,16 @@
    "keys": "RET"
   },
   {
-   "args": {
-    "seconds": 1
-   },
-   "call": "sleep-for"
-  },
-  {
-   "call": "buffer-string",
-   "expect": "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\n※ 失敗: generate: 設定 js-generate が nil です（M-x set-option js-generate t）（送った文を入力欄へ戻しました）\n\nあなた> 切れている"
+    "args" : {
+      "seconds" : 1
+    },
+    "call" : "sleep-for",
+    "check" : [
+      {
+        "call" : "buffer-string",
+        "expect" : "doctor: LLM とのチャット（提供元・モデルは M-x llm-select-provider）\nRET 送信 / C-j 改行 / C-c C-c 取り消し / C-c C-k 新しい会話 / C-c C-q 閉じる\n\n※ 失敗: generate: 設定 js-generate が nil です（M-x set-option js-generate t）（送った文を入力欄へ戻しました）\n\nあなた> 切れている"
+      }
+    ]
   },
   {
    "args": {
@@ -397,14 +417,16 @@
    "expect": null
   },
   {
-   "keys": "C-c C-q"
-  },
-  {
-   "args": {
-    "code": "nem.call('buffer-list').some(function(b){return b.name==='*doctor*'})"
-   },
-   "call": "eval-expression",
-   "expect": "false"
+    "check" : [
+      {
+        "args" : {
+          "code" : "nem.call('buffer-list').some(function(b){return b.name==='*doctor*'})"
+        },
+        "call" : "eval-expression",
+        "expect" : "false"
+      }
+    ],
+    "keys" : "C-c C-q"
   },
   {
    "args": {

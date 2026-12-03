@@ -60,11 +60,13 @@
       "expect" : "ok"
     },
     {
-      "call" : "conf-msg"
-    },
-    {
-      "call" : "current-message",
-      "expect" : "via-js"
+      "call" : "conf-msg",
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "via-js"
+        }
+      ]
     },
     {
       "args" : {
@@ -155,15 +157,17 @@
       "expect" : "RO written"
     },
     {
-      "call" : "conf-ins"
-    },
-    {
-      "call" : "current-message",
-      "expect" : "Buffer is read-only: *scratch*"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "RO written"
+      "call" : "conf-ins",
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "Buffer is read-only: *scratch*"
+        },
+        {
+          "call" : "buffer-string",
+          "expect" : "RO written"
+        }
+      ]
     }
   ]
 }

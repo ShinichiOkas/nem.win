@@ -4,23 +4,17 @@
   "steps": [
     {"call": "insert", "args": {"text": "abc"}, "expect": 3},
     {"call": "beginning-of-buffer"},
-    {"keys": "C-\\"},
-    {"call": "current-message", "expect": "Input method toggled"},
+    {"keys":"C-\\","check":[{"call":"current-message","expect":"Input method toggled"}]},
     {"call": "toggle-input-method", "args": {"method": "Fake Japanese"}, "expect": null},
     {"call": "current-message", "expect": "Input method: Fake Japanese"},
     {"call": "toggle-input-method", "args": {"method": "No Such"}, "error": true},
     {"keys": "C-s"},
     {"type": "b"},
-    {"keys": "C-\\"},
-    {"call": "current-message", "expect": "Input method toggled"},
-    {"type": "c"},
-    {"call": "point", "expect": 3},
+    {"keys":"C-\\","check":[{"call":"current-message","expect":"Input method toggled"}]},
+    {"type":"c","check":[{"call":"point","expect":3}]},
     {"keys": "C-^"},
     {"type": "Fake English"},
-    {"keys": "RET"},
-    {"call": "current-message", "expect": "Input method: Fake English"},
-    {"call": "point", "expect": 3},
-    {"keys": "C-g"},
-    {"call": "point", "expect": 0}
+    {"keys":"RET","check":[{"call":"current-message","expect":"Input method: Fake English"},{"call":"point","expect":3}]},
+    {"keys":"C-g","check":[{"call":"point","expect":0}]}
   ]
 }

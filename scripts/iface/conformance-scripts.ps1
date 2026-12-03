@@ -8,7 +8,7 @@ $out = New-Object System.Collections.ArrayList
 function Add([object]$r) { [void]$out.Add($r) }
 $specDir = Join-Path $Ctx.Root "docs\spec"
 $confMd = Read-Utf8 (Join-Path $specDir "conformance.md")
-$modifiers = @("args", "expect", "error", "doc")     # 段の鍵のうち「段の種類」でない物（呼び出しの添え物）
+$modifiers = @("args", "expect", "error", "doc", "check")     # 段の鍵のうち「段の種類」でない物（呼び出しの添え物。check は段のすぐ後に効果を読む配列）
 
 # ---- 仕様: 段の種類（conformance.md §2 の「段の種類」の箇条 `{"<鍵>": …}`）
 $specKinds = New-Object System.Collections.ArrayList

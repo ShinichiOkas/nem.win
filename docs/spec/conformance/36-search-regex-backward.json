@@ -583,11 +583,13 @@
       "type": "a+"
     },
     {
-      "keys": "RET"
-    },
-    {
-      "call": "point",
-      "expect": 3
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "keys" : "RET"
     },
     {
       "call": "erase-buffer"
@@ -613,11 +615,13 @@
       "type": "a+"
     },
     {
-      "keys": "C-M-r RET"
-    },
-    {
-      "call": "point",
-      "expect": 2
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 2
+        }
+      ],
+      "keys" : "C-M-r RET"
     },
     {
       "call": "erase-buffer"
@@ -643,41 +647,13 @@
       "type": "aa"
     },
     {
-      "keys": "RET"
-    },
-    {
-      "call": "point",
-      "expect": 1
-    },
-    {
-      "call": "erase-buffer"
-    },
-    {
-      "call": "insert",
-      "args": {
-        "text": "ab\ncd"
-      },
-      "expect": 5
-    },
-    {
-      "call": "goto-char",
-      "args": {
-        "position": 3
-      },
-      "expect": 3
-    },
-    {
-      "keys": "C-M-r"
-    },
-    {
-      "type": "^"
-    },
-    {
-      "keys": "RET"
-    },
-    {
-      "call": "point",
-      "expect": 3
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 1
+        }
+      ],
+      "keys" : "RET"
     },
     {
       "call": "erase-buffer"
@@ -703,11 +679,45 @@
       "type": "^"
     },
     {
-      "keys": "C-M-r RET"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "keys" : "RET"
     },
     {
-      "call": "point",
-      "expect": 0
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "keys": "C-M-r"
+    },
+    {
+      "type": "^"
+    },
+    {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
+      "keys" : "C-M-r RET"
     },
     {
       "call": "erase-buffer"
@@ -727,7 +737,23 @@
       "expect": 0
     },
     {
-      "keys": "C-x ("
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "Defining kbd macro..."
+        },
+        {
+          "call" : "mode-info",
+          "expect" : {
+            "lighter" : "Fundamental Def",
+            "major" : "fundamental-mode",
+            "minor" : [
+
+            ]
+          }
+        }
+      ],
+      "keys" : "C-x ("
     },
     {
       "keys": "C-M-s"
@@ -739,22 +765,24 @@
       "keys": "RET"
     },
     {
-      "keys": "C-x )"
-    },
-    {
-      "call": "kbd-macro-contents",
-      "expect": [
+      "check" : [
         {
-          "name": "re-search-forward",
-          "args": {
-            "regexp": "^"
-          }
+          "call" : "kbd-macro-contents",
+          "expect" : [
+            {
+              "name" : "re-search-forward",
+              "args" : {
+                "regexp" : "^"
+              }
+            }
+          ]
+        },
+        {
+          "call" : "point",
+          "expect" : 0
         }
-      ]
-    },
-    {
-      "call": "point",
-      "expect": 0
+      ],
+      "keys" : "C-x )"
     },
     {
       "call": "goto-char",
@@ -764,11 +792,13 @@
       "expect": 0
     },
     {
-      "call": "call-last-kbd-macro"
-    },
-    {
-      "call": "point",
-      "expect": 0
+      "call" : "call-last-kbd-macro",
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ]
     },
     {
       "call": "erase-buffer"
@@ -800,32 +830,36 @@
       "keys": "C-M-s RET"
     },
     {
-      "keys": "C-x )"
-    },
-    {
-      "call": "kbd-macro-contents",
-      "expect": [
+      "check" : [
         {
-          "name": "re-search-forward",
-          "args": {
-            "regexp": "^"
-          }
+          "call" : "kbd-macro-contents",
+          "expect" : [
+            {
+              "name" : "re-search-forward",
+              "args" : {
+                "regexp" : "^"
+              }
+            },
+            {
+              "name" : "forward-char",
+              "args" : {
+
+              }
+            },
+            {
+              "name" : "re-search-forward",
+              "args" : {
+                "regexp" : "^"
+              }
+            }
+          ]
         },
         {
-          "name": "forward-char",
-          "args": {}
-        },
-        {
-          "name": "re-search-forward",
-          "args": {
-            "regexp": "^"
-          }
+          "call" : "point",
+          "expect" : 3
         }
-      ]
-    },
-    {
-      "call": "point",
-      "expect": 3
+      ],
+      "keys" : "C-x )"
     },
     {
       "call": "goto-char",
@@ -835,11 +869,13 @@
       "expect": 0
     },
     {
-      "call": "call-last-kbd-macro"
-    },
-    {
-      "call": "point",
-      "expect": 3
+      "call" : "call-last-kbd-macro",
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ]
     },
     {
       "call": "erase-buffer"
@@ -871,22 +907,24 @@
       "keys": "RET"
     },
     {
-      "keys": "C-x )"
-    },
-    {
-      "call": "kbd-macro-contents",
-      "expect": [
+      "check" : [
         {
-          "name": "re-search-backward",
-          "args": {
-            "regexp": "^"
-          }
+          "call" : "kbd-macro-contents",
+          "expect" : [
+            {
+              "name" : "re-search-backward",
+              "args" : {
+                "regexp" : "^"
+              }
+            }
+          ]
+        },
+        {
+          "call" : "point",
+          "expect" : 3
         }
-      ]
-    },
-    {
-      "call": "point",
-      "expect": 3
+      ],
+      "keys" : "C-x )"
     },
     {
       "call": "goto-char",
@@ -896,11 +934,13 @@
       "expect": 3
     },
     {
-      "call": "call-last-kbd-macro"
-    },
-    {
-      "call": "point",
-      "expect": 3
+      "call" : "call-last-kbd-macro",
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ]
     },
     {
       "call": "erase-buffer"
@@ -932,32 +972,36 @@
       "keys": "C-M-r RET"
     },
     {
-      "keys": "C-x )"
-    },
-    {
-      "call": "kbd-macro-contents",
-      "expect": [
+      "check" : [
         {
-          "name": "re-search-backward",
-          "args": {
-            "regexp": "^"
-          }
+          "call" : "kbd-macro-contents",
+          "expect" : [
+            {
+              "name" : "re-search-backward",
+              "args" : {
+                "regexp" : "^"
+              }
+            },
+            {
+              "name" : "backward-char",
+              "args" : {
+
+              }
+            },
+            {
+              "name" : "re-search-backward",
+              "args" : {
+                "regexp" : "^"
+              }
+            }
+          ]
         },
         {
-          "name": "backward-char",
-          "args": {}
-        },
-        {
-          "name": "re-search-backward",
-          "args": {
-            "regexp": "^"
-          }
+          "call" : "point",
+          "expect" : 0
         }
-      ]
-    },
-    {
-      "call": "point",
-      "expect": 0
+      ],
+      "keys" : "C-x )"
     },
     {
       "call": "goto-char",
@@ -967,11 +1011,13 @@
       "expect": 3
     },
     {
-      "call": "call-last-kbd-macro"
-    },
-    {
-      "call": "point",
-      "expect": 0
+      "call" : "call-last-kbd-macro",
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ]
     },
     {
       "call": "erase-buffer"
@@ -1003,42 +1049,48 @@
       "keys": "C-s C-s RET"
     },
     {
-      "keys": "C-x )"
-    },
-    {
-      "call": "kbd-macro-contents",
-      "expect": [
+      "check" : [
         {
-          "name": "re-search-forward",
-          "args": {
-            "regexp": "x*"
-          }
+          "call" : "kbd-macro-contents",
+          "expect" : [
+            {
+              "name" : "re-search-forward",
+              "args" : {
+                "regexp" : "x*"
+              }
+            },
+            {
+              "name" : "forward-char",
+              "args" : {
+
+              }
+            },
+            {
+              "name" : "re-search-forward",
+              "args" : {
+                "regexp" : "x*"
+              }
+            },
+            {
+              "name" : "forward-char",
+              "args" : {
+
+              }
+            },
+            {
+              "name" : "re-search-forward",
+              "args" : {
+                "regexp" : "x*"
+              }
+            }
+          ]
         },
         {
-          "name": "forward-char",
-          "args": {}
-        },
-        {
-          "name": "re-search-forward",
-          "args": {
-            "regexp": "x*"
-          }
-        },
-        {
-          "name": "forward-char",
-          "args": {}
-        },
-        {
-          "name": "re-search-forward",
-          "args": {
-            "regexp": "x*"
-          }
+          "call" : "point",
+          "expect" : 2
         }
-      ]
-    },
-    {
-      "call": "point",
-      "expect": 2
+      ],
+      "keys" : "C-x )"
     },
     {
       "call": "goto-char",
@@ -1048,11 +1100,13 @@
       "expect": 0
     },
     {
-      "call": "call-last-kbd-macro"
-    },
-    {
-      "call": "point",
-      "expect": 2
+      "call" : "call-last-kbd-macro",
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 2
+        }
+      ]
     },
     {"call": "erase-buffer"},
     {"call": "insert", "args": {"text": "x\ud83d\ude00"}},

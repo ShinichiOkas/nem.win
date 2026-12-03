@@ -30,26 +30,30 @@
       "expect" : 7
     },
     {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "abc "
+        },
+        {
+          "call" : "point",
+          "expect" : 4
+        }
+      ],
       "keys" : "C-/"
     },
     {
-      "call" : "buffer-string",
-      "expect" : "abc "
-    },
-    {
-      "call" : "point",
-      "expect" : 4
-    },
-    {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : ""
+        },
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
       "keys" : "C-/"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : ""
-    },
-    {
-      "call" : "point",
-      "expect" : 0
     },
     {
       "args" : {
@@ -59,41 +63,49 @@
       "expect" : "false"
     },
     {
+      "check" : [
+        {
+          "args" : {
+            "code" : "String(nem.call('buffer-info',{}).modified)"
+          },
+          "call" : "eval-expression",
+          "expect" : "true"
+        }
+      ],
       "type" : "x"
     },
     {
-      "args" : {
-        "code" : "String(nem.call('buffer-info',{}).modified)"
-      },
-      "call" : "eval-expression",
-      "expect" : "true"
-    },
-    {
+      "check" : [
+        {
+          "args" : {
+            "code" : "String(nem.call('buffer-info',{}).modified)"
+          },
+          "call" : "eval-expression",
+          "expect" : "false"
+        }
+      ],
       "keys" : "C-\/"
-    },
-    {
-      "args" : {
-        "code" : "String(nem.call('buffer-info',{}).modified)"
-      },
-      "call" : "eval-expression",
-      "expect" : "false"
     },
     {
       "keys" : "a b c d e f g h i j k l m n o p q r s t u v w x y"
     },
     {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "abcdefghijklmnopqrst"
+        }
+      ],
       "keys" : "C-\/"
     },
     {
-      "call" : "buffer-string",
-      "expect" : "abcdefghijklmnopqrst"
-    },
-    {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : ""
+        }
+      ],
       "keys" : "C-\/"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : ""
     }
   ]
 }

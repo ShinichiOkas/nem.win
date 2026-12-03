@@ -38,11 +38,13 @@
       "args" : {
         "count" : null
       },
-      "call" : "forward-char"
-    },
-    {
-      "call" : "point",
-      "expect" : 1
+      "call" : "forward-char",
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 1
+        }
+      ]
     },
     {
       "args" : {

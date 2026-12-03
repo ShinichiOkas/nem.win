@@ -85,14 +85,16 @@
       "expect" : 1
     },
     {
-      "call" : "save-buffer"
-    },
-    {
-      "args" : {
-        "code" : "nem.call('buffer-list').filter(function(b){return b.name!=='*Messages*'}).map(function(b){return b.name+':'+b.file+':'+b.modified+':'+b.size}).join('|')"
-      },
-      "call" : "eval-expression",
-      "expect" : "*scratch*:null:false:0|crlf.txt:{tmp}\/crlf.txt:false:6|new.txt:{tmp}\/new.txt:false:1"
+      "call" : "save-buffer",
+      "check" : [
+        {
+          "args" : {
+            "code" : "nem.call('buffer-list').filter(function(b){return b.name!=='*Messages*'}).map(function(b){return b.name+':'+b.file+':'+b.modified+':'+b.size}).join('|')"
+          },
+          "call" : "eval-expression",
+          "expect" : "*scratch*:null:false:0|crlf.txt:{tmp}\/crlf.txt:false:6|new.txt:{tmp}\/new.txt:false:1"
+        }
+      ]
     },
     {
       "args" : {

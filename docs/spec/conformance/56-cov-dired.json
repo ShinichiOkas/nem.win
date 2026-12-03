@@ -8,25 +8,18 @@
     {"call":"dired-mode"},
     {"call":"dired-next-line"},
     {"call":"dired-next-line"},
-    {"call":"dired-flag-file-deletion"},
-    
-    {"call":"eval-expression","args":{"code":"nem.call(\u0027dired-list\u0027).entries.map(function(e){return e.name+(e.flagged?\u0027*\u0027:\u0027\u0027)}).join(\u0027,\u0027)"},"expect":"..,a.txt,b.txt,c.txt*,sub"},
+    {"call":"dired-flag-file-deletion","check":[{"call":"eval-expression","args":{"code":"nem.call(\u0027dired-list\u0027).entries.map(function(e){return e.name+(e.flagged?\u0027*\u0027:\u0027\u0027)}).join(\u0027,\u0027)"},"expect":"..,a.txt,b.txt,c.txt*,sub"}]},
+    {"call":"eval-expression","args":{"code":"(()=>{nem.call('dired-previous-line');nem.call('dired-unmark');return nem.call('dired-list').entries.map(function(e){return e.name+(e.flagged?'*':'')}).join(',');})()"},"expect":"..,a.txt,b.txt,c.txt,sub"},
     {"call":"dired-previous-line"},
-    {"call":"dired-unmark"},
-        {"call":"eval-expression","args":{"code":"nem.call(\u0027dired-list\u0027).entries.map(function(e){return e.name+(e.flagged?\u0027*\u0027:\u0027\u0027)}).join(\u0027,\u0027)"},"expect":"..,a.txt,b.txt,c.txt,sub"},
-    {"call":"dired-previous-line"},
-    {"call":"dired-flag-file-deletion","args":{"count":2}},
-        {"call":"eval-expression","args":{"code":"nem.call(\u0027dired-list\u0027).entries.map(function(e){return e.name+(e.flagged?\u0027*\u0027:\u0027\u0027)}).join(\u0027,\u0027)"},"expect":"..,a.txt,b.txt,c.txt*,sub*"},
-    {"call":"dired-do-copy","args":{"to":"{tmp}/e"}},
+    {"call":"dired-flag-file-deletion","args":{"count":2},"check":[{"call":"eval-expression","args":{"code":"nem.call(\u0027dired-list\u0027).entries.map(function(e){return e.name+(e.flagged?\u0027*\u0027:\u0027\u0027)}).join(\u0027,\u0027)"},"expect":"..,a.txt,b.txt,c.txt*,sub*"}]},
+    {"call":"dired-do-copy","args":{"to":"{tmp}/e"},"check":[{"call":"current-message","expect":"Copied sub → {tmp}/e/sub"}]},
     {"call":"dired-do-flagged-delete","args":{"confirm":false},"error":true},
     {"call":"dired-do-flagged-delete","args":{"confirm":true},"expect":2},
         {"call":"eval-expression","args":{"code":"nem.call(\u0027dired-list\u0027).entries.map(function(e){return e.name+(e.flagged?\u0027*\u0027:\u0027\u0027)}).join(\u0027,\u0027)"},"expect":"..,a.txt,b.txt"},
-    {"call":"dired-sort-toggle-or-edit"},
+    {"call":"dired-sort-toggle-or-edit","check":[{"call":"mode-info","expect":{"lighter":"Dired by date","major":"dired-mode","minor":["read-only-mode"]}}]},
     {"call":"dired-previous-line"},
-    {"call":"dired-find-file"},
-    {"call":"buffer-name","expect":"56-cov-dired/"},
+    {"call":"dired-find-file","check":[{"call":"buffer-name","expect":"56-cov-dired/"}]},
     {"call":"switch-to-buffer","args":{"name":"d/"}},
-    {"call":"dired-up-directory"},
-    {"call":"buffer-name","expect":"56-cov-dired/"}
+    {"call":"dired-up-directory","check":[{"call":"buffer-name","expect":"56-cov-dired/"}]}
   ]
 }

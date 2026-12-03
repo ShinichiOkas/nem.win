@@ -30,46 +30,50 @@
       "expect" : "*scratch*:null:false:0|x.txt:{tmp}\/a\/x.txt:false:2|x.txt<2>:{tmp}\/b\/x.txt:false:2"
     },
     {
-      "call" : "split-window-below"
-    },
-    {
-      "call" : "window-list",
-      "expect" : [
+      "call" : "split-window-below",
+      "check" : [
         {
-          "buffer" : "x.txt<2>",
-          "hscroll" : 0,
-          "index" : 0,
-          "point" : 0,
-          "selected" : true
-        },
-        {
-          "buffer" : "x.txt<2>",
-          "hscroll" : 0,
-          "index" : 1,
-          "point" : 0,
-          "selected" : false
+          "call" : "window-list",
+          "expect" : [
+            {
+              "buffer" : "x.txt<2>",
+              "hscroll" : 0,
+              "index" : 0,
+              "point" : 0,
+              "selected" : true
+            },
+            {
+              "buffer" : "x.txt<2>",
+              "hscroll" : 0,
+              "index" : 1,
+              "point" : 0,
+              "selected" : false
+            }
+          ]
         }
       ]
     },
     {
-      "call" : "other-window"
-    },
-    {
-      "call" : "window-list",
-      "expect" : [
+      "call" : "other-window",
+      "check" : [
         {
-          "buffer" : "x.txt<2>",
-          "hscroll" : 0,
-          "index" : 0,
-          "point" : 0,
-          "selected" : false
-        },
-        {
-          "buffer" : "x.txt<2>",
-          "hscroll" : 0,
-          "index" : 1,
-          "point" : 0,
-          "selected" : true
+          "call" : "window-list",
+          "expect" : [
+            {
+              "buffer" : "x.txt<2>",
+              "hscroll" : 0,
+              "index" : 0,
+              "point" : 0,
+              "selected" : false
+            },
+            {
+              "buffer" : "x.txt<2>",
+              "hscroll" : 0,
+              "index" : 1,
+              "point" : 0,
+              "selected" : true
+            }
+          ]
         }
       ]
     },
@@ -81,17 +85,19 @@
       "expect" : "*scratch*"
     },
     {
-      "call" : "delete-other-windows"
-    },
-    {
-      "call" : "window-list",
-      "expect" : [
+      "call" : "delete-other-windows",
+      "check" : [
         {
-          "buffer" : "*scratch*",
-          "hscroll" : 0,
-          "index" : 0,
-          "point" : 0,
-          "selected" : true
+          "call" : "window-list",
+          "expect" : [
+            {
+              "buffer" : "*scratch*",
+              "hscroll" : 0,
+              "index" : 0,
+              "point" : 0,
+              "selected" : true
+            }
+          ]
         }
       ]
     },
@@ -99,14 +105,16 @@
       "args" : {
         "name" : "x.txt"
       },
-      "call" : "kill-buffer"
-    },
-    {
-      "args" : {
-        "code" : "nem.call('buffer-list').filter(function(b){return b.name!=='*Messages*'}).map(function(b){return b.name+':'+b.file+':'+b.modified+':'+b.size}).join('|')"
-      },
-      "call" : "eval-expression",
-      "expect" : "x.txt<2>:{tmp}\/b\/x.txt:false:2|*scratch*:null:false:0"
+      "call" : "kill-buffer",
+      "check" : [
+        {
+          "args" : {
+            "code" : "nem.call('buffer-list').filter(function(b){return b.name!=='*Messages*'}).map(function(b){return b.name+':'+b.file+':'+b.modified+':'+b.size}).join('|')"
+          },
+          "call" : "eval-expression",
+          "expect" : "x.txt<2>:{tmp}\/b\/x.txt:false:2|*scratch*:null:false:0"
+        }
+      ]
     }
   ]
 }

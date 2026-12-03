@@ -13,68 +13,78 @@
       "expect" : 1
     },
     {
+      "check" : [
+        {
+          "call" : "region",
+          "expect" : {
+            "active" : true,
+            "end" : 3,
+            "start" : 1,
+            "text" : "bc"
+          }
+        }
+      ],
       "keys" : "C-SPC C-f C-f"
     },
     {
-      "call" : "region",
-      "expect" : {
-        "active" : true,
-        "end" : 3,
-        "start" : 1,
-        "text" : "bc"
-      }
-    },
-    {
+      "check" : [
+        {
+          "call" : "region",
+          "expect" : {
+            "active" : false,
+            "end" : 3,
+            "start" : 1,
+            "text" : "bc"
+          }
+        }
+      ],
       "keys" : "M-w"
-    },
-    {
-      "call" : "region",
-      "expect" : {
-        "active" : false,
-        "end" : 3,
-        "start" : 1,
-        "text" : "bc"
-      }
     },
     {
       "call" : "end-of-buffer"
     },
     {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "abcdefbc"
+        },
+        {
+          "call" : "point",
+          "expect" : 8
+        }
+      ],
       "keys" : "C-y"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "abcdefbc"
-    },
-    {
-      "call" : "point",
-      "expect" : 8
     },
     {
       "args" : {
         "position" : 0
       },
-      "call" : "set-mark"
+      "call" : "set-mark",
+      "check" : [
+        {
+          "call" : "region",
+          "expect" : {
+            "active" : true,
+            "end" : 8,
+            "start" : 0,
+            "text" : "abcdefbc"
+          }
+        }
+      ]
     },
     {
-      "call" : "region",
-      "expect" : {
-        "active" : true,
-        "end" : 8,
-        "start" : 0,
-        "text" : "abcdefbc"
-      }
-    },
-    {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : ""
+        },
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
       "keys" : "C-w"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : ""
-    },
-    {
-      "call" : "point",
-      "expect" : 0
     }
   ]
 }

@@ -90,11 +90,13 @@
       "keys" : "C-a TAB C-n"
     },
     {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "#include <stdio.h>\nstatic int\nmain(int argc,\n     char **argv)\n{\n    /* open {\n     * text */\n    printf(\"%d %d\\n\",\n           argc,\n           argc);\n    if (argc > 1)\n        argc++;\n    else\n        argc--;\n    total = argc +\n        1;\n    switch (argc) {\n    case 1:\n        break;\n    default:\n        break;\n    }\n    return 0;\n}\n"
+        }
+      ],
       "keys" : "C-a TAB C-n"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "#include <stdio.h>\nstatic int\nmain(int argc,\n     char **argv)\n{\n    /* open {\n     * text */\n    printf(\"%d %d\\n\",\n           argc,\n           argc);\n    if (argc > 1)\n        argc++;\n    else\n        argc--;\n    total = argc +\n        1;\n    switch (argc) {\n    case 1:\n        break;\n    default:\n        break;\n    }\n    return 0;\n}\n"
     },
     {
       "args" : {
@@ -130,11 +132,13 @@
       "keys" : "C-a TAB C-n"
     },
     {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "class Foo : public Base,\n    public Other {\npublic:\n    Foo()\n        : a(1),\n          b(2)\n    {\n    }\n};\n"
+        }
+      ],
       "keys" : "C-a TAB C-n"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "class Foo : public Base,\n    public Other {\npublic:\n    Foo()\n        : a(1),\n          b(2)\n    {\n    }\n};\n"
     },
     {
       "args" : {
@@ -167,11 +171,13 @@
       "keys" : "C-a TAB C-n"
     },
     {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "public class A\n    extends B {\n    @Override\n    public void f()\n        throws IOException {\n        g();\n    }\n}\n"
+        }
+      ],
       "keys" : "C-a TAB C-n"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "public class A\n    extends B {\n    @Override\n    public void f()\n        throws IOException {\n        g();\n    }\n}\n"
     },
     {
       "args" : {
@@ -225,11 +231,13 @@
       "keys" : "C-a TAB C-n"
     },
     {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "const a = 1\nfunction f(x) {\n  if (x)\n    return /[({]/\n  promise\n    .then(() => {\n      x++\n    })\n    .catch(log)\n  call(a, {\n    default: 2,\n  }, function () {\n    return `${x ? \"{\" : \"(\"}`\n  })\n}\n"
+        }
+      ],
       "keys" : "C-a TAB C-n"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "const a = 1\nfunction f(x) {\n  if (x)\n    return /[({]/\n  promise\n    .then(() => {\n      x++\n    })\n    .catch(log)\n  call(a, {\n    default: 2,\n  }, function () {\n    return `${x ? \"{\" : \"(\"}`\n  })\n}\n"
     },
     {
       "args" : {
@@ -292,11 +300,13 @@
       "keys" : "C-a TAB C-n"
     },
     {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "func f(items: [Int],\n       more: Int?) -> Int {\n    var name: String?\n    let y = items.map { i in\n        .some(i)\n    }\n    switch more {\n    case .none:\n        return 0\n    default:\n        break\n    }\n    if y.count > 0\n        && y.count < 9 {\n        return 1\n    }\n    return y.count\n}\n"
+        }
+      ],
       "keys" : "C-a TAB C-n"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "func f(items: [Int],\n       more: Int?) -> Int {\n    var name: String?\n    let y = items.map { i in\n        .some(i)\n    }\n    switch more {\n    case .none:\n        return 0\n    default:\n        break\n    }\n    if y.count > 0\n        && y.count < 9 {\n        return 1\n    }\n    return y.count\n}\n"
     },
     {
       "args" : {
@@ -410,11 +420,13 @@
       "keys" : "RET"
     },
     {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "class A {\npublic:\n    std::string s;\n};\nvoid f(int x) {\n    switch (x) {\n    case 1:\n        g();\n    }\n    if (x)\n    {\n        g();\n    }\n}"
+        }
+      ],
       "keys" : "}"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "class A {\npublic:\n    std::string s;\n};\nvoid f(int x) {\n    switch (x) {\n    case 1:\n        g();\n    }\n    if (x)\n    {\n        g();\n    }\n}"
     },
     {
       "keys" : "RET"
@@ -426,11 +438,13 @@
       "keys" : "C-u 3"
     },
     {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "class A {\npublic:\n    std::string s;\n};\nvoid f(int x) {\n    switch (x) {\n    case 1:\n        g();\n    }\n    if (x)\n    {\n        g();\n    }\n}\nx:::"
+        }
+      ],
       "keys" : ":"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "class A {\npublic:\n    std::string s;\n};\nvoid f(int x) {\n    switch (x) {\n    case 1:\n        g();\n    }\n    if (x)\n    {\n        g();\n    }\n}\nx:::"
     }
   ]
 }

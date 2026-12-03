@@ -19,16 +19,18 @@
       "args" : {
         "coding" : "utf-8-with-signature-dos"
       },
-      "call" : "set-buffer-file-coding-system"
-    },
-    {
-      "call" : "describe-coding-system",
-      "expect" : {
-        "bom" : true,
-        "coding" : "utf-8",
-        "eol" : "crlf",
-        "name" : "utf-8-with-signature-dos"
-      }
+      "call" : "set-buffer-file-coding-system",
+      "check" : [
+        {
+          "call" : "describe-coding-system",
+          "expect" : {
+            "bom" : true,
+            "coding" : "utf-8",
+            "eol" : "crlf",
+            "name" : "utf-8-with-signature-dos"
+          }
+        }
+      ]
     },
     {
       "call" : "save-buffer"
@@ -41,16 +43,18 @@
       "args" : {
         "coding" : "utf-8-unix"
       },
-      "call" : "set-buffer-file-coding-system"
-    },
-    {
-      "call" : "describe-coding-system",
-      "expect" : {
-        "bom" : false,
-        "coding" : "utf-8",
-        "eol" : "lf",
-        "name" : "utf-8-unix"
-      }
+      "call" : "set-buffer-file-coding-system",
+      "check" : [
+        {
+          "call" : "describe-coding-system",
+          "expect" : {
+            "bom" : false,
+            "coding" : "utf-8",
+            "eol" : "lf",
+            "name" : "utf-8-unix"
+          }
+        }
+      ]
     },
     {
       "args" : {
@@ -63,16 +67,18 @@
       "args" : {
         "coding" : "cp932-dos"
       },
-      "call" : "set-buffer-file-coding-system"
-    },
-    {
-      "call" : "describe-coding-system",
-      "expect" : {
-        "bom" : false,
-        "coding" : "cp932",
-        "eol" : "crlf",
-        "name" : "cp932-dos"
-      }
+      "call" : "set-buffer-file-coding-system",
+      "check" : [
+        {
+          "call" : "describe-coding-system",
+          "expect" : {
+            "bom" : false,
+            "coding" : "cp932",
+            "eol" : "crlf",
+            "name" : "cp932-dos"
+          }
+        }
+      ]
     },
     {
       "args" : {
@@ -88,32 +94,36 @@
       "call" : "revert-buffer-with-coding-system"
     },
     {
-      "call" : "revert-buffer"
+      "call" : "revert-buffer",
+      "check" : [
+        {
+          "call" : "describe-coding-system",
+          "expect" : {
+            "bom" : false,
+            "coding" : "cp932",
+            "eol" : "lf",
+            "name" : "cp932-unix"
+          }
+        }
+      ]
     },
     {
-      "call" : "describe-coding-system",
-      "expect" : {
-        "bom" : false,
-        "coding" : "cp932",
-        "eol" : "lf",
-        "name" : "cp932-unix"
-      }
-    },
-    {
-      "call" : "revert-buffer-with-coding-system"
-    },
-    {
-      "call" : "describe-coding-system",
-      "expect" : {
-        "bom" : false,
-        "coding" : "utf-8",
-        "eol" : "lf",
-        "name" : "utf-8-unix"
-      }
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "日本\n"
+      "call" : "revert-buffer-with-coding-system",
+      "check" : [
+        {
+          "call" : "describe-coding-system",
+          "expect" : {
+            "bom" : false,
+            "coding" : "utf-8",
+            "eol" : "lf",
+            "name" : "utf-8-unix"
+          }
+        },
+        {
+          "call" : "buffer-string",
+          "expect" : "日本\n"
+        }
+      ]
     }
   ]
 }

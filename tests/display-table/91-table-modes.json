@@ -5,18 +5,15 @@
  {"type":"| りんご | 3 |"},{"keys":"RET"},
  {"type":"| x | 1000 |"},
  {"call":"toggle-truncate-lines","expect":true},
- {"keys":"M-< C-n C-n C-f C-f C-f C-f C-f C-f C-f C-f C-n"},
- {"call":"point","expect":42},
+ {"keys":"M-< C-n C-n C-f C-f C-f C-f C-f C-f C-f C-f C-n","check":[{"call":"point","expect":42}]},
  {"call":"toggle-truncate-lines","expect":false},
  {"args":{"local":true,"name":"line-move-visual","value":false},"call":"set-option"},
- {"keys":"M-< C-n C-n C-f C-f C-f C-f C-f C-f C-f C-f C-n"},
- {"call":"point","expect":42},
+ {"keys":"M-< C-n C-n C-f C-f C-f C-f C-f C-f C-f C-f C-n","check":[{"call":"point","expect":42}]},
  {"call":"erase-buffer"},
  {"type":"```"},{"keys":"RET"},
  {"type":"| 名前 | 数 |"},{"keys":"RET"},
  {"type":"|---|--:|"},{"keys":"RET"},
  {"type":"| りんご | 3 |"},{"keys":"RET"},
  {"type":"| x | 1000 |"},
- {"keys":"M-< C-n C-n C-n C-f C-f C-f C-f C-f C-f C-f C-f C-n"},
- {"call":"point","expect":48}
+ {"keys":"M-< C-n C-n C-n C-f C-f C-f C-f C-f C-f C-f C-f C-n","check":[{"call":"point","expect":48}]}
 ]}

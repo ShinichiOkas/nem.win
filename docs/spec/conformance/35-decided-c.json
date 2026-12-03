@@ -68,27 +68,31 @@
         "name" : "st.txt",
         "text" : "y\n"
       },
-      "call" : "set-buffer-text"
-    },
-    {
-      "args" : {
-        "code" : "String(nem.call('buffer-info',{}).modified)"
-      },
-      "call" : "eval-expression",
-      "expect" : "true"
+      "call" : "set-buffer-text",
+      "check" : [
+        {
+          "args" : {
+            "code" : "String(nem.call('buffer-info',{}).modified)"
+          },
+          "call" : "eval-expression",
+          "expect" : "true"
+        }
+      ]
     },
     {
       "args" : {
         "flag" : false
       },
-      "call" : "set-buffer-modified-p"
-    },
-    {
-      "args" : {
-        "code" : "String(nem.call('buffer-info',{}).modified)"
-      },
-      "call" : "eval-expression",
-      "expect" : "false"
+      "call" : "set-buffer-modified-p",
+      "check" : [
+        {
+          "args" : {
+            "code" : "String(nem.call('buffer-info',{}).modified)"
+          },
+          "call" : "eval-expression",
+          "expect" : "false"
+        }
+      ]
     },
     {
       "args" : {
@@ -112,34 +116,40 @@
       "expect" : 0
     },
     {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 7
+        }
+      ],
       "keys" : "C-SPC M-f C-SPC M-f"
     },
     {
-      "call" : "point",
-      "expect" : 7
-    },
-    {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        },
+        {
+          "call" : "region",
+          "expect" : {
+            "active" : true,
+            "end" : 3,
+            "start" : 0,
+            "text" : "one"
+          }
+        }
+      ],
       "keys" : "C-u C-SPC"
     },
     {
-      "call" : "point",
-      "expect" : 3
-    },
-    {
-      "call" : "region",
-      "expect" : {
-        "active" : true,
-        "end" : 3,
-        "start" : 0,
-        "text" : "one"
-      }
-    },
-    {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
       "keys" : "C-u C-SPC"
-    },
-    {
-      "call" : "point",
-      "expect" : 0
     },
     {
       "args" : {
@@ -151,14 +161,16 @@
       "args" : {
         "text" : "zz-1"
       },
-      "call" : "message"
-    },
-    {
-      "args" : {
-        "code" : "var t = nem.call('search-lines', {regexp: 'zz-1', buffer: '*Messages*'}); (t.match(\/zz-1 \\[2 times\\]\/) || ['none'])[0]"
-      },
-      "call" : "eval-expression",
-      "expect" : "zz-1 [2 times]"
+      "call" : "message",
+      "check" : [
+        {
+          "args" : {
+            "code" : "var t = nem.call('search-lines', {regexp: 'zz-1', buffer: '*Messages*'}); (t.match(\/zz-1 \\[2 times\\]\/) || ['none'])[0]"
+          },
+          "call" : "eval-expression",
+          "expect" : "zz-1 [2 times]"
+        }
+      ]
     }
   ]
 }

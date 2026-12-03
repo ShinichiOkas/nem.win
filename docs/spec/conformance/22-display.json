@@ -36,43 +36,53 @@
       "keys" : "M-< C-f C-f C-f"
     },
     {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 82
+        }
+      ],
       "keys" : "C-n"
     },
     {
-      "call" : "point",
-      "expect" : 82
-    },
-    {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 104
+        }
+      ],
       "keys" : "C-n"
     },
     {
-      "call" : "point",
-      "expect" : 104
-    },
-    {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 82
+        }
+      ],
       "keys" : "C-p"
     },
     {
-      "call" : "point",
-      "expect" : 82
-    },
-    {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
       "keys" : "C-a"
-    },
-    {
-      "call" : "point",
-      "expect" : 0
     },
     {
       "call" : "toggle-truncate-lines",
       "expect" : true
     },
     {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 104
+        }
+      ],
       "keys" : "M-< C-f C-f C-f C-n"
-    },
-    {
-      "call" : "point",
-      "expect" : 104
     },
     {
       "call" : "toggle-truncate-lines",
@@ -87,11 +97,13 @@
       "call" : "set-option"
     },
     {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 104
+        }
+      ],
       "keys" : "M-< C-f C-f C-f C-n"
-    },
-    {
-      "call" : "point",
-      "expect" : 104
     },
     {
       "call" : "erase-buffer"
@@ -106,21 +118,25 @@
       "type" : "abcdefgh"
     },
     {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 9
+        }
+      ],
       "keys" : "M-< C-f C-f C-n"
     },
     {
-      "call" : "point",
-      "expect" : 9
-    },
-    {
-      "call" : "display-line-numbers-mode"
-    },
-    {
-      "args" : {
-        "name" : "display-line-numbers"
-      },
-      "call" : "get-option",
-      "expect" : true
+      "call" : "display-line-numbers-mode",
+      "check" : [
+        {
+          "args" : {
+            "name" : "display-line-numbers"
+          },
+          "call" : "get-option",
+          "expect" : true
+        }
+      ]
     },
     {
       "call" : "scroll-left",

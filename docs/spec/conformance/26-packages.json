@@ -71,7 +71,17 @@
       "args" : {
         "name" : "tetris"
       },
-      "call" : "describe-package"
+      "call" : "describe-package",
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "パッケージ tetris（built-in・loaded）\n  版: 不明（Version が無い）\n  説明: （なし）\n  ファイル: S:/work/develop/_wt/cov-verify/build/nem-resources/scripts/tetris.js\n  状態: loaded\n  要求: なし\n"
+        },
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ]
     },
     {
       "args" : {

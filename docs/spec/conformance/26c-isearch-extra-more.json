@@ -34,18 +34,22 @@
       "type": "foo"
     },
     {
-      "keys": "RET"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "keys" : "RET"
     },
     {
-      "call": "point",
-      "expect": 3
-    },
-    {
-      "keys": "C-s"
-    },
-    {
-      "call": "point",
-      "expect": 11
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 11
+        }
+      ],
+      "keys" : "C-s"
     },
     {
       "keys": "RET"
@@ -60,11 +64,13 @@
       "type": "foo"
     },
     {
-      "keys": "M-s _"
-    },
-    {
-      "call": "point",
-      "expect": 11
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 11
+        }
+      ],
+      "keys" : "M-s _"
     },
     {
       "keys": "C-g C-g"
@@ -75,22 +81,15 @@
     {
       "keys": "C-s"
     },
+    {"keys":"M-s ' c a f e","check":[{"call":"point","expect":16}]},
     {
-      "keys": "M-s '"
-    },
-    {
-      "type": "cafe"
-    },
-    {
-      "call": "point",
-      "expect": 16
-    },
-    {
-      "keys": "C-s"
-    },
-    {
-      "call": "point",
-      "expect": 21
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 21
+        }
+      ],
+      "keys" : "C-s"
     },
     {
       "keys": "C-g C-g"
@@ -105,11 +104,13 @@
       "type": "bar foo"
     },
     {
-      "keys": "M-s w"
-    },
-    {
-      "call": "point",
-      "expect": 37
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 37
+        }
+      ],
+      "keys" : "M-s w"
     },
     {
       "keys": "C-g C-g"
@@ -121,17 +122,51 @@
       "keys": "C-s C-M-z"
     },
     {
-      "type": "r"
-    },
-    {
-      "call": "point",
-      "expect": 6
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 6
+        }
+      ],
+      "type" : "r"
     },
     {
       "keys": "C-g C-g"
     },
     {
-      "keys": "C-s C-h b"
+      "check" : [
+        {
+          "call" : "window-list",
+          "expect" : [
+            {
+              "buffer" : "*scratch*",
+              "hscroll" : 0,
+              "index" : 0,
+              "point" : 0,
+              "selected" : true
+            },
+            {
+              "buffer" : "*Help*",
+              "hscroll" : 0,
+              "index" : 1,
+              "point" : 0,
+              "selected" : false
+            }
+          ]
+        },
+        {
+          "call" : "frame-list",
+          "expect" : [
+            {
+              "buffer" : "*scratch*",
+              "id" : 1,
+              "selected" : true,
+              "windows" : 2
+            }
+          ]
+        }
+      ],
+      "keys" : "C-s C-h b"
     },
     {
       "call": "eval-expression",

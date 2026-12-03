@@ -3,22 +3,26 @@
   "name" : "04-prefix-arg",
   "steps" : [
     {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "xxx"
+        },
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
       "keys" : "C-u 3 x"
     },
     {
-      "call" : "buffer-string",
-      "expect" : "xxx"
-    },
-    {
-      "call" : "point",
-      "expect" : 3
-    },
-    {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
       "keys" : "C-u C-b"
-    },
-    {
-      "call" : "point",
-      "expect" : 0
     },
     {
       "args" : {
@@ -32,15 +36,17 @@
       "expect" : 0
     },
     {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "aaaaaaaaaaaaaaaaxxx"
+        },
+        {
+          "call" : "point",
+          "expect" : 16
+        }
+      ],
       "keys" : "C-u C-u a"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "aaaaaaaaaaaaaaaaxxx"
-    },
-    {
-      "call" : "point",
-      "expect" : 16
     }
   ]
 }

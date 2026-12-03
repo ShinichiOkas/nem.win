@@ -169,11 +169,13 @@
       "keys": "y"
     },
     {
-      "keys": "y"
-    },
-    {
-      "call": "buffer-string",
-      "expect": "new\n"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "new\n"
+        }
+      ],
+      "keys" : "y"
     },
     {
       "call": "find-file",
@@ -234,11 +236,13 @@
       "keys": "RET"
     },
     {
-      "keys": "n"
-    },
-    {
-      "call": "buffer-string",
-      "expect": "orig\n"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "orig\n"
+        }
+      ],
+      "keys" : "n"
     }
   ]
 }

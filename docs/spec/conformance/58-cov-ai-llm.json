@@ -9,25 +9,18 @@
   },
   "steps": [
     {"call":"llm-select-provider","args":{"provider":"ollama","model":"fake-model"}},
-    {"call":"llm-list-models"},
-    {"sleep":4000},
-    {"call":"buffer-lines","args":{"start":1,"count":3,"buffer":"*LLM Models*"},"expect":"*LLM Models*: 1-3 行目 / 全 3 行\n1| # ollama のモデル（M-x llm-set-model で選ぶ）\n2| fake-model\n3| \n"},
+    {"call":"llm-list-models","check":[{"call":"current-message","expect":"ollama のモデルを取得中…"}]},
+    {"sleep":4000,"check":[{"call":"buffer-lines","args":{"start":1,"count":3,"buffer":"*LLM Models*"},"expect":"*LLM Models*: 1-3 行目 / 全 3 行\n1| # ollama のモデル（M-x llm-set-model で選ぶ）\n2| fake-model\n3| \n"}]},
     {"call":"llm-set-model","args":{"model":"other-model"},"expect":"ollama:other-model"},
     {"call":"ai-status","expect":{"running":false}},
     {"call":"ai","args":{"task":"hello"},"expect":true},
-    {"sleep":4000},
-    {"call":"ai-status","expect":{"model":"other-model","provider":"ollama","running":false,"steps":1}},
-    {"call":"buffer-lines","args":{"start":4,"count":3,"buffer":"*AI*"},"expect":"*AI*: 4-6 行目 / 全 10 行\n4| > hello\n5| \n6| 了解です。\n"},
+    {"sleep":4000,"check":[{"call":"ai-status","expect":{"model":"other-model","provider":"ollama","running":false,"steps":1}},{"call":"buffer-lines","args":{"start":4,"count":3,"buffer":"*AI*"},"expect":"*AI*: 4-6 行目 / 全 10 行\n4| > hello\n5| \n6| 了解です。\n"}]},
     {"call":"ai","args":{"task":"again"},"expect":true},
-    {"sleep":1500},
-    {"call":"ai-status","expect":{"model":"other-model","provider":"ollama","running":true,"steps":1}},
-    {"call":"ai-stop"},
-    {"call":"ai-status","expect":{"model":"other-model","provider":"ollama","running":false,"steps":1}},
-    {"call":"llm-set-api-key"},
-    {"call":"buffer-name","expect":" *Minibuf*"},
+    {"sleep":1500,"check":[{"call":"ai-status","expect":{"model":"other-model","provider":"ollama","running":true,"steps":1}}]},
+    {"call":"ai-stop","check":[{"call":"ai-status","expect":{"model":"other-model","provider":"ollama","running":false,"steps":1}}]},
+    {"call":"llm-set-api-key","check":[{"call":"buffer-name","expect":" *Minibuf*"}]},
     {"keys":"C-g"},
     {"call":"customize-save","error":true},
-    {"call":"doctor-new"},
-    {"call":"buffer-name","expect":"*doctor*"}
+    {"call":"doctor-new","check":[{"call":"buffer-name","expect":"*doctor*"}]}
   ]
 }

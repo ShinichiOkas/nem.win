@@ -12,32 +12,40 @@
       "type" : "abc def"
     },
     {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 4
+        }
+      ],
       "keys" : "ESC b"
     },
     {
-      "call" : "point",
-      "expect" : 4
-    },
-    {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
       "keys" : "ESC <"
     },
     {
-      "call" : "point",
-      "expect" : 0
-    },
-    {
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "Quit"
+        }
+      ],
       "keys" : "C-x C-g"
     },
     {
-      "call" : "current-message",
-      "expect" : "Quit"
-    },
-    {
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "C-x z is undefined"
+        }
+      ],
       "keys" : "C-x z"
-    },
-    {
-      "call" : "current-message",
-      "expect" : "C-x z is undefined"
     },
     {
       "args" : {
@@ -47,18 +55,15 @@
       "expect" : "ok"
     },
     {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 7
+        }
+      ],
       "keys" : "ESC C-y"
     },
-    {
-      "call" : "point",
-      "expect" : 7
-    },
-    {
-      "args" : {
-        "directory" : "{tmp}"
-      },
-      "call" : "dired"
-    },
+    {"call":"dired","args":{"directory":"{tmp}"},"check":[{"call":"buffer-name","expect":"19-keys/"},{"call":"mode-info","expect":{"lighter":"Dired","major":"dired-mode","minor":["read-only-mode"]}}]},
     {
       "args" : {
         "line" : 2
@@ -66,27 +71,31 @@
       "call" : "goto-line"
     },
     {
+      "check" : [
+        {
+          "args" : {
+            "code" : "nem.call('buffer-info').line"
+          },
+          "call" : "eval-expression",
+          "expect" : "3"
+        }
+      ],
       "type" : "n"
     },
     {
-      "args" : {
-        "code" : "nem.call('buffer-info').line"
-      },
-      "call" : "eval-expression",
-      "expect" : "3"
-    },
-    {
-      "type" : "q"
-    },
-    {
-      "call" : "mode-info",
-      "expect" : {
-        "lighter" : "Fundamental",
-        "major" : "fundamental-mode",
-        "minor" : [
+      "check" : [
+        {
+          "call" : "mode-info",
+          "expect" : {
+            "lighter" : "Fundamental",
+            "major" : "fundamental-mode",
+            "minor" : [
 
-        ]
-      }
+            ]
+          }
+        }
+      ],
+      "type" : "q"
     },
     {
       "call" : "erase-buffer"
@@ -104,11 +113,13 @@
       "call" : "goto-char"
     },
     {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 19
+        }
+      ],
       "keys" : "C-u -1 C-f"
-    },
-    {
-      "call" : "point",
-      "expect" : 19
     },
     {
       "args" : {
@@ -117,11 +128,13 @@
       "call" : "goto-char"
     },
     {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 19
+        }
+      ],
       "keys" : "C-u - 1 C-f"
-    },
-    {
-      "call" : "point",
-      "expect" : 19
     },
     {
       "args" : {
@@ -130,11 +143,13 @@
       "call" : "goto-char"
     },
     {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 20
+        }
+      ],
       "keys" : "C-u 10 C-b"
-    },
-    {
-      "call" : "point",
-      "expect" : 20
     },
     {
       "args" : {
@@ -143,15 +158,17 @@
       "call" : "goto-char"
     },
     {
+      "check" : [
+        {
+          "args" : {
+            "start" : 0,
+            "end" : 5
+          },
+          "call" : "buffer-substring",
+          "expect" : "abc01"
+        }
+      ],
       "keys" : "abc"
-    },
-    {
-      "args" : {
-        "start" : 0,
-        "end" : 5
-      },
-      "call" : "buffer-substring",
-      "expect" : "abc01"
     },
     {
       "call" : "erase-buffer"
@@ -169,11 +186,13 @@
       "call" : "goto-char"
     },
     {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 20
+        }
+      ],
       "keys" : "M-10 C-b"
-    },
-    {
-      "call" : "point",
-      "expect" : 20
     },
     {
       "args" : {

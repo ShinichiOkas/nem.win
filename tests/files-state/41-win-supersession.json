@@ -109,18 +109,22 @@
       "type": "Z"
     },
     {
-      "keys": "y"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "Zorig\n"
+        }
+      ],
+      "keys" : "y"
     },
     {
-      "call": "buffer-string",
-      "expect": "Zorig\n"
-    },
-    {
-      "type": "W"
-    },
-    {
-      "call": "buffer-string",
-      "expect": "ZWorig\n"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "ZWorig\n"
+        }
+      ],
+      "type" : "W"
     },
     {
       "call": "find-file",
@@ -163,11 +167,13 @@
       "type": "Z"
     },
     {
-      "keys": "n"
-    },
-    {
-      "call": "buffer-string",
-      "expect": "orig\n"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "orig\n"
+        }
+      ],
+      "keys" : "n"
     },
     {
       "call": "find-file",
@@ -210,11 +216,13 @@
       "type": "Z"
     },
     {
-      "keys": "r"
-    },
-    {
-      "call": "buffer-string",
-      "expect": "NEW\n"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "NEW\n"
+        }
+      ],
+      "keys" : "r"
     },
     {
       "call": "find-file",
@@ -254,11 +262,13 @@
       "expect": "s5.txt"
     },
     {
-      "type": "Z"
-    },
-    {
-      "call": "buffer-string",
-      "expect": "Zorig\n"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "Zorig\n"
+        }
+      ],
+      "type" : "Z"
     },
     {
       "call": "find-file",
@@ -301,7 +311,39 @@
       "type": "Z"
     },
     {
-      "keys": "C-h"
+      "check" : [
+        {
+          "call" : "window-list",
+          "expect" : [
+            {
+              "buffer" : "s6.txt",
+              "hscroll" : 0,
+              "index" : 0,
+              "point" : 0,
+              "selected" : true
+            },
+            {
+              "buffer" : "*Help*",
+              "hscroll" : 0,
+              "index" : 1,
+              "point" : 0,
+              "selected" : false
+            }
+          ]
+        },
+        {
+          "call" : "frame-list",
+          "expect" : [
+            {
+              "buffer" : "s6.txt",
+              "id" : 1,
+              "selected" : true,
+              "windows" : 2
+            }
+          ]
+        }
+      ],
+      "keys" : "C-h"
     },
     {
       "call": "eval-expression",
@@ -310,16 +352,7 @@
       },
       "expect": "true"
     },
-    {
-      "keys": "x"
-    },
-    {
-      "keys": "y"
-    },
-    {
-      "call": "buffer-string",
-      "expect": "Zorig\n"
-    },
+    {"keys":"x y","check":[{"call":"buffer-string","expect":"Zorig\n"}]},
     {
       "call": "find-file",
       "args": {
@@ -361,11 +394,13 @@
       "type": "Z"
     },
     {
-      "keys": "C-g"
-    },
-    {
-      "call": "buffer-string",
-      "expect": "orig\n"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "orig\n"
+        }
+      ],
+      "keys" : "C-g"
     },
     {
       "call": "find-file",
@@ -391,14 +426,16 @@
       "type": "no"
     },
     {
-      "keys": "RET"
-    },
-    {
-      "call": "eval-expression",
-      "args": {
-        "code": "String(nem.call(\"buffer-list\").map(function(b){return b.name}).indexOf(\"k1.txt\")>=0)"
-      },
-      "expect": "true"
+      "check" : [
+        {
+          "call" : "eval-expression",
+          "args" : {
+            "code" : "String(nem.call(\"buffer-list\").map(function(b){return b.name}).indexOf(\"k1.txt\")>=0)"
+          },
+          "expect" : "true"
+        }
+      ],
+      "keys" : "RET"
     },
     {
       "keys": "C-x k"
@@ -410,14 +447,16 @@
       "type": "yes"
     },
     {
-      "keys": "RET"
-    },
-    {
-      "call": "eval-expression",
-      "args": {
-        "code": "String(nem.call(\"buffer-list\").map(function(b){return b.name}).indexOf(\"k1.txt\")>=0)"
-      },
-      "expect": "false"
+      "check" : [
+        {
+          "call" : "eval-expression",
+          "args" : {
+            "code" : "String(nem.call(\"buffer-list\").map(function(b){return b.name}).indexOf(\"k1.txt\")>=0)"
+          },
+          "expect" : "false"
+        }
+      ],
+      "keys" : "RET"
     },
     {
       "readFile": "k1.txt",
@@ -447,14 +486,16 @@
       "type": "save and then kill"
     },
     {
-      "keys": "RET"
-    },
-    {
-      "call": "eval-expression",
-      "args": {
-        "code": "String(nem.call(\"buffer-list\").map(function(b){return b.name}).indexOf(\"k2.txt\")>=0)"
-      },
-      "expect": "false"
+      "check" : [
+        {
+          "call" : "eval-expression",
+          "args" : {
+            "code" : "String(nem.call(\"buffer-list\").map(function(b){return b.name}).indexOf(\"k2.txt\")>=0)"
+          },
+          "expect" : "false"
+        }
+      ],
+      "keys" : "RET"
     },
     {
       "readFile": "k2.txt",

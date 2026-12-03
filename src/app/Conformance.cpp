@@ -155,8 +155,19 @@ void writeFiles(const fs::path& dir, const Value& files) {
 // setup.llm の無い台本だけ、それを使い続ける
 std::optional<std::wstring> externalAiEndpoint;
 
-// 台本が本体まで走らせたコマンドの名前（経路によらない。conformance() の終わりに <出力>.coverage へ書く。scripts\script-coverage.ps1）
+// 台本の段が本体まで走らせたコマンドの名前（経路によらない。conformance() の終わりに <出力>.coverage へ書く。scripts\script-coverage.ps1）。
+//   setup（始まりの状態・setup.home の読み込み）の実行は数えない。段（check を含む）の間に走った物だけ。
+//   ran: 段で本体に入った。verified: さらに、その段が自分で確かめを持ち（call・remote・readFile の expect・error・check）、その段が合格し、台本全体も合格した
+//   （conformance.md「全コマンドが台本から確かめられる」）。
 std::set<std::wstring> coveredCommands;
+std::set<std::wstring> verifiedCommands;
+// いま走っている段（または check の項目）が本体に入れたコマンドの名前の入れ物。段の外では null（段の外の実行は数えない）
+std::mutex coverSinkMutex;
+std::vector<std::wstring>* coverSink = nullptr;
+void setCoverSink(std::vector<std::wstring>* s) {
+  std::lock_guard<std::mutex> lock(coverSinkMutex);
+  coverSink = s;
+}
 
 bool runScript(const fs::path& path, const std::wstring& resourceDirectory, const fs::path& root, Report& report, FakeProvider& provider) {
   const std::wstring stem = path.stem().wstring();
@@ -248,13 +259,15 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
 
   std::wstring setupError;
   if (!onCore(ed, [&] {
-        ed.commands().executeObserver = [](const std::wstring& n) { coveredCommands.insert(n); };
         ed.platform.readClipboard = [fakeClipboard]() -> std::optional<std::wstring> { return *fakeClipboard; };
         ed.platform.writeClipboard = [fakeClipboard](const std::wstring& s) { *fakeClipboard = s; };
   // 入力法（OS の入力ソース）の代わり: 試験では OS に触れず、名前の一覧を固定して切り替えを覚えるだけ
   ed.platform.toggleInputMethod = [] {};
   ed.platform.inputMethods = [] { return std::vector<std::wstring>{L"Fake English", L"Fake Japanese"}; };
   ed.platform.selectInputMethod = [](const std::wstring& name) { return name == L"Fake English" || name == L"Fake Japanese"; };
+        // OS の外へ文字を渡す口（ドラッグ出し・共有）は、メモリ上のクリップボードへ書く物に差し替える（効果を台本が yank で比べられる。conformance.md §2）
+        ed.platform.dragText = [fakeClipboard](nem::FrameId, const std::wstring& text) { *fakeClipboard = text; };
+        ed.platform.shareText = [fakeClipboard](nem::FrameId, const std::wstring&, const std::wstring& text) { *fakeClipboard = text; };
         try {
           ed.call(L"cd", Value::obj({{L"directory", Value::string(tmpNative)}}));
           core::Buffer& b = ed.getOrCreate(L"*scratch*");
@@ -267,6 +280,11 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
         } catch (const NemError& e) {
           setupError = e.message;
         }
+        // 始まりの状態までの実行は数えない。ここから先は、段の入れ物（coverSink）があるときだけ集める
+        ed.commands().executeObserver = [](const std::wstring& n) {
+          std::lock_guard<std::mutex> lock(coverSinkMutex);
+          if (coverSink) coverSink->push_back(n);
+        };
       },
               std::chrono::seconds(60))) {
     fail(0, L"中核が起きません");
@@ -277,14 +295,30 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
 
   const Value* steps = script.get(L"steps");
   const std::size_t count = steps ? steps->list.size() : 0;
+  // 記録の道具: NEM_CONFORMANCE_TRACE=<ファイル>・NEM_CONFORMANCE_TRACE_CALLS=point,buffer-string,…（段のあとに読む call。省けば point・buffer-string・current-message）
+  std::optional<fs::path> traceFile;
+  std::vector<std::wstring> traceCalls;
+  if (const auto t = nem::assist::environmentVariable(L"NEM_CONFORMANCE_TRACE"); t && !t->empty()) {
+    traceFile = fs::path(*t);
+    std::wstring list = nem::assist::environmentVariable(L"NEM_CONFORMANCE_TRACE_CALLS").value_or(L"point,buffer-string,current-message");
+    for (std::size_t from = 0; from <= list.size();) {
+      const std::size_t comma = list.find(L',', from);
+      const std::wstring item = list.substr(from, comma == std::wstring::npos ? std::wstring::npos : comma - from);
+      if (!item.empty()) traceCalls.push_back(item);
+      if (comma == std::wstring::npos) break;
+      from = comma + 1;
+    }
+  }
+  std::set<std::wstring> scriptRan, scriptVerified;  // この台本の段が本体に入れた名前・確かめた名前（台本が合格したときだけ後者を足す）
   for (std::size_t n = 0; n < count && !hung; ++n) {
     const Value& step = steps->list[n];
     const std::size_t index = n + 1;
-    const Value* errorFlag = step.get(L"error");
-    const bool expectError = errorFlag && errorFlag->isBool() && errorFlag->b;
-    const Value* expect = step.get(L"expect");
     auto problems = std::make_shared<std::vector<std::wstring>>();
-    auto work = [&ed, &step, expect, expectError, problems, tmp, &toTmp, &portable] {
+    // 段 1 つ（または check の項目 1 つ）を流す。判定の誤りは problems に積む
+    auto exec = [&ed, problems, tmp, &toTmp, &portable](const Value& step) {
+      const Value* errorFlag = step.get(L"error");
+      const bool expectError = errorFlag && errorFlag->isBool() && errorFlag->b;
+      const Value* expect = step.get(L"expect");
       auto bad = [&](const std::wstring& why) { problems->push_back(why); };
       try {
         if (const Value* t = step.get(L"type")) {
@@ -360,9 +394,86 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
         bad(L"例外 " + utf8ToWide(e.what()));
       }
     };
+    // その段（または check の項目）が自分で確かめを持つか: call は expect か error、readFile・remote は expect。
+    // keys・type・event・sleep は持たない（効果は check で比べる）
+    // 戻り値が null だけのコマンドに付けた `"expect": null` は、何も比べていない（returnType の検査が毎回走る）ので確かめに数えない
+    auto vacuousNull = [&ed](const Value& st) {
+      const Value* e = st.get(L"expect");
+      const Value* c = st.get(L"call");
+      if (!e || !e->isNull() || !c || !c->isString()) return false;
+      const core::Command* cmd = ed.commands().find(c->s);
+      return cmd && cmd->returnType == L"null";
+    };
+    // core のスレッドで呼ぶこと（vacuousNull が登録簿を引く）
+    auto asserts = [&vacuousNull](const Value& st) {
+      const Value* errorFlag = st.get(L"error");
+      const bool expectError = errorFlag && errorFlag->isBool() && errorFlag->b;
+      if (st.get(L"keys")) return expectError;  // キー列が読めない誤りを期待する段（効果は check で比べる）
+      if (st.get(L"call")) return expectError || (st.get(L"expect") != nullptr && !vacuousNull(st));
+      if (st.get(L"readFile") || st.get(L"remote")) return st.get(L"expect") != nullptr;
+      return false;
+    };
+    // check（conformance.md 2 の「段の種類」）: 段のすぐ後に、効果を読む call・readFile・remote を同じ段の中で比べる
+    const Value* checkList = step.get(L"check");
+    const bool hasCheck = checkList && checkList->isList() && !checkList->list.empty();
+    struct StepCover {
+      std::vector<std::wstring> main;   // 段そのものが本体に入れたコマンド
+      std::vector<std::wstring> check;  // check の項目が本体に入れたコマンド
+      bool selfAsserts = false;         // 段そのものが自分で確かめを持つ（core のスレッドで決める）
+    };
+    auto cover = std::make_shared<StepCover>();
+    auto work = [&ed, &step, checkList, problems, cover, &exec, &asserts, &vacuousNull]() {
+      cover->selfAsserts = asserts(step);
+      // expect は keys・type・event・sleep の段では比べない（黙って無視して確かめた気にならないよう FAIL）。error は keys だけが持つ（キー列が読めない誤りを期待する。keys.md §1.1）
+      if ((step.get(L"keys") || step.get(L"type") || step.get(L"event") || step.get(L"sleep")) && step.get(L"expect"))
+        problems->push_back(L"keys・type・event・sleep の段に expect は書かない（効果は check で比べる）");
+      if ((step.get(L"type") || step.get(L"event") || step.get(L"sleep")) && step.get(L"error"))
+        problems->push_back(L"type・event・sleep の段に error は書かない（error を持てる keys 以外の効果は check で比べる）");
+      if (!step.get(L"sleep")) {
+        setCoverSink(&cover->main);
+        exec(step);
+        setCoverSink(nullptr);
+      }
+      if (!checkList) return;
+      if (!checkList->isList()) {
+        problems->push_back(L"check は段の配列");
+        return;
+      }
+      std::size_t k = 0;
+      for (const Value& item : checkList->list) {
+        ++k;
+        const std::wstring label = L"check[" + std::to_wstring(k) + L"]: ";
+        const bool isObservation = item.isObject() && (item.get(L"call") || item.get(L"readFile") || item.get(L"remote")) &&
+                                   !item.get(L"keys") && !item.get(L"type") && !item.get(L"event") && !item.get(L"sleep") && !item.get(L"check");
+        const Value* errorFlag = item.isObject() ? item.get(L"error") : nullptr;
+        const bool hasJudgement = item.isObject() && ((errorFlag && errorFlag->isBool() && errorFlag->b) || item.get(L"expect"));
+        if (!isObservation) {
+          problems->push_back(label + L"call・readFile・remote のどれか 1 つだけを書く");
+          continue;
+        }
+        if (!hasJudgement) {
+          problems->push_back(label + L"expect か error が要る（比べない項目は check に書かない）");
+          continue;
+        }
+        if (vacuousNull(item)) {
+          problems->push_back(label + L"戻り値が null だけのコマンドの expect: null は何も比べない（効果を読む項目を書く）");
+          continue;
+        }
+        const std::size_t before = problems->size();
+        setCoverSink(&cover->check);
+        exec(item);
+        setCoverSink(nullptr);
+        for (std::size_t i = before; i < problems->size(); ++i) (*problems)[i] = label + (*problems)[i];
+      }
+    };
     if (const Value* wait = step.get(L"sleep")) {  // 共通仕様の段（conformance.md §2）: 主ループを回して待つ
+      setCoverSink(&cover->main);  // 待つ間にタイマー・完了の通知が走らせたコマンドも、この段のもの
       Sleep(static_cast<DWORD>(wait->i));
-      continue;
+      setCoverSink(nullptr);
+      if (!hasCheck) {
+        scriptRan.insert(cover->main.begin(), cover->main.end());
+        continue;
+      }
     }
     if (!onCore(ed, work)) {
       fail(index, L"30 秒で終わりません（この台本はここで打ち切り）");
@@ -370,7 +481,38 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
       break;
     }
     for (const auto& p : *problems) fail(index, p.size() > 2400 ? p.substr(0, 2400) + L"…" : p);
+    if (traceFile) {  // 台本を足すときの記録の道具（NEM_CONFORMANCE_TRACE=<ファイル>）: 段のあとの状態（読む call の戻り値）と、その段が入れたコマンドを 1 行ずつ書く
+      auto observed = std::make_shared<Value>(Value::obj());
+      onCore(ed, [&ed, observed, calls = traceCalls, &portable] {
+        for (const auto& name : calls) {
+          try {
+            observed->set(name, mapStrings(ed.call(name, Value::obj()), portable));
+          } catch (const NemError& e) {
+            observed->set(name, Value::string(L"(誤り) " + e.message));
+          }
+        }
+      },
+             std::chrono::seconds(30));
+      std::vector<Value> cmdValues;
+      std::set<std::wstring> seen;
+      for (const auto& c : cover->main)
+        if (seen.insert(c).second) cmdValues.push_back(Value::string(c));
+      const Value line = Value::obj({{L"script", Value::string(stem)}, {L"step", Value::integer(static_cast<std::int64_t>(index))},
+                                     {L"cmds", Value::array(cmdValues)}, {L"obs", *observed}});
+      std::ofstream t(*traceFile, std::ios::binary | std::ios::app);
+      const std::string u8 = wideToUtf8(line.jsonString()) + "\n";
+      t.write(u8.data(), static_cast<std::streamsize>(u8.size()));
+    }
+    scriptRan.insert(cover->main.begin(), cover->main.end());
+    scriptRan.insert(cover->check.begin(), cover->check.end());
+    if (problems->empty()) {
+      if (cover->selfAsserts || hasCheck) scriptVerified.insert(cover->main.begin(), cover->main.end());
+      scriptVerified.insert(cover->check.begin(), cover->check.end());
+    }
   }
+  // 台本が 1 本でも落ちたら、その台本の確かめは無かったことにする（落ちた台本のコマンドは「確かめていない」）
+  coveredCommands.insert(scriptRan.begin(), scriptRan.end());
+  if (ok && !hung) verifiedCommands.insert(scriptVerified.begin(), scriptVerified.end());
 
   if (hung) {
     report.line(L"ABORT " + stem + L": 中核が止まったので実行器を終える");
@@ -414,7 +556,8 @@ int conformance(const std::wstring& out, const std::vector<std::wstring>& script
     std::ofstream o(fs::path(outPath), std::ios::binary | std::ios::trunc);
     o.write(u8.data(), static_cast<std::streamsize>(u8.size()));
     std::wstring names;
-    for (const auto& n : coveredCommands) names += n + L"\n";
+    // 1 行 1 名前: <名前>TAB<1|0>（1 = 確かめた・0 = 本体には入ったが確かめは無い）。scripts\script-coverage.ps1 が束ねる
+    for (const auto& n : coveredCommands) names += n + (verifiedCommands.count(n) ? L"\t1\n" : L"\t0\n");
     const std::string cov = wideToUtf8(names);
     std::ofstream c(fs::path(outPath + L".coverage"), std::ios::binary | std::ios::trunc);
     c.write(cov.data(), static_cast<std::streamsize>(cov.size()));

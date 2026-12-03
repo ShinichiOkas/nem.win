@@ -42,17 +42,29 @@
       "expect": 0
     },
     {
-      "keys": "C-s M-p"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "bar"
+        },
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "keys" : "C-s M-p"
     },
     {
       "keys": "RET"
     },
     {
-      "keys": "RET"
-    },
-    {
-      "call": "point",
-      "expect": 7
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 7
+        }
+      ],
+      "keys" : "RET"
     },
     {
       "call": "goto-char",
@@ -62,17 +74,29 @@
       "expect": 0
     },
     {
-      "keys": "C-s M-n"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "foo"
+        },
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "keys" : "C-s M-n"
     },
     {
       "keys": "RET"
     },
     {
-      "keys": "RET"
-    },
-    {
-      "call": "point",
-      "expect": 3
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "keys" : "RET"
     },
     {
       "call": "erase-buffer"
@@ -95,39 +119,49 @@
       "keys": "C-s"
     },
     {
-      "type": "foo"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 19
+        }
+      ],
+      "type" : "foo"
     },
     {
-      "call": "point",
-      "expect": 19
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 19
+        }
+      ],
+      "keys" : "C-s"
     },
     {
-      "keys": "C-s"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "keys" : "C-s"
     },
     {
-      "call": "point",
-      "expect": 19
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 11
+        }
+      ],
+      "keys" : "C-s"
     },
     {
-      "keys": "C-s"
-    },
-    {
-      "call": "point",
-      "expect": 3
-    },
-    {
-      "keys": "C-s"
-    },
-    {
-      "call": "point",
-      "expect": 11
-    },
-    {
-      "keys": "C-s"
-    },
-    {
-      "call": "point",
-      "expect": 19
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 19
+        }
+      ],
+      "keys" : "C-s"
     },
     {
       "keys": "C-g C-g"
@@ -196,18 +230,22 @@
       "keys": "C-s"
     },
     {
-      "type": "a b"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 4
+        }
+      ],
+      "type" : "a b"
     },
     {
-      "call": "point",
-      "expect": 4
-    },
-    {
-      "keys": "C-s"
-    },
-    {
-      "call": "point",
-      "expect": 12
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 12
+        }
+      ],
+      "keys" : "C-s"
     },
     {
       "keys": "RET"
@@ -226,11 +264,13 @@
       "type": "a b"
     },
     {
-      "keys": "M-s SPC"
-    },
-    {
-      "call": "point",
-      "expect": 12
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 12
+        }
+      ],
+      "keys" : "M-s SPC"
     },
     {
       "keys": "RET"
@@ -246,11 +286,13 @@
       "keys": "C-s"
     },
     {
-      "type": "a b"
-    },
-    {
-      "call": "point",
-      "expect": 12
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 12
+        }
+      ],
+      "type" : "a b"
     },
     {
       "keys": "C-g C-g"
@@ -273,21 +315,25 @@
       "expect": 0
     },
     {
-      "keys": "C-s C-w"
-    },
-    {
-      "call": "point",
-      "expect": 3
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "keys" : "C-s C-w"
     },
     {
       "keys": "C-g C-g"
     },
     {
-      "keys": "C-s C-M-w"
-    },
-    {
-      "call": "point",
-      "expect": 7
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 7
+        }
+      ],
+      "keys" : "C-s C-M-w"
     },
     {
       "keys": "C-g C-g"
@@ -313,17 +359,29 @@
       "type": "ba"
     },
     {
-      "keys": "M-e"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "ba"
+        },
+        {
+          "call" : "point",
+          "expect" : 2
+        }
+      ],
+      "keys" : "M-e"
     },
     {
       "type": "z"
     },
     {
-      "keys": "RET"
-    },
-    {
-      "call": "point",
-      "expect": 11
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 11
+        }
+      ],
+      "keys" : "RET"
     },
     {
       "keys": "RET"
@@ -376,18 +434,22 @@
       "expect": 0
     },
     {
-      "keys": "C-s C-y"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 7
+        }
+      ],
+      "keys" : "C-s C-y"
     },
     {
-      "call": "point",
-      "expect": 7
-    },
-    {
-      "keys": "M-y"
-    },
-    {
-      "call": "point",
-      "expect": 3
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "keys" : "M-y"
     },
     {
       "keys": "RET"
@@ -403,17 +465,35 @@
       "keys": "C-s"
     },
     {
-      "keys": "M-s i"
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "[match also invisible text]"
+        }
+      ],
+      "keys" : "M-s i"
     },
     {
-      "type": "foo"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "type" : "foo"
     },
     {
-      "call": "point",
-      "expect": 3
-    },
-    {
-      "keys": "M-s h r"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : ""
+        },
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
+      "keys" : "M-s h r"
     },
     {
       "keys": "RET"
@@ -436,10 +516,30 @@
       "type": "baz"
     },
     {
-      "keys": "M-s h l"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : ""
+        },
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
+      "keys" : "M-s h l"
     },
     {
-      "keys": "RET"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "foo_bar baz foo\n"
+        },
+        {
+          "call" : "point",
+          "expect" : 11
+        }
+      ],
+      "keys" : "RET"
     },
     {
       "call": "unhighlight-regexp",
@@ -459,7 +559,17 @@
       "type": "o+"
     },
     {
-      "keys": "C-M-%"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : ""
+        },
+        {
+          "call" : "buffer-name",
+          "expect" : " *Minibuf*"
+        }
+      ],
+      "keys" : "C-M-%"
     },
     {
       "type": "Z"
@@ -468,11 +578,13 @@
       "keys": "RET"
     },
     {
-      "keys": "!"
-    },
-    {
-      "call": "buffer-string",
-      "expect": "fZ_bar baz fZ\n"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "fZ_bar baz fZ\n"
+        }
+      ],
+      "keys" : "!"
     },
     {
       "call": "erase-buffer"
@@ -491,32 +603,40 @@
       "keys": "C-s"
     },
     {
-      "type": "aa"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 2
+        }
+      ],
+      "type" : "aa"
     },
     {
-      "call": "point",
-      "expect": 2
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 4
+        }
+      ],
+      "keys" : "C-s"
     },
     {
-      "keys": "C-s"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 4
+        }
+      ],
+      "keys" : "C-s"
     },
     {
-      "call": "point",
-      "expect": 4
-    },
-    {
-      "keys": "C-s"
-    },
-    {
-      "call": "point",
-      "expect": 4
-    },
-    {
-      "keys": "C-s"
-    },
-    {
-      "call": "point",
-      "expect": 2
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 2
+        }
+      ],
+      "keys" : "C-s"
     },
     {
       "keys": "RET"
@@ -530,25 +650,31 @@
       "keys": "C-r"
     },
     {
-      "type": "aa"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 2
+        }
+      ],
+      "type" : "aa"
     },
     {
-      "call": "point",
-      "expect": 2
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
+      "keys" : "C-r"
     },
     {
-      "keys": "C-r"
-    },
-    {
-      "call": "point",
-      "expect": 0
-    },
-    {
-      "keys": "C-r"
-    },
-    {
-      "call": "point",
-      "expect": 0
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
+      "keys" : "C-r"
     },
     {
       "keys": "RET"
@@ -562,25 +688,31 @@
       "keys": "C-s"
     },
     {
-      "type": "aa"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 2
+        }
+      ],
+      "type" : "aa"
     },
     {
-      "call": "point",
-      "expect": 2
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
+      "keys" : "C-r"
     },
     {
-      "keys": "C-r"
-    },
-    {
-      "call": "point",
-      "expect": 0
-    },
-    {
-      "keys": "C-s"
-    },
-    {
-      "call": "point",
-      "expect": 2
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 2
+        }
+      ],
+      "keys" : "C-s"
     },
     {
       "keys": "RET"
@@ -594,18 +726,22 @@
       "keys": "C-M-s"
     },
     {
-      "type": "aa"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 2
+        }
+      ],
+      "type" : "aa"
     },
     {
-      "call": "point",
-      "expect": 2
-    },
-    {
-      "keys": "C-s"
-    },
-    {
-      "call": "point",
-      "expect": 4
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 4
+        }
+      ],
+      "keys" : "C-s"
     },
     {
       "keys": "RET"
@@ -619,18 +755,22 @@
       "keys": "C-M-r"
     },
     {
-      "type": "aa"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 2
+        }
+      ],
+      "type" : "aa"
     },
     {
-      "call": "point",
-      "expect": 2
-    },
-    {
-      "keys": "C-r"
-    },
-    {
-      "call": "point",
-      "expect": 0
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
+      "keys" : "C-r"
     },
     {
       "keys": "RET"
@@ -652,18 +792,22 @@
       "keys": "C-s"
     },
     {
-      "type": "aa"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 2
+        }
+      ],
+      "type" : "aa"
     },
     {
-      "call": "point",
-      "expect": 2
-    },
-    {
-      "keys": "C-s"
-    },
-    {
-      "call": "point",
-      "expect": 2
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 2
+        }
+      ],
+      "keys" : "C-s"
     },
     {
       "keys": "RET"
@@ -677,18 +821,22 @@
       "keys": "C-r"
     },
     {
-      "type": "aa"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 1
+        }
+      ],
+      "type" : "aa"
     },
     {
-      "call": "point",
-      "expect": 1
-    },
-    {
-      "keys": "C-r"
-    },
-    {
-      "call": "point",
-      "expect": 1
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 1
+        }
+      ],
+      "keys" : "C-r"
     },
     {
       "keys": "RET"
@@ -710,32 +858,40 @@
       "keys": "C-M-s"
     },
     {
-      "type": "^"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
+      "type" : "^"
     },
     {
-      "call": "point",
-      "expect": 0
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "keys" : "C-s"
     },
     {
-      "keys": "C-s"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "keys" : "C-s"
     },
     {
-      "call": "point",
-      "expect": 3
-    },
-    {
-      "keys": "C-s"
-    },
-    {
-      "call": "point",
-      "expect": 3
-    },
-    {
-      "keys": "C-s"
-    },
-    {
-      "call": "point",
-      "expect": 0
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
+      "keys" : "C-s"
     },
     {
       "keys": "RET"
@@ -749,25 +905,31 @@
       "keys": "C-M-r"
     },
     {
-      "type": "^"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "type" : "^"
     },
     {
-      "call": "point",
-      "expect": 3
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
+      "keys" : "C-r"
     },
     {
-      "keys": "C-r"
-    },
-    {
-      "call": "point",
-      "expect": 0
-    },
-    {
-      "keys": "C-r"
-    },
-    {
-      "call": "point",
-      "expect": 0
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
+      "keys" : "C-r"
     },
     {
       "keys": "RET"
@@ -789,18 +951,22 @@
       "keys": "C-s"
     },
     {
-      "type": "aa"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 2
+        }
+      ],
+      "type" : "aa"
     },
     {
-      "call": "point",
-      "expect": 2
-    },
-    {
-      "keys": "C-u 2 C-s"
-    },
-    {
-      "call": "point",
-      "expect": 6
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 6
+        }
+      ],
+      "keys" : "C-u 2 C-s"
     },
     {
       "keys": "RET"
@@ -834,15 +1000,25 @@
       "keys": "RET"
     },
     {
-      "keys": "C-x )"
-    },
-    {
-      "call": "point",
-      "expect": 4
-    },
-    {
-      "call": "kbd-macro-contents",
-      "expect": [{"name":"search-forward","args":{"string":"aa","count":2}}]
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 4
+        },
+        {
+          "call" : "kbd-macro-contents",
+          "expect" : [
+            {
+              "name" : "search-forward",
+              "args" : {
+                "string" : "aa",
+                "count" : 2
+              }
+            }
+          ]
+        }
+      ],
+      "keys" : "C-x )"
     },
     {
       "call": "goto-char",
@@ -850,11 +1026,13 @@
       "expect": 0
     },
     {
-      "call": "call-last-kbd-macro"
-    },
-    {
-      "call": "point",
-      "expect": 4
+      "call" : "call-last-kbd-macro",
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 4
+        }
+      ]
     }
   ]
 }

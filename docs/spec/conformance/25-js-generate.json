@@ -432,14 +432,16 @@
    "expect": "defined"
   },
   {
-   "args": {
-    "name": "gen-echo"
-   },
-   "call": "call-command"
-  },
-  {
-   "call": "current-message",
-   "expect": "generate: ollama:fake-model に送信（9 文字）"
+    "args" : {
+      "name" : "gen-echo"
+    },
+    "call" : "call-command",
+    "check" : [
+      {
+        "call" : "current-message",
+        "expect" : "generate: ollama:fake-model に送信（9 文字）"
+      }
+    ]
   },
   {
    "sleep": 800
@@ -551,10 +553,16 @@
    "expect": "started"
   },
   {
-   "args": {
-    "path": "{tmp}/reload.js"
-   },
-   "call": "load-file"
+    "args" : {
+      "path" : "{tmp}/reload.js"
+    },
+    "call" : "load-file",
+    "check" : [
+      {
+        "call" : "current-message",
+        "expect" : "Loaded {tmp}/reload.js"
+      }
+    ]
   },
   {
    "sleep": 300
@@ -665,14 +673,16 @@
    "expect": "started"
   },
   {
-   "sleep": 600
-  },
-  {
-   "args": {
-    "code": "var s=show();s.indexOf('test-key')<0&&nem.call('current-message').indexOf('test-key')<0"
-   },
-   "call": "eval-expression",
-   "expect": "true"
+    "check" : [
+      {
+        "args" : {
+          "code" : "var s=show();s.indexOf('test-key')<0&&nem.call('current-message').indexOf('test-key')<0"
+        },
+        "call" : "eval-expression",
+        "expect" : "true"
+      }
+    ],
+    "sleep" : 600
   }
  ]
 }

@@ -25,23 +25,25 @@
       "keys" : "C-s C-s RET"
     },
     {
-      "keys" : "C-x )"
-    },
-    {
-      "call" : "kbd-macro-contents",
-      "expect" : [
+      "check" : [
         {
-          "args" : {
-            "count" : 3,
-            "string" : "two"
-          },
-          "name" : "search-forward"
+          "call" : "kbd-macro-contents",
+          "expect" : [
+            {
+              "args" : {
+                "count" : 3,
+                "string" : "two"
+              },
+              "name" : "search-forward"
+            }
+          ]
+        },
+        {
+          "call" : "point",
+          "expect" : 15
         }
-      ]
-    },
-    {
-      "call" : "point",
-      "expect" : 15
+      ],
+      "keys" : "C-x )"
     },
     {
       "call" : "beginning-of-buffer"
@@ -59,13 +61,15 @@
       "keys" : "C-g"
     },
     {
-      "keys" : "C-x )"
-    },
-    {
-      "call" : "kbd-macro-contents",
-      "expect" : [
+      "check" : [
+        {
+          "call" : "kbd-macro-contents",
+          "expect" : [
 
-      ]
+          ]
+        }
+      ],
+      "keys" : "C-x )"
     },
     {
       "call" : "beginning-of-buffer"
@@ -83,39 +87,43 @@
       "keys" : "C-s C-r RET"
     },
     {
-      "keys" : "C-x )"
-    },
-    {
-      "call" : "point",
-      "expect" : 8
-    },
-    {
-      "call" : "kbd-macro-contents",
-      "expect" : [
+      "check" : [
         {
-          "args" : {
-            "count" : 2,
-            "string" : "two"
-          },
-          "name" : "search-forward"
+          "call" : "point",
+          "expect" : 8
         },
         {
-          "args" : {
-            "string" : "two"
-          },
-          "name" : "search-backward"
+          "call" : "kbd-macro-contents",
+          "expect" : [
+            {
+              "args" : {
+                "count" : 2,
+                "string" : "two"
+              },
+              "name" : "search-forward"
+            },
+            {
+              "args" : {
+                "string" : "two"
+              },
+              "name" : "search-backward"
+            }
+          ]
         }
-      ]
+      ],
+      "keys" : "C-x )"
     },
     {
       "call" : "beginning-of-buffer"
     },
     {
-      "call" : "call-last-kbd-macro"
-    },
-    {
-      "call" : "point",
-      "expect" : 8
+      "call" : "call-last-kbd-macro",
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 8
+        }
+      ]
     }
   ]
 }

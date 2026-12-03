@@ -12,58 +12,68 @@
       "type" : "world"
     },
     {
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 5
+        }
+      ],
       "keys" : "C-p C-e"
     },
     {
-      "call" : "point",
-      "expect" : 5
-    },
-    {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "\nworld"
+        },
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
       "keys" : "C-a C-k"
     },
     {
-      "call" : "buffer-string",
-      "expect" : "\nworld"
-    },
-    {
-      "call" : "point",
-      "expect" : 0
-    },
-    {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "world"
+        },
+        {
+          "call" : "point",
+          "expect" : 0
+        }
+      ],
       "keys" : "C-k"
     },
     {
-      "call" : "buffer-string",
-      "expect" : "world"
-    },
-    {
-      "call" : "point",
-      "expect" : 0
-    },
-    {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "hello\nworld"
+        },
+        {
+          "call" : "point",
+          "expect" : 6
+        }
+      ],
       "keys" : "C-y"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "hello\nworld"
-    },
-    {
-      "call" : "point",
-      "expect" : 6
     },
     {
       "call" : "end-of-buffer"
     },
     {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "hello\nworldhello\n"
+        },
+        {
+          "call" : "point",
+          "expect" : 17
+        }
+      ],
       "keys" : "C-y"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "hello\nworldhello\n"
-    },
-    {
-      "call" : "point",
-      "expect" : 17
     }
   ]
 }

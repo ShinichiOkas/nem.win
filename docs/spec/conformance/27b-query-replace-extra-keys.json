@@ -28,39 +28,65 @@
       "keys": "RET"
     },
     {
-      "keys": "y"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "X foo foo\n"
+        }
+      ],
+      "keys" : "y"
     },
     {
-      "call": "buffer-string",
-      "expect": "X foo foo\n"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "foo foo foo\n"
+        }
+      ],
+      "keys" : "u"
     },
     {
-      "keys": "u"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "foo foo foo\n"
+        },
+        {
+          "call" : "current-message",
+          "expect" : "Undid 2 replacements"
+        }
+      ],
+      "keys" : "y y U"
     },
     {
-      "call": "buffer-string",
-      "expect": "foo foo foo\n"
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "Nothing to undo"
+        }
+      ],
+      "keys" : "u"
     },
     {
-      "keys": "y y U"
-    },
-    {
-      "call": "buffer-string",
-      "expect": "foo foo foo\n"
-    },
-    {
-      "call": "current-message",
-      "expect": "Undid 2 replacements"
-    },
-    {
-      "keys": "u"
-    },
-    {
-      "call": "current-message",
-      "expect": "Nothing to undo"
-    },
-    {
-      "keys": "C-l C-v M-v"
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 12
+        },
+        {
+          "call" : "window-list",
+          "expect" : [
+            {
+              "buffer" : "*scratch*",
+              "hscroll" : 0,
+              "index" : 0,
+              "point" : 12,
+              "selected" : true
+            }
+          ]
+        }
+      ],
+      "keys" : "C-l C-v M-v"
     },
     {
       "keys": "e"
@@ -72,18 +98,22 @@
       "type": "Y"
     },
     {
-      "keys": "RET"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "Y foo foo\n"
+        }
+      ],
+      "keys" : "RET"
     },
     {
-      "call": "buffer-string",
-      "expect": "Y foo foo\n"
-    },
-    {
-      "keys": "!"
-    },
-    {
-      "call": "buffer-string",
-      "expect": "Y Y Y\n"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "Y Y Y\n"
+        }
+      ],
+      "keys" : "!"
     },
     {
       "call": "query-replace-undo",
@@ -122,7 +152,39 @@
       "keys": "RET"
     },
     {
-      "keys": "d"
+      "check" : [
+        {
+          "call" : "window-list",
+          "expect" : [
+            {
+              "buffer" : "*scratch*",
+              "hscroll" : 0,
+              "index" : 0,
+              "point" : 3,
+              "selected" : true
+            },
+            {
+              "buffer" : "*Diff*",
+              "hscroll" : 0,
+              "index" : 1,
+              "point" : 0,
+              "selected" : false
+            }
+          ]
+        },
+        {
+          "call" : "frame-list",
+          "expect" : [
+            {
+              "buffer" : "*scratch*",
+              "id" : 1,
+              "selected" : true,
+              "windows" : 2
+            }
+          ]
+        }
+      ],
+      "keys" : "d"
     },
     {
       "call": "eval-expression",
@@ -132,12 +194,33 @@
       "expect": "ok"
     },
     {
-      "keys": "q"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "foo foo\nbar foo\n"
+        }
+      ],
+      "keys" : "q"
     },
     {
-      "call": "buffer-string",
-      "expect": "foo foo\nbar foo\n"
+      "call": "beginning-of-buffer"
     },
+    {
+      "keys": "M-%"
+    },
+    {
+      "type": "foo"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "X"
+    },
+    {
+      "keys": "RET"
+    },
+    {"keys":"C-r - C-M-c y q","check":[{"call":"buffer-string","expect":"X- foo\nbar foo\n"}]},
     {
       "call": "beginning-of-buffer"
     },
@@ -160,45 +243,13 @@
       "keys": "C-r"
     },
     {
-      "type": "-"
-    },
-    {
-      "keys": "C-M-c"
-    },
-    {
-      "keys": "y q"
-    },
-    {
-      "call": "buffer-string",
-      "expect": "X- foo\nbar foo\n"
-    },
-    {
-      "call": "beginning-of-buffer"
-    },
-    {
-      "keys": "M-%"
-    },
-    {
-      "type": "foo"
-    },
-    {
-      "keys": "RET"
-    },
-    {
-      "type": "X"
-    },
-    {
-      "keys": "RET"
-    },
-    {
-      "keys": "C-r"
-    },
-    {
-      "keys": "C-]"
-    },
-    {
-      "call": "current-message",
-      "expect": "Quit"
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "Quit"
+        }
+      ],
+      "keys" : "C-]"
     },
     {
       "call": "query-replace-act",
@@ -242,11 +293,13 @@
       "keys": "C-M-c"
     },
     {
-      "keys": "y y"
-    },
-    {
-      "call": "buffer-string",
-      "expect": "Q X\n"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "Q X\n"
+        }
+      ],
+      "keys" : "y y"
     }
   ]
 }

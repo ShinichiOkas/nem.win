@@ -21,14 +21,16 @@
         "name" : "tab-width",
         "value" : 4
       },
-      "call" : "set-option"
-    },
-    {
-      "args" : {
-        "name" : "tab-width"
-      },
-      "call" : "get-option",
-      "expect" : 4
+      "call" : "set-option",
+      "check" : [
+        {
+          "args" : {
+            "name" : "tab-width"
+          },
+          "call" : "get-option",
+          "expect" : 4
+        }
+      ]
     },
     {
       "args" : {
@@ -74,30 +76,34 @@
       "args" : {
         "arg" : 1
       },
-      "call" : "auto-fill-mode"
+      "call" : "auto-fill-mode",
+      "check" : [
+        {
+          "call" : "mode-info",
+          "expect" : {
+            "lighter" : "C Fill",
+            "major" : "c-mode",
+            "minor" : [
+              "auto-fill-mode"
+            ]
+          }
+        }
+      ]
     },
     {
-      "call" : "mode-info",
-      "expect" : {
-        "lighter" : "C Fill",
-        "major" : "c-mode",
-        "minor" : [
-          "auto-fill-mode"
-        ]
-      }
-    },
-    {
-      "call" : "auto-fill-mode"
-    },
-    {
-      "call" : "mode-info",
-      "expect" : {
-        "lighter" : "C",
-        "major" : "c-mode",
-        "minor" : [
+      "call" : "auto-fill-mode",
+      "check" : [
+        {
+          "call" : "mode-info",
+          "expect" : {
+            "lighter" : "C",
+            "major" : "c-mode",
+            "minor" : [
 
-        ]
-      }
+            ]
+          }
+        }
+      ]
     },
     {
       "args" : {
@@ -137,7 +143,23 @@
       "args" : {
         "arg" : 1
       },
-      "call" : "read-only-mode"
+      "call" : "read-only-mode",
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "Buffer is read-only"
+        },
+        {
+          "call" : "mode-info",
+          "expect" : {
+            "lighter" : "Fundamental",
+            "major" : "fundamental-mode",
+            "minor" : [
+              "read-only-mode"
+            ]
+          }
+        }
+      ]
     },
     {
       "args" : {

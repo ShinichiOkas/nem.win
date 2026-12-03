@@ -251,11 +251,13 @@
       "type": "no"
     },
     {
-      "keys": "RET"
-    },
-    {
-      "call": "current-message",
-      "expect": "Save not confirmed"
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "Save not confirmed"
+        }
+      ],
+      "keys" : "RET"
     },
     {
       "readFile": "a.txt",
@@ -288,14 +290,26 @@
       "type": "b.txt"
     },
     {
-      "keys": "RET"
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : "Yorig\n"
+        },
+        {
+          "call" : "point",
+          "expect" : 1
+        }
+      ],
+      "keys" : "RET"
     },
     {
-      "type": "n"
-    },
-    {
-      "call": "current-message",
-      "expect": "Canceled"
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "Canceled"
+        }
+      ],
+      "type" : "n"
     },
     {
       "readFile": "b.txt",
@@ -311,7 +325,17 @@
       "keys": "RET"
     },
     {
-      "type": "y"
+      "check" : [
+        {
+          "call" : "current-message",
+          "expect" : "Wrote {tmp}/b.txt"
+        },
+        {
+          "call" : "buffer-name",
+          "expect" : "b.txt<2>"
+        }
+      ],
+      "type" : "y"
     },
     {
       "readFile": "b.txt",

@@ -125,7 +125,7 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 1. **始まりの状態**
    - 台本ごとに、新しいエディタを組み立てる。
    - 同梱の JS を読み込み、AI のコマンドも登録する。
-   - **隔離する**（2026-11-29）: 状態の置き場を与えない（利用者の状態の置き場を読みも書きもしない。macros.json・history.json・custom.json・compile-commands.json に触れない）。クリップボードは OS のものでなくメモリ上のもの（空から始まる）にする。AI の鍵の環境変数 `ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`GEMINI_API_KEY`・`GOOGLE_API_KEY`・`XAI_API_KEY`・`OLLAMA_HOST` を消してから始める（利用者の環境で結果が変わらないように）。
+   - **隔離する**（2026-11-29）: 状態の置き場を与えない（利用者の状態の置き場を読みも書きもしない。macros.json・history.json・custom.json・compile-commands.json に触れない）。クリップボードは OS のものでなくメモリ上のもの（空から始まる）にする。OS の外へ文字を渡す口（`drag-region` のドラッグ出し・`share-region` の共有）も、同じメモリ上のクリップボードへ書く物にする（台本が `yank` で効果を比べる）。AI の鍵の環境変数 `ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`GEMINI_API_KEY`・`GOOGLE_API_KEY`・`XAI_API_KEY`・`OLLAMA_HOST` を消してから始める（利用者の環境で結果が変わらないように）。
    - 空の一時ディレクトリを作り、`setup.files` を置いてから `cd` でそこへ移る。一時ディレクトリの**最後の名前は台本の名前**（拡張子なし。例 `19-keys`）にする（Dired のバッファ名などが両版で同じになるように）。
    - いまのバッファは `*scratch*` で、中身を空、point を 0 にしておく。
    - 窓は本文 80 桁 × 20 行（display.md §4.2）。
@@ -140,10 +140,12 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
    - `{"readFile": path}`: 一時ディレクトリからの相対パスのファイルを読み、中身を base64 にして `expect` と比べる。
    - `{"event": "<down-mouse-1>", "context": {…}}`: 位置つきの事象（マウス。keys.md §1.3）を `handleEvent` へ渡す。キー列の先頭が `<領域>`（例 `"<mode-line> <down-mouse-1>"`）ならその領域の事象。`context` は事象の持ち物（`window`・`position`・`start`・`click-count`・`rows`・`columns`。`window` を省くと選んでいる窓）で、コマンドの引数の名前に合う物が解決済みの引数として渡る。押す系の事象（`down-mouse` を含む名前）はキー状態を終える。結果は続く段（`call`・`keys`）で比べる。
    - `{"remote": {…}}`: 外部操作の口の 1 行（remote-mcp.md の要求のオブジェクト。例 `{"id": 1, "command": "point"}`）を、通信路を通さずに口の処理へ直接渡す。`expect` は**応答のオブジェクトを丸ごと**（`id`・`ok`・`result`・`error` など）比べる。許可（`remote-allow-write`）は台本の中で `set-option` で変える。
+   - **`check`（どの段にも付けられる。2026-12-03）**: 段のすぐ後に、その効果を読む呼び出しの配列 `[{"call": 読むコマンド, "args": {...}, "expect": 値}, …]`（`readFile`・`remote` の項目も書ける）。段（`keys`・`type`・`event`・`sleep`・戻り値のないコマンドの `call`）の効果は、戻り値でなく状態に出る。それを**同じ段の中**で比べる（次の段に置かない）。項目は `expect` か `error` を必ず持つ（比べない項目は書かない）。項目は段と同じ規則で判定し、1 つでも外れればその段が FAIL（`FAIL <台本> #<段>: check[<k>]: …`）。読む手はコマンド（`point`・`buffer-string`・`current-message`・`window-list`・`frame-list`・`buffer-info`・`mode-info`・`get-option`・`buffer-lines`・`region` など。下の「全コマンドが台本から確かめられる」）。
 4. **判定**
    - `"error": true` のとき: 誤りになれば合格。誤りの文言は比べない（文言そのものは必須。§2 の「文言の扱い」。比べ方は今後足す）。
    - `"expect"` の鍵があるとき: 戻り値を JSON の値として比べる。オブジェクトのキーの順は問わない。数は整数として比べる。**`"expect": null` は「null を返すこと」**の意味（記録していない段は `expect` の鍵そのものが無い）。
    - どちらも無いとき: 誤りにならなければ合格。
+   - `keys`・`type`・`event`・`sleep` の段に `expect` は書かない（実行器は FAIL にする。効果は `check` で比べる）。`type`・`event`・`sleep` の段に `error` も書かない。`keys` の `"error": true` は、キー列が読めないこと（keys.md §1.1）を期待する段（合格したとき、その段は確かめを持つ）。
    - どの `call` の段でも、戻り値が registry.json のそのコマンドの `returnType` に合わなければ FAIL（`expect` の有無によらない）。
 5. **`{tmp}` の置き換え**
    - 戻り値の文字列の中の一時ディレクトリのパスは `{tmp}` に置き換えてから比べる。
@@ -165,14 +167,18 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 - **文言の扱い（必須／比べない）**: 台本に入る文言——コマンドの戻り値の文字列（`ok: …` など）・`buffer-lines`／`search-lines` の書式・`describe-command` の文・`*grep*`／`*compilation*`／`*AI*` の見出しと終わりの行・エコーの文言（誤りの文言を含む）——は**必須**（一字一句そろえる）。AI や外のエージェントが読む面だからである。それ以外の doc・説明・プロンプトの言い回しは比べない（揃えるのが望ましいが、互換の条件にしない）。この規則は commands.md §0・features.md §0 と同じ。
   - 理由: AI のツールの戻り値は、エージェントにとっての画面であり、両版で同じに見えるべきだから。
 
-### 全コマンドが台本から走る（必須。2026-12-03）
+### 全コマンドが台本から確かめられる（必須。2026-12-03）
 
-- AD-1: 全コマンドは対話なしで呼べ、台本・AI・外部操作から確かめられる。**エコー・窓・バッファの中身も、読む手はコマンド**（`current-message`・`window-list`・`frame-list`・`buffer-info`・`buffer-lines {buffer}`・`buffer-string`・`mode-info`。複合の確かめは `eval-expression`）で、台本の `call` で読んで `expect` と比べる。**実行器に「エコーを読む段」「窓を読む段」は要らない**（読めないことを台本に足せない理由にしない。読む手が足りなければ、足すのはコマンドで、実行器の段ではない）。
-- 各実装の実行器は、台本の実行中に**本体に入ったコマンドの名前**（キー・`call`・JS・外部操作・マクロの再生のどの経路でも）を集めて書き出せる（必須。道具の具体は固有）。
-- 登録簿の**実装済みのコマンドは、どれも少なくとも 1 つの台本から走る**（登録簿の全コマンドの名前から、集めた名前を引いて 0 件であること。各実装の CI が機械で確かめる）。誤りになる呼び出し（`"error": true`）も、引数の検査を通って本体に入れば走ったと数える。OS の外へ出るもの（外のコマンド・端末・子プロセス）は、台本の中で閉じる形（`echo`・`sort`・偽の提供元〔`setup.llm`〕）で呼ぶ。実行器ごと終わるコマンド（`save-buffers-kill-terminal`）は、未保存のファイルを作って尋ねさせ、`no` と答えて続ける。
-- 新しいコマンドを足したら、同じ変更で台本に足す。
+- AD-1: 全コマンドは対話なしで呼べ、台本・AI・外部操作から確かめられる。**エコー・窓・バッファの中身も、読む手はコマンド**（`current-message`・`window-list`・`frame-list`・`buffer-info`・`buffer-lines {buffer}`・`buffer-string`・`mode-info`。複合の確かめは `eval-expression`）で、台本の `call` で読んで `expect` と比べる。**実行器に「エコーを読む段」「窓を読む段」は要らない**（読めないことを台本に足せない理由にしない。読む手が足りなければ、足すのはコマンドで、実行器の段ではない）。観測できない効果は、実装の欠陥（観測の口の不足）として直す。「確かめられないから数えない」とは書かない。
+- **「走った」と「確かめた」は別**。「走った」は本体に入ったこと（誤りになる呼び出しも、引数の検査を通って本体に入れば入ったと数える）。「確かめた」は次の全部を満たすこと。
+  1. **`setup` の外の段**で本体に入った（始まりの状態・`setup.home` の読み込みの間に入ったものは数えない）。
+  2. その段が**自分で確かめを持つ**: `call` の `expect`・`error`、`readFile`・`remote` の `expect`、または `check`。`keys`（読めないキー列の `error` を除く）・`type`・`event`・`sleep` だけの段は確かめを持たない（効果は `check` で同じ段の中で比べる。次の段の `expect` は数えない）。`check` の項目が本体に入れたコマンドも、その項目が `expect`・`error` を持つので確かめたもの。
+  3. その段が合格した（外れた段・外れた台本のコマンドは確かめていない）。
+- 各実装の実行器は、台本の実行中に**段が本体に入れたコマンドの名前**（キー・`call`・JS・外部操作・マクロの再生のどの経路でも）と、それを**確かめた**かを集めて書き出せる（必須。道具の具体は固有）。
+- 登録簿の**実装済みのコマンドは、どれも少なくとも 1 つの台本で確かめられる**（登録簿の全コマンドの名前から、確かめた名前を引いて 0 件であること。各実装の CI が機械で確かめる）。落ちた台本があっても数える（その台本のコマンドは「確かめていない」）。OS の外へ出るもの（外のコマンド・端末・子プロセス）は、台本の中で閉じる形（`echo`・`sort`・偽の提供元〔`setup.llm`〕）で呼ぶ。実行器ごと終わるコマンド（`save-buffers-kill-terminal`）は、未保存のファイルを作って尋ねさせ、`no` と答えて続ける。
+- 新しいコマンドを足したら、同じ変更で、**効果を比べる台本の段**に足す（呼ぶだけの段は「走る」にしかならない）。
 
-### いまの台本（49 本）
+### いまの台本（53 本）
 
 | 台本 | 確かめること |
 |---|---|
@@ -224,13 +230,14 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 | `57-cov-compile-grep` | compile・grep: `compile`（`echo`）・`recompile`・`kill-compilation`（走っていなければ誤り）・`grep`・`grep-mode`・`compilation-mode`・`completion-list-mode`・`compile-goto-error`・`compilation-next-error`／`-previous-error`・`next-error`・`previous-error`。見出しの長さが一時ディレクトリで変わるので point でなく `buffer-info` の行・桁で比べる |
 | `58-cov-ai-llm` | AI・LLM: `llm-list-models`・`llm-set-model`・`ai`・`ai-status`・`ai-stop`・`llm-set-api-key`・`doctor-new`・`customize-save`（保存先が無ければ誤り）。偽の提供元（`setup.llm`） |
 | `59-cov-shell-terminal-misc` | 外のコマンド・端末ほか: `shell-command`・`shell-command-on-region`・`shell`・`terminal`・`terminal-send-string`・`-send-key`・`-paste`・`-copy-mode`・`-char-mode`・`-interrupt`・`-mouse`・`-screen`・`tetris` 系・`package-menu-describe-package`・`occur-mode`・`occur-mode-goto-occurrence`・`y-or-n-p-insert-other`・`save-buffers-kill-terminal`（未保存があれば尋ね、`no` で続く） |
+| `60-cov-effects` | 効果を比べる段（全コマンドが台本から確かめられる）: `cd`・`pwd`・`describe-bindings`・`describe-key`・`describe-key-briefly`・`help-for-help`・`list-options`・`customize-refresh`・`customize-mode`・`global-set-key`／`local-set-key`（`where-is` で比べる）・`keyboard-escape-quit`（領域の解除）・`drag-region`（実行器はドラッグ出し・共有をメモリ上のクリップボードへ書く。`yank` で読む）・`scroll-left`／`scroll-right`（窓の `hscroll`）・`dired-mode`・`grep-mode`・`occur-mode`・`buffer-menu-mode`・isearch の向きと正規表現（`C-r`・`C-M-s`・`C-M-r`・`M-r`・`C-M-z`・`C-h C-h`）・`kill-buffer`・`sleep-for`・`llm-select-provider`・`version`（文字列）・`terminal-send-string`（端末でないバッファでは誤り）・Tetris（駒は `Math.random` で決まるので、台本の `eval-expression` の中で固定して比べる） |
 
 ### これから足す台本（未着手）
 
 - 端末: terminal-screen の形、制御列の解釈。疑似端末（PTY）を使わずに、エミュレータに列を食わせる段 `{"terminal-feed": "..."}` を足す。
 - 色付け: 顔の割り当てを読むコマンドが要る（未実装）。
 - JS: 18-js-api の続き。`load-file` で user package を読み込み、モード・フック・`setFace` など残りの `nem.*` の振る舞いを確かめる。
-- 50〜59 は「全コマンドが台本から走る」ための呼び出しが主で、各コマンドの細かい振る舞い（Dired の並び・compile の画面・端末の制御列・Tetris の動き）の台本は、これから足す。
+- 50〜59 は「全コマンドが台本から確かめられる」ための台本で（呼ぶだけでなく、効果を `check` で比べる）、各コマンドの細かい振る舞い（Dired の並び・compile の画面・端末の制御列・Tetris の動き）の台本は、これから足す。
 
 ## 3. 画面の確かめ（参考）
 

@@ -52,172 +52,196 @@
       "expect": 0
     },
     {
-      "event": "<down-mouse-1>",
-      "context": {
-        "position": 8
-      }
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 8
+        },
+        {
+          "call" : "region",
+          "expect" : null
+        }
+      ],
+      "context" : {
+        "position" : 8
+      },
+      "event" : "<down-mouse-1>"
     },
     {
-      "call": "point",
-      "expect": 8
+      "check" : [
+        {
+          "call" : "region",
+          "expect" : {
+            "start" : 8,
+            "end" : 13,
+            "text" : "ta ga",
+            "active" : true
+          }
+        }
+      ],
+      "context" : {
+        "start" : 8,
+        "position" : 13
+      },
+      "event" : "<drag-motion-mouse-1>"
     },
     {
-      "call": "region",
-      "expect": null
+      "check" : [
+        {
+          "call" : "region",
+          "expect" : {
+            "start" : 8,
+            "end" : 13,
+            "text" : "ta ga",
+            "active" : true
+          }
+        }
+      ],
+      "context" : {
+        "start" : 8,
+        "position" : 13
+      },
+      "event" : "<drag-mouse-1>"
     },
     {
-      "event": "<drag-motion-mouse-1>",
-      "context": {
-        "start": 8,
-        "position": 13
-      }
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 13
+        }
+      ],
+      "context" : {
+        "start" : 8,
+        "position" : 8
+      },
+      "event" : "<drag-motion-mouse-1>"
     },
     {
-      "call": "region",
-      "expect": {
-        "start": 8,
-        "end": 13,
-        "text": "ta ga",
-        "active": true
-      }
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 20
+        },
+        {
+          "call" : "region",
+          "expect" : {
+            "start" : 8,
+            "end" : 20,
+            "text" : "ta gamma\nsec",
+            "active" : false
+          }
+        }
+      ],
+      "context" : {
+        "position" : 20
+      },
+      "event" : "<down-mouse-1>"
     },
     {
-      "event": "<drag-mouse-1>",
-      "context": {
-        "start": 8,
-        "position": 13
-      }
+      "check" : [
+        {
+          "call" : "region",
+          "expect" : {
+            "start" : 6,
+            "end" : 10,
+            "text" : "beta",
+            "active" : true
+          }
+        },
+        {
+          "call" : "point",
+          "expect" : 10
+        }
+      ],
+      "context" : {
+        "position" : 8,
+        "click-count" : 2
+      },
+      "event" : "<double-down-mouse-1>"
     },
     {
-      "call": "region",
-      "expect": {
-        "start": 8,
-        "end": 13,
-        "text": "ta ga",
-        "active": true
-      }
+      "check" : [
+        {
+          "call" : "region",
+          "expect" : {
+            "start" : 6,
+            "end" : 10,
+            "text" : "beta",
+            "active" : true
+          }
+        }
+      ],
+      "context" : {
+        "position" : 8
+      },
+      "event" : "<double-mouse-1>"
     },
     {
-      "event": "<drag-motion-mouse-1>",
-      "context": {
-        "start": 8,
-        "position": 8
-      }
+      "check" : [
+        {
+          "call" : "region",
+          "expect" : {
+            "start" : 17,
+            "end" : 29,
+            "text" : "second line\n",
+            "active" : true
+          }
+        }
+      ],
+      "context" : {
+        "position" : 20,
+        "click-count" : 3
+      },
+      "event" : "<triple-down-mouse-1>"
     },
     {
-      "call": "point",
-      "expect": 13
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 29
+        },
+        {
+          "call" : "current-message",
+          "expect" : ""
+        }
+      ],
+      "context" : {
+        "position" : 0
+      },
+      "event" : "C-<down-mouse-1>"
     },
     {
-      "event": "<down-mouse-1>",
-      "context": {
-        "position": 20
-      }
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "context" : {
+        "position" : 3
+      },
+      "event" : "<mouse-1>"
     },
     {
-      "call": "point",
-      "expect": 20
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "context" : {
+        "position" : 20
+      },
+      "event" : "<down-mouse-3>"
     },
     {
-      "call": "region",
-      "expect": {
-        "start": 8,
-        "end": 20,
-        "text": "ta gamma\nsec",
-        "active": false
-      }
-    },
-    {
-      "event": "<double-down-mouse-1>",
-      "context": {
-        "position": 8,
-        "click-count": 2
-      }
-    },
-    {
-      "call": "region",
-      "expect": {
-        "start": 6,
-        "end": 10,
-        "text": "beta",
-        "active": true
-      }
-    },
-    {
-      "call": "point",
-      "expect": 10
-    },
-    {
-      "event": "<double-mouse-1>",
-      "context": {
-        "position": 8
-      }
-    },
-    {
-      "call": "region",
-      "expect": {
-        "start": 6,
-        "end": 10,
-        "text": "beta",
-        "active": true
-      }
-    },
-    {
-      "event": "<triple-down-mouse-1>",
-      "context": {
-        "position": 20,
-        "click-count": 3
-      }
-    },
-    {
-      "call": "region",
-      "expect": {
-        "start": 17,
-        "end": 29,
-        "text": "second line\n",
-        "active": true
-      }
-    },
-    {
-      "event": "C-<down-mouse-1>",
-      "context": {
-        "position": 0
-      }
-    },
-    {
-      "call": "point",
-      "expect": 29
-    },
-    {
-      "call": "current-message",
-      "expect": ""
-    },
-    {
-      "event": "<mouse-1>",
-      "context": {
-        "position": 3
-      }
-    },
-    {
-      "call": "point",
-      "expect": 3
-    },
-    {
-      "event": "<down-mouse-3>",
-      "context": {
-        "position": 20
-      }
-    },
-    {
-      "call": "point",
-      "expect": 3
-    },
-    {
-      "event": "<mode-line> <down-mouse-1>"
-    },
-    {
-      "call": "point",
-      "expect": 3
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 3
+        }
+      ],
+      "event" : "<mode-line> <down-mouse-1>"
     },
     {
       "call": "mouse-set-point",
@@ -294,31 +318,35 @@
       "keys": "C-s"
     },
     {
-      "type": "second"
+      "check" : [
+        {
+          "call" : "where-is",
+          "args" : {
+            "name" : "isearch-repeat-forward"
+          },
+          "expect" : "C-M-s"
+        }
+      ],
+      "type" : "second"
     },
     {
-      "call": "where-is",
-      "args": {
-        "name": "isearch-repeat-forward"
+      "check" : [
+        {
+          "call" : "where-is",
+          "args" : {
+            "name" : "isearch-repeat-forward"
+          },
+          "expect" : null
+        },
+        {
+          "call" : "point",
+          "expect" : 2
+        }
+      ],
+      "context" : {
+        "position" : 2
       },
-      "expect": "C-M-s"
-    },
-    {
-      "event": "<down-mouse-1>",
-      "context": {
-        "position": 2
-      }
-    },
-    {
-      "call": "where-is",
-      "args": {
-        "name": "isearch-repeat-forward"
-      },
-      "expect": null
-    },
-    {
-      "call": "point",
-      "expect": 2
+      "event" : "<down-mouse-1>"
     },
     {
       "call": "erase-buffer"
@@ -338,24 +366,28 @@
       "expect": 0
     },
     {
-      "event": "<wheel-down>",
-      "context": {
-        "rows": 3
-      }
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 9
+        }
+      ],
+      "context" : {
+        "rows" : 3
+      },
+      "event" : "<wheel-down>"
     },
     {
-      "call": "point",
-      "expect": 9
-    },
-    {
-      "event": "<wheel-up>",
-      "context": {
-        "rows": -3
-      }
-    },
-    {
-      "call": "point",
-      "expect": 9
+      "check" : [
+        {
+          "call" : "point",
+          "expect" : 9
+        }
+      ],
+      "context" : {
+        "rows" : -3
+      },
+      "event" : "<wheel-up>"
     },
     {
       "call" : "erase-buffer"
@@ -381,20 +413,22 @@
       "event" : "<drag-motion-mouse-1>"
     },
     {
+      "check" : [
+        {
+          "call" : "region",
+          "expect" : {
+            "active" : true,
+            "end" : 5,
+            "start" : 0,
+            "text" : "alpha"
+          }
+        }
+      ],
       "context" : {
         "position" : 5,
         "start" : 0
       },
       "event" : "<drag-mouse-1>"
-    },
-    {
-      "call" : "region",
-      "expect" : {
-        "active" : true,
-        "end" : 5,
-        "start" : 0,
-        "text" : "alpha"
-      }
     },
     {
       "context" : {
@@ -410,24 +444,26 @@
       "event" : "<drag-motion-mouse-1>"
     },
     {
+      "check" : [
+        {
+          "call" : "region",
+          "expect" : {
+            "active" : true,
+            "end" : 8,
+            "start" : 2,
+            "text" : "pha be"
+          }
+        },
+        {
+          "call" : "buffer-string",
+          "expect" : "alpha beta gamma"
+        }
+      ],
       "context" : {
         "position" : 8,
         "start" : 2
       },
       "event" : "<drag-mouse-1>"
-    },
-    {
-      "call" : "region",
-      "expect" : {
-        "active" : true,
-        "end" : 8,
-        "start" : 2,
-        "text" : "pha be"
-      }
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : "alpha beta gamma"
     },
     {
       "args" : {
@@ -457,21 +493,34 @@
       "event" : "<drag-mouse-1>"
     },
     {
+      "check" : [
+        {
+          "call" : "region",
+          "expect" : {
+            "active" : true,
+            "end" : 5,
+            "start" : 0,
+            "text" : "alpha"
+          }
+        }
+      ],
       "context" : {
         "position" : 2
       },
       "event" : "<down-mouse-1>"
     },
     {
-      "call" : "region",
-      "expect" : {
-        "active" : true,
-        "end" : 5,
-        "start" : 0,
-        "text" : "alpha"
-      }
-    },
-    {
+      "check" : [
+        {
+          "call" : "region",
+          "expect" : {
+            "active" : true,
+            "end" : 5,
+            "start" : 0,
+            "text" : "alpha"
+          }
+        }
+      ],
       "context" : {
         "position" : 10,
         "start" : 2
@@ -479,33 +528,26 @@
       "event" : "<drag-motion-mouse-1>"
     },
     {
-      "call" : "region",
-      "expect" : {
-        "active" : true,
-        "end" : 5,
-        "start" : 0,
-        "text" : "alpha"
-      }
-    },
-    {
+      "check" : [
+        {
+          "call" : "buffer-string",
+          "expect" : " betaalpha gamma"
+        },
+        {
+          "call" : "region",
+          "expect" : {
+            "active" : true,
+            "end" : 10,
+            "start" : 5,
+            "text" : "alpha"
+          }
+        }
+      ],
       "context" : {
         "position" : 10,
         "start" : 2
       },
       "event" : "<drag-mouse-1>"
-    },
-    {
-      "call" : "buffer-string",
-      "expect" : " betaalpha gamma"
-    },
-    {
-      "call" : "region",
-      "expect" : {
-        "active" : true,
-        "end" : 10,
-        "start" : 5,
-        "text" : "alpha"
-      }
     },
     {
       "context" : {
@@ -514,23 +556,25 @@
       "event" : "<down-mouse-1>"
     },
     {
+      "check" : [
+        {
+          "call" : "region",
+          "expect" : {
+            "active" : false,
+            "end" : 7,
+            "start" : 5,
+            "text" : "al"
+          }
+        },
+        {
+          "call" : "point",
+          "expect" : 7
+        }
+      ],
       "context" : {
         "position" : 7
       },
       "event" : "<mouse-1>"
-    },
-    {
-      "call" : "region",
-      "expect" : {
-        "active" : false,
-        "end" : 7,
-        "start" : 5,
-        "text" : "al"
-      }
-    },
-    {
-      "call" : "point",
-      "expect" : 7
     }
   ]
 }
