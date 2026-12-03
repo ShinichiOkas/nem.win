@@ -22,14 +22,14 @@ $vArgs = @("-NoProfile", "-File", $verify)
 if ($Exe) { $vArgs += @("-Exe", $Exe) }
 if ($Only.Count -gt 0) { $vArgs += @("-Only", ($Only -join ",")) }
 
-$burners = @()
+$burnProcs = @()
 $burnCode = '$parent = __PARENT__; $end = (Get-Date).AddMinutes(40); while ((Get-Date) -lt $end -and (Get-Process -Id $parent -ErrorAction SilentlyContinue)) { $x = 0; for ($k = 0; $k -lt 100000; $k++) { $x += [Math]::Sqrt($k) } }'.Replace('__PARENT__', [string]$PID)
 $bad = 0
 $allFlakes = @()
 try {
     $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($burnCode))
     for ($i = 0; $i -lt $Burners; $i++) {
-        $burners += Start-Process -FilePath "pwsh" -ArgumentList @("-NoProfile", "-EncodedCommand", $enc) -PassThru -WindowStyle Hidden
+        $burnProcs += Start-Process -FilePath "pwsh" -ArgumentList @("-NoProfile", "-EncodedCommand", $enc) -PassThru -WindowStyle Hidden
     }
     Write-Host "flake-check: 負荷 $Burners 本（計算ループ）の下で verify を $Runs 回通す"
     for ($r = 1; $r -le $Runs; $r++) {
@@ -50,8 +50,8 @@ try {
         if ($code -ne 0) { $bad++ }
     }
 } finally {
-    foreach ($b in $burners) { try { if (-not $b.HasExited) { $b.Kill() } } catch {} }
-    foreach ($b in $burners) { try { $null = $b.WaitForExit(5000) } catch {} }
+    foreach ($b in $burnProcs) { try { if (-not $b.HasExited) { $b.Kill() } } catch {} }
+    foreach ($b in $burnProcs) { try { $null = $b.WaitForExit(5000) } catch {} }
 }
 if ($bad -gt 0) { Write-Host "flake-check: 失敗 $bad / $Runs 回"; exit 1 }
 if ($allFlakes.Count -eq 0) { Write-Host "flake-check: $Runs 回とも取り直しなしで通った（安定）" }
