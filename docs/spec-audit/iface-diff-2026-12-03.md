@@ -1,17 +1,30 @@
-# iface-diff の結果（nem.win の実機 と 仕様。2026-12-03）
+﻿# iface-diff の結果（nem.win の実機 と 仕様。2026-12-03）
 
-種類: commands・options・modes・keymaps・faces・hooks・remote・js-api。実機: <repo>\out\nem\nem.exe。比べるのは nem.win の実機と仕様の二者だけ。
+種類: commands・options・modes・keymaps・faces・hooks・remote・js-api・features・packages・mcp・external-open・ai・terminal・files-state・display・minibuffer・macros-registers・conformance-scripts・cli・help-output。実機: <repo>\out\nem\nem.exe。比べるのは nem.win の実機と仕様の二者だけ。
 
 | 種類 | 仕様 | win |
 |---|---|---|
-| commands | 260 | 264 |
-| options | 26 | 26 |
-| modes | 23 | 23 |
-| keymaps | 222 | 221 |
-| faces | 32 | 32 |
-| hooks | 26 | 23 |
+| commands | 356 | 356 |
+| options | 28 | 28 |
+| modes | 24 | 24 |
+| keymaps | 389 | 389 |
+| faces | 36 | 36 |
+| hooks | 27 | 27 |
 | remote | 28 | 28 |
-| js-api | 96 | 97 |
+| js-api | 97 | 97 |
+| features | 15 | 15 |
+| packages | 28 | 28 |
+| mcp | 87 | 87 |
+| external-open | 48 | 48 |
+| ai | 144 | 144 |
+| terminal | 318 | 318 |
+| files-state | 266 | 266 |
+| display | 374 | 374 |
+| minibuffer | 55 | 55 |
+| macros-registers | 43 | 43 |
+| conformance-scripts | 66 | 66 |
+| cli | 10 | 48 |
+| help-output | 24 | 24 |
 
 ## エラー（検査の不成立・宣言の違反）
 
@@ -21,67 +34,46 @@
 | 判定 | ID | 内容 | 宣言・issue |
 |---|---|---|---|
 | declared | `win:options.attr.grep-command.default` | grep-command の default: 仕様="grep -rnHI --exclude-dir=.git -e" / win="git grep -n" | options-modes.md |
-| spec-stale | `win:commands.attr.package-menu-execute.implemented` | package-menu-execute の implemented: 仕様=True / win=False | #4 |
-| spec-stale | `win:commands.attr.package-menu-execute.param.args` | package-menu-execute の param.args: 仕様=type=object required=False default=null / win=<無> | #4 |
-| spec-stale | `win:commands.attr.package-menu-mark-delete.implemented` | package-menu-mark-delete の implemented: 仕様=True / win=False | #4 |
-| spec-stale | `win:commands.attr.package-menu-mark-delete.param.args` | package-menu-mark-delete の param.args: 仕様=type=object required=False default=null / win=<無> | #4 |
-| spec-stale | `win:commands.attr.package-menu-mark-install.implemented` | package-menu-mark-install の implemented: 仕様=True / win=False | #4 |
-| spec-stale | `win:commands.attr.package-menu-mark-install.param.args` | package-menu-mark-install の param.args: 仕様=type=object required=False default=null / win=<無> | #4 |
-| spec-stale | `win:commands.attr.package-menu-mark-upgrades.implemented` | package-menu-mark-upgrades の implemented: 仕様=True / win=False | #4 |
-| spec-stale | `win:commands.attr.package-menu-mark-upgrades.param.args` | package-menu-mark-upgrades の param.args: 仕様=type=object required=False default=null / win=<無> | #4 |
-| spec-stale | `win:commands.attr.package-menu-refresh.implemented` | package-menu-refresh の implemented: 仕様=True / win=False | #4 |
-| spec-stale | `win:commands.extra.customize-external-tools` | win にあって仕様に無い: customize-external-tools | #4 |
-| spec-stale | `win:commands.extra.global-set-key` | win にあって仕様に無い: global-set-key | #4 |
-| spec-stale | `win:commands.extra.local-set-key` | win にあって仕様に無い: local-set-key | #4 |
-| spec-stale | `win:commands.extra.package-user-directory` | win にあって仕様に無い: package-user-directory | #4 |
-| spec-stale | `win:hooks.missing.doctor-mode-hook` | 仕様にあって win に無い: doctor-mode-hook | #4 |
-| spec-stale | `win:hooks.missing.package-menu-mode-hook` | 仕様にあって win に無い: package-menu-mode-hook | #4 |
-| spec-stale | `win:hooks.missing.tetris-mode-hook` | 仕様にあって win に無い: tetris-mode-hook | #4 |
-| spec-stale | `win:js-api.extra.key:defineMajorMode.revert` | win にあって仕様に無い: key:defineMajorMode.revert | #3 |
-| spec-stale | `win:js-api.extra.key:setFace.dim` | win にあって仕様に無い: key:setFace.dim | #3 |
-| spec-stale | `win:js-api.extra.key:setFace.inverse` | win にあって仕様に無い: key:setFace.inverse | #3 |
-| spec-stale | `win:keymaps.extra.mode:package-menu-mode/r` | win にあって仕様に無い: mode:package-menu-mode/r | #4 |
-| spec-stale | `win:keymaps.missing.mode:package-menu-mode/g` | 仕様にあって win に無い: mode:package-menu-mode/g | #4 |
-| spec-stale | `win:keymaps.missing.mode:package-menu-mode/q` | 仕様にあって win に無い: mode:package-menu-mode/q | #4 |
-| undeclared | `win:js-api.attr.fn:bindKey.arity` | fn:bindKey の arity: 仕様=2 / win=3 |  |
+| declared | `win:terminal.attr.msg:[Process killed by signal <番号> (core dumped)].inImpl` | msg:[Process killed by signal <番号> (core dumped)] の inImpl: 仕様=True / win=False | terminal.md |
+| declared | `win:terminal.attr.msg:[Process killed by signal <番号>].inImpl` | msg:[Process killed by signal <番号>] の inImpl: 仕様=True / win=False | terminal.md |
+| delegated | `win:cli.extra.env/NEM_DRIVE_FULL_HTML` | win にあって仕様に無い: env/NEM_DRIVE_FULL_HTML | platform.md |
+| delegated | `win:cli.extra.env/NEM_JS_TIMEOUT_MS` | win にあって仕様に無い: env/NEM_JS_TIMEOUT_MS | platform.md |
+| delegated | `win:cli.extra.env/NEM_NO_ACTIVATE` | win にあって仕様に無い: env/NEM_NO_ACTIVATE | platform.md |
+| delegated | `win:cli.extra.env/NEM_NO_CLIPBOARD` | win にあって仕様に無い: env/NEM_NO_CLIPBOARD | platform.md |
+| delegated | `win:cli.extra.env/NEM_NO_CREDENTIALS` | win にあって仕様に無い: env/NEM_NO_CREDENTIALS | platform.md |
+| delegated | `win:cli.extra.env/NEM_NO_SHELL_REGISTER` | win にあって仕様に無い: env/NEM_NO_SHELL_REGISTER | platform.md |
+| delegated | `win:cli.extra.env/NEM_OS_DUMP` | win にあって仕様に無い: env/NEM_OS_DUMP | platform.md |
+| delegated | `win:cli.extra.env/NEM_PERF_LOG` | win にあって仕様に無い: env/NEM_PERF_LOG | platform.md |
+| delegated | `win:cli.extra.env/NEM_PREVIEW_CLICK` | win にあって仕様に無い: env/NEM_PREVIEW_CLICK | platform.md |
+| delegated | `win:cli.extra.env/NEM_PREVIEW_CLOAK` | win にあって仕様に無い: env/NEM_PREVIEW_CLOAK | platform.md |
+| delegated | `win:cli.extra.env/NEM_PREVIEW_SNAPSHOT` | win にあって仕様に無い: env/NEM_PREVIEW_SNAPSHOT | platform.md |
+| delegated | `win:cli.extra.env/NEM_SHELL_LOG` | win にあって仕様に無い: env/NEM_SHELL_LOG | platform.md |
+| delegated | `win:cli.extra.env/NEM_SHELL_OFFSCREEN` | win にあって仕様に無い: env/NEM_SHELL_OFFSCREEN | platform.md |
+| delegated | `win:cli.extra.env/NEM_SHELL_REGISTER_DUMP` | win にあって仕様に無い: env/NEM_SHELL_REGISTER_DUMP | platform.md |
+| delegated | `win:cli.extra.env/NEM_SHELL_THEME` | win にあって仕様に無い: env/NEM_SHELL_THEME | platform.md |
+| delegated | `win:cli.extra.env/NEM_TEST_AI_ENDPOINT` | win にあって仕様に無い: env/NEM_TEST_AI_ENDPOINT | platform.md |
+| delegated | `win:cli.extra.env/NEM_TEST_COMPOSITION` | win にあって仕様に無い: env/NEM_TEST_COMPOSITION | platform.md |
+| delegated | `win:cli.extra.env/NEM_TEST_COMPOSITION_CARET` | win にあって仕様に無い: env/NEM_TEST_COMPOSITION_CARET | platform.md |
+| delegated | `win:cli.extra.env/NEM_TEST_COMPOSITION_MS` | win にあって仕様に無い: env/NEM_TEST_COMPOSITION_MS | platform.md |
+| delegated | `win:cli.extra.env/NEM_TEST_COMPOSITION_TARGET` | win にあって仕様に無い: env/NEM_TEST_COMPOSITION_TARGET | platform.md |
+| delegated | `win:cli.extra.env/NEM_TEST_DROP` | win にあって仕様に無い: env/NEM_TEST_DROP | platform.md |
+| delegated | `win:cli.extra.env/NEM_TEST_DROP_FILES` | win にあって仕様に無い: env/NEM_TEST_DROP_FILES | platform.md |
+| delegated | `win:cli.extra.env/NEM_TEST_DROP_MS` | win にあって仕様に無い: env/NEM_TEST_DROP_MS | platform.md |
+| delegated | `win:cli.extra.env/NEM_TEST_FAKE_PTY` | win にあって仕様に無い: env/NEM_TEST_FAKE_PTY | platform.md |
+| delegated | `win:cli.extra.env/NEM_TEST_HANDOFF` | win にあって仕様に無い: env/NEM_TEST_HANDOFF | platform.md |
+| delegated | `win:cli.extra.env/NEM_TEST_PTY_LOG` | win にあって仕様に無い: env/NEM_TEST_PTY_LOG | platform.md |
+| delegated | `win:cli.extra.env/NEM_TEST_SCALE` | win にあって仕様に無い: env/NEM_TEST_SCALE | platform.md |
+| delegated | `win:cli.extra.env/NEM_TEST_WINDOW_STATE` | win にあって仕様に無い: env/NEM_TEST_WINDOW_STATE | platform.md |
+| delegated | `win:cli.extra.flag/--conformance` | win にあって仕様に無い: flag/--conformance | platform.md |
+| delegated | `win:cli.extra.flag/--drive` | win にあって仕様に無い: flag/--drive | platform.md |
+| delegated | `win:cli.extra.flag/--dump-registry` | win にあって仕様に無い: flag/--dump-registry | platform.md |
+| delegated | `win:cli.extra.flag/--unregister-shell` | win にあって仕様に無い: flag/--unregister-shell | platform.md |
+| delegated | `win:cli.extra.install.param/-BuildDir` | win にあって仕様に無い: install.param/-BuildDir | platform.md |
+| delegated | `win:cli.extra.install.param/-NoBuild` | win にあって仕様に無い: install.param/-NoBuild | platform.md |
+| delegated | `win:cli.extra.install.param/-NoShortcut` | win にあって仕様に無い: install.param/-NoShortcut | platform.md |
+| delegated | `win:cli.extra.install.param/-SelfTest` | win にあって仕様に無い: install.param/-SelfTest | platform.md |
+| delegated | `win:cli.extra.install.param/-StartMenuDir` | win にあって仕様に無い: install.param/-StartMenuDir | platform.md |
+| delegated | `win:cli.extra.install.param/-Unregister` | win にあって仕様に無い: install.param/-Unregister | platform.md |
 
 ## 仕様が古い物（nem.mac の docs/spec を直す項目。nem.win の合否に入れない）
 
-- `win:commands.attr.package-menu-execute.implemented` #4: package-menu-execute の implemented: 仕様=True / win=False
-- `win:commands.attr.package-menu-execute.param.args` #4: package-menu-execute の param.args: 仕様=type=object required=False default=null / win=<無>
-- `win:commands.attr.package-menu-mark-delete.implemented` #4: package-menu-mark-delete の implemented: 仕様=True / win=False
-- `win:commands.attr.package-menu-mark-delete.param.args` #4: package-menu-mark-delete の param.args: 仕様=type=object required=False default=null / win=<無>
-- `win:commands.attr.package-menu-mark-install.implemented` #4: package-menu-mark-install の implemented: 仕様=True / win=False
-- `win:commands.attr.package-menu-mark-install.param.args` #4: package-menu-mark-install の param.args: 仕様=type=object required=False default=null / win=<無>
-- `win:commands.attr.package-menu-mark-upgrades.implemented` #4: package-menu-mark-upgrades の implemented: 仕様=True / win=False
-- `win:commands.attr.package-menu-mark-upgrades.param.args` #4: package-menu-mark-upgrades の param.args: 仕様=type=object required=False default=null / win=<無>
-- `win:commands.attr.package-menu-refresh.implemented` #4: package-menu-refresh の implemented: 仕様=True / win=False
-- `win:commands.extra.customize-external-tools` #4: win にあって仕様に無い: customize-external-tools
-- `win:commands.extra.global-set-key` #4: win にあって仕様に無い: global-set-key
-- `win:commands.extra.local-set-key` #4: win にあって仕様に無い: local-set-key
-- `win:commands.extra.package-user-directory` #4: win にあって仕様に無い: package-user-directory
-- `win:keymaps.missing.mode:package-menu-mode/g` #4: 仕様にあって win に無い: mode:package-menu-mode/g
-- `win:keymaps.missing.mode:package-menu-mode/q` #4: 仕様にあって win に無い: mode:package-menu-mode/q
-- `win:keymaps.extra.mode:package-menu-mode/r` #4: win にあって仕様に無い: mode:package-menu-mode/r
-- `win:hooks.missing.doctor-mode-hook` #4: 仕様にあって win に無い: doctor-mode-hook
-- `win:hooks.missing.package-menu-mode-hook` #4: 仕様にあって win に無い: package-menu-mode-hook
-- `win:hooks.missing.tetris-mode-hook` #4: 仕様にあって win に無い: tetris-mode-hook
-- `win:js-api.extra.key:defineMajorMode.revert` #3: win にあって仕様に無い: key:defineMajorMode.revert
-- `win:js-api.extra.key:setFace.dim` #3: win にあって仕様に無い: key:setFace.dim
-- `win:js-api.extra.key:setFace.inverse` #3: win にあって仕様に無い: key:setFace.inverse
-
-## 最初の分類（差の種類ごと・Yes＝OS の性能を生かす差／No＝バグ）
-
-| 差 | 件数 | 判定 | 直すもの | 理由（1 行） | 追跡 |
-|---|---|---|---|---|---|
-| `grep-command` の既定が `git grep -n` | 1 | **Yes** | osdepend に宣言（options-modes.md） | OS に grep が無く、git grep（C 実装・並列）を使う。速さの測定は W-5 の確定前（未） | W-5 |
-| `package-menu-*` 4 コマンドの implemented・`args`・`package-menu-refresh`・キー g/q/r・フック 3 つ | 14 | No → 仕様が古い | nem.mac の registry.json（packages.js 1.2 の追従） | packages.md の本文は nem.win と一致。生成物が古い | nem.mac #4・#1 |
-| `customize-external-tools`・`global-set-key`・`local-set-key`・`package-user-directory`（登録簿に無い） | 4 | No → 仕様が古い | nem.mac の registry.json | 仕様の本文（external-tools.md・ad1-commands.md・packages.md）にある | nem.mac #4 |
-| `defineMajorMode` の `revert`・`setFace` の `inverse`・`dim`（js-api.md の鍵の表に無い） | 3 | No → 仕様が古い | nem.mac の js-api.md | packages.md §6.2・conformance.md の faces には書いてある | nem.mac #3 |
-| `bindKey` の引数 3（実機 0.1.12 のみ） | 1 | No → 仕様が古い（段 8a の予定が js-api.md に未反映） | nem.mac の js-api.md | ad1-commands.md §5.5 が予定として書く。main の worker.js はまだ 2 | nem.mac #3 |
-
-nem.win の実装のバグ（宣言も仕様の古さも根拠にならない差）は 0 件。
-
-## 実機と main の食い違い（参考）
-
-`out\nem\nem.exe` は 0.1.12（段 8a のビルド）で、`-Static`（main の `js\worker.js`）とは `bindKey` の引数の数が違う。実機つきの完全な回は、main に入った版を `build.ps1` で置いた後に走らせる。
