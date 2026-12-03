@@ -272,7 +272,7 @@ Grep finished with 1 match found at 2026-11-29 10:30:00
 |---|---|---|
 | `start-kbd-macro` | `C-x (`（`C-u C-x (` で `append: true`） | 記録を始める。記録中なら誤り「`Already defining keyboard macro`」。`append` なら最後のマクロの後ろに足す。エコー「`Defining kbd macro...`」／「`Appending to kbd macro...`」 |
 | `end-kbd-macro` | `C-x )` | 記録を終え、最後のマクロにする。戻り値は記録したコマンドの数。記録中でなければ誤り「`Not defining kbd macro`」 |
-| `call-last-kbd-macro` | `C-x e` | 最後のマクロを `count` 回流す。続けて **繰り返しのキーだけ**（呼んだキー列の最後のキー。`C-x e` なら `e`）を打つともう一度（前置キーの途中でないとき）。エコー「`(Type e to repeat macro)`」。待ちとエコーは、キー列（2 打以上）で対話で呼んだときだけ（`M-x`・1 打の割り当て・外の口・JS・call からは立てない） |
+| `call-last-kbd-macro` | `C-x e` | 最後のマクロを `count` 回流す。続けて **繰り返しのキーだけ**（呼んだキー列の最後のキー。`C-x e` なら `e`）を打つともう一度（前置キーの途中でないとき）。エコー「`(Type e to repeat macro)`」（すでに別の文言が出ていれば出さない）。待ちとエコーは、キー列（2 打以上）で、引数なしか正の `count` で、対話で呼んだときだけ（`C-u 0 C-x e`・負の数では立てない。`M-x`・1 打の割り当て・外の口・JS・call からは立てない） |
 | `kmacro-start-or-end` | `<f3>` | 記録していなければ始め、記録中なら終える |
 | `kmacro-end-or-call-macro` | `<f4>` | 記録中なら終え、そうでなければ最後のマクロを `count` 回流す |
 | `name-last-kbd-macro` | なし | 最後のマクロに名前 `name` を付けてコマンドにし、すぐ保存する |
@@ -409,7 +409,7 @@ M-x name-last-kbd-macro で名前を付けるとコマンドになる。
 
 **保存する状態**: 履歴 `replace`・`replace-regexp`。
 
-**応答の残り**（段 7。ad1-commands §7.4）: `e`・`E`（置換する文字列の編集）・`C-r`（再帰編集。`C-M-c` で戻り `C-]` でやめる）・`C-w`（消して再帰編集）・`C-l`（再描画）・`u`・`U`（置換の取り消し）・`d`（diff）・`C-v`・`M-v`・`<next>`・`<prior>`・`C-M-v` ほか（スクロール）。`answers` の語彙は `y n , . ! ^ q` に `u`・`U` を足す（ほかは積まない）。
+**応答の残り**（段 7。ad1-commands §7.4）: `e`・`E`（置換する文字列の編集）・`C-r`（再帰編集。`C-M-c` で戻り `C-]` でやめる）・`C-w`（消して再帰編集）・`C-l`（再描画）・`u`・`U`（置換の取り消し）・`d`（diff）・`C-v`・`M-v`・`<next>`・`<prior>`・`C-M-v` ほか（スクロール）。`answers` の語彙は `y n , . ! ^ q` に `u`・`U`・`e`（置換する文字列の編集。引数 `edits` が文字列を持つ）・`r`・`w`（再帰編集。止まった続きは `query-replace-continue {answers, edits?}`）を足す（再描画・スクロール・`d` は結果を変えないので積まない）。引数 `delimited`・`backward`（`C-u M-%`・`M-- M-%`）。ad1-commands §7.4。
 
 **既知の保留**: 大小の置き換え（Emacs の case-replace）は無い。
 
@@ -464,7 +464,7 @@ M-x name-last-kbd-macro で名前を付けるとコマンドになる。
 
 **段 7 の追加**（ad1-commands §6.7）: 上の表の `ESC ESC ESC` 以降の行。決定の細部（切り替えの照合・履歴・結果の記録・occur と強調の新設）は ad1-commands §6.7。
 
-**既知の保留**: 入力法・文字名・補完・貼り付けのキー（`C-\`・`C-x 8 RET`・`M-TAB`・マウス 2）・`C-u M-y`（キルリングの選択）・`C-u M-%`（単語区切り・後ろ向きの置換）。
+**対象外**: 文字名・補完・貼り付けのキー（`C-x \`・`C-x 8 RET`・`M-TAB`・マウス 2）。`C-\`・`C-^`（入力法）・`C-u M-y`（キルリングの選択）・`C-u M-%`（語の境目・後ろ向きの置換）は ad1-commands §6.7 で実装を決めた。
 
 
 ---
@@ -497,7 +497,7 @@ isearch・`search-forward` 系・`query-replace`・正規表現（`re-search-*`�
 - 照合は複数行モード（`^`・`$` は各行の頭・末尾）。`.` は改行に一致しない（ICU の既定）。
 - 大小は §11。
 - 置換の書き方は ICU（`$0`・`$1`、`\` でエスケープ）。
-- 後ろ向きの検索は「一致の終わりがポイント以下のうち、頭が最も後ろのもの」（§9。Emacs の `re-search-backward`）。
+- 後ろ向きの検索は「一致の終わりがポイント以下のうち、頭が最も後ろのもの」（§9。Emacs の `re-search-backward`）。探す頭は文字（書記素）の境目だけ: サロゲートペアの後半・結合文字・異体字セレクタ・ZWJ の続き・国旗の 2 つ目の字など、文字の途中から始まる一致は採らない（採ると頭が次の文字の頭へ丸められ、ポイントの位置の空の一致になる）。ポイントの直前の絵文字を `.` や絵文字そのもので探すと、その絵文字の頭に着く。
 - 読めないパターンは誤り「`正規表現が読めません: <パターン>`」（isearch では `[incomplete input]`）。
 - **固有**: ICU 以外の正規表現エンジンを使う実装は、ICU と違う書き方（`\Q…\E`・Unicode のクラス名など）の差を吸収するか、ICU を使うこと（OS 差分）。
 
@@ -727,7 +727,7 @@ C-x は Ctrl を押しながら x、M-x は Meta を押しながら x（Meta に
 - `customize` — 設定画面（OS 標準の設定のキーも）。RET 変える・C-c C-c 保存
 - `set-option` — 設定項目を一つ変える（C-u でこのバッファだけ）
 - `describe-mode` — 今のモードの説明
-- `eval-expression` — JavaScript を評価する（拡張は状態の置き場の init.js）
+- `eval-expression` — JavaScript を評価する（user package は状態の置き場の init.js）
 
 **■ AI（nem 独自）**
 - `llm` — 領域を LLM に渡して応答で置き換える

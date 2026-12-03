@@ -9,7 +9,7 @@ nem は「ネイティブの Emacs 系エディタ」である。OS ごとにネ
 - 各実装は**移植ではなくネイティブ実装**である。描画・入力・OS 連携は各 OS のやり方で作る。
 - 一方で、**利用者・拡張・外のエージェントから見える面はできる限り揃える**。揃っていれば、次のものがどの実装でもそのまま通じる。
   - 指の覚えたキー
-  - 状態の置き場の設定と拡張（init.js）
+  - 状態の置き場の設定と user package（init.js）
   - AI の組（preset）
   - MCP につないだエージェントの使い方
 - この仕様は「揃えるもの」を名前・形・振る舞いの水準で定める。読み手は実装者（人と AI エージェント）である。どの実装のソースも読まずに同じ振る舞いを作れることを目標に書く。
@@ -59,7 +59,7 @@ nem は「ネイティブの Emacs 系エディタ」である。OS ごとにネ
 | [ad1-commands.md](ad1-commands.md) | 操作はすべて名前付きコマンド、キーは割り当てにすぎない（AD-1・AD-2 の適合） |
 | [keys.md](keys.md) | キーの書き方・OS のキーから名前への変換・キーマップの引き順・端末のキー・IME の制御 |
 | [options-modes.md](options-modes.md) | 設定項目・customize・メジャー/マイナーモード・フック・色付け・顔 |
-| [js-api.md](js-api.md) | 拡張言語 JavaScript の API（グローバル `nem`）・読み込み順・同梱の JS |
+| [js-api.md](js-api.md) | JavaScript の API（グローバル `nem`）・読み込み順・同梱の JS |
 | [generate.md](generate.md) | `nem.generate`: JS から LLM を 1 回呼ぶ |
 | [packages.md](packages.md) | ユーザーの JS の置き場・パッケージ・機能の版 |
 | [external-tools.md](external-tools.md) | 外部ツールの状態の画面と、依存が足りないときの失敗の表示 |
@@ -161,3 +161,5 @@ OS の差分は各実装の `docs/osdepend/<章>.md` にある。
 | 2026-12-03 | 1 | **決定済みの 2 件**: 端末への貼り付け（2004 が on）は本文の `ESC [ 201 ~` を取り除いてから囲む（terminal.md §7.5）。場所の行の正規表現（`compilation-error-regexp`・`grep-result-regexp`）を広げた（features.md §2・§3。ボリューム名 `C:` と MSVC の `a.c(12,5):`。同梱の `project-types.js`・`grep.js`・生成物 registry.json・options.md を同じ文字列に直した）。**実装が追うこと**: 貼り付けの `201~` の除去・同梱の JS の取り込み（生成物は再生成） |
 | 2026-12-03 | 1 | **顔の既定を宣言へ**（ad1-commands.md §5.5・S-92 の 8b。AD-5 の保留 E の解除）。同梱の JS に `faces.js`（顔の既定 32 件を `nem.setFace` で宣言。`bindings.js` の次に読む。js-api §7.12）。新しい API は無い: `nem.setFace` を同梱の JS の評価の中で呼ぶと「既定の宣言」になる。機能 `face` を **1.1**（小版。packages.md §4.4・conformance 26-packages の `nem.features()`）。`custom.json` の `@faces` は `faces.js` の直後に当てる（js-api §5）。顔の値・名前・名前の順は変えていない。**実装が追うこと**: ① `nem.features().face` を `"1.1"` にし、`faces.js` を同梱の置き場へ（Resources/modes）② 顔の既定をネイティブの表から外し、同梱の JS の `setFace` を「既定」として扱う（customize の `[既定]`・`r`・`@faces` の比べる相手）③ `@faces` を `faces.js` の直後に当てる ④ `faces.js` が読めなければ起動の誤り。追従前の実装では `faces.js` は何もしない（`face` が 1.1 未満なら戻る） |
 | 2026-12-03 | 1 | **後ろ向きの正規表現を Emacs の `re-search-backward` に揃えた**（features §9・§12）: 一致の終わりがポイント以下のうち、頭が最も後ろのものを採る（以前は頭から重ならない一致を並べて頭がポイントより前の最後を採った）。`re-search-forward` は探し始めの位置の空の一致を飛ばさず採る。isearch の続けての検索は空の一致のとき向きへ 1 文字進め（後ろ向きは戻り）、始めた直後は進めない。マクロの記録（commands §9.3.1 の 3.）は、空の一致を重ねた検索を、空の一致の次の探し始めの前に `forward-char`・`backward-char` を挟んだ呼び出しの列にする。**実装が追うこと**: 上のとおり。台本 `36-search-regex-backward` |
+| 2026-12-03 | 1 | **JS の引数の型違いは例外・isearch と query-replace の残りの決定・入力法・用語の統一**（実装と同時に決めた）: ① js-api §3.0 の「引数の型の変換」を「型違いは `TypeError`」に改めた（文言 `nem.<関数>: 引数 <名前> は <型> です（<値>）`。台本 `24-js-engine` を直した。**実装が追うこと**: 型違いの引数を変換せず例外にする。S-90 の項目 7） ② files-state §3.3: 外で書き換わったファイルの確かめを、バッファへのすべての変更の入口で働かせる（Emacs の `prepare_to_modify_buffer`） ③ ad1-commands §6.7・§7.4: `C-q` の 8 進は桁数に上限なし・`RET` だけ捨てる／`C-u M-y`（`isearch-yank-from-kill-ring`・`isearch-yank-pop`）／`C-u M-%`・`M-- M-%`（`query-replace` の `delimited`・`backward`）／文字の折り畳みは Emacs の `char-fold` の表／入力法（`toggle-input-method`〔`C-\`〕・`isearch-toggle-input-method`・`isearch-toggle-specified-input-method`〔`C-^`〕。nem の入力法は OS の入力ソース）／`M-s i` は nem に見えない範囲が無いので完全な動き／`query-replace` の `answers` に `e`・`r`・`w` を足し、引数 `edits` と新しいコマンド `query-replace-continue` で再生が元の操作と一致する ④ ad1-commands §5.5・§8.1: 宣言の写しは置かない（測定済み）・マウスの `rec` は `false`（決定） ⑤ 用語の統一（packages.md §1）を仕様の文・同梱の JS の文言まで進めた（「拡張」を JS の意味で使わない）。台本 `36-isearch-final`・`37-query-replace-macro` を足した。`generated/` に新しい 6 コマンドと割り当て 3 つ（`C-\`）を足した。**実装が追うこと**: 上の ①〜③ と、同梱の `bindings.js` の割り当て 3 件（`C-\`・isearch の `C-\`・`C-^`）が指すコマンドの実装 |
+| 2026-12-03 | 1 | **後ろ向きの正規表現の探す頭は文字（書記素）の境目だけ**（features §12）: サロゲートペアの後半・結合文字などの途中から始まる一致は採らない（採ると頭が次の文字の頭に丸められ、ポイントの位置の空の一致になる）。**kmacro の繰り返しのキーは、引数なしか正の数のときだけ**（ad1-commands §5.1・commands §9.5・features §14）: `C-u 0 C-x e`・負の数では状態を作らず、「`(Type e to repeat macro)`」はエコーに文言が出ていれば出さない。**実装が追うこと**: 上のとおり。台本 `36-search-regex-backward`・`12-macros` の末尾 |

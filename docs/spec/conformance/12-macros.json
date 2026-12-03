@@ -479,6 +479,34 @@
     {
       "call": "buffer-string",
       "expect": "aaa"
-    }
+    },
+    {"call": "erase-buffer"},
+    {"call": "insert", "args": {"text": "123"}},
+    {"call": "goto-char", "args": {"position": 0}, "expect": 0},
+    {"keys": "C-x ("},
+    {"keys": "C-d"},
+    {"keys": "C-x )"},
+    {"call": "buffer-string", "expect": "23"},
+    {"keys": "C-u 0 C-x e"},
+    {"call": "buffer-string", "expect": ""},
+    {"keys": "e"},
+    {"call": "buffer-string", "expect": "e"},
+    {"call": "erase-buffer"},
+    {"call": "insert", "args": {"text": "1234"}},
+    {"call": "goto-char", "args": {"position": 0}, "expect": 0},
+    {"keys": "C-u - 1 C-x e"},
+    {"call": "buffer-string", "expect": ""},
+    {"keys": "e"},
+    {"call": "buffer-string", "expect": "e"},
+    {"call": "erase-buffer"},
+    {"call": "insert", "args": {"text": "12345"}},
+    {"call": "goto-char", "args": {"position": 0}, "expect": 0},
+    {"keys": "C-u 2 C-x e"},
+    {"call": "buffer-string", "expect": "345"},
+    {"keys": "e"},
+    {"call": "buffer-string", "expect": "45"},
+    {"keys": "x"},
+    {"call": "buffer-string", "expect": "x45"}
+
   ]
 }

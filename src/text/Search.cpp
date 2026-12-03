@@ -135,6 +135,13 @@ Status attach(RegexHandle& h, const Text& t) {
 
 bool isBoundary(const Text& t, U16 u) { return t.toU16(t.fromU16(u, Snap::Previous)) == u; }
 
+// u より後ろにある最初の書記素の境目（UTF-16 の位置。u が書記素の途中でも境目でも、その次の境目を返す）。本文の末尾を越えたら u + 1
+U16 nextBoundary(const Text& t, U16 u) {
+  if (u >= t.sizeU16()) return u + 1;
+  const Pos g = t.fromU16(u, Snap::Previous);
+  return t.toU16(g + 1);
+}
+
 Match readMatch(const Text& t, URegularExpression* re, int64_t s, int64_t e) {
   Match m;
   m.start = t.fromU16(s, Snap::Next);
@@ -156,19 +163,22 @@ Match readMatch(const Text& t, URegularExpression* re, int64_t s, int64_t e) {
 
 // 領域 [regionStart, regionEnd] の中を前へ走査し、一致ごとに f(開始, 終わり)。f が false なら止める。
 // 文字列の検索（正規表現でないもの）は、両端が書記素の境目の一致だけを数える。
+// startsAtBoundary: 頭が書記素の境目の一致だけを数える（後ろ向きの正規表現。字の途中〈サロゲートの後半・結合文字〉から始まる一致は、字の頭へ寄せると
+// ポイントの位置の空の一致に化けるので採らない）。1 字先は書記素の境目で数える（サロゲートの途中を探し始めにしない）
 template <class F>
-Status scan(const Text& t, RegexHandle& h, bool regex, U16 regionStart, U16 regionEnd, bool overlapping, F&& f) {
+Status scan(const Text& t, RegexHandle& h, bool regex, U16 regionStart, U16 regionEnd, bool overlapping, F&& f, bool startsAtBoundary = false) {
   UErrorCode st = U_ZERO_ERROR;
   uregex_setRegion64(h.re, regionStart, regionEnd, &st);
   while (U_SUCCESS(st) && uregex_findNext(h.re, &st) && U_SUCCESS(st)) {
     const int64_t s = uregex_start64(h.re, 0, &st);
     const int64_t e = uregex_end64(h.re, 0, &st);
     if (U_FAILURE(st)) break;
-    const bool aligned = regex || (isBoundary(t, s) && isBoundary(t, e));
+    const bool aligned = (regex ? !startsAtBoundary || isBoundary(t, s) : (isBoundary(t, s) && isBoundary(t, e)));
     if (aligned && !f(s, e)) return Status::ok();
     if (overlapping || (!regex && !aligned)) {  // 1 字先から探し直す
-      if (s + 1 > regionEnd) break;
-      uregex_setRegionAndStart(h.re, regionStart, regionEnd, s + 1, &st);
+      const int64_t next = (startsAtBoundary || !regex) ? nextBoundary(t, static_cast<U16>(s)) : s + 1;
+      if (next > regionEnd) break;
+      uregex_setRegionAndStart(h.re, regionStart, regionEnd, next, &st);
     }
   }
   if (U_FAILURE(st))
@@ -274,7 +284,9 @@ Result<std::optional<Match>> search(const Text& t, const SearchSpec& spec, Pos f
     // ポイントの近くに一致が詰まっていれば（`a` を `aaaa…` の末尾から探すなど）、頭を 1 つずつ戻して照合を直接試すほうが、全部の一致を数えるより速い。
     // 後ろへ戻る順に試すので、最初に当たったものが頭の最も後ろの一致（Emacs の re_search_2 と同じ）
     constexpr U16 kProbe = 48;
-    for (U16 s = fromU, n = 0; n < kProbe && s >= lowU; ++n, --s) {
+    // 頭にするのは書記素の境目だけ（UTF-16 の単位で戻すと、サロゲートペアの後半・結合文字から始まる照合が、字の頭へ寄せられてポイントの位置になる。#102）
+    for (Pos p = from, n = 0; n < kProbe && p >= limit; ++n, --p) {
+      const U16 s = t.toU16(p);
       UErrorCode st = U_ZERO_ERROR;
       uregex_setRegion64(h.re, s, fromU, &st);
       const UBool hit = U_SUCCESS(st) && uregex_lookingAt64(h.re, -1, &st);
@@ -282,7 +294,7 @@ Result<std::optional<Match>> search(const Text& t, const SearchSpec& spec, Pos f
         return {Status::error(L"検索に失敗しました: " + std::wstring(st == U_REGEX_STACK_OVERFLOW ? L"stack overflow" : st == U_REGEX_TIME_OUT ? L"時間がかかりすぎます" : L"ICU")),
                 std::nullopt};
       if (hit) return {Status::ok(), readMatch(t, h.re, uregex_start64(h.re, 0, &st), uregex_end64(h.re, 0, &st))};
-      if (s == 0) break;
+      if (p == 0) break;
     }
   }
   for (LineNo back = 0;; back = back * 2 + 1) {
@@ -293,7 +305,7 @@ Result<std::optional<Match>> search(const Text& t, const SearchSpec& spec, Pos f
         Status s = scan(t, h, true, start, fromU, true, [&](int64_t a, int64_t b) {
           found = readMatch(t, h.re, a, b);
           return true;  // 頭の小さい順に全部。最後のものが採る一致
-        });
+        }, true);
         if (!s.isOk() || found) return {s, std::move(found)};
         if (start == lowU) return {Status::ok(), std::nullopt};
         scanned = start;

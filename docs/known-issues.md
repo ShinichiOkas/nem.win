@@ -128,7 +128,7 @@ K-FEAT-4 は下の表で解消の印があるが、コードを読むと直っ�
 | K-FEAT-4 | （解消・役 A）エラーの行の判定は行ごとに本文と正規表現を作り直し、終わりの件数・next-error は全行を中核のスレッドで走る。出力が大きいと打鍵が止まる見込み（未測定） | next/src/features/compile/Compile.cpp parseLine・countErrors・seekError |
 | K-JS-1 | （解消・役 Z）eval-expression のトップレベルの const・let・class は次の eval からも見える（宣言を含む本文は最後の式の手前までを classic script として読む。1 つの行の中で宣言の直後に改行も ; も無い式が続く形などは未確認） | next/js/worker.js evalValue |
 | K-JS-2 | JS が 30 秒答えない（暴走）と realm を使えない扱いにし、以後の JS は全部誤りになる（作り直し JsPort::resetRealm は中核が呼ぶ。呼ぶ所はまだ無い）。WebView2 のプロセスが落ちた時も同じ | next/src/core/JsPort.cpp |
-| K-TEXT-1 | 後ろ向きの正規表現の検索は、約 400 万 UTF-16 単位までは下の端から走査する（仕様どおり・役 Y）。超える本文は行の頭から区切るので、前の行から始まり改行をまたぐ一致は違うことがある。大きいバッファの速さは未測定 | next/src/text/Search.cpp search |
+| K-TEXT-1 | （解消・#101・#15）後ろ向きの正規表現の検索は、一致の終わりがポイント以下のうち頭が最も後ろのもの。ポイントの行から始め、見つからなければ範囲を倍に広げる。400 万字の区切りは無くなった（約 760 万字の本文で、改行をまたぐ一致が正しく見つかる） | next/src/text/Search.cpp search |
 | K-TEXT-3 | （解消・役 票の掃除が確認）「+」を含む内部の顔は customize の一覧・@faces・登録簿の出力に出ない。確かめ: 7a8ef15 の確かめを含む next\state-test.ps1 が 59/59 | next/src/features/customize/Customize.cpp layered・next/src/core/RegistryDump.cpp |
 | K-SH-1 | 日本語入力（TSF）は本物の IME で未確認。組は実機で通った形（フック＋打鍵の供給を止める＋ITfKeystrokeMgr、テキストストアは proto/ime.cpp）。調べる時は NEM_SHELL_LOG に打鍵の振り分けと IME の出来事が出る（打った字が残る） | next/src/shell/Shell.cpp・ShellIme.cpp |
 | K-SH-2 | （解消）プレビューの窓は Shell とは別のスレッドの窓（NemPreview）が出す | next/src/features/preview/window |
@@ -262,7 +262,7 @@ K-FEAT-4 は下の表で解消の印があるが、コードを読むと直っ�
 | K-AI-4 | 本物の子は利用者の判断待ち（K-FEAT-1）。当たりの行が返る形は未確認 |
 | K-ED-2 | nem.mac も未実装（Mac と同じ） |
 | K-ED-3 | 残りは本文を写さずに調べる作り直し。非 ASCII の大きい本文は未測定 |
-| K-TEXT-1 | 400 万単位を超える本文だけの違いで、大きい本文の測りが要る（大きいファイルの持ち場） |
+| K-TEXT-1 | （解消・#101・#15）400 万字の区切りは無くなった。約 760 万字の本文でも正しく働く |
 | K-SH-5 | 古い src 向けの道具。利用者の操作には出ない |
 | K-SH-7 | 付けるとメニューの帯が出ない見込みで、作りの判断が要る |
 | K-PV-2 | リンクを押して利用者のブラウザを起こす確かめはしない。開く種類を絞るのは安全のための違い |

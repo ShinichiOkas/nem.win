@@ -2732,7 +2732,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索を終え、検索語を from にして query-replace を始める（ポイントは一致の頭へ。to を尋ねる）（isearch-mode-map の M-%）",
+      "doc" : "検索中だけ。検索を終え、検索語を from にして query-replace を始める（ポイントは一致の頭へ。to を尋ねる）。delimited（C-u）は語の境目に挟まれた一致だけ、backward（M--）は後ろ向きに置換する（isearch-mode-map の M-%）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2740,7 +2740,20 @@
       ],
       "name" : "isearch-query-replace",
       "params" : [
-
+        {
+          "default" : false,
+          "doc" : "語の境目に挟まれた一致だけ置換する（C-u）",
+          "name" : "delimited",
+          "required" : false,
+          "type" : "boolean"
+        },
+        {
+          "default" : false,
+          "doc" : "後ろ向きに置換する（M--。負の前置引数）",
+          "name" : "backward",
+          "required" : false,
+          "type" : "boolean"
+        }
       ],
       "recordable" : false,
       "remote" : "write",
@@ -2748,7 +2761,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。検索を終え、検索語を正規表現の from にして query-replace-regexp を始める（isearch-mode-map の C-M-%）",
+      "doc" : "検索中だけ。検索を終え、検索語を正規表現の from にして query-replace-regexp を始める。delimited・backward は isearch-query-replace と同じ（isearch-mode-map の C-M-%）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -2756,7 +2769,20 @@
       ],
       "name" : "isearch-query-replace-regexp",
       "params" : [
-
+        {
+          "default" : false,
+          "doc" : "語の境目に挟まれた一致だけ置換する（C-u）",
+          "name" : "delimited",
+          "required" : false,
+          "type" : "boolean"
+        },
+        {
+          "default" : false,
+          "doc" : "後ろ向きに置換する（M--。負の前置引数）",
+          "name" : "backward",
+          "required" : false,
+          "type" : "boolean"
+        }
       ],
       "recordable" : false,
       "remote" : "write",
@@ -2897,6 +2923,22 @@
       "returnType" : "null"
     },
     {
+      "doc" : "検索中だけ。入力法（OS の入力ソース。IME の開閉）を切り替えて検索を続ける（isearch-mode-map の C-\\）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-\\ (isearch)"
+      ],
+      "name" : "isearch-toggle-input-method",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "見えない文字も検索するかを切り替える（nem に見えない文字の属性は無いので、結果は変わらない）。検索中でなければ検索を始める（isearch-mode-map の M-s i）",
       "implemented" : true,
       "interactive" : false,
@@ -2937,6 +2979,22 @@
         "M-s r (isearch)"
       ],
       "name" : "isearch-toggle-regexp",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。入力法（OS の入力ソース）を名前で選んで有効にし、検索を続ける（isearch-mode-map の C-^）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-^ (isearch)"
+      ],
+      "name" : "isearch-toggle-specified-input-method",
       "params" : [
 
       ],
@@ -3000,6 +3058,19 @@
       "returnType" : "null"
     },
     {
+      "doc" : "検索中だけ。検索を一時やめ、キルリングの 1 つをミニバッファで選んで検索語の末尾に足す（RET の既定は先頭。C-g は Quit）（C-u M-y からも呼ばれる。Emacs の isearch-yank-from-kill-ring）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "isearch-yank-from-kill-ring",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "検索語の末尾に、キルリングの先頭（直近に切り取った・コピーした文字列）を足す。検索中でなければ、文字列の前向きの検索を始める（isearch-mode-map の C-y）",
       "implemented" : true,
       "interactive" : false,
@@ -3038,7 +3109,20 @@
       "returnType" : "null"
     },
     {
-      "doc" : "検索中だけ。直前に isearch-yank-kill で足した文字列を取り消し、ひとつ前に切り取った文字列を足す。直前がそうでなければ isearch-yank-kill と同じ（isearch-mode-map の M-y）",
+      "doc" : "検索中だけ。直前が isearch-yank-kill・isearch-yank-pop・isearch-yank-pop-only なら足した分を取り消してひとつ前の kill を足す。そうでなければ isearch-yank-from-kill-ring（Emacs の isearch-yank-pop）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "isearch-yank-pop",
+      "params" : [
+
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
+      "doc" : "検索中だけ。直前に isearch-yank-kill で足した文字列を取り消し、ひとつ前に切り取った文字列を足す。直前がそうでなければ isearch-yank-kill と同じ。C-u M-y（count が 4）は isearch-yank-from-kill-ring と同じ（isearch-mode-map の M-y）",
       "implemented" : true,
       "interactive" : false,
       "keys" : [
@@ -3046,7 +3130,13 @@
       ],
       "name" : "isearch-yank-pop-only",
       "params" : [
-
+        {
+          "default" : 1,
+          "doc" : "4（C-u）ならキルリングから選ぶ",
+          "name" : "count",
+          "required" : false,
+          "type" : "integer"
+        }
       ],
       "recordable" : false,
       "remote" : "write",
@@ -3531,7 +3621,7 @@
       "returnType" : "string"
     },
     {
-      "doc" : "JavaScript のファイルを nem に読み込む（拡張。誤りがあれば投げる）",
+      "doc" : "JavaScript のファイルを nem に読み込む（user package。誤りがあれば投げる）",
       "implemented" : true,
       "interactive" : true,
       "name" : "load-file",
@@ -4690,7 +4780,7 @@
       "returnType" : "string"
     },
     {
-      "doc" : "一致を一つずつ確かめながら置き換える（M-%。領域があれば領域の中だけ）",
+      "doc" : "一致を一つずつ確かめながら置き換える（M-%。領域があれば領域の中だけ。C-u は語の境目に挟まれた一致だけ、M-- は後ろ向き）",
       "implemented" : true,
       "interactive" : true,
       "keys" : [
@@ -4712,10 +4802,31 @@
         },
         {
           "default" : null,
-          "doc" : "応答の列（y 置換・n 飛ばす・! 残りすべて・. 置換して終わる・, 置換して留まる・^ 戻る・q 終わる）。省略で !（すべて）",
+          "doc" : "応答の列（y 置換・n 飛ばす・! 残りすべて・. 置換して終わる・, 置換して留まる・^ 戻る・u 直前の置換を取り消す・U 全部取り消す・e 置換する文字列を edits の次の 1 つに替えてその一致を置換・r 再帰編集に入る・w 一致を消して再帰編集に入る・q 終わる）。r・w で止まった続きは query-replace-continue。省略で !（すべて）",
           "name" : "answers",
           "required" : false,
           "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "応答 e が使う置換する文字列（入れた順に 1 つずつ）",
+          "name" : "edits",
+          "required" : false,
+          "type" : "array"
+        },
+        {
+          "default" : false,
+          "doc" : "語の境目に挟まれた一致だけ置換する（C-u M-%。検索語を \\b…\\b にする）",
+          "name" : "delimited",
+          "required" : false,
+          "type" : "boolean"
+        },
+        {
+          "default" : false,
+          "doc" : "後ろ向きに置換する（M-- M-%。ポイントから先頭へ尋ねる）",
+          "name" : "backward",
+          "required" : false,
+          "type" : "boolean"
         }
       ],
       "recordable" : false,
@@ -4804,6 +4915,31 @@
       "remote" : "write",
       "returns" : "",
       "returnType" : "null"
+    },
+    {
+      "doc" : "再帰編集（C-r・C-w）の途中で止まった query-replace の続き（マクロの記録・再生用。answers の r・w で止まった置換を、再帰編集の中のコマンドの後に続ける）",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "query-replace-continue",
+      "params" : [
+        {
+          "doc" : "続きの応答の列（query-replace の answers と同じ）",
+          "name" : "answers",
+          "required" : true,
+          "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "応答 e が使う置換する文字列（入れた順に 1 つずつ）",
+          "name" : "edits",
+          "required" : false,
+          "type" : "array"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "置き換えた数",
+      "returnType" : "integer"
     },
     {
       "doc" : "query-replace の質問の途中だけ。この一致を消して再帰編集に入る（C-M-c で質問に戻る。書いた物が置換になる）（C-w。query-replace-map の delete-and-edit）",
@@ -4955,7 +5091,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "正規表現の一致を一つずつ確かめながら置き換える（C-M-%）",
+      "doc" : "正規表現の一致を一つずつ確かめながら置き換える（C-M-%。C-u は語の境目に挟まれた一致だけ、M-- は後ろ向き）",
       "implemented" : true,
       "interactive" : true,
       "keys" : [
@@ -4977,10 +5113,31 @@
         },
         {
           "default" : null,
-          "doc" : "応答の列（y 置換・n 飛ばす・! 残りすべて・. 置換して終わる・, 置換して留まる・^ 戻る・q 終わる）。省略で !（すべて）",
+          "doc" : "応答の列（y 置換・n 飛ばす・! 残りすべて・. 置換して終わる・, 置換して留まる・^ 戻る・u 直前の置換を取り消す・U 全部取り消す・e 置換する文字列を edits の次の 1 つに替えてその一致を置換・r 再帰編集に入る・w 一致を消して再帰編集に入る・q 終わる）。r・w で止まった続きは query-replace-continue。省略で !（すべて）",
           "name" : "answers",
           "required" : false,
           "type" : "string"
+        },
+        {
+          "default" : null,
+          "doc" : "応答 e が使う置換する文字列（入れた順に 1 つずつ）",
+          "name" : "edits",
+          "required" : false,
+          "type" : "array"
+        },
+        {
+          "default" : false,
+          "doc" : "語の境目に挟まれた一致だけ置換する（C-u M-%。検索語を \\b…\\b にする）",
+          "name" : "delimited",
+          "required" : false,
+          "type" : "boolean"
+        },
+        {
+          "default" : false,
+          "doc" : "後ろ向きに置換する（M-- M-%。ポイントから先頭へ尋ねる）",
+          "name" : "backward",
+          "required" : false,
+          "type" : "boolean"
         }
       ],
       "recordable" : false,
@@ -6471,6 +6628,28 @@
       "returnType" : "null"
     },
     {
+      "doc" : "入力法を切り替える（C-\\）。nem の入力法は OS の入力ソース（IME・キーボード配列）。method を与える（C-u C-\\ は尋ねる）と、その入力ソースに切り替える。method なしは IME の開閉を切り替える",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-\\"
+      ],
+      "name" : "toggle-input-method",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "切り替える入力ソースの名前（省略で IME の開閉を切り替える）",
+          "name" : "method",
+          "required" : false,
+          "type" : "string"
+        }
+      ],
+      "recordable" : false,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "長い行の見せ方を、折り返しと横スクロールで切り替える（このバッファ。C-x x t）",
       "implemented" : true,
       "interactive" : false,
@@ -7278,6 +7457,10 @@
         "key" : "C-SPC"
       },
       {
+        "command" : "toggle-input-method",
+        "key" : "C-\\"
+      },
+      {
         "command" : "undo",
         "key" : "C-_"
       },
@@ -7818,6 +8001,14 @@
       {
         "command" : "isearch-yank-until-char",
         "key" : "C-M-z"
+      },
+      {
+        "command" : "isearch-toggle-input-method",
+        "key" : "C-\\"
+      },
+      {
+        "command" : "isearch-toggle-specified-input-method",
+        "key" : "C-^"
       },
       {
         "command" : "isearch-abort",

@@ -281,17 +281,20 @@ void registerMacroCommands(Editor& ed) {
   };
   // 繰り返しの状態に入る（call-last-kbd-macro と kmacro-end-or-call-macro が共通に使う。Emacs はどちらも kmacro-call-macro へ行く）。
   // 繰り返しのキーは、マクロを流す前に決める（流すと「いまのコマンドを呼んだキー」が変わる）。決めたら直前の繰り返しの状態を外す
+  // 引数は kmacro.el の kmacro-call-macro と同じ: `(or (null arg) (> arg 0))` のときだけ繰り返しの状態を作る（C-u 0・負の数では作らない。
+  // 状態の外し〈直前の繰り返しを置き換える〉はどの引数でも行う）。引数なし（count が無い）は 1 回
   auto repeatKeyBeforeRun = [e](const CallContext& c) {
     const auto again = e->keyState<KmacroRepeatState>();
     std::wstring repeatKey;
-    if (c.calledInteractively && (again || e->lastCommandKeyCount() >= 2)) repeatKey = e->lastCommandEvent();
+    if (c.calledInteractively && (again || e->lastCommandKeyCount() >= 2) && (!c.has(L"count") || c.integer(L"count", 1) > 0))
+      repeatKey = e->lastCommandEvent();
     if (again) e->popKeyState(again.get());  // 直前の繰り返しは、この呼び出しが置き換える
     return repeatKey;
   };
-  auto enterRepeat = [e](const std::wstring& repeatKey, bool keepMessage = false) {
+  // 出ている文言があれば手掛かりは出さない（Emacs は (unless (current-message) (message …))。call-last-kbd-macro・kmacro-end-or-call-macro とも）
+  auto enterRepeat = [e](const std::wstring& repeatKey) {
     if (repeatKey.empty()) return;
-    // keepMessage: 出ている文言（終えたときの「Keyboard macro defined」）を残す（Emacs は (unless (current-message) (message …))）
-    if (!(keepMessage && !e->currentMessage().empty())) e->message(L"(Type " + repeatKey + L" to repeat macro)");
+    if (e->currentMessage().empty()) e->message(L"(Type " + repeatKey + L" to repeat macro)");
     e->pushKeyState(std::make_shared<KmacroRepeatState>(), repeatKey);
   };
   ed.implement(L"call-last-kbd-macro", nothing([callLast, repeatKeyBeforeRun, enterRepeat](const CallContext& c) {
@@ -309,7 +312,7 @@ void registerMacroCommands(Editor& ed) {
                  const bool ending = s->recording;
                  if (ending) finish();
                  else callLast(c.integer(L"count", 1));
-                 enterRepeat(repeatKey, ending);
+                 enterRepeat(repeatKey);
                }));
 
   // ---------------------------------------------------------------- 見る

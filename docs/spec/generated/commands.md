@@ -1,6 +1,6 @@
 <!-- 生成物: 各実装の登録簿を出す道具で作る。手で直さない -->
 
-# コマンドの登録簿（345 個）
+# コマンドの登録簿（356 個）
 
 列の意味は docs/spec/commands.md。remote: read＝既定で外から呼べる／write＝remote-allow-write のときだけ／never＝外からは呼べない。rec＝キーボードマクロに記録する。int＝対話で引数を集める。
 
@@ -149,8 +149,8 @@
 | `isearch-highlight-regexp` | `M-s h r (isearch)` |  | `null`  | write |  |  | 検索中だけ。検索を終え、検索語に合う所を顔（既定 hi-yellow。尋ねる）で強調したままにする（highlight-regexp。isearch-mode-map の M-s h r） |
 | `isearch-occur` | `M-s o (isearch)` |  | `null`  | write |  |  | 検索中だけ。検索を終え、検索語に合う行の一覧を *Occur* に出す（occur。isearch-mode-map の M-s o） |
 | `isearch-printing-char` | `C-i (isearch)` `C-j (isearch)` `S-SPC (isearch)` `TAB (isearch)` | text:string=null<br>count:integer=`1` | `null`  | write |  |  | 検索中だけ。文字を検索語の末尾に足し、いまの一致の頭から探し直す。文字キー・SPC・S-SPC・C-j（改行）・TAB（タブ）・IME の確定列が呼ぶ（text 省略で呼んだキーの文字） |
-| `isearch-query-replace` | `M-% (isearch)` |  | `null`  | write |  |  | 検索中だけ。検索を終え、検索語を from にして query-replace を始める（ポイントは一致の頭へ。to を尋ねる）（isearch-mode-map の M-%） |
-| `isearch-query-replace-regexp` | `C-M-% (isearch)` |  | `null`  | write |  |  | 検索中だけ。検索を終え、検索語を正規表現の from にして query-replace-regexp を始める（isearch-mode-map の C-M-%） |
+| `isearch-query-replace` | `M-% (isearch)` | delimited:boolean=false<br>backward:boolean=false | `null`  | write |  |  | 検索中だけ。検索を終え、検索語を from にして query-replace を始める（ポイントは一致の頭へ。to を尋ねる）。delimited（C-u）は語の境目に挟まれた一致だけ、backward（M--）は後ろ向きに置換する（isearch-mode-map の M-%） |
+| `isearch-query-replace-regexp` | `C-M-% (isearch)` | delimited:boolean=false<br>backward:boolean=false | `null`  | write |  |  | 検索中だけ。検索を終え、検索語を正規表現の from にして query-replace-regexp を始める。delimited・backward は isearch-query-replace と同じ（isearch-mode-map の C-M-%） |
 | `isearch-quote-char` | `C-q (isearch)` | count:integer=`1` | `null`  | write |  |  | 検索中だけ。次の 1 打を字としてそのまま検索語に足す（C-q C-j は改行。8 進数 3 桁までの字コードも読む）。count 回（isearch-mode-map の C-q） |
 | `isearch-repeat-backward` | `C-M-r (isearch)` `C-r (isearch)` | count:integer=`1` | `null`  | write |  |  | 検索中だけ。前の一致へ戻る（向きを替えたときは同じ一致から逆向き）。count 回、負は逆向き（isearch-mode-map の C-r・C-M-r） |
 | `isearch-repeat-forward` | `C-M-s (isearch)` `C-s (isearch)` | count:integer=`1` | `null`  | write |  |  | 検索中だけ。次の一致へ進む（向きを替えたときは同じ一致から逆向き）。検索語が空なら前回の語。失敗した後にもう一度で先頭から回り込む。count 回、負は逆向き（isearch-mode-map の C-s・C-M-s） |
@@ -158,15 +158,19 @@
 | `isearch-ring-retreat` | `M-p (isearch)` |  | `null`  | write |  |  | 検索中だけ。検索の履歴の前の語にして、ミニバッファで編集する（RET で検索を続ける）（isearch-mode-map の M-p） |
 | `isearch-toggle-case-fold` | `M-c (isearch)` `M-s c (isearch)` |  | `null`  | write |  |  | 検索の大小の区別を切り替える（検索語から決める既定 → 区別する・しないを強制）。検索中でなければ検索を始める（isearch-mode-map の M-c・M-s c） |
 | `isearch-toggle-char-fold` | `M-s ' (isearch)` |  | `null`  | write |  |  | 文字の折り畳みの検索（e が é・è にも、' が ’ にも一致）を切り替える。正規表現の検索は切れる。検索中でなければ検索を始める（isearch-mode-map の M-s '） |
+| `isearch-toggle-input-method` | `C-\ (isearch)` |  | `null`  | write |  |  | 検索中だけ。入力法（OS の入力ソース。IME の開閉）を切り替えて検索を続ける（isearch-mode-map の C-\） |
 | `isearch-toggle-invisible` | `M-s i (isearch)` |  | `null`  | write |  |  | 見えない文字も検索するかを切り替える（nem に見えない文字の属性は無いので、結果は変わらない）。検索中でなければ検索を始める（isearch-mode-map の M-s i） |
 | `isearch-toggle-lax-whitespace` | `M-s SPC (isearch)` |  | `null`  | write |  |  | 空白をゆるく照合する（検索語の空白の連なりが、空白・タブ・改行の連なりに一致）かを切り替える。検索中でなければ検索を始める（isearch-mode-map の M-s SPC） |
 | `isearch-toggle-regexp` | `M-r (isearch)` `M-s r (isearch)` |  | `null`  | write |  |  | 正規表現の検索と文字列の検索を切り替える。検索中でなければ検索を始める（isearch-mode-map の M-r・M-s r） |
+| `isearch-toggle-specified-input-method` | `C-^ (isearch)` |  | `null`  | write |  |  | 検索中だけ。入力法（OS の入力ソース）を名前で選んで有効にし、検索を続ける（isearch-mode-map の C-^） |
 | `isearch-toggle-symbol` | `M-s _ (isearch)` |  | `null`  | write |  |  | 記号の検索（前後が語の字でない一致だけ）を切り替える。正規表現の検索は切れる。検索中でなければ検索を始める（isearch-mode-map の M-s _） |
 | `isearch-toggle-word` | `M-s w (isearch)` |  | `null`  | write |  |  | 語の検索（語の並びを、間の非語を無視して語の境目で探す）を切り替える。正規表現の検索は切れる。検索中でなければ検索を始める（isearch-mode-map の M-s w） |
 | `isearch-yank-char` | `C-M-y (isearch)` | count:integer=`1` | `null`  | write |  |  | 検索中だけ。ポイントの文字を検索語へ足す。count 文字（isearch-mode-map の C-M-y） |
+| `isearch-yank-from-kill-ring` |  |  | `null`  | write |  |  | 検索中だけ。検索を一時やめ、キルリングの 1 つをミニバッファで選んで検索語の末尾に足す（RET の既定は先頭。C-g は Quit）（C-u M-y からも呼ばれる。Emacs の isearch-yank-from-kill-ring） |
 | `isearch-yank-kill` | `C-y (isearch)` |  | `null`  | write |  |  | 検索語の末尾に、キルリングの先頭（直近に切り取った・コピーした文字列）を足す。検索中でなければ、文字列の前向きの検索を始める（isearch-mode-map の C-y） |
 | `isearch-yank-line` | `M-s C-e (isearch)` | count:integer=`1` | `null`  | write |  |  | 検索中だけ。ポイントから行末までを検索語へ足す（行末にいれば次の行の末尾まで）。count 行分（isearch-mode-map の M-s C-e） |
-| `isearch-yank-pop-only` | `M-y (isearch)` |  | `null`  | write |  |  | 検索中だけ。直前に isearch-yank-kill で足した文字列を取り消し、ひとつ前に切り取った文字列を足す。直前がそうでなければ isearch-yank-kill と同じ（isearch-mode-map の M-y） |
+| `isearch-yank-pop` |  |  | `null`  | write |  |  | 検索中だけ。直前が isearch-yank-kill・isearch-yank-pop・isearch-yank-pop-only なら足した分を取り消してひとつ前の kill を足す。そうでなければ isearch-yank-from-kill-ring（Emacs の isearch-yank-pop） |
+| `isearch-yank-pop-only` | `M-y (isearch)` | count:integer=1 | `null`  | write |  |  | 検索中だけ。直前に isearch-yank-kill で足した文字列を取り消し、ひとつ前に切り取った文字列を足す。直前がそうでなければ isearch-yank-kill と同じ。C-u M-y（count が 4）は isearch-yank-from-kill-ring と同じ（isearch-mode-map の M-y） |
 | `isearch-yank-symbol-or-char` | `C-M-w (isearch)` | count:integer=`1` | `null`  | write |  |  | 検索中だけ。ポイントの記号（語と同じ範囲。nem の語の定義は _ を含む）か 1 文字を検索語へ足す。count 個分（isearch-mode-map の C-M-w） |
 | `isearch-yank-until-char` | `C-M-z (isearch)` | char:string=null<br>count:integer=`1` | `null`  | write |  |  | 検索中だけ。ポイントから、次の char（count 個目）の手前までを検索語へ足す。char を省くと次の 1 打を読む（isearch-mode-map の C-M-z） |
 | `isearch-yank-word-or-char` | `C-w (isearch)` | count:integer=`1` | `null`  | write |  |  | 検索中だけ。ポイントの語（語でなければ 1 文字）を検索語の末尾に足す。count 個分（isearch-mode-map の C-w。Emacs の isearch-yank-word-or-char と同じ） |
@@ -193,7 +197,7 @@
 | `llm-select-provider` |  | **provider**:string<br>model:string=null | `string` 提供元とモデルの表示 | write |  | ✓ | M-x llm・M-x ai で使う LLM の提供元を選び、続けてモデルを選ぶ（どちらも TAB で補完） |
 | `llm-set-api-key` |  |  | `null`  | never | ✓ |  | API キーを OS の秘密情報の保管庫に保存する（提供元は TAB で補完） |
 | `llm-set-model` |  | **model**:string | `string` 提供元とモデルの表示 | write |  | ✓ | 選んでいる LLM のモデルを変える（提供元にあるモデルを TAB で補完） |
-| `load-file` |  | **path**:string | `string` ok | write | ✓ | ✓ | JavaScript のファイルを nem に読み込む（拡張。誤りがあれば投げる） |
+| `load-file` |  | **path**:string | `string` ok | write | ✓ | ✓ | JavaScript のファイルを nem に読み込む（user package。誤りがあれば投げる） |
 | `local-set-key` |  | **key**:string<br>**command**:string | `null`  | write |  |  | いまのメジャーモードのキーマップにキー列を割り当てる |
 | `make-frame` | `C-x 5 2` |  | `integer` フレームの数 | write | ✓ |  | 新しいフレーム（OS の窓）を作り、いまのバッファを出す（C-x 5 2） |
 | `mark-paragraph` | `M-h` |  | `null`  | write | ✓ |  | 段落を領域にする（M-h） |
@@ -251,12 +255,13 @@
 | `prog-mode` |  |  | `null`  | write | ✓ |  | Prog モードにする。プログラム系のモードの親。prog-mode-hook は子のモードでも走る |
 | `project-info` |  |  | `object\|null` {root, type, command} か null | read |  |  | 今のディレクトリのプロジェクト（根・種類・既定のコマンド）を返す |
 | `pwd` |  |  | `string` ディレクトリ | read |  |  | いまのバッファのカレントディレクトリを示す |
-| `query-replace` | `M-%` | **from**:string<br>**to**:string<br>answers:string=null | `integer` 置き換えた数 | write |  | ✓ | 一致を一つずつ確かめながら置き換える（M-%。領域があれば領域の中だけ） |
+| `query-replace` | `M-%` | **from**:string<br>**to**:string<br>answers:string=null<br>edits:array=null<br>delimited:boolean=false<br>backward:boolean=false | `integer` 置き換えた数 | write |  | ✓ | 一致を一つずつ確かめながら置き換える（M-%。領域があれば領域の中だけ。C-u は語の境目に挟まれた一致だけ、M-- は後ろ向き） |
 | `query-replace-act` | `SPC (query-replace)` `Y (query-replace)` `y (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。この一致を置換して次へ（SPC・y・Y。query-replace-map の act） |
 | `query-replace-act-and-exit` | `. (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。置換して終わる（.。query-replace-map の act-and-exit） |
 | `query-replace-act-and-show` | `, (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。置換して、その一致に留まる（,。query-replace-map の act-and-show） |
 | `query-replace-automatic` | `! (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。残りを全部置換する（!。query-replace-map の automatic） |
 | `query-replace-backup` | `^ (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。1 つ前の一致へ戻る（^。query-replace-map の backup） |
+| `query-replace-continue` |  | **answers**:string<br>edits:array=null | `integer` 置き換えた数 | write |  |  | 再帰編集（C-r・C-w）の途中で止まった query-replace の続き（マクロの記録・再生用。answers の r・w で止まった置換を、再帰編集の中のコマンドの後に続ける） |
 | `query-replace-delete-and-edit` | `C-w (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。この一致を消して再帰編集に入る（C-M-c で質問に戻る。書いた物が置換になる）（C-w。query-replace-map の delete-and-edit） |
 | `query-replace-diff` | `d (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。これからの置換を diff の形で *Diff* に出す（置換はしない）（d。query-replace-map の diff） |
 | `query-replace-edit` | `C-r (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。再帰編集に入る（バッファを自由に編集できる。C-M-c で質問に戻り、C-] で質問ごとやめる）（C-r。query-replace-map の edit） |
@@ -266,7 +271,7 @@
 | `query-replace-help` | `<f1> (query-replace)` `? (query-replace)` `C-h (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。答えの一覧をエコーに出す（?・C-h・<f1>。query-replace-map の help） |
 | `query-replace-quit` | `C-] (query-replace)` `C-g (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。やめる（Quit。C-g・C-]。query-replace-map の quit） |
 | `query-replace-recenter` | `C-l (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。いまの行を窓の中央・上・下へ（recenter-top-bottom。C-l。query-replace-map の recenter） |
-| `query-replace-regexp` | `C-M-%` | **from**:string<br>**to**:string<br>answers:string=null | `integer` 置き換えた数 | write |  | ✓ | 正規表現の一致を一つずつ確かめながら置き換える（C-M-%） |
+| `query-replace-regexp` | `C-M-%` | **from**:string<br>**to**:string<br>answers:string=null<br>edits:array=null<br>delimited:boolean=false<br>backward:boolean=false | `integer` 置き換えた数 | write |  | ✓ | 正規表現の一致を一つずつ確かめながら置き換える（C-M-%。C-u は語の境目に挟まれた一致だけ、M-- は後ろ向き） |
 | `query-replace-scroll-down` | `<prior> (query-replace)` `M-v (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。窓を 1 画面分戻す（M-v・<prior>。query-replace-map の scroll-down） |
 | `query-replace-scroll-other-window` | `C-M-v (query-replace)` `M-<next> (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。ほかの窓を 1 画面分進める（C-M-v・M-<next>。query-replace-map の scroll-other-window） |
 | `query-replace-scroll-other-window-down` | `C-M-S-v (query-replace)` `M-<prior> (query-replace)` |  | `null`  | write |  |  | query-replace の質問の途中だけ。ほかの窓を 1 画面分戻す（C-M-S-v・M-<prior>。query-replace-map の scroll-other-window-down） |
@@ -340,6 +345,7 @@
 | `tetris-right` | `<right> (tetris-mode)` | args:object=null | `null`  | write | ✓ |  | JavaScript で定義 |
 | `tetris-rotate` | `<up> (tetris-mode)` | args:object=null | `null`  | write | ✓ |  | JavaScript で定義 |
 | `text-mode` |  |  | `null`  | write | ✓ |  | Text モードにする。文章の編集の親。M-q で段落を詰め直す。auto-fill-mode で打ちながら折り返せる |
+| `toggle-input-method` | `C-\` | method:string=null | `null`  | write |  |  | 入力法を切り替える（C-\）。nem の入力法は OS の入力ソース（IME・キーボード配列）。method を与える（C-u C-\ は尋ねる）と、その入力ソースに切り替える。method なしは IME の開閉を切り替える |
 | `toggle-truncate-lines` | `C-x x t` |  | `any` 横スクロール（truncate-lines）になったら true | write | ✓ |  | 長い行の見せ方を、折り返しと横スクロールで切り替える（このバッファ。C-x x t） |
 | `transpose-chars` | `C-t` |  | `null`  | write |  |  | （未実装）未実装 |
 | `undo` | `C-/` `C-_` `C-x u` | count:integer=`1` | `null`  | write | ✓ |  | count 回取り消す |

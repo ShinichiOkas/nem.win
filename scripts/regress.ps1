@@ -814,6 +814,65 @@ dump km-f4
 "@ @(
         "| aaaa    <cursor 4>", "| aaaaaae    <cursor 7>", "| aaaae    <cursor 5>", "| aaae    <cursor 4>"
     )
+    # kmacro の繰り返しのキーは、引数なしか正の数のときだけ（issue #104。kmacro.el の kmacro-call-macro の `(or (null arg) (> arg 0))`）。
+    # C-u 0 C-x e（0 は誤りまで）と C-u - 1 C-x e（負）の後の e は普通の文字・C-u 2 C-x e の後の e は 1 回ずつ流す
+    Run-Case "kmacro-repeat-count" @"
+sleep 1500
+key M-:
+type nem.setBufferText("*scratch*","123"); nem.call("goto-char",{position:0})
+key RET
+key C-x
+key (
+key C-d
+key C-x
+key )
+key C-u
+type 0
+key C-x
+key e
+key e
+dump kc-zero
+key M-:
+type nem.setBufferText("*scratch*","1234"); nem.call("goto-char",{position:0})
+key RET
+key C-u
+key -
+type 1
+key C-x
+key e
+key e
+dump kc-neg
+key M-:
+type nem.setBufferText("*scratch*","12345"); nem.call("goto-char",{position:0})
+key RET
+key C-u
+type 2
+key C-x
+key e
+dump kc-two
+key e
+dump kc-two-e
+key x
+dump kc-two-x
+"@ @(
+        "| e    <cursor 1>", "| e    <cursor 1>", "| 345    <cursor 0>", "| 45    <cursor 0>", "| x45    <cursor 1>"
+    )
+
+    # 後ろ向きの正規表現の探す頭は文字（書記素）の境目だけ（issue #102）: ポイントの直前のサロゲートペア・結合文字つきの字・国旗を . で探すと、その字の頭に着く
+    $sgSet = { param($text, $pos, $re) "key M-:`ntype nem.setBufferText(`"*scratch*`",`"$text`"); nem.call(`"goto-char`",{position:$pos}); nem.call(`"re-search-backward`",{regexp:`"$re`"})`nkey RET" }
+    Run-Case "regex-backward-surrogate" @"
+sleep 1500
+$(& $sgSet 'x\ud83d\ude00' 2 '.')
+dump sg-1
+$(& $sgSet '\ud83d\ude00' 1 '\ud83d\ude00')
+dump sg-2
+$(& $sgSet 'xe\u0301' 2 '.')
+dump sg-3
+$(& $sgSet 'a\ud83c\uddef\ud83c\uddf5' 2 '.')
+dump sg-4
+"@ @(
+        "| x😀    <cursor 1>", "| 😀    <cursor 0>", ("| xe" + [string][char]0x301 + "    <cursor 1>"), "| a🇯🇵    <cursor 1>"
+    )
     # 端末のマウス（AD-1 段 5）: char モードの端末の窓のマウスの事象は、terminal-char に割り当ての無いものが terminal-mouse を呼ぶ。
     # アプリが求めていれば端末へ送り（SGR: 押す ESC[<0;5;1M・ドラッグ <32;9;1M・離す <0;9;1m・ホイール <64;…M）、求めていなければ
     # ドラッグは copy モードに入って領域にする（terminal.md §8.3・§8.4）

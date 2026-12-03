@@ -56,6 +56,7 @@
 | `C-M-r` | `isearch-backward-regexp` |
 | `C-M-s` | `isearch-forward-regexp` |
 | `C-SPC` | `set-mark-command` |
+| `C-\` | `toggle-input-method` |
 | `C-_` | `undo` |
 | `C-a` | `move-beginning-of-line` |
 | `C-b` | `backward-char` |
@@ -230,6 +231,8 @@
 | `C-M-w` | `isearch-yank-symbol-or-char` |
 | `C-M-y` | `isearch-yank-char` |
 | `C-M-z` | `isearch-yank-until-char` |
+| `C-\` | `isearch-toggle-input-method` |
+| `C-^` | `isearch-toggle-specified-input-method` |
 | `C-g` | `isearch-abort` |
 | `C-h <f1>` | `isearch-help-for-help` |
 | `C-h <help>` | `isearch-help-for-help` |

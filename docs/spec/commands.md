@@ -306,7 +306,7 @@ Param {
   - `M-x` の補完の候補に出さない（一致が要るので `M-x transpose-chars RET` は ` [No match]` になり、M-x からは届かない。届くのはキー〈`C-t` など〉と call）。ツールの一覧（schema）に出さない。`call-command` で呼ぶと誤り `未実装: <name>`。
   - `describe-command` では名前の後ろに `（未実装）` を付けて説明する。
 - 現在の未実装（registry.json の `implemented: false`）: `transpose-chars`（`C-t`）・`capitalize-word`（`M-c`）・`upcase-word`（`M-u`）・`downcase-word`（`M-l`）・`redo`。キーは割り当ててある。
-- **必須**: 外の依存が無いときに動けないコマンドも、同じ文言で答える: `eval-expression`（拡張言語が無い）→ `未実装: eval-expression`、`load-file` → `未実装: load-file（拡張言語が無い）`、`llm`（AI の口が無い）→ `未実装: llm`（同梱の JS から呼んでも同じ）。
+- **必須**: 外の依存が無いときに動けないコマンドも、同じ文言で答える: `eval-expression`（JavaScript が無い）→ `未実装: eval-expression`、`load-file` → `未実装: load-file（JavaScript が無い）`、`llm`（AI の口が無い）→ `未実装: llm`（同梱の JS から呼んでも同じ）。
 
 ---
 
@@ -367,7 +367,7 @@ Param {
   - 例: `C-s two RET` → `search-forward {"string": "two"}`。`C-s two C-s C-s RET` → `search-forward {"count": 3, "string": "two"}`。`C-M-s t.o RET` → `re-search-forward {"regexp": "t.o"}`。`x foo y foo z foo` の頭で `C-s foo C-s C-r RET`（ポイントは 2 つ目の foo の頭）→ `search-forward {"count": 2, "string": "foo"}`・`search-backward {"string": "foo"}`。
   - 検索を `C-a` などのコマンドのキーで抜けたときは、検索の結果を記録してから、そのコマンドを記録する。
 - **必須**: **query-replace**（`M-%`・`C-M-%`）は、置換を終えたときに、**応答の列**ごと 1 つの呼び出しとして記録する。
-  - `query-replace {"from": "two", "to": "2", "answers": "!"}`。`answers` は打った応答を 1 文字ずつ並べたもの: `y`（`SPC`・`y`）・`n`（`DEL`・`n`）・`!`・`.`・`,`・`^`・`q`（`RET`・`q`）。
+  - `query-replace {"from": "two", "to": "2", "answers": "!"}`。`answers` は打った応答を 1 文字ずつ並べたもの: `y`（`SPC`・`y`）・`n`（`DEL`・`n`）・`!`・`.`・`,`・`^`・`q`（`RET`・`q`）に、段 7 で `u`・`U`（取り消し）・`e`（置換する文字列の編集。文字列は引数 `edits` の配列に入れた順）・`r`・`w`（再帰編集。止まった続きは `query-replace-continue {answers, edits?}`）を足した（ad1-commands §7.4）。引数 `delimited`（語の境目に挟まれた一致だけ）・`backward`（後ろ向き）もある。
   - 一致が一つも無くて始まらなかったとき・`C-g` でやめたときは記録しない。
   - 構造化して呼ぶと、`answers` の文字を順に応答として流す。省くと `!`（残りすべて）。応答を流し終えても置換が続いていれば、そこで終える。戻り値は置き換えた数。
   - 例（検査）: `C-s two RET`、`M-% two RET 2 RET !` を記録 → `[search-forward {string: "two"}, query-replace {from: "two", to: "2", answers: "!"}]`。`"one two three two"` で再生すると `"one two three 2"`。
@@ -412,7 +412,7 @@ Param {
   - `count` が 0 以下（`C-u 0 C-x e`）なら誤りが出るまでくり返す（上限 100000 回）。誤りで止まっても、それ自体は誤りにしない。
   - `count` が 1 以上なら、誤りが出たらそこで止め、誤りを返す。
   - マクロが空なら誤り `No kbd macro has been defined`。記録中に呼ぶと誤り `Can't execute anonymous macro while defining one`。
-  - 終えたら `(Type e to repeat macro)`（`e` は繰り返しのキー）を出し、**直後に繰り返しのキー（呼んだキー列の最後のキー。`C-x e` なら `e`・`C-c m` なら `m`。ad1-commands §5.1。2026-12-03 に直した。以前は `e` 固定）を打つと同じマクロをもう一度流す**。待ちの間の繰り返しのキーは `call-last-kbd-macro` を run するが、記録しない（`recordable: false`）。ほかのキーは待ちを解くだけで飲み込まず、そのキーとして普通に処理・記録する。待ちとエコーは**キー列（2 打以上）で対話で呼んだとき**だけ立てる（Emacs の `kmacro-call-macro` は `(> (length (this-single-command-keys)) 1)` のときだけ繰り返しのキーを作る。`M-x`・1 打の割り当て〔`F4`〕・外の口・JS・call からは立てない）。外の口・JS・call（`kmacro-end-or-call-macro` の中を含む）から呼んだときは立てないので、利用者が次に打つ `e` は普通の文字になる（2026-11-30 に直した。以前は本体が常に立て、通信路から呼んだ後に利用者の `e` でマクロが流れた）。
+  - 終えたら `(Type e to repeat macro)`（`e` は繰り返しのキー）を出し、**直後に繰り返しのキー（呼んだキー列の最後のキー。`C-x e` なら `e`・`C-c m` なら `m`。ad1-commands §5.1。2026-12-03 に直した。以前は `e` 固定）を打つと同じマクロをもう一度流す**。待ちの間の繰り返しのキーは `call-last-kbd-macro` を run するが、記録しない（`recordable: false`）。ほかのキーは待ちを解くだけで飲み込まず、そのキーとして普通に処理・記録する。待ちとエコーは**キー列（2 打以上）で対話で呼んだとき**だけ立てる（Emacs の `kmacro-call-macro` は `(> (length (this-single-command-keys)) 1)` のときだけ、かつ引数が `(or (null arg) (> arg 0))` のとき〔`C-u 0 C-x e`・負の数では作らない〕だけ繰り返しのキーを作る。エコー「`(Type e to repeat macro)`」は、エコーにすでに文言が出ていれば出さない。`M-x`・1 打の割り当て〔`F4`〕・外の口・JS・call からは立てない）。外の口・JS・call（`kmacro-end-or-call-macro` の中を含む）から呼んだときは立てないので、利用者が次に打つ `e` は普通の文字になる（2026-11-30 に直した。以前は本体が常に立て、通信路から呼んだ後に利用者の `e` でマクロが流れた）。
 - **必須**: 再生の中の呼び出しは call なので、前置引数・ミニバッファを使わず、記録もしない。ただし「直前のコマンド」（`last-command`）は**1 つ 1 つの呼び出しが変える**（Emacs の `execute-kbd-macro` はマクロの 1 つ 1 つを `command_loop_1` で走らせる。src/macros.c）。したがって再生の中でも、連続 kill の結合・`yank-pop`・連続入力の取り消しの束・上下移動の桁の保持が、対話で打ったときと同じに働く。再生を終えたあとの直前のコマンドは `call-last-kbd-macro`（いちばん外側）。2026-12-03 に決定。
 - **必須**: 再生の中の各呼び出しの前に取り消しの区切りが入る（呼び出しごとに 1 回）。
 

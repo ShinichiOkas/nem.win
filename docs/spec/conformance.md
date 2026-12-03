@@ -211,6 +211,8 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 | `35-decided-c` | 2026-12-03 に決定した手: 改行の判定（最初の 3 つの改行。files-state §3.2）・ファイルのバッファの `set-buffer-text` は変更あり・`set-buffer-modified-p`・mark ring（`C-u C-SPC`。concepts §4.2）・`*Messages*`（同じ文言は `[N times]`） |
 | `36-search-regex-backward` | 後ろ向きの正規表現（`re-search-backward`・`C-M-r`。features §9）: 一致の終わりがポイント以下のうち頭が最も後ろのもの（重なる一致・ポイントの先へ伸びる一致を採らない・`^`・空の一致・``・先読み・複数行・count）・`re-search-forward` の空の一致・isearch の記録（始めた位置の空の一致・空の一致を重ねた検索は `forward-char`・`backward-char` を挟んで再生で同じ位置に着く。commands §9.3） |
 | `29-mouse-events` | マウスの事象（ad1-commands §8.1・keys.md §1.3）: 事象名（`<down-mouse-1>` ほか）が `mouse-*`・`mwheel-scroll` に引かれる（`describe-key-briefly`）・押す・ドラッグ・離す・2 回押しの語・3 回押しの行・離しで領域が消えない・修飾つきのクリックは捨てる・押す系の事象は isearch を終える・窓の指定の誤り・ホイールの縦 |
+| `36-isearch-final` | isearch・query-replace の残りの決定（ad1-commands §6.7・§7.4）: `C-q` の 8 進（桁数に上限なし・`RET` は捨て、ほかの打はその打として処理する）・`C-u M-y`（キルリングから選ぶ）・`C-u M-%`（語の境目に挟まれた一致だけ）・`M-- M-%`（後ろ向きの置換）・`query-replace` の `delimited`・`backward`・文字の折り畳み（Emacs の `char-fold` の表。合字 `ﬁ` と `fi`・最後の字の部分一致） |
+| `37-query-replace-macro` | `query-replace` をキーボードマクロに記録して再生すると元の操作と同じ結果になる（ad1-commands §7.4）: 置換する文字列の編集 `e`（`answers` の `e` と `edits`）・再帰編集 `C-r`・`C-w`（`answers` の `r`・`w` と `query-replace-continue`） |
 | `30-doctor` | 同梱の `doctor.js`（js-api.md §7.8）: 画面の文言・送信・待ち・改行・失敗・取り消し。偽の提供元（`setup.llm`） |
 | `50-cov-isearch-query-replace` | isearch・query-replace の残り（ad1-commands §6.7・§7.4）: `isearch-describe-key`（`C-h k` の次の 1 打を引いて `*Help*`・検索は続く）・`isearch-describe-mode`・`query-replace-edit-replacement-exact-case`（`E`）・`query-replace-scroll-other-window`／`-down`（`C-M-v`・`C-M-S-v`。窓が 1 つなら `No other window to scroll`）。検索の外の `isearch-describe-key` は次の 1 打を待つ（`C-g` で止める） |
 | `51-cov-editing` | 編集: `kill-word`・`backward-kill-word`・`delete-char`・`open-line`・`delete-region`・`exchange-point-and-mark`・`mark-paragraph`・`fill-paragraph`・`dabbrev-expand`・`comment-line`／`comment-dwim`（コメントの書き方が無ければ誤り）・`keyboard-escape-quit`・`yank-pop`（直前が `yank` でなければ誤り） |
@@ -227,7 +229,7 @@ allow は「未実装で困っている」逃げ道にしない。未実装の�
 
 - 端末: terminal-screen の形、制御列の解釈。疑似端末（PTY）を使わずに、エミュレータに列を食わせる段 `{"terminal-feed": "..."}` を足す。
 - 色付け: 顔の割り当てを読むコマンドが要る（未実装）。
-- JS: 18-js-api の続き。`load-file` で拡張を読み込み、モード・フック・`setFace` など残りの `nem.*` の振る舞いを確かめる。
+- JS: 18-js-api の続き。`load-file` で user package を読み込み、モード・フック・`setFace` など残りの `nem.*` の振る舞いを確かめる。
 - 50〜59 は「全コマンドが台本から走る」ための呼び出しが主で、各コマンドの細かい振る舞い（Dired の並び・compile の画面・端末の制御列・Tetris の動き）の台本は、これから足す。
 
 ## 3. 画面の確かめ（参考）

@@ -1,17 +1,17 @@
-# 拡張言語 JavaScript の API（共通仕様）
+# JavaScript の API（共通仕様）
 
-この章は、nem の拡張言語（JavaScript）の**実行環境**と、グローバル `nem` の**すべての関数**を定める。
-目標は「ある実装で動く拡張（同梱の `modes` ディレクトリの `*.js`、利用者の `<状態の置き場>/init.js`、`load-file` で読むファイル）が、別の実装でも**同じファイルのまま**同じ意味で動く」こと。どの JS エンジンを使うかは問わない。
+この章は、nem の言語（JavaScript）の**実行環境**と、グローバル `nem` の**すべての関数**を定める。
+目標は「ある実装で動く JS（built-in package・user package。同梱の `modes` ディレクトリの `*.js`、利用者の `<状態の置き場>/init.js`、`load-file` で読むファイル）が、別の実装でも**同じファイルのまま**同じ意味で動く」こと。どの JS エンジンを使うかは問わない。
 
 **状態の置き場**: 利用者ごとの設定・状態を置くディレクトリ。具体の場所は実装が決める（OS 差分）。以後は `<状態の置き場>/init.js` のように書く。
 **ホームの省略記法**: パスの引数で利用者のホームを表す書き方。具体の記号は実装が決める（OS 差分）。
 
 規範の強さ:
 
-- **必須** — 揃えないと拡張の互換が壊れる
+- **必須** — 揃えないと JS の互換が壊れる
 - **推奨** — 揃えるのが望ましい
 - **固有** — OS ごと・実装ごとに違ってよい（満たすべき条件は書く。具体は実装が決める。OS 差分は osdepend）
-- **現状** — 現時点の振る舞い（JS エンジンの橋渡しの都合で決まっているもの）。別の実装は真似なくてよいが、拡張がこれに頼っていたら壊れる点を書く
+- **現状** — 現時点の振る舞い（JS エンジンの橋渡しの都合で決まっているもの）。別の実装は真似なくてよいが、JS がこれに頼っていたら壊れる点を書く
 - **未実装**・**未決** — まだ無い・決まっていない
 
 コマンドの一覧（名前・引数・戻り値）は機械出力の `docs/spec/generated/commands.md`・`registry.json`、設定項目は `generated/options.md`、モードは `generated/modes.md`、キーは `generated/keys.md` にある。ここでは表を写さず、**JS から見た振る舞い**を書く。
@@ -45,10 +45,10 @@
 | 名前 | 有無 | 規範 |
 |---|---|---|
 | `nem` | ある（§3） | 必須 |
-| `ne` | `nem` と**同じオブジェクト**（`nem === ne` は `true`） | 必須（当面。旧名の拡張のため） |
+| `ne` | `nem` と**同じオブジェクト**（`nem === ne` は `true`） | 必須（当面。旧名を使う JS のため） |
 | `console.log(...)`・`console.error(...)` | ある。引数を `' '` でつないで `nem.message` に出す（エコー領域。§1.4） | 必須 |
 | `console.warn`・`console.info` など | **無い**（`console` は `{log, error}` だけのオブジェクトで上書きされる） | 現状 |
-| `setTimeout`・`clearTimeout`・`setInterval`（グローバル） | **無い**。タイマーは `nem.setTimeout` だけ | 必須（グローバルに足さない。拡張がエンジン次第の関数に頼らないように） |
+| `setTimeout`・`clearTimeout`・`setInterval`（グローバル） | **無い**。タイマーは `nem.setTimeout` だけ | 必須（グローバルに足さない。JS がエンジン次第の関数に頼らないように） |
 | `queueMicrotask`・`require`・`process`・`fetch`・`XMLHttpRequest` | 無い | 必須（足さない） |
 | `window`・`document`・`location`・`name`・`top`・`self`（Web のページの大域の名前） | 無い（`typeof` が `"undefined"`）。実装の下にあるエンジンが Web のページの大域を持っていても、nem の JS からは見せない | 必須（2026-12-03。台本 `24-js-engine` が確かめる） |
 
@@ -109,7 +109,7 @@ JS の中で捕まえられなかった例外は、入口ごとに次のよう�
 - **必須**: 例外の文字列は JS の `String(e)`（`Error: msg` の形）。
 - 注意（**現状**）: 捕まえられなかった例外は、上の表の扱いに**加えて**、いつもエコーに `JS error: …` を出す（JS エンジンの未捕捉の例外の通知）。続く扱いがエコーを上書きすることがある。
 - **必須**: JS のコマンドの本体・`nem.setTimeout` のコールバックが**返した** Promise の失敗は、いつ起きても `JS error（async）: <理由>` でエコーに出す（nem が `catch` を付けて見張る。2026-11-29 に直した）。
-- **返していない** Promise の失敗（コマンドの中で `(async function () { … })()` と走らせて捨てたもの）は**どこにも出ない**（**現状**。JS エンジンによっては未処理の reject が知らされない）。拡張は失敗を見せたい Promise を `return` するか `await` する（推奨）。実装も黙ってよい。
+- **返していない** Promise の失敗（コマンドの中で `(async function () { … })()` と走らせて捨てたもの）は**どこにも出ない**（**現状**。JS エンジンによっては未処理の reject が知らされない）。JS は失敗を見せたい Promise を `return` するか `await` する（推奨）。実装も黙ってよい。
 
 例（JS のコマンドの誤りが AI・MCP に見える）:
 
@@ -509,7 +509,7 @@ nem.setFace("keyword", {fg: "#ff0000", bold: true});
 ファイルを **UTF-8** として読んだ全文。無い・読めない・UTF-8 でなければ `null`（**黙って**）。パスの解き方は `fileExists` と同じ。
 
 - 書き込みの関数は無い（`nem.call("create-file", {path, text})`・`write-file` を使う）。
-- パス（**固有**）: 区切りの文字とホームの省略記法の具体は実装が決める（OS 差分）。ただし、拡張が `root + "/package.json"` のように `/` でつないだパスを、どの実装も受ける（**必須**。同梱の project-types.js が使う）。
+- パス（**固有**）: 区切りの文字とホームの省略記法の具体は実装が決める（OS 差分）。ただし、JS が `root + "/package.json"` のように `/` でつないだパスを、どの実装も受ける（**必須**。同梱の project-types.js が使う）。
 
 ---
 
@@ -567,7 +567,7 @@ nem.defineAIPreset({name: "tiny", tools: ["pwd"], system: function (c) { return 
 
 
 #### `nem.platform: string`
-OS の種類を表す短い文字列（**必須**）。値は実装ごとに決まる（OS 差分）。値のプロパティで、書き換えられない（代入しても変わらない）。同梱のファイルと拡張は、OS ごとに違う中身（ツールのパス・ビルドのコマンド・フォント・AI への文言）をこれで分ける。分けた枝のどちらも、同じファイルの中に置く（実装ごとの別ファイルを作らない）。
+OS の種類を表す短い文字列（**必須**）。値は実装ごとに決まる（OS 差分）。値のプロパティで、書き換えられない（代入しても変わらない）。同梱のファイルと user package は、OS ごとに違う中身（ツールのパス・ビルドのコマンド・フォント・AI への文言）をこれで分ける。分けた枝のどちらも、同じファイルの中に置く（実装ごとの別ファイルを作らない）。
 
 ```js
 if (nem.platform === "<OS を表す値>") nem.defineProjectType({name: "my-tool", markers: ["*.mytool"], command: "my-tool build"});
@@ -736,7 +736,7 @@ const r = await nem.generate({provider: "anthropic", model: "claude-opus-5-5", s
 | `features()` | object | なし | 3.12 |
 | `specVersion`（値） | string | – | 3.12 |
 
-まだ無いもの（**未実装**。拡張はこれらに頼れない）: 補完の表（`completingRead`・界面 7）、モードライン・メニューの差し込み（界面 10）、ES modules（界面 11）、時間の上限（界面 12。API の版は §3.12 の機能の版）、引数を宣言する `defineCommand`（界面 6）、ミニバッファで文字列を尋ねる関数、プロセスの口（JS からは `nem.call("shell-command", …)` を使う）。
+まだ無いもの（**未実装**。JS はこれらに頼れない）: 補完の表（`completingRead`・界面 7）、モードライン・メニューの差し込み（界面 10）、ES modules（界面 11）、時間の上限（界面 12。API の版は §3.12 の機能の版）、引数を宣言する `defineCommand`（界面 6）、ミニバッファで文字列を尋ねる関数、プロセスの口（JS からは `nem.call("shell-command", …)` を使う）。
 
 ---
 
@@ -870,7 +870,7 @@ const r = await nem.generate({provider: "anthropic", model: "claude-opus-5-5", s
 
 ---
 
-## 8. 典型的な拡張の書き方（例）
+## 8. 典型的な user package の書き方（例）
 
 
 ### 8.1 アニメーションするコマンド（hanoi）

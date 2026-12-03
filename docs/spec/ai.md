@@ -419,7 +419,7 @@ describe-command call-command current-message
 
 - 英語。「nem（Emacs 系エディタ）の中の自律エージェント。ツール（= エディタのコマンド）だけで動く。今のディレクトリは <cwd>」。
 - 大きなファイルは全体を読み書きしない: `grep`／`search-lines` で探し、`buffer-lines` で部分を読み、`apply-patch`（unified diff）か `replace-text` で部分を変える。新しい・小さなファイルは `create-file`。編集したら `save-buffer`。
-- 拡張（JS）の API の要約（`nem.defineCommand`・`nem.setBufferText`・`nem.call`・`nem.setTimeout` など）と、作る手順（`create-file` → `load-file` → `call-command` → 確かめる）。
+- JS の API の要約（`nem.defineCommand`・`nem.setBufferText`・`nem.call`・`nem.setTimeout` など）と、作る手順（`create-file` → `load-file` → `call-command` → 確かめる）。
 - 確かめの規則（アニメーションは `sleep-for` ＋ `current-message` で完了を待ってから読む・確かめていないことを主張しない）。
 - 終わったら日本語で短くまとめ、ツールを呼ばない。
 - 指示の中の OS の名前は、同梱の JS が実行環境に応じて入れる（**固有**）。JS の API の説明は JS の章と揃える。
