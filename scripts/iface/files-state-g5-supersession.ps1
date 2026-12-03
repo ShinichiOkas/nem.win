@@ -123,8 +123,7 @@ function Invoke-FsG5SuperOnce([hashtable]$Ctx) {
         -and ($Dm[17].echo -eq "Quit") -and ($Dm[17].first -eq "orig") -and ($Dm[17].mode -notmatch "\*\*") -and ($Dm[18].echo -eq "Quit") -and ($Dm[18].first -eq "orig")
     $why12 = "D11.echo=$($Dm[11].echo) D12.echo=$($Dm[12].echo)/$($Dm[12].first) D16.echo=$($Dm[16].echo) D17=$($Dm[17].echo)/$($Dm[17].first) D18=$($Dm[18].echo)/$($Dm[18].first)"
     # #13 キー状態のキーマップとコマンド（登録簿）。キー名の直接処理は無い（ad1-check）
-    $regPath = Join-Path (Split-Path $Ctx.Exe -Parent) "registry.json"
-    $reg = ConvertFrom-Json (Read-Utf8 $regPath)
+    $reg = Get-WinRegistry $Ctx   # 実機の登録簿（--dump-registry）。実行ファイルの隣に registry.json が無い build\nem.exe でも取れる
     $cmdNames = @($reg.commands | ForEach-Object { $_.name })
     $km = @($reg.keymaps."supersession-threat")
     $kmMap = @{}; foreach ($e in $km) { $kmMap[$e.key] = $e.command }
