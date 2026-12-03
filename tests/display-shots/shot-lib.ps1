@@ -18,6 +18,9 @@ public static class NemShotWin {
     EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) { found = h; return false; } return true; }, IntPtr.Zero);
     return found;
   }
+  [DllImport("user32.dll", EntryPoint="SendMessageTimeoutW")] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint flags, uint timeoutMs, out IntPtr result);
+  // WM_NULL を送り、窓のスレッドがメッセージの取り出しまで来たら戻る（応答が止まっていれば timeoutMs で戻る）。SMTO_BLOCK|SMTO_ABORTIFHUNG
+  public static bool Idle(IntPtr h, uint timeoutMs) { IntPtr r; return SendMessageTimeout(h, 0, IntPtr.Zero, IntPtr.Zero, 3, timeoutMs, out r) != IntPtr.Zero; }
   public static IntPtr Lp(int x, int y) { return (IntPtr)(((y & 0xFFFF) << 16) | (x & 0xFFFF)); }
 }
 // 32 ビットの BMP（上から下。NEM_SNAPSHOT の書き方）
@@ -95,7 +98,8 @@ function Start-NemShot {
             foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }   # 設定の途中で失敗しても、設定した分は必ず戻す
         }
         $h = [IntPtr]::Zero
-        for ($i = 0; $i -lt 200 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 50; if ($p.HasExited) { break }; $h = [NemShotWin]::Find([uint32]$p.Id) }
+        # 窓が出るまで最大 30 秒（負荷の下の起動を見込む）
+        for ($i = 0; $i -lt 600 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 50; if ($p.HasExited) { break }; $h = [NemShotWin]::Find([uint32]$p.Id) }
         $ok = $true
         return [pscustomobject]@{ Process = $p; Hwnd = $h; Tmp = $tmp; Bmp = $bmp; Lock = $lock; Name = $name }
     } finally {
@@ -130,7 +134,9 @@ function Stop-NemShot($s) {
 }
 # 描いた絵が落ち着くまで待って（同じ絵が 2 回続き、かつ $Ready が真）取る。起動の直後は JS の init.js が済むまで別の絵（*scratch*）で
 # 落ち着くので、$Ready（絵を受けて真偽を返す。既定: 本文に字がある）が真になるまで待つ。無ければ最後の絵（または $null）
-function Get-NemBmp($s, [int]$SettleMs = 500, [int]$TimeoutMs = 20000, [scriptblock]$Ready = $null) {
+function Get-NemBmp($s, [int]$SettleMs = 500, [int]$TimeoutMs = 30000, [scriptblock]$Ready = $null) {
+    # 先に、窓のスレッドがメッセージの取り出しまで来るのを待つ（WM_NULL の同期送り。負荷・JS の往復で詰まっている最中の絵を取らない。最大 5 秒）
+    if ($s.Hwnd -ne [IntPtr]::Zero) { $null = [NemShotWin]::Idle($s.Hwnd, 5000) }
     $until = [DateTime]::UtcNow.AddMilliseconds($TimeoutMs)
     $prev = $null
     $last = $null
