@@ -1,4 +1,6 @@
-﻿# iface-diff の結果（nem.win の実機 と 仕様。2026-12-03）
+<!-- 記録: 0.1.51（HEAD 1a57aab）で全 21 種類（実機つき・-Static なし）を同じ HEAD・同じ exe で 2 回連続して PASS（宣言なしの差 0・検査の不成立 0・exit 0）。下は最新（0.1.55・HEAD b6dd3f4）の 1 回の測定。連続 2 回の通しは regress の記録（regress-2026-12-03.md）が代える。 -->
+
+# iface-diff の結果（nem.win の実機 と 仕様。2026-12-03）
 
 種類: commands・options・modes・keymaps・faces・hooks・remote・js-api・features・packages・mcp・external-open・ai・terminal・files-state・display・minibuffer・macros-registers・conformance-scripts・cli・help-output。実機: <repo>\out\nem\nem.exe。比べるのは nem.win の実機と仕様の二者だけ。
 
@@ -22,8 +24,8 @@
 | display | 374 | 374 |
 | minibuffer | 55 | 55 |
 | macros-registers | 43 | 43 |
-| conformance-scripts | 66 | 66 |
-| cli | 10 | 48 |
+| conformance-scripts | 67 | 67 |
+| cli | 10 | 50 |
 | help-output | 24 | 24 |
 
 ## エラー（検査の不成立・宣言の違反）
@@ -36,6 +38,8 @@
 | declared | `win:options.attr.grep-command.default` | grep-command の default: 仕様="grep -rnHI --exclude-dir=.git -e" / win="git grep -n" | options-modes.md |
 | declared | `win:terminal.attr.msg:[Process killed by signal <番号> (core dumped)].inImpl` | msg:[Process killed by signal <番号> (core dumped)] の inImpl: 仕様=True / win=False | terminal.md |
 | declared | `win:terminal.attr.msg:[Process killed by signal <番号>].inImpl` | msg:[Process killed by signal <番号>] の inImpl: 仕様=True / win=False | terminal.md |
+| delegated | `win:cli.extra.env/NEM_CONFORMANCE_TRACE` | win にあって仕様に無い: env/NEM_CONFORMANCE_TRACE | platform.md |
+| delegated | `win:cli.extra.env/NEM_CONFORMANCE_TRACE_CALLS` | win にあって仕様に無い: env/NEM_CONFORMANCE_TRACE_CALLS | platform.md |
 | delegated | `win:cli.extra.env/NEM_DRIVE_FULL_HTML` | win にあって仕様に無い: env/NEM_DRIVE_FULL_HTML | platform.md |
 | delegated | `win:cli.extra.env/NEM_JS_TIMEOUT_MS` | win にあって仕様に無い: env/NEM_JS_TIMEOUT_MS | platform.md |
 | delegated | `win:cli.extra.env/NEM_NO_ACTIVATE` | win にあって仕様に無い: env/NEM_NO_ACTIVATE | platform.md |
