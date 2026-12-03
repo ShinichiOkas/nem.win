@@ -9,6 +9,8 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
+# 子の pwsh の出力（日本語）を UTF-8 で受ける（既定のコンソールが cp932 のまま単独で走らせても、出力の文字で判定する変異が化けて失敗にならないように）
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
 . (Join-Path $root "scripts\lib\exe-fresh.ps1")
 $fail = 0
 function Check([string]$Name, [bool]$Ok, [string]$Detail = "") { if ($Ok) { Write-Host "PASS $Name" } else { $script:fail++; Write-Host "FAIL $Name $Detail" } }
