@@ -9,7 +9,11 @@ $exe = Join-Path $root "build\nem-ime-harness.exe"
 # ネイティブコマンドの標準エラーの 1 行を例外にして止まる。pwsh 7 は止まらない。どちらでも同じに動くように、起こし方で差をなくす）
 function Invoke-NemChild([string]$File, [string[]]$ArgList, [string]$Log) {
     $o = $Log + ".out"; $e = $Log + ".err"
-    $p = Start-Process -FilePath $File -ArgumentList $ArgList -NoNewWindow -Wait -PassThru -RedirectStandardOutput $o -RedirectStandardError $e
+    # -Wait は子孫のプロセスまで待つ。build.ps1 の cl.exe が起こす vctip.exe（VS のテレメトリ。10 分以上居残る）に捕まって regress が 10 分以上止まった（2026-12-03）。
+    # 起こした本人だけを待つ（WaitForExit）。ハンドルを先に取り、終了コードが取れるようにする
+    $p = Start-Process -FilePath $File -ArgumentList $ArgList -NoNewWindow -PassThru -RedirectStandardOutput $o -RedirectStandardError $e
+    $null = $p.Handle
+    $p.WaitForExit()
     $text = @()
     foreach ($x in @($o, $e)) { if (Test-Path -LiteralPath $x) { $text += @(Get-Content -LiteralPath $x -Encoding UTF8); Remove-Item -LiteralPath $x -ErrorAction SilentlyContinue } }
     return [pscustomobject]@{ ExitCode = $p.ExitCode; Text = $text }
