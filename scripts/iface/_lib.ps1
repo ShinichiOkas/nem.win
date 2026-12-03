@@ -4,6 +4,7 @@
 #     -Planned: 仕様が「予定」と書いた物（実装に無くても欠けとは数えない）
 $ErrorActionPreference = "Stop"
 $script:Utf8 = New-Object System.Text.UTF8Encoding($false)
+. (Join-Path (Split-Path $PSScriptRoot -Parent) "lib\remove-nem-tree.ps1")   # Remove-NemTree（junction を残したまま木を消さない）
 
 #     -CaseInsensitive <属性名…>: 仕様が大文字小文字を区別しないと定める属性（HTTP のヘッダ名など）だけに付ける印。既定は全部区別する（C-x e と C-x E は別）
 function New-IfaceRec([string]$Family, [string]$Id, [hashtable]$Attrs = @{}, [switch]$Planned, [string[]]$CaseInsensitive = @()) {
@@ -49,7 +50,7 @@ function Invoke-DumpRegistry([hashtable]$Ctx) {
     $dir = Join-Path $Ctx.OutDir "registry"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $iso = Join-Path $dir "iso"
-    if (Test-Path -LiteralPath (Join-Path $iso "home")) { Remove-Item -LiteralPath (Join-Path $iso "home") -Recurse -Force }   # webview2 の子が local\ を握っていることがあるので home だけ作り直す
+    if (Test-Path -LiteralPath (Join-Path $iso "home")) { Remove-NemTree (Join-Path $iso "home") -Throw }   # webview2 の子が local\ を握っていることがあるので home だけ作り直す
     New-Item -ItemType Directory -Force -Path (Join-Path $iso "home"), (Join-Path $iso "local") | Out-Null
     # 空のプロファイルの WebView2 の初回の起動は、混んでいると 120 秒を超える（#72・#80）。暖めた雛形を写す（scripts\webview-profile.ps1）
     . (Join-Path (Split-Path $PSScriptRoot -Parent) "lock.ps1")   # 雛形を作る Get-NemWebViewTemplate が Enter-NemLock を使う（先に読む。#81）

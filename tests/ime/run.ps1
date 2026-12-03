@@ -5,9 +5,21 @@ param([switch]$Real, [switch]$NoBuild)
 $ErrorActionPreference = "Stop"
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $exe = Join-Path $root "build\nem-ime-harness.exe"
+# 子プロセスの標準出力・標準エラーは、2>&1 でパイプへ流さずファイルへ受ける（Windows PowerShell 5.1 は $ErrorActionPreference = Stop のとき、
+# ネイティブコマンドの標準エラーの 1 行を例外にして止まる。pwsh 7 は止まらない。どちらでも同じに動くように、起こし方で差をなくす）
+function Invoke-NemChild([string]$File, [string[]]$ArgList, [string]$Log) {
+    $o = $Log + ".out"; $e = $Log + ".err"
+    $p = Start-Process -FilePath $File -ArgumentList $ArgList -NoNewWindow -Wait -PassThru -RedirectStandardOutput $o -RedirectStandardError $e
+    $text = @()
+    foreach ($x in @($o, $e)) { if (Test-Path -LiteralPath $x) { $text += @(Get-Content -LiteralPath $x -Encoding UTF8); Remove-Item -LiteralPath $x -ErrorAction SilentlyContinue } }
+    return [pscustomobject]@{ ExitCode = $p.ExitCode; Text = $text }
+}
 if (-not $NoBuild) {
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "build.ps1") -Target nem-ime-harness 2>&1 | Select-Object -Last 3 | ForEach-Object { Write-Host $_ }
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe)) { Write-Host "FAIL ime-harness: 組めない"; exit 1 }
+    $self = "powershell"   # build.ps1 は Windows PowerShell 5.1 で動かす作法（呼び出し元が pwsh でも同じ）
+    $log = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ime-build-" + $PID)
+    $b = Invoke-NemChild $self @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ('"' + (Join-Path $root "build.ps1") + '"'), "-Target", "nem-ime-harness") $log
+    @($b.Text | Select-Object -Last 3) | ForEach-Object { Write-Host $_ }
+    if ($b.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $exe)) { Write-Host "FAIL ime-harness: 組めない"; exit 1 }
 }
 . (Join-Path $root "scripts\lock.ps1")
 $lock = Enter-NemLock

@@ -61,7 +61,7 @@ function Test-FsG8Launch([hashtable]$Ctx) {
     $script:G8 = @{}
     # --- A: コマンドラインの引数（+行・相対パス・ディレクトリ・無いファイル・読めないファイルの後も続く）・起動の順・*scratch* のカレントディレクトリ
     $d = Join-Path $Ctx.OutDir "fs-launch-a"
-    if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force }
+    if (Test-Path -LiteralPath $d) { Remove-NemTree $d -Throw }
     New-Item -ItemType Directory -Force -Path (Join-Path $d "home"), (Join-Path $d "local"), (Join-Path $d "work\dir1") | Out-Null
     $w = Join-Path $d "work"
     Write-F (Join-Path $w "f1.txt") "l1`nl2`nl3`nl4`nl5`n"
@@ -87,7 +87,7 @@ function Test-FsG8Launch([hashtable]$Ctx) {
     $urls["upper"] = @{ url = ("NEMAC://OPEN?path=" + [System.Uri]::EscapeDataString($f7)); files = @() }
     foreach ($k in $urls.Keys) {
         $dd = Join-Path $Ctx.OutDir ("fs-launch-url-" + $k)
-        if (Test-Path -LiteralPath $dd) { Remove-Item -LiteralPath $dd -Recurse -Force }
+        if (Test-Path -LiteralPath $dd) { Remove-NemTree $dd -Throw }
         New-Item -ItemType Directory -Force -Path (Join-Path $dd "home"), (Join-Path $dd "local") | Out-Null
         Write-F (Join-Path $dd "home\init.js") (New-FsObsInit (Join-Path $dd "home\nem.sock") (Join-Path $dd "obs.json"))
         $o = Invoke-FsLaunch $Ctx $dd @($urls[$k].url) @{} (Join-Path $dd "obs.json") $w
@@ -95,13 +95,13 @@ function Test-FsG8Launch([hashtable]$Ctx) {
     }
     # --- 外の口: remote-enabled nil・NEM_SOCKET・既定の場所・無い置き場の作成（自分だけの権限）
     $dd = Join-Path $Ctx.OutDir "fs-launch-noremote"
-    if (Test-Path -LiteralPath $dd) { Remove-Item -LiteralPath $dd -Recurse -Force }
+    if (Test-Path -LiteralPath $dd) { Remove-NemTree $dd -Throw }
     New-Item -ItemType Directory -Force -Path (Join-Path $dd "home"), (Join-Path $dd "local") | Out-Null
     Write-F (Join-Path $dd "home\custom.json") '{"remote-enabled":false}'
     Write-F (Join-Path $dd "home\init.js") (New-FsObsInit (Join-Path $dd "home\nem.sock") (Join-Path $dd "obs.json"))
     $script:G8.noremote = Invoke-FsLaunch $Ctx $dd @() @{} (Join-Path $dd "obs.json") $w
     $dd = Join-Path $Ctx.OutDir "fs-launch-envsock"
-    if (Test-Path -LiteralPath $dd) { Remove-Item -LiteralPath $dd -Recurse -Force }
+    if (Test-Path -LiteralPath $dd) { Remove-NemTree $dd -Throw }
     New-Item -ItemType Directory -Force -Path (Join-Path $dd "home"), (Join-Path $dd "local") | Out-Null
     $custom = Join-Path $dd "custom.sock"
     Write-F (Join-Path $dd "home\init.js") (New-FsObsInit $custom (Join-Path $dd "obs.json"))
@@ -109,7 +109,7 @@ function Test-FsG8Launch([hashtable]$Ctx) {
     $script:G8.envsockHomeSock = (Test-Path -LiteralPath (Join-Path $dd "home\nem.sock"))
     # 無い置き場: NEM_HOME が無いディレクトリ。外の口を開くとき作る（自分だけが読み書きできる権限）。init.js は置けないので、口の出現を待つ
     $dd = Join-Path $Ctx.OutDir "fs-launch-fresh"
-    if (Test-Path -LiteralPath $dd) { Remove-Item -LiteralPath $dd -Recurse -Force }
+    if (Test-Path -LiteralPath $dd) { Remove-NemTree $dd -Throw }
     New-Item -ItemType Directory -Force -Path (Join-Path $dd "local") | Out-Null
     $fresh = Join-Path $dd "fresh-home"
     $null = Invoke-FsLaunch $Ctx $dd @() @{ NEM_HOME = $fresh } (Join-Path $fresh "nem.sock") $w 40

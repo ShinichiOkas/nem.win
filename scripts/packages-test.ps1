@@ -258,7 +258,7 @@ try {
         }
     }
 } finally {
-    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-NemTree $work
 }
 Write-Host "[packages] $script:checks checks, $script:fail failed"
 exit $(if ($script:fail -gt 0) { 1 } else { 0 })

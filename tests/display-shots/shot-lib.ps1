@@ -57,38 +57,58 @@ public class NemBmp {
 "@
 
 $script:NemShotTmpRoot = $null
+. (Join-Path $PSScriptRoot "..\..\scripts\lib\remove-nem-tree.ps1")   # Remove-NemTree（junction を残したまま木を消さない）
+if (-not (Get-Command Enter-NemLock -ErrorAction SilentlyContinue)) { . (Join-Path $PSScriptRoot "..\..\scripts\lock.ps1") }
 
 function Start-NemShot {
     param([string]$Exe, [string]$Init, [string]$Theme = "light", [hashtable]$Env = @{}, [hashtable]$Files = @{}, [int]$Scale = 100)
-    $name = "nemshot-" + $PID + "-" + [guid]::NewGuid().ToString("N").Substring(0, 8)
-    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) $name
-    New-Item -ItemType Directory -Force -Path (Join-Path $tmp "nemhome"), (Join-Path $tmp "local") | Out-Null
-    $utf8 = New-Object System.Text.UTF8Encoding($false)
-    # Files の名前は一時の置き場からの相対（サブフォルダ可）。内容と Env の値の {TMP} は、その置き場の絶対パス（/ 区切り）に置き換わる
-    $tmpSlash = $tmp.Replace('\', '/')
-    foreach ($k in $Files.Keys) {
-        $dest = Join-Path $tmp $k
-        New-Item -ItemType Directory -Force -Path (Split-Path $dest -Parent) | Out-Null
-        [System.IO.File]::WriteAllText($dest, $Files[$k].Replace("{TMP}", $tmpSlash), $utf8)
-    }
-    [System.IO.File]::WriteAllText((Join-Path $tmp "nemhome\init.js"), $Init.Replace("{TMP}", $tmp.Replace('\', '/')), $utf8)
-    $bmp = Join-Path $tmp "shot.bmp"
-    $envs = @{ NEM_HOME = (Join-Path $tmp "nemhome"); USERPROFILE = $tmp; LOCALAPPDATA = (Join-Path $tmp "local"); NEM_NO_SHELL_REGISTER = "1"
-        NEM_NO_CLIPBOARD = "1"; NEM_NO_CREDENTIALS = "1"; NEM_SHELL_OFFSCREEN = "1"; NEM_SNAPSHOT = $bmp; NEM_SHELL_THEME = $Theme; NEM_TEST_SCALE = [string]$Scale }
-    foreach ($k in $Env.Keys) { $envs[$k] = ([string]$Env[$k]).Replace("{TMP}", $tmp) }
-    $saved = @{}
-    foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
+    # 順番待ち（この PC の資源）を先に取る。待つ間に例外（時間切れ）になっても、環境変数も一時フォルダもまだ触っていない。
+    # 取った後は、どこで失敗しても環境変数を戻し・起こしたプロセスを終わらせ・ロックと一時フォルダを返す（try/finally）。
     $lock = Enter-NemLock
-    $p = $null
+    $name = $null; $tmp = $null; $p = $null; $ok = $false
+    $saved = @{}
     try {
-        $p = Start-Process -FilePath $Exe -WorkingDirectory $tmp -PassThru
-        $null = $p.Handle
+        $name = "nemshot-" + $PID + "-" + [guid]::NewGuid().ToString("N").Substring(0, 8)
+        $tmp = Join-Path ([System.IO.Path]::GetTempPath()) $name
+        New-Item -ItemType Directory -Force -Path (Join-Path $tmp "nemhome"), (Join-Path $tmp "local") | Out-Null
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        # Files の名前は一時の置き場からの相対（サブフォルダ可）。内容と Env の値の {TMP} は、その置き場の絶対パス（/ 区切り）に置き換わる
+        $tmpSlash = $tmp.Replace('\', '/')
+        foreach ($k in $Files.Keys) {
+            $dest = Join-Path $tmp $k
+            New-Item -ItemType Directory -Force -Path (Split-Path $dest -Parent) | Out-Null
+            [System.IO.File]::WriteAllText($dest, $Files[$k].Replace("{TMP}", $tmpSlash), $utf8)
+        }
+        [System.IO.File]::WriteAllText((Join-Path $tmp "nemhome\init.js"), $Init.Replace("{TMP}", $tmp.Replace('\', '/')), $utf8)
+        $bmp = Join-Path $tmp "shot.bmp"
+        $envs = @{ NEM_HOME = (Join-Path $tmp "nemhome"); USERPROFILE = $tmp; LOCALAPPDATA = (Join-Path $tmp "local"); NEM_NO_SHELL_REGISTER = "1"
+            NEM_NO_CLIPBOARD = "1"; NEM_NO_CREDENTIALS = "1"; NEM_SHELL_OFFSCREEN = "1"; NEM_SNAPSHOT = $bmp; NEM_SHELL_THEME = $Theme; NEM_TEST_SCALE = [string]$Scale }
+        foreach ($k in $Env.Keys) { $envs[$k] = ([string]$Env[$k]).Replace("{TMP}", $tmp) }
+        try {
+            foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
+            $p = Start-Process -FilePath $Exe -WorkingDirectory $tmp -PassThru
+            $null = $p.Handle
+        } finally {
+            foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }   # 設定の途中で失敗しても、設定した分は必ず戻す
+        }
+        $h = [IntPtr]::Zero
+        for ($i = 0; $i -lt 200 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 50; if ($p.HasExited) { break }; $h = [NemShotWin]::Find([uint32]$p.Id) }
+        $ok = $true
+        return [pscustomobject]@{ Process = $p; Hwnd = $h; Tmp = $tmp; Bmp = $bmp; Lock = $lock; Name = $name }
     } finally {
-        foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
+        if (-not $ok) {   # 失敗: この関数が起こした物だけ片付ける
+            if ($p -and -not $p.HasExited) { try { $p.Kill(); $p.WaitForExit(5000) | Out-Null } catch {} }
+            Exit-NemLock $lock
+            if ($tmp) { $null = Remove-NemTree $tmp -Retry 20 -DelayMs 500 }
+        }
     }
-    $h = [IntPtr]::Zero
-    for ($i = 0; $i -lt 200 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 50; if ($p.HasExited) { break }; $h = [NemShotWin]::Find([uint32]$p.Id) }
-    return [pscustomobject]@{ Process = $p; Hwnd = $h; Tmp = $tmp; Bmp = $bmp; Lock = $lock; Name = $name }
+}
+
+# この窓（nem.exe）の WebView2 の子（msedgewebview2.exe。利用者データの置き場がこの一時フォルダの下）。コマンドラインに一意の一時の名前を持つ物だけ
+function Get-NemShotWebViewProcs($s) {
+    if (-not $s.Name) { return @() }
+    return @(Get-CimInstance -ClassName Win32_Process -Filter "Name = 'msedgewebview2.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and $_.CommandLine.Contains($s.Name) })
 }
 
 function Stop-NemShot($s) {
@@ -96,10 +116,15 @@ function Stop-NemShot($s) {
         if ($s.Hwnd -ne [IntPtr]::Zero) { [NemShotWin]::PostMessage($s.Hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
         if (-not $s.Process.WaitForExit(4000)) { $s.Process.Kill(); $s.Process.WaitForExit(5000) | Out-Null }   # この台本が起こした窓だけ
     }
+    # nem.exe の終了の後も、WebView2 の子が利用者データ（この一時フォルダの local\）を握っていることがある。自然に終わるのを待ち、残れば
+    # この一時の名前のコマンドラインを持つ子だけを終わらせ、再試行つきで消す（junction は先に外す）
+    $until = [DateTime]::UtcNow.AddSeconds(6)
+    while ([DateTime]::UtcNow -lt $until -and @(Get-NemShotWebViewProcs $s).Count -gt 0) { Start-Sleep -Milliseconds 200 }
+    foreach ($w in @(Get-NemShotWebViewProcs $s)) { try { Stop-Process -Id $w.ProcessId -Force -ErrorAction Stop } catch {} }
     Exit-NemLock $s.Lock
-    Remove-Item -LiteralPath $s.Tmp -Recurse -Force -ErrorAction SilentlyContinue
+    $gone = Remove-NemTree $s.Tmp -Retry 20 -DelayMs 500
+    if (-not $gone) { Write-Host "WARN: 撮影の一時フォルダを消せなかった（握っているプロセスが残っている）: $($s.Tmp)" }
 }
-
 # 描いた絵が落ち着くまで待って（同じ絵が 2 回続き、かつ $Ready が真）取る。起動の直後は JS の init.js が済むまで別の絵（*scratch*）で
 # 落ち着くので、$Ready（絵を受けて真偽を返す。既定: 本文に字がある）が真になるまで待つ。無ければ最後の絵（または $null）
 function Get-NemBmp($s, [int]$SettleMs = 500, [int]$TimeoutMs = 20000, [scriptblock]$Ready = $null) {

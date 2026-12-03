@@ -4,6 +4,7 @@
 #   . (Join-Path $PSScriptRoot "webview-profile.ps1")
 #   $tpl = Get-NemWebViewTemplate -Exe $Exe -Repo $repo       # 1 回だけ暖める（ランタイムの版ごと・out\webview2-template\<版>）
 #   Copy-NemWebViewProfile -Template $tpl -LocalDir "<隔離の local>"
+. (Join-Path $PSScriptRoot "lib\remove-nem-tree.ps1")   # Remove-NemTree（junction を残したまま木を消さない）
 function Get-NemWebViewRuntimeVersion {
     $k = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
     $v = (Get-ItemProperty -Path $k -ErrorAction SilentlyContinue).pv
@@ -18,7 +19,7 @@ function Get-NemWebViewTemplate([string]$Exe, [string]$Repo) {
         try { $got = $mutex.WaitOne(600000) } catch [System.Threading.AbandonedMutexException] { $got = $true }
         if (-not $got) { Write-Host "[webview-profile] WARN: 雛形の順番待ちが時間切れ"; return $null }
         if (Test-Path -LiteralPath $ready) { return $root }   # 待つ間に別の人が作った
-        if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+        if (Test-Path -LiteralPath $root) { Remove-NemTree $root }
         $local = Join-Path $root "local"
         $home1 = Join-Path $root "home"
         New-Item -ItemType Directory -Force -Path (Join-Path $home1 "scripts"), $local | Out-Null

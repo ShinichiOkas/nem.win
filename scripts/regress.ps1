@@ -24,6 +24,9 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL sync-spec の試験（tests\sync-spe
 # インストーラ（files-state.md 5.1）: 稼働中の nem は止めずに致命・自己検査が失敗なら配置しない・消してから置く（隔離・ビルドしない。tests\install\run.ps1）
 & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\install\run.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL インストーラの試験（tests\install\run.ps1）"; exit 1 }
+# 木の削除の部品 Remove-NemTree（scripts\lib\remove-nem-tree.ps1）: junction を含む木を消してもリンク先が残る（隔離した一時フォルダ・Windows PowerShell 5.1 と pwsh 7 の両方。tests\remove-tree\run.ps1）
+& $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\remove-tree\run.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL Remove-NemTree の試験（junction を含む木を消してリンク先が消える・消えない木で止まる。tests\remove-tree\run.ps1）"; exit 1 }
 # 共通仕様が OS ニュートラルであること（OS 名・OS の API・実装名・OS 流の表記・実装のソース参照が無い。検査の本体は nem.mac の scripts/spec-neutral-check.py）。
 # OS の差分は docs\osdepend\ へ・実装メモは docs\spec-*-impl-win.md へ（仕様の本文に書かない）。違反があれば仕様を直すのは nem.mac
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "spec-neutral-check.ps1")

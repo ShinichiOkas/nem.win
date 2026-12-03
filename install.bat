@@ -38,7 +38,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$v='%WV2_VER%'; $dir='%WV2_DIR%';" ^
   "$zip=Join-Path $env:TEMP ('microsoft.web.webview2.'+$v+'.zip');" ^
   "Invoke-WebRequest -Uri ('https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/'+$v+'/microsoft.web.webview2.'+$v+'.nupkg') -OutFile $zip -UseBasicParsing;" ^
-  "if (Test-Path $dir) { Remove-Item -Recurse -Force $dir };" ^
+  "if (Test-Path $dir) { . (Join-Path '%~dp0' 'scripts\lib\remove-nem-tree.ps1'); Remove-NemTree $dir -Throw };" ^
   "Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory($zip,$dir);" ^
   "Remove-Item $zip -Force"
 if errorlevel 1 goto :fail_wv2

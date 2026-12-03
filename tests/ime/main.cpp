@@ -120,6 +120,46 @@ std::wstring inputState() {
   return std::wstring(b) + all;
 }
 
+// IME の開閉・変換モード・文モードの区画（スレッドの区画と、利用者の入力方式に当たるグローバルの区画）の値。--real が操作する区画を含む。
+// 前後で変わっていないこと（利用者の IME の状態を変えていないこと）の番人。値は「型:値」（未設定は vt0）
+struct CompartmentSpec {
+  const wchar_t* name;
+  const GUID* guid;
+};
+const CompartmentSpec kCompartments[] = {
+    {L"OPENCLOSE", &GUID_COMPARTMENT_KEYBOARD_OPENCLOSE},
+    {L"CONVERSION", &GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION},
+    {L"SENTENCE", &GUID_COMPARTMENT_KEYBOARD_INPUTMODE_SENTENCE},
+};
+
+std::wstring readCompartment(ITfCompartmentMgr* mgr, const GUID& g) {
+  if (!mgr) return L"no-mgr";
+  ComPtr<ITfCompartment> c;
+  if (FAILED(mgr->GetCompartment(g, &c)) || !c) return L"no-compartment";
+  VARIANT v;
+  VariantInit(&v);
+  const HRESULT hr = c->GetValue(&v);
+  wchar_t b[64];
+  if (FAILED(hr)) swprintf_s(b, L"hr%08x", static_cast<unsigned>(hr));
+  else if (v.vt == VT_I4) swprintf_s(b, L"i4:%ld", v.lVal);
+  else swprintf_s(b, L"vt%d", static_cast<int>(v.vt));
+  VariantClear(&v);
+  return b;
+}
+
+std::wstring compartmentState() {
+  ComPtr<ITfThreadMgr> tm;
+  if (FAILED(CoCreateInstance(CLSID_TF_ThreadMgr, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&tm))) || !tm) return L"compartments: no-threadmgr";
+  ComPtr<ITfCompartmentMgr> thread, global;
+  tm.As(&thread);
+  tm->GetGlobalCompartment(&global);
+  std::wstring s;
+  for (const auto& c : kCompartments) {
+    s += std::wstring(L"thread-") + c.name + L"=" + readCompartment(thread.Get(), *c.guid) + L" ";
+    s += std::wstring(L"global-") + c.name + L"=" + readCompartment(global.Get(), *c.guid) + L" ";
+  }
+  return s;
+}
 LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) { return DefWindowProcW(h, m, w, l); }
 
 }  // namespace
@@ -139,6 +179,7 @@ int wmain(int argc, wchar_t** argv) {
   if (!hwnd) return 2;
   ShowWindow(hwnd, SW_SHOWNOACTIVATE);
   const std::wstring before = inputState();
+  const std::wstring compBefore = compartmentState();   // ime.start より前（--real が区画を触る前）の値
 
   nem::shell::Ime ime;
   nem::shell::Ime::Callbacks cb;
@@ -342,6 +383,14 @@ int wmain(int argc, wchar_t** argv) {
 
   // ---- 7. 本物の IME（--real）: スレッドに日本語の IME が有効なときだけ。ITfKeystrokeMgr へ直接渡す（SendInput ではない）
   if (real) {
+    // --real が書き換えるスレッドの区画（OPENCLOSE・CONVERSION）の元の値。終わりに必ず戻す（戻したことは最後の番人が区画の前後比較で確かめる）
+    struct Saved {
+      const GUID* guid;
+      bool had;
+      long value;
+    };
+    std::vector<Saved> savedComps;
+    ComPtr<ITfCompartmentMgr> restoreMgr;
     // このプロセスだけに日本語の IME（Microsoft IME）を有効にする（TF_IPPMF_FORPROCESS。ほかのプロセス・利用者の入力方式は変えない。
     // 前後の入力の状態は最後の番人が見る）。成り立たなければ、理由を記録して打鍵は食べられないまま進む
     ComPtr<ITfInputProcessorProfileMgr> ppm;
@@ -368,12 +417,14 @@ int wmain(int argc, wchar_t** argv) {
       // IME を開き（OPENCLOSE=1）、ひらがな・全角（CONVERSION=NATIVE|FULLSHAPE）にする。スレッドの区画だけ（このプロセスの外へは効かない）
       ComPtr<ITfCompartmentMgr> cmgr;
       tm.As(&cmgr);
+      restoreMgr = cmgr;
       auto setComp = [&](REFGUID g, long v, const wchar_t* name) {
         ComPtr<ITfCompartment> c;
         if (!cmgr || FAILED(cmgr->GetCompartment(g, &c))) return;
         VARIANT cur;
         VariantInit(&cur);
         c->GetValue(&cur);
+        savedComps.push_back({&g, cur.vt == VT_I4, cur.vt == VT_I4 ? cur.lVal : 0});
         VARIANT nv;
         VariantInit(&nv);
         nv.vt = VT_I4;
@@ -419,6 +470,26 @@ int wmain(int argc, wchar_t** argv) {
       pump(150);
       out(L"  --real: Enter 後の記録: %s\n", join(events).c_str());
     }
+    // 書き換えた区画を元へ戻す（元が未設定だった区画は ClearCompartment。戻せたかは最後の番人が前後の値で確かめる）
+    for (const auto& sv : savedComps) {
+      if (!restoreMgr) break;
+      HRESULT rh = S_OK;
+      if (sv.had) {
+        ComPtr<ITfCompartment> rc;
+        rh = restoreMgr->GetCompartment(*sv.guid, &rc);
+        if (SUCCEEDED(rh) && rc) {
+          VARIANT nv;
+          VariantInit(&nv);
+          nv.vt = VT_I4;
+          nv.lVal = sv.value;
+          rh = rc->SetValue(tipId, &nv);
+        }
+      } else {
+        rh = restoreMgr->ClearCompartment(tipId, *sv.guid);
+      }
+      out(L"  --real: 区画を元へ戻す hr=%08x\n", static_cast<unsigned>(rh));
+    }
+    restoreMgr.Reset();
   }
 
   comp.Reset();
@@ -430,6 +501,9 @@ int wmain(int argc, wchar_t** argv) {
   tm.Reset();
   const std::wstring after = inputState();
   check(before == after, L"番人: 前後で入力の状態（スレッドの入力言語・前面の窓の入力言語・入力言語の一覧）が変わっていない");
+  const std::wstring compAfter = compartmentState();
+  if (compBefore != compAfter) out(L"  区画 前: %s\n  区画 後: %s\n", compBefore.c_str(), compAfter.c_str());
+  check(compBefore == compAfter, L"番人: 前後で IME の開閉・変換モード・文モードの区画（OPENCLOSE・CONVERSION・SENTENCE。スレッドとグローバル）が変わっていない");
   DestroyWindow(hwnd);
   CoUninitialize();
   out(L"harness: %s\n", failures ? L"失敗あり" : L"すべて通った");

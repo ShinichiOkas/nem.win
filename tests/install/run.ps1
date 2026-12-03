@@ -4,6 +4,7 @@
 # ビルドはしない（-NoBuild・偽のビルドの場所・偽の自己検査の台本）。レジストリ・スタートメニューは触らない（NEM_NO_SHELL_REGISTER・-NoShortcut）。
 $ErrorActionPreference = "Stop"
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+. (Join-Path $root "scripts\lib\remove-nem-tree.ps1")
 $ps = (Get-Process -Id $PID).Path
 $work = Join-Path $root ("out\install-test\" + $PID)
 New-Item -ItemType Directory -Force -Path $work | Out-Null
@@ -121,7 +122,7 @@ try {
     if ($dummy -and -not $dummy.HasExited) { $dummy.Kill(); $dummy.WaitForExit(10000) | Out-Null }
     foreach ($x in @($helpers) + @($mainP, $agentP, $other)) { if ($x -and -not $x.HasExited) { $x.Kill(); $x.WaitForExit(10000) | Out-Null } }
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
-    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-NemTree $work
 }
 if ($failed) { Write-Host "FAIL install test: $failed"; exit 1 }
 Write-Host "OK install test"
