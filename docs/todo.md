@@ -45,7 +45,7 @@
 | 28 | Mac の仕様との突き合わせ（spec-diff・台本） | L・T・X・Y・Z | 使える | 08:18 | **08:02 版で共通の台本 38 / 38 合格（窓なし）。** 登録簿の突き合わせと仕様の全インタフェースの機械比較（iface-diff）は、実機の `--dump-registry` で毎回取る形。本物の機器・コマンドが要る行は未確認 |
 | 29 | 画面: 桁のマス目・折り返しと横スクロール・上下の移動・行番号（display.md） | W | 使える | 04:11 | 表示の台本が合格。暗い表示と拡大率は撮影で確認。罫線の線の位置・表の判定の例も実機で突き合わせた。端末の窓の描画・本物の日本語入力・実物のマウスは未確認 |
 | 30 | パッケージ（user package・ヘッダ・機能の版・`-q`・`list-packages`） | Claude Code | 使える | 01:49 | `*Packages*` のキーは Emacs の `package-menu-mode-map` に合わせた（g・r = revert-buffer。#55・#56）。実物のキーボードでの打鍵・`describe-package` の `<f1> P` は未確認。nem.mac は未反映（決定済み。Mac も同じにする。spec-sync S-71〜S-76）。#51 |
-| 31 | **操作はすべて名前付きコマンド（AD-1・AD-2。段 1〜8b）** | Claude Code | 使える | 08:02 | 検索中・置換中・y/n・前置引数・マクロ・端末・マウス・窓・OS・JS の操作がコマンドになった。`scripts\ad1-check.ps1` の基線は 149 → 11 件（残りは恒久の理由つき）。キー割り当ては `bindings.js`。起動の時に `bindings.js`・`faces.js` が読めなければ起動の誤り。実際のキーボードでの打鍵は未確認 |
+| 31 | **操作はすべて名前付きコマンド（AD-1・AD-2。段 1〜8b）** | Claude Code | 使える | 08:02 | 検索中・置換中・y/n・前置引数・マクロ・端末・マウス・窓・OS・JS の操作がコマンドになった。`scripts\ad1-check.ps1` の基線は 149 → 0 件（機能モードのキー表 37 件も `bindings.js` の宣言へ移した。「恒久の例外」は撤回）。キー割り当ては `bindings.js`。起動の時に `bindings.js`・`faces.js` が読めなければ起動の誤り。実際のキーボードでの打鍵は未確認 |
 | 32 | 検索・置換の追加キー・`occur`・`highlight-regexp` | Claude Code | 使える | 07:13 | `occur`（`occur-mode` は同梱の `occur.js`）・`highlight-regexp`・hi-lock・検索中の追加キー。実キーボードは未確認 |
 | 33 | `*Messages*` と mark ring | Claude Code | 使える | 06:48 | `message` の履歴（同じ文言は `[N times]`・1000 行）・`C-u C-SPC` で mark ring（最大 16）。Emacs に在る物（#65）。⚠ 前置キーの途中の「C-x-」が記録に残る（#81） |
 | 34 | 端末のキー・マウスの割り当て | F | 使える | 06:25 | char モードで端末の子へ渡すキーは `terminal-char` の割り当て。割り当ての無いキーはエディタのコマンド。実物の端末アプリ（agy・claude）での確認は夜間の版では未 |
