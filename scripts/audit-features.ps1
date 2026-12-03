@@ -329,7 +329,7 @@ key C-x
 key C-q
 key M-%
 dump qr-ro
-"@ @("<cursor 4>    <isearch 2-4>", "echo: I-search: fo", "<cursor 10>    <isearch 10-13>", "echo: 検索する文字列が空です", "echo: [11,12]", "echo: 1|5", "| y z z z", "echo: Replaced 3 occurrences", "| y x x x", "echo: Buffer is read-only: *scratch*")
+"@ @("<cursor 4>    <isearch 2-4>", "echo: I-search: fo", "<cursor 20>    <isearch 20-21>", "echo: 検索する文字列が空です", "echo: [11,12]", "echo: 1|5", "| y z z z", "echo: Replaced 3 occurrences", "| y x x x", "echo: Buffer is read-only: *scratch*")
 
     # §13 fill・§14 コメント
     Run-Case "fill-comment" @"

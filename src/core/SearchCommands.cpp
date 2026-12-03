@@ -28,8 +28,8 @@ Value searchCommand(Editor& ed, const CallContext& c, const wchar_t* param, bool
   Pos p = start;
   const text::SearchSpec spec = makeSpec(pattern, regex, back);
   for (long long i = 0; i < count; ++i) {
-    auto m = findOne(b, spec, p, back ? 0 : b.size());
-    if (m && regex && !back && m->start == m->end && m->start == p && p < b.size()) m = findOne(b, spec, p + 1, b.size());
+    // 空の一致も採る（Emacs の search_buffer_re は一致の終わりへ進めるだけで、空の一致を飛ばさない。count 回とも同じ位置のこともある）
+    const auto m = findOne(b, spec, p, back ? 0 : b.size());
     if (!m) throw NemError(L"Search failed: \"" + pattern + L"\"");
     p = back ? m->start : m->end;
   }
@@ -443,10 +443,18 @@ class ISearch final : public KeyState {
     b->isearchMatch.reset();
     std::optional<text::Match> m;
     try {
+      bool prevEmpty = false;
       for (long long i = 0; i < count; ++i) {
+        if (prevEmpty) {  // isearch-repeat: 前の一致が空なら 1 文字（後ろ向きは戻って）進めてから探す。端なら失敗
+          if (backward_ ? p <= 0 : p >= b->size()) {
+            m.reset();
+            break;
+          }
+          p += backward_ ? -1 : 1;
+        }
         m = findOne(*b, spec(backward_), p, backward_ ? 0 : b->size());
-        if (m && useRegex() && !backward_ && m->start == m->end && m->start == p && p < b->size()) m = findOne(*b, spec(false), p + 1, b->size());
         if (!m) break;
+        prevEmpty = m->start == m->end;
         p = backward_ ? m->start : m->end;
       }
     } catch (const NemError&) {
@@ -810,9 +818,8 @@ class ISearch final : public KeyState {
     }
     // Emacs の isearch-repeat（isearch.el 1953）: 次の検索はポイントから始める（前向きの一致のポイントは一致の末尾、後ろ向きは頭）。
     // 向きを替えたときも同じ（isearch-repeat-on-direction-change は nil）。重なる一致は 1 つの一致として次へ進む（issue #82。
-    // `aaaa` で `C-s aa C-s` は [0,2) の次に [2,4)）。一致が空のときだけ（ポイント＝isearch-other-end）、向きへ 1 文字進めてから探し、
-    // 端で進めなければ失敗にする（次の C-s／C-r で回り込む）。空の一致は正規表現（後ろ向きの正規表現は「頭が from より前」の規則なので、
-    // 1 文字戻さず from＝ポイントのままで、頭がポイントの 1 つ前以下の一致を探す）だけに出る
+    // `aaaa` で `C-s aa C-s` は [0,2) の次に [2,4)）。一致が空のときだけ（ポイント＝isearch-other-end）、向きへ 1 文字（後ろ向きは 1 文字戻って）
+    // 進めてから探し、端で進めなければ失敗にする（次の C-s／C-r で回り込む）。空の一致は正規表現だけに出る
     Pos from = b->point();
     if (b->isearchMatch) {
       const Pos mf = b->isearchMatch->first, ms = b->isearchMatch->second;
@@ -822,7 +829,7 @@ class ISearch final : public KeyState {
           ed.beep();
           return;
         }
-        if (!backward_) from += 1;
+        from += backward_ ? -1 : 1;
       }
     }
     find(ed, from);
@@ -854,11 +861,12 @@ class ISearch final : public KeyState {
   static long long stepsTo(Buffer& b, const text::SearchSpec& spec, Pos from, Pos target) {
     Pos p = from;
     for (long long n = 1; n <= 10000; ++n) {
-      auto m = findOne(b, spec, p, spec.backward ? 0 : b.size());
-      if (m && spec.regex && !spec.backward && m->start == m->end && m->start == p && p < b.size()) m = findOne(b, spec, p + 1, b.size());
+      const auto m = findOne(b, spec, p, spec.backward ? 0 : b.size());
       if (!m) return 0;
-      p = spec.backward ? m->start : m->end;
-      if (p == target) return n;
+      const Pos q = spec.backward ? m->start : m->end;
+      if (q == target) return n;
+      if (q == p) return 0;  // 空の一致で進まない（本体の count は同じ位置に留まる）
+      p = q;
     }
     return 0;
   }
@@ -902,7 +910,50 @@ class ISearch final : public KeyState {
             done = true;
           }
         }
-        if (!done) emit(backward_, repeats_ + 1);
+        if (!done) {
+          // 空の一致を重ねたとき: isearch は空の一致の次の探し始めで 1 文字進めるが（isearch-repeat）、本体の count は進めない。
+          // 進める分を forward-char（後ろ向きは backward-char）の呼び出しにして、検索の呼び出しの間に挟む（始めた位置から再生して着く形）
+          struct Step {
+            bool move;
+            long long count;
+          };
+          std::vector<Step> steps;
+          Pos p = origin_;
+          bool prevEmpty = false, ok = true;
+          for (long long i = 0; i <= repeats_ && ok; ++i) {
+            if (prevEmpty) {
+              if (backward_ ? p <= 0 : p >= b.size()) {
+                ok = false;
+                break;
+              }
+              p += backward_ ? -1 : 1;
+              steps.push_back({true, 1});
+            }
+            const auto m = findOne(b, cur, p, backward_ ? 0 : b.size());
+            if (!m) {
+              ok = false;
+              break;
+            }
+            prevEmpty = m->start == m->end;
+            p = backward_ ? m->start : m->end;
+            if (!steps.empty() && !steps.back().move) ++steps.back().count;
+            else steps.push_back({false, 1});
+          }
+          if (ok && p == target) {
+            for (const Step& s : steps) {
+              if (s.move) {
+                Invocation inv;
+                inv.name = backward_ ? L"backward-char" : L"forward-char";
+                inv.args = Value::obj();
+                calls->push_back(std::move(inv));
+              } else {
+                emit(backward_, s.count);
+              }
+            }
+          } else {
+            emit(backward_, repeats_ + 1);
+          }
+        }
       }
     } catch (const NemError&) {
       return;

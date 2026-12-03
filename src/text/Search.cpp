@@ -166,7 +166,7 @@ Status scan(const Text& t, RegexHandle& h, bool regex, U16 regionStart, U16 regi
     if (U_FAILURE(st)) break;
     const bool aligned = regex || (isBoundary(t, s) && isBoundary(t, e));
     if (aligned && !f(s, e)) return Status::ok();
-    if (!regex && (overlapping || !aligned)) {  // 1 字先から探し直す
+    if (overlapping || (!regex && !aligned)) {  // 1 字先から探し直す
       if (s + 1 > regionEnd) break;
       uregex_setRegionAndStart(h.re, regionStart, regionEnd, s + 1, &st);
     }
@@ -259,21 +259,49 @@ Result<std::optional<Match>> search(const Text& t, const SearchSpec& spec, Pos f
     return {s, std::move(found)};
   }
 
-  // 後ろ向き（from がポイント、limit は下の端）。文字列は終わりが from 以下、正規表現は頭が from より前の一致のうち
-  // 最も後ろのもの。ポイントの行から始め、見つからなければ調べる範囲を倍に広げて前へ戻る。
+  // 後ろ向き（from がポイント、limit は下の端）。文字列も正規表現も「終わりが from 以下」の一致のうち、頭が最も後ろのもの
+  // （Emacs の re-search-backward〈search.c の search_buffer_re: re_search_2 の stop にポイントを渡す〉）。
+  // 正規表現は、領域の終わりを from にして（ポイントをまたぐ・越える一致を採らない）、頭を 1 つずつ進めながら全部の一致を調べ、最後のものを採る。
+  // 後読み・\b・$ は領域の外も見る（transparent bounds）ので、ポイントの先の字も照合の手掛かりになる（Emacs の PREFETCH_NOLIMIT と同じ）。
+  // ポイントの行から始め、見つからなければ調べる範囲を倍に広げて前へ戻る。
   if (limit > from) return {Status::ok(), std::nullopt};
   const U16 lowU = t.toU16(limit);
   const U16 fromU = t.toU16(from);
-  const U16 regionEnd = spec.regex ? t.sizeU16() : fromU;
   const LineNo fromLine = t.lineOf(from);
-  U16 upper = fromU;  // 頭がこれより前の一致を探す
-  // 正規表現は下の端から重ならない一致を並べるのが仕様（features §9）。手に負える大きさなら初めから端まで戻る。
-  const bool fromHead = spec.regex && fromU - lowU <= (1 << 22);
-  for (LineNo back = fromHead ? fromLine : 0;; back = back * 2 + 1) {
+  U16 upper = fromU;  // 文字列: 頭がこれより前の一致を探す
+  U16 scanned = fromU + 1;  // 正規表現: 頭がこれ以上の所は調べ済み
+  if (spec.regex) {
+    // ポイントの近くに一致が詰まっていれば（`a` を `aaaa…` の末尾から探すなど）、頭を 1 つずつ戻して照合を直接試すほうが、全部の一致を数えるより速い。
+    // 後ろへ戻る順に試すので、最初に当たったものが頭の最も後ろの一致（Emacs の re_search_2 と同じ）
+    constexpr U16 kProbe = 48;
+    for (U16 s = fromU, n = 0; n < kProbe && s >= lowU; ++n, --s) {
+      UErrorCode st = U_ZERO_ERROR;
+      uregex_setRegion64(h.re, s, fromU, &st);
+      const UBool hit = U_SUCCESS(st) && uregex_lookingAt64(h.re, -1, &st);
+      if (U_FAILURE(st))
+        return {Status::error(L"検索に失敗しました: " + std::wstring(st == U_REGEX_STACK_OVERFLOW ? L"stack overflow" : st == U_REGEX_TIME_OUT ? L"時間がかかりすぎます" : L"ICU")),
+                std::nullopt};
+      if (hit) return {Status::ok(), readMatch(t, h.re, uregex_start64(h.re, 0, &st), uregex_end64(h.re, 0, &st))};
+      if (s == 0) break;
+    }
+  }
+  for (LineNo back = 0;; back = back * 2 + 1) {
     const LineNo line = std::max<LineNo>(0, fromLine - back);
     const U16 start = std::max(lowU, t.toU16(t.lineStart(line)));
+    if (spec.regex) {
+      if (start < scanned || start == lowU) {
+        Status s = scan(t, h, true, start, fromU, true, [&](int64_t a, int64_t b) {
+          found = readMatch(t, h.re, a, b);
+          return true;  // 頭の小さい順に全部。最後のものが採る一致
+        });
+        if (!s.isOk() || found) return {s, std::move(found)};
+        if (start == lowU) return {Status::ok(), std::nullopt};
+        scanned = start;
+      }
+      continue;
+    }
     if (start < upper || start == lowU) {
-      Status s = scan(t, h, spec.regex, start, regionEnd, true, [&](int64_t a, int64_t b) {
+      Status s = scan(t, h, false, start, fromU, true, [&](int64_t a, int64_t b) {
         if (a >= upper) return false;
         found = readMatch(t, h.re, a, b);
         return true;

@@ -130,7 +130,8 @@ struct Match {
 // from から limit（含まない）までで最初の一致。端が書記素の途中なら次の書記素の頭へ寄せる（concepts §3.1）。
 // 前へ: from <= 頭、終わり <= limit。無ければ value は nullopt（誤りではない）。
 // 後ろへ（spec.backward）: from がポイント、limit は下の端（limit <= from。ふつうは 0）。
-//   文字列は「終わりが from 以下」、正規表現は「頭が from より前」（features §12）の一致のうち最も後ろのもの。
+//   文字列も正規表現も「終わりが from 以下」（from を越える一致は採らない。Emacs の re-search-backward。features §9）の一致のうち、頭が最も後ろのもの。
+//   頭が from（空の一致）でもよい。
 // 文字列の検索は両端が書記素の境目の一致だけ。空のパターン・読めないパターンは誤り（文言は features §9・§12）。
 Result<std::optional<Match>> search(const Text& t, const SearchSpec& spec, Pos from, Pos limit);
 // 大小の区別の規則（features §11）: パターンに大文字があるか。正規表現ではエスケープの文字を数えない。

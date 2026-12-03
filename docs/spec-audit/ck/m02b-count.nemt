@@ -51,9 +51,9 @@ call search-backward {"string":"ab","count":-2} => 8
 call re-search-forward {"regexp":"a.","count":-3} => 0
 call re-search-backward {"regexp":"a.","count":-1} => 2
 call re-search-backward {"regexp":"a.","count":0} => 2
-# 空の一致で止まらない
+# 空の一致も採る（Emacs の search_buffer_re。ポイントは動かない）
 call goto-char {"position":0}
-call re-search-forward {"regexp":"x*","count":3} => 3
+call re-search-forward {"regexp":"x*","count":3} => 0
 # 大小: 小文字だけは区別しない
 call erase-buffer
 call insert {"text":"Ab ab"}
