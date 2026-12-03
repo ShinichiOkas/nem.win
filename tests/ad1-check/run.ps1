@@ -342,7 +342,17 @@ finally {
     Remove-Item -Recurse -Force -LiteralPath $work -ErrorAction SilentlyContinue
 }
 Write-Host ("ad1-check 変異試験: {0} 件中 {1} 件が失敗" -f $script:total, $script:failed)
-# 全件が走ったことの確かめ（0 件・途中で終わった走りを合格にしない。#120 併せて確認）: 2026-12-03 の実測は 175 件。試験を足したときは下限も実測に合わせて上げる（減らす変更は意図して直す）
-$mutationFloor = 175
-if ($script:total -lt $mutationFloor) { Write-Host ("FAIL ad1-check 変異試験が {0} 件しか走っていない（下限 {1}。途中で終わった・場面が抜けた）" -f $script:total, $mutationFloor); exit 1 }
-exit $(if ($script:failed) { 1 } else { 0 })
+# 全件が走ったことの確かめ（0 件・途中で終わった走りを合格にしない）。下限は固定値でなく、この試験自身の定義をその場で数えた値（構文木）:
+# Case・Expect の呼びの場所（関数 Case・Expect の定義の中は除く）と、関数 Expect の外の `$script:total++` の場所は、どれも 1 回は走る。ループの回数は含めない（実走の件数 >= 定義の件数）。
+# 場面を足せば下限は自動で上がり、場面を消せば自動で下がる。途中で終われば実走が定義の数を下回って失敗になる
+$selfTk = $null; $selfEr = $null
+$selfAst = [System.Management.Automation.Language.Parser]::ParseFile($PSCommandPath, [ref]$selfTk, [ref]$selfEr)
+$defRanges = @($selfAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -in @("Case", "Expect") }, $true) | ForEach-Object { , @($_.Extent.StartOffset, $_.Extent.EndOffset) })
+$outsideDefs = { param($n) -not (@($defRanges | Where-Object { $n.Extent.StartOffset -ge $_[0] -and $n.Extent.EndOffset -le $_[1] }).Count) }
+$siteCalls = @($selfAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -in @("Case", "Expect") }, $true) | Where-Object { & $outsideDefs $_ })
+$siteIncs = @($selfAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.UnaryExpressionAst] -and $n.TokenKind -eq "PostfixPlusPlus" -and $n.Child.Extent.Text -eq '$script:total' }, $true) | Where-Object { & $outsideDefs $_ })
+$mutationFloor = $siteCalls.Count + $siteIncs.Count
+if ($selfEr -and $selfEr.Count) { Write-Host "FAIL ad1-check 試験自身を構文木にできない"; exit 1 }
+if ($mutationFloor -lt 100) { Write-Host ("FAIL ad1-check 定義の数え方が壊れている（{0} 件。Case・Expect の呼びが読めていない）" -f $mutationFloor); exit 1 }
+Write-Host ("ad1-check 変異試験の定義の数 {0} 件（下限）・実走 {1} 件" -f $mutationFloor, $script:total)
+if ($script:total -lt $mutationFloor) { Write-Host ("FAIL ad1-check 変異試験が {0} 件しか走っていない（下限 {1}。途中で終わった・場面が抜けた）" -f $script:total, $mutationFloor); exit 1 }exit $(if ($script:failed) { 1 } else { 0 })
