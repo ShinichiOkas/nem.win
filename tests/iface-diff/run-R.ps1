@@ -59,6 +59,8 @@ public static class P {
         Copy-Item -Force $specReg (Join-Path $r "docs\spec\generated")
         Copy-Item -Force (Join-Path $repo "scripts\iface-diff.ps1") (Join-Path $r "scripts")
         Copy-Item -Force (Join-Path $repo "scripts\lock.ps1") (Join-Path $r "scripts")
+        New-Item -ItemType Directory -Force -Path (Join-Path $r "scripts\lib") | Out-Null   # _lib.ps1 が scripts\lib\remove-nem-tree.ps1 を読む
+        Copy-Item -Force (Join-Path $repo "scripts\lib\*.ps1") (Join-Path $r "scripts\lib")
         # scripts\iface\_lib.ps1 の Invoke-DumpRegistry は lock.ps1・webview-profile.ps1 を読み、暖めた WebView2 の雛形を探す。偽の exe は暖められないので、
         # 「できた」印だけの空の雛形を置く（置かないと偽の exe で暖めを 3 回試して遅く、WARN を出す）
         Copy-Item -Force (Join-Path $repo "scripts\webview-profile.ps1") (Join-Path $r "scripts")
