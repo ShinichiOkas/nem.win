@@ -161,6 +161,22 @@
   eq("defineKeymap no parent", err(function () { nem.defineKeymap("jsapi-map2", {parent: "no-such-map", keys: {}}); }),
      "Error: defineKeymap: 親のキーマップ no-such-map がありません");
   eq("defineKeymap no name", err(function () { nem.defineKeymap("", {keys: {}}); }), "Error: defineKeymap: name が要ります");
+  // キーマップの名前がメジャーモードの名前のときは、そのモードのキーマップ（ad1-commands §5.5 の 3。js-api §3.2）
+  eq("defineKeymap mode parent", err(function () { nem.defineKeymap("text-mode", {parent: "global", keys: {}}); }),
+     "Error: defineKeymap: text-mode はモードのキーマップで、親は付けられない（モードの親を使う）");
+  nem.defineKeymap("text-mode", {keys: {"C-c 3": "js-hello"}});
+  nem.bindKey("C-c 2", "js-hello", {keymap: "text-mode"});
+  TT.buffer("c6");
+  nem.keys("C-c 3");
+  eq("mode keymap is off while the mode is not active", nem.bufferString(), "");
+  nem.call("text-mode");
+  nem.keys("C-c 3");
+  eq("defineKeymap on a mode name binds in that mode", nem.bufferString(), "hi");
+  TT.buffer("c7");
+  nem.call("text-mode");
+  nem.keys("C-c 2");
+  eq("bindKey keymap mode name", nem.bufferString(), "hi");
+  nem.call("fundamental-mode");
 
   // §3.2 defineCommand
   nem.defineCommand("js-args", function (args) { return "n=" + (args.n || 3); }, "doc of js-args");
