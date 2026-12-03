@@ -14,6 +14,8 @@ $goodOut = "[drive] exit=0`n[drive] NEM_HOME に残った物: なし`n##### dump
 # ---- 1. 判定の部品
 $p = Get-DriveCaseProblems -Out $goodOut -Code 0 -Expect @("hello")
 Check "（対照）期待が出ていて drive が正常なら合格" ($p.Count -eq 0) ($p -join " / ")
+$pw = @(Get-DriveCaseProblems -Out $goodOut -Code 0 -NoExpect)
+Check "（対照）@() で受けても、問題 0 件は Count 0（配列を包んで 1 件に見せない。Test-Sections の受け方）" ($pw.Count -eq 0) "Count=$($pw.Count)"
 $p = Get-DriveCaseProblems -Out ("[drive] FAIL: timeout`nhello`n") -Code 1 -Expect @("hello")
 Check "変異: [drive] FAIL: timeout と exit 1 は、期待の文字列が出ていても失敗" ($p.Count -ge 2) ($p -join " / ")
 $p = Get-DriveCaseProblems -Out ("[drive] exit=3`n##### dump a`nhello`n") -Code 0 -Expect @("hello")

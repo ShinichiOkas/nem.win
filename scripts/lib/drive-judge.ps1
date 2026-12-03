@@ -19,7 +19,7 @@ function Get-DriveCaseProblems {
     foreach ($m in [regex]::Matches($Out, '(?m)^##### (step-error|key-error)\r?\n(.*)$')) { $p.Add("$($m.Groups[1].Value): $($m.Groups[2].Value.TrimEnd())") }
     foreach ($e in $Expect) { $s = $e.Replace("{W}", $Work); if (-not $Out.Contains($s)) { $p.Add("無い: $e") } }
     foreach ($f in $Forbid) { $s = $f.Replace("{W}", $Work); if ($Out.Contains($s)) { $p.Add("あってはならない: $f") } }
-    , @($p)
+    $p.ToArray()   # 配列を包まずに返す（呼ぶ側は @() で受ける。包むと、問題が 0 件でも @(...).Count が 1 になり、全部の場面が空の失敗になった）
 }
 function Assert-DriveCaseDefinition {
     param([string]$Name, [string[]]$Expect = @(), [switch]$NoExpect, [hashtable]$Seen)
