@@ -30,7 +30,7 @@ function Invoke-FsG5SuperOnce([hashtable]$Ctx) {
     $d = New-FsHome $Ctx "super" {
         param($h)
         $w = Join-Path (Split-Path $h -Parent) "work"
-        if (Test-Path -LiteralPath $w) { Remove-NemTree $w -Throw }
+        if (Test-Path -LiteralPath $w) { $null = Remove-NemTree $w -Throw }
         New-Item -ItemType Directory -Force -Path $w | Out-Null
         foreach ($n in @("e1", "d1", "a", "c", "k1", "k2", "k3", "k4", "k5", "s1", "s2", "s3", "m1", "m2", "m3", "m4", "q1")) { Write-F (Join-Path $w "$n.txt") "orig`n" }
     }

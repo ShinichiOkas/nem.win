@@ -260,7 +260,7 @@ try {
         }
     }
 } finally {
-    Remove-NemTree $work
+    $null = Remove-NemTree $work
 }
 Write-Host "[packages] $script:checks checks, $script:fail failed"
 if (-not (Complete-NemOnly "シナリオ")) { exit 1 }   # 実行したシナリオが 0 件・当たらない指定は偽の合格にしない

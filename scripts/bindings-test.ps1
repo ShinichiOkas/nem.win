@@ -118,7 +118,7 @@ try {
     Check "init.origin" $out.Contains("定義した場所: init.js") "init.js の割り当ての定義した場所が init.js でない"
     Check "init.no-startup-error" (-not $out.Contains($kErr)) "init.js の割り当てで起動の誤りが出ている"
 } finally {
-    Remove-NemTree $work
+    $null = Remove-NemTree $work
 }
 if ($script:fail -gt 0) { Write-Host "[bindings] FAIL $($script:fail) 件"; exit 1 }
 Write-Host "[bindings] OK"

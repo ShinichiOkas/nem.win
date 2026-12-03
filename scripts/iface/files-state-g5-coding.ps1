@@ -9,7 +9,7 @@ function Test-FsG5Read([hashtable]$Ctx) {
     $d = New-FsHome $Ctx "coding" {
         param($h)
         $w = Join-Path (Split-Path $h -Parent) "work"
-        if (Test-Path -LiteralPath $w) { Remove-NemTree $w -Throw }
+        if (Test-Path -LiteralPath $w) { $null = Remove-NemTree $w -Throw }
         New-Item -ItemType Directory -Force -Path $w | Out-Null
         Write-B (Join-Path $w "bom.txt") ([byte[]](0xEF, 0xBB, 0xBF) + $u8.GetBytes("h" + [char]0xE9 + "llo`n"))
         Write-B (Join-Path $w "sjis.txt") ($cp.GetBytes(([string][char]0x65E5) + [char]0x672C + [char]0x2460 + [char]0xFF5E + "`r`nx`r`n"))
@@ -66,7 +66,7 @@ function Test-FsG5Write([hashtable]$Ctx) {
     $d = New-FsHome $Ctx "write" {
         param($h)
         $w = Join-Path (Split-Path $h -Parent) "work"
-        if (Test-Path -LiteralPath $w) { Remove-NemTree $w -Throw }
+        if (Test-Path -LiteralPath $w) { $null = Remove-NemTree $w -Throw }
         New-Item -ItemType Directory -Force -Path $w | Out-Null
         Write-F (Join-Path $w "a\n.txt") "aa`n"
         Write-F (Join-Path $w "b\keep.txt") "bb`n"

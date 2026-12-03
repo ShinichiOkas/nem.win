@@ -122,7 +122,7 @@ try {
     if ($dummy -and -not $dummy.HasExited) { $dummy.Kill(); $dummy.WaitForExit(10000) | Out-Null }
     foreach ($x in @($helpers) + @($mainP, $agentP, $other)) { if ($x -and -not $x.HasExited) { $x.Kill(); $x.WaitForExit(10000) | Out-Null } }
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
-    Remove-NemTree $work
+    $null = Remove-NemTree $work
 }
 if ($failed) { Write-Host "FAIL install test: $failed"; exit 1 }
 Write-Host "OK install test"

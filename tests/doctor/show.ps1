@@ -12,7 +12,7 @@ $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if (-not $Exe) { $Exe = Join-Path $repo "out\nem\nem.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 if (-not $Work) { $Work = Join-Path $repo "out\doctor-show" }
-if (Test-Path -LiteralPath $Work) { Remove-NemTree $Work -Throw }
+if (Test-Path -LiteralPath $Work) { $null = Remove-NemTree $Work -Throw }
 New-Item -ItemType Directory -Force -Path (Join-Path $Work "nemhome"), (Join-Path $Work "local") | Out-Null
 $Work = (Resolve-Path -LiteralPath $Work).Path
 $utf8 = New-Object System.Text.UTF8Encoding($false)

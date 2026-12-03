@@ -19,7 +19,7 @@ function Get-NemWebViewTemplate([string]$Exe, [string]$Repo) {
         try { $got = $mutex.WaitOne(600000) } catch [System.Threading.AbandonedMutexException] { $got = $true }
         if (-not $got) { Write-Host "[webview-profile] WARN: 雛形の順番待ちが時間切れ"; return $null }
         if (Test-Path -LiteralPath $ready) { return $root }   # 待つ間に別の人が作った
-        if (Test-Path -LiteralPath $root) { Remove-NemTree $root }
+        if (Test-Path -LiteralPath $root) { $null = Remove-NemTree $root }
         $local = Join-Path $root "local"
         $home1 = Join-Path $root "home"
         New-Item -ItemType Directory -Force -Path (Join-Path $home1 "scripts"), $local | Out-Null

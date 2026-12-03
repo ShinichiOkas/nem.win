@@ -7,7 +7,7 @@
 function New-IfaceHome([hashtable]$Ctx, [string]$Name, [scriptblock]$Setup = $null) {
     $dir = Join-Path $Ctx.OutDir ("drive-" + $Name)
     $homeDir = Join-Path $dir "home"   # webview2 の子が local\ を握っていることがある。作り直すのは home（状態の置き場）だけ
-    if (Test-Path -LiteralPath $homeDir) { Remove-NemTree $homeDir -Throw }
+    if (Test-Path -LiteralPath $homeDir) { $null = Remove-NemTree $homeDir -Throw }
     New-Item -ItemType Directory -Force -Path (Join-Path $dir "home"), (Join-Path $dir "local") | Out-Null
     if ($Setup) { & $Setup (Join-Path $dir "home") }
     $dir

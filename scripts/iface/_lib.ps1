@@ -50,7 +50,7 @@ function Invoke-DumpRegistry([hashtable]$Ctx) {
     $dir = Join-Path $Ctx.OutDir "registry"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $iso = Join-Path $dir "iso"
-    if (Test-Path -LiteralPath (Join-Path $iso "home")) { Remove-NemTree (Join-Path $iso "home") -Throw }   # webview2 の子が local\ を握っていることがあるので home だけ作り直す
+    if (Test-Path -LiteralPath (Join-Path $iso "home")) { $null = Remove-NemTree (Join-Path $iso "home") -Throw }   # webview2 の子が local\ を握っていることがあるので home だけ作り直す
     New-Item -ItemType Directory -Force -Path (Join-Path $iso "home"), (Join-Path $iso "local") | Out-Null
     # 空のプロファイルの WebView2 の初回の起動は、混んでいると 120 秒を超える（#72・#80）。暖めた雛形を写す（scripts\webview-profile.ps1）
     . (Join-Path (Split-Path $PSScriptRoot -Parent) "lock.ps1")   # 雛形を作る Get-NemWebViewTemplate が Enter-NemLock を使う（先に読む。#81）
