@@ -33,6 +33,7 @@
 #include <vector>
 
 #include "ShellDrop.h"
+#include "InputMethods.h"
 #include "ShellIme.h"
 #include "ShellKeys.h"
 #include "ShellLaunch.h"
@@ -1215,6 +1216,12 @@ void Shell::shareText(FrameId frame, const std::wstring& title, const std::wstri
   Impl* p = impl_.get();
   p->post([p, frame, title, text] { p->doShare(frame, title, text); });
 }
+void Shell::toggleInputMethod() {
+  Impl* p = impl_.get();
+  p->post([p] { p->ime.toggleOpen(); });
+}
+std::vector<std::wstring> Shell::inputMethods() { return listInputMethods(); }
+bool Shell::selectInputMethod(const std::wstring& name) { return nem::shell::selectInputMethod(name); }
 void Shell::dragText(FrameId, const std::wstring& text) {
   Impl* p = impl_.get();
   p->post([p, text] { p->doDrag(text); });

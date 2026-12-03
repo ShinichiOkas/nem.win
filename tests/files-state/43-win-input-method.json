@@ -1,0 +1,26 @@
+{
+  "name": "43-win-input-method",
+  "doc": "nem.win の自前の台本: 入力法（OS の入力ソース）。toggle-input-method（C-\\）・isearch 中の C-\\ と C-^（検索を一時やめて入力ソースを選び、検索を続ける）。試験では OS に触れない代わりの入力ソース（Fake English・Fake Japanese）を使う",
+  "steps": [
+    {"call": "insert", "args": {"text": "abc"}, "expect": 3},
+    {"call": "beginning-of-buffer"},
+    {"keys": "C-\\"},
+    {"call": "current-message", "expect": "Input method toggled"},
+    {"call": "toggle-input-method", "args": {"method": "Fake Japanese"}, "expect": null},
+    {"call": "current-message", "expect": "Input method: Fake Japanese"},
+    {"call": "toggle-input-method", "args": {"method": "No Such"}, "error": true},
+    {"keys": "C-s"},
+    {"type": "b"},
+    {"keys": "C-\\"},
+    {"call": "current-message", "expect": "Input method toggled"},
+    {"type": "c"},
+    {"call": "point", "expect": 3},
+    {"keys": "C-^"},
+    {"type": "Fake English"},
+    {"keys": "RET"},
+    {"call": "current-message", "expect": "Input method: Fake English"},
+    {"call": "point", "expect": 3},
+    {"keys": "C-g"},
+    {"call": "point", "expect": 0}
+  ]
+}

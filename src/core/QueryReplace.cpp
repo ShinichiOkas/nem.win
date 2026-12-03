@@ -14,15 +14,49 @@
 namespace nem::core {
 namespace {
 
+// 再生が r・w（再帰編集）で止まっている置換（続きは query-replace-continue。再帰編集の中のコマンドは、その間に別の呼び出しとして再生される）
+class QueryReplace;
+std::shared_ptr<QueryReplace>& pausedSession() {
+  static std::shared_ptr<QueryReplace> s;
+  return s;
+}
+
+std::vector<std::wstring> editsOf(const CallContext& ctx) {
+  std::vector<std::wstring> out;
+  if (const Value* v = ctx.args.get(L"edits"); v && v->isList())
+    for (const Value& x : v->list)
+      if (x.isString()) out.push_back(x.s);
+  return out;
+}
+
 class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
  public:
-  QueryReplace(Editor& ed, std::wstring from, std::wstring to, bool regex) : ed_(ed), from_(std::move(from)), to_(std::move(to)), regex_(regex) {
+  // delimited: 語の境目に挟まれた一致だけ（Emacs の perform-replace の delimited-flag。検索語を \b…\b の正規表現にする。置換の文字列は regex の指定のまま）。
+  // backward: 後ろ向きに（ポイント〔領域があれば領域の終わり〕から先頭〔領域の始め〕へ）一致を尋ねる
+  QueryReplace(Editor& ed, std::wstring from, std::wstring to, bool regex, bool delimited = false, bool backward = false)
+      : ed_(ed), from_(std::move(from)), to_(std::move(to)), regex_(regex), delimited_(delimited), backward_(backward) {
+    initialTo_ = to_;
     Buffer& b = ed.working();
     buffer_ = b.id;
     if (b.readOnly()) throw NemError(L"Buffer is read-only: " + b.name);
     if (from_.empty()) throw NemError(L"検索する文字列が空です");
-    spec_ = makeSpec(from_, regex_, false);
-    Pos start = b.point(), end = b.size();
+    std::wstring pattern = from_;
+    bool asRegex = regex_;
+    if (delimited_) {
+      if (!regex_) {
+        std::wstring q;
+        for (wchar_t c : from_) {
+          if (c > 32 && c < 127 && !((c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z'))) q += L'\\';
+          q += c;
+        }
+        pattern = q;
+      }
+      pattern = L"\\b(?:" + pattern + L")\\b";
+      asRegex = true;
+    }
+    spec_ = makeSpec(pattern, asRegex, backward_);
+    spec_.caseFold = !text::patternHasUppercase(from_, regex_);
+    Pos start = backward_ ? 0 : b.point(), end = backward_ ? b.point() : b.size();
     if (b.markActive) {
       if (auto r = b.region()) {
         start = r->first;
@@ -30,8 +64,13 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
       }
     }
     b.markActive = false;
-    end_ = b.text.addMarker(end, text::InsertionType::Advance);
-    next_ = start;
+    if (backward_) {
+      end_ = b.text.addMarker(start, text::InsertionType::Stay);  // 後ろ向きでは、範囲の始めが下限
+      next_ = end;
+    } else {
+      end_ = b.text.addMarker(end, text::InsertionType::Advance);
+      next_ = start;
+    }
   }
   ~QueryReplace() { release(); }
 
@@ -41,6 +80,23 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
     if (!b) return false;
     Pos from = next_;
     const Pos limit = b->text.markerPos(end_);
+    if (backward_) {
+      for (;;) {
+        if (from < limit) return false;
+        auto m = findOne(*b, spec_, from, limit);
+        if (!m) return false;
+        if (m->start == m->end) {
+          if (m->start <= limit) return false;
+          from = m->start - 1;
+          continue;
+        }
+        current_ = *m;
+        b->setPoint(m->start);
+        b->isearchMatch = std::make_pair(m->start, m->end);
+        if (Window* w = ed_.windowShowing(buffer_)) w->followCursor = true;
+        return true;
+      }
+    }
     for (;;) {
       if (from > limit) return false;
       auto m = findOne(*b, spec_, from, limit);
@@ -66,8 +122,8 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
     b->replace(current_.start, current_.end, with);
     const Pos after = current_.end + (b->size() - before);
     lastNewEnd_ = after;
-    next_ = after;
-    b->setPoint(after);
+    next_ = backward_ ? current_.start : after;  // 後ろ向きは、置換した一致の頭から前へ
+    b->setPoint(backward_ ? current_.start : after);
     b->isearchMatch.reset();
     replacedHere_ = true;
     ++count_;
@@ -78,8 +134,9 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
     Buffer* b = ed_.buffer(buffer_);
     if (!b) return false;
     auto go = [&] {
-      if (!replacedHere_) next_ = current_.end;
-      history_.push_back({current_.start, lastNewEnd_, replacedHere_, lastOriginal_});
+      if (backward_) next_ = current_.start;
+      else if (!replacedHere_) next_ = current_.end;
+      history_.push_back({current_.start, lastNewEnd_, replacedHere_, lastOriginal_, current_.end});
       replacedHere_ = false;
       return advance();
     };
@@ -104,13 +161,24 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
           ed_.beep();
           return true;
         }
-        next_ = history_.back().start;
+        next_ = backward_ ? (history_.back().replaced ? history_.back().newEnd : history_.back().origEnd) : history_.back().start;
         history_.pop_back();
         replacedHere_ = false;
         return advance();
       case L'u': undo(false); return true;
       case L'U': undo(true); return true;
       case L'q': return false;
+      case L'e': {  // 置換する文字列を edits の次の 1 つに替えて、この一致をそれで置換する（以降もその文字列。再生用。対話の e は QueryReplaceState::editReplacement）
+        if (editIndex_ >= edits_.size()) return true;
+        to_ = edits_[editIndex_++];
+        return answer(L'y');
+      }
+      case L'r':  // 再帰編集に入る（再生では、ここで止めて続き query-replace-continue を待つ）
+      case L'w':  // 一致を消してから再帰編集に入る
+        if (a == L'w') deleteCurrent();
+        paused_ = true;
+        pausedDeleted_ = a == L'w';
+        return false;
       default: return true;
     }
   }
@@ -162,9 +230,9 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
   const std::wstring& replacement() const { return to_; }
 
   // C-r・C-w の再帰編集の後: いまの一致の頭から探し直す（編集で位置が動いていてもよい）。C-w は一致を消してあるので、そこから次へ
-  void resumeAfterEdit(bool deleted) {
+  bool resumeAfterEdit(bool deleted) {
     Buffer* b = ed_.buffer(buffer_);
-    if (!b) return;
+    if (!b) return false;
     const Pos p = std::min<Pos>(current_.start, b->size());
     if (deleted) {
       // 消した所に書いた物を「置換した」とみなす: 同じ質問のまま（y・SPC で次へ）
@@ -176,11 +244,11 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
       ++count_;
       b->setPoint(p);
       b->isearchMatch.reset();
-    } else {
-      next_ = p;
-      replacedHere_ = false;
-      advance();
+      return true;
     }
+    next_ = p;
+    replacedHere_ = false;
+    return advance();
   }
   // C-w: 一致を消す（再帰編集に入る前）
   void deleteCurrent() {
@@ -198,11 +266,17 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
     if (!b) return L"";
     std::wstring out = L"--- " + b->name + L"\n+++ " + b->name + L"\n";
     Pos from = replacedHere_ ? next_ : current_.start;
-    const Pos limit = b->text.markerPos(end_);
+    Pos limit = b->text.markerPos(end_);
+    if (backward_) {  // 後ろ向きは、範囲の始めからいまの一致の末尾までを前向きに数える
+      from = limit;
+      limit = current_.end;
+    }
+    text::SearchSpec fwd = spec_;
+    fwd.backward = false;
     std::map<LineNo, std::vector<text::Match>> byLine;
     for (int guard = 0; guard < 100000; ++guard) {
       if (from > limit) break;
-      auto m = findOne(*b, spec_, from, limit);
+      auto m = findOne(*b, fwd, from, limit);
       if (!m) break;
       if (m->start == m->end) {
         from = m->start + 1;
@@ -242,16 +316,52 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
   long long count() const { return count_; }
   bool canGoBack() const { return !history_.empty(); }
   void note(wchar_t a) { answers_ += a; }
+  // 対話の e: 置換する文字列を替えた（再生では edits の次の 1 つで同じことをする）
+  void noteEdit(const std::wstring& to) {
+    answers_ += L'e';
+    edits_.push_back(to);
+  }
+  bool paused() const { return paused_; }
+  bool pausedDeleted() const { return pausedDeleted_; }
+  void resume() { paused_ = false; }
+  void setEdits(std::vector<std::wstring> e) {
+    edits_ = std::move(e);
+    editIndex_ = 0;
+  }
+  void markContinued() { continued_ = true; }
+  bool continued() const { return continued_; }
+  // 再帰編集に入るとき: ここまでの分を 1 つの呼び出しとして記録の口へ流し（marker は r か w）、続きの分を新しく始める
+  // （再帰編集の中のコマンドは、この後に記録される。再生はここで止まり、query-replace-continue が続ける）
+  void recordSegmentForEdit(wchar_t marker) {
+    answers_ += marker;
+    record();
+    answers_.clear();
+    edits_.clear();
+    continued_ = true;
+  }
   // 対話で終えたときに、応答の列ごと 1 つの呼び出しとして記録の口へ流す
   void record() {
     if (!ed_.commands().invocationObserver) return;
     Invocation inv;
-    inv.name = regex_ ? L"query-replace-regexp" : L"query-replace";
-    inv.args = Value::obj({{L"from", Value::string(from_)}, {L"to", Value::string(to_)}, {L"answers", Value::string(answers_)}});
+    if (continued_) {
+      inv.name = L"query-replace-continue";
+      inv.args = Value::obj({{L"answers", Value::string(answers_)}});
+    } else {
+      inv.name = regex_ ? L"query-replace-regexp" : L"query-replace";
+      inv.args = Value::obj({{L"from", Value::string(from_)}, {L"to", Value::string(initialTo_)}, {L"answers", Value::string(answers_)}});
+      if (delimited_) inv.args.set(L"delimited", Value::boolean(true));
+      if (backward_) inv.args.set(L"backward", Value::boolean(true));
+    }
+    if (!edits_.empty()) {
+      Value a = Value::array();
+      for (const std::wstring& s : edits_) a.list.push_back(Value::string(s));
+      inv.args.set(L"edits", a);
+    }
     ed_.commands().invocationObserver(inv);
   }
   std::wstring prompt() const {
-    return std::wstring(L"Query replacing ") + (regex_ ? L"regexp " : L"") + from_ + L" with " + to_ + L": (? for help)";
+    return std::wstring(L"Query replacing ") + (backward_ ? L"backward " : L"") + (delimited_ ? L"word " : L"") + (regex_ ? L"regexp " : L"") + from_ + L" with " + to_ +
+           L": (? for help)";
   }
 
  private:
@@ -265,6 +375,7 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
   BufferId buffer_;
   std::wstring from_, to_;
   bool regex_;
+  bool delimited_ = false, backward_ = false;
   text::SearchSpec spec_;
   text::MarkerId end_{};
   text::Match current_;
@@ -275,11 +386,17 @@ class QueryReplace : public std::enable_shared_from_this<QueryReplace> {
     Pos start = 0, newEnd = 0;   // 通った一致の頭と、置換した後の末尾
     bool replaced = false;
     std::wstring original;       // 置換する前の文字列（u・U で戻す）
+    Pos origEnd = 0;             // 通った一致の（置換する前の）末尾（後ろ向きの ^ が戻る先）
   };
   std::vector<Entry> history_;
   std::wstring lastOriginal_;
   Pos lastNewEnd_ = 0;
   std::wstring answers_;
+  std::wstring initialTo_;                  // 最初の to（e で替える前。記録する）
+  std::vector<std::wstring> edits_;         // e で入れた置換の文字列（記録・再生）
+  std::size_t editIndex_ = 0;               // 再生で次に使う edits_ の位置
+  bool paused_ = false, pausedDeleted_ = false;  // 再生で r・w に着いて止まっている（続きは query-replace-continue）
+  bool continued_ = false;                  // 再帰編集の後の続き（記録は query-replace-continue）
 };
 
 // 再帰編集（Emacs の recursive-edit）の間のキー状態。割り当ての無いキーは終えずに普通に処理される（passesThrough）。
@@ -332,7 +449,8 @@ class QueryReplaceState final : public KeyState {
       self->suspended_ = false;
       e->pushKeyState(self);
       self->q_->setReplacement(to);
-      self->answer(*e, L'y');
+      self->q_->noteEdit(to);
+      self->answerNoNote(*e, L'y');
     };
     r.cancel = [e, self] {
       self->suspended_ = false;
@@ -347,6 +465,12 @@ class QueryReplaceState final : public KeyState {
     const auto self = ed.keyState<QueryReplaceState>();
     Editor* e = &ed;
     if (deleteMatch) q_->deleteCurrent();
+    // ここまでの分を先に記録する（再帰編集の中のコマンドが、この後に記録されて順序が合う）
+    {
+      const auto q = q_;
+      const wchar_t marker = deleteMatch ? L'w' : L'r';
+      ed.afterCommand([q, marker] { q->recordSegmentForEdit(marker); });
+    }
     suspended_ = true;
     ed.popKeyState(this);
     ed.pushKeyState(std::make_shared<RecursiveEditState>([e, self, deleteMatch](bool aborted) {
@@ -379,6 +503,12 @@ class QueryReplaceState final : public KeyState {
     if (!more) exitWithRecord(ed);
     ed.dirty = true;
   }
+  // e の置換: 答えの列には noteEdit で積み済み（y は積まない）
+  void answerNoNote(Editor& ed, wchar_t a) {
+    ed.clearMessage();
+    if (!q_->answer(a)) exitWithRecord(ed);
+    ed.dirty = true;
+  }
   // query-replace-exit 以外で終わる（. ! で全部済んだ）・quit: 結果の記録とまとめのメッセージ
   void exitWithRecord(Editor& ed) {
     const auto keep = q_;
@@ -390,6 +520,10 @@ class QueryReplaceState final : public KeyState {
   void quit(Editor& ed) {
     const auto keep = q_;
     ed.popKeyState(this);
+    if (keep->continued()) {  // 再帰編集で始まった続き: 止まっている再生を終わらせる q を記録する
+      keep->note(L'q');
+      recordAfter(ed, keep);
+    }
     keep->finish();
     ed.message(L"Quit");
   }
@@ -416,12 +550,17 @@ void registerQueryReplaceCommands(Editor& ed) {
   Editor* e = &ed;
   auto replacer = [e](const std::wstring& name, bool regex) {
     Command& c = e->implement(name, [e, regex](const CallContext& ctx) {
-      auto q = std::make_shared<QueryReplace>(*e, ctx.string(L"from"), ctx.string(L"to"), regex);
+      auto q = std::make_shared<QueryReplace>(*e, ctx.string(L"from"), ctx.string(L"to"), regex, ctx.boolean(L"delimited"), ctx.boolean(L"backward"));
       const bool structured = ctx.has(L"answers");
       bool more = q->advance();
       if (structured || !ctx.calledInteractively) {
         const std::wstring answers = structured ? ctx.string(L"answers") : L"!";
+        q->setEdits(editsOf(ctx));
         for (std::size_t i = 0; more && i < answers.size(); ++i) more = q->answer(answers[i]);
+        if (q->paused()) {  // r・w で止まった。続きは query-replace-continue
+          pausedSession() = q;
+          return Value::integer(q->count());
+        }
         q->finish();
         return Value::integer(q->count());
       }
@@ -429,7 +568,9 @@ void registerQueryReplaceCommands(Editor& ed) {
       else q->finish();
       return Value::integer(q->count());
     });
-    c.collect = [e, regex](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+    c.collect = [e, regex](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
+      // C-u M-%: 前置引数つきは語の境目に挟まれた一致だけ（Emacs の delimited）。負の前置引数（M-- M-%）は後ろ向き（backward）
+      if (prefix && !args.get(L"delimited") && !args.get(L"backward")) args.set(*prefix < 0 ? L"backward" : L"delimited", Value::boolean(true));
       // 検索から置換へ（isearch-query-replace）: from は検索語。to だけ尋ねる
       if (auto pre = queryReplacePrefill()) {
         if (!args.get(L"from")) args.set(L"from", Value::string(*pre));
@@ -476,6 +617,27 @@ void registerQueryReplaceCommands(Editor& ed) {
   };
   replacer(L"query-replace", false);
   replacer(L"query-replace-regexp", true);
+  // query-replace-continue: 再帰編集（C-r・C-w）の後の続き（マクロの記録・再生用。answers の r・w で止まった置換を、再帰編集の中のコマンドの後に続ける）
+  {
+    Command& c = e->implement(L"query-replace-continue", [e](const CallContext& ctx) {
+      std::shared_ptr<QueryReplace> q = pausedSession();
+      if (!q) throw NemError(L"No query-replace is in progress");
+      pausedSession().reset();
+      q->markContinued();
+      q->resume();
+      q->setEdits(editsOf(ctx));
+      bool more = q->resumeAfterEdit(q->pausedDeleted());
+      const std::wstring answers = ctx.string(L"answers");
+      for (std::size_t i = 0; more && i < answers.size(); ++i) more = q->answer(answers[i]);
+      if (q->paused()) {
+        pausedSession() = q;
+        return Value::integer(q->count());
+      }
+      q->finish();
+      return Value::integer(q->count());
+    });
+    c.collect = nullptr;
+  }
 
   // キー状態 query-replace のコマンド（ad1-commands §7.1。Emacs の query-replace-map の答え。nem はコマンドにする・Emacs に無い追加の名前。
   // docs/deviations.md T-1）。質問の途中だけ効く。割り当ては keymaps.query-replace＝bindings.js の宣言

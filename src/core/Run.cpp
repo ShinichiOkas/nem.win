@@ -124,6 +124,12 @@ void Editor::installExecuteHooks() {
     e->askSupersession(b.id, std::move(resume));
     return true;
   };
+  // すべての書き換えの入口（Buffer::insert・erase・replace・setTextKeepingUndo の前。Emacs の prepare_to_modify_buffer）。
+  // コマンドの入口を通らない道（query-replace の置換・JS の nem.setBufferText・replace-text・apply-patch・create-file・マウスの移動）も
+  // 外で書き換わったファイルを黙って上書きしない。ここは問えない経路なので誤りにする
+  impl_->prepareToModify = [threat](Buffer& b) {
+    if (threat(b)) throw NemError(fileNameOf(*b.file.path) + L" changed on disk; edit not confirmed");
+  };
   commands_.hooks.undoBoundary = [e](const std::wstring& name) {
     Buffer& b = e->working();
     e->impl_->versionBeforeBody = b.text.version();

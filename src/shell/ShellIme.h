@@ -33,6 +33,8 @@ class Ime {
   void layoutChanged();      // 候補窓の位置が変わった
   // keys §7.2: 英字だけの問いの間は IME を閉じ、終われば元に戻す。
   void setAsciiOnly(bool asciiOnly);
+  // toggle-input-method（C-\）: IME の開閉（TSF の GUID_COMPARTMENT_KEYBOARD_OPENCLOSE）を切り替える。UI のスレッドで呼ぶ。切り替えた後の開閉（開いていれば真）
+  bool toggleOpen();
 
  private:
   struct Impl;

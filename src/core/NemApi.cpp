@@ -3,6 +3,7 @@
 #include "NemApi.h"
 
 #include <algorithm>
+#include <map>
 #include <set>
 
 #include "nem/core/Packages.h"
@@ -214,7 +215,7 @@ class NemApiImpl final : public NemApi {
     Editor* e = &ed_;
     Command& ev = ed_.implement(L"eval-expression", [e](const CallContext& c) {
       if (!e->js || !e->js->unusableReason().empty())
-        throw NemError(L"未実装: eval-expression");  // 拡張言語が無いときの文言（commands §8。直し方は起動の知らせと状態の画面）
+        throw NemError(L"未実装: eval-expression");  // JavaScript が無いときの文言（commands §8。直し方は起動の知らせと状態の画面）
       js::EntryCall call;
       call.entry = js::Entry::EvalExpression;
       call.source = c.string(L"code");
@@ -231,7 +232,7 @@ class NemApiImpl final : public NemApi {
     });
     Command& lf = ed_.implement(L"load-file", [this, e](const CallContext& c) {
       if (!e->js || !e->js->unusableReason().empty())
-        throw NemError(L"未実装: load-file（拡張言語が無い）");
+        throw NemError(L"未実装: load-file（JavaScript が無い）");
       const std::wstring given = c.string(L"path");
       const std::wstring abs = resolvePath(substituteTypedPath(given));
       std::optional<std::vector<unsigned char>> bytes;
@@ -558,7 +559,32 @@ class NemApiImpl final : public NemApi {
     list.push_back(spec);
   }
 
+  // 引数の型の検査（js-api §3.0。型違いは例外。変換しない）。worker（js/worker.js）が先に TypeError にするので、
+  // ここに届くのは線の外から呼ばれたときだけ（防御）。型の文字: s 文字列・i 整数・f 関数・o オブジェクト
+  static void checkArgTypes(const std::wstring& op, const std::vector<Value>& a) {
+    static const std::map<std::wstring, std::wstring> sig = {
+        {L"message", L"s"}, {L"insert", L"s"}, {L"gotoChar", L"i"}, {L"lineText", L"i"}, {L"lineStart", L"i"},
+        {L"charCount", L"s"}, {L"setBufferText", L"ss"}, {L"findFile", L"s"}, {L"call", L"s"}, {L"runCommand", L"s"},
+        {L"keys", L"s"}, {L"bindKey", L"ss"}, {L"defineKeymap", L"so"}, {L"defineCommand", L"s"}, {L"defineOption", L"o"},
+        {L"setOption", L"s"}, {L"getOption", L"s"}, {L"defineMajorMode", L"o"}, {L"defineMinorMode", L"o"},
+        {L"highlight", L"ss"}, {L"addHook", L"ssf"}, {L"removeHook", L"ss"}, {L"setFace", L"so"}, {L"setModeSyntax", L"s"},
+        {L"setSurvivalCard", L"o"}, {L"defineProjectType", L"o"}, {L"fileExists", L"s"}, {L"readFile", L"s"},
+        {L"setTimeout", L"fi"}, {L"clearTimeout", L"i"}, {L"defineAIPreset", L"o"}};
+    const auto it = sig.find(op);
+    if (it == sig.end()) return;
+    for (std::size_t i = 0; i < it->second.size(); ++i) {
+      const Value& x = at(a, i);
+      const wchar_t t = it->second[i];
+      const bool ok = t == L's' ? x.isString() : t == L'i' ? x.isInt() : t == L'f' ? x.isFunction() : x.isObject();
+      if (!ok) {
+        const wchar_t* name = t == L's' ? L"string" : t == L'i' ? L"integer" : t == L'f' ? L"function" : L"object";
+        throw NemError(L"nem." + op + L": 引数 " + std::to_wstring(i + 1) + L" は " + name + L" です（" + x.jsonString() + L"）");
+      }
+    }
+  }
+
   Value dispatch(const std::wstring& op, const std::vector<Value>& a) {
+    checkArgTypes(op, a);
     Buffer& cur = ed_.current();
     Buffer& b = ed_.workingBuffer();
     // 操作を行う API は、登録簿のコマンドを名前で呼ぶ（AD-1。ad1-commands §8.1）。直接バッファ・エコーを変えない

@@ -110,9 +110,17 @@
     return o;
   }
 
-  // ---- 型付きの引数（§3.0「現状」: 文字列は String(x)、整数は 0 へ向けて切り捨て）
-  function S(x) { return String(x); }
-  function I(x) { const n = Number(x); return isFin(n) ? Math.max(-9e15, Math.min(9e15, Math.trunc(n))) + 0 : 0; }
+  // ---- 型付きの引数（§3.0。型違いは TypeError。変換しない。Emacs の wrong-type-argument と同じ向き）
+  // 文言: "nem.<関数>: 引数 <名前> は <型> です（<値の JSON>）"（型の名前は integer・string・boolean・function・object）
+  function badArg(fn, name, type, v) { throw new TypeError("nem." + fn + ": 引数 " + name + " は " + type + " です（" + jshow(v) + "）"); }
+  function S(fn, name, v) { return typeof v === "string" ? v : badArg(fn, name, "string", v); }
+  function I(fn, name, v) { return typeof v === "number" && isInt(v) && Math.abs(v) < 9.2e18 ? v : badArg(fn, name, "integer", v); }
+  function F(fn, name, v) { return typeof v === "function" ? v : badArg(fn, name, "function", v); }
+  function O(fn, name, v) { return isPlainObj(v) ? v : badArg(fn, name, "object", v); }
+  // 省ける引数（undefined・null は省いたのと同じ）
+  function oS(fn, name, v) { return v === undefined || v === null ? undefined : S(fn, name, v); }
+  function oB(fn, name, v) { return v === undefined || v === null ? false : typeof v === "boolean" ? v : badArg(fn, name, "boolean", v); }
+  function oO(fn, name, v) { return v === undefined || v === null ? undefined : O(fn, name, v); }
 
   // ---- 読み取りの写し（architecture-win.md「段 1 の外れ 2 つの解き方」）
   // 一番外の入口の間、本文と状態は JS 自身の nem.* でしか変わらない。行を続けて読んだら行の塊を 1 回で取り、
@@ -403,30 +411,28 @@
 
   // ---- nem.*（js-api §3。42 個の関数と platform・specVersion。generate・cancelGenerate は docs/spec/js-api.md §3.11・packages・features・specVersion は docs/spec/packages.md）。引数の型を揃えて中核へ渡す
   const call0 = function (op) { return function () { return inv(op, []); }; };
-  const voidS = function (op) { return function (a) { inv(op, [S(a)]); }; };
-  const voidSS = function (op) { return function (a, b) { inv(op, [S(a), S(b)]); }; };
   nem = {
-    message: function (t) { message(S(t)); },
-    insert: voidS("insert"),
+    message: function (t) { message(S("message", "text", t)); },
+    insert: function (t) { inv("insert", [S("insert", "text", t)]); },
     point: call0("point"),
-    gotoChar: function (n) { inv("gotoChar", [I(n)]); },
+    gotoChar: function (n) { inv("gotoChar", [I("gotoChar", "n", n)]); },
     bufferString: call0("bufferString"),
     bufferName: call0("bufferName"),
     lineText: function (n) {
-      const l = I(n), i = inBlock(l);
+      const l = I("lineText", "line", n), i = inBlock(l);
       return i >= 0 ? block.texts[i] : inv("lineText", [l]);
     },
     lineCount: function () { return useBlock() ? block.lineCount : inv("lineCount", []); },
     currentLine: call0("currentLine"),
-    charCount: function (t) { return inv("charCount", [S(t)]); },
+    charCount: function (t) { return inv("charCount", [S("charCount", "text", t)]); },
     lineStart: function (n) {
-      const l = I(n), i = inBlock(l);
+      const l = I("lineStart", "line", n), i = inBlock(l);
       return i >= 0 ? block.starts[i] : inv("lineStart", [l]);
     },
-    setBufferText: voidSS("setBufferText"),
-    findFile: voidS("findFile"),
+    setBufferText: function (name, text) { inv("setBufferText", [S("setBufferText", "name", name), S("setBufferText", "text", text)]); },
+    findFile: function (p) { inv("findFile", [S("findFile", "path", p)]); },
     call: function (name, args) {
-      const n = S(name);
+      const n = S("call", "name", name);
       let a = {};
       if (args !== undefined && args !== null) {
         if (typeof args !== "object" || isArr(args)) throw new Error(n + ": 引数はオブジェクトで渡す");
@@ -436,38 +442,39 @@
       return inv("call", [n, a]);
     },
     commands: call0("commands"),
-    runCommand: voidS("runCommand"),
-    keys: voidS("keys"),
-    bindKey: function (seq, command, o) { inv("bindKey", [S(seq), S(command), spec(o, [])]); },   // 第 3 引数 {keymap?, when?}（js-api §3.2）
-    defineKeymap: function (name, s) { inv("defineKeymap", [S(name), spec(s, [])]); },
+    runCommand: function (n) { inv("runCommand", [S("runCommand", "name", n)]); },
+    keys: function (s) { inv("keys", [S("keys", "sequence", s)]); },
+    bindKey: function (seq, command, o) {   // 第 3 引数 {keymap?, when?}（js-api §3.2）
+      inv("bindKey", [S("bindKey", "sequence", seq), S("bindKey", "command", command), spec(oO("bindKey", "options", o), [])]);
+    },
+    defineKeymap: function (name, s) { inv("defineKeymap", [S("defineKeymap", "name", name), spec(O("defineKeymap", "spec", s), [])]); },
     defineCommand: function (name, fn, doc, opts) {   // 第 4 引数 {returnType?}（js-api §3.4・S-56）
-      inv("defineCommand", [S(name), typeof fn === "function" ? fnTag(fn) : null,
-                            typeof doc === "string" ? doc : "JavaScript で定義", spec(opts, [])]);
+      const n = S("defineCommand", "name", name), d = oS("defineCommand", "doc", doc);
+      inv("defineCommand", [n, typeof fn === "function" ? fnTag(fn) : null, d === undefined ? "JavaScript で定義" : d,
+                            spec(oO("defineCommand", "options", opts), [])]);
     },
-    defineOption: function (s) { inv("defineOption", [spec(s, [])]); },
-    setOption: function (name, value, local) { inv("setOption", [S(name), convOrNull(value), !!local]); },
-    getOption: function (name) { return inv("getOption", [S(name)]); },
-    defineMajorMode: function (s) { inv("defineMajorMode", [spec(s, ["indent", "preview", "revert"])]); },
-    defineMinorMode: function (s) { inv("defineMinorMode", [spec(s, ["toggled"])]); },
-    highlight: function (code, lang) { return inv("highlight", [S(code), S(lang)]); },
-    addHook: function (hook, id, fn) { inv("addHook", [S(hook), S(id), typeof fn === "function" ? fnTag(fn) : null]); },
-    removeHook: voidSS("removeHook"),
-    setFace: function (name, s) { inv("setFace", [S(name), spec(s, [])]); },
+    defineOption: function (s) { inv("defineOption", [spec(O("defineOption", "spec", s), [])]); },
+    setOption: function (name, value, local) { inv("setOption", [S("setOption", "name", name), convOrNull(value), oB("setOption", "local", local)]); },
+    getOption: function (name) { return inv("getOption", [S("getOption", "name", name)]); },
+    defineMajorMode: function (s) { inv("defineMajorMode", [spec(O("defineMajorMode", "spec", s), ["indent", "preview", "revert"])]); },
+    defineMinorMode: function (s) { inv("defineMinorMode", [spec(O("defineMinorMode", "spec", s), ["toggled"])]); },
+    highlight: function (code, lang) { return inv("highlight", [S("highlight", "code", code), S("highlight", "lang", lang)]); },
+    addHook: function (hook, id, fn) { inv("addHook", [S("addHook", "hook", hook), S("addHook", "id", id), fnTag(F("addHook", "fn", fn))]); },
+    removeHook: function (hook, id) { inv("removeHook", [S("removeHook", "hook", hook), S("removeHook", "id", id)]); },
+    setFace: function (name, s) { inv("setFace", [S("setFace", "name", name), spec(O("setFace", "spec", s), [])]); },
     setModeSyntax: function (mode, syntax) {
+      const m = S("setModeSyntax", "mode", mode);
       const c = conv(syntax);
-      inv("setModeSyntax", [S(mode), c === BAD ? null : c]);
+      inv("setModeSyntax", [m, c === BAD ? null : c]);
     },
-    setSurvivalCard: function (card) { inv("setSurvivalCard", [spec(card, [])]); },
-    defineProjectType: function (s) { inv("defineProjectType", [spec(s, ["command"])]); },
-    fileExists: function (p) { return inv("fileExists", [S(p)]); },
-    readFile: function (p) { return inv("readFile", [S(p)]); },
-    setTimeout: function (fn, ms) {
-      if (typeof fn !== "function") return inv("setTimeout", [null, I(ms)]);
-      return inv("setTimeout", [fnTag(fn), I(ms)]);
-    },
-    clearTimeout: function (id) { inv("clearTimeout", [I(id)]); },
+    setSurvivalCard: function (card) { inv("setSurvivalCard", [spec(O("setSurvivalCard", "card", card), [])]); },
+    defineProjectType: function (s) { inv("defineProjectType", [spec(O("defineProjectType", "spec", s), ["command"])]); },
+    fileExists: function (p) { return inv("fileExists", [S("fileExists", "path", p)]); },
+    readFile: function (p) { return inv("readFile", [S("readFile", "path", p)]); },
+    setTimeout: function (fn, ms) { return inv("setTimeout", [fnTag(F("setTimeout", "fn", fn)), I("setTimeout", "ms", ms)]); },
+    clearTimeout: function (id) { inv("clearTimeout", [I("clearTimeout", "id", id)]); },
     clearAllTimers: function () { inv("clearAllTimers", []); },
-    defineAIPreset: function (s) { inv("defineAIPreset", [spec(s, ["system"])]); },
+    defineAIPreset: function (s) { inv("defineAIPreset", [spec(O("defineAIPreset", "spec", s), ["system"])]); },
     generate: generate,
     cancelGenerate: cancelGenerate,
     // パッケージ（docs/spec/packages.md §3.2・§4.5）。読み込みの記録と機能の版は本体が持ち、ここは問い合わせるだけ

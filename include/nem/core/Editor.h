@@ -123,6 +123,10 @@ class Buffer {
  private:
   friend class Editor;
   void checkWritable() const;
+  // Emacs の prepare_to_modify_buffer の lock_file の部分: 外で書き換わったファイルの最初の変更を確かめる（Editor が差し込む。S-37）。
+  // 問えない経路なので、確認が要るときは誤り「<名前> changed on disk; edit not confirmed」で書き換えない
+  void prepareToModify();
+  const std::function<void(Buffer&)>* prepare_ = nullptr;
   text::MarkerId point_;
   std::optional<text::MarkerId> mark_;
   std::vector<text::MarkerId> markRing_;  // 新しい順（先頭が直前のマーク）
@@ -282,6 +286,10 @@ struct Platform {
   std::function<void(FrameId, const std::wstring& text)> dragText;                             // 外へのドラッグを始める
   std::function<void(const std::wstring& title, const std::wstring& text)> showError;  // 起動の誤りのダイアログ（built-in の宣言が読めない）。無ければ何もしない
   std::function<std::wstring()> webView2Version;  // WebView2 ランタイムの版（無ければ空）。状態の画面が使う（役 N が追加）
+  // 入力法（nem では OS の入力ソース。toggle-input-method・isearch の C-\ と C-^）。無ければ「入力法が使えない」誤り
+  std::function<void()> toggleInputMethod;                    // 入力ソース（IME）の開閉を切り替える
+  std::function<std::vector<std::wstring>()> inputMethods;    // 使える入力ソースの名前
+  std::function<bool(const std::wstring&)> selectInputMethod; // 名前の入力ソースに切り替える。無い・失敗は偽
   bool previewWindows = false;  // プレビューの窓を出す表示側がある（無ければ preview-buffer は誤り。features §18・役 Y が追加）
 };
 
@@ -491,6 +499,7 @@ class Editor {
   void killNew(const std::wstring& s);
   void killAppend(const std::wstring& s, bool before);
   std::optional<std::wstring> currentKill(int rotate = 0);
+  std::vector<std::wstring> killRingEntries() const;  // キルリングの全部（新しい順。isearch-yank-from-kill-ring が選ぶ）
   std::optional<std::wstring> latestKill();
   bool lastCommandWasKill() const;
 

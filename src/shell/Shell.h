@@ -29,6 +29,10 @@ class Shell final : public view::SnapshotSink {
   void notify(const std::wstring& title, const std::wstring& body);
   void shareText(FrameId frame, const std::wstring& title, const std::wstring& text);
   void dragText(FrameId frame, const std::wstring& text);
+  // 入力法（OS の入力ソース。toggle-input-method・set-input-method）。toggle は UI のスレッドで行う。list・select はどのスレッドからでも
+  void toggleInputMethod();
+  std::vector<std::wstring> inputMethods();
+  bool selectInputMethod(const std::wstring& name);
   bool testMode() const;  // 試験の形（Shell.cpp の頭の環境変数）。前面・キー入力・音・クリップボードに触れない
 
   // 起動の口（役 K が追加・ShellLaunch.h）: setLaunchName は start の前、setLaunchHandler は中核を起こした後に呼ぶ。

@@ -250,6 +250,10 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
         ed.commands().executeObserver = [](const std::wstring& n) { coveredCommands.insert(n); };
         ed.platform.readClipboard = [fakeClipboard]() -> std::optional<std::wstring> { return *fakeClipboard; };
         ed.platform.writeClipboard = [fakeClipboard](const std::wstring& s) { *fakeClipboard = s; };
+  // 入力法（OS の入力ソース）の代わり: 試験では OS に触れず、名前の一覧を固定して切り替えを覚えるだけ
+  ed.platform.toggleInputMethod = [] {};
+  ed.platform.inputMethods = [] { return std::vector<std::wstring>{L"Fake English", L"Fake Japanese"}; };
+  ed.platform.selectInputMethod = [](const std::wstring& name) { return name == L"Fake English" || name == L"Fake Japanese"; };
         try {
           ed.call(L"cd", Value::obj({{L"directory", Value::string(tmpNative)}}));
           core::Buffer& b = ed.getOrCreate(L"*scratch*");

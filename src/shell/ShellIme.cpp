@@ -400,6 +400,15 @@ void Ime::stop() {
   p.tm.Reset();
 }
 
+bool Ime::toggleOpen() {
+  Impl& p = *impl_;
+  ComPtr<ITfCompartment> c;
+  long v = 0;
+  if (!p.openCompartment(c, v)) return false;
+  p.setOpen(c.Get(), v ? 0 : 1);
+  return v == 0;
+}
+
 void Ime::attach(HWND hwnd) {
   Impl& p = *impl_;
   if (!p.tm || !p.dm) return;

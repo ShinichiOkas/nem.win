@@ -33,7 +33,7 @@
 | 16 | Dired | E | 使える | 05:01 | 印・削除・コピー・並べ替え・読み直し・上へ・q・C-x 5 d を確認（08:02 版の `audit-features` dired も合格）。ごみ箱へ移す削除は未確認 |
 | 17 | compile・grep | E | 入った（未確認） | 07:59 | 偽の子では compile・grep・M-!・M-\| が合格（08:02 版の `audit-features` も合格）。失敗の文言は標準のまま、原因の案内は別の行（G-08）。`grep`（AI・外の口・JS から pattern を渡す呼び出し）は非同期になり、走る間も打鍵に応じる（40）。本物のコマンドを走らせる compile・grep のキー操作は未確認（12-02: AI 経由の shell-command は本物で確認済み） |
 | 18 | 端末 | F | 使える | 06:25 | 利用者が端末で agy と claude を使って確認。夜間: char モードのキー（C-y・S-insert の貼り付けほか）は `terminal-char` の割り当てから決まる・端末のマウスもコマンド（34）。端末の中の日本語入力・実物のマウスは未確認 |
-| 19 | AI（M-x llm・M-x ai・API キー） | G・A | 使える | 17:31 | 12-02 版までに確認済み: ollama の gemma4:31b-cloud で、提供元とモデルの選択・M-x llm・M-x ai（バッファを読んで編集・拡張 JS の作成・壊れた JS の自力の修正）・JS の `nem.generate`・同梱の `M-x doctor`。鍵の要る提供元は偽の応答のみ（#48）。夜間: `local-os` を `apple` の別名として受ける。AI の道具の `grep` は非同期（40）。標準の組のコマンド・JS の実行は未確認 |
+| 19 | AI（M-x llm・M-x ai・API キー） | G・A | 使える | 17:31 | 12-02 版までに確認済み: ollama の gemma4:31b-cloud で、提供元とモデルの選択・M-x llm・M-x ai（バッファを読んで編集・user package（JS）の作成・壊れた JS の自力の修正）・JS の `nem.generate`・同梱の `M-x doctor`。鍵の要る提供元は偽の応答のみ（#48）。夜間: `local-os` を `apple` の別名として受ける。AI の道具の `grep` は非同期（40）。標準の組のコマンド・JS の実行は未確認 |
 | 20 | MCP（nem-mcp.exe と外部操作の口） | G | 使える | 09:51 | 外部の道具の口（ソケットと名前付きパイプ）が失敗 0、224 コマンドの宣言が Mac と一致。12-02: `claude mcp add nem` で登録し、Claude Code から接続・読み取り・書き込み・M-x ai の起動まで確認。夜間: 外の口の `grep` は応答を保留して終わりに返す（40） |
 | 21 | customize | H・A | 使える | 05:01 | 変更・保存・再起動で復元・r で既定に戻すまで確認（08:02 版の `audit-features` customize も合格）。夜間: 顔の既定は `faces.js` の後に `custom.json` の `@faces` を当てる |
 | 22 | ヘルプ・Survival Card | H・A | 使える | 00:41 | F1 一式と Survival Card（08:02 版の `audit-features` help も合格）。夜間: `describe-key` に「定義した場所」（built-in: bindings.js・user: パッケージ名・init.js）・検索中の `describe-bindings`・`describe-key` が状態のキーを引く |

@@ -146,7 +146,7 @@ void Editor::askSupersession(BufferId id, std::function<void()> resume) {
   const std::wstring path = *b->file.path;
   auto st = std::make_shared<SupersessionState>(fileNameOf(path));
   // y: そのまま編集する。走り直す 1 回だけ確かめを飛ばす（Emacs は ask-user-about-supersession-threat が戻って編集が続く）
-  st->yes = [this, id, resume] {
+  st->yes = [this, id, path, resume] {
     impl_->supersessionApproved = id.v;
     if (Buffer* x = buffer(id); x && x->file.path) x->file.approvedWrite = lastWriteTime(*x->file.path).value_or(0);  // 同じ書き換えの続きでは再び問わない
     try {

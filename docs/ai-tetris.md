@@ -8,7 +8,7 @@
 
 - 利用者の nem とは別の、隔離した nem（置き場を一時のものに分け、画面に見える窓）で行った。
 - AI に渡した道具は、バッファを読んで直すものだけ（`buffer-lines`・`search-lines`・`insert`・`replace-text`・`erase-buffer`・`goto-line`・`switch-to-buffer`・`buffer-info`・`current-message`・`describe-command`）。読み込み・実行・保存の道具は渡していない。
-- 組の指示に、利用者向けの要件と、拡張の API の説明を書いた。依頼には、読んで・動かして見つけた問題（症状・誤りの文・要件の抜け）を書いた。直し方のコードは渡していない。
+- 組の指示に、利用者向けの要件と、JS の API の説明を書いた。依頼には、読んで・動かして見つけた問題（症状・誤りの文・要件の抜け）を書いた。直し方のコードは渡していない。
 - 各回は新しい会話。AI は今のファイルをバッファから読んで直す。読み込む前に、毎回コードを確かめた。
 
 ## 各回
@@ -45,7 +45,7 @@
 
 ## 分かったこと
 
-- 仕様 options-modes §1.6 では、`nem.setFace` で作った新しい顔も `save-options` で `custom.json` の `@faces` に書く。同梱の拡張が読み込み時に顔を作ると、遊ばない利用者の設定にも書かれるので、顔は `M-x tetris` の時に作る形にした。遊んだ後の `save-options` では、tetris の顔 7 個が書かれる。
+- 仕様 options-modes §1.6 では、`nem.setFace` で作った新しい顔も `save-options` で `custom.json` の `@faces` に書く。同梱の package が読み込み時に顔を作ると、遊ばない利用者の設定にも書かれるので、顔は `M-x tetris` の時に作る形にした。遊んだ後の `save-options` では、tetris の顔 7 個が書かれる。
 
 ## 残っている弱点
 

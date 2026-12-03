@@ -211,6 +211,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   platform.previewWindows = true;
   platform.notify = [&shell](const std::wstring& title, const std::wstring& body) { shell.notify(title, body); };
   platform.shareText = [&shell](nem::FrameId f, const std::wstring& title, const std::wstring& text) { shell.shareText(f, title, text); };
+  platform.toggleInputMethod = [&shell] { shell.toggleInputMethod(); };
+  platform.inputMethods = [&shell] { return shell.inputMethods(); };
+  platform.selectInputMethod = [&shell](const std::wstring& name) { return shell.selectInputMethod(name); };
   platform.dragText = [&shell](nem::FrameId f, const std::wstring& text) { shell.dragText(f, text); };
   platform.webView2Version = nem::js::webView2RuntimeVersion;  // 状態の画面（役 N）
 

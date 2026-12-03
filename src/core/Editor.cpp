@@ -62,6 +62,10 @@ static void check(const Status& s) {
   if (!s.isOk()) throw NemError(s.message);
 }
 
+void Buffer::prepareToModify() {
+  if (prepare_ && *prepare_) (*prepare_)(*this);
+}
+
 void Buffer::insert(Pos at, std::wstring_view s) {
   checkWritable();
   if (s.empty()) return;
@@ -817,6 +821,8 @@ std::optional<std::wstring> Editor::latestKill() {
   impl_->killIndex = 0;
   return currentKill(0);
 }
+std::vector<std::wstring> Editor::killRingEntries() const { return std::vector<std::wstring>(impl_->killRing.begin(), impl_->killRing.end()); }
+
 std::optional<std::wstring> Editor::currentKill(int rotate) {
   if (rotate == 0 && platform.readClipboard) {
     auto c = platform.readClipboard();

@@ -80,6 +80,42 @@ void registerCoreCommands(Editor& ed) {
     if (b.id != e->current().id) e->switchToBuffer(b);
     return Value::string(L"ok: " + std::to_wstring(b.text.lineCount()) + L" 行を " + (b.file.path ? *b.file.path : c.string(L"path")) + L" に保存");
   });
+  // toggle-input-method（C-\）: 入力法を切り替える。nem の入力法は OS の入力ソース（IME・キーボード配列）。method を与える（C-u C-\ は尋ねる）と、その入力ソースに切り替える
+  {
+    Command& c = ed.implement(L"toggle-input-method", [e](const CallContext& ctx) -> Value {
+      const std::wstring method = ctx.string(L"method");
+      if (method.empty()) {
+        if (!e->platform.toggleInputMethod) throw NemError(L"No input method is available");
+        e->platform.toggleInputMethod();
+        e->message(L"Input method toggled");
+        return Value::null();
+      }
+      if (!e->platform.selectInputMethod || !e->platform.selectInputMethod(method)) throw NemError(L"Can't activate input method `" + method + L"'");
+      e->message(L"Input method: " + method);
+      return Value::null();
+    });
+    c.collect = [e](const std::optional<long long>& prefix, Value args, const std::function<void(Value)>& proceed) {
+      if (!prefix || args.get(L"method") || !e->platform.inputMethods) {
+        proceed(std::move(args));
+        return;
+      }
+      const std::vector<std::wstring> names = e->platform.inputMethods();  // C-u C-\: 入力法を選ぶ（Emacs の toggle-input-method の前置引数）
+      MinibufferRequest r;
+      r.prompt = L"Input method: ";
+      r.requireMatch = true;
+      r.complete = [names](const std::wstring& input) {
+        std::vector<std::wstring> out;
+        for (const std::wstring& s : names)
+          if (input.empty() || s.find(input) != std::wstring::npos) out.push_back(s);
+        return out;
+      };
+      r.done = [args, proceed](const std::wstring& name) mutable {
+        args.set(L"method", Value::string(name));
+        proceed(args);
+      };
+      e->read(std::move(r));
+    };
+  }
   ed.implement(L"buffer-info", [e](const CallContext&) {
     Buffer& b = e->working();
     const LineNo l = b.currentLine();

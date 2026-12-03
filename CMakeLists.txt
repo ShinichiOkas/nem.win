@@ -57,9 +57,9 @@ target_link_libraries(NemText PUBLIC icu)
 add_library(NemCore STATIC src/core/Core.cpp src/core/JsPort.cpp
   src/core/Command.cpp src/core/KeyName.cpp src/core/Keymap.cpp src/core/Options.cpp src/core/Hooks.cpp src/core/Modes.cpp
   src/core/Coding.cpp src/core/FileIO.cpp src/core/Persist.cpp
-  src/core/Editor.cpp src/core/Run.cpp src/core/View.cpp src/core/Commands.cpp src/core/Registry.cpp src/core/Features.cpp src/core/Startup.cpp src/core/Display.cpp src/core/Tables.cpp
+  src/core/Editor.cpp src/core/Run.cpp src/core/View.cpp src/core/Commands.cpp src/core/Registry.cpp src/core/Declarations.cpp src/core/Features.cpp src/core/Startup.cpp src/core/Display.cpp src/core/Tables.cpp
   src/core/RegistryDump.cpp src/core/Packages.cpp
-  src/core/Help.cpp src/core/NemApi.cpp src/core/SearchCommands.cpp src/core/QueryReplace.cpp src/core/KeyStateCommands.cpp src/core/CoreCommands.cpp src/core/PartialEdit.cpp
+  src/core/Help.cpp src/core/NemApi.cpp src/core/SearchCommands.cpp src/core/CharFold.cpp src/core/QueryReplace.cpp src/core/KeyStateCommands.cpp src/core/CoreCommands.cpp src/core/PartialEdit.cpp
   src/text/CoreHighlighter.cpp)  # 色付けの本体を中核の口につなぐ（役 C）
 target_link_libraries(NemCore PUBLIC NemText NemBoundary PRIVATE shell32 ole32 uuid advapi32 user32 shlwapi)
 # 機能を載せ替える役のソース（置けば入る。登録は src/core/Features.cpp）
@@ -77,12 +77,8 @@ target_include_directories(nem-mcp PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generate
 add_executable(nem-agent src/nem-agent/main.cpp)
 target_link_libraries(nem-agent PRIVATE NemCore NemJsHost)
 
-# registry.json（共通仕様の生成物）を中核に埋め込む（コマンド・キー・顔・設定項目の正）
-set(nem_registry "${CMAKE_CURRENT_SOURCE_DIR}/docs/spec/generated/registry.json")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${nem_registry}")
-file(READ "${nem_registry}" nem_registry_hex HEX)
-string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," nem_registry_bytes "${nem_registry_hex}")
-file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/registry_data.inc" CONTENT "${nem_registry_bytes}\n" @ONLY)
+# コマンドと設定項目の宣言は実装が持つ（src/core/Declarations.cpp）。共通仕様の registry.json はビルドに埋め込まない（#74）。
+# 一致は scripts/iface-diff.ps1 が、実行ファイルが出す登録簿（--dump-registry）と仕様の写しを比べて確かめる
 target_include_directories(NemCore PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 add_library(NemJsHost STATIC src/jshost/WebView2Host.cpp)
@@ -116,7 +112,7 @@ else()
   message(WARNING "WebView2 SDK が無い（${NEM_WEBVIEW2_SDK}）。JsHost は「JavaScript は動きません」を返す代わりになる。install.bat [3/5] で取る")
 endif()
 
-add_library(NemShell STATIC src/shell/Shell.cpp src/shell/ShellKeys.cpp src/shell/ShellIme.cpp src/shell/ShellRender.cpp src/shell/ShellText.cpp
+add_library(NemShell STATIC src/shell/Shell.cpp src/shell/ShellKeys.cpp src/shell/ShellIme.cpp src/shell/InputMethods.cpp src/shell/ShellRender.cpp src/shell/ShellText.cpp
   src/shell/ShellClipboard.cpp src/shell/ShellLaunch.cpp src/shell/ShellPlacement.cpp
   src/shell/ShellDrop.cpp src/shell/ShellWinRt.cpp src/shell/ShellMenuDark.cpp)
 target_link_libraries(NemShell PUBLIC NemBoundary
