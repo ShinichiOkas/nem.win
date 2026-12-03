@@ -51,12 +51,20 @@ public static class P {
     $ix = $good.IndexOf($k); if ($ix -lt 0) { throw "implemented : true が無い（試験の前提）" }
     $pImpl = Join-Path $mut "impl.json"; [System.IO.File]::WriteAllText($pImpl, $good.Substring(0, $ix) + '"implemented" : false' + $good.Substring($ix + $k.Length), $u8)
 
+    . (Join-Path $repo "scripts\webview-profile.ps1")
+    $wvVersion = Get-NemWebViewRuntimeVersion
     function New-Root([string]$name) {
         $r = Join-Path $tmp $name
         foreach ($d in @("docs\spec\generated", "docs\osdepend", "docs\spec-audit", "scripts\iface", "out\nem")) { New-Item -ItemType Directory -Force -Path (Join-Path $r $d) | Out-Null }
         Copy-Item -Force $specReg (Join-Path $r "docs\spec\generated")
         Copy-Item -Force (Join-Path $repo "scripts\iface-diff.ps1") (Join-Path $r "scripts")
         Copy-Item -Force (Join-Path $repo "scripts\lock.ps1") (Join-Path $r "scripts")
+        # scripts\iface\_lib.ps1 の Invoke-DumpRegistry は lock.ps1・webview-profile.ps1 を読み、暖めた WebView2 の雛形を探す。偽の exe は暖められないので、
+        # 「できた」印だけの空の雛形を置く（置かないと偽の exe で暖めを 3 回試して遅く、WARN を出す）
+        Copy-Item -Force (Join-Path $repo "scripts\webview-profile.ps1") (Join-Path $r "scripts")
+        $tpl = Join-Path $r ("out\webview2-template\" + $wvVersion)
+        New-Item -ItemType Directory -Force -Path (Join-Path $tpl "local") | Out-Null
+        Set-Content -LiteralPath (Join-Path $tpl "ready") -Value "fake"
         Copy-Item -Force (Join-Path $repo "scripts\iface\*.ps1") (Join-Path $r "scripts\iface")
         Copy-Item -Force (Join-Path $repo "version.txt") $r
         Copy-Item -Force $fakeExe (Join-Path $r "out\nem\nem.exe")
