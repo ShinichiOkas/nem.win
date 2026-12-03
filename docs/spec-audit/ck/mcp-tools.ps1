@@ -1,9 +1,11 @@
 ﻿# commands §3.2: ツールの一覧は名前の順・未実装は含めない・宣言の形。窓なしの nem（--drive）の口に nem-mcp でつなぐ（隔離した NEM_HOME）。
-#   powershell -File docs\spec-audit\ck\mcp-tools.ps1
+#   powershell -File docs\spec-audit\ck\mcp-tools.ps1 [-Exe build\nem.exe]
+param([string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $repo = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
-$exe = Join-Path $repo "build\nem.exe"
-$mcp = Join-Path $repo "build\nem-mcp.exe"
+if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
+$exe = (Resolve-Path -LiteralPath $Exe).Path
+$mcp = Join-Path (Split-Path $exe -Parent) "nem-mcp.exe"   # nem-mcp は nem と同じ場所に組まれる
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ck-mcp-" + $PID)
 $nemHome = Join-Path $tmp "nemhome"
 New-Item -ItemType Directory -Force -Path $nemHome | Out-Null

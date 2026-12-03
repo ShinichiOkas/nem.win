@@ -3,10 +3,11 @@
 # 終了コード（#124）: 台本が 1 本でも失敗・0 本しか走らなかった・台本の生成や実行器の失敗なら 1。全部通ったときだけ 0。
 # 全文は -Log（既定 out\ck-run.log）にも書き、最後に失敗した台本の一覧を出す。
 # 名前が -nojs で終わる台本は、JavaScript が無い状態（WebView2 ランタイムの場所を無い所に向ける。子の nem にだけ効く）で、ほかと別に走らせる。
-param([string[]]$Only = @(), [string]$Exe = "", [string]$Log = "")
+param([string[]]$Only = @(), [string]$Exe = "", [string]$Log = "", [string]$Dir = "")   # -Dir: 台本の置き場（試験 tests\ck-run 用。既定はこの場所）
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $repo = Split-Path (Split-Path (Split-Path $here -Parent) -Parent) -Parent
+$srcDir = if ($Dir) { $Dir } else { $here }
 . (Join-Path $repo "scripts\lib\only-filter.ps1")
 Initialize-NemOnly "ck-run" $Only $args   # "a,b"・"a","b"・-Only a b を全部読む。0 件・当たらない指定は失敗
 if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
@@ -19,7 +20,7 @@ function Say([string]$s) { Write-Host $s; $logWriter.WriteLine($s) }
 $failedScripts = New-Object System.Collections.Generic.List[string]
 $code = 1
 try {
-    $srcs = @(Get-ChildItem -LiteralPath $here -Filter *.nemt | Sort-Object Name)
+    $srcs = @(Get-ChildItem -LiteralPath $srcDir -Filter *.nemt | Sort-Object Name)
     $srcs = @($srcs | Where-Object { Test-NemWanted $_.BaseName })
     if (-not (Complete-NemOnly "台本")) { Say "ck-run FAIL: 絞り込みが台本に当たらない"; exit 1 }
     if ($srcs.Count -eq 0) { Say "ck-run FAIL: 台本が 0 本（何も確かめていないので合格にしない）"; exit 1 }
@@ -61,7 +62,7 @@ try {
     }
     # 一覧（rows.txt）から作る concepts-commands-keys.md が最新か（絞り込み無しのときだけ。mkdoc.py の出力と 1 バイトも違わないこと）
     $docBad = $false
-    if ($Only.Count -eq 0 -and $args.Count -eq 0) {
+    if ($Only.Count -eq 0 -and $args.Count -eq 0 -and -not $Dir) {
         $docOut = Join-Path $gen "concepts-commands-keys.md"
         New-Item -ItemType Directory -Force -Path $gen | Out-Null
         $null = & python -I -X utf8 (Join-Path $here "mkdoc.py") (Join-Path $here "rows.txt") $docOut

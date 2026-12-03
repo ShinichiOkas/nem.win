@@ -6,6 +6,7 @@ $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $repo = Split-Path (Split-Path (Split-Path $here -Parent) -Parent) -Parent
 . (Join-Path $repo "scripts\lib\only-filter.ps1")
+. (Join-Path $repo "scripts\lib\drive-judge.ps1")   # drive の失敗（終了コード・[drive] FAIL・step-error・key-error）も失敗にする（#120・#124）
 Initialize-NemOnly "ck-drive" $Only $args   # "a,b"・"a","b"・-Only a b を全部読む。0 件・当たらない指定は終わりで失敗
 if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ck-drive-" + $PID)
@@ -24,12 +25,13 @@ function Run-Case([string]$name, [string]$steps, [System.Collections.Specialized
     $extra = @{}
     if ($dir) { $extra["WorkDir"] = $dir }
     $out = (& (Join-Path $repo "scripts\drive-check.ps1") -Script $file -Exe $Exe @extra 6>&1 | Out-String).Replace("`r`n", "`n")
+    $driveCode = $LASTEXITCODE
     $blocks = @{ "*" = $out }
     foreach ($b in ($out -split "(?m)^##### dump ")) {
         $nl = $b.IndexOf("`n")
         if ($nl -gt 0) { $blocks[$b.Substring(0, $nl).Trim()] = ($b.Substring($nl) -split "(?m)^##### ")[0] }
     }
-    $bad = @()
+    $bad = @(Get-DriveCaseProblems -Out $out -Code $driveCode)
     foreach ($k in $expect.Keys) {
         if (-not $blocks.ContainsKey($k)) { $bad += "dump が無い: $k"; continue }
         foreach ($e in $expect[$k]) {

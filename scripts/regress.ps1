@@ -11,7 +11,6 @@
 #   ⑸ Run-Case は drive の失敗（終了コード・[drive] FAIL・step-error）も失敗にし、期待が空・同名の二重定義は定義の誤り（scripts\lib\drive-judge.ps1）
 #
 # regress に含めない物（理由つき。書式は「# EXCLUDE: <リポジトリの根からの道> | <理由>」。tests\regress-orphans\run.ps1 が読む）:
-# EXCLUDE: docs/spec-audit/ck/* | 2026-12 初期の仕様の監査（概念・コマンド・キー）の手動の道具。台本 29 本のうち 11 本が今の仕様と食い違って失敗し、run.ps1 も conformance の失敗を終了コードにしない（#124）。直すまで回帰に入れない
 # EXCLUDE: scripts/survival-todo.ps1 | docs\survival-todo.md を起動版の記録から作り直す道具（起動版を置くたびに走らせる生成物の道具。合否を出さない）
 # EXCLUDE: tests/*/capture.ps1 | 窓の絵を撮って人・AI が見る手動の撮影の道具（合否を出さない）。画面の自動の確かめは tests\display-shots\verify.ps1・各台本が持つ
 # EXCLUDE: tests/*/show.ps1 | 撮った絵・出力を見るための手動の表示の道具（合否を出さない）
@@ -196,6 +195,17 @@ Invoke-Stage "spec-test" "FAIL spec-test（振る舞いの台本〔JS API・opti
 Invoke-Stage "version-test" "FAIL version-test（M-x version と起動中の exe の入れ替え。scripts\version-test.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "version-test.ps1") -Exe $Exe }
 Invoke-Stage "long-line-ime" "FAIL long-line-ime（長い行の IME の回帰。tests\long-line-ime\check.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\long-line-ime\check.ps1") -Exe $Exe }
 Invoke-Stage "width-sites" "FAIL width-sites（字の桁数の表が 1 か所であること。tests\width-sites\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\width-sites\run.ps1") -Exe $Exe }
+# 仕様の監査（概念・コマンド・キー。docs\spec-audit\ck。#124）: 台本 30 本〔-nojs は JS の無い状態で別に〕と一覧の文書の最新確認・画面と打鍵の道（drive 19 場面）・AI の道（偽の Ollama）・nem-mcp のツールの一覧・起動し直しの保存・OS の打鍵の純関数（keys-os の 2 種）。
+# どれも隔離した環境（利用者の ~/.nem・クリップボード・前面・クラウドに触れない）。所要は実測（2026-12-03）: ck-run 約 50 秒・ck-drive 約 70 秒・ck-ai-fake 約 30 秒・ck-mcp-tools 約 20 秒・ck-persist 約 20 秒・ck-keys-os 各約 10 秒
+Invoke-Stage "ck-run" "FAIL ck-run（監査の台本 docs\spec-audit\ck\*.nemt。out\ck-run.log と docs\spec-audit\ck\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "docs\spec-audit\ck\run.ps1") -Exe $Exe }
+Invoke-Stage "ck-drive" "FAIL ck-drive（監査の画面と打鍵の道。docs\spec-audit\ck\drive.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "docs\spec-audit\ck\drive.ps1") -Exe $Exe }
+Invoke-Stage "ck-ai-fake" "FAIL ck-ai-fake（監査の AI の道〔偽の Ollama〕。docs\spec-audit\ck\ai-fake.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "docs\spec-audit\ck\ai-fake.ps1") -Exe $Exe }
+Invoke-Stage "ck-mcp-tools" "FAIL ck-mcp-tools（nem-mcp のツールの一覧。docs\spec-audit\ck\mcp-tools.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "docs\spec-audit\ck\mcp-tools.ps1") -Exe $Exe }
+Invoke-Stage "ck-persist" "FAIL ck-persist（マクロ・履歴の保存と起動し直し。docs\spec-audit\ck\persist.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "docs\spec-audit\ck\persist.ps1") -Exe $Exe }
+Invoke-Stage "ck-keys-os" "FAIL ck-keys-os（OS の打鍵 → キー名・IME の判断・端末のバイト列の純関数。docs\spec-audit\ck\keys-os.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "docs\spec-audit\ck\keys-os.ps1") }
+Invoke-Stage "ck-keys-os-observer" "FAIL ck-keys-os-observer（記録の観測者。docs\spec-audit\ck\keys-os.ps1 -Observer の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "docs\spec-audit\ck\keys-os.ps1") -Observer }
+# ck-run の変異試験（通る台本だけなら 0・期待のずれ・台本 0 本・gen.py の失敗・JS の無い状態の台本・exe が無い、が全部 exit 1。偽の合格を出さない。約 1 分）
+Invoke-Stage "tests-ck-run-run" "FAIL ck-run の変異試験（監査の台本の失敗が終了コードにならない。tests\ck-run\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\ck-run\run.ps1") -Exe $Exe }
 # 起動の確かめ（scripts\launch-check.ps1。隔離・画面の外・前面を取らず SendInput 不使用）: 窓が出る・PostMessage の打鍵・既定の口と nem-mcp の往復・WM_CLOSE で終わる・撮影が残る。約 10 秒
 Invoke-Stage "launch-check" "FAIL launch-check（窓が出ない・口の往復が失敗・WM_CLOSE で終わらない。scripts\launch-check.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "launch-check.ps1") -Exe $Exe -Png (Join-Path $root "out\launch-check.png") -Type abc -McpCheck }
 # 速さ・軽さの予算（scripts\perf.ps1 -Budget。主な 4 測定: 空の起動の 2 回目以降の最初の描画・最初の打鍵・10 万行を開く・C-v。中央値が予算＝実測の 3 倍前後を超えたら失敗。超過は 1 回だけ取り直して RETRY に出す）と、予算判定の変異試験。約 45 秒
