@@ -9,7 +9,8 @@
     },
     "done": true,
     "done_reason": "stop"
-   }
+   },
+   "delay": 0.3
   },
   {
    "body": {
