@@ -9,6 +9,13 @@ function New-IfaceHome([hashtable]$Ctx, [string]$Name, [scriptblock]$Setup = $nu
     $homeDir = Join-Path $dir "home"   # webview2 の子が local\ を握っていることがある。作り直すのは home（状態の置き場）だけ
     if (Test-Path -LiteralPath $homeDir) { $null = Remove-NemTree $homeDir -Throw }
     New-Item -ItemType Directory -Force -Path (Join-Path $dir "home"), (Join-Path $dir "local") | Out-Null
+    # 空のプロファイルでの WebView2 の初回の起動は、混んでいると JS の時間切れ（30 秒）・drive の 300 秒を超える（#72・#80）。暖めた雛形を 1 度だけ写す（scripts\webview-profile.ps1）
+    if (-not (Test-Path -LiteralPath (Join-Path $dir "local\Microsoft"))) {
+        . (Join-Path (Split-Path $PSScriptRoot -Parent) "lock.ps1")
+        . (Join-Path (Split-Path $PSScriptRoot -Parent) "webview-profile.ps1")
+        if (-not $script:IfaceWvTemplateDone) { $script:IfaceWvTemplate = Get-NemWebViewTemplate -Exe $Ctx.Exe -Repo $Ctx.Root; $script:IfaceWvTemplateDone = $true }
+        Copy-NemWebViewProfile -Template $script:IfaceWvTemplate -LocalDir (Join-Path $dir "local")
+    }
     if ($Setup) { & $Setup (Join-Path $dir "home") }
     $dir
 }
