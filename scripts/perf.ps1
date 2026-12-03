@@ -15,7 +15,8 @@ param(
     [ValidateSet("close", "kill")][string]$StopMode = "close",   # 前の nem の終わらせ方。close は WM_CLOSE（利用者の普通の終了）、kill は落ちた時
     [int]$GapMs = 700,           # 起動の場面で、前の nem が終わってから次を起こすまで
     [int]$AgainCount = 7,        # 起動の場面の「2 回目以降」の回数
-    [switch]$AgainOnly           # 起動の場面は空の起動の「2 回目以降」だけ（引数の違いを比べる用）
+    [switch]$AgainOnly,          # 起動の場面は空の起動の「2 回目以降」だけ（引数の違いを比べる用）
+    [switch]$Budget              # 回帰の予算の確かめ（regress の段）。主な 4 測定だけを測り、予算（下の $budgets）を超えれば失敗（exit 1）にする
 )
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "lib\only-filter.ps1")
@@ -25,6 +26,8 @@ $KeyKinds = @(ConvertTo-NemNames $KeyKinds)
 $knownSelect = @("startup", "keys", "big", "long", "replace", "memory", "size")
 $badSelect = @($Select | Where-Object { $knownSelect -notcontains $_ })
 if ($Select.Count -eq 0 -or $badSelect.Count -gt 0) { Write-Host "FAIL perf: 知らない -Select: $($badSelect -join ',')（既知: $($knownSelect -join ',')）。測る項目が 0 件になる指定は失敗"; exit 1 }
+# -Budget: 起動（空の起動の 2 回目以降の「最初の描画」と「最初の打鍵が画面に出る」）・巨大ファイル（10 万行の .txt）を開く・そのスクロール（C-v）だけを、3 回ぶんで測る（約 40 秒）。
+if ($Budget) { $Select = @("startup", "big"); $BigCases = @("txt.100000"); $AgainCount = 3; $AgainOnly = $true }
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
@@ -408,6 +411,7 @@ function Invoke-Big {
                 $p = "big.$kind.$lines"
                 Open-File $n "$p.open" "$lines 行の .$kind を C-x C-f で開いて描く" $leaf
                 Start-Sleep -Milliseconds 300
+                if ($Budget) { Measure-Keys $n "$p.cv" ".$kind 10 万行 C-v（スクロール）" @("C-v") 5; continue }
                 if ($lines -ne 100000 -or $OpenOnly) { continue }
                 Measure-Keys $n "$p.ins" ".$kind 10 万行 挿入@先頭" @("text:a") 8
                 Measure-Keys $n "$p.del" ".$kind 10 万行 削除@先頭" @("DEL") 8
@@ -592,4 +596,26 @@ try {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host "[perf] result: $(Join-Path $OutDir 'result.json')"
 }
-if (@($results).Count -eq 0) { Write-Host "FAIL perf: 測った値が 0 件（-BigCases・-KeyKinds の指定が場面に当たらない）"; exit 1 }
+if ($results.Count -eq 0) { Write-Host "FAIL perf: 測った値が 0 件（-BigCases・-KeyKinds の指定が場面に当たらない）"; exit 1 }
+if ($Budget) {
+    # 予算（ms の中央値の上限）。2026-12-03 の実測（中央値: 最初の描画 305・最初の打鍵 326・10 万行を開く 86〜100・C-v 1.7〜1.9 ms）の 3 倍前後（C-v は絶対値が小さいので 5 倍）の緩い値。揺れる環境で誤検出しないための値で、桁の悪化（描画の取りこぼし・巨大ファイルの O(n^2) など）を捕まえる
+    $budgets = [ordered]@{
+        "startup.empty.again.firstdraw" = 1000
+        "startup.empty.again.ready"    = 1000
+        "big.txt.100000.open"          = 400
+        "big.txt.100000.cv"            = 10
+    }
+    # 予算の掛け率（試験用: tests\perf-budget が極端に小さい値で、予算超過が失敗になることを確かめる）
+    $scale = 1.0
+    if ($env:NEM_PERF_BUDGET_SCALE) { $scale = [double]$env:NEM_PERF_BUDGET_SCALE }
+    foreach ($k in @($budgets.Keys)) { $budgets[$k] = $budgets[$k] * $scale }
+    $budgetFailed = 0
+    foreach ($k in $budgets.Keys) {
+        $row = @($results | Where-Object { $_.id -eq $k })[0]
+        if (-not $row -or $null -eq $row.median) { Write-Host "FAIL perf-budget ${k}: 測れていない（値なし・時間切れ）"; $budgetFailed++ }
+        elseif ([double]$row.median -gt [double]$budgets[$k]) { Write-Host ("FAIL perf-budget {0}: 中央値 {1} ms が予算 {2} ms を超えた" -f $k, $row.median, $budgets[$k]); $budgetFailed++ }
+        else { Write-Host ("PASS perf-budget {0}: 中央値 {1} ms <= 予算 {2} ms" -f $k, $row.median, $budgets[$k]) }
+    }
+    if ($budgetFailed) { exit 1 }
+    Write-Host "perf-budget: すべて予算内"
+}

@@ -12,7 +12,6 @@
 #
 # regress に含めない物（理由つき。書式は「# EXCLUDE: <リポジトリの根からの道> | <理由>」。tests\regress-orphans\run.ps1 が読む）:
 # EXCLUDE: docs/spec-audit/ck/* | 2026-12 初期の仕様の監査（概念・コマンド・キー）の手動の道具。台本 29 本のうち 11 本が今の仕様と食い違って失敗し、run.ps1 も conformance の失敗を終了コードにしない（#124）。直すまで回帰に入れない
-# EXCLUDE: scripts/perf.ps1 | 速さと軽さの測定（docs\performance-next.md）。合否でなく数値を出す測定の道具で、負荷の下で揺れる値を回帰の合否に入れない
 # EXCLUDE: scripts/survival-todo.ps1 | docs\survival-todo.md を起動版の記録から作り直す道具（起動版を置くたびに走らせる生成物の道具。合否を出さない）
 # EXCLUDE: tests/*/capture.ps1 | 窓の絵を撮って人・AI が見る手動の撮影の道具（合否を出さない）。画面の自動の確かめは tests\display-shots\verify.ps1・各台本が持つ
 # EXCLUDE: tests/*/show.ps1 | 撮った絵・出力を見るための手動の表示の道具（合否を出さない）
@@ -199,6 +198,8 @@ Invoke-Stage "long-line-ime" "FAIL long-line-ime（長い行の IME の回帰。
 Invoke-Stage "width-sites" "FAIL width-sites（字の桁数の表が 1 か所であること。tests\width-sites\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\width-sites\run.ps1") -Exe $Exe }
 # 起動の確かめ（scripts\launch-check.ps1。隔離・画面の外・前面を取らず SendInput 不使用）: 窓が出る・PostMessage の打鍵・既定の口と nem-mcp の往復・WM_CLOSE で終わる・撮影が残る。約 10 秒
 Invoke-Stage "launch-check" "FAIL launch-check（窓が出ない・口の往復が失敗・WM_CLOSE で終わらない。scripts\launch-check.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "launch-check.ps1") -Exe $Exe -Png (Join-Path $root "out\launch-check.png") -Type abc -McpCheck }
+# 速さ・軽さの予算（scripts\perf.ps1 -Budget。主な 4 測定: 空の起動の 2 回目以降の最初の描画・最初の打鍵・10 万行を開く・C-v。中央値が予算＝実測の 3 倍前後を超えたら失敗。超過は 1 回だけ取り直して RETRY に出す）と、予算判定の変異試験。約 45 秒
+Invoke-Stage "tests-perf-budget-run" "FAIL perf-budget（起動・10 万行を開く・スクロールの中央値が予算を超えた。tests\perf-budget\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\perf-budget\run.ps1") -Exe $Exe }
 Invoke-Stage "socket-check" "FAIL socket-check（外の口と nem-mcp の本物の口の必須。-Slow なし。tests\remote\socket-check.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\remote\socket-check.ps1") -Exe $Exe }
 # 表のランダムな編集（持ち越した測りと測り直しの桁の置き方が一致するか。種 1〜16。最後の行が bad 0 なら一致）
 Invoke-Stage "display-table-fuzz" "FAIL display-table-fuzz（表の桁の置き方が一致しない。tests\display-table\fuzz.py の出力を見る）" {
