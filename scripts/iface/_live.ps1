@@ -6,6 +6,7 @@
 $ErrorActionPreference = "Stop"
 if ($PSVersionTable.PSVersion.Major -lt 7) { throw "iface 抽出器（実機つき）は PowerShell 7 以上（pwsh）で走らせる（AF_UNIX の口を .NET で開くため）" }
 $script:LiveUtf8 = New-Object System.Text.UTF8Encoding($false)
+$script:IfaceLiveDir = $PSScriptRoot   # 読み込んだ時点の置き場
 . (Join-Path $PSScriptRoot "..\lock.ps1")   # Enter-NemLock・Exit-NemLock（この PC の順番待ち）
 
 # 残しの読み出し。使えるときだけ値（ConvertFrom-Json -AsHashtable）を返し、無ければ $null
@@ -15,7 +16,7 @@ function Get-IfaceLiveCache([hashtable]$Ctx, [string]$Name, [string]$ExtractorFi
     # どれかが写しより新しければ使わない（前は exe・その抽出器・_live.ps1 だけ見て、ほかの部品を直しても古い写しを読んだ）
     if ($Ctx.Fresh -or -not $Ctx.Static -or -not (Test-Path -LiteralPath $p)) { return $null }
     $t = (Get-Item -LiteralPath $p).LastWriteTimeUtc
-    foreach ($dep in (@($Ctx.Exe, $ExtractorFile, (Join-Path $PSScriptRoot "..\lock.ps1")) + @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter *.ps1 -File | ForEach-Object { $_.FullName }))) {
+    foreach ($dep in (@($Ctx.Exe, $ExtractorFile, (Join-Path $script:IfaceLiveDir "..\lock.ps1")) + @(Get-ChildItem -LiteralPath $script:IfaceLiveDir -Filter *.ps1 -File | ForEach-Object { $_.FullName }))) {
         if ((Test-Path -LiteralPath $dep) -and (Get-Item -LiteralPath $dep).LastWriteTimeUtc -gt $t) { return $null }
     }
     return (Read-Utf8 $p | ConvertFrom-Json -AsHashtable)

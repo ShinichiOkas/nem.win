@@ -2,6 +2,7 @@
 #   隔離環境: NEM_HOME・USERPROFILE・LOCALAPPDATA を $Ctx.OutDir の下へ向け、NEM_NO_SHELL_REGISTER・NEM_NO_CLIPBOARD・NEM_NO_CREDENTIALS・NEM_SHELL_OFFSCREEN を立てる。
 #   利用者の nem・%USERPROFILE%\.nem・窓・クリップボードには触れない。
 . (Join-Path $PSScriptRoot "_lib.ps1")
+$script:IfaceDriveDir = $PSScriptRoot   # 読み込んだ時点の置き場（関数の中の $PSScriptRoot は呼んだ側の置き場になることがある）
 
 # 隔離した状態の置き場を作る（毎回空から。$Setup = { param($home) ... } で中身を置く）
 function New-IfaceHome([hashtable]$Ctx, [string]$Name, [scriptblock]$Setup = $null) {
@@ -136,15 +137,23 @@ function Get-IfaceExtractorsHash {
     if (-not $script:IfaceExtractorsHash) {
         $sha = [System.Security.Cryptography.SHA256]::Create()
         $buf = New-Object System.IO.MemoryStream
-        foreach ($f in (@(Get-ChildItem -LiteralPath $PSScriptRoot -Filter *.ps1 -File | Sort-Object Name) + @(Get-Item -LiteralPath (Join-Path $PSScriptRoot "..\lock.ps1")))) {
-            $n = [System.Text.Encoding]::UTF8.GetBytes($f.Name); $buf.Write($n, 0, $n.Length)
-            $b = [System.IO.File]::ReadAllBytes($f.FullName); $buf.Write($b, 0, $b.Length)
+        # 並べ方は序数（Windows PowerShell 5.1 と pwsh 7 で Sort-Object の並びが違い、同じ中身でも印が食い違った）
+        $paths = New-Object System.Collections.Generic.List[string]
+        foreach ($f in @(Get-ChildItem -LiteralPath $script:IfaceDriveDir -Filter *.ps1 -File)) { $paths.Add($f.FullName) }
+        $lock = Join-Path $script:IfaceDriveDir "..\lock.ps1"   # 試験用の小さな根には無いことがある
+        if (Test-Path -LiteralPath $lock) { $paths.Add((Resolve-Path -LiteralPath $lock).Path) }
+        $names = @{}; foreach ($pp in $paths) { $names[$pp] = [System.IO.Path]::GetFileName($pp) }
+        $sorted = @($paths | ForEach-Object { $names[$_] + "|" + $_ })
+        [Array]::Sort($sorted, [System.StringComparer]::Ordinal)
+        foreach ($e in $sorted) {
+            $full = $e.Substring($e.IndexOf("|") + 1)
+            $n = [System.Text.Encoding]::UTF8.GetBytes([System.IO.Path]::GetFileName($full)); $buf.Write($n, 0, $n.Length)
+            $b = [System.IO.File]::ReadAllBytes($full); $buf.Write($b, 0, $b.Length)
         }
         $script:IfaceExtractorsHash = -join ($sha.ComputeHash($buf.ToArray()) | Select-Object -First 8 | ForEach-Object { $_.ToString("x2") })
     }
     $script:IfaceExtractorsHash
-}
-function Save-WinCache([hashtable]$Ctx, [string]$Name, $Recs) {
+}function Save-WinCache([hashtable]$Ctx, [string]$Name, $Recs) {
     $dir = Join-Path $Ctx.Root "out\iface"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $o = [pscustomobject]@{ stamp = (Get-ExeStamp $Ctx); recs = @($Recs) }

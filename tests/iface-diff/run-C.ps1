@@ -21,6 +21,7 @@ try {
         Copy-Item -Force (Join-Path $repo "scripts\iface\*.ps1") (Join-Path $r "scripts\iface")
         New-Item -ItemType Directory -Force -Path (Join-Path $r "scripts\lib") | Out-Null   # _lib.ps1 が読む部品（Remove-NemTree など。丸ごと写す）
         Copy-Item -Force (Join-Path $repo "scripts\lib\*.ps1") (Join-Path $r "scripts\lib")
+        Copy-Item -Force (Join-Path $repo "scripts\lock.ps1") (Join-Path $r "scripts")   # 実機の写しの印に抽出器・lock.ps1 の中身の SHA-256 が入る（#118）。実物と同じ部品を置いて、写しを有効にする
         New-Item -ItemType Directory -Force -Path (Join-Path $r "src\app"), (Join-Path $r "src\core"), (Join-Path $r "out\nem"), (Join-Path $r "docs\spec-audit") | Out-Null
         Copy-Item -Force (Join-Path $repo "src\app\Conformance.cpp") (Join-Path $r "src\app")
         Copy-Item -Force (Join-Path $repo "version.txt") $r
