@@ -1,4 +1,4 @@
-# concepts §11: 位置のレジスタを上書きした後・文字列で上書きした後・別のバッファのレジスタに使い回した後にバッファを閉じても動き続ける
+# concepts §11: 位置のレジスタを上書きした後・文字列で上書きした後・別のバッファのレジスタに使い回した後にバッファを閉じても動き続ける（閉じたバッファのレジスタは誤り・同じ名前で作り直しても飛ばない）
 call switch-to-buffer {"name":"r1"}
 call insert {"text":"abcdef"}
 call goto-char {"position":2}
@@ -18,8 +18,10 @@ js String(nem.call('buffer-list').some(b=>b.name==='r1')) => false
 call switch-to-buffer {"name":"r1"}
 call insert {"text":"ABCDEFGH"}
 call goto-char {"position":0}
+# 位置のレジスタはバッファの同一性で覚える。同じ名前で作り直したバッファへは飛ばない（concepts §11・2026-12-03）
 keys C-x r j a
-point 4
+msg That register's buffer no longer exists
+point 0
 keys C-x r i b
 msg
 keys C-x r j c

@@ -91,7 +91,7 @@ call find-file {"path":"h/../h/./.keep"} => ".keep"
 js nem.call('pwd').split('\\').join('/') => {tmp}/h
 call find-file {"path":"~"}
 js nem.call('buffer-info').file+'' => null
-# 11 位置のレジスタは名前で覚える
+# 11 位置のレジスタはバッファそのもので覚える（名前ではない）。閉じて同じ名前で作り直したバッファへは飛ばない（concepts §11・2026-12-03）
 call switch-to-buffer {"name":"reg"}
 call insert {"text":"0123456"}
 call goto-char {"position":4}
@@ -101,5 +101,5 @@ call switch-to-buffer {"name":"reg"}
 call insert {"text":"abcdefg"}
 call goto-char {"position":0}
 call switch-to-buffer {"name":"*scratch*"}
-call jump-to-register {"register":"k"}
-js nem.call('buffer-name')+':'+nem.point() => reg:4
+fail jump-to-register {"register":"k"} => That register's buffer no longer exists
+js nem.call('buffer-name')+':'+nem.point() => *scratch*:13

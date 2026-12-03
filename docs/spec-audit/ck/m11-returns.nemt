@@ -3,11 +3,11 @@ call insert {"text":"hello world"} => 11
 call point => 11
 call buffer-name => "*scratch*"
 call buffer-info => {"name":"*scratch*","file":null,"modified":true,"size":11,"point":11,"mark":null,"line":1,"column":11,"lines":1}
-call buffer-list => [{"name":"*scratch*","file":null,"modified":true,"size":11}]
+# *Messages* は最初の message で作られ一覧の先頭に並ぶ（concepts §2.3）。ここでは *scratch* の行だけを見る`njs JSON.stringify(nem.call('buffer-list').filter(b=>b.name==='*scratch*')) => [{"name":"*scratch*","file":null,"modified":true,"size":11}]
 call set-mark {"position":0}
 call region => {"start":0,"end":11,"text":"hello world","active":true}
 call split-window-below
-call window-list => [{"index":0,"buffer":"*scratch*","point":11,"selected":true},{"index":1,"buffer":"*scratch*","point":11,"selected":false}]
+call window-list => [{"index":0,"buffer":"*scratch*","point":11,"selected":true,"hscroll":0},{"index":1,"buffer":"*scratch*","point":11,"selected":false,"hscroll":0}]
 call delete-other-windows
 call frame-list => [{"id":1,"buffer":"*scratch*","windows":1,"selected":true}]
 call buffer-string => "hello world"

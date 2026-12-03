@@ -20,7 +20,7 @@
 | `persist` | `powershell -File docs\spec-audit\ck\persist.ps1` | 起動し直し（macros.json・history.json） |
 | `mcp-tools` | `powershell -File docs\spec-audit\ck\mcp-tools.ps1` | nem-mcp のツールの一覧 |
 | `ai-fake` | `powershell -File docs\spec-audit\ck\ai-fake.ps1` | 手元の偽の Ollama（127.0.0.1）で llm・M-x ai の道 |
-| 台本 NN・spec-diff | `powershell -File next\conformance.ps1` | 共通仕様の 22 本と登録簿の突き合わせ |
+| 台本 NN・spec-diff | `powershell -File scripts\conformance.ps1` | 共通仕様の 22 本と登録簿の突き合わせ |
 
 この一覧は `ck/rows.txt` が元。直すのは rows.txt で、`python -I -X utf8 docs/spec-audit/ck/mkdoc.py docs/spec-audit/ck/rows.txt docs/spec-audit/concepts-commands-keys.md` で作り直す。
 

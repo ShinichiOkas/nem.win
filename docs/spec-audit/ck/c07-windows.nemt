@@ -2,11 +2,11 @@
 type 0123456789
 call goto-char {"position":3}
 keys C-x 2
-call window-list => [{"index":0,"buffer":"*scratch*","point":3,"selected":true},{"index":1,"buffer":"*scratch*","point":3,"selected":false}]
+call window-list => [{"index":0,"buffer":"*scratch*","point":3,"selected":true,"hscroll":0},{"index":1,"buffer":"*scratch*","point":3,"selected":false,"hscroll":0}]
 keys C-x o C-f C-f C-x o
-call window-list => [{"index":0,"buffer":"*scratch*","point":3,"selected":true},{"index":1,"buffer":"*scratch*","point":5,"selected":false}]
+call window-list => [{"index":0,"buffer":"*scratch*","point":3,"selected":true,"hscroll":0},{"index":1,"buffer":"*scratch*","point":5,"selected":false,"hscroll":0}]
 call other-window {"count":-1}
-call window-list => [{"index":0,"buffer":"*scratch*","point":3,"selected":false},{"index":1,"buffer":"*scratch*","point":5,"selected":true}]
+call window-list => [{"index":0,"buffer":"*scratch*","point":3,"selected":false,"hscroll":0},{"index":1,"buffer":"*scratch*","point":5,"selected":true,"hscroll":0}]
 call switch-to-buffer {"name":"b2"}
 keys C-x 3
 js nem.call('window-list').map(w=>w.buffer+(w.selected?'*':'')).join(',') => *scratch*,b2*,b2

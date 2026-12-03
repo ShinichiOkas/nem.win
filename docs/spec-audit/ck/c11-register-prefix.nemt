@@ -106,15 +106,15 @@ keys C-u 5 M-x
 type forward-char
 keys RET
 point 5
-# 使わないものは捨てる
+# set-mark-command は前置引数（数）を arg に取り、マークを置かずマークへ戻る（concepts §4.2・2026-12-03）。マークは 0 のままで、ポイントがそこへ動く
 keys C-u 3 C-SPC
-js nem.point()+','+nem.call('buffer-info').mark => 5,5
+js nem.point()+','+nem.call('buffer-info').mark => 0,0
 keys C-g
 keys C-u C-y
-point 13
+point 8
 # C-g は前置引数を捨てる
 keys C-u 5 C-g C-b
-point 12
+point 7
 # scroll は lines に
 call erase-buffer
 js (nem.call('insert',{text:Array.from({length:50},(_,i)=>'L'+(i+1)).join('\n')}),'ok') => ok

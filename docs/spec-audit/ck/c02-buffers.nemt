@@ -5,7 +5,8 @@ file c/main.c "int c;\n"
 file d/x.txt "x"
 
 # 2.3 起動時
-js JSON.stringify(nem.call('buffer-list').map(b=>b.name)) => ["*scratch*"]
+# *Messages* は最初の message で作られ、一覧の先頭に並ぶ（concepts §2.3・S-88）。ある・無いに依らない形で *Messages* を除いて見る
+js JSON.stringify(nem.call('buffer-list').map(b=>b.name).filter(n=>n!=='*Messages*')) => ["*scratch*"]
 js JSON.stringify(nem.call('window-list').length+','+nem.call('frame-list').length) => "1,1"
 # 2.2 名前の一意
 call cd {"directory":"{tmp}"}
@@ -17,7 +18,7 @@ call find-file {"path":"{tmp}/b/main.c"} => "main.c<2>"
 # 同じファイルは同じバッファ（パスを標準化）
 call find-file {"path":"{tmp}/c/../a/main.c"} => "main.c"
 call find-file {"path":"{tmp}/a/./main.c"} => "main.c"
-js String(nem.call('buffer-list').length) => 4
+js String(nem.call('buffer-list').filter(b=>b.name!=='*Messages*').length) => 4
 # switch-to-buffer はその名前で作る
 call switch-to-buffer {"name":"newbuf"} => "newbuf"
 buf newbuf

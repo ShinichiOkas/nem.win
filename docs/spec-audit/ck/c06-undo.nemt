@@ -59,13 +59,13 @@ keys C-/
 keys C-/
 text ""
 fail undo => No further undo information
-# undo で modified は下りない
+# 取り消しで保存した状態まで戻れば modified は下りる（concepts §2.6・2026-12-03）
 call find-file {"path":"{tmp}/u.txt"}
 call save-buffer
 typec q
 keys C-/
 msg Undo
-js String(nem.call('buffer-info').modified) => true
+js String(nem.call('buffer-info').modified) => false
 # マクロの再生は呼び出しごとに区切り
 call save-buffer
 keys M-< C-x (

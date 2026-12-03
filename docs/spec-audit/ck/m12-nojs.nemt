@@ -1,0 +1,6 @@
+# commands §8: 外の依存が無いときに動けないコマンドは、同じ文言で答える。JavaScript が無い（WebView2 ランタイムを起こせない）ときの eval-expression・load-file。
+# 名前が -nojs で終わる台本は、run.ps1 が WEBVIEW2_BROWSER_EXECUTABLE_FOLDER を無い場所に向けて（子の nem にだけ効く）ほかと別に走らせる。
+# JavaScript が無いと既定のキー割り当て（同梱の JS）も無いので、打鍵ではなく外の口の要求（remote 段）で呼ぶ。
+call set-option {"name":"remote-allow-write","value":true}
+remote {"id":1,"command":"eval-expression","args":{"code":"1+1"}} => {"id":1,"ok":false,"error":"未実装: eval-expression"}
+remote {"id":2,"command":"load-file","args":{"path":"x.js"}} => {"id":2,"ok":false,"error":"未実装: load-file（JavaScript が無い）"}

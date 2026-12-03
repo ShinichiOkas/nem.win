@@ -11,6 +11,7 @@
 #   js <式> => <期待の文字列>                   eval-expression の戻り値
 #   msg <文言>                                  current-message が一致する（msg だけなら空）
 #   point <n> / text <JSON の文字列> / buf <名前>
+#   remote <要求の JSON> => <応答の JSON>      外の口の要求（実行器の remote 段）
 #   sleep <ミリ秒>
 import json
 import os
@@ -76,6 +77,11 @@ def gen(path):
                 st = {"clipboard": json.loads(rest)}
             elif op == "clipis":
                 st = {"clipboardIs": json.loads(rest)}
+            elif op == "remote":  # 外の口の要求 1 行（JSON）と期待の応答（JSON）。実行器の remote 段（書く操作は先に set-option remote-allow-write を true にする）
+                req, tail = split_json(rest)
+                if not tail.startswith("=>"):
+                    raise ValueError("remote needs => <応答の JSON>")
+                st = {"remote": req, "expect": json.loads(tail[2:].strip())}
             elif op == "sleep":
                 st = {"sleep": int(rest)}
             else:

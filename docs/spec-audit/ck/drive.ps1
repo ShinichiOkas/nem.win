@@ -193,7 +193,7 @@ key C-g
         "focus-prefix" = @("| 2    <cursor 1>", "!C-x-", "=  U:**  *scratch*")
         "focus-isearch" = @("| zz2", "!I-search")
         "closed-one" = @("--- frame 1 *", "!--- frame 2")
-        "close-last" = @("close-me.txt", "(yes or no)", "!ascii-input")
+        "close-last" = @("close-me.txt", "(yes or no)", "ascii-input")   # yes/no の問いの間は英字だけの入力（keys §7.2）
     })
 
     # commands §12.2 shell-command の前置引数・§7 読み取り専用は走らせる前に拒む（偽の実行）
@@ -468,39 +468,18 @@ key C-l
 dump again
 "@ ([ordered]@{ "mid" = @("| L49`n| L50", "| L59`n| L60    <cursor 0>`n| L61", "!| L48`n", "!| L71`n"); "again" = @("| L49`n| L50", "!| L48`n") })
 
-    # concepts §3.1 grep の失敗の文言に添える出力は 300 字（書記素。偽の実行）
+    # concepts §3.1 grep の失敗の文言に添える出力は 300 字（書記素。偽の実行）。後ろの案内（external-tools §3）は別の行なので、その前までを数える
     Run-Case "grep-limit" @"
 fake 2 ok $($flag * 400)
 sleep 1800
 key M-:
-type (()=>{try{nem.call("grep",{pattern:"x"});return "no error"}catch(e){return "N="+[...new Intl.Segmenter().segment(e.message.split("\uff09: ")[1].split("\u3002M-x")[0])].length}})()
+type (()=>{try{nem.call("grep",{pattern:"x"});return "no error"}catch(e){return "N="+[...new Intl.Segmenter().segment(e.message.split("\uff09: ")[1].split("\nM-x")[0])].length}})()
 key RET
 sleep 800
 dump failed
 "@ ([ordered]@{ "failed" = @("echo: N=300") })
 
-    # commands §8 拡張言語が無いとき（WebView2 の場所を無い所に向ける。このプロセスの子にだけ効く）
-    if (Test-NemWanted "no-js") {
-        $savedWv = [Environment]::GetEnvironmentVariable("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER")
-        [Environment]::SetEnvironmentVariable("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", (Join-Path $work "no-webview2"))
-        try {
-            Run-Case "no-js" @"
-sleep 4000
-key M-:
-type 1+1
-key RET
-sleep 500
-dump eval
-key M-x
-type load-file
-key RET
-type x.js
-key RET
-sleep 500
-dump load
-"@ ([ordered]@{ "eval" = @("echo: 未実装: eval-expression"); "load" = @("echo: 未実装: load-file（拡張言語が無い）") })
-        } finally { [Environment]::SetEnvironmentVariable("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", $savedWv) }
-    }
+    # JavaScript が無いとき（commands §8）は、キー割り当て自体が JS にあり打鍵では確かめられないので、外の口の要求で m12-nojs.nemt（run.ps1）が見る
 
     # concepts §2.2 特別なバッファの名前（端末・非同期のシェル・customize。偽の子・偽の端末）
     Run-Case "special-names" @"
@@ -597,16 +576,18 @@ dump screen
 undoable
 "@ ([ordered]@{ "screen" = @("| first line", "| second line", "| rewritten"); "*" = @("undoable: yes", "undoable: no") })
 
-    # concepts §2.8 起動のディレクトリがシステムの場所・ドライブのルートならホーム
+    # concepts §2.8・files-state §4.2 起動のディレクトリ: コンソールを持つ親（コマンドプロンプト・PowerShell。起動用のコマンド nem の起こし方）から起こすと、
+    # システムの場所・ドライブのルートでも打ったディレクトリのまま。エクスプローラーなど親にコンソールが無い起動ではホームになるが、
+    # 隔離した環境（利用者の状態の置き場に触れない）ではその起こし方ができないので、ここでは確かめない
     foreach ($d in @($env:SystemRoot, "$env:SystemDrive\")) {
         Run-Case ("startdir-" + ($d -replace '[:\\]', '_')) @"
 sleep 1800
 key M-:
-type nem.call("pwd")===nem.call("cd",{directory:"~"})?"HOME":nem.call("pwd")
+type nem.call("pwd")
 key RET
 sleep 300
 dump pwd
-"@ ([ordered]@{ "pwd" = @("echo: HOME") }) $d
+"@ ([ordered]@{ "pwd" = @("echo: $d") }) $d
     }
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue

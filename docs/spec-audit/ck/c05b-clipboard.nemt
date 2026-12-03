@@ -1,19 +1,81 @@
-# concepts §5.3 クリップボードとの連携（偽のクリップボードの段 clip / clipis。OS のクリップボードには触れない）
-clip null
-call insert {"text":"abc def\nxyz"}
+# concepts §5.3 クリップボードとの連携。台本の実行器のクリップボードはメモリ上の物で、OS のクリップボードには触れない（conformance.md §2）。
+# 実行器に「クリップボードを置く・読む」段は無い（共通仕様の段にない）ので、次の 2 つで代える:
+#   他のアプリがコピーした = ext バッファの全体を share-region で渡す（share-region はメモリ上のクリップボードへだけ書く。kill ring には入れない）
+#   nem がクリップボードへ書いたか = 先に他のアプリの文字（stale）を置いてから kill し、yk バッファの yank が stale を取り込まない（kill が上書きした）ことで見る
+call insert {"text":"abc def ghi\nxyz"}
 call goto-char {"position":0}
+call switch-to-buffer {"name":"ext"}
+call erase-buffer
+call insert {"text":"stale1"}
+call mark-whole-buffer
+call share-region
+call switch-to-buffer {"name":"*scratch*"}
 call kill-word
-clipis "abc"
+call switch-to-buffer {"name":"yk"}
+call erase-buffer
+call yank
+text "abc"
+call switch-to-buffer {"name":"*scratch*"}
+# 結合も最新の要素の全体を書く（全体を他のアプリの文字として置いても、yank が足さない＝書いた物と同じ。足せば M-y の 1 つ前が abc でなくなる）
+call switch-to-buffer {"name":"ext"}
+call erase-buffer
+call insert {"text":"stale2"}
+call mark-whole-buffer
+call share-region
+call switch-to-buffer {"name":"*scratch*"}
 call kill-word
-clipis "abc def"
-# 結合も最新の要素の全体を書く
+call kill-word
+call switch-to-buffer {"name":"yk"}
+call erase-buffer
+call yank
+text " def ghi"
+call switch-to-buffer {"name":"*scratch*"}
+call switch-to-buffer {"name":"ext"}
+call erase-buffer
+call insert {"text":" def ghi"}
+call mark-whole-buffer
+call share-region
+call switch-to-buffer {"name":"*scratch*"}
+call switch-to-buffer {"name":"yk"}
+call erase-buffer
+call yank
+keys M-y
+text "abc"
+call switch-to-buffer {"name":"*scratch*"}
+# 改行だけの kill（別の kill の連なりではない）
+call goto-char {"position":0}
+call switch-to-buffer {"name":"ext"}
+call erase-buffer
+call insert {"text":"stale3"}
+call mark-whole-buffer
+call share-region
+call switch-to-buffer {"name":"*scratch*"}
 keys C-k
-clipis "abc def\n"
+call switch-to-buffer {"name":"yk"}
+call erase-buffer
+call yank
+text "\n"
+call switch-to-buffer {"name":"*scratch*"}
 call goto-char {"position":0}
+call switch-to-buffer {"name":"ext"}
+call erase-buffer
+call insert {"text":"stale4"}
+call mark-whole-buffer
+call share-region
+call switch-to-buffer {"name":"*scratch*"}
 keys C-k C-k
-clipis "xyz"
+call switch-to-buffer {"name":"yk"}
+call erase-buffer
+call yank
+text "xyz"
+call switch-to-buffer {"name":"*scratch*"}
 # 他のアプリでコピーしたものが C-y で貼れる
-clip "from other app"
+call switch-to-buffer {"name":"ext"}
+call erase-buffer
+call insert {"text":"from other app"}
+call mark-whole-buffer
+call share-region
+call switch-to-buffer {"name":"*scratch*"}
 call erase-buffer
 keys C-y
 text "from other app"
@@ -23,16 +85,26 @@ keys C-y
 text "from other app"
 keys M-y
 text "xyz"
-# 空のクリップボードは足さない
-clip ""
-call erase-buffer
-keys C-y
-text "from other app"
 # yank（call）でも読む
-clip "second"
+call switch-to-buffer {"name":"ext"}
+call erase-buffer
+call insert {"text":"second"}
+call mark-whole-buffer
+call share-region
+call switch-to-buffer {"name":"*scratch*"}
 call erase-buffer
 call yank
 text "second"
 # M-w はクリップボードへ
+call switch-to-buffer {"name":"ext"}
+call erase-buffer
+call insert {"text":"stale5"}
+call mark-whole-buffer
+call share-region
+call switch-to-buffer {"name":"*scratch*"}
 keys C-x h M-w
-clipis "second"
+call switch-to-buffer {"name":"yk"}
+call erase-buffer
+call yank
+text "second"
+call switch-to-buffer {"name":"*scratch*"}

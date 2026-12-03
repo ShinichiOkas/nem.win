@@ -1,4 +1,4 @@
-# commands §5.2 の 7・§9.5: 内側の呼び出し（再生・JS のコマンドの中）は「直前のコマンド」を変えない
+# commands §5.2 の 7・§9.5: JS のコマンドの中の呼び出しは「直前のコマンド」を変えない（再生の中は 1 つ 1 つが変える。下の最後）
 call insert {"text":"a\nb\nc\n"}
 call goto-char {"position":0}
 keys C-x ( C-k C-x )
@@ -16,10 +16,13 @@ type kill-inner
 keys RET
 keys C-k C-y
 js JSON.stringify(nem.call('buffer-string')) => "\nb\nc\n"
-# 再生の中の yank → yank-pop は「直前が yank」でない
+# 再生の中の呼び出しは 1 つ 1 つが「直前のコマンド」を変える。再生の中の yank → yank-pop は「直前が yank」で働く（commands §9.5・2026-12-03）
 call erase-buffer
 call insert {"text":"zz"}
 keys C-x h C-w
 keys C-x ( C-y M-y C-x )
 msg Keyboard macro defined
-fail call-last-kbd-macro => Previous command was not a yank
+# リングには前の kill もあるので、yank-pop は 1 つ前（改行）に回す。定義中も再生も同じ
+call call-last-kbd-macro
+text "\n\n"
+

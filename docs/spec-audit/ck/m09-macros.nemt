@@ -7,24 +7,29 @@ msg Defining kbd macro...
 fail start-kbd-macro => Already defining keyboard macro
 fail call-last-kbd-macro => Can't execute anonymous macro while defining one
 typec ab
-keys C-b C-u 3 C-f
-# 誤りを出したコマンドも残る
-keys C-e
+keys C-b C-e
 keys C-x )
 msg Keyboard macro defined
-call kbd-macro-contents => [{"name":"self-insert-command","args":{"text":"ab"}},{"name":"backward-char","args":{}},{"name":"forward-char","args":{"count":3}},{"name":"move-end-of-line","args":{}}]
+call kbd-macro-contents => [{"name":"self-insert-command","args":{"text":"ab"}},{"name":"backward-char","args":{}},{"name":"move-end-of-line","args":{}}]
+# 誤りで終わったコマンドは記録から取り除かれ、記録も終わる（commands §9.2・2026-12-03）。そこまでの記録が最後のマクロになる
+keys C-x (
+typec x
+keys C-u 9 C-f
+keys C-x )
+msg Not defining kbd macro
+call kbd-macro-contents => [{"name":"self-insert-command","args":{"text":"x"}}]
 # 記録中の C-g は中止（最後のマクロは前のまま）
 keys C-x (
 typec zz
 keys C-g
 msg Keyboard macro aborted
-js String(nem.call('kbd-macro-contents').length) => 4
+js String(nem.call('kbd-macro-contents').length) => 1
 # C-u C-x ( は追記
 keys C-u C-x (
 msg Appending to kbd macro...
 keys C-a
 keys C-x )
-js String(nem.call('kbd-macro-contents').length) => 5
+js String(nem.call('kbd-macro-contents').length) => 2
 # F3 / F4
 keys <f3>
 typec Q
@@ -62,10 +67,14 @@ call insert {"text":"l1\nl2\nl3"}
 call goto-char {"position":0}
 keys C-u 0 C-x e
 text ">l1\n>l2\n>l3"
+# 誤りが出るまで回す: 空の窓では 1 回目の C-f が End of buffer（記録は誤りの無い C-f だけ）
 call erase-buffer
+call insert {"text":"ab"}
+call goto-char {"position":0}
 keys C-x (
 keys C-f
 keys C-x )
+call erase-buffer
 fail call-last-kbd-macro {"count":2} => End of buffer
 # 名前を付けたマクロ
 call erase-buffer
@@ -93,7 +102,8 @@ fail my-n => my-n は定義されていません
 call delete-kbd-macro {"name":"transpose-chars"}
 fail transpose-chars => transpose-chars は定義されていません
 call kbd-macro-contents => [{"name":"self-insert-command","args":{"text":"N"}}]
-# 記録しないもの
+# 記録しないもの（先頭に戻してから。末尾での C-f は誤りで記録が終わる）
+call goto-char {"position":0}
 keys C-x (
 keys C-u 3 C-f C-u 2 C-b
 keys M-x

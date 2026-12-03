@@ -8,7 +8,12 @@ call save-buffer
 msg (No changes need to be saved)
 call insert {"text":"x"}
 js String(nem.call('buffer-info').modified) => true
+# 取り消しで保存した状態まで戻れば変更の印は下りる（§2.6・2026-12-03）
 call undo
+js String(nem.call('buffer-info').modified) => false
+call save-buffer
+msg (No changes need to be saved)
+call insert {"text":"x"}
 js String(nem.call('buffer-info').modified) => true
 call save-buffer
 msg Wrote {tmp}/sub/a.txt
@@ -46,13 +51,13 @@ fail backward-kill-word => Buffer is read-only: a.txt
 fail indent-for-tab-command => Buffer is read-only: a.txt
 fail open-line => Buffer is read-only: a.txt
 fail delete-backward-char => Buffer is read-only: a.txt
-text "abc\n"
+text "xabc\n"
 # 読み取り専用でも移動・マーク・コピー・検索はできる
 call goto-char {"position":0}
 call set-mark-command
 call forward-char {"count":2}
 call kill-ring-save
-call search-forward {"string":"c"} => 3
+call search-forward {"string":"c"} => 4
 keys C-x C-q
 msg Buffer is writable
 # special-mode の子は読み取り専用、他へ変えると外れる
