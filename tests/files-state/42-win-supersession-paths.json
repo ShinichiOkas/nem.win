@@ -1,0 +1,244 @@
+{
+  "name": "42-win-supersession-paths",
+  "doc": "nem.win の自前の台本（S-37 の範囲）: 外で書き換わったファイルの変更は、コマンドの入口を通らない道（JS の nem.setBufferText・replace-text・query-replace の置換）でも Buffer の変更の入口（Emacs の prepare_to_modify_buffer）で確かめる。問えない経路は誤り、問える経路（M-%）は問う",
+  "setup": {
+    "files": {
+      "q1.txt": "orig\n",
+      "q2.txt": "orig\n",
+      "q3.txt": "orig\n",
+      "q4.txt": "orig\n"
+    }
+  },
+  "steps": [
+    {
+      "call": "find-file",
+      "args": {
+        "path": "q1.txt"
+      },
+      "expect": "q1.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmp-q1"
+      },
+      "expect": "tmp-q1"
+    },
+    {
+      "args": {
+        "text": "hi"
+      },
+      "call": "insert"
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "q1.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "q1.txt"
+      },
+      "expect": "q1.txt"
+    },
+    {
+      "call": "eval-expression",
+      "args": {
+        "code": "nem.setBufferText('q1.txt', 'zzz')"
+      },
+      "expect": "JS error: Error: q1.txt changed on disk; edit not confirmed"
+    },
+    {
+      "expect": "orig\n",
+      "call": "buffer-string"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "q2.txt"
+      },
+      "expect": "q2.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmp-q2"
+      },
+      "expect": "tmp-q2"
+    },
+    {
+      "args": {
+        "text": "hi"
+      },
+      "call": "insert"
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "q2.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "q2.txt"
+      },
+      "expect": "q2.txt"
+    },
+    {
+      "error": true,
+      "call": "replace-text",
+      "args": {
+        "old": "orig",
+        "new": "X"
+      }
+    },
+    {
+      "expect": "orig\n",
+      "call": "buffer-string"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "q3.txt"
+      },
+      "expect": "q3.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmp-q3"
+      },
+      "expect": "tmp-q3"
+    },
+    {
+      "args": {
+        "text": "hi"
+      },
+      "call": "insert"
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "q3.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "q3.txt"
+      },
+      "expect": "q3.txt"
+    },
+    {
+      "keys": "M-x"
+    },
+    {
+      "type": "query-replace"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "orig"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "new"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "y"
+    },
+    {
+      "keys": "y"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "new\n"
+    },
+    {
+      "call": "find-file",
+      "args": {
+        "path": "q4.txt"
+      },
+      "expect": "q4.txt"
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "tmp-q4"
+      },
+      "expect": "tmp-q4"
+    },
+    {
+      "args": {
+        "text": "hi"
+      },
+      "call": "insert"
+    },
+    {
+      "sleep": 80
+    },
+    {
+      "call": "write-file",
+      "args": {
+        "path": "q4.txt"
+      },
+      "expect": null
+    },
+    {
+      "call": "switch-to-buffer",
+      "args": {
+        "name": "q4.txt"
+      },
+      "expect": "q4.txt"
+    },
+    {
+      "keys": "M-x"
+    },
+    {
+      "type": "query-replace"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "orig"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "type": "new"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "n"
+    },
+    {
+      "call": "buffer-string",
+      "expect": "orig\n"
+    }
+  ]
+}
