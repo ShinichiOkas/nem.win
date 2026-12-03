@@ -1,4 +1,4 @@
-﻿# built-in の JS が nem.mac の submodule の HEAD の blob と 1 バイトも違わないことの回帰。窓も exe も起こさない。
+﻿# built-in の JS が nem.mac の submodule の pin（nem.win の index のコミット）の blob と 1 バイトも違わないことの回帰（作業ツリーでなく pin。古い作業ツリーの JS を新しい exe に載せない）。窓も exe も起こさない。
 #   powershell -File tests\builtin-bytes\check.ps1 [-Placed <置いた先の nem-resources\scripts>]
 #   -Placed が無ければ、一時フォルダに写して確かめる
 param([string]$Placed = "")
@@ -11,12 +11,12 @@ if (-not $Placed) {
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-builtin-" + $PID)
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     $Placed = $tmp
-    foreach ($n in @(Copy-NemBuiltinScripts $submodule $tmp)) { Write-Host "[builtin] WARN: $n は HEAD と違う" }
+    foreach ($n in @(Copy-NemBuiltinScripts $submodule $tmp)) { Write-Host "[builtin] WARN: $n は pin と違う" }
 }
 $failed = 0
 try {
     $blobs = Get-NemBuiltinBlobs $submodule
-    if ($blobs.Count -eq 0) { Write-Host "[builtin] FAIL: HEAD の blob が読めない"; exit 1 }
+    if ($blobs.Count -eq 0) { Write-Host "[builtin] FAIL: pin の blob が読めない"; exit 1 }
     foreach ($name in $blobs.Keys) {
         $path = Join-Path $Placed $name
         if (-not (Test-Path -LiteralPath $path)) { Write-Host "[builtin] FAIL: $name が無い"; $failed++ }
@@ -37,6 +37,10 @@ try {
     }
     Write-Host "[builtin] nem.win の built-in $($own.Count) 本・違い $ownFailed"
     $failed += $ownFailed
+    # exe は scripts の *.js を全部読む。pin にも resources\scripts にも無い古い物（上流で消えた・名前が変わった物）が残っていれば失敗
+    $known = @($blobs.Keys) + @($own | ForEach-Object { $_.Name })
+    $stale = @(Get-ChildItem -LiteralPath $Placed -File -Filter "*.js" -ErrorAction SilentlyContinue | Where-Object { $known -notcontains $_.Name })
+    foreach ($s in $stale) { Write-Host "[builtin] FAIL: $($s.Name) は pin にも resources\scripts にも無い古い物（exe が読んでしまう）"; $failed++ }
 } finally {
     if ($tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }

@@ -21,6 +21,12 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL encoding-check の試験（tests\enc
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL sync-spec（docs\spec が nem.mac の pin と違う。scripts\sync-spec.ps1 で同期する）"; exit 1 }
 & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\sync-spec\run.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL sync-spec の試験（tests\sync-spec\run.ps1）"; exit 1 }
+# built-in の JS の出どころが nem.mac の pin（作業ツリーでなく）であること。古い作業ツリーの JS を新しい exe に載せない（tests\build-dep\run.ps1。数秒）と、
+# 置いた物が pin の blob と同じバイトであること（tests\builtin-bytes\check.ps1）
+& $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\build-dep\run.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL build-dep（built-in の JS の出どころ。tests\build-dep\run.ps1 の出力を見る）"; exit 1 }
+& $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\builtin-bytes\check.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL builtin-bytes（built-in の JS が pin の blob と違う。tests\builtin-bytes\check.ps1 の出力を見る）"; exit 1 }
 # インストーラ（files-state.md 5.1）: 稼働中の nem は止めずに致命・自己検査が失敗なら配置しない・消してから置く（隔離・ビルドしない。tests\install\run.ps1）
 & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\install\run.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL インストーラの試験（tests\install\run.ps1）"; exit 1 }

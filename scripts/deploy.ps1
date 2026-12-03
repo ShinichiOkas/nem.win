@@ -22,9 +22,15 @@ if ($ScriptsOnly) {
     $scripts = Join-Path $Dest "nem-resources\scripts"
     New-Item -ItemType Directory -Force -Path $scripts | Out-Null
     . (Join-Path $PSScriptRoot "copy-builtin-scripts.ps1")
-    foreach ($n in @(Copy-NemBuiltinScripts (Join-Path $repo "external\nem.mac") $scripts)) { Write-Host "[deploy] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
+    $sub = Join-Path $repo "external\nem.mac"
+    $drift = Get-NemSubmoduleDriftNote $sub
+    if ($drift) { Write-Host "[deploy] WARN: $drift" }
+    foreach ($n in @(Remove-NemStaleBuiltinScripts $sub $scripts)) { Write-Host "[deploy] removed stale built-in: $n" }
+    Copy-NemBuiltinScripts $sub $scripts | Out-Null
     $legacy = @(Remove-LegacyModesDir (Join-Path $Dest "nem-resources") @(Get-ChildItem -LiteralPath $scripts -File | ForEach-Object { $_.Name }))
     if ($legacy.Count) { Write-Host "[deploy] WARN: nem-resources\modes に自分が置いた物でない物が残っている（消さない・nem は読まない）: $($legacy -join ', ')" }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo "tests\builtin-bytes\check.ps1") -Placed $scripts
+    if ($LASTEXITCODE -ne 0) { Write-Host "[deploy] FAIL: $scripts の built-in の JS が nem.mac の pin と違う"; exit 1 }
     foreach ($f in Get-ChildItem -LiteralPath $scripts -File -Filter "*.js") { Write-Host ("[deploy] scripts\{0} {1}" -f $f.Name, (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.Substring(0, 12)) }
     Write-Host "[deploy] OK: scripts だけ $scripts（exe・版は変えていない）"
     exit 0
@@ -68,9 +74,16 @@ Get-ChildItem -LiteralPath $Dest -File -Filter "nem*.exe.*.deleteme" | ForEach-O
 foreach ($name in $names) { Write-Host ("[deploy] {0} sha256={1} (ビルドの物と一致)" -f $name, $hashes[$name].Substring(0, 16)) }
 
 . (Join-Path $PSScriptRoot "copy-builtin-scripts.ps1")
-foreach ($n in @(Copy-NemBuiltinScripts (Join-Path $repo "external\nem.mac") $scripts)) { Write-Host "[deploy] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
+$sub = Join-Path $repo "external\nem.mac"
+$drift = Get-NemSubmoduleDriftNote $sub
+if ($drift) { Write-Host "[deploy] WARN: $drift" }
+foreach ($n in @(Remove-NemStaleBuiltinScripts $sub $scripts)) { Write-Host "[deploy] removed stale built-in: $n" }
+Copy-NemBuiltinScripts $sub $scripts | Out-Null
 $legacy = @(Remove-LegacyModesDir (Join-Path $Dest "nem-resources") @(Get-ChildItem -LiteralPath $scripts -File | ForEach-Object { $_.Name }))
 if ($legacy.Count) { Write-Host "[deploy] WARN: nem-resources\modes に自分が置いた物でない物が残っている（消さない・nem は読まない）: $($legacy -join ', ')" }
+# 置いた JS が pin の blob と 1 バイトも違わないこと（違えば古い JS を載せた壊れた組。exe は置いた後なので、前の版へは戻さず失敗で知らせる）
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo "tests\builtin-bytes\check.ps1") -Placed $scripts
+if ($LASTEXITCODE -ne 0) { Write-Host "[deploy] FAIL: $scripts の built-in の JS が nem.mac の pin と違う"; exit 1 }
 # JS の橋の頁と包み（exe に埋め込まれていなければ隣に置く）
 $js = Join-Path $repo "js"
 if (Test-Path -LiteralPath $js) {

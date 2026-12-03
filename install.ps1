@@ -92,9 +92,11 @@ Step "[4/6] check"
 $files = [ordered]@{ "nem.exe" = "nem.exe"; "nem-mcp.exe" = "nem-mcp.exe"; "nem-agent.exe" = "nem-agent.exe" }
 if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "nem.exe") -PathType Leaf)) { Fail "nem.exe was not built under $BuildDir; nothing installed" }
 $macScriptsSource = Join-Path $repo "external\nem.mac\Resources\modes"   # nem.mac のリポジトリの側の今の置き場の名前（docs/spec-sync.md S-79 で scripts に改める）
-$builtinFiles = @(Get-ChildItem -LiteralPath $macScriptsSource -File -Filter "*.js" -ErrorAction SilentlyContinue)
-if ($builtinFiles.Count -eq 0) { Fail "no built-in JavaScript under $macScriptsSource (git submodule update --init); nothing installed" }
 . (Join-Path $root "scripts\copy-builtin-scripts.ps1")
+# 名前は nem.mac の pin の物（作業ツリーでなく。Copy-NemBuiltinScripts が pin の blob から写す）
+try { $pinBlobs = Get-NemBuiltinBlobs (Join-Path $repo "external\nem.mac") } catch { Fail "$($_.Exception.Message); nothing installed" }
+$builtinFiles = @($pinBlobs.Keys | Where-Object { $_ -like "*.js" } | Sort-Object | ForEach-Object { [pscustomobject]@{ Name = $_; FullName = (Join-Path $macScriptsSource $_) } })
+if ($builtinFiles.Count -eq 0) { Fail "no built-in JavaScript in the pinned nem.mac commit (git submodule update --init); nothing installed" }
 $builtinFiles += @(Get-NemWinBuiltinScripts)   # nem.win が足した built-in（resources\scripts\）
 $clash = @($builtinFiles | Group-Object Name | Where-Object { $_.Count -gt 1 })
 if ($clash.Count) { Fail "built-in JavaScript names collide: $($clash.Name -join ', '); nothing installed" }

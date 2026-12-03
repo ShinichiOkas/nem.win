@@ -124,7 +124,16 @@ try {
     $scripts = Join-Path $BuildDir "nem-resources\scripts"
     New-Item -ItemType Directory -Force -Path $scripts | Out-Null
     . (Join-Path $root "scripts\copy-builtin-scripts.ps1")
-    foreach ($n in @(Copy-NemBuiltinScripts (Join-Path $root "external\nem.mac") $scripts)) { Write-Host "[build] WARN: $n は nem.mac の HEAD と違う（そのまま写した）" }
+    # 出どころは nem.mac の pin（docs\spec・exe のソースと同じ）。作業ツリーが pin とずれていても pin の物を写す
+    $sub = Join-Path $root "external\nem.mac"
+    $drift = Get-NemSubmoduleDriftNote $sub
+    if ($drift) { Write-Host "[build] WARN: $drift" }
+    # 上流で無くなった・名前が変わった古い .js は消す（exe は scripts の *.js を全部読む）
+    foreach ($old in @(Remove-NemStaleBuiltinScripts $sub $scripts)) { Write-Host "[build] removed stale built-in: $old" }
+    Copy-NemBuiltinScripts $sub $scripts | Out-Null
+    # 置いた物が pin の blob と 1 バイトも違わないこと（違えば古い JS を載せた壊れた組になる）
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\builtin-bytes\check.ps1") -Placed $scripts
+    if ($LASTEXITCODE -ne 0) { Write-Host "[build] FAIL: build\nem-resources\scripts の built-in の JS が nem.mac の pin と違う"; exit 1 }
 } finally {
     if ($oldCp -and $oldCp[1]) {
         $null = [NemBuild.Console]::SetConsoleCP($oldCp[0])
