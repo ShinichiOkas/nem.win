@@ -40,7 +40,7 @@
 | cli | files-state.md §4・packages.md §5（`-q`・`--no-init-file`・`--drive`・`--conformance`・`--dump-registry`・環境変数） | `nem.exe` の引数の解釈（ソースの静的抽出と実機） | platform | `iface\cli.ps1` | 実装済 |
 | help-output | features.md §15・§22（`describe-*`・`where-is`・`apropos-command`・`version` の出力の形） | 台本で呼んだ戻り値の形 | features | `iface\help-output.ps1` | 実装済（§15 のキー表・文言の雛形・`describe-option` の 1 行目・`describe-command` の文の骨組み・§22 の版の表記と状態 1〜4 の文〈状態 2〜4 は実行ファイルの差し替えの握手で観測〉。`--drive` で観測） |
 
-registry 系（commands・options・modes・keymaps・faces・hooks・remote）の弱点: 実行ファイルは `docs/spec/generated/registry.json` をビルド時に埋め込み、コマンドの宣言（returnType・params・recordable・remote・options・faces）をそこから作る（`src/core/Registry.cpp`）。このため、それらの属性の比べは仕様と自分の写しの自己比較に近い。独立に効くのは、名前の集合・`implemented`・JS／コアによる上書き・hooks・keymaps。実装の宣言から作る形へ直す作り直しは大きいので issue にして先へ進める（#74）。実機の登録簿は `nem --dump-registry` を毎回隔離環境で起こして取り（前の回の出力を消す・終了コード・更新時刻・JSON の形を確かめ、失敗は抽出器の失敗＝エラー）、変異試験は `tests\iface-diff\run-R.ps1`。
+registry 系（commands・options・modes・keymaps・faces・hooks・remote）: 実行ファイルは registry.json を埋め込まない（#74 は解消済み）。コマンドの宣言（returnType・params・recordable・remote）は `src/core/Declarations.cpp` の表が実装の正で、設定項目の宣言は `registerCoreOptions`（`src/core/Options.cpp`）が正（`Declarations.cpp` の設定項目の表には、`registerCoreOptions` が持たない物だけを書く。二重にすると起動が失敗する＝片方にしか効かない写しを作らない）。外の口が効かせる read／never の集合（`RemoteServer::readCommands`・`neverCommands`）も、`Declarations.cpp` の `remote` 区分（と予約名 `reservedNeverNames`）の 1 か所から作る。登録簿の比べは、実装が実際に持つ値と仕様の比べである。実機の登録簿は `nem --dump-registry` を毎回隔離環境で起こして取り（前の回の出力を消す・終了コード・更新時刻・JSON の形を確かめ、失敗は抽出器の失敗＝エラー）、変異試験は `tests\iface-diff\run-R.ps1`。
 
 状態が「未着手」の種類は、抽出器の不在としてエラーになる（方針 5）。担当の役が抽出器を足すたびに、この表の状態を直す。
 

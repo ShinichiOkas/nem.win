@@ -209,3 +209,38 @@ function Invoke-ScreenProbe([hashtable]$Ctx) {
     if (-not $line) { throw "terminal-screen の形を実機から取れない（drive の出力に echo が無い）" }
     ConvertFrom-Json ($line -replace '^echo: ', '')
 }
+
+# 履歴の上限（使用側）を実機で測る: 偽の端末へ ($Limit + 200) 行を出し、端末のバッファの全行数 − 画面の行数 = 実際に残った履歴の行数
+# （定義の定数でなく、超えたら古い方から捨てる処理が実際に効く行数。仕様 §3.8）
+function Invoke-ScrollbackProbe([hashtable]$Ctx, [int]$Limit) {
+    $n = $Limit + 200
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.Append((Get-DriveHead))
+    for ($i = 1; $i -le $n; $i += 400) {
+        $part = (($i..([Math]::Min($i + 399, $n)) | ForEach-Object { "L$_" }) -join '\r\n') + '\r\n'
+        [void]$sb.Append("ptyout $part`n")
+    }
+    $js = 'var s=nem.call("terminal-screen");var b=nem.call("buffer-lines",{start:1,count:1});JSON.stringify({rows:s.rows,b:b})'
+    [void]$sb.Append((Get-DriveEval2 $js 1500))
+    [void]$sb.Append("dump scrollback`n")
+    $out = Invoke-TermDrive $Ctx $sb.ToString() "scrollback"
+    $line = @($out -split "`n" | Where-Object { $_ -match '^echo: \{' }) | Select-Object -First 1
+    if (-not $line) { throw "履歴の上限を実機から取れない（drive の出力に echo が無い）" }
+    $j = ConvertFrom-Json ($line -replace '^echo: ', '')
+    if ($j.b -notmatch '全 (\d+) 行') { throw "履歴の行数を取れない: $($j.b)" }
+    [int]$Matches[1] - [int]$j.rows
+}
+
+# 子が終わったときに端末のバッファへ実際に出る文言: 偽の端末へ ptyexit 3 を送り、端末のバッファの本文（buffer-string）を返す
+function Invoke-ExitMessageProbe([hashtable]$Ctx) {
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.Append((Get-DriveHead))
+    [void]$sb.Append("ptyout hi" + [char]92 + "r" + [char]92 + "n`nptyexit 3`nsleep 800`n")
+    $js = 'JSON.stringify({s:nem.call("buffer-string")})'
+    [void]$sb.Append((Get-DriveEval2 $js 800))
+    [void]$sb.Append("dump exit`n")
+    $out = Invoke-TermDrive $Ctx $sb.ToString() "exitmsg"
+    $line = @($out -split "`n" | Where-Object { $_ -match '^echo: \{' }) | Select-Object -First 1
+    if (-not $line) { throw "子の終了の文言を実機から取れない（drive の出力に echo が無い）" }
+    [string](ConvertFrom-Json ($line -replace '^echo: ', '')).s
+}

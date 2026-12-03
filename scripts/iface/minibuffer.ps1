@@ -92,7 +92,7 @@ foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $Ctx.Root "src") -Recurse
     foreach ($m in [regex]::Matches((Read-Utf8 $f.FullName), 'history\s*=\s*L"([a-z][a-z-]*)"')) { $names[$m.Groups[1].Value] = $true }
 }
 $runSrc = Read-Utf8 (Join-Path $Ctx.Root "src\core\Run.cpp")
-if ($runSrc -match "h\.size\(\)\s*>\s*(\d+)") { Add (New-IfaceRec -Family minibuffer -Id "history:limit" -Attrs @{ value = $Matches[1] }) }
+$staticLimit = $null; if ($runSrc -match "h\.size\(\)\s*>\s*(\d+)") { $staticLimit = $Matches[1] }   # 定義の式（-Static の代わり。実機の回は下で実際に残る件数を測る）
 
 $s = New-Object System.Text.StringBuilder
 function L([string]$x) { [void]$s.AppendLine($x) }
@@ -136,8 +136,14 @@ L "key M-%"; L "type qrx1"; L "key RET"; L "type qry1"; L "key RET"
 L "key C-M-%"; L "type qrx2"; L "key RET"; L "type qry2"; L "key RET"
 L "key M-x"; L "type customize-group"; L "key RET"; L "type display"; L "key RET"
 foreach ($h in "command", "option", "buffer", "file", "replace", "replace-regexp", "minibuffer") { L "key M-:"; L ('type nem.call("minibuffer-history",{name:"' + $h + '"})'); L "key RET"; D "h-$h" }
+# 履歴の上限（使用側）: 異なる入力を ($lim + 5) 件確定し、どの名前の履歴も上限で止まる長さ（全部の名前の最大）を実機で読む（定義の定数でなく、超えたら古い方から捨てる処理が実際に残す件数）
+$flood = 105; if ($limit -match '^\d+$') { $flood = [int]$limit + 5 }
+for ($i = 1; $i -le $flood; $i++) { L "key M-:"; L ("type " + (1000 + $i)); L "key RET" }
+L "key M-:"; L 'type Math.max.apply(null,["command","option","buffer","file","replace","replace-regexp","minibuffer","eval-expression"].map(function(n){return nem.call("minibuffer-history",{name:n}).length}))'; L "key RET"; D "h-limit"
 $ds = Invoke-DDrive $Ctx "minibuffer" $s.ToString()
 function Mb([string]$tag) { if ($ds.Contains($tag)) { (Get-DEchoOrMb $ds[$tag]) } else { @{ mb = $null; echo = "" } } }
+$hl = (Get-DEcho $ds["h-limit"])
+if ("$hl" -match '^\d+$') { Add (New-IfaceRec -Family minibuffer -Id "history:limit" -Attrs @{ value = "$hl" }) } elseif ($Ctx.Static -and $staticLimit) { Add (New-IfaceRec -Family minibuffer -Id "history:limit" -Attrs @{ value = $staticLimit }) } else { throw "ミニバッファの履歴の上限を実機から取れない（h-limit: $hl）" }
 # 履歴の名前: 静的抽出（history = L"…"）と、実機で確定した入力が入った名前
 $obsNames = @{ replace = "qrx1"; "replace-regexp" = "qrx2" }
 foreach ($n in $obsNames.Keys) { if (@((Get-DEcho $ds["h-$n"]) -split ",") -contains $obsNames[$n]) { $names[$n] = $true } }

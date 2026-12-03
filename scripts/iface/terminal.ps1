@@ -235,17 +235,24 @@ foreach ($m in [regex]::Matches($conpty, 'vars\.erase\(L"([A-Z_]+)"\)')) { Add (
 
 # 定数
 function Const([string]$name, [string]$src, [string]$re) { $m = [regex]::Match($src, $re); if ($m.Success) { Add (New-IfaceRec -Family $fam -Id ("const:" + $name) -Attrs @{ value = $m.Groups[1].Value }) } }
-Const "scrollback" $emuH 'kMaxScrollback\s*=\s*(\d+)'
+if ($Ctx.Static) { Const "scrollback" $emuH 'kMaxScrollback\s*=\s*(\d+)' }   # 実機（-Static でない）は、超えたら捨てる処理が実際に残す行数を測る（下）
 Const "osc-max" $emu 'kMaxOsc\s*=\s*(\d+)'
 Const "csi-param-max" $emu 'kMaxParam\s*=\s*(\d+)'
 Const "copy-interval-ms" $term 'kCoalesce\s*=\s*std::chrono::milliseconds\((\d+)\)'
 
-# 文言（実装のどこかに断片が全部ある）
+# 文言: 実機が実際に出す物（子が終わったときの行）は実機で取る（偽の端末に ptyexit を送り、端末のバッファの本文を読む）。ほかは実装のどこかに断片が全部ある（補助。-Static ではこちらだけ）
 $corpus = Get-ImplCorpus $Ctx @("src", "include", "js", "resources")
+$exitText = $null
+if (-not $Ctx.Static) { $exitText = Invoke-ExitMessageProbe $Ctx }
 foreach ($m in ($msgs | Sort-Object)) {
     $frags = Get-MessageFragments $m
     $ok = $frags.Count -gt 0
     foreach ($f in $frags) { if (-not $corpus.Contains($f)) { $ok = $false; break } }
+    if ($null -ne $exitText -and $m.StartsWith("[Process exited")) {
+        # 実機が出した行に、仕様の文言（<終了コード> の穴は数字）が当たるか。静的な断片の存在では通さない
+        $rx = [regex]::Escape($m) -replace '<[^>]*>', '-?\d+'
+        $ok = ($exitText -match $rx)
+    }
     Add (New-IfaceRec -Family $fam -Id ("msg:" + $m) -Attrs @{ inImpl = [string]$ok })
 }
 # 物理キー → 表記（ShellKeys.cpp の namedBase と keyNameFor）
@@ -281,6 +288,8 @@ if (-not $Ctx.Static) {
     foreach ($k in $keyVec.vectors.Keys) { $mk = $k.Split("|", 2); Add (New-IfaceRec -Family $fam -Id ("key:" + $mk[0] + ":" + $mk[1]) -Attrs @{ bytes = $kr[$k] }) }
     $mr = Invoke-MouseProbe $Ctx $mouseVec.vectors
     foreach ($v in $mouseVec.vectors) { Add (New-IfaceRec -Family $fam -Id ("mouse:" + $v.id) -Attrs @{ bytes = $mr[$v.id] }) }
+    $lim = 5000; if ($consts -and $consts.ContainsKey("scrollback")) { $lim = [int]$consts["scrollback"] }   # 仕様の上限（なければ 5000）に 200 行足して出す
+    Add (New-IfaceRec -Family $fam -Id "const:scrollback" -Attrs @{ value = [string](Invoke-ScrollbackProbe $Ctx $lim) })
     $sc = Invoke-ScreenProbe $Ctx
     foreach ($pn in $sc.top.PSObject.Properties.Name) { Add (New-IfaceRec -Family $fam -Id ("screen:" + $pn) -Attrs @{ type = $sc.top.$pn }) }
     foreach ($pn in $sc.cursor.PSObject.Properties.Name) { Add (New-IfaceRec -Family $fam -Id ("screen:cursor." + $pn) -Attrs @{ type = $sc.cursor.$pn }) }

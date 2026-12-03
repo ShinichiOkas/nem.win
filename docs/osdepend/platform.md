@@ -24,7 +24,7 @@ W-n の判断の**本体と確定の状態は [`docs/decisions.md`](../decisions
 | 外部操作の口 | 未決 W-4。案は remote-mcp.md（AF_UNIX `%USERPROFILE%\.nem\nem.sock` か、名前付きパイプ） |
 | 端末（PTY） | ConPTY（CreatePseudoConsole）。ConPTY が VT を出す |
 | 既定のシェル | 端末は `pwsh.exe`（無ければ `powershell.exe`、それも無ければ `%ComSpec%`）。M-!・M-|・compile・grep・`M-! … &` は `cmd.exe /d /s /c`（W-11） |
-| grep | 標準の grep が無い。既定値を `findstr /s /n` にするか、`git grep -n` にするか（W-5） |
+| grep | 標準の grep が無い。既定値は仕様の既定（`grep -rnHI --exclude-dir=.git -e`）のまま、PATH に grep が無いときは nem 自身の grep が走らせる（W-5） |
 | 起動の口 | `nem.exe` 自身が起動の口を兼ね、起動中の nem を名前付きの mutex で見つけて渡す（外部操作の口か WM_COPYDATA）。無ければ自分が起動する（files-state.md §4.2。決めるのは W-23） |
 | URL スキーム | `nemac:` を `HKCU\Software\Classes\nemac` に登録する案（W-6: 名前を共通の `nem:` に改めるか） |
 | インストール | リポジトリの根に `install.bat`。exe の置き先は ① `-InstallDir` ② 環境変数 `AGENT_INSTALL_DIR` ③ 既定 `%USERPROFILE%\.local\bin`。実行ファイルは `nem.exe`・`nem-mcp.exe` |
@@ -54,7 +54,7 @@ Windows でも CRLF を既定にしない（仕様どおり UTF-8・LF）。
 | W-2 | JS エンジン | **確定**: Windows 標準の WebView2 ランタイム（Edge の V8。OS 側で更新され続ける）。同梱・自前の JS エンジンは置かない（本体は `docs/decisions.md` の W-2） |
 | W-3 | LLM の設定の置き場 | 両版とも `~/.nem/llm.json` に寄せる（持ち運べる・秘密は入れない）。当面は nem.mac が UserDefaults のままでも、nem.win は llm.json で始める |
 | W-4 | 外部操作の口の通り道 | remote-mcp.md §6.2 の推奨（AF_UNIX `%USERPROFILE%\.nem\nem.sock` を既定、名前付きパイプは代わり） |
-| W-5 | grep の既定 | `git grep` があればそれを使い、無ければ `findstr /s /n` を使う。`grep-command` の既定値は固有として allow に入れる。道具を決めるときは `grep-result-regexp` の既定も組で決める |
+| W-5 | grep の既定 | **仕様の既定のまま**。PATH に grep が無いときは nem 自身の grep（NativeGrep.cpp）が走らせる。git grep・findstr は既定にしない。本体は `docs/decisions.md` の W-5 |
 | W-6 | URL スキームの名前 | 互換のため両版とも `nemac:` を残す（名前は macOS 由来だが、改名で壊すほどの益が無い） |
 | W-7 | 端末内の AI（提供元 `apple` の相当） | 当面は nem.win に作らない（`llm {provider: "apple"}` は使えない理由の誤りを返す。`siri` は同梱の JS なので在る）。Windows AI の API が普通の PC に来たら作る |
 | W-8 | 端末の中で Ctrl+V をどうするか（mac は ⌘V が貼り付け、C-v は端末へ送る） | Ctrl+V は `C-v` として端末へ送る（Emacs 流・mac と同じ）。貼り付けは Shift+Insert と `C-y` に置く（terminal.md） |

@@ -63,6 +63,9 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（features・packages・f
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（mcp・cli・external-open。宣言のない差はバグ）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run-mcp-cli-open.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff の変異試験 mcp・cli・external-open（抽出器が差を見逃す）"; exit 1 }
+# nem 自身の grep（PATH に grep が無い環境で、M-x grep が仕様の既定の集合を UTF-8 の日本語も含めて探す。src/features/compile/NativeGrep.cpp。約 20 秒）
+& $ps -NoProfile -File (Join-Path $root "tests\grep-native\run.ps1") -Exe $Exe
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL grep-native（nem 自身の grep が仕様の既定の集合を出さない）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "iface-diff.ps1") -Static -Family conformance-scripts
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL iface-diff（conformance-scripts。実行器が受けない段・setup の鍵がある。宣言のない差はバグ）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $root "tests\iface-diff\run-C.ps1")

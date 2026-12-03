@@ -174,7 +174,7 @@ Compilation exited abnormally with code 1 at 2026-11-29 10:20:07, duration 5.8 s
 **OS によっては標準の grep が無い（実装は必ず読むこと）**: 実装が走らせる道具は同じとは限らない。出力の形は道具が決めるので、次のとおりにする。
 - **必須**: 走らせる道具は設定項目 `grep-command`、出力の読み方は設定項目 `grep-result-regexp`。どちらも利用者が変えられる設定にし、コアに固定しない。名前・型・組（group）・意味は各実装で同じ。
 - **必須**: この 2 つは 1 組で扱う。道具を替えたら、読み方もその出力に合わせる。読み方には compile の `compilation-error-regexp` を使わない（別の設定）。
-- **固有**: 既定の道具と、その出力に合わせた読み方の既定値は、OS ごとでよい（何を既定の道具にするかは実装が決める。OS 差分）。読み方の既定値を OS で変えるときは、同梱の `grep.js` に `nem.platform` の分岐を足す。
+- **必須**（2026-12-03 に定めた）: コアの宣言の既定 `grep-command` は**全実装で同じ** `grep -rnHI --exclude-dir=.git -e`。OS ごとの道具の選択は、同梱の `grep.js` が `nem.platform` で分け、**既定値だけ**宣言し直して行う（下の「設定項目」）。読み方の既定値（`grep-result-regexp`）も同梱の `grep.js` が宣言する。標準の grep が無い OS の実装は、PATH に grep が無いとき、grep の選択肢と語と場所だけの命令を**実装自身の検索**で走らせ、この既定のまま同じ集合（`.gitignore` に従わない・バイナリは飛ばす）を探す（外部の道具に頼らない。結果の集合が変わる別の道具を既定にしない）。
 
 **入口**（必須）: `grep`（キーなし）。引数 `pattern`（string、省略可）・`directory`（省略でいまのディレクトリ）・`command`（コマンドの全体、省略可）・`limit`（integer、既定 200）。`pattern` も `command` も無ければ誤り「`pattern か command が要ります`」。
 

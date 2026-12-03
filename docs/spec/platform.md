@@ -24,7 +24,7 @@
 | 外部操作の口 | ローカルの通信路の種類と見つけ方 | 1 行 1 JSON の手順・許可・nem-mcp のツール名の変換（remote-mcp.md）。nem-mcp からの見つけ方は決めて揃える |
 | 端末（PTY） | 疑似端末の部品 | 端末のコマンド・キー・バッファへの写し方・`terminal-screen` の形（terminal.md） |
 | 既定のシェル | 端末と、M-!・M-|・compile・grep・`M-! … &` で使うシェルと引用の規則 | 出力の行き先・タイムアウト・終了コードの扱い（features.md） |
-| grep | 使う検索の道具と `grep-command` の既定値 | M-x grep の結果の書式 `file:line:text` と grep-mode の振る舞い（features.md）。道具（`grep-command`）と出力の読み方（`grep-result-regexp`）は 1 組で、どちらも設定項目（features.md §3 の頭）。この 2 つの既定値は固有（違えたものは spec-diff の allow に入れる） |
+| grep | 検索の道具の実体（標準の grep が無い OS は、実装自身の検索で走らせてよい） | M-x grep の結果の書式 `file:line:text` と grep-mode の振る舞い（features.md）。`grep-command` の既定値は全実装で同じ（コアの宣言の既定。OS ごとの道具の選択は同梱の `grep.js`）。道具（`grep-command`）と出力の読み方（`grep-result-regexp`）は 1 組で、どちらも設定項目（features.md §3 の頭） |
 | 起動の口 | コマンド行からの起動と、起動中の本体へ渡す仕組み | `nem [+行] ファイル…` の引数の意味・無いファイルは新しいバッファで開く（files-state.md） |
 | URL スキーム | スキームの登録の仕方 | スキームの名前・クエリの名前（`path`・`line`）と意味 |
 | インストール | 置き場と導入の手順 | `nem`・`nem-mcp` という実行ファイルの名前 |

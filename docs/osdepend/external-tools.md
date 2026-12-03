@@ -32,10 +32,10 @@
 - 版を尋ねてよい道具は、外へ出ないと分かっているものだけ。`.cmd`・`.bat` は起こさない。
 - 版を尋ねるときは、システムのディレクトリで起こす（go は `GOTOOLCHAIN=local`、rustup は `RUSTUP_AUTO_INSTALL=0`）。
 
-## 3. grep の既定（W-5）と findstr の制約
+## 3. grep の既定（W-5）
 
-- 既定: `grep-command` がコアの宣言のままなら、走らせる場所で選ぶ。git の管理下は `git grep -n`、管理外は `git grep --no-index -n`、git が無い（起こせない）ときは `findstr /s /n`。利用者の値と `grep.js` が替えた既定は変えない。
-- findstr の制約（2026-11-30 実測）: UTF-8 のファイルの日本語を見つけられない。空白を含む語は語ごとの OR になる。findstr が残る場合は状態の画面が `[一部使えない]` と直し方を出す。
+- 既定: `grep-command` は仕様の既定 `grep -rnHI --exclude-dir=.git -e`（nem.mac と同じ）。Windows に標準の grep は無いので、PATH に grep が無いとき、grep の選択肢（`-r -R -n -H -h -I -i -E -F -w -e --exclude-dir --include --exclude`）と語と場所だけの命令は nem 自身の grep（`src/features/compile/NativeGrep.cpp`）が走らせる。UTF-8 の日本語を探せ、`.gitignore` には従わない（仕様の既定と同じ集合）。パイプなどシェルの機能を含む命令は従来どおり `cmd.exe` へ渡す（その場合 PATH に grep が無ければ「grep が見つかりません」）。
+- 利用者が `grep-command` を `rg` や `git grep` に替えたときは、その値のまま走らせる（外部の道具は利用者が選ぶ）。状態の画面は「nem 内蔵の grep」と出す。
 
 ## 4. 失敗の表示（共通仕様 §3）の Windows の具体
 

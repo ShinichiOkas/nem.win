@@ -8,7 +8,7 @@ $script = Join-Path $repo "scripts\iface-diff.ps1"
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ifacediff-B-" + $PID)
 $script:fail = 0; $script:n = 0
 $u8 = New-Object System.Text.UTF8Encoding($false)
-function Ok([bool]$cond, [string]$name) { $script:n++; if ($cond) { Write-Host "PASS $name" } else { $script:fail++; Write-Host "FAIL $name" } }
+function Ok([bool]$cond, [string]$name) { $script:n++; if ($cond) { Write-Host "PASS $name" } else { $script:fail++; Write-Host "FAIL $name"; if ($script:out) { ($script:out -split "`n" | Where-Object { $_ -match "ERROR|FAIL" } | Select-Object -First 3) | ForEach-Object { Write-Host "     $_" } } } }
 function Run([string]$root, [string[]]$fam) {
     $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Root $root -Static -Today 2026-12-03 -Family ($fam -join ",") 2>&1 | Out-String
     $script:out = $o; return $LASTEXITCODE
@@ -17,7 +17,7 @@ function Fresh([string]$name) {
     $r = Join-Path $tmp $name
     $files = @("docs\spec\ai.md", "docs\spec\generate.md", "docs\spec\terminal.md", "docs\osdepend\terminal.md", "scripts\iface\_delegation-rules.ps1", "src\features\ai\LLM.cpp", "src\features\ai\AiCommands.cpp", "src\features\ai\Http.h",
         "src\features\terminal\TerminalEmulator.cpp", "src\features\terminal\TerminalEmulator.h", "src\features\terminal\ConPtyProcess.cpp", "src\features\terminal\Terminal.cpp",
-        "src\shell\ShellKeys.cpp", "src\boundary\ShellRules.cpp")
+        "src\shell\ShellKeys.cpp", "src\boundary\ShellRules.cpp", "src\nem-agent\main.cpp")
     foreach ($f in $files) {
         $dst = Join-Path $r $f
         New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null

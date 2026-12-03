@@ -130,6 +130,13 @@ if ($Party -eq "spec") {
     foreach ($n in ($prov.Keys | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("provider:" + $n) -Attrs $prov[$n]) }
     foreach ($n in ($envNames.Keys | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("env:" + $n) -Attrs @{ names = $envNames[$n] }) }
     foreach ($s in $settings) { Add (New-IfaceRec -Family $fam -Id ("setting:" + $s)) }
+    # 既定の提供元: nem-agent の既定（§7 の文）と、アプリの llm.provider の既定（§3 の表。実機の回だけ）
+    $dpa = ($lines | Select-String -Pattern '`provider` の既定は \*\*`([a-z]+)`\*\*' | Select-Object -First 1)
+    if ($dpa) { Add (New-IfaceRec -Family $fam -Id "default-provider:agent" -Attrs @{ value = $dpa.Matches[0].Groups[1].Value }) } else { Unex "ai.md §7 の「provider の既定は ollama」の文を取れない" }
+    if (-not $Ctx.Static) {
+        $dpp = ($lines | Select-String -Pattern '^\| `llm\.provider` \| [^|]+ \| `([a-z]+)`' | Select-Object -First 1)
+        if ($dpp) { Add (New-IfaceRec -Family $fam -Id "default-provider:app" -Attrs @{ value = $dpp.Matches[0].Groups[1].Value }) } else { Unex "ai.md §3 の llm.provider の既定を取れない" }
+    }
     foreach ($m in ($msgs | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("msg:" + $m) -Attrs @{ inImpl = "True" }) }
     foreach ($b in ($buffers | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("buffer:" + $b) -Attrs @{ inImpl = "True" }) }
     foreach ($c in $presetCtx) { Add (New-IfaceRec -Family $fam -Id ("presetctx:" + $c)) }
@@ -181,10 +188,23 @@ foreach ($m in [regex]::Matches($ek, 'case Provider::(\w+): return \{([^}]*)\}')
 }
 foreach ($n in ($envImpl.Keys | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("env:" + $n) -Attrs @{ names = $envImpl[$n] }) }
 
+# nem-agent の既定の提供元（引数が無いときの値。使う式そのものを読む）
+$agentMain = Read-Utf8 (Join-Path $Ctx.Root "src\nem-agent\main.cpp")
+$am = [regex]::Match($agentMain, 'argc > 3 \? argv\[3\] : L"([A-Za-z]+)"')
+Add (New-IfaceRec -Family $fam -Id "default-provider:agent" -Attrs @{ value = $(if ($am.Success) { $am.Groups[1].Value.ToLower() } else { "<読めない>" }) })
+
 # 設定のキー（ソースの文字列。<…> を含むキーは前置きで探す）。実装にあるものだけ出す
 foreach ($s in $settings) {
     $probe = ($s -replace '<[^<>]*>.*$', '')
     if ($corpus.Contains('L"' + $probe)) { Add (New-IfaceRec -Family $fam -Id ("setting:" + $s)) }
+}
+# 実装だけにある設定のキー（仕様の一覧を回しているだけでは見えない）: 実装の全体にある L"llm.…" を全部拾い、仕様のどのキー（<…> の前置き）にも当たらなければ extra として出す（ファイル名 llm.json は設定でない）
+foreach ($m in [regex]::Matches($corpus, 'L"(llm\.[A-Za-z0-9_.<>-]*)')) {
+    $lit = $m.Groups[1].Value
+    if ($lit -match '\.json$') { continue }
+    $known = $false
+    foreach ($s in $settings) { if ($lit.StartsWith(($s -replace '<[^<>]*>.*$', ''), [System.StringComparison]::Ordinal)) { $known = $true; break } }
+    if (-not $known) { Add (New-IfaceRec -Family $fam -Id ("setting:" + $lit)) }
 }
 # 文言・バッファ名: 仕様の文言の断片が、実装のどこかに全部ある（仕様の語彙を実装が持つか）
 foreach ($m in ($msgs | Sort-Object)) {
@@ -231,6 +251,10 @@ if (-not $Ctx.Static) {
     $interesting = New-Object System.Collections.Generic.HashSet[string]
     foreach ($n in $cells11.Keys) { foreach ($h in (Get-HeaderNamesFromText $cells11[$n].auth)) { [void]$interesting.Add($h) } }
     [void]$interesting.Add("content-type"); [void]$interesting.Add("anthropic-beta")
+    # アプリの既定の提供元（llm.provider が無いときの提供元）: 提供元を省略して llm-list-models を呼び、一覧のバッファの見出し「# <提供元> のモデル」を読む
+    $dpr = Invoke-AiFakeProbe $Ctx ("sleep 1500`n" + (Get-DriveEval 'nem.call("llm-list-models");1' 1500) + "sleep 800`ndump dp`n")
+    $dpm = [regex]::Match($dpr.drive, '(?m)^\| # ([a-z]+) のモデル')
+    Add (New-IfaceRec -Family $fam -Id "default-provider:app" -Attrs @{ value = $(if ($dpm.Success) { $dpm.Groups[1].Value } else { "<見出しが読めない>" }) })
     $seen = @{}
     $pending = @("ollama", "anthropic", "openai", "gemini", "grok")
     $driveFirst = ""
