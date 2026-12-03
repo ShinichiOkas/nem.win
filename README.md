@@ -35,7 +35,8 @@ JS エンジンは Windows 標準の WebView2 ランタイム（Edge の V8・W-
 | `scripts\regress.ps1` | 中核の回帰（窓なしの打鍵・終了の確かめ・保存のバイト一致） |
 | `scripts\spec-test.ps1`（pwsh） | 手元の振る舞いの台本（`scripts\spec-tests\`） |
 | `tests\long-line-ime\check.ps1`（pwsh） | 長い行の日本語入力 |
-| `tests\builtin-bytes\check.ps1` | built-in の JS が nem.mac（と、nem.win が足した `resources\scripts\`）の物と 1 バイトも違わないこと |
+| `tests\builtin-bytes\check.ps1` | built-in の JS が nem.mac の pin の blob（と、nem.win が足した `resources\scripts\`）と 1 バイトも違わないこと（作業ツリーでなく pin） |
+| `tests\build-dep\run.ps1` | built-in の JS の出どころが pin であること（古い submodule の作業ツリーの JS を新しい exe に載せない）。`-Worktree <作業ツリー>` で実機の差分ビルドも |
 | `build.ps1 -Target nem-term-test` / `nem-term-spec` | 端末の単体の確かめ（できた exe を走らせる） |
 | `scripts\version-test.ps1` | `M-x version` と版の情報 |
 | `scripts\launch-check.ps1`・`tests\display-shots\capture.ps1`（pwsh） | 画面の外の窓で撮る |
