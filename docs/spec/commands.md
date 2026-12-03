@@ -358,10 +358,10 @@ Param {
 - **必須**: **インクリメンタル検索**（`C-s`・`C-r`・`C-M-s`・`C-M-r`）は、途中経過ではなく、**抜けたときの結果**を 1 つの呼び出しとして記録する。
   - 一致していて（失敗中でなく）、文字列が空でないときだけ記録する。`C-g` でやめた・一致しないまま抜けたときは記録しない。
   - 名前: 前向き `search-forward`・後ろ向き `search-backward`。正規表現は `re-search-forward`・`re-search-backward`。
-  - 記録は**検索を始めた位置から再生して、抜けた時点のポイントに着く**呼び出しにする（2026-11-30 に直した。以前は向きを替えた打鍵を数えず、`C-s foo C-s C-r RET` が `search-backward {"count": 2}` になって再生で別の所へ着いた）。次の順で決める。各「1 回」は `search-*`／`re-search-*` の本体と同じ規則（前向きは一致の後ろへ、後ろ向きは一致の頭へ。正規表現の空の一致は 1 文字進める）で数える。
+  - 記録は**検索を始めた位置から再生して、抜けた時点のポイントに着く**呼び出しにする（2026-11-30 に直した。以前は向きを替えた打鍵を数えず、`C-s foo C-s C-r RET` が `search-backward {"count": 2}` になって再生で別の所へ着いた）。次の順で決める。各「1 回」は `search-*`／`re-search-*` の本体と同じ規則（前向きは一致の後ろへ、後ろ向きは一致の頭へ。空の一致は採って動かない〔Emacs の `search_buffer_re`〕）で数える。
     1. 抜けた時点の向き d で、始めた位置から n 回探すとポイントに着くなら、`d の名前 {string, count: n}` の 1 つ（n が 1 なら `count` を省く）。
     2. 着かない（向きを替えて始めた位置の反対側の一致にいる・端で一周した）なら、逆の向きで、いまの一致の向こうの端（d が後ろ向きなら一致の後ろ、前向きなら一致の頭）まで k 回探し、そこから d で 1 回探してポイントに着くなら、`逆の向きの名前 {count: k}` と `d の名前 {}` の 2 つ。
-    3. どちらでも着かなければ、d で `count: n + 1`（n は同じ向きで重ねた回数。打鍵のまま。重なる一致〈`aaaa` で `aa`〉は isearch も本体も 1 つの一致として次へ進む〔features §9。2026-12-03 に直した。以前は isearch が 1 文字ずつ進んで再生では着かなかった〕ので、この形になるのは正規表現の空の一致の端などの例外）。
+    3. どちらでも着かなければ（正規表現の空の一致を重ねたとき。isearch は空の一致の次の探し始めで 1 文字進める〔後ろ向きは戻る。`isearch-repeat`〕が、本体の `count` は空の一致で進まない）、isearch がしたとおりに、始めた位置から並べる: 探す（本体の 1 回）を、続く空でない一致の分だけ `count` にまとめ、空の一致の次の探し始めの前に、`forward-char {}`（後ろ向きは `backward-char {}`）の呼び出しを挟む。再生すると始めた位置から同じ位置に着く（例: `ab⏎cd` の頭で `C-M-s ^ C-M-s RET` → `re-search-forward {"regexp":"^"}`・`forward-char {}`・`re-search-forward {"regexp":"^"}`。ポイントは 3）。始めた位置の空の一致（`C-M-s ^ RET`）は、本体が空の一致を採るので `re-search-forward {"regexp":"^"}` の 1 つで着く（ポイントは動かない）。重なる一致〈`aaaa` で `aa`〉は isearch も本体も 1 つの一致として次へ進む〔features §9。2026-12-03〕。
   - 2 の形を再生すると、2 つ目の検索が自分の前の位置にマークを置く（再生は対話で呼んだのと同じ扱い。§9.5）ので、マークは対話の isearch（始めた位置）と違い、一致の向こうの端になる（既知の問題。マークまで揃えるなら誤りを出したコマンドの記録・再生の中の「直前のコマンド」の問題と一緒に）。
   - 引数: 文字列は `string`（正規表現は `regexp`）。
   - 例: `C-s two RET` → `search-forward {"string": "two"}`。`C-s two C-s C-s RET` → `search-forward {"count": 3, "string": "two"}`。`C-M-s t.o RET` → `re-search-forward {"regexp": "t.o"}`。`x foo y foo z foo` の頭で `C-s foo C-s C-r RET`（ポイントは 2 つ目の foo の頭）→ `search-forward {"count": 2, "string": "foo"}`・`search-backward {"string": "foo"}`。
@@ -550,7 +550,7 @@ Param {
 | `goto-line {line}` | integer: 移った位置 | 1 始まり。範囲の外は丸める |
 | `search-forward {string, count}` | integer: 一致の後ろ | 見つからなければ誤り `Search failed: "<string>"`。小文字だけの文字列は大小を区別しない。**対話で呼んだとき（キー・M-x・マクロの再生）だけ**動く前の位置にマーク。構造化の呼び出し（外の口・JS）では置かない（re-search-* と同じ規則。2026-11-29 に直した） |
 | `search-backward {string, count}` | integer: 一致の頭 | 同上 |
-| `re-search-forward {regexp, count}`・`re-search-backward` | integer | 正規表現は ICU（`^`・`$` は行の頭・終わり）。空の一致で止まらないよう 1 文字進める。マークは search-* と同じ規則（対話でだけ置く。以前は置かなかった） |
+| `re-search-forward {regexp, count}`・`re-search-backward` | integer | 正規表現は ICU（`^`・`$` は行の頭・終わり）。空の一致も採る（探し始めの位置の空の一致でポイントは動かない。`count` 回とも同じ位置のことがある。Emacs の `search_buffer_re`）。`re-search-backward` は一致の終わりがポイント以下のうち頭が最も後ろのもの（features §9）。マークは search-* と同じ規則（対話でだけ置く。以前は置かなかった） |
 | `delete-region {start, end}` | string: 消した文字列 | kill ring に入れない。`{"start": 5, "end": 11}` → `" world"` |
 | `forward-char {count}` ほか移動 | null | 端を越えると端まで動いて誤り |
 | `find-file {path, line?, column?}` | string: バッファ名 | ディレクトリなら Dired のバッファ名。無いファイルは新しいバッファ（`(New file)`）。`line`（1 始まり。範囲の外は端に丸める）があればその行の `column`（1 始まり。省略で 1。行の端に丸める）へ移り、窓の中央に寄せる。**外の口（OS の「開く」の操作・コマンドラインのファイル）が呼ぶ**（ad1-commands §8.1。`line`・`column` は Emacs の `find-file` に無い**追加**の引数） |

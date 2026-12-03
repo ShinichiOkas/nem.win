@@ -1,5 +1,5 @@
 {
- "_why": "M-x doctor（同梱の doctor.js・S-70）の確かめ。偽の提供元は setup.llm（docs/spec/conformance.md §2）。台本と偽の提供元の返事を 1 つにまとめた",
+ "_why": "M-x doctor（同梱の doctor.js・S-70）の確かめ。偽の提供元は setup.llm（docs/spec/conformance.md §2）。台本と偽の提供元の返事を 1 つにまとめた。最初の返事には delay 0.3 を付ける（送信の直後に「… 応答待ち」の行を読む段 8 が、返事の到着と競って揺れないように。返事は段 9 の sleep-for 1 の内に届く）",
  "setup": {
   "llm": {
    "/localhost/api/chat": [
@@ -12,7 +12,8 @@
        "role": "assistant"
       },
       "model": "fake-model"
-     }
+     },
+     "delay": 0.3
     },
     {
      "body": {

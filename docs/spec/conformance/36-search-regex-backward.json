@@ -1,0 +1,1058 @@
+{
+  "doc": "後ろ向きの正規表現の検索（re-search-backward・C-M-r）は、一致の終わりがポイント以下のものから、頭が最も後ろのものを採る（Emacs の search.c の search_buffer_re）。前向きの re-search-forward は探し始めの位置の空の一致も採る。isearch の続けての検索は、空の一致のときだけ 1 文字進める（戻る）。始めた位置の空の一致（C-M-s ^）・空の一致を重ねた検索の記録は、始めた位置から再生して同じ位置に着く（空の一致の 1 文字進めは forward-char・backward-char の呼び出しとして記録する）",
+  "name": "36-search-regex-backward",
+  "steps": [
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "aaa"
+      },
+      "expect": 3
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "aa"
+      },
+      "expect": 1
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "aaaa"
+      },
+      "expect": 4
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 4
+      },
+      "expect": 4
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "a+"
+      },
+      "expect": 3
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "aaaa"
+      },
+      "expect": 4
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 4
+      },
+      "expect": 4
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "a{2,}"
+      },
+      "expect": 2
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "aaa"
+      },
+      "expect": 3
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "aa",
+        "count": 2
+      },
+      "error": true
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "aaa"
+      },
+      "expect": 3
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 1
+      },
+      "expect": 1
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "aa"
+      },
+      "error": true
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 4
+      },
+      "expect": 4
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "^"
+      },
+      "expect": 3
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "^"
+      },
+      "expect": 3
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "^",
+        "count": 2
+      },
+      "expect": 3
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "abc"
+      },
+      "expect": 3
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "x*"
+      },
+      "expect": 3
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "foobar"
+      },
+      "expect": 6
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "o+b?"
+      },
+      "expect": 2
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "foo bar"
+      },
+      "expect": 7
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "o\\b"
+      },
+      "expect": 2
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "foobar"
+      },
+      "expect": 6
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "o(?=b)"
+      },
+      "expect": 2
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "foobar"
+      },
+      "expect": 6
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "o\\b"
+      },
+      "error": true
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "a1 a2 a3"
+      },
+      "expect": 8
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 8
+      },
+      "expect": 8
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "a[0-9]",
+        "count": 2
+      },
+      "expect": 3
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 5
+      },
+      "expect": 5
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "b\\nc."
+      },
+      "expect": 1
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 4
+      },
+      "expect": 4
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "b\\nc."
+      },
+      "error": true
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 2
+      },
+      "expect": 2
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "b$"
+      },
+      "expect": 1
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 1
+      },
+      "expect": 1
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "a$"
+      },
+      "error": true
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "aaaa"
+      },
+      "expect": 4
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "call": "re-search-backward",
+      "args": {
+        "regexp": "a",
+        "count": -1
+      },
+      "expect": 1
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "call": "re-search-forward",
+      "args": {
+        "regexp": "^"
+      },
+      "expect": 0
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 1
+      },
+      "expect": 1
+    },
+    {
+      "call": "re-search-forward",
+      "args": {
+        "regexp": "^"
+      },
+      "expect": 3
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "call": "re-search-forward",
+      "args": {
+        "regexp": "^",
+        "count": 3
+      },
+      "expect": 0
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "abc"
+      },
+      "expect": 3
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 1
+      },
+      "expect": 1
+    },
+    {
+      "call": "re-search-forward",
+      "args": {
+        "regexp": "x*"
+      },
+      "expect": 1
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "aaaa"
+      },
+      "expect": 4
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 4
+      },
+      "expect": 4
+    },
+    {
+      "keys": "C-M-r"
+    },
+    {
+      "type": "a+"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "aaaa"
+      },
+      "expect": 4
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 4
+      },
+      "expect": 4
+    },
+    {
+      "keys": "C-M-r"
+    },
+    {
+      "type": "a+"
+    },
+    {
+      "keys": "C-M-r RET"
+    },
+    {
+      "call": "point",
+      "expect": 2
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "aaa"
+      },
+      "expect": 3
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "keys": "C-M-r"
+    },
+    {
+      "type": "aa"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "point",
+      "expect": 1
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "keys": "C-M-r"
+    },
+    {
+      "type": "^"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "keys": "C-M-r"
+    },
+    {
+      "type": "^"
+    },
+    {
+      "keys": "C-M-r RET"
+    },
+    {
+      "call": "point",
+      "expect": 0
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-x ("
+    },
+    {
+      "keys": "C-M-s"
+    },
+    {
+      "type": "^"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "C-x )"
+    },
+    {
+      "call": "kbd-macro-contents",
+      "expect": [
+        {
+          "name": "re-search-forward",
+          "args": {
+            "regexp": "^"
+          }
+        }
+      ]
+    },
+    {
+      "call": "point",
+      "expect": 0
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "call": "call-last-kbd-macro"
+    },
+    {
+      "call": "point",
+      "expect": 0
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-x ("
+    },
+    {
+      "keys": "C-M-s"
+    },
+    {
+      "type": "^"
+    },
+    {
+      "keys": "C-M-s RET"
+    },
+    {
+      "keys": "C-x )"
+    },
+    {
+      "call": "kbd-macro-contents",
+      "expect": [
+        {
+          "name": "re-search-forward",
+          "args": {
+            "regexp": "^"
+          }
+        },
+        {
+          "name": "forward-char",
+          "args": {}
+        },
+        {
+          "name": "re-search-forward",
+          "args": {
+            "regexp": "^"
+          }
+        }
+      ]
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "call": "call-last-kbd-macro"
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "keys": "C-x ("
+    },
+    {
+      "keys": "C-M-r"
+    },
+    {
+      "type": "^"
+    },
+    {
+      "keys": "RET"
+    },
+    {
+      "keys": "C-x )"
+    },
+    {
+      "call": "kbd-macro-contents",
+      "expect": [
+        {
+          "name": "re-search-backward",
+          "args": {
+            "regexp": "^"
+          }
+        }
+      ]
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "call": "call-last-kbd-macro"
+    },
+    {
+      "call": "point",
+      "expect": 3
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "ab\ncd"
+      },
+      "expect": 5
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "keys": "C-x ("
+    },
+    {
+      "keys": "C-M-r"
+    },
+    {
+      "type": "^"
+    },
+    {
+      "keys": "C-M-r RET"
+    },
+    {
+      "keys": "C-x )"
+    },
+    {
+      "call": "kbd-macro-contents",
+      "expect": [
+        {
+          "name": "re-search-backward",
+          "args": {
+            "regexp": "^"
+          }
+        },
+        {
+          "name": "backward-char",
+          "args": {}
+        },
+        {
+          "name": "re-search-backward",
+          "args": {
+            "regexp": "^"
+          }
+        }
+      ]
+    },
+    {
+      "call": "point",
+      "expect": 0
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 3
+      },
+      "expect": 3
+    },
+    {
+      "call": "call-last-kbd-macro"
+    },
+    {
+      "call": "point",
+      "expect": 0
+    },
+    {
+      "call": "erase-buffer"
+    },
+    {
+      "call": "insert",
+      "args": {
+        "text": "yy"
+      },
+      "expect": 2
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "keys": "C-x ("
+    },
+    {
+      "keys": "C-M-s"
+    },
+    {
+      "type": "x*"
+    },
+    {
+      "keys": "C-s C-s RET"
+    },
+    {
+      "keys": "C-x )"
+    },
+    {
+      "call": "kbd-macro-contents",
+      "expect": [
+        {
+          "name": "re-search-forward",
+          "args": {
+            "regexp": "x*"
+          }
+        },
+        {
+          "name": "forward-char",
+          "args": {}
+        },
+        {
+          "name": "re-search-forward",
+          "args": {
+            "regexp": "x*"
+          }
+        },
+        {
+          "name": "forward-char",
+          "args": {}
+        },
+        {
+          "name": "re-search-forward",
+          "args": {
+            "regexp": "x*"
+          }
+        }
+      ]
+    },
+    {
+      "call": "point",
+      "expect": 2
+    },
+    {
+      "call": "goto-char",
+      "args": {
+        "position": 0
+      },
+      "expect": 0
+    },
+    {
+      "call": "call-last-kbd-macro"
+    },
+    {
+      "call": "point",
+      "expect": 2
+    }
+  ]
+}

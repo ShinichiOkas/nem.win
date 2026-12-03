@@ -277,6 +277,8 @@ nem.mac は `bindings.js` を読んでも `nem.defineKeymap` が無い間は何�
 
 **既知の差の解消（2026-12-03・0.1.46。大原則 4・5。根拠は Emacs の一次資料 `isearch.el` 1953 の `isearch-repeat`・`kmacro.el` の `kmacro-call-macro`）**: ⑴ #82: isearch の続けての検索は重なる一致を 1 つの一致として次へ進む（`aaaa` で `C-s aa C-s` は [2,4)。以前は 1 文字ずつ進み [1,3)）。空の一致だけ向きへ 1 文字進める。共通仕様 features §9・commands §9.3.1 の 3. を直し、台本 28-isearch-more・regress の `isearch-overlap` を足した。⑵ #78: `call-last-kbd-macro` の繰り返しのキーは呼んだキー列の最後のキー（キーマップの仮のキー名 `<repeat-key>` を状態に入るとき解く。キー名の固定は消えた）。キー列（2 打以上）で呼んだときだけ状態を積む（`M-x`・1 打の `F4` は積まない）。台本 12-macros・regress の `kmacro-repeat-key`。Mac の追従は nem.mac の issue #2 に追記（2026-12-03）。
 
+**既知の差の解消（2026-12-03・0.1.49。大原則 4・5。根拠は Emacs の一次資料 `search.c` の `search_buffer_re`〔`re_search_2` の stop にポイント〕・`isearch.el` の `isearch-repeat`・`isearch-search`）**: ⑴ #101: 後ろ向きの正規表現（`re-search-backward`・`C-M-r`）は、一致の終わりがポイント以下のうち頭が最も後ろのもの（以前は頭から重ならない一致を並べて頭がポイントより前の最後を採った。`aaa` の末尾の `aa` は [1,3)・`aaaa` の末尾の `a+` は [3,4)）。仕様の features §9・§12 の「差」の文を、この動きの必須の記述に書き換えた。`Search.cpp` は領域の終わりをポイントにして頭を 1 つずつ戻す（近くは直接の照合、遠くは前からの全部の一致の数え上げ。約 210 万字で 1〜45 ms）。⑵ #100: `re-search-forward` は探し始めの位置の空の一致を飛ばさず採る（以前は 1 文字進めた）。isearch の続けての検索は空の一致のとき向きへ 1 文字進め（後ろ向きは戻り）、始めた直後は進めない。マクロの記録は、始めた位置から探して着かない（空の一致を重ねた）とき、isearch がしたとおりに `forward-char`・`backward-char` を検索の呼び出しの間に挟む（commands §9.3.1 の 3.）。`C-M-s ^ RET` は `re-search-forward {regexp:"^"}` 1 つで再生してもポイントは動かない。台本 `36-search-regex-backward`。nem.mac には docs/impl/features.md に申し送りを書いた
+
 #### S-93
 **未決（決め方で決まらない物。測ってから決める）**: S-92（宣言の JS 化）と S-84（マウス）の小さい 2 点。⑴ 宣言の評価結果の写しを置くか: 起動から最初の打鍵が効くまでの時間を測ってから決める（共通仕様の文書 [spec/ad1-commands.md](spec/ad1-commands.md) §5.5）。⑵ マウスのコマンドの `rec`: 推奨は `false`（位置と窓の id が再生で安定しない）。実装して使ってから決める（§8.1）。**確かめたこと**: 大原則・共通仕様は沈黙、Emacs の慣習に当たる物は無い（測定と実装の経験が要る）。
 
