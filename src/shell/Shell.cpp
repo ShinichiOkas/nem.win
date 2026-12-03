@@ -10,7 +10,7 @@
 //   NEM_SHELL_OFFSCREEN=1・NEM_NO_ACTIVATE=1・NEM_SNAPSHOT のどれかで「試験の形」: 窓は画面の外で前面もキー入力も取らない
 //   （非アクティブ・タスクバーに出ない・クリックでも前に出ない・メニューを開かない・警告音なし・IME の開閉とクリップボードに触れない）
 //   NEM_SNAPSHOT=<path>    描くたびに絵を BMP で書く
-//   NEM_TEST_DROP=<UTF-8 の文字のファイル>・NEM_TEST_DROP_FILES=<UTF-8 の 1 行 1 パスのファイル>  起動の 4 秒後に、受け口へ直接落とす（テキスト・ファイル。DoDragDrop は使わない）
+//   NEM_TEST_DROP=<UTF-8 の文字のファイル>・NEM_TEST_DROP_FILES=<UTF-8 の 1 行 1 パスのファイル>  起動の 4 秒後（NEM_TEST_DROP_MS=<ミリ秒> で変える）に、受け口へ直接落とす（テキスト・ファイル。DoDragDrop は使わない）
 //   NEM_TEST_COMPOSITION   IME の未確定の文字の代わりに見せる文字（testComposition）
 //   NEM_SHELL_THEME=dark|light  OS の設定に関わらず、この明暗で描く
 //   NEM_TEST_SCALE=<百分率>  試験の形だけ: この拡大率で描く（窓の枠とメニューは OS の実の拡大率のまま）
@@ -1172,7 +1172,7 @@ Status Shell::start() {
   p.hook = SetWindowsHookExW(WH_KEYBOARD, Impl::keyboardHook, nullptr, GetCurrentThreadId());
 
   p.wake.store(wake);
-  if (p.offscreen && (!envValue(L"NEM_TEST_DROP").empty() || !envValue(L"NEM_TEST_DROP_FILES").empty())) SetTimer(first->hwnd, kTestDropTimer, 4000, nullptr);
+  if (p.offscreen && (!envValue(L"NEM_TEST_DROP").empty() || !envValue(L"NEM_TEST_DROP_FILES").empty())) SetTimer(first->hwnd, kTestDropTimer, std::max(1, _wtoi(envValue(L"NEM_TEST_DROP_MS").c_str())) == 1 ? 4000 : static_cast<UINT>(_wtoi(envValue(L"NEM_TEST_DROP_MS").c_str())), nullptr);   // 既定 4 秒。NEM_TEST_DROP_MS で遅くできる（起動が遅い負荷の高い PC の確かめ用）
   if (p.offscreen && !envValue(L"NEM_TEST_COMPOSITION").empty()) {
     const int ms = _wtoi(envValue(L"NEM_TEST_COMPOSITION_MS").c_str());
     SetTimer(first->hwnd, kTestCompositionTimer, ms > 0 ? ms : 5000, nullptr);

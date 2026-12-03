@@ -157,14 +157,14 @@ foreach ($theme in @("light", "dark")) {
         foreach ($c in @(@("file", "{TMP}/dropped-body.txt"), @("folder", "{TMP}/ddir"))) {
             $kind = $c[0]
             $dropFiles["droplist.txt"] = $c[1] + "`n"
-            $s = Start-NemShot -Exe $Exe -Init "" -Theme $theme -Files $dropFiles -Env @{ NEM_TEST_DROP_FILES = "{TMP}\droplist.txt" }
+            $s = Start-NemShot -Exe $Exe -Init "" -Theme $theme -Files $dropFiles -Env @{ NEM_TEST_DROP_FILES = "{TMP}\droplist.txt"; NEM_TEST_DROP_MS = "9000" }
             try {
                 # 落とす（起動の 4 秒後）と、モードラインの名前が *scratch* から変わる。落とさない起動の絵（基準）のモードラインの帯と比べる
                 $changed = $false
-                for ($i = 0; $i -lt 40 -and -not $changed; $i++) {
+                for ($i = 0; $i -lt 60 -and -not $changed; $i++) {
                     Start-Sleep -Milliseconds 700
                     $b = [NemBmp]::Load($s.Bmp)
-                    if ($b -and $b.W -eq $base.W -and $b.H -eq $base.H -and $b.Diff($base, 0, $layBase.ModeTop, $b.W, $layBase.ModeBottom + 1) -gt 100) { $changed = $true }
+                    if ($b -and $b.W -eq $base.W -and $b.H -eq $base.H -and $b.Diff($base, 0, $layBase.ModeTop, $b.W, $layBase.ModeBottom + 1) -gt 100 -and $b.Diff($base, 0, 0, $b.W, $layBase.ModeTop) -gt 300 -and $b.Px(2, 2) -eq $base.Px(2, 2) -and $b.NotBg(0, 0, $b.W, $layBase.ModeTop, $base.Px(2, 2), 40) -gt 100) { $changed = $true }   # 起動の途中の絵（本文に字が無い・背景がまだ別の明暗）は数えない
                 }                $b = Get-NemBmp $s 600 6000
                 Save-NemPng $b (Join-Path $Out "drop-$kind-$theme.png")
                 $lay = Get-NemLayout $b
