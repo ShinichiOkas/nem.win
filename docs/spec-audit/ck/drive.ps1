@@ -5,6 +5,8 @@ param([string[]]$Only = @(), [string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $repo = Split-Path (Split-Path (Split-Path $here -Parent) -Parent) -Parent
+. (Join-Path $repo "scripts\lib\only-filter.ps1")
+Initialize-NemOnly "ck-drive" $Only $args   # "a,b"・"a","b"・-Only a b を全部読む。0 件・当たらない指定は終わりで失敗
 if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ck-drive-" + $PID)
 New-Item -ItemType Directory -Force -Path $work | Out-Null
@@ -14,7 +16,7 @@ $script:total = 0
 
 # $expect: @{ "dump の名前" = @("在るべき文字", "!無いべき文字") }。名前 "*" は出力の全体
 function Run-Case([string]$name, [string]$steps, [System.Collections.Specialized.OrderedDictionary]$expect, [string]$dir = "") {
-    if ($Only.Count -gt 0 -and @($Only | Where-Object { $name -like $_ }).Count -eq 0) { return }
+    if (-not (Test-NemWanted $name)) { return }
     $script:total++
     $file = Join-Path $work "$name.txt"
     [System.IO.File]::WriteAllText($file, $steps.Replace("`r`n", "`n"), $utf8)
@@ -478,7 +480,7 @@ dump failed
 "@ ([ordered]@{ "failed" = @("echo: N=300") })
 
     # commands §8 拡張言語が無いとき（WebView2 の場所を無い所に向ける。このプロセスの子にだけ効く）
-    if ($Only.Count -eq 0 -or @($Only | Where-Object { "no-js" -like $_ }).Count -gt 0) {
+    if (Test-NemWanted "no-js") {
         $savedWv = [Environment]::GetEnvironmentVariable("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER")
         [Environment]::SetEnvironmentVariable("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", (Join-Path $work "no-webview2"))
         try {
@@ -610,4 +612,5 @@ dump pwd
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Host "--- drive: $($script:total) 本 / 失敗 $($script:failed)"
+if (-not (Complete-NemOnly "場面")) { exit 1 }   # 実行した場面が 0 件・当たらない指定は偽の合格にしない
 exit ([int]($script:failed -gt 0))

@@ -60,6 +60,7 @@ function Compare-Bytes([byte[]]$a, [byte[]]$b) { return ([Convert]::ToBase64Stri
 function Hex([byte[]]$a) { return (($a | ForEach-Object { "{0:x2}" -f $_ }) -join "") }
 
 $fail = 0
+$ranCases = 0   # 比べ終えた場面の数。0 件なら偽の合格にしない
 foreach ($c in $cases) {
     $new = Invoke-TermCase $Exe $c "light"
     if (-not $new -or -not $new.Bmp) { Write-Host "FAIL $($c.name): 実機の絵が撮れない"; $fail++; continue }
@@ -89,6 +90,7 @@ foreach ($c in $cases) {
         $bm.UnlockBits($d)
         $refBmp = [NemBmp]::new(); $refBmp.W = $bm.Width; $refBmp.H = $bm.Height; $refBmp.D = $data; $bm.Dispose()
     }
+    $ranCases++
     $okBytes = Compare-Bytes $new.Bytes $refBytes
     if ($okBytes) { Write-Host "PASS $($c.name): 子へ書いたバイト列が一致（$($refBytes.Length) バイト）" }
     else { $fail++; Write-Host "FAIL $($c.name): 子へ書いたバイト列が違う`n  変更前: $(Hex $refBytes)`n  いま  : $(Hex $new.Bytes)" }
@@ -97,6 +99,7 @@ foreach ($c in $cases) {
     if ($diff -le $limit) { Write-Host "PASS $($c.name): 絵が一致（差 $diff 画素 / 許容 $limit）" }
     else { $fail++; Write-Host "FAIL $($c.name): 絵が違う（差 $diff 画素 / 許容 $limit）" }
 }
+if ($ranCases -eq 0) { Write-Host "FAIL term-compare: 比べ終えた場面が 0 件（該当する場面が無い）"; exit 1 }
 if ($fail) { Write-Host "term-compare: $fail 件失敗"; exit 1 }
 Write-Host "term-compare: すべて通った（撮影: $Out）"
 exit 0

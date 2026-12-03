@@ -8,6 +8,10 @@ param(
 )
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+. (Join-Path $PSScriptRoot "lib\only-filter.ps1")
+Initialize-NemOnly ([IO.Path]::GetFileNameWithoutExtension($PSCommandPath)) $Only $args
+if (-not (Test-NemOnlyArgs)) { exit 1 }
+$Only = @($script:NemOnlyPatterns)   # "a,b"・"a","b"・-Only a b を読む。conformance.ps1 が 0 件・当たらない指定を失敗にする
 $repo = Split-Path $PSScriptRoot -Parent
 if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $dir = Join-Path $repo "tests\doctor"

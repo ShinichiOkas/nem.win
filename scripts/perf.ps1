@@ -18,9 +18,13 @@ param(
     [switch]$AgainOnly           # 起動の場面は空の起動の「2 回目以降」だけ（引数の違いを比べる用）
 )
 $ErrorActionPreference = "Stop"
-$Select = @($Select | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
-$BigCases = @($BigCases | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
-$KeyKinds = @($KeyKinds | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+. (Join-Path $PSScriptRoot "lib\only-filter.ps1")
+$Select = @(ConvertTo-NemNames (@($Select) + @($args)))   # "a,b"・"a","b"（シェルが引用符つきの 1 語で渡す）・-Select a b を全部読む
+$BigCases = @(ConvertTo-NemNames $BigCases)
+$KeyKinds = @(ConvertTo-NemNames $KeyKinds)
+$knownSelect = @("startup", "keys", "big", "long", "replace", "memory", "size")
+$badSelect = @($Select | Where-Object { $knownSelect -notcontains $_ })
+if ($Select.Count -eq 0 -or $badSelect.Count -gt 0) { Write-Host "FAIL perf: 知らない -Select: $($badSelect -join ',')（既知: $($knownSelect -join ',')）。測る項目が 0 件になる指定は失敗"; exit 1 }
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
@@ -588,3 +592,4 @@ try {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host "[perf] result: $(Join-Path $OutDir 'result.json')"
 }
+if (@($results).Count -eq 0) { Write-Host "FAIL perf: 測った値が 0 件（-BigCases・-KeyKinds の指定が場面に当たらない）"; exit 1 }

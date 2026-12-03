@@ -32,9 +32,12 @@ try {
     $p = Start-Process @psi
     $null = $p.Handle
     if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host "FAIL ime-harness: 時間切れ"; exit 1 }
-    Get-Content -LiteralPath $out -Encoding UTF8 | ForEach-Object { Write-Host $_ }
+    $lines = @(Get-Content -LiteralPath $out -Encoding UTF8)
+    $lines | ForEach-Object { Write-Host $_ }
     Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
     if ($p.ExitCode -ne 0) { Write-Host "FAIL ime-harness（exit=$($p.ExitCode)）"; exit 1 }
+    # 確かめを 1 件も走らせなかった（PASS の行が 0 件）なら、終了コード 0 でも合格とは認めない（-Real は成否を判定しないので除く）
+    if (-not $Real -and @($lines | Where-Object { $_ -like "PASS *" }).Count -eq 0) { Write-Host "FAIL ime-harness: 実行した確かめが 0 件（該当する場面が無い）"; exit 1 }
 } finally {
     if ($p -and -not $p.HasExited) { $p.Kill() }
     Exit-NemLock $lock

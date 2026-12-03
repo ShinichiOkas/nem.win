@@ -5,6 +5,8 @@
 # そういう台本には必ず fake の行があること（下で確かめる）。
 param([string]$Exe = "", [string[]]$Only = @())
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "lib\only-filter.ps1")
+Initialize-NemOnly "audit-features" $Only $args   # "a,b"・"a","b"・-Only a b を全部読む。0 件・当たらない指定は終わりで失敗
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $Exe) { $Exe = Join-Path $root "build\nem.exe" }
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-audit-" + $PID)
@@ -13,7 +15,7 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 $script:failed = 0
 $script:count = 0
 function Run-Case([string]$name, [string]$steps, [string[]]$expect, [string[]]$forbid = @()) {
-    if ($Only.Count -gt 0 -and @($Only | Where-Object { $name -like $_ }).Count -eq 0) { return }
+    if (-not (Test-NemWanted $name)) { return }
     # 外のコマンドを起こしうる打鍵がある台本は、偽の子が入っていること（fake の行）
     if ($steps -match '(?m)(M-!|M-\||shell-command|compile|grep)' -and $steps -notmatch '(?m)^fake ') { throw "audit-features: $name に fake の行がありません" }
     $file = Join-Path $work "$name.txt"
@@ -559,4 +561,5 @@ dump nobuf
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Host "--- $script:count 本 / 失敗 $script:failed"
+if (-not (Complete-NemOnly "場面")) { exit 1 }   # 実行した場面が 0 件・当たらない指定は偽の合格にしない
 exit ([int]($script:failed -gt 0))

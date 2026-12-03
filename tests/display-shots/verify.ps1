@@ -17,7 +17,8 @@ $Exe = (Resolve-Path -LiteralPath $Exe).Path
 if (-not $Out) { $Out = Join-Path $repo "build\verify-shots" }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path -LiteralPath $Out).Path
-$Only = @($Only | ForEach-Object { $_ -split "," } | Where-Object { $_ })
+. (Join-Path $repo "scripts\lib\only-filter.ps1")
+Initialize-NemOnly "verify" $Only $args   # "a,b"・"a","b"（シェルが引用符つきの 1 語で渡す）・-Only a b を全部読む。0 件・当たらない指定は終わりで失敗
 . (Join-Path $repo "scripts\lock.ps1")
 . (Join-Path $PSScriptRoot "shot-lib.ps1")
 
@@ -25,7 +26,7 @@ $script:fail = 0
 function Assert-Shot([bool]$Ok, [string]$Label, [string]$Detail = "") {
     if ($Ok) { Write-Host "PASS $Label" } else { $script:fail++; Write-Host "FAIL $Label $Detail" }
 }
-function Want([string]$name) { return @($Only | Where-Object { $name -like $_ }).Count -gt 0 }
+function Want([string]$name) { return (Test-NemWanted $name) }
 
 $glyphs = @"
 # 見出し **太字** *斜体* ``コード``
@@ -176,7 +177,7 @@ foreach ($theme in @("light", "dark")) {
     }
     # ---- 6(3) 実キーボード（修飾なし）: 窓へ PostMessage した WM_CHAR・WM_KEYDOWN/UP は、スレッドの WH_KEYBOARD のフック（keyboardHook）と routeRawKey を通ってコアへ届く。
     #   a b RET c d DEL e <up> X を送り、起動の 9 秒後に init.js が write-file で書いた本文を読む（絵は使わない）
-    if ((Want "keys-$theme") -and $theme -eq "light") {
+    if (($theme -eq "light") -and (Want "keys-$theme")) {
         $init = 'nem.setTimeout(function () { nem.call("write-file", {path: "{TMP}/keys-out.txt"}); }, 11000);'
         $s = Start-NemShot -Exe $Exe -Init $init -Theme $theme
         try {
@@ -229,6 +230,7 @@ foreach ($theme in @("light", "dark")) {
     }
 }
 
+if (-not (Complete-NemOnly "場面")) { exit 1 }   # 実行した場面が 0 件・当たらない指定は偽の合格にしない
 if ($script:fail) { Write-Host "verify: $($script:fail) 件失敗"; exit 1 }
 Write-Host "verify: すべて通った（撮影: $Out）"
 exit 0

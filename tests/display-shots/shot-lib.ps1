@@ -60,6 +60,9 @@ $script:NemShotTmpRoot = $null
 . (Join-Path $PSScriptRoot "..\..\scripts\lib\remove-nem-tree.ps1")   # Remove-NemTree（junction を残したまま木を消さない）
 if (-not (Get-Command Enter-NemLock -ErrorAction SilentlyContinue)) { . (Join-Path $PSScriptRoot "..\..\scripts\lock.ps1") }
 
+. (Join-Path $PSScriptRoot "..\..\scripts\lib\clear-stale-shots.ps1")   # Clear-NemStaleShots（更新から 2 時間以上たち中のプロセスが無い nemshot-* だけを Remove-NemTree で消す）
+$null = Clear-NemStaleShots
+
 function Start-NemShot {
     param([string]$Exe, [string]$Init, [string]$Theme = "light", [hashtable]$Env = @{}, [hashtable]$Files = @{}, [int]$Scale = 100)
     # 順番待ち（この PC の資源）を先に取る。待つ間に例外（時間切れ）になっても、環境変数も一時フォルダもまだ触っていない。

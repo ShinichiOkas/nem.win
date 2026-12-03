@@ -24,6 +24,7 @@ $envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCAL
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 . (Join-Path $PSScriptRoot "lock.ps1")
+. (Join-Path $PSScriptRoot "lib\only-filter.ps1")
 $lock = Enter-NemLock
 $code = 0
 try {
@@ -37,9 +38,9 @@ try {
         $sharedDefault = $false
         if (-not $ScriptDir) { $ScriptDir = Join-Path $repo "docs\spec\conformance"; $sharedDefault = $true }
         $scripts = @(Get-ChildItem -LiteralPath $ScriptDir -Filter *.json | Sort-Object Name)
-        $Only = @($Only | ForEach-Object { $_ -split "," } | Where-Object { $_ })   # powershell -File は "a,b" を 1 つで渡す
-        if ($Only.Count -gt 0) { $scripts = @($scripts | Where-Object { $n = $_.Name; @($Only | Where-Object { $n -like $_ }).Count -gt 0 }) }
-        if ($scripts.Count -eq 0) { Write-Host "[spec] FAIL: no scripts"; exit 1 }   # 台本が 0 本なら nem を起こさない
+        Initialize-NemOnly "conformance" $Only $args   # "a,b"・"a","b"・-Only a b を全部読む（powershell -File は "a,b" を 1 つで渡し、シェルは引用符つきで渡す）
+        $scripts = @($scripts | Where-Object { Test-NemWanted $_.Name })
+        if (-not (Complete-NemOnly "台本") -or $scripts.Count -eq 0) { Write-Host "[spec] FAIL: no scripts"; exit 1 }   # 台本が 0 本・当たらない指定があれば nem を起こさない
         $log = Join-Path $Out "conformance.txt"
         if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log }
         $argList = @("--conformance", ('"' + $log + '"')) + @($scripts | ForEach-Object { '"' + $_.FullName + '"' })

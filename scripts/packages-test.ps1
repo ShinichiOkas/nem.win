@@ -9,6 +9,8 @@ param(
 )
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+. (Join-Path $PSScriptRoot "lib\only-filter.ps1")
+Initialize-NemOnly "packages-test" $Only $args   # "a,b"・"a","b"・-Only a b を全部読む。0 件・当たらない指定は終わりで失敗
 $repo = Split-Path $PSScriptRoot -Parent
 if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
@@ -89,7 +91,7 @@ function Eval-Lines([string]$expr) {
 $report = "[globalThis.ORDER ? globalThis.ORDER.join(',') : 'none', 'C=' + globalThis.C_RAN, 'D=' + globalThis.D_RAN, 'G=' + globalThis.G_RAN, 'H=' + globalThis.H_RAN, 'TEMP=' + globalThis.TEMP_RAN].join(' ') + '\n' + nem.packages().map(function (p) { return p.origin + ':' + p.name + ' ' + p.status + ' ' + p.version + ' [' + (p.reason || '') + ']'; }).join('\n')"
 
 function Run-Scenario([string]$name, [scriptblock]$body) {
-    if ($Only.Count -gt 0 -and $Only -notcontains $name) { return }
+    if (-not (Test-NemWanted $name)) { return }
     Write-Host "[packages] $name"
     & $body
 }
@@ -261,4 +263,5 @@ try {
     Remove-NemTree $work
 }
 Write-Host "[packages] $script:checks checks, $script:fail failed"
+if (-not (Complete-NemOnly "シナリオ")) { exit 1 }   # 実行したシナリオが 0 件・当たらない指定は偽の合格にしない
 exit $(if ($script:fail -gt 0) { 1 } else { 0 })

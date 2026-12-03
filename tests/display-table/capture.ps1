@@ -4,7 +4,7 @@
 param(
     [string]$Exe = "",
     [string]$Out = "",
-    [string]$Only = "*",
+    [string[]]$Only = @("*"),
     [int]$Seconds = 9
 )
 $ErrorActionPreference = "Stop"
@@ -31,8 +31,10 @@ $cases = @(
 )
 
 . (Join-Path $repo "scripts\lock.ps1")
+. (Join-Path $repo "scripts\lib\only-filter.ps1")
+Initialize-NemOnly "capture-table" $Only $args   # -Only a,b・"a","b"・-Only a b を全部読む。0 件・当たらない指定は終わりで失敗
 Add-Type -AssemblyName System.Drawing
-foreach ($c in @($cases | Where-Object { $_.name -like $Only })) {
+foreach ($c in @($cases | Where-Object { Test-NemWanted $_.name })) {
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-capture-{0}-{1}" -f $PID, $c.name)
     New-Item -ItemType Directory -Force -Path (Join-Path $tmp "nemhome"), (Join-Path $tmp "local") | Out-Null
     Copy-Item -LiteralPath $sample -Destination (Join-Path $tmp "sample.md")
@@ -65,3 +67,4 @@ foreach ($c in @($cases | Where-Object { $_.name -like $Only })) {
     } else { Write-Host "[capture] $($c.name): 絵が無い" }
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
+if (-not (Complete-NemOnly "場面")) { exit 1 }   # 撮った場面が 0 件・当たらない指定は偽の成功にしない

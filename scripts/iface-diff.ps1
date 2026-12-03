@@ -23,6 +23,7 @@ $ErrorActionPreference = "Stop"
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 $repo = if ($Root) { (Resolve-Path $Root).Path } else { Split-Path $PSScriptRoot -Parent }
 . (Join-Path $PSScriptRoot "iface\_lib.ps1")
+. (Join-Path $PSScriptRoot "lib\only-filter.ps1")
 if (-not $Exe) { $Exe = Join-Path $repo "out\nem\nem.exe" }
 if (-not $Today) { $Today = (Get-Date).ToString("yyyy-MM-dd") }
 
@@ -57,9 +58,9 @@ if ($List) {
     }
     exit 0
 }
-if ($Family.Count -gt 0) { $Family = @($Family | ForEach-Object { $_ -split "," } | Where-Object { $_ }) }
-$want = @($families | Where-Object { $Family.Count -eq 0 -or $Family -contains $_.name })
-if ($want.Count -eq 0) { Write-Host "[iface-diff] FAIL: 知らない種類: $($Family -join ',')"; exit 1 }
+Initialize-NemOnly "iface-diff" $Family $args   # "a,b"・"a","b"・-Family a b を全部読む。当たらない種類・0 件は失敗
+$want = @($families | Where-Object { Test-NemWanted $_.name })
+if (-not (Complete-NemOnly "種類") -or $want.Count -eq 0) { Write-Host "[iface-diff] FAIL: 知らない種類: $($script:NemOnlyPatterns -join ',')"; exit 1 }
 $wantNames = @($want | ForEach-Object { $_.name })
 
 $outDir = Join-Path $repo "build\iface-diff"

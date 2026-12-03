@@ -27,6 +27,9 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL インストーラの試験（tests\
 # 木の削除の部品 Remove-NemTree（scripts\lib\remove-nem-tree.ps1）: junction を含む木を消してもリンク先が残る（隔離した一時フォルダ・Windows PowerShell 5.1 と pwsh 7 の両方。tests\remove-tree\run.ps1）
 & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\remove-tree\run.ps1")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL Remove-NemTree の試験（junction を含む木を消してリンク先が消える・消えない木で止まる。tests\remove-tree\run.ps1）"; exit 1 }
+# 絞り込み（-Only・-Family・-Select）の入口が偽の合格を出さない（存在しない名前・引用符つきの 2 語で失敗する）と、撮影の一時フォルダの掃除（tests\only-filter\run.ps1）
+& $ps -NoProfile -File (Join-Path $root "tests\only-filter\run.ps1") -Exe $Exe
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL 絞り込みの試験（該当する場面が 0 件でも合格になる入口がある。tests\only-filter\run.ps1）"; exit 1 }
 # 共通仕様が OS ニュートラルであること（OS 名・OS の API・実装名・OS 流の表記・実装のソース参照が無い。検査の本体は nem.mac の scripts/spec-neutral-check.py）。
 # OS の差分は docs\osdepend\ へ・実装メモは docs\spec-*-impl-win.md へ（仕様の本文に書かない）。違反があれば仕様を直すのは nem.mac
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "spec-neutral-check.ps1")

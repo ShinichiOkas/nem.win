@@ -5,6 +5,8 @@ param([string[]]$Only = @())
 $ErrorActionPreference = "Continue"
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+. (Join-Path $repo "scripts\lib\only-filter.ps1")
+Initialize-NemOnly "run-D" $Only $args   # "a,b"・"a","b"・-Only a b を全部読む。0 件・当たらない指定は終わりで失敗
 $script = Join-Path $repo "scripts\iface-diff.ps1"
 $fix = Join-Path $PSScriptRoot "fixtures-D"
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ifacediffD-" + $PID)
@@ -65,7 +67,7 @@ $specMutations = @{
 }
 try {
     foreach ($f in $families) {
-        if ($Only.Count -gt 0 -and $Only -notcontains $f.name) { continue }
+        if (-not (Test-NemWanted $f.name)) { continue }
         $fam = $f.name; $ch = $f.chapter
         $r = Fresh $fam
         # 0. 実物と同じ状態の差を全部数える
@@ -112,4 +114,5 @@ try {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Host "--- $($script:n - $script:fail) / $($script:n) 合格"
+if (-not (Complete-NemOnly "種類")) { exit 1 }   # 実行した種類が 0 件・当たらない指定は偽の合格にしない
 exit ([int]($script:fail -gt 0))

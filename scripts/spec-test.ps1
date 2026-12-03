@@ -10,6 +10,7 @@ param(
     [string]$Exe = ""
 )
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "lib\only-filter.ps1")
 $root = Split-Path $PSScriptRoot -Parent
 $dir = Join-Path $PSScriptRoot "spec-tests"
 $gen = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-spectest-" + $PID)
@@ -19,9 +20,9 @@ $builtinSource = (Join-Path $root "external\nem.mac\Resources\modes").Replace("\
 $examples = (Join-Path $root "external\nem.mac\docs\examples").Replace("\", "/")
 try {
     $tests = @(Get-ChildItem -LiteralPath $dir -Filter *.js | Where-Object { $_.Name -ne "_harness.js" } | Sort-Object Name)
-    $Only = @($Only | ForEach-Object { $_ -split "," } | Where-Object { $_ })
-    if ($Only.Count -gt 0) { $tests = @($tests | Where-Object { $n = $_.BaseName; @($Only | Where-Object { $n -like $_ }).Count -gt 0 }) }
-    if ($tests.Count -eq 0) { Write-Host "[spec-test] FAIL: no tests"; exit 1 }
+    Initialize-NemOnly "spec-test" $Only $args   # "a,b"・"a","b"・-Only a b を全部読む
+    $tests = @($tests | Where-Object { Test-NemWanted $_.BaseName })
+    if (-not (Complete-NemOnly "試験") -or $tests.Count -eq 0) { Write-Host "[spec-test] FAIL: no tests"; exit 1 }
     foreach ($t in $tests) {
         $text = (Get-Content -Raw -Encoding UTF8 -LiteralPath $t.FullName).Replace("{builtin}", $builtinSource).Replace("{examples}", $examples)
         $parts = [regex]::Split($text, '(?m)^//@(sleep|step)[ 	]+(.*?)[ 	]*?$')

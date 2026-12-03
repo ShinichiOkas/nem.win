@@ -4,12 +4,15 @@ param([string[]]$Only = @(), [string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $repo = Split-Path (Split-Path (Split-Path $here -Parent) -Parent) -Parent
+. (Join-Path $repo "scripts\lib\only-filter.ps1")
+Initialize-NemOnly "ck-run" $Only $args   # "a,b"・"a","b"・-Only a b を全部読む。0 件・当たらない指定は失敗
 if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $gen = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ck-gen-" + $PID)
 $out = Join-Path $gen "out"
 try {
     $srcs = @(Get-ChildItem -LiteralPath $here -Filter *.nemt | Sort-Object Name)
-    if ($Only.Count -gt 0) { $srcs = @($srcs | Where-Object { $n = $_.BaseName; @($Only | Where-Object { $n -like $_ }).Count -gt 0 }) }
+    $srcs = @($srcs | Where-Object { Test-NemWanted $_.BaseName })
+    if (-not (Complete-NemOnly "台本")) { exit 1 }
     $env:PYTHONIOENCODING = "utf-8"
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
     $null = & python -I (Join-Path $here "gen.py") $gen @($srcs | ForEach-Object { $_.FullName })

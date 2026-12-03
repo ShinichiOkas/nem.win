@@ -5,15 +5,18 @@
 param(
     [string]$Exe = "",
     [string]$Out = "",
-    [string]$Only = "*",
+    [string[]]$Only = @("*"),
     [string[]]$Scales = @("100"),
     [string[]]$Themes = @("light"),
     [int]$Seconds = 8
 )
 $ErrorActionPreference = "Stop"
-$Scales = @($Scales | ForEach-Object { $_ -split "," } | Where-Object { $_ })   # powershell -File は "a,b" を 1 つで渡す
-$Themes = @($Themes | ForEach-Object { $_ -split "," } | Where-Object { $_ })
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+. (Join-Path $repo "scripts\lib\only-filter.ps1")
+$Scales = @(ConvertTo-NemNames $Scales)   # powershell -File は "a,b" を 1 つで渡し、シェルは引用符つきで渡す
+$Themes = @(ConvertTo-NemNames $Themes)
+if ($Scales.Count -eq 0 -or $Themes.Count -eq 0) { Write-Host "FAIL capture: -Scales・-Themes が空（撮る組が 0 件）"; exit 1 }
+Initialize-NemOnly "capture" $Only $args   # -Only a,b・"a","b"・-Only a b を全部読む。0 件・当たらない指定は終わりで失敗
 if (-not $Exe) { $Exe = Join-Path $repo "build\nem.exe" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 if (-not $Out) { $Out = Join-Path $repo "build\capture-display" }
@@ -82,7 +85,7 @@ $pty = "PS C:\work> demo`r`n" +
     # 2 セル以上が 1 つの書記素になる字（国旗・ZWJ の絵文字）の後ろの | が、下の行の目盛りの | とそろうこと
     "$e[14;1H|$([char]::ConvertFromUtf32(0x1F1EF))$([char]::ConvertFromUtf32(0x1F1F5))|$([char]::ConvertFromUtf32(0x1F468))$([char]0x200D)$([char]::ConvertFromUtf32(0x1F469))|end$e[15;1H|1234|5678|end$e[12;1HPS C:\work> "
 
-foreach ($c in @($cases | Where-Object { $n = $_.name; @($Only -split "," | Where-Object { $n -like $_ }).Count -gt 0 })) {
+foreach ($c in @($cases | Where-Object { Test-NemWanted $_.name })) {
     if ($c.terminal -and -not $hasFakePty) { Write-Host "[shot] $($c.name): この exe は偽の端末の指定を持たないので撮らない"; continue }
     foreach ($theme in $Themes) {
         foreach ($scale in $Scales) {
@@ -127,3 +130,4 @@ foreach ($c in @($cases | Where-Object { $n = $_.name; @($Only -split "," | Wher
         }
     }
 }
+if (-not (Complete-NemOnly "場面")) { exit 1 }   # 撮った場面が 0 件・当たらない指定は偽の成功にしない
