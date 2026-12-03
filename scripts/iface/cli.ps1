@@ -64,12 +64,20 @@ if ($cached) {
 }
 if (-not (Test-Path -LiteralPath $Ctx.Exe)) { throw "nem.exe が無い（$($Ctx.Exe)）" }
 $src = Join-Path $Ctx.Root "src"
-$srcFiles = @(Get-ChildItem -LiteralPath $src -Recurse -Include *.cpp, *.h)
-$allSrc = @{}; foreach ($f in $srcFiles) { $allSrc[$f.FullName] = Read-Utf8 $f.FullName }
+# 走査の範囲: 実装の本体の置き場（src・include・js・resources）を全部（拡張子は C++・JS・リソース）。環境変数の名前も、起動の引数も、ここから拾う
+$scanFiles = @()
+foreach ($d in "src", "include", "js", "resources") {
+    $dp = Join-Path $Ctx.Root $d
+    if (Test-Path -LiteralPath $dp) { $scanFiles += @(Get-ChildItem -LiteralPath $dp -Recurse -File | Where-Object { $_.Extension -in ".cpp", ".h", ".hpp", ".js", ".mjs", ".rc" }) }
+}
+$allSrc = @{}; foreach ($f in $scanFiles) { $allSrc[$f.FullName] = Read-Utf8 $f.FullName }
 $main = Read-Utf8 (Join-Path $src "app\main.cpp")
+# 起動の入口（main・wmain を持つファイル）の引数: 比較の形でなく、文字列リテラルが引数の形（--名前 か -名前）なら全部拾う
+$entryText = @(); foreach ($f in $allSrc.Keys) { if ($allSrc[$f] -match '(?m)^\s*(int|auto)\s+(?:WINAPI\s+|APIENTRY\s+)?(w?main|wWinMain|WinMain)\s*\(') { $entryText += $allSrc[$f] } }
+if ($entryText.Count -eq 0) { throw "起動の入口（main・wmain）を持つファイルが src に無い" }
 
-# ---- 静的: 起動の引数（main.cpp の引数の比べ）
-$flagNames = @([regex]::Matches($main, '(?:==|!=)\s*L"(--?[A-Za-z][A-Za-z-]*)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+# ---- 静的: 起動の引数（入口のファイルの引数の形の文字列）
+$flagNames = @($entryText | ForEach-Object { [regex]::Matches($_, '(?<![A-Za-z0-9_-])[Lu8]*"(--?[A-Za-z][A-Za-z-]*)"') } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
 $quickFlags = @([regex]::Matches($main, 'const bool quick = [^;]+;') | ForEach-Object { $_.Value })
 $quickSet = @(); if ($quickFlags) { $quickSet = @([regex]::Matches($quickFlags[0], 'L"(--?[A-Za-z][A-Za-z-]*)"') | ForEach-Object { $_.Groups[1].Value }) }
 $handoffNo = ($main -match 'const bool handoff = !quick &&')
@@ -134,9 +142,10 @@ try {
 } catch { $snapIO = "unknown" }
 Add-Rec "env/NEM_SNAPSHOT" @{ role = "verification"; stateIO = $snapIO }
 
-# ---- 静的: ソース全体の NEM_* 環境変数（仕様が名前を挙げる物以外は、仕様に無い面）
+# ---- 静的: 実装の本体の置き場（src・include・js・resources）全体の NEM_* の文字列（L"…"・"…"・'…'。組み立てる名前の前半 NEM_TEST_ なども拾う。
+#      仕様が名前を挙げる物以外は、仕様に無い面）
 $envNames = @{}
-foreach ($f in $allSrc.Keys) { foreach ($m in [regex]::Matches($allSrc[$f], 'L"(NEM_[A-Z0-9_]+)"')) { $envNames[$m.Groups[1].Value] = $true } }
+foreach ($f in $allSrc.Keys) { foreach ($m in [regex]::Matches($allSrc[$f], '["''](NEM_[A-Za-z0-9_]*)')) { $envNames[$m.Groups[1].Value] = $true } }
 foreach ($n in ($envNames.Keys | Sort-Object)) {
     if ($n -eq "NEM_HOME" -or $n -eq "NEM_SNAPSHOT") { continue }   # 実機の観測で出した
     Add-Rec "env/$n" @{ role = $(if ($n -eq "NEM_SCRIPT") { "verification" } elseif ($n -eq "NEM_SOCKET") { "socket-path" } else { "<n/a>" }) }

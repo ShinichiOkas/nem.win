@@ -152,16 +152,33 @@ foreach ($file in @(Get-ChildItem -LiteralPath $osdir -Filter *.md -ErrorAction 
         }
     }
 }
-# 仕様が委任していることを機械で確かめる: 根拠の「<章>.md §<節>「<原文>」」の章・節が docs\spec に実在し、原文がその節にそのまま在り、
-# 原文（か原文の行・表の見出し行）が委任を示す語を含むこと。返り値は誤りの文（無ければ $null）
+# 仕様が委任していることを機械で確かめる。根拠の書き方は 2 通り（scripts\iface\_delegation-rules.ps1 の規則が、ID ごとにどちらかを決める）:
+#   表の行:   <章>.md §<節>「<部品>」「<第 2 列の原文の一部>」   部品は節の表の第 1 列そのもの。見出し行は引けない。第 2 列に規則の語が入っていること
+#   文:       <章>.md §<節>「<仕様の原文>」                   原文が節にそのままあり、規則の語を含むこと
+# どちらも、(1) 規則の表に ID が在る (2) 章・節が規則と同じで実在する (3) 引いた行・原文が実在する (4) その行・原文が ID の範囲（規則の語）を言っている、を全部満たすこと。
+# 前方一致（ID の `*`）は書けない。返り値は誤りの文（無ければ $null）
 $script:specCache = @{}
-function Test-Delegation([string]$basis) {
-    $m = [regex]::Match($basis, "([A-Za-z0-9_-]+)\.md\s*§\s*([0-9]+(?:\.[0-9]+)*)\s*「(.+?)」")
-    if (-not $m.Success) { return "根拠の形が違う（<章>.md §<節>「<仕様の原文>」）: $basis" }
-    $chap = $m.Groups[1].Value; $sec = $m.Groups[2].Value; $quote = ($m.Groups[3].Value -replace "\s+", " ").Trim()
+$script:delegationRules = $null
+function Test-Delegation([string]$id, [string]$basis) {
+    if ($id.Contains("*")) { return "前方一致（ID の *）は委任の宣言に書けない。今ある名前を 1 件ずつ宣言する: $id" }
+    if ($null -eq $script:delegationRules) {
+        $rf = Join-Path $repo "scripts\iface\_delegation-rules.ps1"
+        if (-not (Test-Path -LiteralPath $rf)) { return "委任の対応表が無い: scripts\iface\_delegation-rules.ps1" }
+        . $rf
+        $script:delegationRules = @($script:DelegationRules)
+    }
+    $rule = $null
+    foreach ($r in $script:delegationRules) { if ($id -cmatch $r.id) { $rule = $r; break } }
+    if (-not $rule) { return "対応表に無い委任の宣言（scripts\iface\_delegation-rules.ps1 に規則を足す。足せない物は委任ではない）: $id" }
+    $m = [regex]::Match($basis, "^\s*([A-Za-z0-9_-]+)\.md\s*§\s*([0-9]+(?:\.[0-9]+)*)((?:\s*「[^」]+」)+)\s*$")
+    if (-not $m.Success) { return "根拠の形が違う（<章>.md §<節>「<部品>」「<原文の一部>」か <章>.md §<節>「<仕様の原文>」）: $basis" }
+    $chap = $m.Groups[1].Value; $sec = $m.Groups[2].Value
+    $quotes = @([regex]::Matches($m.Groups[3].Value, "「([^」]+)」") | ForEach-Object { ($_.Groups[1].Value -replace "\s+", " ").Trim() })
+    if ($chap -ne $rule.chapter -or $sec -ne $rule.section) { return "この ID の委任は $($rule.chapter).md §$($rule.section) の範囲（宣言は $chap.md §$sec を引いている）: $id" }
     $path = Join-Path $repo ("docs\spec\" + $chap + ".md")
     if (-not (Test-Path -LiteralPath $path)) { return "仕様の章が無い: docs\spec\$chap.md" }
-    if (-not $script:specCache.ContainsKey($chap)) { $script:specCache[$chap] = @((Read-Utf8 $path) -split "\r?\n") }
+    if (-not $script:specCache.ContainsKey($chap)) { $script:specCache[$chap] = @((Read-Utf8 $path) -split "?
+") }
     $lines = $script:specCache[$chap]
     $start = -1; $level = 0
     for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -170,30 +187,38 @@ function Test-Delegation([string]$basis) {
     if ($start -lt 0) { return "仕様の節が無い: $chap.md §$sec" }
     $end = $lines.Count
     for ($i = $start + 1; $i -lt $lines.Count; $i++) { if ($lines[$i] -match "^(#{1,6})\s" -and $Matches[1].Length -le $level) { $end = $i; break } }
-    $words = "実装ごとに決め|実装が決め|実装ごとに違|実装ごとの|固有|自己検査|実装が持つ"
-    $hdr = ""
-    for ($i = $start + 1; $i -lt $end; $i++) {
-        $l = $lines[$i]
-        if ($l -match "^\|" -and ($i + 1) -lt $end -and $lines[$i + 1] -match "^\|\s*:?-{2,}") { $hdr = $l }
-        if (($l -replace "\s+", " ").Contains($quote)) {
-            if (($quote -match $words) -or ($l -match $words) -or ($hdr -match $words) -or ($lines[$start] -match $words)) { return $null }
-            return "原文は節にあるが、委任を示す語（実装ごとに決める・固有・自己検査 など）が原文・その行・表の見出し・節の見出しに無い: $chap.md §$sec"
+    if ($rule.part) {
+        if ($quotes.Count -ne 2) { return "根拠は 「部品」「第 2 列の原文の一部」 の 2 つの引用で書く（引用が $($quotes.Count) 個）: $basis" }
+        if ($quotes[0] -cne $rule.part) { return "この ID の範囲は表の行「$($rule.part)」（宣言は「$($quotes[0])」を引いている）: $id" }
+        for ($i = $start + 1; $i -lt $end; $i++) {
+            if ($lines[$i] -notmatch "^\s*\|") { continue }
+            $cells = @($lines[$i].Trim().Trim("|") -split "\|" | ForEach-Object { ($_ -replace "\s+", " ").Trim() })
+            if ($cells.Count -lt 2 -or $cells[0] -cne $quotes[0]) { continue }
+            if (($i + 1) -lt $end -and $lines[$i + 1] -match "^\s*\|\s*:?-{2,}") { return "表の見出し行は引けない（部品の行を引く）: $chap.md §$sec「$($quotes[0])」" }
+            if (-not $cells[1].Contains($quotes[1])) { return "引いた原文が表の行「$($quotes[0])」の第 2 列に無い: $chap.md §$sec「$($quotes[1])」" }
+            if (-not $cells[1].Contains($rule.snippet)) { return "表の行「$($quotes[0])」は「$($rule.snippet)」と言っていない（この ID の範囲に入らない）: $id" }
+            return $null
         }
+        return "節に表の行「$($quotes[0])」が無い: $chap.md §$sec"
     }
-    return "原文が仕様の節に無い: $chap.md §$sec「$quote」"
+    if ($quotes.Count -ne 1) { return "根拠は 1 つの引用（仕様の原文）で書く（引用が $($quotes.Count) 個）: $basis" }
+    if (-not $quotes[0].Contains($rule.snippet)) { return "引いた原文が「$($rule.snippet)」を含まない（この ID の範囲に入らない）: $id" }
+    for ($i = $start + 1; $i -lt $end; $i++) { if (($lines[$i] -replace "\s+", " ").Contains($quotes[0])) { return $null } }
+    return "原文が仕様の節に無い: $chap.md §$sec「$($quotes[0])」"
 }
 $violations = New-Object System.Collections.ArrayList
 $winDiffs = @($diffs)
-function Test-Decl($d, [string]$id) { if ($d.id.EndsWith("*")) { $id.StartsWith($d.id.TrimEnd("*"), [System.StringComparison]::Ordinal) } else { $d.id -ceq $id } }
+function Test-Decl($d, [string]$id) { $d.id -ceq $id }   # 完全一致だけ（前方一致は許さない。将来増える名前を黙って受けない）
 $usedDecl = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)   # 大文字小文字を区別する（@{} は区別しない）
 foreach ($d in $decls) {
     if ($d.id -notmatch "^win:([a-z0-9-]+)\.") { [void]$violations.Add("宣言の ID の形が違う（win:<種類>.… の形）: $($d.id)（$($d.file)）"); continue }
     if ($wantNames -notcontains $Matches[1]) { continue }   # 走らせていない種類の宣言は、その種類の回で確かめる
+    if ($d.id.Contains("*")) { [void]$violations.Add("宣言の ID に前方一致（*）は書けない。今ある名前を 1 件ずつ宣言する: $($d.id)（$($d.file)）"); continue }
     if ($d.kind -eq "perf") {
         if ($d.rationale -eq "" -or $d.rationale -match "^(未記入|TODO|todo|tbd|TBD|-|なし|不明)$") { [void]$violations.Add("宣言の根拠が空・未記入: $($d.id)（$($d.file)）→ 根拠を書くか、宣言を消して差を直す"); continue }
         if ($d.source -eq "" -or $d.source -match "^(未記入|-)$") { [void]$violations.Add("宣言の出典がない: $($d.id)（$($d.file)）"); continue }
     } else {
-        $why = Test-Delegation $d.basis
+        $why = Test-Delegation $d.id $d.basis
         if ($why) { [void]$violations.Add("仕様の委任の根拠が検証できない: $($d.id)（$($d.file)）→ $why"); continue }
     }
     $hit = @($winDiffs | Where-Object { Test-Decl $d $_.id })

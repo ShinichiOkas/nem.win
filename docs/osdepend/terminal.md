@@ -88,10 +88,13 @@ ConPTY は子の出力をそのまま通すのではなく、自分の画面を*
 
 - spec の台本（1 から N までの数・画面の描き直し・色つきの日本語）を PowerShell などで出して測る。実測はここに追記する。
 
-## iface-diff の宣言（仕様との差）
+## iface-diff の宣言（仕様が条件つきで委任した領域）
 
-<!-- iface-diff:begin -->
-| ID | IF 名 | 差の内容 | OS の性能を生かす根拠 | 出典 |
-|---|---|---|---|---|
-| `win:terminal.attr.msg:[Process killed by signal*` | 終了の表示 `[Process killed by signal <番号>]`（core の有無つきの形も） | Windows には番号つきシグナルが無いので、この行は出さず、子の終了状態は終了コードだけを `[Process exited <終了コード>]` で出す（仕様 §2.7 が「シグナルの仕組みが無い OS では、この行は出ない」と固有にしている） | 子の終了は NT の終了コード（`GetExitCodeProcess`）で受けるのが ConPTY のネイティブな作り。UNIX のシグナル番号を模した値を作ると、NT の終了コード（`STATUS_*`）を捨てることになる | W-1（ConPTY） |
-<!-- iface-diff:end -->
+`[Process killed by signal <番号>]`（と core つきの形）は、仕様 `terminal.md` §2.7 が「その仕組みがある OS だけ」と条件を付け、「シグナルの仕組みが無い OS では、この行は出ない」と定めた行。Windows には番号つきのシグナルが無いので出さず、子の終了状態は終了コードだけを `[Process exited <終了コード>]` で出す。これは OS の性能の話ではなく仕様の委任なので、**仕様の委任の根拠**の表で宣言する（根拠の原文が `docs/spec` に実在し、ID の範囲を言っていることを `scripts/iface-diff.ps1` が `scripts/iface/_delegation-rules.ps1` の規則で機械で確かめる）。
+
+<!-- iface-diff-spec-delegated:begin -->
+| ID | IF 名 | 仕様の委任の根拠（章・節・「原文」） |
+|---|---|---|
+| `win:terminal.attr.msg:[Process killed by signal <番号>].inImpl` | 終了の表示 `[Process killed by signal <番号>]` | terminal.md §2.7「シグナルの仕組みが無い OS では、この行は出ない」 |
+| `win:terminal.attr.msg:[Process killed by signal <番号> (core dumped)].inImpl` | 終了の表示 `[Process killed by signal <番号> (core dumped)]`（core の有無つきの形） | terminal.md §2.7「シグナルの仕組みが無い OS では、この行は出ない」 |
+<!-- iface-diff-spec-delegated:end -->

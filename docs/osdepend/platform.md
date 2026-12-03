@@ -86,28 +86,50 @@ AD-5 の線では同梱の JS の宣言になるが、**今はコアの宣言の
 
 ## iface-diff の宣言（cli: 起動の引数・環境変数・インストーラの引数）
 
-仕様に無い起動の引数・環境変数・インストーラの引数は、**仕様が実装固有と定めた領域**（`docs/spec/platform.md` §1 の部品の表で、自己検査・インストール・OS 連携は「実装が決めること」）に属する。これは OS の性能を生かす差ではなく、仕様が実装に委ねた領域なので、「OS の性能を生かす根拠」の表でなく、**仕様の委任の根拠**の表（`iface-diff-spec-delegated`）で宣言する。`scripts/iface-diff.ps1` が、出典の章・節・原文が `docs/spec` に実在し、委任を示す語（実装が決める・固有・自己検査 など）を含むことを機械で確かめる。判定の規則は `docs/spec-audit/iface-families.md` §3。
+仕様に無い起動の引数・環境変数・インストーラの引数は、**仕様が実装固有と定めた領域**（`docs/spec/platform.md` §1 の部品の表で、自己検査・インストール・OS 連携は「実装が決めること」）に属する。これは OS の性能を生かす差ではなく、仕様が実装に委ねた領域なので、「OS の性能を生かす根拠」の表でなく、**仕様の委任の根拠**の表（`iface-diff-spec-delegated`）で宣言する。**前方一致は使わず、今ある名前を 1 件ずつ宣言する**（列挙に無い名前が出たら宣言なしの差で失敗）。根拠は `platform.md §1「<部品>」「<第 2 列の原文の一部>」` の形で、`scripts/iface-diff.ps1` が、(1) 機械の対応表（`scripts/iface/_delegation-rules.ps1`）に ID の規則が在る (2) 引いた表の行が `docs/spec/platform.md` §1 に実在し見出し行でない (3) その行が ID の範囲（検査と撮影の道具・OS の連携機能・導入の手順）を言っている、を機械で確かめる。判定の規則は `docs/spec-audit/iface-families.md` §3。
 
 <!-- iface-diff-spec-delegated:begin -->
-| ID | IF 名 | 仕様の委任の根拠（章・節・原文） |
+| ID | IF 名 | 仕様の委任の根拠（章・節・「部品」「原文の一部」） |
 |---|---|---|
-| `win:cli.extra.flag/--drive` | `nem.exe --drive <台本> <出力>` | platform.md §1「実装が持つ検査と撮影の道具」 |
-| `win:cli.extra.flag/--conformance` | `nem.exe --conformance <台本…>` | platform.md §1「実装が持つ検査と撮影の道具」 |
-| `win:cli.extra.flag/--dump-registry` | `nem.exe --dump-registry <出力>` | platform.md §1「実装が持つ検査と撮影の道具」 |
-| `win:cli.extra.flag/--unregister-shell` | `nem.exe --unregister-shell` | platform.md §1「OS の連携機能」 |
-| `win:cli.extra.env/NEM_TEST_*` | `NEM_TEST_…` | platform.md §1「実装が持つ検査と撮影の道具」 |
-| `win:cli.extra.env/NEM_CONFORMANCE_*` | `NEM_CONFORMANCE_TRACE`・`NEM_CONFORMANCE_TRACE_CALLS`（台本の実行の記録の道具） | platform.md §1「実装が持つ検査と撮影の道具」 |
-| `win:cli.extra.env/NEM_SHELL_*` | `NEM_SHELL_OFFSCREEN` ほか | platform.md §1「実装が持つ検査と撮影の道具」 |
-| `win:cli.extra.env/NEM_NO_*` | `NEM_NO_ACTIVATE` ほか | platform.md §1「実装が持つ検査と撮影の道具」 |
-| `win:cli.extra.env/NEM_PREVIEW_*` | `NEM_PREVIEW_SNAPSHOT` ほか | platform.md §1「実装が持つ検査と撮影の道具」 |
-| `win:cli.extra.env/NEM_PERF_LOG` | `NEM_PERF_LOG` | platform.md §1「実装が持つ検査と撮影の道具」 |
-| `win:cli.extra.env/NEM_OS_DUMP` | `NEM_OS_DUMP` | platform.md §1「実装が持つ検査と撮影の道具」 |
-| `win:cli.extra.env/NEM_DRIVE_FULL_HTML` | `NEM_DRIVE_FULL_HTML` | platform.md §1「実装が持つ検査と撮影の道具」 |
-| `win:cli.extra.env/NEM_JS_TIMEOUT_MS` | `NEM_JS_TIMEOUT_MS` | platform.md §1「実装が持つ検査と撮影の道具」 |
-| `win:cli.extra.install.param/-BuildDir` | `install.ps1 -BuildDir` | platform.md §1「置き場と導入の手順」 |
-| `win:cli.extra.install.param/-NoBuild` | `install.ps1 -NoBuild` | platform.md §1「置き場と導入の手順」 |
-| `win:cli.extra.install.param/-SelfTest` | `install.ps1 -SelfTest` | platform.md §1「置き場と導入の手順」 |
-| `win:cli.extra.install.param/-NoShortcut` | `install.ps1 -NoShortcut` | platform.md §1「OS の連携機能」 |
-| `win:cli.extra.install.param/-StartMenuDir` | `install.ps1 -StartMenuDir` | platform.md §1「OS の連携機能」 |
-| `win:cli.extra.install.param/-Unregister` | `install.ps1 -Unregister` | platform.md §1「OS の連携機能」 |
+| `win:cli.extra.flag/--drive` | `nem.exe --drive <台本> <出力>` | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.flag/--conformance` | `nem.exe --conformance <台本…>` | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.flag/--dump-registry` | `nem.exe --dump-registry <出力>` | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.flag/--unregister-shell` | `nem.exe --unregister-shell` | platform.md §1「OS 連携」「OS の連携機能」 |
+| `win:cli.extra.env/NEM_CONFORMANCE_TRACE` | `NEM_CONFORMANCE_TRACE`（台本の実行の記録の出力先） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_CONFORMANCE_TRACE_CALLS` | `NEM_CONFORMANCE_TRACE_CALLS`（台本の実行の記録に残す呼び出し名） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_DRIVE_FULL_HTML` | `NEM_DRIVE_FULL_HTML`（`--drive` の出力を全文にする） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_JS_TIMEOUT_MS` | `NEM_JS_TIMEOUT_MS`（JS の実行の時間切れの上書き（検査用）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_NO_ACTIVATE` | `NEM_NO_ACTIVATE`（窓を前面にしない（試験の窓）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_NO_CLIPBOARD` | `NEM_NO_CLIPBOARD`（クリップボードに触れない（試験）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_NO_CREDENTIALS` | `NEM_NO_CREDENTIALS`（資格情報の保管庫に触れない（試験）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_NO_SHELL_REGISTER` | `NEM_NO_SHELL_REGISTER`（OS へのシェル登録をしない（試験）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_OS_DUMP` | `NEM_OS_DUMP`（OS 連携の状態を書き出す（検査用）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_PERF_LOG` | `NEM_PERF_LOG`（描画の測定の記録の出力先） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_PREVIEW_CLICK` | `NEM_PREVIEW_CLICK`（プレビュー窓の撮影の操作（撮影用）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_PREVIEW_CLOAK` | `NEM_PREVIEW_CLOAK`（プレビュー窓を隠す（撮影用）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_PREVIEW_SNAPSHOT` | `NEM_PREVIEW_SNAPSHOT`（プレビュー窓の撮影の出力先） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_SHELL_LOG` | `NEM_SHELL_LOG`（窓の層の記録の出力先（検査用）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_SHELL_OFFSCREEN` | `NEM_SHELL_OFFSCREEN`（窓を画面の外で動かす（試験・撮影）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_SHELL_REGISTER_DUMP` | `NEM_SHELL_REGISTER_DUMP`（シェル登録の内容を書き出す（検査用）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_SHELL_THEME` | `NEM_SHELL_THEME`（明暗テーマを強制する（撮影用）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_STARTUP_LOG` | `NEM_STARTUP_LOG`（起動の段の時刻の記録の出力先（`scripts\perf.ps1` の測定用）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_TEST_AI_ENDPOINT` | `NEM_TEST_AI_ENDPOINT`（AI の接続先の差し替え（試験）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_TEST_COMPOSITION` | `NEM_TEST_COMPOSITION`（IME の変換中の文字列を注入する（試験）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_TEST_COMPOSITION_CARET` | `NEM_TEST_COMPOSITION_CARET`（同・キャレット位置（試験）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_TEST_COMPOSITION_MS` | `NEM_TEST_COMPOSITION_MS`（同・注入までの時間（試験）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_TEST_COMPOSITION_TARGET` | `NEM_TEST_COMPOSITION_TARGET`（同・対象の範囲（試験）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_TEST_DROP` | `NEM_TEST_DROP`（ドラッグ＆ドロップの文字列を注入する（試験）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_TEST_DROP_FILES` | `NEM_TEST_DROP_FILES`（ドラッグ＆ドロップのファイルを注入する（試験）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_TEST_DROP_MS` | `NEM_TEST_DROP_MS`（ドロップを注入するまでの時間（試験）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_TEST_FAKE_PTY` | `NEM_TEST_FAKE_PTY`（疑似端末の代わりに偽の子を使う（試験）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_TEST_HANDOFF` | `NEM_TEST_HANDOFF`（起動中の本体への受け渡しを試験で有効にする） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_TEST_PTY_LOG` | `NEM_TEST_PTY_LOG`（疑似端末への入出力の記録の出力先（試験）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_TEST_SCALE` | `NEM_TEST_SCALE`（表示倍率の強制（試験）） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.env/NEM_TEST_WINDOW_STATE` | `NEM_TEST_WINDOW_STATE`（窓の位置の記憶を試験で有効にする） | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |
+| `win:cli.extra.install.param/-BuildDir` | `install.ps1 -BuildDir` | platform.md §1「インストール」「置き場と導入の手順」 |
+| `win:cli.extra.install.param/-NoBuild` | `install.ps1 -NoBuild` | platform.md §1「インストール」「置き場と導入の手順」 |
+| `win:cli.extra.install.param/-SelfTest` | `install.ps1 -SelfTest` | platform.md §1「インストール」「置き場と導入の手順」 |
+| `win:cli.extra.install.param/-NoShortcut` | `install.ps1 -NoShortcut` | platform.md §1「OS 連携」「OS の連携機能」 |
+| `win:cli.extra.install.param/-StartMenuDir` | `install.ps1 -StartMenuDir` | platform.md §1「OS 連携」「OS の連携機能」 |
+| `win:cli.extra.install.param/-Unregister` | `install.ps1 -Unregister` | platform.md §1「OS 連携」「OS の連携機能」 |
 <!-- iface-diff-spec-delegated:end -->

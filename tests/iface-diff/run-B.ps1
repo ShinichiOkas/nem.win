@@ -15,7 +15,7 @@ function Run([string]$root, [string[]]$fam) {
 }
 function Fresh([string]$name) {
     $r = Join-Path $tmp $name
-    $files = @("docs\spec\ai.md", "docs\spec\generate.md", "docs\spec\terminal.md", "docs\osdepend\terminal.md", "src\features\ai\LLM.cpp", "src\features\ai\AiCommands.cpp", "src\features\ai\Http.h",
+    $files = @("docs\spec\ai.md", "docs\spec\generate.md", "docs\spec\terminal.md", "docs\osdepend\terminal.md", "scripts\iface\_delegation-rules.ps1", "src\features\ai\LLM.cpp", "src\features\ai\AiCommands.cpp", "src\features\ai\Http.h",
         "src\features\terminal\TerminalEmulator.cpp", "src\features\terminal\TerminalEmulator.h", "src\features\terminal\ConPtyProcess.cpp", "src\features\terminal\Terminal.cpp",
         "src\shell\ShellKeys.cpp", "src\boundary\ShellRules.cpp")
     foreach ($f in $files) {
@@ -78,15 +78,19 @@ try {
     Ok ((Run $r @("terminal")) -eq 1 -and $out -match "win:terminal.missing.physkey:<f3>") "物理キーの表記の欠けを検出する"
     $r = Fresh "t-msg"; EditAll $r "プロセスが終了しました" "終了しました"
     Ok ((Run $r @("terminal")) -eq 1 -and $out -match "win:terminal.attr.msg:") "文言の違いを検出する"
-    # 4. terminal: 宣言（シグナルの行）を消す・古くする
+    # 4. terminal: 宣言（シグナルの行・仕様の委任の表）を消す・古くする・根拠を変える
     $r = Fresh "t-decl-del"
     $t = [System.IO.File]::ReadAllText((Join-Path $r "docs\osdepend\terminal.md"), $u8)
-    [System.IO.File]::WriteAllText((Join-Path $r "docs\osdepend\terminal.md"), ($t -replace '(?m)^\| `win:terminal.attr.msg:\[Process killed by signal\*`.*$', ''), $u8)
+    [System.IO.File]::WriteAllText((Join-Path $r "docs\osdepend\terminal.md"), ($t -replace '(?m)^\| `win:terminal.attr.msg:\[Process killed by signal <番号>\]\.inImpl`.*$', ''), $u8)
     Ok ((Run $r @("terminal")) -eq 1 -and $out -match "宣言なし＝バグ）: win:terminal.attr.msg:\[Process killed by signal") "宣言を消すと差がエラーになる"
     $r = Fresh "t-decl-old"
     $t = [System.IO.File]::ReadAllText((Join-Path $r "docs\osdepend\terminal.md"), $u8)
-    [System.IO.File]::WriteAllText((Join-Path $r "docs\osdepend\terminal.md"), ($t -replace '<!-- iface-diff:end -->', ('| `win:terminal.attr.csi:K.handled` | EL | x | 根拠 | W-1 |' + "`n" + '<!-- iface-diff:end -->')), $u8)
-    Ok ((Run $r @("terminal")) -eq 1 -and $out -match "古い宣言") "古い宣言（差が無い）を検出する"
+    [System.IO.File]::WriteAllText((Join-Path $r "docs\osdepend\terminal.md"), ($t -replace '<!-- iface-diff-spec-delegated:end -->', ('| `win:terminal.attr.csi:K.handled` | EL | terminal.md §2.7「シグナルの仕組みが無い OS では、この行は出ない」 |' + "`n" + '<!-- iface-diff-spec-delegated:end -->')), $u8)
+    Ok ((Run $r @("terminal")) -eq 1 -and $out -match "対応表に無い委任の宣言") "対応表に無い宣言を検出する"
+    $r = Fresh "t-decl-basis"
+    $t = [System.IO.File]::ReadAllText((Join-Path $r "docs\osdepend\terminal.md"), $u8)
+    [System.IO.File]::WriteAllText((Join-Path $r "docs\osdepend\terminal.md"), $t.Replace('terminal.md §2.7「シグナルの仕組みが無い OS では、この行は出ない」', 'terminal.md §2.7「子が番号つきのシグナルで終わらされたとき」'), $u8)
+    Ok ((Run $r @("terminal")) -eq 1 -and $out -match "仕様の委任の根拠が検証できない") "シグナルの委任の根拠を、範囲を言わない文に変えると失敗にする"
     # 5. ai: 実装の環境変数・組のツール・文言・設定のキー・定数
     $r = Fresh "a-env"; Edit $r "src\features\ai\LLM.cpp" 'L"XAI_API_KEY"' 'L"GROK_API_KEY"'
     Ok ((Run $r @("ai")) -eq 1 -and $out -match "win:ai.attr.env:grok.names") "鍵の環境変数名の違いを検出する"

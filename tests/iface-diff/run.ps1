@@ -8,7 +8,8 @@ $script = Join-Path $repo "scripts\iface-diff.ps1"
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-ifacediff-" + $PID)
 $script:fail = 0; $script:n = 0
 $u8 = New-Object System.Text.UTF8Encoding($false)
-function Ok([bool]$cond, [string]$name) { $script:n++; if ($cond) { Write-Host "PASS $name" } else { $script:fail++; Write-Host "FAIL $name" } }
+function Ok([bool]$cond, [string]$name) { $script:n++; if ($cond) { Write-Host "PASS $name" } else { $script:fail++; Write-Host "FAIL $name"; if ($script:out) { ($script:out -split "?
+" | Where-Object { $_ -match "ERROR|FAIL" } | Select-Object -First 3) | ForEach-Object { Write-Host "     $_" } } } }
 function Run([string]$root, [string[]]$a) {
     $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Root $root -Static -Today 2026-12-03 @a 2>&1 | Out-String
     $script:out = $o; return $LASTEXITCODE
@@ -61,9 +62,9 @@ try {
     }
     Decls $r @((Row $ids[0] "根拠あり" ""), (Row $ids[1]), (Row $ids[2]))
     Ok ((Run $r @("-Family", "js-api")) -eq 1 -and $out -match "出典がない") "出典なしを検出する"
-    # 5. 前方一致の宣言（*）は差の族を 1 行で宣言できる
+    # 5. 前方一致の宣言（*）は書けない（将来増える名前を黙って受けない。今ある名前を 1 件ずつ宣言する）
     Decls $r @((Row "win:js-api.extra.key:*"))
-    Ok ((Run $r @("-Family", "js-api")) -eq 0) "前方一致の宣言が効く"
+    Ok ((Run $r @("-Family", "js-api")) -eq 1 -and $out -match "前方一致") "前方一致（ID の *）の宣言は失敗にする"
     # 6. 基線（負債）は既定ではエラー。-AcceptDebt のときだけ許容。期限切れ・issue なしは失敗
     Decls $r @((Row $ids[0]), (Row $ids[1]))
     [System.IO.File]::WriteAllText((Join-Path $r "docs\spec-audit\iface-diff-baseline.txt"), "$($ids[2])`t#99`t2026-12-31`t一時`n", $u8)
@@ -117,33 +118,86 @@ try {
     $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Root $r -Static -Family js-api -Json -Today 2026-12-03 2>&1 | Out-String
     $j = $o | ConvertFrom-Json
     Ok ($j.ok -eq $true -and $j.winDiffs.Count -eq 3) "-Json の ok と差の一覧が判定と一致する"
-    # 12. 仕様が実装固有と定めた領域（iface-diff-spec-delegated）: 根拠の章・節・原文が仕様に実在し、委任を示す語を含むことを機械で確かめる
-    function Deleg([string]$dir, [string[]]$rows, [string]$ids3 = "") {
+    # 12. 仕様が実装固有と定めた領域（iface-diff-spec-delegated）: 機械の対応表（scripts\iface\_delegation-rules.ps1）が ID ごとに「仕様のどの行の範囲か」を持ち、
+    #     宣言の根拠（章・節・「部品」「原文の一部」）が (1) 対応表に在る (2) 章・節が同じで実在する (3) 引いた行が実在し見出し行でない (4) その行が ID の範囲を言っている、を確かめる。
+    #     試験は js-api の差 3 件に、試験用の規則（写しの対応表の末尾）を当てる
+    function Deleg([string]$dir, [string[]]$rows) {
         $t = "# x`n<!-- iface-diff-spec-delegated:begin -->`n| ID | IF 名 | 仕様の委任の根拠（章・節・原文） |`n|---|---|---|`n" + ($rows -join "`n") + "`n<!-- iface-diff-spec-delegated:end -->`n"
         [System.IO.File]::WriteAllText((Join-Path $dir "docs\osdepend\js-api.md"), $t, $u8)
     }
-    $good = "platform.md §1「実装が持つ検査と撮影の道具」"
+    function Rules([string]$dir, [string[]]$extra) {
+        $d = Join-Path $dir "scripts\iface"
+        New-Item -ItemType Directory -Force -Path $d | Out-Null
+        $t = [System.IO.File]::ReadAllText((Join-Path $repo "scripts\iface\_delegation-rules.ps1"), $u8).TrimStart([char]0xFEFF)
+        [System.IO.File]::WriteAllText((Join-Path $d "_delegation-rules.ps1"), ($t + "`n" + ($extra -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($true)))   # .ps1 は BOM つき（5.1 が日本語を読む）
+    }
+    $good = "platform.md §1「自己検査」「実装が持つ検査と撮影の道具」"
     function DRow([string]$id, [string]$basis) { "| ``$id`` | x | $basis |" }
+    function Rule([string]$idRe, [string]$chap, [string]$sec, [string]$part, [string]$snippet) { "`$script:DelegationRules += @{ id = '$idRe'; chapter = '$chap'; section = '$sec'; part = '$part'; snippet = '$snippet' }" }
+    $anyRule = Rule '^win:js-api\.extra\.key:' 'platform' '1' '自己検査' '検査と撮影の道具'
     $r7 = Fresh "deleg"
+    Rules $r7 @($anyRule)
     Deleg $r7 ($ids | ForEach-Object { DRow $_ $good })
-    Ok ((Run $r7 @("-Family", "js-api")) -eq 0) "仕様の委任の宣言（章・節・原文が実在し委任の語を含む）は合格"
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 0) "仕様の委任の宣言（対応表に在り・行が実在し・ID の範囲を言う）は合格"
     Ok ($out -match "仕様が実装固有と定めた領域 3") "委任の宣言は別の件数で数える"
-    Deleg $r7 ($ids | ForEach-Object { DRow $_ "platform.md §1「実装が持つ検査と撮影の道具は存在しない文」" })
-    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "原文が仕様の節に無い") "仕様に無い原文の委任を失敗にする"
-    Deleg $r7 ($ids | ForEach-Object { DRow $_ "platform.md §9「実装が持つ検査と撮影の道具」" })
+    # 12a. 別の行の引用（宣言の ID と引いた行の対応）
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "platform.md §1「描画」「文字の描き方・描画の部品」" })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "この ID の範囲は表の行「自己検査」") "別の部品の行を引いた委任（見出しの語で通っていた型）を失敗にする"
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "platform.md §1「言語・UI」「実装の言語と UI の土台」" })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "この ID の範囲は表の行「自己検査」") "§1 の表の別の行（言語・UI）を引いた委任を失敗にする"
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "platform.md §1「自己検査」「実装の言語と UI の土台」" })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "第 2 列に無い") "部品は合っても、原文が別の行の物なら失敗にする"
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "platform.md §1「自己検査」「実装が持つ検査と撮影の道具は存在しない文」" })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "第 2 列に無い") "仕様に無い原文の委任を失敗にする"
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "platform.md §1「実装が持つ検査と撮影の道具」" })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "2 つの引用") "部品の無い（原文だけの）引用を失敗にする"
+    # 12b. 見出し行・範囲を言わない行・節・章
+    Rules $r7 @((Rule '^win:js-api\.extra\.key:setFace\.dim$' 'platform' '1' '部品' '実装が決めること'), $anyRule)
+    Deleg $r7 @((DRow $ids[0] $good), (DRow $ids[1] "platform.md §1「部品」「実装が決めること」"), (DRow $ids[2] $good))
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "表の見出し行は引けない") "表の見出し行（部品｜実装が決めること）を引いた委任を失敗にする"
+    Rules $r7 @((Rule '^win:js-api\.extra\.key:setFace\.dim$' 'platform' '1' '描画' '検査と撮影の道具'), $anyRule)
+    Deleg $r7 @((DRow $ids[0] $good), (DRow $ids[1] "platform.md §1「描画」「文字の描き方」"), (DRow $ids[2] $good))
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "と言っていない（この ID の範囲に入らない）") "行が ID の範囲の語を言っていない委任を失敗にする"
+    Rules $r7 @((Rule '^win:js-api\.extra\.key:' 'platform' '9' '自己検査' '検査と撮影の道具'))
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "platform.md §9「自己検査」「実装が持つ検査と撮影の道具」" })
     Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "仕様の節が無い") "仕様に無い節の委任を失敗にする"
-    Deleg $r7 ($ids | ForEach-Object { DRow $_ "nosuch.md §1「実装が持つ検査と撮影の道具」" })
+    Rules $r7 @((Rule '^win:js-api\.extra\.key:' 'nosuch' '1' '自己検査' '検査と撮影の道具'))
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "nosuch.md §1「自己検査」「実装が持つ検査と撮影の道具」" })
     Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "仕様の章が無い") "仕様に無い章の委任を失敗にする"
-    Deleg $r7 ($ids | ForEach-Object { DRow $_ "platform.md §2「ホームの短縮記法（files-state.md）は、利用者のホームに展開する。」" })
-    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "委任を示す語") "委任を示す語の無い原文（仕様が固有と言っていない所）を失敗にする"
+    Rules $r7 @($anyRule)
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "platform.md §2「自己検査」「実装が持つ検査と撮影の道具」" })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "この ID の委任は platform.md §1 の範囲") "規則と違う節を引いた委任を失敗にする"
     Deleg $r7 ($ids | ForEach-Object { DRow $_ "OS の都合で違える" })
-    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "根拠の形が違う") "根拠の形（章・節・原文）が無い委任を失敗にする"
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "根拠の形が違う") "根拠の形（章・節・引用）が無い委任を失敗にする"
+    # 12c. 対応表に無い ID・前方一致
+    Rules $r7 @((Rule '^win:js-api\.extra\.key:defineMajorMode\.' 'platform' '1' '自己検査' '検査と撮影の道具'))
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ $good })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "対応表に無い委任の宣言" -and $out -match "setFace.dim") "対応表（scripts\iface\_delegation-rules.ps1）に規則の無い委任を失敗にする"
+    Rules $r7 @($anyRule)
+    Deleg $r7 @((DRow $ids[0] $good), (DRow $ids[1] $good), (DRow "win:js-api.extra.key:setFace.*" $good))
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "前方一致") "前方一致（ID の *）の宣言を失敗にする（今ある名前を 1 件ずつ宣言する）"
+    Deleg $r7 @((DRow $ids[0] $good), (DRow $ids[1] $good))
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "宣言なし＝バグ）: win:js-api.extra.key:setFace.inverse") "宣言に無い名前が増えたら赤（列挙に無い名前は宣言なしの差）"
+    # 12d. 仕様の文を引く規則（表の行でなく文。terminal.md §2.7 の型）
+    $ts = [System.IO.File]::ReadAllText((Join-Path $repo "docs\spec\terminal.md"), $u8)
+    [System.IO.File]::WriteAllText((Join-Path $r7 "docs\spec\terminal.md"), $ts, $u8)
+    $sent = "シグナルの仕組みが無い OS では、この行は出ない"
+    Rules $r7 @((Rule '^win:js-api\.extra\.key:' 'terminal' '2.7' '' $sent))
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "terminal.md §2.7「$sent」" })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 0) "仕様の文を引く委任（章・節・原文が実在し規則の語を含む）は合格"
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "terminal.md §2.7「$sent（作り話）」" })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "原文が仕様の節に無い") "文の引用が仕様に無ければ失敗にする"
+    Deleg $r7 ($ids | ForEach-Object { DRow $_ "terminal.md §2.7「子が番号つきのシグナルで終わらされたとき」" })
+    Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "を含まない（この ID の範囲に入らない）") "規則の語を含まない文の引用を失敗にする"
+    # 12e. 古い宣言・宣言の欠落
+    Rules $r7 @($anyRule)
     Deleg $r7 (@($ids | ForEach-Object { DRow $_ $good }) + (DRow "win:js-api.extra.key:setFace.nonexistent" $good))
     Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "古い宣言") "差が無い委任の宣言（古い宣言）を失敗にする"
     Deleg $r7 @((DRow $ids[0] $good), (DRow $ids[1] $good))
     Ok ((Run $r7 @("-Family", "js-api")) -eq 1 -and $out -match "宣言なし＝バグ）: win:js-api.extra.key:setFace.inverse") "仕様に委任があっても、宣言していない差は失敗"
     # 13. 大文字小文字を区別する（既定）。区別しないのは、抽出器が ci の印を付けた属性だけ
     $r8 = Fresh "case"
+    Rules $r8 @($anyRule)
     Deleg $r8 ($ids | ForEach-Object { DRow $_ $good })
     Edit (Join-Path $r8 "docs\spec\js-api.md") '#### `nem.point(): number`' '#### `nem.Point(): number`'
     Ok ((Run $r8 @("-Family", "js-api")) -eq 1 -and $out -match "win:js-api.missing.fn:Point" -and $out -match "win:js-api.extra.fn:point") "大文字小文字だけの違う名前（Point と point）を別物として差にする"
