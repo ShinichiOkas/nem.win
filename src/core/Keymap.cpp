@@ -135,6 +135,26 @@ std::vector<std::pair<std::wstring, std::wstring>> Keymap::bindings() const {
     return out;
 }
 
+std::unique_ptr<Keymap> Keymap::withEntryKey(const std::wstring& entryKey) const {
+    static const std::wstring placeholder = L"<repeat-key>";
+    if (lookup({placeholder}).kind != Kind::Command) return nullptr;
+    const std::wstring key = key::normalize(entryKey);
+    auto resolved = std::make_unique<Keymap>();
+    for (const Entry& e : entries()) {
+        const std::vector<std::wstring> seq = key::splitSequence(e.key);
+        const std::wstring origin = lookup(seq).origin;
+        if (e.key == placeholder) {
+            if (!key.empty()) resolved->bind(key, e.command, e.when, origin);
+        } else if (e.pass) {
+            resolved->bindPass(seq, origin);
+        } else {
+            resolved->bind(seq, e.command, e.when, origin);
+        }
+    }
+    resolved->setParent(parent_);
+    return resolved;
+}
+
 void Keymap::clear() { root_->children.clear(); }
 bool Keymap::empty() const { return root_->children.empty(); }
 bool Keymap::hasMetaBindings() const {

@@ -265,6 +265,8 @@ nem.win の側: 旧 `nem-resources\modes\` は読まない（読む場所は `sc
 
 **段 7 の独立レビューの直し（2026-12-03・0.1.42。根拠は大原則・Emacs の一次資料 `isearch.el`・`regex-emacs.c`）**: ⑴ N1: 台本 28-isearch-more（ゆるい空白・`M-p`/`M-n`・`M-e`・`M-y`・`C-M-w`・`M-s i`・`M-s h r`・`M-s h l`・`C-M-%`）と、共通仕様の台本がエコーを読めないので `scripts/regress.ps1` の `isearch-echo-prefix`（エコーの接頭辞）。⑵ N2: Mac の追従は nem.mac の issue #2 に追記。⑶ N3: 段 7 の版の記録を 0.1.35〜0.1.36 に直した（履歴は書き換えない）。⑷ N5（決定）: `M-s SPC` のゆるい空白は Emacs のとおり、文字列の検索は既定で有効・正規表現の検索は既定で無効、空白の連なり 1 つが `[ \t]+`（改行を含まない。正規表現の検索では `[...]` の中・逃がした空白・後ろが `*` `+` `?` `\{` の空白の連なりは字面のまま）。⑸ N6（決定）: エコーの接頭辞は Emacs の `isearch-message-prefix` のとおり（`Failing`・`Wrapped`・`Overwrapped`・`case-sensitive`・小文字の方式名。回り込みの印は `DEL` の探し直しで消える。`isearch.el` の状態の積みは nem に無いので、`DEL` は始めた位置からの探し直し）。⑹ N4（既存・回帰ではない）: `C-s` の連続検索が重なる一致を 1 文字ずつ進む件は nem.win の issue #82（期限 0.1.45。仕様 §9 の「重なる一致（必須）」・commands §9.3.1 の記録の規則と一緒に直す）。
 
+**既知の差の解消（2026-12-03・0.1.46。大原則 4・5。根拠は Emacs の一次資料 `isearch.el` 1953 の `isearch-repeat`・`kmacro.el` の `kmacro-call-macro`）**: ⑴ #82: isearch の続けての検索は重なる一致を 1 つの一致として次へ進む（`aaaa` で `C-s aa C-s` は [2,4)。以前は 1 文字ずつ進み [1,3)）。空の一致だけ向きへ 1 文字進める。共通仕様 features §9・commands §9.3.1 の 3. を直し、台本 28-isearch-more・regress の `isearch-overlap` を足した。⑵ #78: `call-last-kbd-macro` の繰り返しのキーは呼んだキー列の最後のキー（キーマップの仮のキー名 `<repeat-key>` を状態に入るとき解く。キー名の固定は消えた）。キー列（2 打以上）で呼んだときだけ状態を積む（`M-x`・1 打の `F4` は積まない）。台本 12-macros・regress の `kmacro-repeat-key`。Mac の追従は nem.mac の issue #2 に追記（2026-12-03）。
+
 #### S-93
 **未決（決め方で決まらない物。測ってから決める）**: S-92（宣言の JS 化）と S-84（マウス）の小さい 2 点。⑴ 宣言の評価結果の写しを置くか: 起動から最初の打鍵が効くまでの時間を測ってから決める（共通仕様の文書 [spec/ad1-commands.md](spec/ad1-commands.md) §5.5）。⑵ マウスのコマンドの `rec`: 推奨は `false`（位置と窓の id が再生で安定しない）。実装して使ってから決める（§8.1）。**確かめたこと**: 大原則・共通仕様は沈黙、Emacs の慣習に当たる物は無い（測定と実装の経験が要る）。
 

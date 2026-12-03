@@ -68,6 +68,10 @@ public:
     void setParent(const Keymap* parent) { parent_ = parent; }
     const Keymap* parent() const { return parent_; }
 
+    // 仮のキー名 `<repeat-key>`（キー状態に入ったキーへの割り当て。ad1-commands §5.1・§5.2）を entryKey に解いた写し（親・条件・origin はそのまま）。
+    // entryKey が空なら `<repeat-key>` はどのキーにも当たらない物にする。このキーマップに `<repeat-key>` の割り当てが無ければ nullptr
+    std::unique_ptr<Keymap> withEntryKey(const std::wstring& entryKey) const;
+
     // 全部消す。
     void clear();
 

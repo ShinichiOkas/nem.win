@@ -676,6 +676,115 @@ dump state-exit
         "echo: Failing I-search: nq ", "| 全体:", "| one two two two end    <cursor 15>    <isearch 12-15>", "echo: I-search: two", "| one two two two end    <cursor 19>"
     )
 
+    # isearch の続けての検索は、重なる一致を 1 つの一致として次へ進む（issue #82。Emacs の isearch-repeat。<isearch a-b> が一致の範囲）。
+    # 前向き・後ろ向き・向きの替え・正規表現・次が無い（失敗）・空の一致を、本文を変えて 1 つずつ
+    $ovSet = { param($text, $pos) "key M-:`ntype nem.setBufferText(`"*scratch*`",`"$text`"); nem.call(`"goto-char`",{position:$pos})`nkey RET" }
+    Run-Case "isearch-overlap" @"
+sleep 1500
+$(& $ovSet 'aaaa' 0)
+key C-s
+type aa
+key C-s
+dump ov-fwd
+key C-g
+key C-g
+$(& $ovSet 'bbbb' 4)
+key C-r
+type bb
+key C-r
+dump ov-back
+key C-g
+key C-g
+$(& $ovSet 'ccc' 0)
+key C-s
+type cc
+key C-s
+dump ov-odd-fwd
+key C-g
+key C-g
+$(& $ovSet 'ddd' 3)
+key C-r
+type dd
+key C-r
+dump ov-odd-back
+key C-g
+key C-g
+$(& $ovSet 'eeee' 0)
+key C-s
+type ee
+key C-r
+key C-s
+dump ov-turn
+key C-g
+key C-g
+$(& $ovSet 'ffff' 0)
+key C-M-s
+type ff
+key C-s
+dump ov-re-fwd
+key C-g
+key C-g
+$(& $ovSet 'gggg' 4)
+key C-M-r
+type gg
+key C-r
+dump ov-re-back
+key C-g
+key C-g
+$(& $ovSet 'yy' 0)
+key C-M-s
+type x*
+key C-s
+key C-s
+dump ov-empty
+"@ @(
+        "| aaaa    <cursor 4>    <isearch 2-4>", "| bbbb    <cursor 0>    <isearch 0-2>", "| ccc    <cursor 2>    <isearch 0-2>", "| ddd    <cursor 1>    <isearch 1-3>",
+        "| eeee    <cursor 2>    <isearch 0-2>", "| ffff    <cursor 4>    <isearch 2-4>", "| gggg    <cursor 0>    <isearch 0-2>", "| yy    <cursor 2>"
+    )
+
+    # kmacro の繰り返しのキーは、呼んだキー列の最後のキー（issue #78。C-x e なら e・C-c m なら m。F4 は状態を作らず、全体の割り当てが同じ働きをする）
+    Run-Case "kmacro-repeat-key" @"
+sleep 1500
+key C-x
+key (
+type a
+key C-x
+key )
+key C-x
+key e
+key e
+key e
+dump km-e
+key e
+key a
+key e
+dump km-end
+key M-:
+type nem.setBufferText("*scratch*","")
+key RET
+key M-:
+type nem.bindKey("C-c m","call-last-kbd-macro")
+key RET
+key C-c
+key m
+key m
+key m
+key m
+key e
+dump km-m
+key M-:
+type nem.setBufferText("*scratch*","")
+key RET
+key <f3>
+type a
+key <f4>
+key <f4>
+key <f4>
+key e
+dump km-f4
+"@ @(
+        "| aaaa    <cursor 4>", "| aaaaaae    <cursor 7>", "| aaaae    <cursor 5>", "| aaae    <cursor 4>"
+    )
     # 端末のマウス（AD-1 段 5）: char モードの端末の窓のマウスの事象は、terminal-char に割り当ての無いものが terminal-mouse を呼ぶ。
     # アプリが求めていれば端末へ送り（SGR: 押す ESC[<0;5;1M・ドラッグ <32;9;1M・離す <0;9;1m・ホイール <64;…M）、求めていなければ
     # ドラッグは copy モードに入って領域にする（terminal.md §8.3・§8.4）

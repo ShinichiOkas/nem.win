@@ -184,31 +184,12 @@ void Editor::afterCommand(std::function<void()> fn) {
   else fn();
 }
 
-namespace {
-// 状態のキーマップの `<repeat-key>`（その状態に入ったキーへの割り当て。ad1-commands §5.2）
-constexpr const wchar_t* kRepeatKey = L"<repeat-key>";
-}  // namespace
-
 void Editor::pushKeyState(std::shared_ptr<KeyState> s, const std::wstring& entryKey) {
-  // 登録簿のキーマップに `<repeat-key>` の割り当てがあれば、状態の間だけ、それを入ったキーに解いた写しに差し替える（キー名はコアに書かない。
+  // 登録簿のキーマップに仮のキー名 `<repeat-key>` の割り当てがあれば、状態の間だけ、それを入ったキーに解いた写しに差し替える（キー名はコアに書かない。
   // 割り当て先のコマンドは bindings.js の宣言）。入ったキーが無ければ `<repeat-key>` はどのキーにも当たらない
   const std::wstring name = s->keymapName();
-  if (const Keymap* src = keymaps_.find(name); src && src->lookup({kRepeatKey}).kind == Keymap::Kind::Command) {
-    const std::wstring key = key::normalize(entryKey.empty() ? impl_->lastEvent : entryKey);
-    auto resolved = std::make_unique<Keymap>();
-    for (const Keymap::Entry& e : src->entries()) {
-      const std::vector<std::wstring> seq = key::splitSequence(e.key);
-      const std::wstring origin = src->lookup(seq).origin;
-      if (e.key == kRepeatKey) {
-        if (!key.empty()) resolved->bind(key, e.command, e.when, origin);
-      } else if (e.pass) {
-        resolved->bindPass(seq, origin);
-      } else {
-        resolved->bind(seq, e.command, e.when, origin);
-      }
-    }
-    resolved->setParent(src->parent());
-    keymaps_.setStateKeymap(name, std::move(resolved));
+  if (const Keymap* src = keymaps_.find(name)) {
+    if (auto resolved = src->withEntryKey(entryKey.empty() ? impl_->lastEvent : entryKey)) keymaps_.setStateKeymap(name, std::move(resolved));
   }
   impl_->keyStates.push_back(std::move(s));
   dirty = true;
