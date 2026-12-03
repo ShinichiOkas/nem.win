@@ -470,6 +470,7 @@ class Editor {
   std::function<bool()> quitKeyPoll;
   // 打鍵 1 つ（keys §2.1）。remote の send-keys・マクロの再生も使う
   void handleKey(const std::wstring& key);
+  void unreadKey(const std::wstring& key);  // 読み取り（read-quoted-char など）が終わりの打を返す: その打を次の入力として普通に処理する（Emacs の unread-command-events）
   // 打ちかけの前置引数（C-u・M-数字）を取り出して消す（nem.runCommand が M-x と同じく消費する。CommandSystem.swift consumePrefix）
   std::optional<long long> consumePendingPrefix();
   void handleText(const std::wstring& text);   // IME の確定文字列（keys §2.4）

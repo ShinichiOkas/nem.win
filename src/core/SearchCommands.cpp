@@ -858,7 +858,8 @@ class ISearch final : public KeyState {
         } else {
           add(ch);
         }
-        if (k != L"RET") e->handleKey(k);
+        const auto kt = key::quotedCharText(k);
+        if (!(kt && *kt == L"\r")) e->unreadKey(k);  // 終わりの打が改行なら捨て、ほかはその打として処理する（unread-command-events）
         return;
       }
       if (const auto t = key::quotedCharText(k)) add(*t);

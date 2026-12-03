@@ -231,6 +231,7 @@ const std::wstring& Editor::lastCommandEvent() const { return impl_->lastEvent; 
 std::size_t Editor::lastCommandKeyCount() const { return impl_->lastSeqLen ? impl_->lastSeqLen : (impl_->lastEvent.empty() ? 0 : 1); }
 
 void Editor::handleKey(const std::wstring& rawKey) { dispatchKey(rawKey); }
+void Editor::unreadKey(const std::wstring& rawKey) { dispatchKey(rawKey); }
 
 void Editor::dispatchKey(const std::wstring& rawKey) {
   const std::wstring k = key::normalize(rawKey);

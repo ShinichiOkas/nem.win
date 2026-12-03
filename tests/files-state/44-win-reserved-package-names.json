@@ -1,0 +1,76 @@
+{
+  "name": "44-win-reserved-package-names",
+  "doc": "nem.win の自前の台本（S-77 の決定）: パッケージ管理は v1 の範囲外。仕様 packages.md §8.2 が予約する名前（Emacs と同名のコマンド 5・設定項目 5）は宣言しない・作らない（呼ぶと誤り）",
+  "steps": [
+    {
+      "call": "call-command",
+      "args": {
+        "name": "package-install"
+      },
+      "error": true
+    },
+    {
+      "call": "call-command",
+      "args": {
+        "name": "package-refresh-contents"
+      },
+      "error": true
+    },
+    {
+      "call": "call-command",
+      "args": {
+        "name": "package-upgrade"
+      },
+      "error": true
+    },
+    {
+      "call": "call-command",
+      "args": {
+        "name": "package-upgrade-all"
+      },
+      "error": true
+    },
+    {
+      "call": "call-command",
+      "args": {
+        "name": "package-delete"
+      },
+      "error": true
+    },
+    {
+      "call": "get-option",
+      "args": {
+        "name": "package-archives"
+      },
+      "error": true
+    },
+    {
+      "call": "get-option",
+      "args": {
+        "name": "package-check-signature"
+      },
+      "error": true
+    },
+    {
+      "call": "get-option",
+      "args": {
+        "name": "package-user-dir"
+      },
+      "error": true
+    },
+    {
+      "call": "get-option",
+      "args": {
+        "name": "package-enable-at-startup"
+      },
+      "error": true
+    },
+    {
+      "call": "get-option",
+      "args": {
+        "name": "package-quickstart"
+      },
+      "error": true
+    }
+  ]
+}

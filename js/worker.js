@@ -450,7 +450,7 @@
     defineKeymap: function (name, s) { inv("defineKeymap", [S("defineKeymap", "name", name), spec(O("defineKeymap", "spec", s), [])]); },
     defineCommand: function (name, fn, doc, opts) {   // 第 4 引数 {returnType?}（js-api §3.4・S-56）
       const n = S("defineCommand", "name", name), d = oS("defineCommand", "doc", doc);
-      inv("defineCommand", [n, typeof fn === "function" ? fnTag(fn) : null, d === undefined ? "JavaScript で定義" : d,
+      inv("defineCommand", [n, fnTag(F("defineCommand", "fn", fn)), d === undefined ? "JavaScript で定義" : d,
                             spec(oO("defineCommand", "options", opts), [])]);
     },
     defineOption: function (s) { inv("defineOption", [spec(O("defineOption", "spec", s), [])]); },
