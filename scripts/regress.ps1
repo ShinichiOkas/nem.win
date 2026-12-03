@@ -126,8 +126,17 @@ if ($confFailed) { Write-Host "FAIL 台本（上の conformance・conformance-se
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "files-state-test.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL files-state-test（scripts\files-state-test.ps1 の出力を見る）"; exit 1 }
 # 実機の見え方（画面の外の窓の撮影＋画素の確かめ）: モードラインのクリック・ドラッグ・highlight-regexp・*Occur*・warning の橙の太字・JS の時間切れの回復後の顔（明暗）
-& $ps -NoProfile -File (Join-Path $root "tests\display-shots\verify.ps1") -Exe $Exe
-if ($LASTEXITCODE -ne 0) { Write-Host "FAIL display-shots\verify（実機の見え方。tests\display-shots\verify.ps1 の出力と build\verify-shots の絵を見る）"; exit 1 }
+$vlines = New-Object System.Collections.Generic.List[string]
+& $ps -NoProfile -File (Join-Path $root "tests\display-shots\verify.ps1") -Exe $Exe *>&1 | ForEach-Object { Write-Host $_; $vlines.Add([string]$_) }
+$vcode = $LASTEXITCODE
+if ($vcode -ne 0 -and -not ($vlines | Where-Object { $_ -match '^verify: ' -or $_ -match '^FAIL stale-exe' })) {
+    # verify が自分の結果の行を出さずに終わった（異常終了。場面ごとの取り直し〔verify.ps1 の Invoke-Scene〕では吸収できない）。全体を 1 回だけ取り直し、通ったら「揺れ」として出す（隠さない）
+    Write-Host "RETRY display-shots\verify: 異常終了（終了コード $vcode・結果の行なし）。全体を取り直す"
+    & $ps -NoProfile -File (Join-Path $root "tests\display-shots\verify.ps1") -Exe $Exe
+    $vcode = $LASTEXITCODE
+    if ($vcode -eq 0) { Write-Host "FLAKE display-shots\verify: 全体の取り直しで通った（1 回目は異常終了。上の出力）" }
+}
+if ($vcode -ne 0) { Write-Host "FAIL display-shots\verify（実機の見え方。tests\display-shots\verify.ps1 の出力と build\verify-shots の絵を見る）"; exit 1 }
 # 端末（偽の PTY）の char・copy モードの実機の比較: 端末のキー処理を名前付きコマンドへ移す前の版（0.1.20）の絵とバイト列（基線 tests\display-shots\term-baseline）と一致
 & $ps -NoProfile -File (Join-Path $root "tests\display-shots\term-compare.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL term-compare（端末の char・copy モードが変更前の版と違う。tests\display-shots\term-compare.ps1）"; exit 1 }

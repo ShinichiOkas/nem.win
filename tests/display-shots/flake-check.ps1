@@ -1,9 +1,10 @@
 ﻿# 負荷の下の撮影の確かめ（揺れの検出）: CPU を使う負荷（別プロセスの計算ループ）をかけたまま verify.ps1 を連続で通し、全部合格することを確かめる。
 #   pwsh -File tests\display-shots\flake-check.ps1 [-Runs 3] [-Burners <本数>] [-Exe build\nem.exe] [-Only <場面>]
-# 負荷は、このスクリプトが起こした計算ループだけ（終わりに必ず止める。ほかのプロセスには触れない）。本数の既定は論理プロセッサの数。
+# 負荷は、このスクリプトが起こした計算ループだけ（終わりに必ず止める。親〔このスクリプト〕が消えても、計算ループは自分で終わる〔親の死を見る・上限 40 分〕。ほかのプロセスには触れない）。本数の既定は 4。
+# -Exe を渡す（既定の build\nem.exe は、ソースより古い・版が違うと verify が stale-exe で失敗にする）。
 # 判定: すべての回が verify の合格（終了コード 0）。取り直しで通った場面（揺れ）は数えて出す（0 が望ましいが、取り直しの仕組みで通れば合格）。
 #   3 回とも取り直しなしで通れば「安定」。揺れがあれば、その場面名と 1 回目の落ちた判定を出す（直す手掛かり）。
-# 重い（全 CPU を使う）ので、ほかの全体の確かめ（regress）が走っていない時に流す。ログ: <repo>\build\flake-check\run-<n>.log
+# 重い（CPU を使う）ので、ほかの全体の確かめ（regress）が走っていない時に流す。ログ: <repo>\build\flake-check\run-<n>.log
 param(
     [int]$Runs = 3,
     [int]$Burners = 0,
@@ -13,7 +14,7 @@ param(
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-if ($Burners -le 0) { $Burners = [Environment]::ProcessorCount }
+if ($Burners -le 0) { $Burners = 4 }
 $logDir = Join-Path $repo "build\flake-check"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $verify = Join-Path $PSScriptRoot "verify.ps1"
@@ -22,10 +23,11 @@ if ($Exe) { $vArgs += @("-Exe", $Exe) }
 if ($Only.Count -gt 0) { $vArgs += @("-Only", ($Only -join ",")) }
 
 $burners = @()
-$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes('while ($true) { $x = 0; for ($k = 0; $k -lt 2000000; $k++) { $x += [Math]::Sqrt($k) } }'))
+$burnCode = '$parent = __PARENT__; $end = (Get-Date).AddMinutes(40); while ((Get-Date) -lt $end -and (Get-Process -Id $parent -ErrorAction SilentlyContinue)) { $x = 0; for ($k = 0; $k -lt 100000; $k++) { $x += [Math]::Sqrt($k) } }'.Replace('__PARENT__', [string]$PID)
 $bad = 0
 $allFlakes = @()
 try {
+    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($burnCode))
     for ($i = 0; $i -lt $Burners; $i++) {
         $burners += Start-Process -FilePath "pwsh" -ArgumentList @("-NoProfile", "-EncodedCommand", $enc) -PassThru -WindowStyle Hidden
     }

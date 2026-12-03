@@ -29,7 +29,7 @@ public class NemBmp {
   public static NemBmp Load(string path) {
     byte[] b;
     try { using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { b = new byte[fs.Length]; int n = 0; while (n < b.Length) { int r = fs.Read(b, n, b.Length - n); if (r <= 0) break; n += r; } if (n != b.Length) return null; } }
-    catch (IOException) { return null; }
+    catch (Exception) { return null; }   // 書き込みの最中・差し替えの最中（共有違反・アクセス拒否・ファイルなし）は「まだ読めない」。例外で台本を落とさない
     if (b.Length < 54 || b[0] != 0x42 || b[1] != 0x4D) return null;
     int off = BitConverter.ToInt32(b, 10), w = BitConverter.ToInt32(b, 18), h = -BitConverter.ToInt32(b, 22);
     if (w <= 0 || h <= 0 || b.Length != off + (long)w * h * 4) return null;   // 書きかけ
