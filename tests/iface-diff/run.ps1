@@ -103,6 +103,8 @@ try {
     New-Item -ItemType Directory -Force -Path (Join-Path $rx "scripts\iface") | Out-Null
     Copy-Item -LiteralPath $script -Destination (Join-Path $rx "scripts")
     Copy-Item -LiteralPath (Join-Path $repo "scripts\iface\_lib.ps1") -Destination (Join-Path $rx "scripts\iface")
+    New-Item -ItemType Directory -Force -Path (Join-Path $rx "scripts\lib") | Out-Null   # _lib.ps1 が読む部品（Remove-NemTree など。丸ごと写す）
+    Copy-Item -Force (Join-Path $repo "scripts\lib\*.ps1") (Join-Path $rx "scripts\lib")
     $ox = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $rx "scripts\iface-diff.ps1") -Root $rx -Static -Today 2026-12-03 -Family cli 2>&1 | Out-String
     Ok ($LASTEXITCODE -eq 1 -and $ox -match "抽出器なし") "抽出器の不在は失敗"
     Ok ((Run $r @("-Family", "nosuch")) -eq 1) "知らない種類は失敗"

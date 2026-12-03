@@ -64,6 +64,9 @@ public static class P {
         # scripts\iface\_lib.ps1 の Invoke-DumpRegistry は lock.ps1・webview-profile.ps1 を読み、暖めた WebView2 の雛形を探す。偽の exe は暖められないので、
         # 「できた」印だけの空の雛形を置く（置かないと偽の exe で暖めを 3 回試して遅く、WARN を出す）
         Copy-Item -Force (Join-Path $repo "scripts\webview-profile.ps1") (Join-Path $r "scripts")
+        # scripts\lib\*.ps1（Remove-NemTree など。_lib.ps1・webview-profile.ps1 が読む）は丸ごと写す（部品が増えても試験の木が足りなくならない）
+        New-Item -ItemType Directory -Force -Path (Join-Path $r "scripts\lib") | Out-Null
+        Copy-Item -Force (Join-Path $repo "scripts\lib\*.ps1") (Join-Path $r "scripts\lib")
         $tpl = Join-Path $r ("out\webview2-template\" + $wvVersion)
         New-Item -ItemType Directory -Force -Path (Join-Path $tpl "local") | Out-Null
         Set-Content -LiteralPath (Join-Path $tpl "ready") -Value "fake"

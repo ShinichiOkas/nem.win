@@ -19,6 +19,8 @@ try {
         Copy-Item -Recurse -Force (Join-Path $repo "docs\osdepend\*") (Join-Path $r "docs\osdepend")
         Copy-Item -Force (Join-Path $repo "scripts\iface-diff.ps1") (Join-Path $r "scripts")
         Copy-Item -Force (Join-Path $repo "scripts\iface\*.ps1") (Join-Path $r "scripts\iface")
+        New-Item -ItemType Directory -Force -Path (Join-Path $r "scripts\lib") | Out-Null   # _lib.ps1 が読む部品（Remove-NemTree など。丸ごと写す）
+        Copy-Item -Force (Join-Path $repo "scripts\lib\*.ps1") (Join-Path $r "scripts\lib")
         New-Item -ItemType Directory -Force -Path (Join-Path $r "src\app"), (Join-Path $r "src\core"), (Join-Path $r "out\nem"), (Join-Path $r "docs\spec-audit") | Out-Null
         Copy-Item -Force (Join-Path $repo "src\app\Conformance.cpp") (Join-Path $r "src\app")
         Copy-Item -Force (Join-Path $repo "version.txt") $r
