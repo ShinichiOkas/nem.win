@@ -5,13 +5,14 @@
 #   ⑴ exe が在る
 #   ⑵ 版（FileVersion）が version.txt の番号と一致する（<番号>.0）
 #   ⑶ コアのソース（src・include・CMakeLists.txt・cmake・js・resources）のどれの更新時刻も exe の更新時刻より新しくない
+#   （補助の exe〔nem-mcp.exe・nem-agent.exe〕は版の資源が無いので -NoVersion で ⑴⑶ だけ見る）
 #   ⑷ exe に入っている commit（ProductVersion の「版 (commit, 日時)」）が、未コミットの変更なし（-dirty でない）で、HEAD と違い、その間にコアのソースが変わっているなら古い
 # 抜け道は置かない（-AllowStale のような指定は無い）。-Exe で別の exe を指す起動版の確かめでも、その exe が今の作業ツリーから作られた物であることが要る。
 # （#115。regress.ps1 が -Exe を常に渡すので、verify.ps1 の「既定のときだけ見る」検査は一度も働かなかった）
 $script:NemCorePaths = @("src", "include", "CMakeLists.txt", "cmake", "js", "resources")
 
 function Test-NemExeFresh {
-    param([Parameter(Mandatory = $true)][string]$Exe, [Parameter(Mandatory = $true)][string]$Root)
+    param([Parameter(Mandatory = $true)][string]$Exe, [Parameter(Mandatory = $true)][string]$Root, [switch]$NoVersion)   # -NoVersion: 版の資源を持たない補助の exe（nem-mcp.exe・nem-agent.exe）。⑵⑷は見ず、⑴⑶だけ
     $errors = New-Object System.Collections.Generic.List[string]
     if (-not (Test-Path -LiteralPath $Exe -PathType Leaf)) {
         $errors.Add("exe が無い: $Exe")
@@ -20,7 +21,7 @@ function Test-NemExeFresh {
     $item = Get-Item -LiteralPath $Exe
     $want = ([System.IO.File]::ReadAllText((Join-Path $Root "version.txt"))).TrimStart([char]0xFEFF).Trim()
     $have = $item.VersionInfo.FileVersion
-    if ($have -ne "$want.0") { $errors.Add("版が違う: $Exe は版 $have（version.txt は $want）") }
+    if (-not $NoVersion -and $have -ne "$want.0") { $errors.Add("版が違う: $Exe は版 $have（version.txt は $want）") }
     $product = [string]$item.VersionInfo.ProductVersion
     $commit = ""; $built = ""; $dirty = $false
     if ($product -match '\(([0-9a-f]+|unknown)(-dirty)?, ([0-9-]+ [0-9:]+)\)') { $commit = $Matches[1]; $dirty = [bool]$Matches[2]; $built = $Matches[3] }
@@ -38,7 +39,7 @@ function Test-NemExeFresh {
     }
     # ⑷ commit（git があるときだけ）
     $head = ""
-    if ($commit -and $commit -ne "unknown" -and -not $dirty -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    if (-not $NoVersion -and $commit -and $commit -ne "unknown" -and -not $dirty -and (Get-Command git -ErrorAction SilentlyContinue)) {
         $head = (& git -C $Root rev-parse --short HEAD 2>$null | Out-String).Trim()
         if ($LASTEXITCODE -eq 0 -and $head -and -not $head.StartsWith($commit) -and -not $commit.StartsWith($head)) {
             $diff = @(& git -C $Root diff --name-only $commit HEAD -- @($script:NemCorePaths) 2>$null)

@@ -69,7 +69,7 @@ function Exit-Regress([int]$Code) { Write-RegressSummary $Code; try { [Console]:
 # 段を 1 つ走らせる。$Cmd の出力（標準出力・標準エラー・Write-Host）を全文ログへ保存しつつ表示し、終了コード（$LASTEXITCODE）が 0 でなければ失敗。
 # -Soft: 失敗しても止まらず次へ進む（呼ぶ側が結果の Failed を見る）。付けなければ、失敗の時点で最後のまとめを出して exit 1
 function Invoke-Stage {
-    param([string]$Name, [string]$FailMsg, [scriptblock]$Cmd, [switch]$Soft)
+    param([string]$Name, [string]$FailMsg, [scriptblock]$Cmd, [switch]$Soft, [switch]$PassThru)
     $s = New-StageLog $Name
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $writer = New-Object System.IO.StreamWriter($s.Log, $false, (New-Object System.Text.UTF8Encoding($false)))
@@ -86,7 +86,7 @@ function Invoke-Stage {
         Write-Host $FailMsg
         if (-not $Soft) { Exit-Regress 1 }
     }
-    $rec
+    if ($PassThru) { $rec }   # 既定は何も返さない（段の結果の行が画面とログに混ざらない）
 }
 # ---- 最初に 1 度だけ: 使う exe が今の作業ツリーのコアのソースから作られた物であること（#115。全段が使う exe。抜け道なし）
 $exeAbs = $Exe
@@ -94,11 +94,22 @@ if (Test-Path -LiteralPath $Exe) { $exeAbs = (Resolve-Path -LiteralPath $Exe).Pa
 $Exe = $exeAbs
 $exeBad = $false
 foreach ($e in @($Exe) + @("nem-mcp.exe", "nem-agent.exe" | ForEach-Object { Join-Path (Split-Path $Exe -Parent) $_ } | Where-Object { Test-Path -LiteralPath $_ })) {
-    $fr = Test-NemExeFresh -Exe $e -Root $root
+    $fr = Test-NemExeFresh -Exe $e -Root $root -NoVersion:($e -ne $Exe)
     if ($fr.Ok) { Write-Host "exe 確認 ok: $($fr.Info)" }
     else { $exeBad = $true; Write-Host "FAIL stale-exe: $e"; $fr.Errors | ForEach-Object { Write-Host "  $_" } }
 }
 if ($exeBad) { Write-Host "FAIL stale-exe（使う exe が今の作業ツリーのコアのソースと対応しない。scripts\lock.ps1 経由で build.ps1 -NoInstall でビルドし直す。-Exe で別の exe を指しても同じ検査を通る）"; $global:LASTEXITCODE = 1; Write-RegressSummary 1; exit 1 }
+# ---- 検査の検査（速い。regress 自身の穴を塞ぐ部品の試験を、重い段の前に置く: 部品が壊れたら、長い走りの前に赤になる）
+# 使う exe を渡す入口に -Exe $Exe を必ず渡していること、exe の新しさの検査の変異試験（#115）
+Invoke-Stage "tests-regress-exe-run" "FAIL regress-exe（exe と作業ツリーの対応の検査が古い exe を見逃す・regress の呼びに -Exe が無い。tests\regress-exe\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\regress-exe\run.ps1") -Exe $Exe }
+# 試験・検査の入口が孤児にならないこと（regress が呼ぶか、先頭の「regress に含めない物」の表に理由つきで載るか）
+Invoke-Stage "tests-regress-orphans-run" "FAIL regress-orphans（regress から呼ばれず、外す理由も無い入口がある。tests\regress-orphans\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\regress-orphans\run.ps1") }
+# Run-Case の判定（drive の失敗・step-error・期待が空・二重定義。scripts\lib\drive-judge.ps1）と、nem --drive が知らない行を黙って無視しないこと（#120）
+Invoke-Stage "tests-run-case-run" "FAIL run-case（Run-Case の判定・drive の step-error。tests\run-case\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\run-case\run.ps1") -Exe $Exe }
+# 段を 1 つも持たない台本（steps が無い・空）を実行器が合格にしないこと（#120。src\app\Conformance.cpp）
+Invoke-Stage "tests-conformance-empty-run" "FAIL conformance-empty（段の無い台本が合格になる。tests\conformance-empty\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\conformance-empty\run.ps1") -Exe $Exe }
+# iface-diff の実機の写しの有効判定（抽出器・共通の部品を直したら古い写しを読まない・-Fresh は読まない。#118）
+Invoke-Stage "tests-iface-stamp-run" "FAIL iface-stamp（実機の写しの有効判定が抽出器の変更を見逃す。tests\iface-stamp\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\iface-stamp\run.ps1") -Exe $Exe }
 # 個人・PC の情報（ユーザー名・C:\Users\<名前>\・個人のメール）が追跡中のファイルに入っていないこと（公開リポジトリ。scripts\privacy-check.ps1）と、その検査自体の試験
 Invoke-Stage "privacy-check" "FAIL privacy-check（個人・PC の情報の疑い。該当の行を <user>・<TEMP>・<repo> に直す。scripts\privacy-check.ps1 の出力を見る）" { & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "privacy-check.ps1") }
 Invoke-Stage "tests-privacy-check-run" "FAIL privacy-check の試験（tests\privacy-check\run.ps1）" { & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\privacy-check\run.ps1") }
@@ -147,9 +158,9 @@ $confFailed = $false
 $covDir = Join-Path $root "build\coverage"   # 台本が走らせたコマンドの名前の一覧（scripts\script-coverage.ps1 が束ねる）
 New-Item -ItemType Directory -Force -Path $covDir | Out-Null
 Get-ChildItem -LiteralPath $covDir -Filter "*.txt" -ErrorAction SilentlyContinue | Remove-Item -Force
-$r = Invoke-Stage "conformance-spec" "FAIL conformance（共通仕様との差。scripts\conformance.ps1 の出力を見る）" -Soft { & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -CoverageOut (Join-Path $covDir "spec.txt") }   # 止まらず script-coverage まで進める（落ちた台本は「確かめていない」に数える）
+$r = Invoke-Stage "conformance-spec" "FAIL conformance（共通仕様との差。scripts\conformance.ps1 の出力を見る）" -Soft -PassThru { & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -CoverageOut (Join-Path $covDir "spec.txt") }   # 止まらず script-coverage まで進める（落ちた台本は「確かめていない」に数える）
 if ($r.Failed) { $confFailed = $true }
-$r = Invoke-Stage "conformance-setup" "FAIL conformance-setup（setup.home・setup.args の台本。scripts\conformance.ps1 -ScriptDir tests\conformance-setup の出力を見る）" -Soft { & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\conformance-setup") -CoverageOut (Join-Path $covDir "setup.txt") }
+$r = Invoke-Stage "conformance-setup" "FAIL conformance-setup（setup.home・setup.args の台本。scripts\conformance.ps1 -ScriptDir tests\conformance-setup の出力を見る）" -Soft -PassThru { & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\conformance-setup") -CoverageOut (Join-Path $covDir "setup.txt") }
 if ($r.Failed) { $confFailed = $true }
 # 外部コマンドの失敗の案内（別の行）・場所の行の形（S-11・S-16）: 偽の子で確かめる
 Invoke-Stage "external-test" "FAIL external-test（S-11・S-16。scripts/external-test.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "external-test.ps1") -Exe $Exe }
@@ -160,18 +171,18 @@ Invoke-Stage "doctor-test" "FAIL doctor-test（30-doctor。scripts\doctor-test.p
 # 割り当ての宣言（bindings.js）: 抜いた・壊れた資源で起動の誤りが出る・describe-key の定義した場所（ad1-commands §5.5 の 5・7）
 Invoke-Stage "bindings-test" "FAIL bindings-test（bindings.js の読み込み・起動の誤り・定義した場所。scripts\bindings-test.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "bindings-test.ps1") -Exe $Exe }
 # キー状態と読み取りの順（AD-1 段 2 の独立レビュー A1・A2。nem.mac の台本に載るまでの自前の台本 tests\ad1-state）
-$r = Invoke-Stage "conformance-ad1-state" "FAIL ad1-state（キー状態と読み取りの順の台本。scripts\conformance.ps1 -ScriptDir tests\ad1-state の出力を見る）" -Soft { & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\ad1-state") -CoverageOut (Join-Path $covDir "ad1-state.txt") }
+$r = Invoke-Stage "conformance-ad1-state" "FAIL ad1-state（キー状態と読み取りの順の台本。scripts\conformance.ps1 -ScriptDir tests\ad1-state の出力を見る）" -Soft -PassThru { & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\ad1-state") -CoverageOut (Join-Path $covDir "ad1-state.txt") }
 if ($r.Failed) { $confFailed = $true }
 # ファイル・保存の台本（tests\files-state）と表の台本（tests\display-table）も、実行器が走らせたコマンドの一覧に入れる
 foreach ($d in "files-state", "display-table", "remote") {
-    $r = Invoke-Stage "conformance-$d" "FAIL $d（台本。scripts\conformance.ps1 -ScriptDir tests\$d の出力を見る）" -Soft { & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\$d") -CoverageOut (Join-Path $covDir "$d.txt") }
+    $r = Invoke-Stage "conformance-$d" "FAIL $d（台本。scripts\conformance.ps1 -ScriptDir tests\$d の出力を見る）" -Soft -PassThru { & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\$d") -CoverageOut (Join-Path $covDir "$d.txt") }
     if ($r.Failed) { $confFailed = $true }
 }
 # 台本から「確かめた」コマンドが登録簿の実装済み全部（AD-1: 全コマンドが台本から対話なしで呼べ、確かめられる。conformance.md「全コマンドが台本から確かめられる」。1 件でも欠ければ失敗）。
 # 上の実行器が書いた一覧（build\coverage\*.txt）を束ねて、今の exe の登録簿（--dump-registry）と突き合わせる
 Invoke-Stage "script-coverage" "FAIL script-coverage（台本で確かめていないコマンドがある。scripts\script-coverage.ps1 の出力を見て、台本の段に expect・error・check を足す）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "script-coverage.ps1") -Exe $Exe -Files ((Get-ChildItem -LiteralPath $covDir -Filter "*.txt").FullName -join ",") }
 Invoke-Stage "tests-script-coverage-run" "FAIL script-coverage の試験（検査が欠けた一覧・走っただけの一覧を見逃す）" { & $ps -NoProfile -File (Join-Path $root "tests\script-coverage\run.ps1") -Exe $Exe }
-if ($confFailed) { Write-Host "FAIL 台本（上の conformance・conformance-setup・ad1-state・files-state・display-table のどれかが落ちた。落ちた台本のコマンドは script-coverage で「確かめていない」に数えた）"; exit 1 }
+if ($confFailed) { Write-Host "FAIL 台本（上の conformance・conformance-setup・ad1-state・files-state・display-table・remote のどれかが落ちた。落ちた台本のコマンドは script-coverage で「確かめていない」に数えた）"; Exit-Regress 1 }
 # ファイル・保存・IME・JS の回復（S-28・S-30・S-37・S-39・S-48・S-62）: 台本 tests\files-state・tests\conformance-setup と、自動の打鍵（scripts\files-state-test.ps1）
 Invoke-Stage "files-state-test" "FAIL files-state-test（scripts\files-state-test.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "files-state-test.ps1") -Exe $Exe }
 # ---- 窓なしの試験群（#119。前は regress から呼ばれず、退行が赤にならなかった物）。どれも隔離した環境で、利用者の ~/.nem・クリップボード・前面に触れない
@@ -193,22 +204,14 @@ Invoke-Stage "display-table-fuzz" "FAIL display-table-fuzz（表の桁の置き�
 }
 # 窓も WebView2 も外のプロセスも要らない単体の確かめ（nem-package-test・nem-term-test・nem-term-spec を組んで走らせる。罫線の位置の nem-box-test は iface-diff の display が組んで走らせる）
 Invoke-Stage "selftest-units" "FAIL selftest（単体の確かめ 3 種。scripts\selftest.ps1 の出力を見る）" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "selftest.ps1") }
-# 試験・検査の入口が孤児にならないこと（regress が呼ぶか、先頭の「regress に含めない物」の表に理由つきで載るか）
-Invoke-Stage "tests-regress-orphans-run" "FAIL regress-orphans（regress から呼ばれず、外す理由も無い入口がある。tests\regress-orphans\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\regress-orphans\run.ps1") }
-# 使う exe を渡す入口に -Exe $Exe を必ず渡していること、exe の新しさの検査の変異試験（#115）
-Invoke-Stage "tests-regress-exe-run" "FAIL regress-exe（exe と作業ツリーの対応の検査が古い exe を見逃す・regress の呼びに -Exe が無い。tests\regress-exe\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\regress-exe\run.ps1") -Exe $Exe }
-# Run-Case の判定（drive の失敗・step-error・期待が空・二重定義。scripts\lib\drive-judge.ps1）と、nem --drive が知らない行を黙って無視しないこと（#120）
-Invoke-Stage "tests-run-case-run" "FAIL run-case（Run-Case の判定・drive の step-error。tests\run-case\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\run-case\run.ps1") -Exe $Exe }
-# 段を 1 つも持たない台本（steps が無い・空）を実行器が合格にしないこと（#120。src\app\Conformance.cpp）
-Invoke-Stage "tests-conformance-empty-run" "FAIL conformance-empty（段の無い台本が合格になる。tests\conformance-empty\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\conformance-empty\run.ps1") -Exe $Exe }
 # 実機の見え方（画面の外の窓の撮影＋画素の確かめ）: モードラインのクリック・ドラッグ・highlight-regexp・*Occur*・warning の橙の太字・JS の時間切れの回復後の顔（明暗）
-$vr = Invoke-Stage "tests-display-shots-verify" "FAIL display-shots\verify（実機の見え方。tests\display-shots\verify.ps1 の出力と build\verify-shots の絵を見る）" -Soft { & $ps -NoProfile -File (Join-Path $root "tests\display-shots\verify.ps1") -Exe $Exe }
+$vr = Invoke-Stage -PassThru "tests-display-shots-verify" "FAIL display-shots\verify（実機の見え方。tests\display-shots\verify.ps1 の出力と build\verify-shots の絵を見る）" -Soft { & $ps -NoProfile -File (Join-Path $root "tests\display-shots\verify.ps1") -Exe $Exe }
 if ($vr.Failed -and -not (Get-Content -LiteralPath $vr.Log -Encoding UTF8 | Where-Object { $_ -match '^verify: ' -or $_ -match '^FAIL stale-exe' })) {
     # verify が自分の結果の行を出さずに終わった（異常終了。場面ごとの取り直し〔verify.ps1 の Invoke-Scene〕では吸収できない）。全体を 1 回だけ取り直し、通ったら「揺れ」として出す（隠さない。最後の一覧にも載せる）
     $script:Retries.Add("RETRY: display-shots\verify 異常終了（終了コード $($vr.Code)・結果の行なし）。全体を取り直した")
     Write-Host "RETRY display-shots\verify: 異常終了（終了コード $($vr.Code)・結果の行なし）。全体を取り直す"
     $vr.Failed = $false   # 1 回目の記録は失敗のまま残さず、取り直しの結果で上書きする（1 回目のログは verify.log に残る）
-    $vr2 = Invoke-Stage "tests-display-shots-verify-retry" "FAIL display-shots\verify（取り直しでも落ちた。実機の見え方。build\verify-shots の絵を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\display-shots\verify.ps1") -Exe $Exe }
+    $null = Invoke-Stage "tests-display-shots-verify-retry" "FAIL display-shots\verify（取り直しでも落ちた。実機の見え方。build\verify-shots の絵を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\display-shots\verify.ps1") -Exe $Exe }
     Write-Host "FLAKE display-shots\verify: 全体の取り直しで通った（1 回目は異常終了。out\regress-logs\$($vr.Name).log）"
     $script:Retries.Add("RETRY: display-shots\verify 取り直しで通った（1 回目のログ $($vr.Name).log）")
 } elseif ($vr.Failed) { Exit-Regress 1 }
@@ -536,7 +539,7 @@ dump alive
         @("alive", "has", "ALIVE"))
 
     # Windows のシャットダウン・サインアウトの問いと、閉じるボタンの連打（画面の外の窓。scripts\quit-check.ps1）
-    $qr = Invoke-Stage "quit-check" "FAIL quit-check" -Soft { & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "quit-check.ps1") -Exe $Exe }
+    $qr = Invoke-Stage -PassThru "quit-check" "FAIL quit-check" -Soft { & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "quit-check.ps1") -Exe $Exe }
     if ($qr.Failed) { $script:failed++ }
 
     # 240 字の名前のファイルを開いて保存できる

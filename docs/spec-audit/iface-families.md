@@ -44,6 +44,8 @@ registry 系（commands・options・modes・keymaps・faces・hooks・remote）:
 
 状態が「未着手」の種類は、抽出器の不在としてエラーになる（方針 5）。担当の役が抽出器を足すたびに、この表の状態を直す。
 
+**件数の下限（#117）と regress の走り方（#118）**: 種類ごとに、仕様側・実装側それぞれのレコード数の下限（scripts\iface-diff.ps1 の種類の表の min。2026-12-03 の実測 〔仕様 = win〕 のおよそ半分）を持つ。抽出の正規表現が仕様・実装の両方で空振りして 0 件同士で合格になるのを防ぐ（0 件は常に失敗。-Static は実機の列挙を取らず減る種類があるので 0 件でないことだけ見る）。種類が大きく増減したときは min を実測に合わせて直す。egress.ps1 は全 21 種類を **実機つき（-Static なし）・写しの再利用なし（-Fresh）で 1 回**走らせる（-Fresh は out\iface\win-*.json・uild\iface-diff\live-*.json を使わず観測し直し、-Static と両立しない）。-Static で読む写しの有効判定は、exe の印に加えて scripts\iface\*.ps1（抽出器・共通の部品）と lock.ps1 の中身の SHA-256 が合うこと（live 系は、これらのどれかの更新時刻が写しより新しければ読まない）＝抽出器を直したら必ず観測し直す。
+
 mcp・cli・external-open（`scripts\iface\_live.ps1` が隔離した nem・nem-mcp.exe を起こす。NEM_HOME・USERPROFILE・LOCALAPPDATA は TEMP の下の短い名前＝WebView2 のユーザーデータと AF_UNIX の道が長い道で壊れるため）は、実機の観測を `build\iface-diff\live-<種類>.json` に残す。`-Static` は、残しが nem.exe・抽出器・`_live.ps1` より新しければそれを読み、無い・古ければ実機を起こして作り直す（フルの回は常に実機）。抽出の規則と ID の形は各抽出器の頭に書いてある。変異試験は `tests\iface-diff\run-mcp-cli-open.ps1`（残しと docs を一時フォルダに写して、仕様の文・表・観測を壊して検出されることを確かめる。nem は起こさない）。
 
 ## 2. 抽出器の契約
