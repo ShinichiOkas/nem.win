@@ -243,8 +243,21 @@ foreach ($l in (Get-DSection $spec "^3\.")) {
 # §2・§3 の数式の入力（本文 80 桁 × 20 行 = §4.2）
 $colsC = 80
 
+# item の集合は両方向で比べる（仕様にあって実装に無い・実装にあって仕様に無い）。登録簿（--dump-registry）が持つ分類は設定項目の群（group）だけなので、
+#   §0 の表の名前の全部（種類を問わず。実機に在るかを見る）に加え、設定項目は群 display に属する全部を、仕様の登録簿（generated/registry.json）と実機の登録簿からそれぞれ数える。
+#   §0 の表に載らない display 群の設定項目（font-family・font-size など）が片方だけに在れば差になる。コマンド・顔の集合は commands・faces の種類が両方向で比べる（登録簿にコマンド・顔の群は無い）。
+$itemNames = @{}; foreach ($it in $items) { $itemNames[$it.name] = $true }
+function Get-DisplayGroupOptionRecs($Registry) {
+    $r = @()
+    foreach ($o in @($Registry.options | Where-Object { $_.group -eq "display" -and -not $itemNames.ContainsKey($_.name) })) {
+        $r += New-IfaceRec -Family display -Id ("item:" + $o.name) -Attrs @{ kind = "option"; type = $o.type; scope = $o.scope; group = [string]$o.group; default = (ConvertTo-Canon $o.default) }
+    }
+    , $r
+}
+
 if ($Party -eq "spec") {
     foreach ($it in $items) { Add (New-IfaceRec -Family display -Id ("item:" + $it.name) -Attrs $it.attrs) }
+    foreach ($r in (Get-DisplayGroupOptionRecs $specReg)) { Add $r }
     foreach ($c in $cps) {
         $g = [char]::ConvertFromUtf32($c)
         Add (New-IfaceRec -Family display -Id ("width:U+{0:X4}" -f $c) -Attrs @{ cols = (Get-DWidth $g $ranges $emojiPres) })
@@ -305,6 +318,7 @@ foreach ($it in $items) {
     }
     if ($it.attrs.kind -ne "grammar-key" -and $a.Count -gt 0) { Add (New-IfaceRec -Family display -Id ("item:" + $it.name) -Attrs $a) }
 }
+foreach ($r in (Get-DisplayGroupOptionRecs $reg)) { Add $r }   # 実機の登録簿の display 群（実装だけにある項目もここで出る）
 
 # 台本を組む
 $s = New-Object System.Text.StringBuilder

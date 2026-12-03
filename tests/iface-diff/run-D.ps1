@@ -109,6 +109,28 @@ try {
         Decls $r3 $ch @($ids | ForEach-Object { Row $_ })
         Remove-Item -LiteralPath (Join-Path $r3 "build\iface-diff\drive-$($f.drive).out")
         Ok ((Run $r3 @("-Family", $fam)) -eq 1 -and $out -match "抽出器の失敗") "${fam}: 実機の記録が無ければ抽出器の失敗として失敗する"
+        if ($fam -eq "display") {
+            # 8. item の集合は両方向（#113）: 実機の登録簿の display 群の設定項目が、仕様の登録簿の display 群と一致しなければ差になる
+            #    a. 実装だけにある項目（extra）  b. 実装の群が違う（仕様の項目が display 群から消える＝missing）  c. 仕様だけにある項目（missing）
+            $winReg = { param($root, [scriptblock]$edit)
+                $p = Join-Path $root "out\nem\registry.json"
+                $j = ConvertFrom-Json ([System.IO.File]::ReadAllText($p, $u8))
+                & $edit $j
+                [System.IO.File]::WriteAllText($p, ($j | ConvertTo-Json -Depth 30 -Compress), $u8)
+                (Get-Item -LiteralPath $p).LastWriteTime = Get-Date }
+            $ra = Fresh "display-item-extra"
+            & $winReg $ra { param($j) $j.options = @($j.options) + [pscustomobject]@{ name = "zz-display-extra"; type = "boolean"; default = $false; scope = "global"; group = "display"; doc = "" } }
+            Ok ((DiffIds $ra "display") -ccontains "win:display.extra.item:zz-display-extra") "display: 実装だけにある display 群の設定項目を検出する（extra）"
+            $rb = Fresh "display-item-group"
+            & $winReg $rb { param($j) foreach ($o in $j.options) { if ($o.name -eq "font-size") { $o.group = "editing" } } }
+            Ok ((DiffIds $rb "display") -ccontains "win:display.missing.item:font-size") "display: 実装の群が違い display 群から消えた項目を検出する（missing）"
+            $rc2 = Fresh "display-item-spec"
+            $sp = Join-Path $rc2 "docs\spec\generated\registry.json"
+            $sj = ConvertFrom-Json ([System.IO.File]::ReadAllText($sp, $u8))
+            $sj.options = @($sj.options) + [pscustomobject]@{ name = "zz-spec-display"; type = "boolean"; default = $false; scope = "global"; group = "display"; doc = "" }
+            [System.IO.File]::WriteAllText($sp, ($sj | ConvertTo-Json -Depth 30 -Compress), $u8)
+            Ok ((DiffIds $rc2 "display") -ccontains "win:display.missing.item:zz-spec-display") "display: 仕様の登録簿だけにある display 群の設定項目を検出する（missing）"
+        }
     }
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue

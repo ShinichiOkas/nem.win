@@ -7,6 +7,7 @@ param([string]$Party, [hashtable]$Ctx)
 . (Join-Path $PSScriptRoot "_lib.ps1")
 . (Join-Path $PSScriptRoot "_spec.ps1")
 . (Join-Path $PSScriptRoot "_aiprobe.ps1")
+. (Join-Path $PSScriptRoot "_aimsg.ps1")
 $fam = "ai"
 $out = New-Object System.Collections.ArrayList
 function Add([object]$r) { [void]$out.Add($r) }
@@ -206,15 +207,42 @@ foreach ($m in [regex]::Matches($corpus, 'L"(llm\.[A-Za-z0-9_.<>-]*)')) {
     foreach ($s in $settings) { if ($lit.StartsWith(($s -replace '<[^<>]*>.*$', ''), [System.StringComparison]::Ordinal)) { $known = $true; break } }
     if (-not $known) { Add (New-IfaceRec -Family $fam -Id ("setting:" + $lit)) }
 }
-# 文言・バッファ名: 仕様の文言の断片が、実装のどこかに全部ある（仕様の語彙を実装が持つか）
+# 文言・バッファ名。実機つきの回（-Static でない）は、実機が実際に出した出力（_aimsg.ps1 の場面）に雛形が現れるかで見る。
+#   -Static は実機を起こさないので、仕様の文言の断片が実装のソースのどこかに全部あるかだけを見る（弱い確かめ。完全な回で実機の出力に置き換わる）
+$real = $null
+if (-not $Ctx.Static) {
+    $real = Get-AiRealizedOutput $Ctx
+    # 負荷で場面の待ちが足りず出なかった文言があれば、全場面を 1 回だけやり直して出力を足す（本当に出ない文言は 2 回とも出ないので差のまま残る）
+    $staleTxt = ""; $stalePath = Join-Path $Ctx.Root "docs\spec-audit\iface-spec-stale.txt"
+    if (Test-Path -LiteralPath $stalePath) { $staleTxt = Read-Utf8 $stalePath }   # 仕様の雛形が実機に出ようがないと分かっている文言は、やり直しの理由にしない
+    $notSeen = @(@($msgs) + @($prompts) | Where-Object { $_ -notlike "nem LLM API key (*" -and -not $staleTxt.Contains("win:ai.attr.msg:" + $_ + ".inImpl") -and -not (Test-AiMsgRealized $_ $real.lines) })
+    if ($notSeen.Count -gt 0) {
+        Write-Host ("[ai] 実機の出力に現れない文言が " + $notSeen.Count + " 件。場面をやり直す")
+        $again = Get-AiRealizedOutput $Ctx
+        $real = @{ lines = @(@($real.lines) + @($again.lines) | Select-Object -Unique); buffers = @(@($real.buffers) + @($again.buffers) | Select-Object -Unique) }
+    }
+}
 foreach ($m in ($msgs | Sort-Object)) {
+    if ($null -ne $real) {
+        $hit = $false
+        if ($m -like "nem LLM API key (*") {
+            # 資格情報マネージャーの項目の名札: 実際に書くと利用者の保管庫に残るので実機では出せない。書き込みの関数の本文にあることだけ見る（唯一の静的な確かめ）
+            $sec = Read-Utf8 (Join-Path $Ctx.Root "src\features\ai\Secrets.cpp")
+            $hit = (Get-CppFunctionBody $sec "Secrets::write").Contains('L"nem LLM API key ("')
+        } else { $hit = Test-AiMsgRealized $m $real.lines }
+        Add (New-IfaceRec -Family $fam -Id ("msg:" + $m) -Attrs @{ inImpl = [string]$hit })
+        continue
+    }
     $frags = New-Object System.Collections.ArrayList
     foreach ($f0 in (Get-MessageFragments ($m -replace '^generate: ', ''))) { $f1 = $f0 -replace '^[:：]\s*', ''; if ($f1.Length -ge 3) { [void]$frags.Add($f1) } }   # 実行時に足す前置き（generate: ）と区切りの : は外して探す
     $ok = $frags.Count -gt 0
     foreach ($f in $frags) { if (-not $corpus.Contains($f) -and -not $corpus.Contains(($f -replace '^[\]\.\w\[]+\s', ''))) { $ok = $false; break } }   # 道筋（messages[0].toolCalls[].arguments など）を実行時に組み立てる文は、道筋の後ろの語で確かめる
     Add (New-IfaceRec -Family $fam -Id ("msg:" + $m) -Attrs @{ inImpl = [string]$ok })
 }
-foreach ($b in ($buffers | Sort-Object)) { Add (New-IfaceRec -Family $fam -Id ("buffer:" + $b) -Attrs @{ inImpl = [string]($corpus.Contains('L"' + $b + '"')) }) }
+foreach ($b in ($buffers | Sort-Object)) {
+    $hasBuf = if ($null -ne $real) { $real.buffers -contains $b } else { $corpus.Contains('L"' + $b + '"') }
+    Add (New-IfaceRec -Family $fam -Id ("buffer:" + $b) -Attrs @{ inImpl = [string]$hasBuf })
+}
 
 # 組の ctx・状態の鍵
 foreach ($c in $presetCtx) { if ($aiCmd -match ('\{L"' + $c + '",\s*Value::string')) { Add (New-IfaceRec -Family $fam -Id ("presetctx:" + $c)) } }
@@ -257,7 +285,6 @@ if (-not $Ctx.Static) {
     Add (New-IfaceRec -Family $fam -Id "default-provider:app" -Attrs @{ value = $(if ($dpm.Success) { $dpm.Groups[1].Value } else { "<見出しが読めない>" }) })
     $seen = @{}
     $pending = @("ollama", "anthropic", "openai", "gemini", "grok")
-    $driveFirst = ""
     for ($attempt = 1; $attempt -le 4 -and $pending.Count -gt 0; $attempt++) {
         $scale = [Math]::Min($attempt, 3)
         $js = New-Object System.Text.StringBuilder
@@ -268,14 +295,7 @@ if (-not $Ctx.Static) {
             [void]$js.Append((Get-DriveEval ('nem.call("llm-select-provider",{provider:"' + $n + '"});nem.call("llm-list-models");1') (900 * $scale)))
         }
         [void]$js.Append("sleep $(1500 * $scale)`n")
-        if ($attempt -eq 1) {
-            [void]$js.Append("key M-x`ntype llm-set-api-key`nkey RET`ndump rt1`ntype anthropic`nkey RET`ndump rt2`ntype secret`nkey RET`ndump rt3`n")
-            [void]$js.Append("key M-x`ntype llm-set-api-key`nkey RET`ntype anthropic`nkey RET`nkey RET`ndump rt4`n")
-            [void]$js.Append("key M-x`ntype llm-select-provider`nkey RET`ndump rt5`nkey C-g`n")
-            [void]$js.Append("key M-x`ntype llm-set-model`nkey RET`nsleep 1500`ndump rt6`nkey C-g`n")
-        }
         $pr = Invoke-AiFakeProbe $Ctx $js.ToString()
-        if ($attempt -eq 1) { $driveFirst = $pr.drive }
         # 受けた要求 → 提供元・流れ
         foreach ($r in $pr.requests) {
             $m = [regex]::Match([string]$r.path, '^/([^/]+)(/.*)$')
@@ -297,14 +317,9 @@ if (-not $Ctx.Static) {
         })
         if ($pending.Count -gt 0 -and $attempt -lt 4) { Write-Host ("[ai] 要求が揃わない提供元をやり直す（" + ($pending -join ",") + "。" + $attempt + " 回目）") }
     }
-    $pr = [pscustomobject]@{ drive = $driveFirst }
-    # 実行時に組み立てる文言（ミニバッファの問い・結果）: 台本の画面の行に雛形が当たるか
-    [System.IO.File]::WriteAllText((Join-Path $Ctx.OutDir "ai-probe\drive.txt"), $pr.drive, $script:Utf8)
-    $screen = @($pr.drive -split "`n" | Where-Object { $_ -match '^(mb|echo): ' } | ForEach-Object { ($_ -replace '^(mb|echo): ', '').Trim() })
+    # 実行時に組み立てる文言（ミニバッファの問い・結果）: 実機の出力（_aimsg.ps1 の場面。mb: の行・エコーの履歴）に雛形が現れるか
     foreach ($m in ($prompts | Sort-Object)) {
-        $rx = (([regex]::Escape($m) -replace '<[^>]*>', '.*') -replace '…', '.*')
-        $hit = @($screen | Where-Object { $_ -match $rx }).Count -gt 0
-        Add (New-IfaceRec -Family $fam -Id ("rtmsg:" + $m) -Attrs @{ inImpl = [string]$hit })
+        Add (New-IfaceRec -Family $fam -Id ("rtmsg:" + $m) -Attrs @{ inImpl = [string](Test-AiMsgRealized $m $real.lines) })
     }
 }
 $out.ToArray()

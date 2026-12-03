@@ -244,7 +244,10 @@ $debt = Read-IdTable (Join-Path $repo "docs\spec-audit\iface-diff-baseline.txt")
 foreach ($k in @($debt.psbase.Keys)) { if ($debt[$k][2] -lt $Today) { [void]$violations.Add("基線の期限切れ: $k ($($debt[$k][2]))") } }
 $specStale = Read-IdTable (Join-Path $repo "docs\spec-audit\iface-spec-stale.txt") 3 "仕様が古い物の一覧（ID<TAB>#nem.mac の issue<TAB>理由）"
 foreach ($k in @($debt.psbase.Keys)) { if (-not ($winDiffs | Where-Object { $_.id -ceq $k })) { [void]$violations.Add("古い基線（差が実在しない。基線は減らす方向だけ）: $k") } }
-foreach ($k in @($specStale.psbase.Keys)) { if (-not ($winDiffs | Where-Object { $_.id -ceq $k })) { [void]$violations.Add("古い「仕様が古い」の項（差が実在しない）: $k") } }
+foreach ($k in @($specStale.psbase.Keys)) {
+    if ($Static -and $k -match '^win:ai\.attr\.msg:') { continue }   # ai の文言は実機の出力で見る（実機つきの回だけ差が出る。-Static は断片の静的な存在だけなので、この種の項の古さは完全な回で確かめる）
+    if (-not ($winDiffs | Where-Object { $_.id -ceq $k })) { [void]$violations.Add("古い「仕様が古い」の項（差が実在しない）: $k") }
+}
 
 # ---- 4. 判定（nem.win の差だけ）
 $results = New-Object System.Collections.ArrayList

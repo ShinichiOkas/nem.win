@@ -135,19 +135,47 @@ L "key C-x"; L "key k"; L "type zzq3"; L "key RET"
 L "key M-%"; L "type qrx1"; L "key RET"; L "type qry1"; L "key RET"
 L "key C-M-%"; L "type qrx2"; L "key RET"; L "type qry2"; L "key RET"
 L "key M-x"; L "type customize-group"; L "key RET"; L "type display"; L "key RET"
+# 残りの履歴の名前（shell-command・grep・compile・ai・llm-provider・llm-model・occur・face）: その名前で尋ねるコマンドを実際に走らせる。
+#   ai・llm は偽の提供元の道を閉じたポートへ向けて走らせる（下の Invoke-DDrive の前後で NEM_TEST_AI_ENDPOINT を差す。本物の提供元へは送らない）。シェル・grep・compile は隔離した作業の場所で走る。
+L "key M-x"; L "type shell-command"; L "key RET"; L "type echo hq1"; L "key RET"; L "sleep 1200"
+L "key M-x"; L "type grep"; L "key RET"; L "type hq2"; L "key RET"; L "sleep 1200"
+L "key M-x"; L "type compile"; L "key RET"; L "type hq3"; L "key RET"; L "sleep 1200"
+L "key M-x"; L "type ai"; L "key RET"; L "type hq4"; L "key RET"; L "sleep 1500"
+L "key M-x"; L "type llm-select-provider"; L "key RET"; L "type ollama"; L "key RET"; L "sleep 500"
+L "key M-x"; L "type llm-set-model"; L "key RET"; L "sleep 2500"; L "type hq5"; L "key RET"; L "sleep 500"
+L "key M-x"; L "type occur"; L "key RET"; L "type hq6"; L "key RET"; L "sleep 800"
+L "key M-x"; L "type highlight-regexp"; L "key RET"; L "type hq7"; L "key RET"; L "type hi-yellow"; L "key RET"; L "sleep 500"
+# 15 個の名前それぞれについて、確定した入力（入力の印）がその名前の履歴に入っているか（実機の履歴の内容。静的な名前の拾い出しでは見ない）
+$histProbe = [ordered]@{ command = "version"; option = "truncate-lines"; buffer = "zzq1"; file = "zzq2"; replace = "qrx1"; "replace-regexp" = "qrx2"; minibuffer = "display"
+    "shell-command" = "hq1"; grep = "hq2"; compile = "hq3"; ai = "hq4"; "llm-provider" = "ollama"; "llm-model" = "hq5"; occur = "hq6"; face = "hi-yellow" }
+$probeArr = (@($histProbe.Keys | ForEach-Object { '"' + $_ + '|' + $histProbe[$_] + '"' }) -join ",")
+L "key M-:"; L ('type JSON.stringify([' + $probeArr + '].filter(function(s){var a=s.split("|");return nem.call("minibuffer-history",{name:a[0]}).some(function(x){return x.indexOf(a[1])>=0})}))'); L "key RET"; D "h-live"
 foreach ($h in "command", "option", "buffer", "file", "replace", "replace-regexp", "minibuffer") { L "key M-:"; L ('type nem.call("minibuffer-history",{name:"' + $h + '"})'); L "key RET"; D "h-$h" }
 # 履歴の上限（使用側）: 異なる入力を ($lim + 5) 件確定し、どの名前の履歴も上限で止まる長さ（全部の名前の最大）を実機で読む（定義の定数でなく、超えたら古い方から捨てる処理が実際に残す件数）
 $flood = 105; if ($limit -match '^\d+$') { $flood = [int]$limit + 5 }
 for ($i = 1; $i -le $flood; $i++) { L "key M-:"; L ("type " + (1000 + $i)); L "key RET" }
 L "key M-:"; L 'type Math.max.apply(null,["command","option","buffer","file","replace","replace-regexp","minibuffer","eval-expression"].map(function(n){return nem.call("minibuffer-history",{name:n}).length}))'; L "key RET"; D "h-limit"
-$ds = Invoke-DDrive $Ctx "minibuffer" $s.ToString()
+$savedAiEp = [Environment]::GetEnvironmentVariable("NEM_TEST_AI_ENDPOINT")
+try {
+    [Environment]::SetEnvironmentVariable("NEM_TEST_AI_ENDPOINT", "http://127.0.0.1:1")   # 閉じたポート（ai・llm が本物の提供元へ出ない）
+    $ds = Invoke-DDrive $Ctx "minibuffer" $s.ToString()
+} finally { [Environment]::SetEnvironmentVariable("NEM_TEST_AI_ENDPOINT", $savedAiEp) }
 function Mb([string]$tag) { if ($ds.Contains($tag)) { (Get-DEchoOrMb $ds[$tag]) } else { @{ mb = $null; echo = "" } } }
 $hl = (Get-DEcho $ds["h-limit"])
 if ("$hl" -match '^\d+$') { Add (New-IfaceRec -Family minibuffer -Id "history:limit" -Attrs @{ value = "$hl" }) } elseif ($Ctx.Static -and $staticLimit) { Add (New-IfaceRec -Family minibuffer -Id "history:limit" -Attrs @{ value = $staticLimit }) } else { throw "ミニバッファの履歴の上限を実機から取れない（h-limit: $hl）" }
-# 履歴の名前: 静的抽出（history = L"…"）と、実機で確定した入力が入った名前
-$obsNames = @{ replace = "qrx1"; "replace-regexp" = "qrx2" }
-foreach ($n in $obsNames.Keys) { if (@((Get-DEcho $ds["h-$n"]) -split ",") -contains $obsNames[$n]) { $names[$n] = $true } }
-foreach ($n in $names.Keys) { Add (New-IfaceRec -Family minibuffer -Id ("history:name:" + $n) -Attrs @{}) }
+# 履歴の名前: 仕様の名前は、実機で確定した入力がその名前の履歴に入ったものだけ（h-live）。実装のソースの静的な拾い出し（history = L"…"）は、
+#   仕様に無い名前（実装だけにある名前＝extra）を見つけるのに使う。-Static（実機を起こさない）は静的な拾い出しだけ
+if ($Ctx.Static) {
+    $obsNames = @{ replace = "qrx1"; "replace-regexp" = "qrx2" }   # 記録（直近の実機）に入力が残っている名前は、ソースの拾い出しに無くても数える（従来どおり）
+    foreach ($n in $obsNames.Keys) { if ($ds.Contains("h-$n") -and @((Get-DEcho $ds["h-$n"]) -split ",") -contains $obsNames[$n]) { $names[$n] = $true } }
+    foreach ($n in $names.Keys) { Add (New-IfaceRec -Family minibuffer -Id ("history:name:" + $n) -Attrs @{}) }
+} else {
+    if (-not $ds.Contains("h-live")) { throw "ミニバッファの履歴の名前を実機から取れない（h-live の節が無い）" }
+    $liveNames = @{}
+    foreach ($m in [regex]::Matches((Get-DEcho $ds["h-live"]), '"([a-z][a-z-]*)\|[^"]*"')) { $liveNames[$m.Groups[1].Value] = $true }
+    foreach ($n in $liveNames.Keys) { Add (New-IfaceRec -Family minibuffer -Id ("history:name:" + $n) -Attrs @{}) }
+    foreach ($n in $names.Keys) { if ($histNames -notcontains $n -and -not $liveNames.ContainsKey($n)) { Add (New-IfaceRec -Family minibuffer -Id ("history:name:" + $n) -Attrs @{}) } }
+}
 # 通知
 $nt = @{
     " [No match]" = "n-nomatch"; " [Sole completion]" = "n-sole"; " [Complete, but not unique]" = "n-notunique"; " [Incomplete]" = "n-incomplete"
