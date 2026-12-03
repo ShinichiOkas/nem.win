@@ -8,7 +8,9 @@
       "q3.txt": "orig\n",
       "q4.txt": "orig\n",
       "q5.txt": "orig\n",
-      "q6.txt": "orig\n"
+      "q6.txt": "orig\n",
+      "q7.txt": "orig\n",
+      "q8.txt": "orig\n"
     }
   },
   "steps": [
@@ -263,6 +265,24 @@
     {"call": "write-file", "args": {"path": "q6.txt"}, "expect": null},
     {"call": "switch-to-buffer", "args": {"name": "q6.txt"}, "expect": "q6.txt"},
     {"call": "eval-expression", "args": {"code": "nem.call('insert', {text: 'zzz'})"}, "expect": "JS error: Error: q6.txt changed on disk; edit not confirmed"},
+    {"call": "buffer-string", "expect": "orig\n"},
+    {"call": "find-file", "args": {"path": "q7.txt"}, "expect": "q7.txt"},
+    {"call": "switch-to-buffer", "args": {"name": "tmp-q7"}, "expect": "tmp-q7"},
+    {"call": "insert", "args": {"text": "hi"}},
+    {"sleep": 80},
+    {"call": "write-file", "args": {"path": "q7.txt"}, "expect": null},
+    {"call": "switch-to-buffer", "args": {"name": "q7.txt"}, "expect": "q7.txt"},
+    {"call": "read-only-mode", "args": {"arg": 1}},
+    {"call": "eval-expression", "args": {"code": "nem.insert('zzz'); nem.call('current-message')"}, "expect": "Buffer is read-only: q7.txt"},
+    {"call": "buffer-string", "expect": "orig\n"},
+    {"call": "find-file", "args": {"path": "q8.txt"}, "expect": "q8.txt"},
+    {"call": "switch-to-buffer", "args": {"name": "tmp-q8"}, "expect": "tmp-q8"},
+    {"call": "insert", "args": {"text": "hi"}},
+    {"sleep": 80},
+    {"call": "write-file", "args": {"path": "q8.txt"}, "expect": null},
+    {"call": "switch-to-buffer", "args": {"name": "q8.txt"}, "expect": "q8.txt"},
+    {"call": "read-only-mode", "args": {"arg": 1}},
+    {"call": "eval-expression", "args": {"code": "nem.call('insert', {text: 'zzz'})"}, "expect": "JS error: Error: Buffer is read-only: q8.txt"},
     {"call": "buffer-string", "expect": "orig\n"}
   ]
 }

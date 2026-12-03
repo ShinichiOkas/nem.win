@@ -336,10 +336,12 @@ void Editor::insertFromScript(const std::wstring& s) {
   // 1 文字にモード（メジャー・マイナー）の割り当てがあれば、打った文字と同じにそれを呼ぶ（js-api §3.1「打った文字と同じ経路」。
   // 全体のキーマップは引かない: 割り当てを付け替えても nem.insert は文字を入れる）
   // JS は問いの答えを待てない（問いを残して先へ進み、後の y で遅れて挿入される）ので、外で書き換わったファイルのバッファへは
-  // 問わずに誤り（エコー。読み取り専用と同じ。files-state §3.3 の対話でない呼び出し）にして何も入れない
+  // 問わずに誤り（エコー。読み取り専用と同じ。files-state §3.3 の対話でない呼び出し）にして何も入れない。
+  // 読み取り専用を先に確かめる（Emacs は barf-if-buffer-read-only が prepare_to_modify_buffer の外の書き換えの確かめより先。
+  // 読み取り専用なら下の self-insert-command が「Buffer is read-only: <名前>」にする。#108）
   if (idle) {
     Buffer& wb = working();
-    if (supersessionThreat(wb)) {
+    if (!wb.readOnly() && supersessionThreat(wb)) {
       message(fileNameOf(*wb.file.path) + L" changed on disk; edit not confirmed");
       beep();
       return;
