@@ -104,14 +104,17 @@ foreach ($theme in @("light", "dark")) {
             $lay = Get-NemLayout $b
             # 窓が上下に分かれてモードラインが 2 本ある（*Occur* と元のバッファ）。上の窓に一致の行が出る（背景と違う画素が一定数ある）
             $bg = $lay.Bg
-            $ink = $b.NotBg(0, 0, $b.W, [int]($b.H / 2), $bg, 40)
-            Assert-Shot ($ink -gt 400) "occur-${theme}: *Occur* の一覧が描かれる" "（字の画素 $ink）"
-            # 2 本目のモードライン（上の窓の下端）が画面の途中にある
-            $mid = $b.Px(2, [int]($b.H / 2))
-            $rows = 0; $prev = $bg
-            for ($y = 0; $y -lt $lay.ModeTop; $y++) { $p = $b.Px(2, $y); if ($p -ne $prev -and $p -ne $bg) { $rows++ }; $prev = $p }
-            Assert-Shot ($rows -ge 1) "occur-${theme}: 窓が 2 つに分かれ、上の窓にもモードラインがある" "（変わり目 $rows）"
-        } finally { Stop-NemShot $s }
+            # 窓が上下に分かれ、モードラインの帯（高さが下のモードラインと同じ）が左端の列に 2 本ある。*Occur* の窓にも帯がある
+            $bandH = $lay.ModeBottom - $lay.ModeTop + 1
+            $bands = 0; $run = 0; $firstBandBottom = -1
+            for ($y = 0; $y -le $lay.ModeBottom; $y++) {
+                if ($b.Px(2, $y) -ne $lay.Bg) { $run++ } else { if ([Math]::Abs($run - $bandH) -le 2) { $bands++; if ($firstBandBottom -lt 0) { $firstBandBottom = $y - 1 } }; $run = 0 }
+            }
+            if ([Math]::Abs($run - $bandH) -le 2) { $bands++ }
+            Assert-Shot ($bands -ge 2) "occur-${theme}: 窓が 2 つに分かれ、モードラインの帯が 2 本ある" "（帯 $bands 本・高さ $bandH）"
+            # 下の窓（*Occur*）に一覧の字がある: 2 本目の帯より下、エコーより上
+            $inkOccur = if ($firstBandBottom -ge 0) { $b.NotBg(0, $firstBandBottom + 1, $b.W, $lay.ModeTop, $lay.Bg, 40) } else { 0 }
+            Assert-Shot ($inkOccur -gt 400) "occur-${theme}: *Occur* の窓に一覧の字が描かれる" "（字の画素 $inkOccur）"        } finally { Stop-NemShot $s }
     }
 
     # ---- 1(3) warning の橙の太字（本文の compilation-mode・Customize の一覧）。橙 = 明 0xFF8D28・暗 0xFF9230（ShellRender の @orange）
@@ -124,11 +127,12 @@ foreach ($theme in @("light", "dark")) {
             $b = Get-NemBmp $s -Ready $hasText
             Save-NemPng $b (Join-Path $Out "warning-compilation-$theme.png")
             $lay = Get-NemLayout $b
-            $n = $b.Count(14, 0, $b.W, $lay.ModeTop, $orange, 24)   # 左端のカーソル（橙の別の色）は数えない
-            Assert-Shot ($n -gt 120) "warning-${theme}: compilation の warning が橙で描かれる" "（橙に近い画素 $n）"
+            # 3 行目（warning を 3 語並べた行 y=36..54）だけを見る。左端のカーソル（橙の別の色）は数えない。字の画素のうち橙が大半（太字・橙）で、error 行（赤）・note 行には橙が無い
+            $row = $b.Count(14, 36, $b.W, 54, $orange, 24)
+            $rowInk = $b.NotBg(14, 36, $b.W, 54, $lay.Bg, 40)
+            $other = $b.Count(14, 18, $b.W, 36, $orange, 24)   # note 行（warning の語なし）
+            Assert-Shot ($row -gt 150 -and $row * 3 -gt $rowInk -and $other -lt 20) "warning-${theme}: warning の行が橙の太字で描かれ、ほかの行は橙でない" "（行の橙 $row・行の字 $rowInk・note 行の橙 $other）"
             # 太字: 同じ字の幅（warning 3 語の行）の橙の画素は、細字なら少ない。太字として、橙の字の画素が字の外形（背景以外）の 4 割以上
-            $ink = $b.NotBg(0, 0, $b.W, 60, $lay.Bg, 40)
-            Assert-Shot ($ink -gt 0) "warning-${theme}: 字が描かれている" ""
         } finally { Stop-NemShot $s }
         $init = 'nem.call("set-option", {name: "tab-width", value: 7}); nem.call("customize-option", {name: "tab-width"});'
         $s = Start-NemShot -Exe $Exe -Init $init -Theme $theme -Files $files
@@ -160,13 +164,13 @@ foreach ($theme in @("light", "dark")) {
                 for ($i = 0; $i -lt 40 -and -not $changed; $i++) {
                     Start-Sleep -Milliseconds 700
                     $b = [NemBmp]::Load($s.Bmp)
-                    if ($b -and $b.Diff($base, 0, $layBase.ModeTop, $b.W, $layBase.ModeBottom + 1) -gt 100) { $changed = $true }
+                    if ($b -and $b.W -eq $base.W -and $b.H -eq $base.H -and $b.Diff($base, 0, $layBase.ModeTop, $b.W, $layBase.ModeBottom + 1) -gt 100) { $changed = $true }
                 }                $b = Get-NemBmp $s 600 6000
                 Save-NemPng $b (Join-Path $Out "drop-$kind-$theme.png")
                 $lay = Get-NemLayout $b
                 Assert-Shot $changed "drop-${kind}-${theme}: 落とすと窓の絵が変わる（find-file が走る）" ""
-                if ($kind -eq "file") { Assert-Shot ($b.NotBg(0, 0, $b.W, 60, $lay.Bg, 40) -gt 150) "drop-file-${theme}: 落としたファイルの本文が出る" "" }
-                else { Assert-Shot ($b.NotBg(0, 0, $b.W, 100, $lay.Bg, 40) -gt 300) "drop-folder-${theme}: 落としたフォルダが Dired（一覧）で開く" "" }
+                $bodyDiff = $b.Diff($base, 0, 0, $b.W, $layBase.ModeTop)
+                Assert-Shot ($b.W -eq $base.W -and $bodyDiff -gt 300) "drop-${kind}-${theme}: 本文が起動の絵（*scratch*）から変わり、落とした物の中身（ファイルの本文・Dired の一覧）が出る" "（本文の差 $bodyDiff 画素）"
             } finally { Stop-NemShot $s }
         }
     }

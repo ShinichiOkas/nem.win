@@ -309,11 +309,13 @@ int wmain(int argc, wchar_t** argv) {
 
   // ---- 4. 取り消し: 文字を空にして終わらせる（Esc）。確定は出ない
   events.clear();
-  startComposition(L"あ");
+  const HRESULT h1 = startComposition(L"あ");
   pump(30);
-  setComposition(L"");
-  endComposition();
+  check(SUCCEEDED(h1) && has(L"composition:あ:1:0-0"), L"取り消しの前に「あ」が未確定として出る");
+  const HRESULT h2 = setComposition(L"");
+  const HRESULT h3 = endComposition();
   pump(50);
+  check(SUCCEEDED(h2) && SUCCEEDED(h3), L"文字を空にして合成を終える編集が TSF を通る");
   bool anyCommit = false;
   for (const auto& e : events)
     if (e.rfind(L"commit:", 0) == 0) anyCommit = true;
@@ -419,8 +421,13 @@ int wmain(int argc, wchar_t** argv) {
     }
   }
 
+  comp.Reset();
+  cc.Reset();
+  ias.Reset();
+  ctx.Reset();
   ime.stop();
   if (tm) tm->Deactivate();
+  tm.Reset();
   const std::wstring after = inputState();
   check(before == after, L"番人: 前後で入力の状態（スレッドの入力言語・前面の窓の入力言語・入力言語の一覧）が変わっていない");
   DestroyWindow(hwnd);
