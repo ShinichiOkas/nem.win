@@ -245,7 +245,7 @@ try {
             foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
             $p = Start-Process -FilePath $Exe -ArgumentList @("--dump-registry", ('"' + $reg + '"')) -WorkingDirectory $d -PassThru -WindowStyle Hidden
             $null = $p.Handle
-            if (-not $p.WaitForExit(90000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; Write-Host "FAIL timeout"; $script:fail++ }
+            if (-not $p.WaitForExit(90000)) { $p.Kill(); $p.WaitForExit(5000) | Out-Null; Write-Host "FAIL timeout"; $script:fail++; throw "nem --dump-registry が時間切れ（応答しない exe。以降の場面を中止して失敗にする）" }
         } finally {
             Exit-NemLock $lock
             foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
