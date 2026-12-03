@@ -637,7 +637,7 @@ class ISearch final : public KeyState {
  private:
   struct Flags {
     std::optional<bool> fold;
-    bool word = false, symbol = false, charFold = false, laxPlain = true, laxRegex = false, invisible = false;
+    bool word = false, symbol = false, charFold = false, laxPlain = true, laxRegex = false, invisible = true;
   };
   Flags flags_() const { return {fold_, word_, symbol_, charFold_, laxPlain_, laxRegex_, invisible_}; }
   void applyFlags(const Flags& f) {
@@ -1064,7 +1064,7 @@ class ISearch final : public KeyState {
   // M-s の切り替え（Emacs の isearch-case-fold-search・isearch-regexp-function・isearch-lax-whitespace・isearch-invisible）
   std::optional<bool> fold_;                // 大小の区別の強制（M-c）。nullopt は検索語から決める
   bool word_ = false, symbol_ = false, charFold_ = false;
-  bool laxPlain_ = true, laxRegex_ = false, invisible_ = false;  // isearch-lax-whitespace の既定は t・isearch-regexp-lax-whitespace は nil（Emacs。isearch.el 885-897）
+  bool laxPlain_ = true, laxRegex_ = false, invisible_ = true;  // isearch-invisible の初期値は search-invisible（既定 open＝真。isearch.el 936）なので M-s i の 1 回目は [match only visible text]。 isearch-lax-whitespace の既定は t・isearch-regexp-lax-whitespace は nil（Emacs。isearch.el 885-897）
   std::optional<long long> ringPos_, ringRegexPos_;  // M-p・M-n の履歴の位置（検索を始めるたびに nullopt）
 
 };
@@ -1191,8 +1191,8 @@ void registerSearchCommands(Editor& ed) {
   startable(L"isearch-yank-kill", L"検索語の末尾に、キルリングの先頭（直近に切り取った・コピーした文字列）を足す。検索中でなければ、文字列の前向きの検索を始める（isearch-mode-map の C-y）", {},
             [e](ISearch& s, const CallContext&) { s.yankKill(*e); });
   stateCommand(L"isearch-yank-pop-only",
-               L"検索中だけ。直前に isearch-yank-kill で足した文字列を取り消し、ひとつ前に切り取った文字列を足す。直前がそうでなければ isearch-yank-kill と同じ。C-u M-y（count が 4）は isearch-yank-from-kill-ring と同じ（isearch-mode-map の M-y）",
-               {Param::count(1, L"4（C-u）ならキルリングから選ぶ")}, [e](ISearch& s, const CallContext& c) { s.yankPopOnly(*e, c.integer(L"count", 1) == 4); });
+               L"検索中だけ。直前に isearch-yank-kill で足した文字列を取り消し、ひとつ前に切り取った文字列を足す。直前がそうでなければ isearch-yank-kill と同じ。C-u M-y（前置引数の生の形が C-u 1 回だけ。C-u 4 M-y・count 4 の呼び出しは違う）は isearch-yank-from-kill-ring と同じ（isearch-mode-map の M-y）",
+               {Param::count(1, L"数。C-u 1 回の M-y（生の形が (4)）のときだけキルリングから選ぶ（数 4 の呼び出しは選ばない）")}, [e](ISearch& s, const CallContext& c) { s.yankPopOnly(*e, e->prefixArgumentIsUniversalOnce()); });
   stateCommand(L"isearch-yank-from-kill-ring", L"検索中だけ。検索を一時やめ、キルリングの 1 つをミニバッファで選んで検索語の末尾に足す（RET の既定は先頭。C-g は Quit）（C-u M-y からも呼ばれる。Emacs の isearch-yank-from-kill-ring）", {},
                [e](ISearch& s, const CallContext&) { s.yankFromKillRing(*e); });
   stateCommand(L"isearch-yank-pop", L"検索中だけ。直前が isearch-yank-kill・isearch-yank-pop・isearch-yank-pop-only なら足した分を取り消してひとつ前の kill を足す。そうでなければ isearch-yank-from-kill-ring（Emacs の isearch-yank-pop）", {},

@@ -258,7 +258,8 @@ std::wstring fold(const U32& s, bool lax, std::size_t from, bool laxSpace) {
       continue;
     }
     const U32 subs = s.substr(i + 1, maxLength);
-    std::wstring r = L"(?:" + regexp;
+    // Emacs: `((0 . ,regexp) . ,matched-entries)`。先頭の選択肢（字そのもの）にも、続きの折り畳みを付ける（長さ 0 から）
+    std::wstring r = L"(?:" + regexp + fold(subs, false, 0, laxSpace);
     for (const auto& [len, other] : matched) r += L"|" + quote(other) + fold(subs, false, len, laxSpace);
     out += r + L")";
     i += maxLength;

@@ -6,7 +6,9 @@
       "q1.txt": "orig\n",
       "q2.txt": "orig\n",
       "q3.txt": "orig\n",
-      "q4.txt": "orig\n"
+      "q4.txt": "orig\n",
+      "q5.txt": "orig\n",
+      "q6.txt": "orig\n"
     }
   },
   "steps": [
@@ -243,6 +245,24 @@
         }
       ],
       "keys" : "n"
-    }
+    },
+    {"call": "find-file", "args": {"path": "q5.txt"}, "expect": "q5.txt"},
+    {"call": "switch-to-buffer", "args": {"name": "tmp-q5"}, "expect": "tmp-q5"},
+    {"call": "insert", "args": {"text": "hi"}},
+    {"sleep": 80},
+    {"call": "write-file", "args": {"path": "q5.txt"}, "expect": null},
+    {"call": "switch-to-buffer", "args": {"name": "q5.txt"}, "expect": "q5.txt"},
+    {"call": "eval-expression", "args": {"code": "nem.insert('zzz'); nem.call('current-message')"}, "expect": "q5.txt changed on disk; edit not confirmed"},
+    {"call": "buffer-string", "expect": "orig\n"},
+    {"sleep": 50},
+    {"call": "buffer-string", "expect": "orig\n"},
+    {"call": "find-file", "args": {"path": "q6.txt"}, "expect": "q6.txt"},
+    {"call": "switch-to-buffer", "args": {"name": "tmp-q6"}, "expect": "tmp-q6"},
+    {"call": "insert", "args": {"text": "hi"}},
+    {"sleep": 80},
+    {"call": "write-file", "args": {"path": "q6.txt"}, "expect": null},
+    {"call": "switch-to-buffer", "args": {"name": "q6.txt"}, "expect": "q6.txt"},
+    {"call": "eval-expression", "args": {"code": "nem.call('insert', {text: 'zzz'})"}, "expect": "JS error: Error: q6.txt changed on disk; edit not confirmed"},
+    {"call": "buffer-string", "expect": "orig\n"}
   ]
 }

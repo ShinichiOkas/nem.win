@@ -14,7 +14,10 @@ void Editor::runCommand(const std::wstring& requested, std::optional<long long> 
   // 端末の char モードの貼り付け（terminal.md §6.2 の 5）は yank の本体が解決する（呼び口が名前を差し替えない。AD-1）
   const std::wstring& name = requested;
   const std::optional<long long> saved = prefix_;
+  const bool savedRaw = impl_->rawCU;
   prefix_ = prefix;
+  impl_->rawCU = prefix && impl_->pendingRawCU;
+  impl_->pendingRawCU = false;
   thisCommand_.clear();
   if (impl_->runDepth == 0) ++runSerial_;
   const unsigned long long serial = runSerial_;
@@ -32,6 +35,7 @@ void Editor::runCommand(const std::wstring& requested, std::optional<long long> 
   }
   --impl_->runDepth;
   prefix_ = saved;
+  impl_->rawCU = savedRaw;
   // コマンドが戻った後に走らせる物（ミニバッファの確定）
   while (impl_->runDepth == 0 && !impl_->deferred.empty()) {
     auto fn = std::move(impl_->deferred.front());
@@ -311,6 +315,7 @@ void Editor::dispatchKey(const std::wstring& rawKey) {
   }
   std::optional<long long> prefix;
   auto takePrefix = [&] {
+    impl_->pendingRawCU = impl_->prefixActive && !impl_->prefixHasDigits && !impl_->prefixNegative && impl_->prefixValue == 4;
     if (!impl_->prefixActive) return;
     long long v = impl_->prefixValue;
     if (impl_->prefixNegative) v = impl_->prefixHasDigits ? -v : -1;
@@ -377,6 +382,7 @@ bool Editor::keyWhenHolds(const std::wstring& when) const {
 
 std::optional<long long> Editor::consumePendingPrefix() {
   if (!impl_->prefixActive) return std::nullopt;
+  impl_->pendingRawCU = !impl_->prefixHasDigits && !impl_->prefixNegative && impl_->prefixValue == 4;
   long long v = impl_->prefixValue;
   if (impl_->prefixNegative) v = impl_->prefixHasDigits ? -v : -1;
   impl_->prefixActive = false;
@@ -384,6 +390,8 @@ std::optional<long long> Editor::consumePendingPrefix() {
   clearMessage();
   return v;
 }
+
+bool Editor::prefixArgumentIsUniversalOnce() const { return impl_->rawCU; }
 
 bool Editor::graphemeCountOne(const std::wstring& s) { return text::graphemeCount(s) == 1; }
 

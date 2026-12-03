@@ -200,7 +200,7 @@
     - `?`・`C-h`: 説明を `*Help*` に出して問いを続ける。`C-g`・`C-]`: 問いをやめる（編集しない）。そのほかのキーは何もせず問いを続ける。
     - キー状態のキーマップ `supersession-threat`（ad1-commands §7.2.1）とコマンド `supersession-threat-yes`・`-no`・`-revert`・`-help`・`-other` が持つ（キー名の直接処理は無い）。
     - 確かめは**バッファへのすべての変更の入口**（Emacs の `prepare_to_modify_buffer`）で働く（必須）。編集のコマンドごとには書かない。入口は 2 段: ⑴ 書き換えるコマンド（`modifying`）の実行の手順で、問える呼び出しなら上の問いを出す。⑵ コマンドの入口を通らない道（JS の `nem.setBufferText`・`replace-text`・`apply-patch`・`create-file`・`query-replace` の置換・マウスの範囲の移動など）も、**バッファの書き換えの直前**に同じ確かめをし、問えないので誤り「`<ファイル名> changed on disk; edit not confirmed`」にして何も変えない。ファイルを訪れていないバッファ（端末・`*Messages*`・`*scratch*` など）と、変更の印が立っているバッファは対象外。`y` と答えた外の書き換えには、同じ書き換えのまま続く編集（`query-replace` の置換の続きなど）で再び問わない（ファイルがまた書き換わって時刻が変われば、また問う）。
-    - **対話でない呼び出し**（JS の `nem.call`・外の口・台本の `call`・キーボードマクロの再生）は問えないので、誤り「`<ファイル名> changed on disk; edit not confirmed`」にして編集しない（Emacs の batch では `Cannot resolve conflict in batch mode`）。
+    - **対話でない呼び出し**（JS の `nem.call`・`nem.insert`〔例外でなくエコー。js-api §3.1〕・外の口・台本の `call`・キーボードマクロの再生）は問えないので、誤り「`<ファイル名> changed on disk; edit not confirmed`」にして編集しない（Emacs の batch では `Cannot resolve conflict in batch mode`）。
     - 変更の印が立った後（`y` で編集した後）は問わない。保存・読み直しで印が下りれば、次の最初の変更でまた確かめる。
 - `save-buffer` は変更が無ければ書かずに「`(No changes need to be saved)`」。ファイルの無いバッファは対話なら保存先を尋ね（「`File to save in: `」）、構造化の呼び出しでは引数 `path` が要る（無ければ誤り「`Buffer has no file（path を与える）`」）。`path` を与えるとそのファイルにし、バッファ名をファイル名に変え（重なれば `名前<2>`）、モードをファイル名から決め直す。
 - `write-file`（引数 `path`）は常にそのファイルへ保存し、以後そのファイルのバッファにする。

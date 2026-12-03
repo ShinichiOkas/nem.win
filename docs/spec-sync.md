@@ -284,6 +284,8 @@ nem.mac は `bindings.js` を読んでも `nem.defineKeymap` が無い間は何�
 #### S-93
 **決定（2026-12-03。測定して決めた）**: S-92（宣言の JS 化）と S-84（マウス）の小さい 2 点。⑴ **宣言の評価結果の写しは置かない**。測定（`scripts/perf.ps1 -Select startup`。空の起動の初回・2 回目以降の中央値。ほかの作業が走る PC で CPU 25〜40%）: 最初の描画の終わり 0.62・0.74 秒、最初の打鍵が画面に出る 0.71・0.75 秒で、その差は 0.1 秒未満（体感できない大きさ。共通仕様の目標）。宣言（`bindings.js`）の評価そのものは数十 ミリ秒で、待つ時間の大半は JS のホスト（WebView2）の立ち上がりなので、写しを置いても縮まらない。再測定の条件〔宣言の評価が 100 ミリ秒超・最初の描画と最初の打鍵の差が 0.2 秒超〕は共通仕様の文書 [spec/ad1-commands.md](spec/ad1-commands.md) §5.5 に書いた。⑵ **マウスのコマンドの `rec` は `false`**（位置と窓の id が再生で安定しない。`true` にして再生の失敗を誤りにする案は採らない）。実装は既にそうなっている（登録簿の `mouse-*`・`drag-region` は `rec: false`。`iface-diff commands` が仕様と比べる）。
 
+**測定の内訳（追記。2026-12-03。`NEM_STARTUP_LOG` の段・`scripts/perf.ps1 -Select startup`。空の起動の初回 3 回・2 回目以降 7 回、プロセスの開始からの中央値、CPU 15% のとき）**: 最初の描画の終わり 325 ms（2 回目以降 351 ms）、最初の打鍵が画面に出る 406 ms（同 395 ms）。段別（初回・ms）: `main` 14・`window` 64・`core.state` 78・**`host.controller`（WebView2 の用意が終わる）355**・`page.request.html` 367・`core.ready` 397・`js.bindings.js`（宣言の JS の評価が終わる）462・`js.tetris.js`（同梱の JS の最後）549。つまり、宣言（`bindings.js`）から同梱の JS の最後までの評価は約 87 ms（同梱 1 本ごとに 3〜10 ms。`bindings.js` 1 本は十数 ms）で、待ちの大半は **`core.state` から `host.controller` までの約 277 ms（WebView2 の立ち上がり）**。この間に宣言の評価は含まれず、写しを置いても縮まらない（決定どおり）。最初の描画と打鍵が効くまでの差は 81 ms（0.1 秒未満）。再測定の条件（宣言の評価が 100 ミリ秒超・差が 0.2 秒超）は超えていない。
+
 #### S-86
 再発防止の台本。`scripts/ad1-check.ps1` を `scripts/regress.ps1` の先頭から走らせる。基線は 50 件（キー名の直接比較・`onKey`・`handleKey` の逆向き・窓/OS の入口）。基線は段ごとに減らし、最後に空にする。
 

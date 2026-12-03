@@ -67,6 +67,8 @@ struct Editor::Impl {
   bool prefixNegative = false;
   long long prefixValue = 4;
   std::wstring prefixEcho;
+  bool pendingRawCU = false;  // 直前に取り出した前置引数の生の形が C-u 1 回だけ（Emacs の '(4)。C-u 4・C-u C-u は違う）。次の runCommand が読んで下ろす
+  bool rawCU = false;         // 走っているコマンドの前置引数の生の形が C-u 1 回だけ
 
   // コマンド
   Version versionBeforeBody = 0;

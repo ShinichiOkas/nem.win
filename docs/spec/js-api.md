@@ -185,7 +185,7 @@ nem のコマンドの引数・戻り値・設定の値は **JSON と同じ 6 �
 - `auto-fill-mode` が入っていれば折り返す。`text` が 1 文字でモードの `electric` の文字なら行を字下げし直す（例: c-mode で `nem.insert("}")`）。
 - `text` が 1 文字で、キーの前置き（`C-x` の後など）や前置引数（`C-u`）の途中・インクリメンタル検索の途中・端末の文字モードなどでは、文字の入力として扱われる（その状態の処理に渡る）。
 - 連続する `nem.insert` は 1 つの取り消しの単位にまとまることがある（`self-insert-command` の連続）。
-- 誤り: 読み取り専用のバッファでは挿入せず、エコーに `Buffer is read-only: <名前>` を出す（**例外にならない**）。戻り値なし。
+- 誤り: 読み取り専用のバッファでは挿入せず、エコーに `Buffer is read-only: <名前>` を出す（**例外にならない**）。外で書き換わったファイルのバッファ（files-state §3.3）へは、問いを出さず（JS は答えを待てず、問いを残して先へ進むと後の `y` で遅れて挿入されるため）、エコーに `<ファイル名> changed on disk; edit not confirmed` を出して何も挿入しない（同じく**例外にならない**。`nem.call("insert", …)` は例外）。戻り値なし。
 - 推奨: 単に文字列を入れたいだけなら `nem.call("insert", {text})` を使う（こちらは electric・auto-fill を通らず、新しいポイントを返し、誤りは例外）。
 
 #### `nem.point(): number`
@@ -295,7 +295,7 @@ nem.bindKey("C-c h", "hello", {keymap: "global"});
 
 #### `nem.defineCommand(name: string, fn: (args: object) => any, doc?: string, options?: {returnType?: string}): void`
 JS の関数をコマンドとして登録する（M-x・キー・`nem.call`・MCP・AI のツール・キーボードマクロ、すべてから呼べる。AD-1・AD-2）。同じ名前は置き換える（組み込みのコマンドも置き換えられる）。
-- `doc` を省いた（文字列でない）ときの説明は `"JavaScript で定義"`。
+- `doc` を省いた（`undefined`・`null` を含む）ときの説明は `"JavaScript で定義"`。文字列でない値（数・オブジェクトなど）は §3.0 の型違いで `TypeError`（既定の説明にしない）。
 - **`options.returnType`（追跡表 S-56。省略可）**: 登録簿の `returnType`（commands §11.0。型の名前 `integer`・`string`・`boolean`・`array`・`object`・`any`・`null` か、`|` でつないだもの）。**書かなければ `any`**（Lisp の関数と同じく何を返してもよい。値を返さないと分かっているコマンドだけ `"null"` と書く）。同じ名前が共通仕様の登録簿にあるとき（同梱の JS が定義するコマンド）は、書かなければ登録簿の型のまま（既存の `null` は変えない）。型でない文字列・文字列でない値は例外。
 - **引数の形（必須）**: 登録されるコマンドの引数は **`args`（型 object・省略可・既定 null）の 1 つだけ**。`fn` は `args` の中身を第 1 引数で受ける。省略時は空のオブジェクト `{}`（`undefined` ではない）。
   - したがって外から引数を渡すときは **`args` で包む**:

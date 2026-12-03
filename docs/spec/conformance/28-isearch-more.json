@@ -468,7 +468,7 @@
       "check" : [
         {
           "call" : "current-message",
-          "expect" : "[match also invisible text]"
+          "expect" : "[match only visible text]"
         }
       ],
       "keys" : "M-s i"

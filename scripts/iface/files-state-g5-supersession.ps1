@@ -32,7 +32,7 @@ function Invoke-FsG5SuperOnce([hashtable]$Ctx) {
         $w = Join-Path (Split-Path $h -Parent) "work"
         if (Test-Path -LiteralPath $w) { $null = Remove-NemTree $w -Throw }
         New-Item -ItemType Directory -Force -Path $w | Out-Null
-        foreach ($n in @("e1", "d1", "a", "c", "k1", "k2", "k3", "k4", "k5", "s1", "s2", "s3", "m1", "m2", "m3", "m4", "q1")) { Write-F (Join-Path $w "$n.txt") "orig`n" }
+        foreach ($n in @("e1", "d1", "a", "c", "k1", "k2", "k3", "k4", "k5", "s1", "s2", "s3", "s4", "m1", "m2", "m3", "m4", "q1")) { Write-F (Join-Path $w "$n.txt") "orig`n" }
     }
     $w = Join-Path $d "work"
     $wj = $w.Replace([string][char]92, "/")
@@ -59,6 +59,8 @@ function Invoke-FsG5SuperOnce([hashtable]$Ctx) {
         "globalThis.R = {}; globalThis.W = '$wj'; globalThis.t = function (f) { try { return f(); } catch (e) { return 'ERR ' + (e && e.message ? e.message : e); } };",
         "nem.call('find-file', {path: W + '/s1.txt'}); nem.call('switch-to-buffer', {name: 'tmp1'}); nem.call('insert', {text: 'hi'});",
         "nem.call('write-file', {path: W + '/s1.txt'}); nem.call('switch-to-buffer', {name: 's1.txt'}); R.s1 = t(function () { return nem.call('insert', {text: 'X'}); }); R.s1Text = nem.bufferString();",
+        "nem.call('find-file', {path: W + '/s4.txt'}); nem.call('switch-to-buffer', {name: 'tmp6'}); nem.call('insert', {text: 'hi'});",
+        "nem.call('write-file', {path: W + '/s4.txt'}); nem.call('switch-to-buffer', {name: 's4.txt'}); nem.insert('X'); R.s4 = nem.call('current-message'); R.s4Text = nem.bufferString();",
         "nem.call('find-file', {path: W + '/s2.txt'}); nem.call('switch-to-buffer', {name: 'tmp2'}); nem.call('insert', {text: 'orig\n'});",
         "nem.call('write-file', {path: W + '/s2.txt'}); nem.call('switch-to-buffer', {name: 's2.txt'}); R.s2 = t(function () { return nem.call('insert', {text: 'X'}); }); R.s2Text = nem.bufferString();",
         "nem.call('switch-to-buffer', {name: 'tmp3'}); nem.call('insert', {text: 'diff'});",
@@ -143,8 +145,9 @@ function Invoke-FsG5SuperOnce([hashtable]$Ctx) {
     $s14 = -not ($t14 -contains $false)
     $why14 = "偽の項=$((0..($t14.Count-1) | Where-Object { -not $t14[$_] }) -join ',') 文言の出現=$cnt14 m1=$($R.m1) m2=$($R.m2) m3=$($R.m3) m4=$($R.m4)/$(Disk 'm4') D19=$($Dm[19].echo) D20=$($Dm[20].echo)/$($Dm[20].first)"
     # #15 対話でない呼び出しは誤りにして編集しない
-    $s15 = ([string]$R.s1 -eq "ERR s1.txt changed on disk; edit not confirmed") -and ($R.s1Text -eq "orig`n")
-    $why15 = "s1=$($R.s1) text=$($R.s1Text)"
+    $s15 = ([string]$R.s1 -eq "ERR s1.txt changed on disk; edit not confirmed") -and ($R.s1Text -eq "orig`n") `
+        -and ([string]$R.s4 -eq "s4.txt changed on disk; edit not confirmed") -and ($R.s4Text -eq "orig`n")   # nem.insert は問わず、エコーの誤りにして何も入れない（問いを残して JS が先へ進まない）
+    $why15 = "s1=$($R.s1) text=$($R.s1Text) s4=$($R.s4) text4=$($R.s4Text)"
     # #16 変更の印が立った後は問わない・保存で印が下りれば次の最初の変更でまた確かめる
     $s16 = ([string]$R.s2b -notmatch "^ERR") -and ($R.s2bText -eq "XYorig`n") -and ([string]$R.s3a -notmatch "^ERR") -and ([string]$R.s3save -eq "saved") -and ([string]$R.s3b -eq "ERR s3.txt changed on disk; edit not confirmed") -and ($R.s3Text -eq "Aorig`n")
     $why16 = "s2b=$($R.s2b) s2bText=$($R.s2bText) s3a=$($R.s3a) s3save=$($R.s3save) s3b=$($R.s3b) s3Text=$($R.s3Text)"
@@ -158,7 +161,7 @@ function Invoke-FsG5SuperOnce([hashtable]$Ctx) {
     Ver "§3.3#12" "6331b14b" $s12 $why12
     Ver "§3.3#13" "570c0597" $s13 $why13
     Ver "§3.3#14" "283f499a" $s14 $why14
-    Ver "§3.3#15" "b7518bc1" $s15 $why15
+    Ver "§3.3#15" "91b639f0" $s15 $why15
     Ver "§3.3#16" "7074b647" $s16 $why16
     Ver "§3.3#4" "1ba11d71" ($s5 -and $s6 -and $s7 -and $s8 -and $s9 -and $s10 -and $s11 -and $s12 -and $s13 -and $s14 -and $s15 -and $s16) "保存の前の確認の箇条のどれかが不合格"
 }

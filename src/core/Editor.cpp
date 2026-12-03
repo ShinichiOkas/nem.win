@@ -335,6 +335,16 @@ void Editor::insertFromScript(const std::wstring& s) {
                     !minibufferSelected() && !current().cells;
   // 1 文字にモード（メジャー・マイナー）の割り当てがあれば、打った文字と同じにそれを呼ぶ（js-api §3.1「打った文字と同じ経路」。
   // 全体のキーマップは引かない: 割り当てを付け替えても nem.insert は文字を入れる）
+  // JS は問いの答えを待てない（問いを残して先へ進み、後の y で遅れて挿入される）ので、外で書き換わったファイルのバッファへは
+  // 問わずに誤り（エコー。読み取り専用と同じ。files-state §3.3 の対話でない呼び出し）にして何も入れない
+  if (idle) {
+    Buffer& wb = working();
+    if (supersessionThreat(wb)) {
+      message(fileNameOf(*wb.file.path) + L" changed on disk; edit not confirmed");
+      beep();
+      return;
+    }
+  }
   bool modeKey = false;
   if (idle && graphemeCountOne(s) && s.size() <= 2) {
     KeymapStack st = modes_.keymapStack(current().id, false);

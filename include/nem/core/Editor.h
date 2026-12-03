@@ -479,6 +479,7 @@ class Editor {
   const std::wstring& thisCommand() const { return thisCommand_; }
   void setThisCommand(const std::wstring& n) { thisCommand_ = n; }
   std::optional<long long> prefixArgument() const { return prefix_; }
+  bool prefixArgumentIsUniversalOnce() const;   // 走っているコマンドの前置引数の生の形が C-u 1 回だけか（Emacs の (equal arg '(4))。C-u 4 は偽）
   // キーマップの割り当ての条件 when（ad1-commands §5.1。語彙は keymapWhenKnown）が今成り立つか。prefix-not-integer は
   // 前置引数がまだ整数でない（C-u だけ・- だけ・無い）とき真（Emacs の (integerp prefix-arg) の否定）
   bool keyWhenHolds(const std::wstring& when) const;
