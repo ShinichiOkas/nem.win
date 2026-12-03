@@ -11,6 +11,9 @@ function Get-NemWebViewRuntimeVersion {
     if ($v) { return $v } else { return "unknown" }
 }
 function Get-NemWebViewTemplate([string]$Exe, [string]$Repo) {
+    # 雛形を使わない印（NEM_NO_WEBVIEW_TEMPLATE=1。tests\regress-exe が、眠り続ける偽の exe で入口を走らせるときに付ける。雛形が無い作業ツリーでは、偽の exe で暖めようとして 180 秒 x 3 回待ち、
+    # 「上限の時間内に失敗になる」の確かめが、雛形の有無で揺れた）。付けると空のプロファイルで走る（呼ぶ側は $null を受ける）
+    if ($env:NEM_NO_WEBVIEW_TEMPLATE -eq "1") { return $null }
     $root = Join-Path $Repo ("out\webview2-template\" + (Get-NemWebViewRuntimeVersion))
     $ready = Join-Path $root "ready"
     if (Test-Path -LiteralPath $ready) { return $root }

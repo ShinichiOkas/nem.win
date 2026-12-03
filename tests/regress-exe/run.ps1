@@ -135,7 +135,7 @@ try {
             @{ n = "socket-check"; limit = 200; a = @("tests\remote\socket-check.ps1", "-Exe", $fakeExe) }
         )
         $jobs = foreach ($h in $hang) {
-            Start-Job -Name $h.n -ScriptBlock { param($root, $a) Set-Location $root; $t0 = Get-Date; & pwsh -NoProfile -File @a 2>&1 | Out-Null; [pscustomobject]@{ Code = $LASTEXITCODE; Seconds = ((Get-Date) - $t0).TotalSeconds } } -ArgumentList $root, (, $h.a)
+            Start-Job -Name $h.n -ScriptBlock { param($root, $a) Set-Location $root; $env:NEM_NO_WEBVIEW_TEMPLATE = "1"; $t0 = Get-Date; & pwsh -NoProfile -File @a 2>&1 | Out-Null; [pscustomobject]@{ Code = $LASTEXITCODE; Seconds = ((Get-Date) - $t0).TotalSeconds } } -ArgumentList $root, (, $h.a)
         }
         $null = Wait-Job $jobs -Timeout 300
         foreach ($h in $hang) {
