@@ -20,6 +20,8 @@ struct DropCallbacks {
 IDropTarget* createDropTarget(DropCallbacks callbacks);
 // テキスト 1 つのデータ（CF_UNICODETEXT。改行は CRLF にする）。失敗は nullptr
 IDataObject* createTextData(const std::wstring& text);
+// ファイル・フォルダのパス（CF_HDROP）のデータ（試験の差し込み用。本物のドラッグの元は OS のエクスプローラー）。失敗は nullptr
+IDataObject* createFilesData(const std::vector<std::wstring>& paths);
 // 左ボタンを押している間の、OS のドラッグの輪（戻るのは落とすか取りやめた後）
 void dragTextOut(const std::wstring& text);
 

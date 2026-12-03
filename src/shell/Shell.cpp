@@ -10,6 +10,7 @@
 //   NEM_SHELL_OFFSCREEN=1・NEM_NO_ACTIVATE=1・NEM_SNAPSHOT のどれかで「試験の形」: 窓は画面の外で前面もキー入力も取らない
 //   （非アクティブ・タスクバーに出ない・クリックでも前に出ない・メニューを開かない・警告音なし・IME の開閉とクリップボードに触れない）
 //   NEM_SNAPSHOT=<path>    描くたびに絵を BMP で書く
+//   NEM_TEST_DROP=<UTF-8 の文字のファイル>・NEM_TEST_DROP_FILES=<UTF-8 の 1 行 1 パスのファイル>  起動の 4 秒後に、受け口へ直接落とす（テキスト・ファイル。DoDragDrop は使わない）
 //   NEM_TEST_COMPOSITION   IME の未確定の文字の代わりに見せる文字（testComposition）
 //   NEM_SHELL_THEME=dark|light  OS の設定に関わらず、この明暗で描く
 //   NEM_TEST_SCALE=<百分率>  試験の形だけ: この拡大率で描く（窓の枠とメニューは OS の実の拡大率のまま）
@@ -625,19 +626,23 @@ struct Shell::Impl {
   }
 
   // ---- ドラッグ＆ドロップ（受ける。ShellDrop.h）
-  void registerDrop(FrameWindow& f) {
+  // 受け口の持ち物（本物の登録と試験の差し込み NEM_TEST_DROP・NEM_TEST_DROP_FILES が同じ物を使う）
+  DropCallbacks dropCallbacks(FrameWindow& f) {
     FrameWindow* fp = &f;  // RevokeDragDrop は窓を壊す前に呼ぶので、受け口より窓の記録が長く生きる
     DropCallbacks cb;
     cb.files = [this, fp](const std::vector<std::wstring>& paths) {
       for (const auto& path : paths) pushCommand(*fp, L"find-file", L"path", path);
     };
     cb.text = [this, fp](POINT screen, const std::wstring& text) { onDropText(*fp, screen, text); };
-    if (IDropTarget* target = createDropTarget(std::move(cb))) {
+    return cb;
+  }
+
+  void registerDrop(FrameWindow& f) {
+    if (IDropTarget* target = createDropTarget(dropCallbacks(f))) {
       RegisterDragDrop(f.hwnd, target);
       target->Release();
     }
   }
-
   void pushCommand(FrameWindow& f, const wchar_t* name, const wchar_t* key, const std::wstring& text) {
     Value value;
     value.kind = Value::Kind::String;
@@ -764,19 +769,19 @@ struct Shell::Impl {
     render(f);
   }
 
-  // 試験の形だけ: NEM_TEST_DROP=<UTF-8 の文字のファイル> を、受け口へ直接落とす（本物のドラッグは起こさない）
-  void testDrop(FrameWindow& f) {
-    const std::wstring path = envValue(L"NEM_TEST_DROP");
+  // 試験の形だけ: NEM_TEST_DROP=<UTF-8 の文字のファイル>（テキスト）・NEM_TEST_DROP_FILES=<UTF-8 の 1 行 1 パスのファイル>（ファイル・フォルダ）を、
+  // 受け口（本物の登録と同じ持ち物）へ直接落とす（本物のドラッグ＆ドロップの輪 DoDragDrop は起こさない）
+  static std::wstring readUtf8File(const std::wstring& path) {
     FILE* in = nullptr;
-    if (!offscreen || path.empty() || _wfopen_s(&in, path.c_str(), L"r, ccs=UTF-8") != 0 || !in) return;
     std::wstring text;
+    if (_wfopen_s(&in, path.c_str(), L"r, ccs=UTF-8") != 0 || !in) return text;
     wchar_t buf[512];
     while (fgetws(buf, ARRAYSIZE(buf), in)) text += buf;
     fclose(in);
-    DropCallbacks cb;
-    cb.text = [this, &f](POINT screen, const std::wstring& t) { onDropText(f, screen, t); };
-    IDropTarget* target = createDropTarget(std::move(cb));
-    IDataObject* data = createTextData(text);
+    return text;
+  }
+  void dropOnto(FrameWindow& f, IDataObject* data) {
+    IDropTarget* target = createDropTarget(dropCallbacks(f));
     if (target && data) {
       POINT pt{40, 12};
       ClientToScreen(f.hwnd, &pt);
@@ -788,7 +793,23 @@ struct Shell::Impl {
     if (data) data->Release();
     if (target) target->Release();
   }
-
+  void testDrop(FrameWindow& f) {
+    if (!offscreen) return;
+    const std::wstring textPath = envValue(L"NEM_TEST_DROP");
+    if (!textPath.empty()) dropOnto(f, createTextData(readUtf8File(textPath)));
+    const std::wstring filesPath = envValue(L"NEM_TEST_DROP_FILES");
+    if (!filesPath.empty()) {
+      std::vector<std::wstring> paths;
+      const std::wstring all = readUtf8File(filesPath);
+      for (size_t i = 0; i < all.size();) {
+        size_t j = all.find_first_of(L"\r\n", i);
+        if (j == std::wstring::npos) j = all.size();
+        if (j > i) paths.push_back(all.substr(i, j - i));
+        i = j + 1;
+      }
+      dropOnto(f, createFilesData(paths));
+    }
+  }
   LRESULT frameProc(FrameWindow& f, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     LRESULT painted = 0;  // 暗い表示のメニューの帯
     if (paintDarkMenuBar(hwnd, msg, wp, lp, current ? current->dark : dark, &painted)) return painted;
@@ -1151,7 +1172,7 @@ Status Shell::start() {
   p.hook = SetWindowsHookExW(WH_KEYBOARD, Impl::keyboardHook, nullptr, GetCurrentThreadId());
 
   p.wake.store(wake);
-  if (p.offscreen && !envValue(L"NEM_TEST_DROP").empty()) SetTimer(first->hwnd, kTestDropTimer, 4000, nullptr);
+  if (p.offscreen && (!envValue(L"NEM_TEST_DROP").empty() || !envValue(L"NEM_TEST_DROP_FILES").empty())) SetTimer(first->hwnd, kTestDropTimer, 4000, nullptr);
   if (p.offscreen && !envValue(L"NEM_TEST_COMPOSITION").empty()) {
     const int ms = _wtoi(envValue(L"NEM_TEST_COMPOSITION_MS").c_str());
     SetTimer(first->hwnd, kTestCompositionTimer, ms > 0 ? ms : 5000, nullptr);

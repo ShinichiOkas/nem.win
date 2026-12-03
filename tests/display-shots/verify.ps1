@@ -142,6 +142,61 @@ foreach ($theme in @("light", "dark")) {
         } finally { Stop-NemShot $s }
     }
 
+    # ---- 6(2) ファイル・フォルダのドロップ: 受け口（本物の登録と同じ持ち物）へ CF_HDROP を直接落とす（NEM_TEST_DROP_FILES。DoDragDrop は使わない）。
+    #   ファイルは find-file で開き（本文が出る）、フォルダは find-file → Dired になる。落とす前の絵（*scratch*）と画素が大きく変わる
+    if (Want "drop-$theme") {
+        # 基準: 落とさない起動の絵（*scratch*）
+        $s0 = Start-NemShot -Exe $Exe -Init "" -Theme $theme
+        try { $base = Get-NemBmp $s0 400 15000 { param($b) $b.NotBg(0, 0, $b.W, 40, $b.Px(300, 300), 40) -gt 150 } } finally { Stop-NemShot $s0 }
+        $layBase = Get-NemLayout $base
+        $dropFiles = @{ "dropped-body.txt" = "DROPPED-FILE-BODY alpha beta gamma`nsecond line of the dropped file`n"; "ddir/inner-one.txt" = "x`n"; "ddir/inner-two.txt" = "y`n" }
+        foreach ($c in @(@("file", "{TMP}/dropped-body.txt"), @("folder", "{TMP}/ddir"))) {
+            $kind = $c[0]
+            $dropFiles["droplist.txt"] = $c[1] + "`n"
+            $s = Start-NemShot -Exe $Exe -Init "" -Theme $theme -Files $dropFiles -Env @{ NEM_TEST_DROP_FILES = "{TMP}\droplist.txt" }
+            try {
+                # 落とす（起動の 4 秒後）と、モードラインの名前が *scratch* から変わる。落とさない起動の絵（基準）のモードラインの帯と比べる
+                $changed = $false
+                for ($i = 0; $i -lt 40 -and -not $changed; $i++) {
+                    Start-Sleep -Milliseconds 700
+                    $b = [NemBmp]::Load($s.Bmp)
+                    if ($b -and $b.Diff($base, 0, $layBase.ModeTop, $b.W, $layBase.ModeBottom + 1) -gt 100) { $changed = $true }
+                }                $b = Get-NemBmp $s 600 6000
+                Save-NemPng $b (Join-Path $Out "drop-$kind-$theme.png")
+                $lay = Get-NemLayout $b
+                Assert-Shot $changed "drop-${kind}-${theme}: 落とすと窓の絵が変わる（find-file が走る）" ""
+                if ($kind -eq "file") { Assert-Shot ($b.NotBg(0, 0, $b.W, 60, $lay.Bg, 40) -gt 150) "drop-file-${theme}: 落としたファイルの本文が出る" "" }
+                else { Assert-Shot ($b.NotBg(0, 0, $b.W, 100, $lay.Bg, 40) -gt 300) "drop-folder-${theme}: 落としたフォルダが Dired（一覧）で開く" "" }
+            } finally { Stop-NemShot $s }
+        }
+    }
+    # ---- 6(3) 実キーボード（修飾なし）: 窓へ PostMessage した WM_CHAR・WM_KEYDOWN/UP は、スレッドの WH_KEYBOARD のフック（keyboardHook）と routeRawKey を通ってコアへ届く。
+    #   a b RET c d DEL e <up> X を送り、起動の 9 秒後に init.js が write-file で書いた本文を読む（絵は使わない）
+    if ((Want "keys-$theme") -and $theme -eq "light") {
+        $init = 'nem.setTimeout(function () { nem.call("write-file", {path: "{TMP}/keys-out.txt"}); }, 11000);'
+        $s = Start-NemShot -Exe $Exe -Init $init -Theme $theme
+        try {
+            $null = Get-NemBmp $s 400 15000 { param($b) $b.NotBg(0, 0, $b.W, 40, $b.Px(300, 300), 40) -gt 150 }
+            function Send-Vk($vk) {
+                [NemShotWin]::PostMessage($s.Hwnd, 0x0100, [IntPtr]$vk, [IntPtr]1) | Out-Null
+                Start-Sleep -Milliseconds 80
+                [NemShotWin]::PostMessage($s.Hwnd, 0x0101, [IntPtr]$vk, [IntPtr]0xC0000001) | Out-Null
+                Start-Sleep -Milliseconds 120
+            }
+            Send-NemChars $s "ab"
+            Send-Vk 0x0D        # RET
+            Send-NemChars $s "cd"
+            Send-Vk 0x08        # DEL（後ろの 1 字を消す）
+            Send-NemChars $s "e"
+            Send-Vk 0x26        # <up>
+            Send-NemChars $s "X"
+            $outFile = Join-Path $s.Tmp "keys-out.txt"
+            for ($i = 0; $i -lt 40 -and -not (Test-Path -LiteralPath $outFile); $i++) { Start-Sleep -Milliseconds 500 }
+            Start-Sleep -Milliseconds 300
+            $text = if (Test-Path -LiteralPath $outFile) { [System.IO.File]::ReadAllText($outFile) } else { "" }
+            Assert-Shot ($text.EndsWith("abX`nce`n") -or $text.EndsWith("abX`nce")) "keys-${theme}: WM_CHAR・WM_KEYDOWN（RET・DEL・<up>）がフックを通って本文に届く（… abX / ce）" "（末尾: $($text.Substring([Math]::Max(0, $text.Length - 20)).Replace("`n", '\n'))）"
+        } finally { Stop-NemShot $s }
+    }
     # ---- 1(4) JS の時間切れの回復の後の顔（回復前と同じ）
     if (Want "recover-$theme") {
         $init = $open + 'nem.setFace("hi-yellow", {fg: "#000000", bg: "#00ffff"}); nem.call("highlight-regexp", {regexp: "hello", face: "hi-yellow"}); nem.call("highlight-regexp", {regexp: "world", face: "hi-pink"}); nem.setTimeout(function () { for (;;) {} }, 3000);'

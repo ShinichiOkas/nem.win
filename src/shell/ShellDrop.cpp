@@ -108,6 +108,41 @@ class Source final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IDropSou
 
 IDropTarget* createDropTarget(DropCallbacks callbacks) { return Make<Target>(std::move(callbacks)).Detach(); }
 
+IDataObject* createFilesData(const std::vector<std::wstring>& paths) {
+  // DROPFILES の後ろに、NUL 区切り・二重 NUL 終わりの UTF-16 のパスの列
+  size_t chars = 1;
+  for (const auto& p : paths) chars += p.size() + 1;
+  const size_t bytes = sizeof(DROPFILES) + chars * sizeof(wchar_t);
+  HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, bytes);
+  if (!mem) return nullptr;
+  auto* df = static_cast<DROPFILES*>(GlobalLock(mem));
+  if (!df) {
+    GlobalFree(mem);
+    return nullptr;
+  }
+  df->pFiles = sizeof(DROPFILES);
+  df->fWide = TRUE;
+  wchar_t* w = reinterpret_cast<wchar_t*>(reinterpret_cast<BYTE*>(df) + sizeof(DROPFILES));
+  for (const auto& p : paths) {
+    std::memcpy(w, p.c_str(), p.size() * sizeof(wchar_t));
+    w += p.size() + 1;
+  }
+  GlobalUnlock(mem);
+  ComPtr<IDataObject> data;
+  if (FAILED(SHCreateDataObject(nullptr, 0, nullptr, nullptr, IID_PPV_ARGS(&data)))) {
+    GlobalFree(mem);
+    return nullptr;
+  }
+  FORMATETC f = format(CF_HDROP);
+  STGMEDIUM m{};
+  m.tymed = TYMED_HGLOBAL;
+  m.hGlobal = mem;
+  if (FAILED(data->SetData(&f, &m, TRUE))) {
+    GlobalFree(mem);
+    return nullptr;
+  }
+  return data.Detach();
+}
 IDataObject* createTextData(const std::wstring& text) {
   std::wstring crlf;
   crlf.reserve(text.size());

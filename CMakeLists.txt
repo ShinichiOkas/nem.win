@@ -185,6 +185,10 @@ target_include_directories(nem-package-test PRIVATE "${NEM_INCLUDE}")
 add_executable(nem-box-test EXCLUDE_FROM_ALL tests/box/main.cpp)
 target_link_libraries(nem-box-test PRIVATE NemBoundary)
 
+# IME（TSF）の検証用の台座: 本物の Ime 層を隠れた窓につなぎ、偽の TIP で TSF の合成を起こす（tests/ime）。出荷しない。build.ps1 -Target nem-ime-harness の時だけ作る
+add_executable(nem-ime-harness EXCLUDE_FROM_ALL tests/ime/main.cpp src/shell/ShellIme.cpp)
+target_link_libraries(nem-ime-harness PRIVATE ole32 uuid user32 oleaut32)
+
 # ヘッダーの依存が取れない状態（configure と build でコンソールのコードページが違う）でコンパイルしない。cmake/check-deps-prefix.cmake
 if(CMAKE_GENERATOR MATCHES "Ninja")
   add_custom_target(nem-deps-check

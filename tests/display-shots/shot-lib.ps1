@@ -64,12 +64,18 @@ function Start-NemShot {
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) $name
     New-Item -ItemType Directory -Force -Path (Join-Path $tmp "nemhome"), (Join-Path $tmp "local") | Out-Null
     $utf8 = New-Object System.Text.UTF8Encoding($false)
-    foreach ($k in $Files.Keys) { [System.IO.File]::WriteAllText((Join-Path $tmp $k), $Files[$k], $utf8) }
+    # Files の名前は一時の置き場からの相対（サブフォルダ可）。内容と Env の値の {TMP} は、その置き場の絶対パス（/ 区切り）に置き換わる
+    $tmpSlash = $tmp.Replace('\', '/')
+    foreach ($k in $Files.Keys) {
+        $dest = Join-Path $tmp $k
+        New-Item -ItemType Directory -Force -Path (Split-Path $dest -Parent) | Out-Null
+        [System.IO.File]::WriteAllText($dest, $Files[$k].Replace("{TMP}", $tmpSlash), $utf8)
+    }
     [System.IO.File]::WriteAllText((Join-Path $tmp "nemhome\init.js"), $Init.Replace("{TMP}", $tmp.Replace('\', '/')), $utf8)
     $bmp = Join-Path $tmp "shot.bmp"
     $envs = @{ NEM_HOME = (Join-Path $tmp "nemhome"); USERPROFILE = $tmp; LOCALAPPDATA = (Join-Path $tmp "local"); NEM_NO_SHELL_REGISTER = "1"
         NEM_NO_CLIPBOARD = "1"; NEM_NO_CREDENTIALS = "1"; NEM_SHELL_OFFSCREEN = "1"; NEM_SNAPSHOT = $bmp; NEM_SHELL_THEME = $Theme; NEM_TEST_SCALE = [string]$Scale }
-    foreach ($k in $Env.Keys) { $envs[$k] = $Env[$k] }
+    foreach ($k in $Env.Keys) { $envs[$k] = ([string]$Env[$k]).Replace("{TMP}", $tmp) }
     $saved = @{}
     foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
     $lock = Enter-NemLock
@@ -139,14 +145,14 @@ function Send-NemChars($s, [string]$Text) {
     Start-Sleep -Milliseconds 300
 }
 
-# モードラインの帯: 下から上へ、左端の画素が一番下（エコーの行）の背景と違う最初の行 = モードラインの下端。戻り値は帯の中ほどの y と、エコー行の上端の y
+# モードラインの帯: 下（エコーの行）から上へ、左端の画素が背景と違う最初の行が帯の下端、そこから上へ背景に戻る手前までが帯。
+# 戻り値は帯の上端・下端・中ほどの y と、エコー行の上端の y（左端 x=2 は本文の字・カーソルより左なので、本文では背景のまま）
 function Get-NemLayout($b) {
     $bg = $b.Px(2, $b.H - 1)
     $y = $b.H - 1
     while ($y -gt 0 -and $b.Px(2, $y) -eq $bg) { $y-- }
     $modeBottom = $y
-    $ref = $b.Px(2, $modeBottom)
     $top = $modeBottom
-    while ($top -gt 0 -and $b.Px(2, $top - 1) -eq $ref) { $top-- }
+    while ($top -gt 0 -and $b.Px(2, $top - 1) -ne $bg) { $top-- }
     return [pscustomobject]@{ Bg = $bg; ModeTop = $top; ModeBottom = $modeBottom; ModeMid = [int](($top + $modeBottom) / 2); EchoTop = $modeBottom + 1 }
 }

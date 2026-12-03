@@ -114,7 +114,9 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL display-shots\verify（実機の見�
 # 端末（偽の PTY）の char・copy モードの実機の比較: 端末のキー処理を名前付きコマンドへ移す前の版（0.1.20）の絵とバイト列（基線 tests\display-shots\term-baseline）と一致
 & $ps -NoProfile -File (Join-Path $root "tests\display-shots\term-compare.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL term-compare（端末の char・copy モードが変更前の版と違う。tests\display-shots\term-compare.ps1）"; exit 1 }
-$work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-regress-" + $PID)
+# IME（TSF）の検証用の台座: 本物の Ime 層を隠れた窓につなぎ、偽の TIP で TSF の合成（開始・更新・確定・取り消し・候補窓の位置・直接の挿入）を起こす（tests\ime。実入力の注入なし）
+& $ps -NoProfile -File (Join-Path $root "tests\ime\run.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL ime-harness（TSF の合成の確かめ。tests\ime\run.ps1 の出力を見る）"; exit 1 }$work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-regress-" + $PID)
 New-Item -ItemType Directory -Force -Path $work, (Join-Path $work "dir\sub") | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $script:failed = 0
