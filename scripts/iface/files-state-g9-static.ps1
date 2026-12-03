@@ -55,7 +55,7 @@ function Test-FsG9Static([hashtable]$Ctx) {
     Ver "§5.1#2" "498aa987" ($steps -and $fatal -and $noMachine) "満たすべき条件の総合"
     Ver "§5.1#3" "5a717ea1" $steps "手順の [n/N] が無い"
     Ver "§5.1#4" "bb4ac44c" (($bat -match ":fail_no_vs") -and ($bat -match ":fail_no_cmake") -and ($bat -match "exit /b 1")) "道具立てが無いとき致命にならない"
-    Ver "§5.1#5" "04adb6d4" $running "稼働中の nem を検出して止めずに致命として終える処理が install.ps1 の最初（ビルドの前）に無い"
+    Ver "§5.1#5" "186acfec" $running "稼働中の nem を検出して止めずに致命として終える処理が install.ps1 の最初（ビルドの前）に無い"
     Ver "§5.1#6" "fb088a1f" $selftest "自己検査（scripts\selftest.ps1）をビルドの前に通し、失敗なら致命にする手順が install.ps1 に無い"
     Ver "§5.1#7" "b15cacf1" $moveAside "実行ファイルを消してから置く処理（File.Delete）が無い・退けて置く Move が残っている"
     Ver "§5.1#8" "d90e6489" (Osd "2") "osdepend に §2（旧い名前の引き継ぎは不要）が無い"

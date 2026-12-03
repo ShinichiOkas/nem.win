@@ -94,9 +94,14 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL bindings-test（bindings.js の読�
 # キー状態と読み取りの順（AD-1 段 2 の独立レビュー A1・A2。nem.mac の台本に載るまでの自前の台本 tests\ad1-state）
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\ad1-state") -CoverageOut (Join-Path $covDir "ad1-state.txt")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL ad1-state（キー状態と読み取りの順の台本。scripts\conformance.ps1 -ScriptDir tests\ad1-state の出力を見る）"; exit 1 }
+# ファイル・保存の台本（tests\files-state）と表の台本（tests\display-table）も、実行器が走らせたコマンドの一覧に入れる
+foreach ($d in "files-state", "display-table") {
+    & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\$d") -CoverageOut (Join-Path $covDir "$d.txt")
+    if ($LASTEXITCODE -ne 0) { Write-Host "FAIL $d（台本。scripts\conformance.ps1 -ScriptDir tests\$d の出力を見る）"; exit 1 }
+}
 # どの台本からも呼ばれないコマンドが 0 件（AD-1: 全コマンドが台本から対話なしで呼べ、確かめられる。conformance.md「全コマンドが台本から走る」。0 件でなければ失敗）。
-# 上の 3 回の実行器が書いた一覧を束ねて、今の exe の登録簿（--dump-registry）と突き合わせる
-& $ps -NoProfile -File (Join-Path $PSScriptRoot "script-coverage.ps1") -Exe $Exe -Files (Join-Path $covDir "spec.txt"), (Join-Path $covDir "setup.txt"), (Join-Path $covDir "ad1-state.txt")
+# 上の実行器が書いた一覧（build\coverage\*.txt）を束ねて、今の exe の登録簿（--dump-registry）と突き合わせる
+& $ps -NoProfile -File (Join-Path $PSScriptRoot "script-coverage.ps1") -Exe $Exe -Files ((Get-ChildItem -LiteralPath $covDir -Filter "*.txt").FullName -join ",")
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL script-coverage（どの台本からも呼ばれないコマンドがある。scripts\script-coverage.ps1 の出力を見て、台本に足す）"; exit 1 }
 & $ps -NoProfile -File (Join-Path $root "tests\script-coverage\run.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL script-coverage の試験（検査が欠けた一覧を見逃す）"; exit 1 }
