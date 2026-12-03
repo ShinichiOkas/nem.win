@@ -531,7 +531,8 @@ key C-g
     # 検索中の describe-bindings・describe-key（ad1-commands §5.1・§5.2・features §9。独立レビューの指摘）: 状態のキーマップ（isearch）の節と SPC .. ~ の行が出る。
     # 検索中は M-x・M-: が検索を終えるので、isearch のキーマップに C-t（describe-bindings）・C-y（describe-key）を足して検索中に呼ぶ。
     # describe-key の次の 1 打（a）は状態のキーマップで引き isearch-printing-char（読み取りは状態より新しい）。検索語は変わらない
-    # describe-bindings の一覧は行数が増える（isearch の割り当て）ので、利用者の割り当て C-t が窓に見える行数に頼らず、*Help* の全体から探す（search-lines）`n    Run-Case "isearch-describe-bindings" @"
+    # describe-bindings の一覧は行数が増える（isearch の割り当て）ので、利用者の割り当て C-t が窓に見える行数に頼らず、*Help* の全体から探す（search-lines）
+    Run-Case "isearch-describe-bindings" @"
     Run-Case "isearch-describe-bindings" @"
 sleep 1500
 key M-:
@@ -550,7 +551,8 @@ key RET
 dump bindings
 "@ @("two a runs the command isearch-printing-char", "echo: BINDINGS-STATE-OK")
 
-    # isearch の C-w の条件（Emacs の isearch--yank-char-or-syntax。issue #61）: char-after かその次の文字が語なら forward-word、そうでなければ 1 文字。直前の文字は見ない
+    # isearch の C-w の条件（Emacs の isearch--yank-char-or-syntax。issue #61）: char-after かその次の文字が語なら forward-word、そうでなければ 1 文字。直前の文字は見ない。
+    # 空白 1 字を取り込んだ後の一致は、ゆるい空白（search-whitespace-regexp の [ \t]+。isearch-lax-whitespace の既定は有効）で空白の連なり全部（foo  bar は 3-5）になる
     Run-Case "isearch-cw-emacs" @"
 sleep 1500
 key M-:
@@ -580,7 +582,7 @@ key C-g
 "@ @(
         "| foo, bar    <cursor 4>    <region 3-4>    <isearch 3-4>", "echo: I-search: ,",
         "| (foo    <cursor 4>    <region 0-4>    <isearch 0-4>", "echo: I-search: (foo",
-        "| foo  bar    <cursor 4>    <region 3-4>    <isearch 3-4>", "echo: I-search:  "
+        "| foo  bar    <cursor 5>    <region 3-5>    <isearch 3-5>", "echo: I-search:  "
     )
 
     # C-SPC を続けて打つとマークを積まず領域の有効・無効を切り替える（Emacs の set-mark-command。concepts §4.2。独立レビュー F1）
