@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdio>
 #include <optional>
 #include <string>
 #include <thread>
@@ -65,7 +66,17 @@ void installFakeTerminal(const wchar_t* variable, const std::wstring& cwd) {
     r.error = L"偽の実行の間は子を起こしません";
     return r;
   };
-  nem::fakeproc::ptyWrite() = [](const std::string&) {};
+  // 子へ書くはずのバイト列は捨てる。NEM_TEST_PTY_LOG=<ファイル> があれば追記する（端末のキー処理の前後を実機で比べる確かめ。試験の形だけ）
+  nem::fakeproc::ptyWrite() = [](const std::string& bytes) {
+    wchar_t path[32768];
+    const DWORD n = GetEnvironmentVariableW(L"NEM_TEST_PTY_LOG", path, 32768);
+    if (n == 0 || n >= 32768) return;
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, path, L"ab") == 0 && f) {
+      fwrite(bytes.data(), 1, bytes.size(), f);
+      fclose(f);
+    }
+  };
   wchar_t path[32768];
   const DWORD n = GetEnvironmentVariableW(variable, path, 32768);
   if (n == 0 || n >= 32768) return;

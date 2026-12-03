@@ -108,6 +108,12 @@ if ($LASTEXITCODE -ne 0) { Write-Host "FAIL script-coverage の試験（検査�
 # ファイル・保存・IME・JS の回復（S-28・S-30・S-37・S-39・S-48・S-62）: 台本 tests\files-state・tests\conformance-setup と、自動の打鍵（scripts\files-state-test.ps1）
 & $ps -NoProfile -File (Join-Path $PSScriptRoot "files-state-test.ps1") -Exe $Exe
 if ($LASTEXITCODE -ne 0) { Write-Host "FAIL files-state-test（scripts\files-state-test.ps1 の出力を見る）"; exit 1 }
+# 実機の見え方（画面の外の窓の撮影＋画素の確かめ）: モードラインのクリック・ドラッグ・highlight-regexp・*Occur*・warning の橙の太字・JS の時間切れの回復後の顔（明暗）
+& $ps -NoProfile -File (Join-Path $root "tests\display-shots\verify.ps1") -Exe $Exe
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL display-shots\verify（実機の見え方。tests\display-shots\verify.ps1 の出力と build\verify-shots の絵を見る）"; exit 1 }
+# 端末（偽の PTY）の char・copy モードの実機の比較: 端末のキー処理を名前付きコマンドへ移す前の版（0.1.20）の絵とバイト列（基線 tests\display-shots\term-baseline）と一致
+& $ps -NoProfile -File (Join-Path $root "tests\display-shots\term-compare.ps1") -Exe $Exe
+if ($LASTEXITCODE -ne 0) { Write-Host "FAIL term-compare（端末の char・copy モードが変更前の版と違う。tests\display-shots\term-compare.ps1）"; exit 1 }
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-regress-" + $PID)
 New-Item -ItemType Directory -Force -Path $work, (Join-Path $work "dir\sub") | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)

@@ -23,6 +23,9 @@ if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
     $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if (-not $vs) { Write-Host "[build] FAIL: Visual Studio Build Tools not found"; exit 1 }
     $devcmd = Join-Path $vs "Common7\Tools\VsDevCmd.bat"
+    # VsDevCmd.bat は PATH 上の vswhere.exe を探し、無いと標準エラーに「認識されていません」を出す（Windows PowerShell 5.1 は $ErrorActionPreference=Stop で
+    # これを例外にして、ビルド・配置が失敗する。worktree でのビルドで出た）。先に vswhere の場所を PATH へ足す
+    $env:PATH = (Split-Path $vswhere -Parent) + ";" + $env:PATH
     $lines = cmd /c "`"$devcmd`" -arch=x64 -host_arch=x64 -no_logo && set"
     foreach ($l in $lines) {
         $i = $l.IndexOf('=')

@@ -1,0 +1,152 @@
+﻿# 実機の撮影の共通部品（dot-source して使う）。nem.exe を試験の形（画面の外・前面もキー入力も取らない・NEM_SNAPSHOT）で起こし、
+# 窓へ PostMessage（合成のマウス・文字）を送り、描いた絵（スワップチェーンのバックバッファを中で BMP に書いたもの。
+# PrintWindow・画面の写しではない。エコー・モードラインも写る）を段ごとに取り、画素の数で比べる。
+# SendInput・SendKeys・keybd_event・SetCursorPos・mouse_event は使わない。起こしたプロセスだけを終わらせる。
+Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+public static class NemShotWin {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", EntryPoint="PostMessageW")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public static IntPtr Find(uint pid) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) { found = h; return false; } return true; }, IntPtr.Zero);
+    return found;
+  }
+  public static IntPtr Lp(int x, int y) { return (IntPtr)(((y & 0xFFFF) << 16) | (x & 0xFFFF)); }
+}
+// 32 ビットの BMP（上から下。NEM_SNAPSHOT の書き方）
+public class NemBmp {
+  public int W, H; public byte[] D;
+  public static NemBmp Load(string path) {
+    byte[] b;
+    try { using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { b = new byte[fs.Length]; int n = 0; while (n < b.Length) { int r = fs.Read(b, n, b.Length - n); if (r <= 0) break; n += r; } if (n != b.Length) return null; } }
+    catch (IOException) { return null; }
+    if (b.Length < 54 || b[0] != 0x42 || b[1] != 0x4D) return null;
+    int off = BitConverter.ToInt32(b, 10), w = BitConverter.ToInt32(b, 18), h = -BitConverter.ToInt32(b, 22);
+    if (w <= 0 || h <= 0 || b.Length != off + (long)w * h * 4) return null;   // 書きかけ
+    var o = new NemBmp { W = w, H = h, D = new byte[(long)w * h * 4] };
+    Array.Copy(b, off, o.D, 0, o.D.Length);
+    return o;
+  }
+  public int Px(int x, int y) { int i = (y * W + x) * 4; return (D[i + 2] << 16) | (D[i + 1] << 8) | D[i]; }
+  static bool Near(int a, int b, int tol) { return Math.Abs(((a >> 16) & 255) - ((b >> 16) & 255)) <= tol && Math.Abs(((a >> 8) & 255) - ((b >> 8) & 255)) <= tol && Math.Abs((a & 255) - (b & 255)) <= tol; }
+  public int Count(int x0, int y0, int x1, int y1, int rgb, int tol) {
+    int c = 0;
+    for (int y = Math.Max(0, y0); y < Math.Min(H, y1); y++) for (int x = Math.Max(0, x0); x < Math.Min(W, x1); x++) if (Near(Px(x, y), rgb, tol)) c++;
+    return c;
+  }
+  public int Diff(NemBmp o, int x0, int y0, int x1, int y1) {
+    if (o == null || o.W != W || o.H != H) return int.MaxValue;
+    int c = 0;
+    for (int y = Math.Max(0, y0); y < Math.Min(H, y1); y++) for (int x = Math.Max(0, x0); x < Math.Min(W, x1); x++) if (Px(x, y) != o.Px(x, y)) c++;
+    return c;
+  }
+  // 暗い所と明るい所の差が大きい画素（字）の数。背景色 bg から tol を超えて違う画素
+  public int NotBg(int x0, int y0, int x1, int y1, int bg, int tol) {
+    int c = 0;
+    for (int y = Math.Max(0, y0); y < Math.Min(H, y1); y++) for (int x = Math.Max(0, x0); x < Math.Min(W, x1); x++) if (!Near(Px(x, y), bg, tol)) c++;
+    return c;
+  }
+}
+"@
+
+$script:NemShotTmpRoot = $null
+
+function Start-NemShot {
+    param([string]$Exe, [string]$Init, [string]$Theme = "light", [hashtable]$Env = @{}, [hashtable]$Files = @{}, [int]$Scale = 100)
+    $name = "nemshot-" + $PID + "-" + [guid]::NewGuid().ToString("N").Substring(0, 8)
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) $name
+    New-Item -ItemType Directory -Force -Path (Join-Path $tmp "nemhome"), (Join-Path $tmp "local") | Out-Null
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    foreach ($k in $Files.Keys) { [System.IO.File]::WriteAllText((Join-Path $tmp $k), $Files[$k], $utf8) }
+    [System.IO.File]::WriteAllText((Join-Path $tmp "nemhome\init.js"), $Init.Replace("{TMP}", $tmp.Replace('\', '/')), $utf8)
+    $bmp = Join-Path $tmp "shot.bmp"
+    $envs = @{ NEM_HOME = (Join-Path $tmp "nemhome"); USERPROFILE = $tmp; LOCALAPPDATA = (Join-Path $tmp "local"); NEM_NO_SHELL_REGISTER = "1"
+        NEM_NO_CLIPBOARD = "1"; NEM_NO_CREDENTIALS = "1"; NEM_SHELL_OFFSCREEN = "1"; NEM_SNAPSHOT = $bmp; NEM_SHELL_THEME = $Theme; NEM_TEST_SCALE = [string]$Scale }
+    foreach ($k in $Env.Keys) { $envs[$k] = $Env[$k] }
+    $saved = @{}
+    foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
+    $lock = Enter-NemLock
+    $p = $null
+    try {
+        $p = Start-Process -FilePath $Exe -WorkingDirectory $tmp -PassThru
+        $null = $p.Handle
+    } finally {
+        foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
+    }
+    $h = [IntPtr]::Zero
+    for ($i = 0; $i -lt 200 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 50; if ($p.HasExited) { break }; $h = [NemShotWin]::Find([uint32]$p.Id) }
+    return [pscustomobject]@{ Process = $p; Hwnd = $h; Tmp = $tmp; Bmp = $bmp; Lock = $lock; Name = $name }
+}
+
+function Stop-NemShot($s) {
+    if ($s.Process -and -not $s.Process.HasExited) {
+        if ($s.Hwnd -ne [IntPtr]::Zero) { [NemShotWin]::PostMessage($s.Hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
+        if (-not $s.Process.WaitForExit(4000)) { $s.Process.Kill(); $s.Process.WaitForExit(5000) | Out-Null }   # この台本が起こした窓だけ
+    }
+    Exit-NemLock $s.Lock
+    Remove-Item -LiteralPath $s.Tmp -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# 描いた絵が落ち着くまで待って（同じ絵が 2 回続き、かつ $Ready が真）取る。起動の直後は JS の init.js が済むまで別の絵（*scratch*）で
+# 落ち着くので、$Ready（絵を受けて真偽を返す。既定: 本文に字がある）が真になるまで待つ。無ければ最後の絵（または $null）
+function Get-NemBmp($s, [int]$SettleMs = 500, [int]$TimeoutMs = 20000, [scriptblock]$Ready = $null) {
+    $until = [DateTime]::UtcNow.AddMilliseconds($TimeoutMs)
+    $prev = $null
+    $last = $null
+    while ([DateTime]::UtcNow -lt $until) {
+        Start-Sleep -Milliseconds $SettleMs
+        $b = [NemBmp]::Load($s.Bmp)
+        if ($b) { $last = $b }
+        if ($b -and $prev -and $b.Diff($prev, 0, 0, $b.W, $b.H) -eq 0) {
+            if (-not $Ready -or (& $Ready $b)) { return $b }
+        }
+        $prev = $b
+    }
+    return $last
+}
+
+function Save-NemPng($b, [string]$Png) {
+    $bm = New-Object System.Drawing.Bitmap($b.W, $b.H, [System.Drawing.Imaging.PixelFormat]::Format32bppRgb)
+    $r = New-Object System.Drawing.Rectangle(0, 0, $b.W, $b.H)
+    $d = $bm.LockBits($r, [System.Drawing.Imaging.ImageLockMode]::WriteOnly, $bm.PixelFormat)
+    [System.Runtime.InteropServices.Marshal]::Copy($b.D, 0, $d.Scan0, $b.D.Length)
+    $bm.UnlockBits($d)
+    $bm.Save($Png, [System.Drawing.Imaging.ImageFormat]::Png)
+    $bm.Dispose()
+}
+
+# 合成のマウス（PostMessage）。kind: down|up|move|dbl。ボタンは左
+function Send-NemMouse($s, [string]$Kind, [int]$X, [int]$Y, [bool]$Held = $false) {
+    $lp = [NemShotWin]::Lp($X, $Y)
+    switch ($Kind) {
+        "down" { [NemShotWin]::PostMessage($s.Hwnd, 0x0201, [IntPtr]1, $lp) | Out-Null }
+        "up"   { [NemShotWin]::PostMessage($s.Hwnd, 0x0202, [IntPtr]0, $lp) | Out-Null }
+        "move" { [NemShotWin]::PostMessage($s.Hwnd, 0x0200, $(if ($Held) { [IntPtr]1 } else { [IntPtr]0 }), $lp) | Out-Null }
+        "dbl"  { [NemShotWin]::PostMessage($s.Hwnd, 0x0203, [IntPtr]1, $lp) | Out-Null }
+    }
+    Start-Sleep -Milliseconds 40
+}
+
+function Send-NemChars($s, [string]$Text) {
+    foreach ($c in $Text.ToCharArray()) { [NemShotWin]::PostMessage($s.Hwnd, 0x0102, [IntPtr][int]$c, [IntPtr]1) | Out-Null; Start-Sleep -Milliseconds 15 }
+    Start-Sleep -Milliseconds 300
+}
+
+# モードラインの帯: 下から上へ、左端の画素が一番下（エコーの行）の背景と違う最初の行 = モードラインの下端。戻り値は帯の中ほどの y と、エコー行の上端の y
+function Get-NemLayout($b) {
+    $bg = $b.Px(2, $b.H - 1)
+    $y = $b.H - 1
+    while ($y -gt 0 -and $b.Px(2, $y) -eq $bg) { $y-- }
+    $modeBottom = $y
+    $ref = $b.Px(2, $modeBottom)
+    $top = $modeBottom
+    while ($top -gt 0 -and $b.Px(2, $top - 1) -eq $ref) { $top-- }
+    return [pscustomobject]@{ Bg = $bg; ModeTop = $top; ModeBottom = $modeBottom; ModeMid = [int](($top + $modeBottom) / 2); EchoTop = $modeBottom + 1 }
+}
