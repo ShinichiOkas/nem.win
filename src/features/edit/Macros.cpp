@@ -279,25 +279,37 @@ void registerMacroCommands(Editor& ed) {
    public:
     std::wstring keymapName() const override { return L"kmacro-repeat"; }
   };
-  ed.implement(L"call-last-kbd-macro", nothing([e, callLast](const CallContext& c) {
-                 // 繰り返しのキーは、マクロを流す前に決める（流すと「いまのコマンドを呼んだキー」が変わる）
-                 const auto again = e->keyState<KmacroRepeatState>();
-                 std::wstring repeatKey;
-                 if (c.calledInteractively && (again || e->lastCommandKeyCount() >= 2)) repeatKey = e->lastCommandEvent();
-                 if (again) e->popKeyState(again.get());  // 直前の繰り返しは、この呼び出しが置き換える
+  // 繰り返しの状態に入る（call-last-kbd-macro と kmacro-end-or-call-macro が共通に使う。Emacs はどちらも kmacro-call-macro へ行く）。
+  // 繰り返しのキーは、マクロを流す前に決める（流すと「いまのコマンドを呼んだキー」が変わる）。決めたら直前の繰り返しの状態を外す
+  auto repeatKeyBeforeRun = [e](const CallContext& c) {
+    const auto again = e->keyState<KmacroRepeatState>();
+    std::wstring repeatKey;
+    if (c.calledInteractively && (again || e->lastCommandKeyCount() >= 2)) repeatKey = e->lastCommandEvent();
+    if (again) e->popKeyState(again.get());  // 直前の繰り返しは、この呼び出しが置き換える
+    return repeatKey;
+  };
+  auto enterRepeat = [e](const std::wstring& repeatKey, bool keepMessage = false) {
+    if (repeatKey.empty()) return;
+    // keepMessage: 出ている文言（終えたときの「Keyboard macro defined」）を残す（Emacs は (unless (current-message) (message …))）
+    if (!(keepMessage && !e->currentMessage().empty())) e->message(L"(Type " + repeatKey + L" to repeat macro)");
+    e->pushKeyState(std::make_shared<KmacroRepeatState>(), repeatKey);
+  };
+  ed.implement(L"call-last-kbd-macro", nothing([callLast, repeatKeyBeforeRun, enterRepeat](const CallContext& c) {
+                 const std::wstring repeatKey = repeatKeyBeforeRun(c);
                  callLast(c.integer(L"count", 1));
-                 if (!repeatKey.empty()) {
-                   e->message(L"(Type " + repeatKey + L" to repeat macro)");
-                   e->pushKeyState(std::make_shared<KmacroRepeatState>(), repeatKey);
-                 }
+                 enterRepeat(repeatKey);
                }));
   ed.implement(L"kmacro-start-or-end", nothing([s, start, finish](const CallContext&) {
                  if (s->recording) finish();
                  else start(false);
                }));
-  ed.implement(L"kmacro-end-or-call-macro", nothing([s, finish, callLast](const CallContext& c) {
-                 if (s->recording) finish();
+  // 記録中なら終える・そうでなければ流す。どちらも、キー列（2 打以上）で呼ばれたときは繰り返しのキーを作る（kmacro-call-macro。1 打の F4 は作らない）
+  ed.implement(L"kmacro-end-or-call-macro", nothing([s, finish, callLast, repeatKeyBeforeRun, enterRepeat](const CallContext& c) {
+                 const std::wstring repeatKey = repeatKeyBeforeRun(c);
+                 const bool ending = s->recording;
+                 if (ending) finish();
                  else callLast(c.integer(L"count", 1));
+                 enterRepeat(repeatKey, ending);
                }));
 
   // ---------------------------------------------------------------- 見る
