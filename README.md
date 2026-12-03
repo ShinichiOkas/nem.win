@@ -32,7 +32,7 @@ JS エンジンは Windows 標準の WebView2 ランタイム（Edge の V8・W-
 |---|---|
 | `scripts\conformance.ps1` | 共通仕様の台本と、登録簿の突き合わせ（窓を出さない） |
 | `scripts\conformance.ps1 -ScriptDir tests\display-table -SkipRegistry` | 表の見え方の台本 |
-| `scripts\regress.ps1 -Exe build\nem.exe` | 全体の回帰。`exit 0` は「使う exe が今の作業ツリーのコアのソースから作られた物（`scripts\lib\exe-fresh.ps1`）で、全 58 段が通った」の意味。iface-diff は全 21 種類を実機つき・写しの再利用なし（`-Fresh`。約 7 分）で 1 回、tests・scripts の試験の入口は regress が呼ぶか先頭の EXCLUDE の表に理由つきで載るか（孤児 0）、Run-Case は drive の失敗も失敗。**所要は約 35 分**（2026-12-03 の実測 2,075 秒。前は 23〜35 分）。各段の出力は `out\regress-logs\<段>.log`、最後に失敗段の末尾 40 行・取り直し（RETRY）・段ごとの所要を出す |
+| `scripts\regress.ps1 -Exe build\nem.exe` | 全体の回帰。`exit 0` は「使う exe が今の作業ツリーのコアのソースから作られた物（`scripts\lib\exe-fresh.ps1`）で、全 60 段が通った」の意味。使う exe の隣の built-in JS が pin と 1 バイトも違わないこと（`exe-builtin-bytes`・#121）、孤児の検査は構文木で取った呼びの形だけを数える（#123）、drive の失敗は全入口が判定する（#122）、応答しない exe は上限内に失敗（`tests\regress-exe`）。iface-diff は全 21 種類を実機つき・写しの再利用なし（`-Fresh`。約 7 分）で 1 回、tests・scripts の試験の入口は regress が呼ぶか先頭の EXCLUDE の表に理由つきで載るか（孤児 0）、Run-Case は drive の失敗も失敗。**所要は約 37 分**（2026-12-03 の実測 2,221 秒・クリーンビルド別に 44 秒。前は 23〜35 分）。各段の出力は `out\regress-logs\<段>.log`、最後に失敗段の末尾 40 行・取り直し（RETRY）・段ごとの所要を出す |
 | `scripts\spec-test.ps1`（pwsh） | 手元の振る舞いの台本（`scripts\spec-tests\`） |
 | `tests\long-line-ime\check.ps1`（pwsh） | 長い行の日本語入力 |
 | `tests\builtin-bytes\check.ps1` | built-in の JS が nem.mac の pin の blob（と、nem.win が足した `resources\scripts\`）と 1 バイトも違わないこと（作業ツリーでなく pin） |
