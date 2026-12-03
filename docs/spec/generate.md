@@ -148,7 +148,7 @@ const r = await nem.generate({
 2. 知らない鍵 → `generate: 知らない引数 <k>`（鍵の順は JS のオブジェクトの順）
 3. 型の違い → `generate: 引数 <k> は <型> です（<値の JSON>）`（型の名前は `string`・`integer`・`array`）。`tools` の要素の型は §2.3
 4. `messages` が無い → `generate: 引数 messages が要ります`。空 → `generate: messages が空です`
-5. 発言の形（前置き `generate: messages[<i>] `。**以下の 5 つ**）: `は object です`・`role は user・assistant・tool のどれかです`・`content は文字列です`・`toolCalls は {id, name, arguments} の配列です`（`assistant` だけ）・`tool には toolCallId と name が要ります`（空文字も）。`toolCalls[].arguments` に JSON にできない値があれば `generate: messages[<i>].toolCalls[].arguments に JSON にできない値があります（<typeof>）`（数なら `…に JSON にできない数があります`）。続けて、最後が `assistant` → `generate: messages の最後は assistant にできません`
+5. 発言の形（前置き `generate: messages[<i>] `。**以下の 5 つ**）: `は object です`・`role は user・assistant・tool のどれかです`・`content は文字列です`・`toolCalls は {id, name, arguments} の配列です`（`assistant` だけ）・`tool には toolCallId と name が要ります`（空文字も）。`toolCalls[].arguments` に JSON にできない値があれば `generate: messages[<i>].toolCalls[].arguments<道筋> に JSON にできない値があります（<typeof>）`（数なら `…<道筋> に JSON にできない数があります`）。`<道筋>` は問題の値までの入れ子の道筋で、オブジェクトのキーは `.キー`・配列の要素は `[番号]` を外側から順に続ける（例: `…arguments.x[1].y に JSON にできない値があります（function）`）。`arguments` は必ず object なので、`<道筋>` は 1 つ以上付く。続けて、最後が `assistant` → `generate: messages の最後は assistant にできません`
 6. `js-generate` が `nil` → `generate: 設定 js-generate が nil です（M-x set-option js-generate t）`
 7. 知らない提供元 → `<名前>: 知らない提供元`
 8. 提供元の制限（gemini・端末内モデルのツール・複数回など。§2.4）

@@ -611,7 +611,7 @@ const r = await nem.generate({provider: "anthropic", model: "claude-opus-5-5", s
 2. `generate: 知らない引数 <k>`
 3. `generate: 引数 <k> は <string|integer|array> です（<値の JSON>）`・`generate: 引数 tools は string の array です（<JSON>）`
 4. `generate: 引数 messages が要ります`・`generate: messages が空です`
-5. `generate: messages[<i>] ` に続けて `は object です`・`role は user・assistant・tool のどれかです`・`content は文字列です`・`toolCalls は {id, name, arguments} の配列です`・`tool には toolCallId と name が要ります`（空文字も）。`arguments` に JSON にできない値は `generate: messages[<i>].toolCalls[].arguments に JSON にできない値があります（<typeof>）`（数は `…数があります`）。最後が assistant → `generate: messages の最後は assistant にできません`
+5. `generate: messages[<i>] ` に続けて `は object です`・`role は user・assistant・tool のどれかです`・`content は文字列です`・`toolCalls は {id, name, arguments} の配列です`・`tool には toolCallId と name が要ります`（空文字も）。`arguments` に JSON にできない値は `generate: messages[<i>].toolCalls[].arguments<道筋> に JSON にできない値があります（<typeof>）`（数は `…<道筋> に JSON にできない数があります`）。`<道筋>` は問題の値までの入れ子の道筋（オブジェクトのキーは `.キー`・配列の要素は `[番号]`。1 つ以上付く。例: `.x[1].y`）。最後が assistant → `generate: messages の最後は assistant にできません`
 6. `generate: 設定 js-generate が nil です（M-x set-option js-generate t）`
 7. `<名前>: 知らない提供元`
 8. `未実装: <gemini|apple> のツールコール（M-x llm-select-provider で ollama・anthropic・openai・grok を選ぶ）`・apple に複数の発言を渡したときの誤り（「1 回きりの文章の生成だけです（messages は user の発言 1 つ）」の旨。表示名つきの文言は osdepend）

@@ -1,4 +1,3 @@
 # 仕様（nem.mac の docs/spec）が nem.win の決定・仕様の他の章に古い物。ID<TAB>#nem.mac の issue<TAB>理由
 # nem.win の合否に入れない。nem.mac 側が直ったら（nem.win が docs/spec の写しを更新したら）この行は消す（差が無くなると「古い項」として失敗する）
 
-win:ai.attr.msg:generate: messages[<i>].toolCalls[].arguments に JSON にできない値があります（<typeof>）.inImpl	#11	arguments は必ず object なので、問題の値までの入れ子の道筋（.キー・[番号]）が文言に付く。仕様の雛形にはそれが無く、実機の出力に現れようがない（generate.md §2.5 の 5・js-api.md §3.11 の 5）
