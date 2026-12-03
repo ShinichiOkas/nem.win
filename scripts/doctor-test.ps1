@@ -24,7 +24,7 @@ $server = $null
 $code = 0
 $saved = [Environment]::GetEnvironmentVariable("NEM_TEST_AI_ENDPOINT")
 try {
-    $server = Start-Process -FilePath "python" -ArgumentList "-I", "`"$fake`"", "`"$(Join-Path $dir 'replies.json')`"", "`"$logFile`"", "`"$portFile`"" -PassThru -WindowStyle Hidden
+    $server = Start-Process -FilePath "python" -ArgumentList "-I", "`"$fake`"", "`"$(Join-Path $dir 'fake\replies.json')`"", "`"$logFile`"", "`"$portFile`"" -PassThru -WindowStyle Hidden
     $until = (Get-Date).AddSeconds(15)
     while (-not (Test-Path -LiteralPath $portFile) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 100 }
     Start-Sleep -Milliseconds 200
