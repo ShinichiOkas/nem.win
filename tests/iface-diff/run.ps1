@@ -20,6 +20,12 @@ function Fresh([string]$name) {
         New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
         Copy-Item -LiteralPath (Join-Path $repo $f) -Destination $dst
     }
+    # 仕様の js-api.md は defineMajorMode の revert・setFace の dim・inverse を持つ（nem.win と差が無い）。試験は「差が 3 件ある」状態を作るために、写しの仕様からその 3 つの鍵を消す
+    $spec = Join-Path $r "docs\spec\js-api.md"
+    $t = [System.IO.File]::ReadAllText($spec, $u8)
+    $t = [regex]::Replace($t, '(?m)^\| `revert` \|[^\r\n]*(\r?\n)', "")
+    $t = $t.Replace('・`dim`・`inverse`', "")
+    [System.IO.File]::WriteAllText($spec, $t, $u8)
     New-Item -ItemType Directory -Force -Path (Join-Path $r "docs\osdepend"), (Join-Path $r "docs\spec-audit") | Out-Null
     return $r
 }
