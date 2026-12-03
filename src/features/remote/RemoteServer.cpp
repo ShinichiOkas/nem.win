@@ -1,6 +1,7 @@
 // NemCore: 外部操作の口（AD-3・remote-mcp.md）の実装。Win32 の窓・描画には依存しない（Winsock2 と ACL のみ）。
 #include "RemoteServer.h"
 #include "nem/core/Persist.h"
+#include "../../core/Declarations.h"
 
 #include <winsock2.h>
 #include <afunix.h>
@@ -402,21 +403,25 @@ std::string handleLine(const RemoteHost& h, const std::string& lineUtf8, const s
 
 // ---- 静的な表 ----
 
+// 外の口が効かせる集合は、宣言の表（core/Declarations.cpp の remote 区分）の 1 か所から作る。別の場所に写しを持たない
 const std::set<std::wstring>& RemoteServer::readCommands() {
-    static const std::set<std::wstring> s = {
-        L"buffer-list", L"buffer-info", L"buffer-lines", L"search-lines", L"buffer-substring", L"buffer-name",
-        L"point", L"region", L"window-list", L"frame-list", L"current-message", L"mode-info", L"describe-command",
-        L"get-option", L"list-options", L"project-info", L"dired-list", L"kbd-macro-contents", L"ai-status", L"pwd",
-        L"terminal-screen", L"minibuffer-history", L"completing-read-candidates", L"describe-coding-system",
-        L"sleep-for", L"buffer-string",
-    };
+    static const std::set<std::wstring> s = [] {
+        std::set<std::wstring> r;
+        for (const auto& c : nem::core::commandDecls())
+            if (std::wstring(c.remote) == L"read") r.insert(c.name);
+        return r;
+    }();
     return s;
 }
 
 const std::set<std::wstring>& RemoteServer::neverCommands() {
-    static const std::set<std::wstring> s = {
-        L"save-buffers-kill-terminal", L"llm-set-api-key", L"ui-key-event", L"ui-mouse-event",
-    };
+    static const std::set<std::wstring> s = [] {
+        std::set<std::wstring> r;
+        for (const auto& c : nem::core::commandDecls())
+            if (std::wstring(c.remote) == L"never") r.insert(c.name);
+        for (const wchar_t* n : nem::core::reservedNeverNames()) r.insert(n);
+        return r;
+    }();
     return s;
 }
 

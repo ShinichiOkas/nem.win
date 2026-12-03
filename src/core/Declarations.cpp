@@ -368,36 +368,24 @@ const std::vector<CommandDecl>& commandDecls() {
   return table;
 }
 
+const std::vector<const wchar_t*>& reservedNeverNames() {
+  static const std::vector<const wchar_t*> names = {L"ui-key-event", L"ui-mouse-event"};
+  return names;
+}
+
 const std::vector<OptionRow>& optionDecls() {
   static const std::vector<OptionRow> table = {
-      {L"ai-max-steps", L"integer", L"40", L"M-x ai が LLM と往復する回数の上限", L"global", L"ai"},
-      {L"ai-preset", L"string", L"\"default\"", L"M-x ai の組（指示とツール。nem.defineAIPreset で定義。同梱は Resources/modes/ai-presets.js）", L"global", L"ai"},
-      {L"c-basic-offset", L"integer", L"4", L"C 系のモードの字下げの幅（桁数）", L"buffer", L"c"},
       {L"compilation-error-regexp", L"string", L"\"^(?:\\\\s*-->\\\\s*)?((?:[A-Za-z]:)?[^\\\\s:][^:\\\\n]*?)[:(](\\\\d+)(?:[:,](\\\\d+))?\\\\)?(?::|\\\\s|$)\"", L"*compilation* でエラーの場所の行を見分ける正規表現（ICU）。組 1 ファイル・2 行・3 桁（任意）", L"global", L"compile"},
-      {L"delete-by-moving-to-trash", L"boolean", L"true", L"Dired の x で消すとき、ゴミ箱へ移す（nil ならすぐ消す）", L"global", L"dired"},
       {L"display-line-numbers", L"boolean", L"false", L"左の欄に行番号を出す（M-x display-line-numbers-mode はいまのバッファだけを切り替える）", L"buffer", L"display"},
       {L"doctor-max-history", L"integer", L"40", L"M-x doctor が覚えておく発言の数の上限（利用者と AI の発言の合計）。超えた古い発言から落とす", L"global", L"doctor"},
       {L"doctor-system", L"string", L"\"あなたはテキストエディタ nem の中で会話する聞き役のアシスタントです。日本語で、短く簡潔に、親しみやすく答えてください。\"", L"M-x doctor が LLM へ渡す指示（system）。空なら渡さない", L"global", L"doctor"},
-      {L"fill-column", L"integer", L"70", L"M-q で詰め直す幅（桁数）", L"buffer", L"editing"},
-      {L"font-family", L"string", L"\"\"", L"フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）", L"global", L"display"},
-      {L"font-size", L"integer", L"13", L"文字の大きさ（ポイント）", L"global", L"display"},
-      {L"grep-command", L"string", L"\"grep -rnHI --exclude-dir=.git -e\"", L"M-x grep が走らせるコマンド（後ろに探す語と場所が付く。ripgrep なら rg -n --no-heading --color=never -e）", L"global", L"grep"},
       {L"grep-result-regexp", L"string", L"\"^(?:\\\\s*-->\\\\s*)?((?:[A-Za-z]:)?[^\\\\s:][^:\\\\n]*?)[:(](\\\\d+)(?:[:,](\\\\d+))?\\\\)?(?::|\\\\s|$)\"", L"*grep* で結果の行を見分ける正規表現（ICU）。組 1 ファイル・2 行・3 桁（任意）", L"global", L"grep"},
-      {L"indent-tabs-mode", L"boolean", L"false", L"字下げにタブ文字を使う（nil なら空白だけ）", L"buffer", L"editing"},
-      {L"js-generate", L"boolean", L"true", L"JS の nem.generate（LLM を 1 回呼ぶ）を許す。nil なら棄却する。送るたびにエコーと *Generate* に出る", L"global", L"ai"},
       {L"line-move-visual", L"boolean", L"true", L"C-n・C-p を画面の行で動かす（折り返した行の中も動く。nil なら論理行）", L"buffer", L"editing"},
       {L"llm-default-models", L"object", L"{\"anthropic\":\"claude-opus-5-5\",\"apple\":\"system\",\"gemini\":\"gemini-2.5-pro\",\"grok\":\"grok-4\",\"ollama\":\"gemma4:31b-cloud\",\"openai\":\"gpt-5\"}", L"提供元ごとの既定のモデル（提供元 → モデル名）。M-x llm-set-model で選んだモデルが優先する。空なら ollama は最初のモデル", L"global", L"ai"},
       {L"llm-instructions", L"string", L"\"あなたはテキストエディタに組み込まれたアシスタントです。利用者が渡したテキストに応答してください。\\n応答は、エディタ上でそのテキストと置き換えられます。前置き・説明・引用符を付けず、置き換える本文だけを返してください。\"", L"M-x llm（M-x siri）が領域と一緒に渡す指示（system）。応答で領域を置き換える前提で書く", L"global", L"ai"},
       {L"mouse-drag-and-drop-region", L"boolean", L"false", L"選んだ範囲（領域）の文字を、押して引いて Emacs の中で動かす（Emacs の mouse-drag-and-drop-region）。nil なら範囲の中から引いても範囲を選び直す", L"global", L"editing"},
       {L"mouse-drag-and-drop-region-cross-program", L"boolean", L"false", L"mouse-drag-and-drop-region が真のとき、範囲を別のプログラムへ引き出せる（OS のドラッグ。Emacs の mouse-drag-and-drop-region-cross-program）。nil なら Emacs の中だけ", L"global", L"editing"},
-      {L"package-load-list", L"array", L"\"all\"", L"読む user package。\"all\"（全部）・\"名前\"（その名前を読む）・\"!名前\"（読まない）の文字列の配列（変えたら nem を起動し直す。built-in package には効かない）", L"global", L"package"},
-      {L"remote-allow-write", L"boolean", L"false", L"外（nem-mcp・Claude Code など）から、バッファを書き換えるコマンドも呼べるようにする（nil なら読むだけ）", L"global", L"remote"},
-      {L"remote-enabled", L"boolean", L"true", L"起動時に状態の置き場の nem.sock を開いて外からのコマンドを受ける（変えたら nem を起動し直す）", L"global", L"remote"},
-      {L"savehist-mode", L"boolean", L"true", L"ミニバッファの履歴（M-x・ファイル名・grep・AI の依頼など）を状態の置き場の history.json に残し、次に起動したときも M-p で使えるようにする", L"global", L"editing"},
-      {L"shell-command-timeout", L"integer", L"30", L"M-! と M-| がコマンドの終わりを待つ秒数（過ぎたら止める）", L"global", L"shell"},
-      {L"tab-width", L"integer", L"8", L"タブ文字の幅（桁数）", L"buffer", L"editing"},
       {L"truncate-lines", L"boolean", L"false", L"長い行を折り返さず、横にスクロールして見せる（nil なら折り返す。C-x x t で切り替え）", L"buffer", L"display"},
-      {L"user-scripts-directory", L"string", L"\"~/.nem/scripts\"", L"利用者の JS（user package）を置く場所。直下の *.js を名前順に起動時に読む（変えたら nem を起動し直す。custom.json の値だけが効く）", L"global", L"package"},
   };
   return table;
 }

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cwctype>
 
+#include "../compile/NativeGrep.h"
 #include "../terminal/ProcessRunner.h"
 #include "ExternalTools.h"
 
@@ -176,6 +177,8 @@ std::wstring firstCommandWord(const std::wstring& line) {
 }
 
 std::optional<std::wstring> missingProgram(const std::wstring& commandLine, const std::wstring& directory) {
+  // 標準の grep が無い OS: grep の命令は nem 自身の grep が走らせる（NativeGrep.h）ので、無いと言わない
+  if (nem::proc::GrepPlan plan; nem::proc::parseGrepCommand(commandLine, plan) && !nem::proc::grepOnPath()) return std::nullopt;
   // cmd の連結（&& || & |）は区切りごとの先頭の語を順に見る。引用の中・^ の直後・向け直しの >& は区切りでない
   std::vector<std::wstring> parts(1);
   bool quoted = false;

@@ -392,9 +392,8 @@ void registerCoreOptions(OptionRegistry& o) {
     o.define({L"font-family", L"string", Value::string(L""),
               L"フォントの名前（空ならシステムの等幅フォント。例: Menlo、Osaka-Mono）", S::Global, L"display"});
     o.define({L"font-size", L"integer", Value::integer(13), L"文字の大きさ（ポイント）", S::Global, L"display"});
-    // W-5: Windows に grep は無い。git grep -n があればそれ（管理下は --untracked を足す）、無ければ findstr /s /n（Grep.cpp の grepCommandFor）。
-    //   この宣言の値のままなら、走らせる時に場所で選ぶ（GrepEngine::chooseGrepCommand。git の管理外は git grep --no-index -n）。
-    o.define({L"grep-command", L"string", Value::string(L"git grep -n"),
+    // 既定は仕様の既定（features.md §3。nem.mac と同じ）。Windows に標準の grep は無いので、PATH に grep が無ければ nem 自身の grep が走らせる（compile/NativeGrep.h）
+    o.define({L"grep-command", L"string", Value::string(L"grep -rnHI --exclude-dir=.git -e"),
               L"M-x grep が走らせるコマンド（後ろに探す語と場所が付く。ripgrep なら rg -n --no-heading --color=never -e）", S::Global, L"grep"});
     o.define({L"indent-tabs-mode", L"boolean", Value::boolean(false), L"字下げにタブ文字を使う（nil なら空白だけ）", S::Buffer, L"editing"});
     // packages §2.4・§5.3（nem.mac には無い追加。群 package）。user package・init.js より前に要るので、効くのは custom.json の値だけ

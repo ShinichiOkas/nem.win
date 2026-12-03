@@ -10,6 +10,7 @@
 #include "../compile/Compile.h"
 #include "../terminal/ConPtyProcess.h"
 #include "../terminal/ProcessRunner.h"
+#include "../compile/NativeGrep.h"
 #include "ExternalTools.h"
 #include "nem/core/FileIO.h"
 #include "nem/core/Persist.h"
@@ -120,8 +121,8 @@ ToolReport probeGrep(Editor& ed, const std::wstring& directory, const std::wstri
     note = L"。built-in の grep.js などが替えた値をそのまま使う";
     chosen = L"置き換えた既定値";
   } else {
-    note = L"。場所に合わせて git grep --untracked -n か git grep --no-index -n を選ぶ（git が無ければ findstr /s /n）";
-    chosen = command.rfind(L"findstr", 0) == 0 ? L"git が無いので findstr" : (insideGit(directory) ? L"git の管理下" : L"git の管理外なので --no-index");
+    note = L"。既定は仕様の既定（grep -rnHI --exclude-dir=.git -e）。PATH に grep が無ければ nem 内蔵の grep が走らせる（外部の道具に頼らない）";
+    chosen = proc::grepOnPath() ? L"PATH の grep" : L"nem 内蔵の grep";
   }
   optionLine(ed, r, L"grep-command", note);
   r.add(L"この場所で使うコマンド", command + L"（" + chosen + L"）");
@@ -139,7 +140,9 @@ ToolReport probeGrep(Editor& ed, const std::wstring& directory, const std::wstri
     r.add(L"git", L"見つかりません（PATH）");
   }
   if (foundLine(r, L"findstr", findProgram(L"findstr")) && usesFindstr) broken = true;
-  if (!usesGit && !usesFindstr && foundLine(r, L"grep-command のプログラム", findProgram(word, directory))) broken = true;
+  const bool builtin = tool == L"grep" && !proc::grepOnPath();
+  if (builtin) r.add(L"grep", L"nem 内蔵（PATH に grep は無い。UTF-8 の日本語も探せる）");
+  if (!usesGit && !usesFindstr && !builtin && foundLine(r, L"grep-command のプログラム", findProgram(word, directory))) broken = true;
   optionLine(ed, r, L"shell-command-timeout", L"。pattern を渡す grep（AI・MCP）が終わりを待つ秒数");
 
   r.state = ToolState::Ok;

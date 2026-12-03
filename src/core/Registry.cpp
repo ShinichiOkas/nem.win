@@ -32,12 +32,18 @@ void setupRegistry(Editor& ed) {
 
   // 2. 設定項目・フック・コアのモード（options-modes）
   registerCoreOptions(ed.options());
+  std::wstring duplicated;
   for (const OptionRow& o : optionDecls()) {
     const std::wstring name = o.name;
     // 同梱の JS が宣言する設定はコアで宣言しない（AD-5・README の変更の記録: 指示・既定モデル・エラーの行の正規表現をコアに書かない）
-    if (ed.options().find(name) || name == L"c-basic-offset" || name == L"llm-instructions" || name == L"llm-default-models" ||
-        name == L"compilation-error-regexp" || name == L"grep-result-regexp")
+    if (name == L"c-basic-offset" || name == L"llm-instructions" || name == L"llm-default-models" || name == L"compilation-error-regexp" ||
+        name == L"grep-result-regexp")
       continue;
+    // 設定項目の宣言の正は 1 か所（registerCoreOptions が持つ物は Declarations.cpp に書かない）。二重なら起動で気付く（片方にしか効かない写しを作らない）
+    if (ed.options().find(name)) {
+      duplicated += (duplicated.empty() ? L"" : L"・") + name;
+      continue;
+    }
     OptionDecl decl{name, o.type, Value::parseJson(o.defaultJson), o.doc,
                     std::wstring(o.scope) == L"buffer" ? OptionScope::Buffer : OptionScope::Global, o.group};
     try {
@@ -45,6 +51,7 @@ void setupRegistry(Editor& ed) {
     } catch (const NemError&) {
     }
   }
+  if (!duplicated.empty()) throw NemError(L"設定項目の宣言が二重（Declarations.cpp と registerCoreOptions）: " + duplicated);
   declareCoreHooks(ed.hooks());
   registerCoreModes(ed.modes());
 

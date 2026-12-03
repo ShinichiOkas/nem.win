@@ -102,6 +102,7 @@ private:
     std::atomic<bool> killed_{false};
     std::atomic<bool> started_{false};
     bool fakeTimedOut_ = false;
+    bool native_ = false;                       // nem 自身の grep（NativeGrep.h）で走らせている。子は起こしていない
     std::wstring error_;
     unsigned long pid_ = 0;
 };

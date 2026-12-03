@@ -14,33 +14,13 @@ namespace {
 
 using compilation::Shared;
 
-bool gitAvailable() {
-  wchar_t path[MAX_PATH * 2];
-  return SearchPathW(nullptr, L"git.exe", nullptr, MAX_PATH * 2, path, nullptr) != 0;
-}
-
-bool insideGitWorkTree(std::wstring dir) {
-  while (!dir.empty()) {
-    const std::wstring probe = dir + (dir.back() == L'\\' ? L".git" : L"\\.git");
-    if (GetFileAttributesW(probe.c_str()) != INVALID_FILE_ATTRIBUTES) return true;
-    const size_t pos = dir.find_last_of(L"\\/");
-    if (pos == std::wstring::npos || dir.size() <= 3) break;
-    dir = pos <= 2 ? dir.substr(0, 3) : dir.substr(0, pos);
-  }
-  return false;
-}
-
 }  // namespace
 
-// coreDefault はコアが宣言した既定。宣言の値のままなら走らせる場所で道具を選ぶ（W-5）。
-// 利用者の値と、同梱の grep.js が置き換えた既定（rg）はそのまま使う。
-std::wstring grepCommandFor(Editor& ed, const std::wstring& coreDefault, const std::wstring& directory) {
+// 道具は設定項目 grep-command の値（仕様の既定 `grep -rnHI --exclude-dir=.git -e`。利用者の値・同梱の grep.js が置き換えた既定〔rg〕はそのまま）。
+// 標準の grep が無い OS（Windows）では、PATH に grep が無ければ nem 自身の grep が走らせる（compile/NativeGrep.h。外部の道具に頼らない）。
+std::wstring grepCommandFor(Editor& ed, const std::wstring& coreDefault, const std::wstring&) {
   const std::wstring value = ed.optionString(L"grep-command");
-  const bool untouched = !ed.options().globalValue(L"grep-command") && value == coreDefault;
-  if (!value.empty() && !untouched) return value;
-  if (!gitAvailable()) return L"findstr /s /n";
-  // 管理下は --untracked: 作ったばかりのファイルも探す（nem.mac の grep -r は全部のファイルを探す。.gitignore の物は除く）
-  return insideGitWorkTree(directory) ? L"git grep --untracked -n" : L"git grep --no-index -n";
+  return value.empty() ? coreDefault : value;
 }
 
 namespace {

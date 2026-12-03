@@ -2,6 +2,7 @@
 // 子のダイアログは出さない（エラーモードを立てて起こす）。
 #include "nem/FakeProcess.h"
 #include "ProcessRunner.h"
+#include "NativeGrep.h"
 
 #include <windows.h>
 
@@ -316,6 +317,7 @@ struct AsyncProcess::Impl {
 AsyncProcess::AsyncProcess() : impl_(std::make_unique<Impl>()) {}
 
 AsyncProcess::~AsyncProcess() {
+    if (native_) killed_ = true;  // nem 自身の grep の thread を止めてから待つ
     if (started_ && impl_->job && !exited_) {
         TerminateJobObject(impl_->job, 1);
     }
@@ -342,6 +344,22 @@ bool AsyncProcess::start(const std::wstring& command, const std::wstring& direct
         fakeTimedOut_ = f.timedOut;
         exited_ = !f.hold;
         started_ = true;
+        return true;
+    }
+    // 標準の grep が無い OS（Windows）: PATH に grep が無く、命令が grep の選択肢と語と場所だけなら、nem 自身の grep で走らせる（NativeGrep.h。外部の道具に頼らない）
+    GrepPlan plan;
+    if (parseGrepCommand(command, plan) && !grepOnPath()) {
+        native_ = true;
+        started_ = true;
+        reader_ = std::thread([this, plan, directory]() {
+            const int st = runGrep(plan, directory, [this](const std::wstring& line) {
+                std::lock_guard<std::mutex> lk(mu_);
+                pendingLines_.push_back(line);
+            }, killed_);
+            std::lock_guard<std::mutex> lk(mu_);
+            status_ = killed_.load() ? 1 : st;
+            exited_ = true;
+        });
         return true;
     }
     Spawned sp = spawn(nullptr, buildCmdLine(command), directory, extraEnv, false, true);
@@ -392,6 +410,7 @@ void AsyncProcess::kill() {
         if (!exited_) { killed_ = true; exited_ = true; status_ = 1; }
         return;
     }
+    if (native_) { killed_ = true; return; }
     if (!started_ || !impl_->job) return;
     killed_ = true;
     TerminateJobObject(impl_->job, 1);
