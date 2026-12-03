@@ -62,7 +62,10 @@ std::optional<bool> regexFinds(const std::wstring& pattern, const std::wstring& 
 }
 
 ModeRegistry::ModeRegistry(OptionRegistry& options, HookRegistry& hooks, KeymapService& keymaps)
-    : options_(options), hooks_(hooks), keymaps_(keymaps) {}
+    : options_(options), hooks_(hooks), keymaps_(keymaps) {
+    // キーマップの名前がメジャーモードの名前なら、そのモードのキーマップ（キーの割り当ては JS の宣言。nem.defineKeymap・nem.bindKey）
+    keymaps_.modeKeymap = [this](const std::wstring& name) -> Keymap* { return majorKeymap(name); };
+}
 
 // ------------------------------------------------------------
 // メジャーモード
@@ -513,9 +516,10 @@ std::optional<std::wstring> ModeRegistry::previewHTML(BufferId buffer, const std
 // コアのモード（registry.json の majorModes のうちコア宣言の 11 件・minorModes 2 件）
 // ------------------------------------------------------------
 void registerCoreModes(ModeRegistry& modes) {
-    using Keys = std::vector<std::pair<std::wstring, std::wstring>>;
+    // モードの定義（名前・親・説明・フック）だけ。キーの割り当てはここに置かない（AD-1・AD-5。ad1-commands §5.5 の 3）:
+    // 起動時に built-in の JS（bindings.js）が nem.defineKeymap("dired-mode", …) などで、そのモードのキーマップへ宣言する
     auto major = [&](const wchar_t* name, const wchar_t* parent, const wchar_t* lighter, const wchar_t* doc,
-                     bool readOnly, std::vector<std::wstring> patterns, Keys keys) {
+                     bool readOnly, std::vector<std::wstring> patterns) {
         MajorModeDecl d;
         d.name = name;
         d.parent = parent;
@@ -523,34 +527,22 @@ void registerCoreModes(ModeRegistry& modes) {
         d.doc = doc;
         d.readOnly = readOnly;
         d.filePatterns = std::move(patterns);
-        d.keys = std::move(keys);
         modes.defineMajorMode(std::move(d));
     };
 
-    major(L"fundamental-mode", L"", L"Fundamental", L"特別な扱いの無いモード", false, {}, {});
-    major(L"special-mode", L"", L"Special", L"読み取り専用の一覧・表示の親。q 閉じる・g 読み直す・SPC / DEL 頁を送る・戻す・< > 先頭・末尾・h モードの説明", true, {},
-          {{L"<", L"beginning-of-buffer"}, {L">", L"end-of-buffer"}, {L"DEL", L"scroll-down-command"}, {L"SPC", L"scroll-up-command"},
-           {L"g", L"revert-buffer"}, {L"h", L"describe-mode"}, {L"q", L"quit-window"}});
+    major(L"fundamental-mode", L"", L"Fundamental", L"特別な扱いの無いモード", false, {});
+    major(L"special-mode", L"", L"Special", L"読み取り専用の一覧・表示の親。q 閉じる・g 読み直す・SPC / DEL 頁を送る・戻す・< > 先頭・末尾・h モードの説明", true, {});
     major(L"text-mode", L"", L"Text", L"文章の編集の親。M-q で段落を詰め直す。auto-fill-mode で打ちながら折り返せる", false,
-          {L"\\.txt$", L"\\.text$"}, {});
-    major(L"prog-mode", L"", L"Prog", L"プログラム系のモードの親。prog-mode-hook は子のモードでも走る", false, {}, {});
-    major(L"help-mode", L"special-mode", L"Help", L"*Help*・*Apropos* など", false, {}, {});
-    major(L"completion-list-mode", L"special-mode", L"Completion List", L"*Completions*", false, {}, {});
-    major(L"customize-mode", L"special-mode", L"Custom", L"設定項目と顔の一覧。RET 変える・C-c C-c 保存・r 既定に戻す", false, {},
-          {{L"<backtab>", L"customize-previous"}, {L"C-c C-c", L"customize-save"}, {L"RET", L"customize-set"}, {L"TAB", L"customize-next"},
-           {L"n", L"customize-next"}, {L"p", L"customize-previous"}, {L"r", L"customize-reset"}, {L"s", L"customize-save"}});
+          {L"\\.txt$", L"\\.text$"});
+    major(L"prog-mode", L"", L"Prog", L"プログラム系のモードの親。prog-mode-hook は子のモードでも走る", false, {});
+    major(L"help-mode", L"special-mode", L"Help", L"*Help*・*Apropos* など", false, {});
+    major(L"completion-list-mode", L"special-mode", L"Completion List", L"*Completions*", false, {});
+    major(L"customize-mode", L"special-mode", L"Custom", L"設定項目と顔の一覧。RET 変える・C-c C-c 保存・r 既定に戻す", false, {});
     major(L"dired-mode", L"special-mode", L"Dired",
-          L"ファイルの一覧。d 消す印・u 印を外す・x 印のものを消す・C 写す・RET/f 開く・^ 上へ・s 並べ替え・g 読み直し・q 閉じる", false, {},
-          {{L"<down>", L"dired-next-line"}, {L"<up>", L"dired-previous-line"}, {L"C", L"dired-do-copy"}, {L"C-n", L"dired-next-line"},
-           {L"C-p", L"dired-previous-line"}, {L"RET", L"dired-find-file"}, {L"SPC", L"dired-next-line"}, {L"^", L"dired-up-directory"},
-           {L"d", L"dired-flag-file-deletion"}, {L"f", L"dired-find-file"}, {L"n", L"dired-next-line"}, {L"p", L"dired-previous-line"},
-           {L"s", L"dired-sort-toggle-or-edit"}, {L"u", L"dired-unmark"}, {L"x", L"dired-do-flagged-delete"}});
-    major(L"buffer-menu-mode", L"special-mode", L"Buffer Menu", L"C-x C-b のバッファの一覧。RET・f でその行のバッファへ、g 作り直す、q 閉じる", false, {},
-          {{L"RET", L"buffer-menu-this-window"}, {L"f", L"buffer-menu-this-window"}});
-    major(L"compilation-mode", L"special-mode", L"Compilation", L"M-x compile の出力。RET・C-c C-c でエラーの場所へ、g で再実行、C-c C-k で止める", false, {},
-          {{L"C-c C-c", L"compile-goto-error"}, {L"C-c C-k", L"kill-compilation"}, {L"RET", L"compile-goto-error"},
-           {L"n", L"compilation-next-error"}, {L"p", L"compilation-previous-error"}});
-    major(L"grep-mode", L"compilation-mode", L"Grep", L"M-x grep の結果。RET・C-c C-c で場所へ、n / p で次・前の結果、g でもう一度", false, {}, {});
+          L"ファイルの一覧。d 消す印・u 印を外す・x 印のものを消す・C 写す・RET/f 開く・^ 上へ・s 並べ替え・g 読み直し・q 閉じる", false, {});
+    major(L"buffer-menu-mode", L"special-mode", L"Buffer Menu", L"C-x C-b のバッファの一覧。RET・f でその行のバッファへ、g 作り直す、q 閉じる", false, {});
+    major(L"compilation-mode", L"special-mode", L"Compilation", L"M-x compile の出力。RET・C-c C-c でエラーの場所へ、g で再実行、C-c C-k で止める", false, {});
+    major(L"grep-mode", L"compilation-mode", L"Grep", L"M-x grep の結果。RET・C-c C-c で場所へ、n / p で次・前の結果、g でもう一度", false, {});
 
     // マイナーモード
     {

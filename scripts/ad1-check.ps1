@@ -20,6 +20,7 @@
 # 基線 scripts\ad1-baseline.txt（TAB 区切り）: ファイル / 行（目安） / 規則 / 行の内容の要約 / 理由
 #   照合は「ファイル・規則・行の内容の要約」（行がずれても追える。同じ内容の行は数で数える）。
 #   基線に無い違反 → 失敗。基線にあるのに無くなった行（直した）→ 失敗（基線を減らす: -Update）。理由が空・「未記入」→ 失敗。
+#   理由が「恒久」で始まる行 → 失敗（恒久の例外という種類は無い。根拠が「過去にそう整理された」だけの例外は置かない。直すか、根拠が書けるなら共通仕様 §2.1 の対象外の表に置く。2026-12-03）。
 #   -Update は今の違反から基線を作り直す。新しい違反の行は -Reason の理由を付ける（理由が無ければ拒否して何も書かない）。
 # 走査する物: src・include の**全テキストファイル**（NUL を含まない物。.cpp・.h だけでなく .inc・.def・.tbl・.rc ほかの新しい種類も。バイナリの拡張子だけ除く）。
 # 検出の限界（静的に見えない物。見落としが見つかったら規則と変異試験を足す）:
@@ -246,8 +247,14 @@ $stale = New-Object System.Collections.Generic.List[object]
 foreach ($k in $pool.Keys) { foreach ($b in $pool[$k]) { $stale.Add($b) } }
 
 function Is-Blank-Reason([string]$r) { return (-not $r) -or ($r.Trim() -eq "") -or ($r.Trim() -eq "未記入") }
+# 「恒久」で始まる理由は置かない（AD-1 に照らした根拠が無い例外を、恒久の名で残さない）
+function Is-Permanent-Reason([string]$r) { return [bool]$r -and $r.TrimStart().StartsWith("恒久") }
 
 if ($Update) {
+    if ($added.Count -gt 0 -and (Is-Permanent-Reason $Reason)) {
+        Write-Host "[ad1] -Update を拒否: 理由を「恒久」で始めない（恒久の例外という種類は無い。誰がどう直すか・どの段かを書く）。基線は書き換えていない。"
+        exit 1
+    }
     if ($added.Count -gt 0 -and (Is-Blank-Reason $Reason)) {
         Write-Host ("[ad1] -Update を拒否: 新しい違反 {0} 件に理由が要る（-Reason `"誰がどう直すか・どの段か`"）。基線は書き換えていない。" -f $added.Count)
         foreach ($e in $added) { Write-Host ("    {0}:{1} {2}: {3}" -f $e.File, $e.Line, $e.Rule, $e.Snip) }
@@ -276,6 +283,12 @@ if ($stale.Count) {
     $fail++
     Write-Host ("[ad1] 基線に古い行 {0} 件（直した、または行の内容が変わった。基線を更新する: scripts\ad1-check.ps1 -Update。変わった行は違反として上に出る）:" -f $stale.Count)
     foreach ($b in $stale) { Write-Host ("    {0}:{1} {2}: {3}" -f $b.File, $b.Line, $b.Rule, $b.Snip) }
+}
+$permanent = @($baseline | Where-Object { Is-Permanent-Reason $_.Reason })
+if ($permanent.Count) {
+    $fail++
+    Write-Host ("[ad1] 基線に「恒久」の理由の行 {0} 件（恒久の例外という種類は無い。直すか、根拠が書けるなら共通仕様 §2.1 の対象外へ）:" -f $permanent.Count)
+    foreach ($b in $permanent) { Write-Host ("    {0}:{1} {2}: {3}" -f $b.File, $b.Line, $b.Rule, $b.Snip) }
 }
 $noReason = @($baseline | Where-Object { Is-Blank-Reason $_.Reason })
 if ($noReason.Count) {

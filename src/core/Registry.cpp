@@ -105,7 +105,7 @@ void setupRegistry(Editor& ed) {
   ed.options().onDropped = [e](const std::wstring& note) { e->message(L"型の合わない設定の値を捨てました: " + note); };
 
   // 4. 全体・ミニバッファ・端末のキーの既定の割り当ては、コアに持たない（ad1-commands §5.5）。built-in の JS（bindings.js）の宣言が入れる
-  // 4b. モードのキーは Modes.cpp（機能のモードの恒久の表。ad1-commands §5.5 の 3）と JS の宣言が出どころで、登録簿を読んでもう 1 度入れる経路は持たない
+  // 4b. モードのキーも JS の宣言（bindings.js の nem.defineKeymap("<モード名>", …)。ad1-commands §5.5 の 3）が出どころ。コアの機能のモードの表は無く、登録簿を読んでもう 1 度入れる経路も持たない
   // 5. 顔の既定の値は built-in の JS（faces.js）の宣言。コアは顔の名前付き登録簿と描画だけを持つ（ad1-commands §5.5 の 2。AD-5 保留 E の解除）
 
   // 6. 実行の手順の差し込み（Run の状態は Editor が持つ）

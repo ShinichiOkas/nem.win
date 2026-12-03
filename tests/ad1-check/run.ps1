@@ -246,7 +246,10 @@ struct Y : KR { bool onKey(Editor& ed, const std::wstring& k) override { return 
     $r = Run-Check (New-Tree @{ $h = $v1 } $blNoReason); Expect "基線 理由が未記入だと失敗" $r 1 "" ""
     $blEmptyReason = "$h`t2`tR1`t$line`t`n"
     $r = Run-Check (New-Tree @{ $h = $v1 } $blEmptyReason); Expect "基線 理由が空だと失敗" $r 1 "" ""
+    $blPerm = "$h`t2`tR1`t$line`t恒久: AD-5 のコアのままでよいと判断（過去の整理）`n"
+    $r = Run-Check (New-Tree @{ $h = $v1 } $blPerm); Expect "基線 理由が「恒久」で始まると失敗（恒久の例外は無い）" $r 1 "" ""
     $root = New-Tree @{ $h = $v1 } "# 空`n"
+    $r = Run-Check $root @("-Update", "-Reason", "恒久: 過去の整理"); Expect "基線 -Update は「恒久」の理由を拒否" $r 1 "" ""
     $r = Run-Check $root @("-Update")
     $bt = [System.IO.File]::ReadAllText((Join-Path $root "scripts\ad1-baseline.txt"), $utf8)
     Expect "基線 -Update は理由が無いと拒否（書き換えない）" $r 1 "" ""

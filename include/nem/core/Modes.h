@@ -178,7 +178,8 @@ private:
 std::optional<bool> regexFinds(const std::wstring& pattern, const std::wstring& text);
 
 // コアが宣言するメジャーモード 11 件（fundamental/special/text/prog/help/completion-list/customize/dired/buffer-menu/compilation/grep）と
-// マイナーモード 2 件（auto-fill-mode・read-only-mode）。
+// マイナーモード 2 件（auto-fill-mode・read-only-mode）。モードの定義（名前・親・説明・フック）だけで、キーの割り当ては持たない
+// （built-in の JS の宣言 bindings.js が nem.defineKeymap("<モード名>", …) で足す。AD-1・AD-5。ad1-commands §5.5 の 3）。
 void registerCoreModes(ModeRegistry& modes);
 
 } // namespace nem::core

@@ -184,7 +184,12 @@ public:
 
     KeymapStack stack() const;
 
-    // 名前つきのキーマップ（nem.defineKeymap）。global・minibuffer・terminal は組み込みの名前。無ければ nullptr
+    // メジャーモードの名前から、そのモードのキーマップを返す（ModeRegistry が入れる。無い名前は nullptr）。モードの定義（名前・親・説明・フック）は
+    // コアが持ち、キーの割り当ては JS の宣言（bindings.js の nem.defineKeymap("dired-mode", …)）が持つ（AD-1・AD-5。ad1-commands §5.5 の 3）
+    std::function<Keymap*(const std::wstring&)> modeKeymap;
+
+    // 名前つきのキーマップ（nem.defineKeymap）。global・minibuffer・terminal は組み込みの名前。メジャーモードの名前はそのモードのキーマップ
+    // （modeKeymap）。無ければ nullptr
     Keymap* find(const std::wstring& name);
     const Keymap* find(const std::wstring& name) const;
     // キー状態が入っている間だけ、その名前のキーマップを差し替える（`<repeat-key>` を状態に入ったキーに解いた物。ad1-commands §5.2）。

@@ -315,6 +315,9 @@ Keymap* KeymapService::find(const std::wstring& name) {
     if (name == L"global") return &global;
     if (name == L"minibuffer") return &minibuffer;
     if (name == L"terminal") return &terminal;
+    if (modeKeymap) {
+        if (Keymap* m = modeKeymap(name)) return m;  // メジャーモードの名前＝そのモードのキーマップ
+    }
     auto it = extra_.find(name);
     return it == extra_.end() ? nullptr : it->second.get();
 }
@@ -328,6 +331,7 @@ Keymap& KeymapService::define(const std::wstring& name, const std::wstring& pare
         m = extra_.emplace(name, std::make_unique<Keymap>()).first->second.get();
     }
     if (!parent.empty()) {
+        if (modeKeymap && modeKeymap(name)) throw NemError(L"defineKeymap: " + name + L" はモードのキーマップで、親は付けられない（モードの親を使う）");
         const Keymap* p = find(parent);
         if (!p) throw NemError(L"defineKeymap: 親のキーマップ " + parent + L" がありません");
         if (p == m) throw NemError(L"defineKeymap: " + name + L" は自分を親にできません");
