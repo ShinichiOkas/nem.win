@@ -17,6 +17,7 @@
 #include "../core/Core.h"
 #include "nem/FakeProcess.h"
 #include "nem/core/FileIO.h"
+#include "nem/core/KeyName.h"
 
 namespace nem::app {
 namespace {
@@ -173,11 +174,19 @@ int drive(const std::wstring& script, const std::wstring& out, const core::Edito
       return FrameId{1};
     }();
     if (line.rfind(L"key ", 0) == 0) {
-      input::KeyEvent e;
-      e.seq = ++seq;
-      e.frame = current;
-      e.key = line.substr(4);
-      core.inbox().push(e);
+      // "key <キー列>": kbd の書式（keys.md §1.1）。"key C-u -1" は C-u - 1 の 3 打。1 キーに読めない語は何も打たず結果に誤りを出す
+      const auto parsed = nem::core::key::parseInputSequence(line.substr(4));
+      if (!parsed.error.empty()) {
+        result += L"##### key-error\n" + parsed.error + L"\n";
+      } else {
+        for (const std::wstring& k : parsed.keys) {
+          input::KeyEvent e;
+          e.seq = ++seq;
+          e.frame = current;
+          e.key = k;
+          core.inbox().push(e);
+        }
+      }
     } else if (line == L"close") {  // いまのフレームの閉じるボタン（Shell が積むのと同じ出来事）
       input::FrameClosed e;
       e.seq = ++seq;

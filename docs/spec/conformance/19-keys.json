@@ -1,5 +1,5 @@
 {
-  "doc" : "キーの処理: ESC は Meta の前置き・前置きの途中の C-g・M-C- の正規化・モードの 1 文字キー（IME の経路）",
+  "doc" : "キーの処理: ESC は Meta の前置き・前置きの途中の C-g・M-C- の正規化・モードの 1 文字キー（IME の経路）・入力のキー列の読み方（kbd と同じ。複数字の語は 1 字ずつ・修飾つきで 1 キーでない語は誤り）",
   "name" : "19-keys",
   "setup" : {
     "files" : {
@@ -87,6 +87,123 @@
 
         ]
       }
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : {
+        "text" : "0123456789abcdefghijklmnopqrstuvwxyz"
+      },
+      "call" : "insert"
+    },
+    {
+      "args" : {
+        "position" : 20
+      },
+      "call" : "goto-char"
+    },
+    {
+      "keys" : "C-u -1 C-f"
+    },
+    {
+      "call" : "point",
+      "expect" : 19
+    },
+    {
+      "args" : {
+        "position" : 20
+      },
+      "call" : "goto-char"
+    },
+    {
+      "keys" : "C-u - 1 C-f"
+    },
+    {
+      "call" : "point",
+      "expect" : 19
+    },
+    {
+      "args" : {
+        "position" : 30
+      },
+      "call" : "goto-char"
+    },
+    {
+      "keys" : "C-u 10 C-b"
+    },
+    {
+      "call" : "point",
+      "expect" : 20
+    },
+    {
+      "args" : {
+        "position" : 0
+      },
+      "call" : "goto-char"
+    },
+    {
+      "keys" : "abc"
+    },
+    {
+      "args" : {
+        "start" : 0,
+        "end" : 5
+      },
+      "call" : "buffer-substring",
+      "expect" : "abc01"
+    },
+    {
+      "call" : "erase-buffer"
+    },
+    {
+      "args" : {
+        "text" : "0123456789abcdefghijklmnopqrstuvwxyz"
+      },
+      "call" : "insert"
+    },
+    {
+      "args" : {
+        "position" : 30
+      },
+      "call" : "goto-char"
+    },
+    {
+      "keys" : "M-10 C-b"
+    },
+    {
+      "call" : "point",
+      "expect" : 20
+    },
+    {
+      "args" : {
+        "position" : 0
+      },
+      "call" : "goto-char"
+    },
+    {
+      "keys" : "C-xy",
+      "error" : true
+    },
+    {
+      "keys" : "C-M-ab",
+      "error" : true
+    },
+    {
+      "keys" : "C-u -1 C-xy f",
+      "error" : true
+    },
+    {
+      "call" : "point",
+      "expect" : 0
+    },
+    {
+      "args" : {
+        "start" : 0,
+        "end" : 3
+      },
+      "call" : "buffer-substring",
+      "expect" : "012"
     }
   ]
 }

@@ -630,7 +630,9 @@ class NemApiImpl final : public NemApi {
       const std::wstring name = str(a, 0);
       ed_.runCommand(name, CommandRegistry::isPrefixCommand(name) ? std::nullopt : ed_.consumePendingPrefix());
     } else if (op == L"keys") {
-      for (const std::wstring& k : key::splitSequence(str(a, 0))) ed_.handleKey(k);
+      const auto parsed = key::parseInputSequence(str(a, 0));  // kbd の書式（"-1" は "-" "1" の 2 打）。1 キーに読めない語は誤り（先頭の打鍵もしない）
+      if (!parsed.error.empty()) throw NemError(L"keys: " + parsed.error);
+      for (const std::wstring& k : parsed.keys) ed_.handleKey(k);
     } else if (op == L"bindKey") {
       // bindKey(キー列, コマンド名, {keymap?, when?})。keymap の省略は global（js-api §3.2・ad1-commands §5.5）。空のキー列は何もしない
       if (!str(a, 0).empty()) {

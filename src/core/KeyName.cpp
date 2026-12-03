@@ -101,6 +101,49 @@ std::vector<std::wstring> splitSequence(const std::wstring& sequence) {
     return out;
 }
 
+SequenceParse parseInputSequence(const std::wstring& sequence) {
+    SequenceParse r;
+    std::vector<std::wstring> words;
+    {
+        std::wstring cur;
+        for (wchar_t c : sequence) {
+            if (c == L' ' || c == L'\t' || c == L'\n' || c == L'\r' || c == L'\f') {
+                if (!cur.empty()) { words.push_back(cur); cur.clear(); }
+            } else {
+                cur += c;
+            }
+        }
+        if (!cur.empty()) words.push_back(cur);
+    }
+    for (const std::wstring& w : words) {
+        if (parse(w)) { r.keys.push_back(normalize(w)); continue; }
+        // キー名として読めない語（Emacs の key-parse の最後の枝）
+        const bool modPrefix = w.size() >= 3 && (w[0] == L'C' || w[0] == L'M' || w[0] == L'S' || w[0] == L's') && w[1] == L'-';
+        std::wstring chars = w;  // 1 字（符号位置）ずつ打つ文字
+        std::wstring prefix;
+        if (modPrefix) {
+            const std::wstring rest = w.substr(2);
+            bool digits = w[0] == L'M' && !rest.empty();
+            for (size_t i = 0; i < rest.size() && digits; ++i)
+                if (!((rest[i] >= L'0' && rest[i] <= L'9') || (i == 0 && rest[i] == L'-' && rest.size() > 1))) digits = false;
+            if (!digits) {
+                r.keys.clear();
+                r.error = L"未知のキー名: " + w + L"（修飾つきの語は 1 キーでなければならない）";
+                return r;
+            }
+            prefix = L"M-";
+            chars = rest;
+        }
+        for (size_t i = 0; i < chars.size(); ++i) {
+            size_t n = 1;
+            if (chars[i] >= 0xD800 && chars[i] <= 0xDBFF && i + 1 < chars.size() && chars[i + 1] >= 0xDC00 && chars[i + 1] <= 0xDFFF) n = 2;
+            r.keys.push_back(normalize(prefix + chars.substr(i, n)));
+            i += n - 1;
+        }
+    }
+    return r;
+}
+
 std::wstring joinSequence(const std::vector<std::wstring>& keys) {
     std::wstring s;
     for (size_t i = 0; i < keys.size(); ++i) {

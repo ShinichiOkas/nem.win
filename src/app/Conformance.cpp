@@ -21,6 +21,7 @@
 #include "../features/remote/RemoteServer.h"
 #include "FakeProvider.h"
 #include "nem/core/FileIO.h"
+#include "nem/core/KeyName.h"
 
 namespace nem::core {
 std::string handleRemoteLine(Editor& ed, const std::string& lineUtf8);  // features/remote/RemoteCommands.cpp
@@ -289,7 +290,17 @@ bool runScript(const fs::path& path, const std::wstring& resourceDirectory, cons
         if (const Value* t = step.get(L"type")) {
           ed.handleText(t->s);
         } else if (const Value* k = step.get(L"keys")) {
-          for (const auto& key : splitKeys(k->s)) ed.handleKey(key);
+          // キー列は kbd の書式（keys.md §1.1）。"-1" のような複数字の語は 1 字ずつ打つ。修飾つきで 1 キーに読めない語（"C-xy"）は誤り（error 段で期待できる）
+          const auto parsed = nem::core::key::parseInputSequence(k->s);
+          if (!parsed.error.empty()) {
+            if (!expectError) bad(L"keys: " + parsed.error);
+            return;
+          }
+          if (expectError) {
+            bad(L"keys: 誤りになるはずが、キー列 " + k->s + L" は読めた");
+            return;
+          }
+          for (const auto& key : parsed.keys) ed.handleKey(key);
         } else if (const Value* evn = step.get(L"event")) {  // 位置つきの事象（マウス。keys.md §1.3）。"<領域> <事象名>" か "<事象名>"
           const auto keys = splitKeys(evn->s);
           if (keys.empty()) {

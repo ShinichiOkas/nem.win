@@ -38,6 +38,17 @@ std::wstring normalize(const std::wstring& keyName);
 // キー列（"C-x C-f"）を空白で割る。連続した空白は 1 つと同じ（空の要素は捨てる）。各キーは正規化する。
 std::vector<std::wstring> splitSequence(const std::wstring& sequence);
 
+// 入力（キーを打つ側: 台本の keys 段・nem.keys・--drive の key 行）のキー列の読み方。Emacs の kbd（key-parse）と同じ:
+// 空白で割った語のうち、キー名として読める語（"C-x"・"RET"・"<f1>"・"a"）は 1 打、キー名として読めない修飾なしの語は 1 字ずつ打つ
+// （"-1" → "-" "1"、"10" → "1" "0"、"abc" → "a" "b" "c"。`C-u -1 C-f` は `C-u - 1 C-f`）、"M-" と数字だけの語は 1 字ずつ Meta つき（"M-10" → "M-1" "M-0"）。
+// 修飾つきで 1 キーに読めない語（"C-xy"）は誤り（Emacs の "C- must prefix a single character"）。誤りのときは error に文言が入り、keys は空。
+// 割り当て（bind・nem.bindKey）の側は splitSequence のまま（語をそのまま 1 キー名として扱う）。
+struct SequenceParse {
+    std::vector<std::wstring> keys;
+    std::wstring error;
+};
+SequenceParse parseInputSequence(const std::wstring& sequence);
+
 // キー列を半角空白でつなぐ。
 std::wstring joinSequence(const std::vector<std::wstring>& keys);
 

@@ -345,6 +345,21 @@ nem.defineAIPreset({name: "aa-throw", tools: ["pwd"], system: function () { thro
         (Eval-Step "nem.setTimeout(function () { nem.setBufferText(nem.bufferName(), 'redrawn-by-timer'); }, 800); 'armed'" "before") +
         "sleep 1800`ndump after`n")
     Check "the screen is redrawn after a timer callback without any key" (-not (Section $o "before").Contains("| redrawn-by-timer") -and (Section $o "after").Contains("| redrawn-by-timer")) ((Section $o "before") + (Section $o "after"))
+
+    # ---- 14) 入力のキー列は kbd の書式（keys §1.1）: --drive の key 行・nem.keys とも "-1" は "-" "1" の 2 打（C-u -1 C-f ＝ 前置引数 -1）。複数字の語は 1 字ずつ。修飾つきで 1 キーでない語は誤り
+    $o = Run-Nem ("sleep 2500`ntype 0123456789abcdefghij`n" +
+        "key C-u -1 C-f`n" + (Eval-Step "String(nem.call('point'))" "p-minus1") +
+        "key C-u 10 C-b`n" + (Eval-Step "String(nem.call('point'))" "p-ten") +
+        (Eval-Step "nem.keys('C-u -1 C-f'); String(nem.call('point'))" "p-nemkeys") +
+        "key abc`n" + (Eval-Step "String(nem.call('point')) + ',' + nem.call('buffer-string').length" "p-abc") +
+        "key C-xy`nkey C-u -1 C-xy f`n" + (Eval-Step "String(nem.call('point'))" "p-error") +
+        (Eval-Step "try { nem.keys('C-xy'); 'no-error' } catch (e) { 'threw' }" "p-nemkeys-error"))
+    Check "drive 'key C-u -1 C-f' is C-u - 1 C-f (prefix -1: one char back)" ((Echo-Of (Section $o "p-minus1")) -eq "19") (Echo-Of (Section $o "p-minus1"))
+    Check "drive 'key C-u 10 C-b' is C-u 1 0 C-b (ten chars back)" ((Echo-Of (Section $o "p-ten")) -eq "9") (Echo-Of (Section $o "p-ten"))
+    Check "nem.keys('C-u -1 C-f') is C-u - 1 C-f" ((Echo-Of (Section $o "p-nemkeys")) -eq "8") (Echo-Of (Section $o "p-nemkeys"))
+    Check "drive 'key abc' types a, b, c (3 self-inserts)" ((Echo-Of (Section $o "p-abc")) -eq "11,23") (Echo-Of (Section $o "p-abc"))
+    Check "a modifier word that is not one key (C-xy) is an error and types nothing" ($o.Contains("##### key-error") -and $o.Contains("C-xy") -and (Echo-Of (Section $o "p-error")) -eq "11") ((Echo-Of (Section $o "p-error")) + $o)
+    Check "nem.keys('C-xy') throws" ((Echo-Of (Section $o "p-nemkeys-error")) -match "threw") (Echo-Of (Section $o "p-nemkeys-error"))
 } finally {
     Exit-NemLock $lock
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
