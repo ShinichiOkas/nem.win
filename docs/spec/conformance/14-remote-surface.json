@@ -30,6 +30,7 @@
       "call" : "apropos-command",
       "expect" : [
         "kill-buffer",
+        "kill-buffer-and-window",
         "kill-compilation",
         "kill-line",
         "kill-region",
