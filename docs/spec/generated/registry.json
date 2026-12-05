@@ -147,6 +147,25 @@
       "returnType" : "null"
     },
     {
+      "doc" : "ARev を入り切りする（arg: 1 で入れる、0 で切る、省略で反転）。読み取り専用の text-mode 派生バッファで、ディスク上のファイルの更新を自動で読み直す",
+      "implemented" : true,
+      "interactive" : false,
+      "name" : "auto-revert-buffer-mode",
+      "params" : [
+        {
+          "default" : null,
+          "doc" : "1 で入れる、0 で切る",
+          "name" : "arg",
+          "required" : false,
+          "type" : "integer"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "",
+      "returnType" : "null"
+    },
+    {
       "doc" : "ポイントを count 文字戻す",
       "implemented" : true,
       "interactive" : false,
@@ -7349,6 +7368,7 @@
     "after-change-major-mode-hook",
     "after-save-hook",
     "auto-fill-mode-hook",
+    "auto-revert-buffer-mode-hook",
     "buffer-menu-mode-hook",
     "c++-mode-hook",
     "c-mode-hook",
@@ -9450,6 +9470,16 @@
       ],
       "lighter" : "Fill",
       "name" : "auto-fill-mode"
+    },
+    {
+      "derived" : false,
+      "doc" : "読み取り専用の text-mode 派生バッファで、ディスク上のファイルの更新を自動で読み直す",
+      "global" : false,
+      "keymap" : [
+
+      ],
+      "lighter" : "ARev",
+      "name" : "auto-revert-buffer-mode"
     },
     {
       "derived" : true,

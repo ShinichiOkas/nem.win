@@ -6,9 +6,9 @@
 
 | もの | 版 |
 |---|---|
-| nem.mac の最新（この表が調べた所まで） | `main` の [2068d3c](https://github.com/ShinichiOkas/nem.mac/commit/2068d3c) |
-| nem.win が合わせている nem.mac の版 | [2068d3c](https://github.com/ShinichiOkas/nem.mac/commit/2068d3c)（`main` の submodule の pin。`docs/spec/` の写しと共有 JS〔`Resources/modes`〕はこの版。nem.win の検査が比べるのは `docs/spec/` の写しだけ） |
-| nem.win の起動版 | `nem 0.1.64`（`find-file` のパス途中 `~` 補完・`C-x 4` 系統 6 コマンド・起動時の窓位置デフォルト化を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
+| nem.mac の最新（この表が調べた所まで） | `main` の [9ef2a67](https://github.com/ShinichiOkas/nem.mac/commit/9ef2a67) |
+| nem.win が合わせている nem.mac の版 | [9ef2a67](https://github.com/ShinichiOkas/nem.mac/commit/9ef2a67)（`main` の submodule の pin。`docs/spec/` の写しと共有 JS〔`Resources/modes`〕はこの版。nem.win の検査が比べるのは `docs/spec/` の写しだけ） |
+| nem.win の起動版 | `nem 0.1.66`（`find-file` のパス途中 `~` 補完・`C-x 4` 系統 6 コマンド・起動時の窓位置デフォルト化・テーマ追従設定 `window-theme`・`auto-revert-buffer-mode` を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
 
@@ -19,7 +19,7 @@
 | **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
 | **Win → Mac**（決定済み。nem.win が先に実装した・実装の決定がある。nem.mac は未反映で、Mac も同じにする） | 64 | [2](#2-win--mac-の反映が要る決定済み) |
 | **未決**（大原則・共通仕様・Emacs の慣習で決まらない物だけ。決まるまで両版とも今のまま） | 1 | [3](#3-未決) |
-| 反映が済んでいるもの | 20 | [4](#4-反映が済んでいるもの) |
+| 反映が済んでいるもの | 21 | [4](#4-反映が済んでいるもの) |
 | Windows 固有（nem.mac は対象外） | 12 | [5](#5-windows-固有nemmac-は対象外) |
 
 状態の語は [末尾](#追記の仕方)。issue は nem.win の [GitHub Issues](https://github.com/ShinichiOkas/nem.win/issues)。「mac」の付いた commit は nem.mac のもの。
@@ -134,6 +134,7 @@ nem.mac で変え、nem.win の起動版に入っているもの。nem.win の�
 | [S-65](#s-65) | 12-02 | Mac | `prog-mode` の説明文を実際の動きに合わせた（振る舞いは変えていない） | [生成物 modes][genmodes] | 起動版 | 反映済み | [#41](https://github.com/ShinichiOkas/nem.win/issues/41)・[4b81c2b](https://github.com/ShinichiOkas/nem.win/commit/4b81c2b)・mac [1fdafda][m-1fdafda] | 0.2 候補 |
 | S-97 | 12-05 | Win | ファイル名補完のパス置換（Emacs の `substitute-in-file-name`）と `~` の `TAB` 補完（`~/` へ置換）を決定・仕様化 | `docs/spec/concepts.md` §9.2 | 起動版（`files-state-test.ps1` 合格） | 仕様書反映済み（実装は未反映） | [50a069d](https://github.com/ShinichiOkas/nem.win/commit/50a069d)・mac [0593243](https://github.com/ShinichiOkas/nem.mac/commit/0593243) | 0.1 |
 | S-98 | 12-05 | Win | `C-x 4` 系統（`find-file-other-window`・`find-file-read-only-other-window`・`switch-to-buffer-other-window`・`display-buffer`・`dired-other-window`・`kill-buffer-and-window`、6 コマンド・7 割り当て）を決定・仕様化 | `docs/spec/concepts.md` §7.4・`commands.md` §11.2・台本 `61-other-window` | 起動版（台本 61・`iface-diff` 合格） | 仕様書・`bindings.js` 反映済み（実装は未反映） | [e0cfa01](https://github.com/ShinichiOkas/nem.win/commit/e0cfa01)・mac [5752836](https://github.com/ShinichiOkas/nem.mac/commit/5752836)・[2068d3c](https://github.com/ShinichiOkas/nem.mac/commit/2068d3c) | 0.1 |
+| S-101 | 12-05 | Win | コーディングエージェント連携用 `auto-revert-buffer-mode`（読み取り専用の `text-mode` 派生バッファでディスク更新を自動読み直し、`lighter: "ARev"`）を決定・仕様化 | `docs/spec/files-state.md` §3.7・台本 `62-auto-revert-buffer-mode` | 起動版（台本 62・`iface-diff` 合格） | 仕様書反映済み（実装は未反映） | mac [9ef2a67](https://github.com/ShinichiOkas/nem.mac/commit/9ef2a67) | 0.1 |
 
 ## 5. Windows 固有（nem.mac は対象外）
 

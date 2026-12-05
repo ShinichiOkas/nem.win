@@ -1,6 +1,6 @@
 <!-- 生成物: 各実装の登録簿を出す道具で作る。手で直さない -->
 
-# コマンドの登録簿（362 個）
+# コマンドの登録簿（363 個）
 
 列の意味は docs/spec/commands.md。remote: read＝既定で外から呼べる／write＝remote-allow-write のときだけ／never＝外からは呼べない。rec＝キーボードマクロに記録する。int＝対話で引数を集める。
 
@@ -13,6 +13,7 @@
 | `apply-patch` |  | **patch**:string<br>buffer:string=null | `string` 当てた塊の説明 | write | ✓ |  | unified diff（@@ -行,数 +行,数 @@ と、行頭が空白・-・+ の行）でバッファを部分ごとに書き換える。行番号は目安で、文脈の行で場所を探す。全部の塊が当たったときだけ書き換える |
 | `apropos-command` | `<f1> a` | **pattern**:string | `array` [コマンド名] | write |  | ✓ | 名前か説明に pattern（正規表現）を含むコマンドを *Apropos* に並べる（<f1> a） |
 | `auto-fill-mode` |  | arg:integer=null | `null`  | write | ✓ |  | Fill を入り切りする（arg: 1 で入れる、0 で切る、省略で反転）。打ちながら fill-column の幅で行を折り返す（日本語は文字の境で） |
+| `auto-revert-buffer-mode` |  | arg:integer=null | `null`  | write | ✓ |  | ARev を入り切りする（arg: 1 で入れる、0 で切る、省略で反転）。読み取り専用の text-mode 派生バッファで、ディスク上のファイルの更新を自動で読み直す |
 | `backward-char` | `<left>` `C-b` | count:integer=`1` | `null`  | write | ✓ |  | ポイントを count 文字戻す |
 | `backward-kill-word` | `M-DEL` | count:integer=`1` | `null`  | write | ✓ |  | 前の count 語を切り取る（負なら後ろの語） |
 | `backward-word` | `M-b` | count:integer=`1` | `null`  | write | ✓ |  | count 語戻す |

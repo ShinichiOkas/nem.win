@@ -554,6 +554,13 @@ void registerCoreModes(ModeRegistry& modes) {
     }
     {
         MinorModeDecl d;
+        d.name = L"auto-revert-buffer-mode";
+        d.lighter = L"ARev";
+        d.doc = L"読み取り専用の text-mode 派生バッファで、ディスク上のファイルの更新を自動で読み直す";
+        modes.defineMinorMode(std::move(d));
+    }
+    {
+        MinorModeDecl d;
         d.name = L"read-only-mode";
         d.lighter = L"";
         d.doc = L"バッファを読み取り専用にする・戻す（C-x C-q）";

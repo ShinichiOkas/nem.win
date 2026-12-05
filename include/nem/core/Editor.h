@@ -586,6 +586,8 @@ class Editor {
   static bool graphemeCountOne(const std::wstring& s);
   void runDueTimers(std::chrono::steady_clock::time_point now);
   std::optional<std::chrono::steady_clock::time_point> nextTimer() const;
+  void scheduleAutoRevert();
+  void checkAutoRevert();
   bool dirty = true;                           // 次に写しを出す
   // 対話で走らせたコマンド（キー・M-x）が誤りで終わった。Emacs の command-error-default-function が呼ぶ discard-input に当たる
   // （定義中のキーボードマクロは、その誤りのコマンドを捨てて定義を終える。ミニバッファの C-g〈quit〉はここに来ない）。

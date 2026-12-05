@@ -57,6 +57,7 @@ void setupRegistry(Editor& ed) {
 
   // 3. 中核の部品が持つコマンドの本体（キー・設定・モード）
   Editor* e = &ed;
+  ed.hooks().add(L"auto-revert-buffer-mode-hook", L"core.auto-revert", [e](const std::wstring&) { e->scheduleAutoRevert(); });
   ed.keymaps().currentStack = [e] { return e->modes().keymapStack(e->working().id, e->minibufferActive()); };
   ed.keymaps().currentLocalKeymap = [e]() -> Keymap* {
     const BufferModeState* s = e->modes().findState(e->working().id);

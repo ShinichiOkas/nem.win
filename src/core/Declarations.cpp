@@ -15,6 +15,7 @@ const std::vector<CommandDecl>& commandDecls() {
       {L"apply-patch", L"unified diff（@@ -行,数 +行,数 @@ と、行頭が空白・-・+ の行）でバッファを部分ごとに書き換える。行番号は目安で、文脈の行で場所を探す。全部の塊が当たったときだけ書き換える", L"string", L"当てた塊の説明", true, false, L"write", {{L"patch", L"string", L"unified diff", true, L""}, {L"buffer", L"string", L"バッファ名（省略でいまのバッファ）", false, L"null"}}},
       {L"apropos-command", L"名前か説明に pattern（正規表現）を含むコマンドを *Apropos* に並べる（<f1> a）", L"array", L"[コマンド名]", false, true, L"write", {{L"pattern", L"string", L"探す語（正規表現・ICU）", true, L""}}},
       {L"auto-fill-mode", L"Fill を入り切りする（arg: 1 で入れる、0 で切る、省略で反転）。打ちながら fill-column の幅で行を折り返す（日本語は文字の境で）", L"null", L"", true, false, L"write", {{L"arg", L"integer", L"1 で入れる、0 で切る", false, L"null"}}},
+      {L"auto-revert-buffer-mode", L"ARev を入り切りする（arg: 1 で入れる、0 で切る、省略で反転）。読み取り専用の text-mode 派生バッファで、ディスク上のファイルの更新を自動で読み直す", L"null", L"", true, false, L"write", {{L"arg", L"integer", L"1 で入れる、0 で切る", false, L"null"}}},
       {L"backward-char", L"ポイントを count 文字戻す", L"null", L"", true, false, L"write", {{L"count", L"integer", L"繰り返し回数。負なら逆向き（C-u の前置引数）", false, L"1"}}},
       {L"backward-kill-word", L"前の count 語を切り取る（負なら後ろの語）", L"null", L"", true, false, L"write", {{L"count", L"integer", L"繰り返し回数。負なら逆向き（C-u の前置引数）", false, L"1"}}},
       {L"backward-word", L"count 語戻す", L"null", L"", true, false, L"write", {{L"count", L"integer", L"繰り返し回数。負なら逆向き（C-u の前置引数）", false, L"1"}}},

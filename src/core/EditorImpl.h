@@ -87,6 +87,7 @@ struct Editor::Impl {
   struct Timer { std::chrono::steady_clock::time_point at; std::function<void()> fn; };
   std::map<std::uint64_t, Timer> timers;
   std::uint64_t nextTimerId = 1;
+  std::uint64_t autoRevertTimer = 0;
 
   // 描画の行の使い回し（窓 → 行の番号 → 前の行）
   std::map<std::uint32_t, std::map<std::pair<LineNo, int>, view::LinePtr>> lineCache;  // 窓 →（行, 何番目の見える行）

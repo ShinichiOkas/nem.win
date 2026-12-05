@@ -972,6 +972,45 @@ std::uint64_t Editor::setTimer(std::chrono::milliseconds delay, std::function<vo
 }
 void Editor::cancelTimer(std::uint64_t id) { impl_->timers.erase(id); }
 
+void Editor::scheduleAutoRevert() {
+  if (impl_->autoRevertTimer != 0) return;
+  bool any = false;
+  for (Buffer* b : bufferList()) {
+    if (modes_.minorEnabled(L"auto-revert-buffer-mode", b->id)) { any = true; break; }
+  }
+  if (!any) return;
+  impl_->autoRevertTimer = setTimer(std::chrono::milliseconds(500), [this] {
+    impl_->autoRevertTimer = 0;
+    checkAutoRevert();
+  });
+}
+
+void Editor::checkAutoRevert() {
+  bool anyEnabled = false;
+  for (Buffer* b : bufferList()) {
+    if (!modes_.minorEnabled(L"auto-revert-buffer-mode", b->id)) continue;
+    anyEnabled = true;
+    if (!b->file.path || !b->readOnly() || b->modified()) continue;
+    const BufferModeState* st = modes_.findState(b->id);
+    const std::wstring major = st ? st->major : std::wstring(L"fundamental-mode");
+    const std::vector<std::wstring> chain = modes_.chain(major);
+    if (std::find(chain.begin(), chain.end(), L"text-mode") == chain.end()) continue;
+    if (!modifiedOutside(b->file)) continue;
+    try {
+      const LoadResult r = revertBuffer(b->file);
+      b->file.lastWrite = r.lastWrite;
+      if (r.text != b->allText()) {
+        b->setContent(r.text, true);
+        rehighlight(b->id);
+        dirty = true;
+      }
+    } catch (const NemError&) {
+      // 外部ツールの書き込み途中などで一時的に読めない場合は次回再試行する
+    }
+  }
+  if (anyEnabled) scheduleAutoRevert();
+}
+
 std::optional<std::chrono::steady_clock::time_point> Editor::nextTimer() const {
   std::optional<std::chrono::steady_clock::time_point> r;
   for (auto& [id, t] : impl_->timers)

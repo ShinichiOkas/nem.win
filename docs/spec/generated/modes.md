@@ -33,6 +33,7 @@
 | 名前 | 表示名 | 全体 | 導出 | 説明 |
 |---|---|---|---|---|
 | `auto-fill-mode` | Fill |  |  | 打ちながら fill-column の幅で行を折り返す（日本語は文字の境で） |
+| `auto-revert-buffer-mode` | ARev |  |  | 読み取り専用の text-mode 派生バッファで、ディスク上のファイルの更新を自動で読み直す |
 | `display-line-numbers-mode` |  |  | ✓ | 左の欄に行番号を出す・消す（このバッファ。全部のバッファは設定項目 display-line-numbers） |
 | `read-only-mode` |  |  | ✓ | バッファを読み取り専用にする・戻す（C-x C-q） |
 
@@ -82,6 +83,7 @@
 - `after-change-major-mode-hook`
 - `after-save-hook`
 - `auto-fill-mode-hook`
+- `auto-revert-buffer-mode-hook`
 - `buffer-menu-mode-hook`
 - `c++-mode-hook`
 - `c-mode-hook`

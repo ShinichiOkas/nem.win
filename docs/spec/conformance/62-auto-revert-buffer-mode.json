@@ -1,0 +1,52 @@
+{
+  "name": "62-auto-revert-buffer-mode",
+  "doc": "auto-revert-buffer-mode（files-state.md §3.7）: 読み取り専用の text-mode 派生バッファでディスク更新を自動読み直しする。非 read-only や非 text-mode 派生（c-mode）は対象外",
+  "setup": {
+    "files": {
+      "doc.md": "v1\n",
+      "src.c": "int x = 1;\n"
+    }
+  },
+  "steps": [
+    {"call": "find-file", "args": {"path": "{tmp}/doc.md"}, "expect": "doc.md"},
+    {"call": "read-only-mode", "args": {"arg": 1}},
+    {"call": "auto-revert-buffer-mode", "args": {"arg": 1}, "check": [
+      {"call": "mode-info", "expect": {"lighter": "Markdown ARev", "major": "markdown-mode", "minor": ["auto-revert-buffer-mode", "read-only-mode"]}}
+    ]},
+
+    {"call": "switch-to-buffer", "args": {"name": "writer1"}, "expect": "writer1"},
+    {"call": "insert", "args": {"text": "v2\n"}},
+    {"sleep": 80},
+    {"call": "write-file", "args": {"path": "{tmp}/doc.md"}},
+    {"call": "switch-to-buffer", "args": {"name": "doc.md"}, "expect": "doc.md"},
+    {"sleep": 1200, "check": [
+      {"call": "buffer-string", "expect": "v2\n"}
+    ]},
+
+    {"call": "read-only-mode", "args": {"arg": 0}},
+    {"call": "switch-to-buffer", "args": {"name": "writer2"}, "expect": "writer2"},
+    {"call": "insert", "args": {"text": "v3\n"}},
+    {"sleep": 80},
+    {"call": "write-file", "args": {"path": "{tmp}/doc.md"}},
+    {"call": "switch-to-buffer", "args": {"name": "doc.md"}, "expect": "doc.md"},
+    {"sleep": 1200, "check": [
+      {"call": "buffer-string", "expect": "v2\n"}
+    ]},
+
+    {"call": "find-file", "args": {"path": "{tmp}/src.c"}, "expect": "src.c"},
+    {"call": "read-only-mode", "args": {"arg": 1}},
+    {"call": "auto-revert-buffer-mode", "args": {"arg": 1}},
+    {"call": "switch-to-buffer", "args": {"name": "writer3"}, "expect": "writer3"},
+    {"call": "insert", "args": {"text": "int x = 2;\n"}},
+    {"sleep": 80},
+    {"call": "write-file", "args": {"path": "{tmp}/src.c"}},
+    {"call": "switch-to-buffer", "args": {"name": "src.c"}, "expect": "src.c"},
+    {"sleep": 1200, "check": [
+      {"call": "buffer-string", "expect": "int x = 1;\n"}
+    ]},
+
+    {"call": "auto-revert-buffer-mode", "args": {"arg": 0}, "check": [
+      {"call": "mode-info", "expect": {"lighter": "C", "major": "c-mode", "minor": ["read-only-mode"]}}
+    ]}
+  ]
+}
