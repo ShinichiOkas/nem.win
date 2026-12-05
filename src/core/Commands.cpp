@@ -705,6 +705,54 @@ void registerBasicCommands(Editor& ed) {
     }
     return Value::boolean(e->killBuffer(id));
   });
+
+  ed.implement(L"kill-buffer-and-window", [e](const CallContext& c) {
+    if (e->currentFrame().windows.size() <= 1) throw NemError(L"Attempt to delete minibuffer or sole ordinary window");
+    const WindowId winId = e->selectedWindow().id;
+    Buffer& b = e->working();
+    const BufferId id = b.id;
+    auto finishDelete = [e, winId] {
+      if (Window* w = e->window(winId)) e->deleteWindow(*w);
+    };
+    if (c.calledInteractively && b.file.path && b.modified()) {
+      MinibufferRequest r;
+      r.prompt = L"Buffer " + b.name + L" modified; kill anyway? (yes/no/save and then kill) ";
+      r.history = L"minibuffer";
+      r.complete = Editor::listCompleter({L"yes", L"no", L"save and then kill"});
+      r.requireMatch = true;
+      r.asciiOnly = true;
+      r.done = [e, id, finishDelete](const std::wstring& answer) {
+        if (answer == L"no") return;
+        Buffer* x = e->buffer(id);
+        if (!x) return;
+        if (answer == L"yes") {
+          if (e->killBuffer(id)) finishDelete();
+          return;
+        }
+        if (modifiedOutside(x->file)) {
+          e->yesOrNo(fileNameOf(*x->file.path) + L" has changed since visited or saved.  Save anyway? ", [e, id, finishDelete](bool yes) {
+            if (!yes) {
+              e->message(L"Save not confirmed");
+              return;
+            }
+            if (Buffer* y = e->buffer(id)) {
+              e->saveBuffer(*y);
+              if (e->killBuffer(id)) finishDelete();
+            }
+          });
+        } else {
+          e->saveBuffer(*x);
+          if (e->killBuffer(id)) finishDelete();
+        }
+      };
+      e->read(std::move(r));
+      return Value::boolean(false);
+    }
+    const bool killed = e->killBuffer(id);
+    if (killed) finishDelete();
+    return Value::boolean(killed);
+  });
+
   kb.collect = bufferCollect(
       [e, make = askBuffer(L"Kill buffer", false)] {
         MinibufferRequest r = make();

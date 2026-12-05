@@ -351,6 +351,22 @@ Editor（1 つ）
 - **必須**: `other-window {count}`（`C-x o`）は窓の順序で count 個先の窓を選ぶ（負なら前、輪になる）。**ミニバッファが開いているときは、ミニバッファの窓も輪に入る**（最後）。
 - **必須**: ミニバッファにいる間にマウスなどで別の窓を選ぶと、ミニバッファを閉じたときに戻る窓がその窓になる。
 
+### 7.4 別の窓で開く・閉じる（C-x 4）
+
+GNU Emacs の `ctl-x-4-map` に従い、ファイル・バッファ・Dired を「別の窓」で開く・表示するコマンドと、いまのバッファと窓を同時に閉じるコマンドを置く。
+
+- **必須**: 「別の窓」の選び方（いまのフレーム内）:
+  1. 対象のバッファが既にいまのフレームの**いま選んでいる窓以外の窓**に表示されていれば、その窓を使う。
+  2. そうでなければ、いまのフレームに窓が 2 つ以上あるときは、いま選んでいる窓以外の最初の窓（窓の順序で先頭のもの）を使う。
+  3. いまのフレームに窓が 1 つだけのときは、いまの窓を上下に分割（`split-window-below` と同じ規則）して新しい窓を作る。狭すぎて分割できないときだけ、いまの窓を使う。
+- **必須**: 各コマンドの振る舞い:
+  - `find-file-other-window {path}`（`C-x 4 f`・`C-x 4 C-f`）: ファイルを上の「別の窓」で開き、その窓を選ぶ（ディレクトリなら Dired。戻り値はバッファ名）。プロンプトは `Find file in other window: `。
+  - `find-file-read-only-other-window {path}`（`C-x 4 r`）: `find-file-other-window` と同じに別の窓で開き、そのバッファを読み取り専用（`readOnly`）にする（戻り値はバッファ名）。プロンプトは `Find file read-only in other window: `。
+  - `switch-to-buffer-other-window {name}`（`C-x 4 b`）: 指定したバッファ（無ければ作る）を「別の窓」に出し、その窓を選ぶ（戻り値はバッファ名）。対話の空の RET は `switch-to-buffer` と同じ既定（`otherBuffer`）。プロンプトは `Switch to buffer in other window (default <既定>): `。
+  - `display-buffer {name}`（`C-x 4 C-o`）: 指定したバッファ（無ければ作る）を「別の窓」に出すが、**いま選んでいる窓は変えない**（戻り値はバッファ名）。対話の空の RET は `switch-to-buffer` と同じ既定。プロンプトは `Display buffer (default <既定>): `。
+  - `dired-other-window {directory}`（`C-x 4 d`）: 指定したディレクトリの Dired を「別の窓」で開き、その窓を選ぶ（ディレクトリでなければ窓を割らずに誤り。戻り値はバッファ名）。プロンプトは `Dired in other window (directory): `。
+  - `kill-buffer-and-window`（`C-x 4 0`）: いまの窓のバッファを閉じ、その窓も閉じる（戻り値はバッファを閉じたかの真偽）。いまのフレームの窓が 1 つだけのときは、バッファも閉じずに誤り `Attempt to delete minibuffer or sole ordinary window`。窓が 2 つ以上のとき、対話で変更のあるファイルのバッファを閉じるなら `kill-buffer` と同じ確認（§2.5）を行い、`no` ならバッファも窓も閉じず、閉じたときだけその窓を閉じる。対話でない呼び出しは確認せずにバッファと窓を閉じる。
+
 ---
 
 ## 8. フレーム（C-x 5）

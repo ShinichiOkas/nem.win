@@ -1,6 +1,6 @@
 <!-- 生成物: 各実装の登録簿を出す道具で作る。手で直さない -->
 
-# コマンドの登録簿（356 個）
+# コマンドの登録簿（362 個）
 
 列の意味は docs/spec/commands.md。remote: read＝既定で外から呼べる／write＝remote-allow-write のときだけ／never＝外からは呼べない。rec＝キーボードマクロに記録する。int＝対話で引数を集める。
 
@@ -84,10 +84,12 @@
 | `dired-mode` |  |  | `null`  | write | ✓ |  | Dired モードにする。ファイルの一覧。d 消す印・u 印を外す・x 印のものを消す・C 写す・RET/f 開く・^ 上へ・s 並べ替え・g 読み直し・q 閉じる |
 | `dired-next-line` | `<down> (dired-mode)` `C-n (dired-mode)` `SPC (dired-mode)` `n (dired-mode)` | count:integer=`1` | `null`  | write | ✓ |  | 次の行のファイル名へ |
 | `dired-other-frame` | `C-x 5 d` | **directory**:string | `string` バッファ名 | write | ✓ | ✓ | Dired を新しいフレームで開く（C-x 5 d） |
+| `dired-other-window` | `C-x 4 d` | **directory**:string | `string` バッファ名 | write | ✓ | ✓ | Dired を別の窓で開く（C-x 4 d） |
 | `dired-previous-line` | `<up> (dired-mode)` `C-p (dired-mode)` `p (dired-mode)` | count:integer=`1` | `null`  | write | ✓ |  | 前の行のファイル名へ |
 | `dired-sort-toggle-or-edit` | `s (dired-mode)` |  | `null`  | write | ✓ |  | 名前順と日付順（新しい順）を切り替える（s） |
 | `dired-unmark` | `u (dired-mode)` | count:integer=`1` | `null`  | write | ✓ |  | ポイントの行の印を外して次の行へ（u） |
 | `dired-up-directory` | `^ (dired-mode)` |  | `null`  | write | ✓ |  | 一つ上のディレクトリの Dired へ（^） |
+| `display-buffer` | `C-x 4 C-o` | **name**:string | `string` バッファ名 | write | ✓ | ✓ | バッファを別の窓に表示する（選択は変えない）（C-x 4 C-o） |
 | `display-line-numbers-mode` |  | arg:integer=null | `null`  | write | ✓ |  | display-line-numbers-mode を入り切りする（arg: 1 で入れる、0 で切る、省略で反転）。左の欄に行番号を出す・消す（このバッファ。全部のバッファは設定項目 display-line-numbers） |
 | `doctor` |  | args:object=null | `null`  | write | ✓ |  | doctor: LLM とチャットする *doctor* を開く（あれば移る）。新しい会話は doctor-new |
 | `doctor-cancel` | `C-c C-c (doctor-mode)` | args:object=null | `null`  | write | ✓ |  | doctor: 送信中の生成を取り消す |
@@ -110,6 +112,8 @@
 | `fill-paragraph` | `M-q` |  | `null`  | write | ✓ |  | 段落を fill-column の幅に詰め直す（M-q。行頭の // や # はそろえる） |
 | `find-file` | `C-x C-f` | **path**:string<br>line:integer=null<br>column:integer=null | `string` バッファ名 | write | ✓ | ✓ | ファイルを開いて表示する（無ければ新しいバッファ）。line があればその行（column があればその桁）へ移り、窓の中央に寄せる（OS の「開く」の操作・コマンドラインの +行 もこのコマンドを呼ぶ） |
 | `find-file-other-frame` | `C-x 5 C-f` `C-x 5 f` | **path**:string | `string` バッファ名 | write | ✓ | ✓ | ファイルを新しいフレームで開く（C-x 5 f） |
+| `find-file-other-window` | `C-x 4 C-f` `C-x 4 f` | **path**:string | `string` バッファ名 | write | ✓ | ✓ | ファイルを別の窓で開く（C-x 4 f） |
+| `find-file-read-only-other-window` | `C-x 4 r` | **path**:string | `string` バッファ名 | write | ✓ | ✓ | ファイルを別の窓で読み取り専用として開く（C-x 4 r） |
 | `forward-char` | `<right>` `C-f` | count:integer=`1` | `null`  | write | ✓ |  | ポイントを count 文字進める |
 | `forward-word` | `M-f` | count:integer=`1` | `null`  | write | ✓ |  | count 語進める |
 | `frame-list` |  |  | `array` [{id, buffer, windows, selected}] | read |  |  | フレームの一覧を返す |
@@ -181,6 +185,7 @@
 | `keyboard-escape-quit` | `M-ESC ESC` |  | `null`  | write |  |  | いまの「状態」を抜ける（ESC ESC ESC）: ミニバッファを閉じる・領域の強調をやめる・ほかの窓を閉じる、のどれか一つ（Emacs と同じ順） |
 | `keyboard-quit` | `C-g` `C-g (minibuffer)` `C-] (supersession-threat)` `C-g (supersession-threat)` `C-] (y-or-n-p)` `C-g (y-or-n-p)` |  | `null`  | write |  |  | いまの操作をやめる |
 | `kill-buffer` | `C-x k` | name:string=null | `null`  | write | ✓ | ✓ | バッファを閉じる（省略でいまのバッファ） |
+| `kill-buffer-and-window` | `C-x 4 0` |  | `boolean` 閉じたか | write | ✓ |  | いまのバッファを閉じて、その窓も閉じる（C-x 4 0） |
 | `kill-compilation` | `C-c C-k (compilation-mode)` |  | `null`  | write | ✓ |  | 走っているコンパイルを止める（C-c C-k） |
 | `kill-line` | `C-k` | count:integer=null | `null`  | write | ✓ |  | 行末まで切り取る（行末なら改行を）。count を与えると count 行を改行ごと |
 | `kill-region` | `C-w` |  | `null`  | write | ✓ |  | 領域を切り取る |
@@ -325,6 +330,7 @@
 | `swift-mode` |  |  | `null`  | write | ✓ |  | Swift モードにする。Swift の編集。 |
 | `switch-to-buffer` | `C-x b` | **name**:string | `string` バッファ名 | write | ✓ | ✓ | 名前 name のバッファへ切り替える（無ければ作る） |
 | `switch-to-buffer-other-frame` | `C-x 5 b` | **name**:string | `string` バッファ名 | write | ✓ | ✓ | バッファを新しいフレームで出す（C-x 5 b） |
+| `switch-to-buffer-other-window` | `C-x 4 b` | **name**:string | `string` バッファ名 | write | ✓ | ✓ | バッファを別の窓で出す（C-x 4 b） |
 | `terminal` |  | command:string=null | `string` バッファ名 | write | ✓ | ✓ | バッファの中で端末を開く（command を省くとログインシェル） |
 | `terminal-char-mode` | `C-c C-k (terminal)` |  | `null`  | write | ✓ |  | キーを端末へ送る状態に戻す |
 | `terminal-copy-mode` | `C-c C-j (terminal)` |  | `null`  | write | ✓ |  | エディタ操作の状態にする（読み取り専用で移動・検索・コピー。C-c C-k で戻る） |

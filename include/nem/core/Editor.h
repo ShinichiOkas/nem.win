@@ -358,6 +358,7 @@ class Editor {
   void showInWindow(Window& w, Buffer& b);  // 窓のバッファを替える
   void switchToBuffer(Buffer& b);           // 選んでいる窓に出す
   Window& displayBuffer(Buffer& b, bool select = false);  // 別の窓に出す（無ければ分ける）
+  Window& otherWindowForDisplay(BufferId preferred = {});  // いまの窓以外の窓を選ぶ（無ければ上下に分ける。concepts §7.4）
   Window& splitWindow(Window& w, bool below);
   bool deleteWindow(Window& w);             // 最後の 1 つは消せない
   void deleteOtherWindows(Window& w);

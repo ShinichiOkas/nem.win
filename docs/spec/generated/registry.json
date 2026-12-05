@@ -1461,6 +1461,27 @@
       "returnType" : "string"
     },
     {
+      "doc" : "Dired を別の窓で開く（C-x 4 d）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x 4 d"
+      ],
+      "name" : "dired-other-window",
+      "params" : [
+        {
+          "doc" : "ディレクトリ",
+          "name" : "directory",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "バッファ名",
+      "returnType" : "string"
+    },
+    {
       "doc" : "前の行のファイル名へ",
       "implemented" : true,
       "interactive" : false,
@@ -1537,6 +1558,27 @@
       "remote" : "write",
       "returns" : "",
       "returnType" : "null"
+    },
+    {
+      "doc" : "バッファを別の窓に表示する（選択は変えない）（C-x 4 C-o）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x 4 C-o"
+      ],
+      "name" : "display-buffer",
+      "params" : [
+        {
+          "doc" : "バッファ名",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "バッファ名",
+      "returnType" : "string"
     },
     {
       "doc" : "display-line-numbers-mode を入り切りする（arg: 1 で入れる、0 で切る、省略で反転）。左の欄に行番号を出す・消す（このバッファ。全部のバッファは設定項目 display-line-numbers）",
@@ -1953,6 +1995,49 @@
         "C-x 5 f"
       ],
       "name" : "find-file-other-frame",
+      "params" : [
+        {
+          "doc" : "ファイルのパス（ホームの省略記法可）",
+          "name" : "path",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "バッファ名",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "ファイルを別の窓で開く（C-x 4 f）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x 4 C-f",
+        "C-x 4 f"
+      ],
+      "name" : "find-file-other-window",
+      "params" : [
+        {
+          "doc" : "ファイルのパス（ホームの省略記法可）",
+          "name" : "path",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "バッファ名",
+      "returnType" : "string"
+    },
+    {
+      "doc" : "ファイルを別の窓で読み取り専用として開く（C-x 4 r）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x 4 r"
+      ],
+      "name" : "find-file-read-only-other-window",
       "params" : [
         {
           "doc" : "ファイルのパス（ホームの省略記法可）",
@@ -3337,6 +3422,22 @@
       "remote" : "write",
       "returns" : "",
       "returnType" : "null"
+    },
+    {
+      "doc" : "いまのバッファを閉じて、その窓も閉じる（C-x 4 0）",
+      "implemented" : true,
+      "interactive" : false,
+      "keys" : [
+        "C-x 4 0"
+      ],
+      "name" : "kill-buffer-and-window",
+      "params" : [
+
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "閉じたか",
+      "returnType" : "boolean"
     },
     {
       "doc" : "走っているコンパイルを止める（C-c C-k）",
@@ -6194,6 +6295,27 @@
       "returnType" : "string"
     },
     {
+      "doc" : "バッファを別の窓で出す（C-x 4 b）",
+      "implemented" : true,
+      "interactive" : true,
+      "keys" : [
+        "C-x 4 b"
+      ],
+      "name" : "switch-to-buffer-other-window",
+      "params" : [
+        {
+          "doc" : "バッファ名",
+          "name" : "name",
+          "required" : true,
+          "type" : "string"
+        }
+      ],
+      "recordable" : true,
+      "remote" : "write",
+      "returns" : "バッファ名",
+      "returnType" : "string"
+    },
+    {
       "doc" : "バッファの中で端末を開く（command を省くとログインシェル）",
       "implemented" : true,
       "interactive" : true,
@@ -7562,6 +7684,34 @@
       {
         "command" : "split-window-right",
         "key" : "C-x 3"
+      },
+      {
+        "command" : "kill-buffer-and-window",
+        "key" : "C-x 4 0"
+      },
+      {
+        "command" : "find-file-other-window",
+        "key" : "C-x 4 C-f"
+      },
+      {
+        "command" : "display-buffer",
+        "key" : "C-x 4 C-o"
+      },
+      {
+        "command" : "switch-to-buffer-other-window",
+        "key" : "C-x 4 b"
+      },
+      {
+        "command" : "dired-other-window",
+        "key" : "C-x 4 d"
+      },
+      {
+        "command" : "find-file-other-window",
+        "key" : "C-x 4 f"
+      },
+      {
+        "command" : "find-file-read-only-other-window",
+        "key" : "C-x 4 r"
       },
       {
         "command" : "delete-frame",

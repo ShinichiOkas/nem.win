@@ -554,7 +554,11 @@ Param {
 | `delete-region {start, end}` | string: 消した文字列 | kill ring に入れない。`{"start": 5, "end": 11}` → `" world"` |
 | `forward-char {count}` ほか移動 | null | 端を越えると端まで動いて誤り |
 | `find-file {path, line?, column?}` | string: バッファ名 | ディレクトリなら Dired のバッファ名。無いファイルは新しいバッファ（`(New file)`）。`line`（1 始まり。範囲の外は端に丸める）があればその行の `column`（1 始まり。省略で 1。行の端に丸める）へ移り、窓の中央に寄せる。**外の口（OS の「開く」の操作・コマンドラインのファイル）が呼ぶ**（ad1-commands §8.1。`line`・`column` は Emacs の `find-file` に無い**追加**の引数） |
+| `find-file-other-window {path}`・`find-file-read-only-other-window {path}` | string: バッファ名 | 別の窓で開く（concepts.md §7.4）。`-read-only-` は読み取り専用にする |
 | `switch-to-buffer {name}` | string: バッファ名 | 無ければ作る |
+| `switch-to-buffer-other-window {name}`・`display-buffer {name}` | string: バッファ名 | 別の窓に出す（concepts.md §7.4）。`display-buffer` は選択窓を変えない |
+| `dired-other-window {directory}` | string: バッファ名 | Dired を別の窓で開く（concepts.md §7.4） |
+| `kill-buffer-and-window` | boolean: 閉じたか | いまのバッファと窓を閉じる。最後の 1 つなら誤り（concepts.md §7.4） |
 | `message {text}` | null | エコー領域に text を出す（前の文言を置き換える）。`nem.message` の本体（AD-1。ad1-commands §8.1）。`rec: false`・`int: false`。Emacs の `message` は format 文字列を取るが、nem は文字列をそのまま出す（追加） |
 | `set-buffer-text {name, text}` | null | 名前 name のバッファの中身を text で丸ごと置き換える。無ければ作る（新しいバッファのディレクトリは作業のバッファから）。いまのバッファ・窓・ポイントの選択を変えない。読み取り専用でも書く。書いた後の変更の印は、ファイルを訪れているバッファは変更あり・ファイルの無い特殊なバッファは変更なし（S-48。js-api §3.1）。`nem.setBufferText` の本体（AD-1。ad1-commands §8.1）。`rec: false`。Emacs に無い名前（追加） |
 | `set-buffer-modified-p {flag}` | boolean: flag | いまのバッファの変更の印を flag（true で変更あり・false で変更なし）にする。Emacs の `set-buffer-modified-p`（S-48）。`rec: false`・`int: false` |

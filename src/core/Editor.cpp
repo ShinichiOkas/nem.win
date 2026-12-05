@@ -603,6 +603,23 @@ Window& Editor::displayBuffer(Buffer& b, bool select) {
   return *w;
 }
 
+Window& Editor::otherWindowForDisplay(BufferId preferred) {
+  Window& s = selectedWindow();
+  if (preferred.v != 0) {
+    for (auto& o : currentFrame().windows)
+      if (o->id != s.id && o->buffer == preferred) return *o;
+  }
+  if (currentFrame().windows.size() > 1) {
+    for (auto& o : currentFrame().windows)
+      if (o->id != s.id) return *o;
+  }
+  try {
+    return splitWindow(s, true);
+  } catch (const NemError&) {
+    return s;
+  }
+}
+
 Frame& Editor::makeFrame() {
   if (minibufferActive()) {  // 開いているミニバッファは中止する（concepts §8）
     abortMinibuffer();

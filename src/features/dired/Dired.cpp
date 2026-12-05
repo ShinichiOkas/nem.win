@@ -391,6 +391,15 @@ void registerDired(Editor& ed) {
   });
   df.collect = ed.askString(L"directory", askDirectory(L"Dired in other frame (directory): "));
 
+  Command& dw = ed.implement(L"dired-other-window", [e](const CallContext& c) {
+    const std::wstring dir = e->expandPath(substituteTypedPath(c.string(L"directory")));
+    if (!isDirectory(dir)) throw NemError(L"ディレクトリではありません: " + c.string(L"directory"));
+    Window& w = e->otherWindowForDisplay({});
+    e->selectWindow(w.id);
+    return Value::string(diredCommand(*e, dir).name);
+  });
+  dw.collect = ed.askString(L"directory", askDirectory(L"Dired in other window (directory): "));
+
   ed.implement(L"dired-list", [e](const CallContext&) {
     const DiredState& st = require(*e);
     std::vector<Value> list;

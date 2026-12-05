@@ -1,6 +1,7 @@
 // 中核寄りのコマンド: 部分編集（concepts §13.2）・読み直しと文字コード（files-state §3.6）・ディレクトリ・
 // 窓とフレームの一覧とフレームで開く（features §19）・buffer-info・call-command・preview-buffer・前置引数。
 #include <algorithm>
+#include <cwctype>
 
 #include "PartialEdit.h"
 #include "nem/core/Editor.h"
@@ -297,6 +298,88 @@ void registerCoreCommands(Editor& ed) {
     };
     e->read(std::move(r));
   };
+
+  // ---- C-x 4 系統（別の窓で開く・表示する。concepts §7.4）
+  auto findExistingFileBuffer = [e](const std::wstring& absPath) -> BufferId {
+    auto samePath = [](const std::wstring& a, const std::wstring& b) {
+      if (a.size() != b.size()) return false;
+      for (std::size_t i = 0; i < a.size(); ++i)
+        if (std::towlower(a[i]) != std::towlower(b[i])) return false;
+      return true;
+    };
+    for (Buffer* b : e->bufferList()) {
+      if (b->file.path && samePath(*b->file.path, absPath)) return b->id;
+    }
+    return BufferId{};
+  };
+  auto askOtherWindowFile = [e](const std::wstring& prompt) {
+    return [e, prompt] {
+      MinibufferRequest r;
+      r.prompt = prompt;
+      std::wstring init = displayPath(e->working().directory);
+      if (!init.empty() && init.back() != L'\\' && init.back() != L'/') init += L'\\';
+      r.initial = std::move(init);
+      r.history = L"file";
+      r.complete = e->fileCompleter();
+      r.completingFiles = true;
+      return r;
+    };
+  };
+  Command& ffow = ed.implement(L"find-file-other-window", [e, findExistingFileBuffer](const CallContext& c) {
+    const std::wstring path = e->expandPath(substituteTypedPath(c.string(L"path")));
+    Window& w = e->otherWindowForDisplay(findExistingFileBuffer(path));
+    e->selectWindow(w.id);
+    return Value::string(e->findFile(path).name);
+  });
+  ffow.collect = ed.askString(L"path", askOtherWindowFile(L"Find file in other window: "));
+
+  Command& ffro = ed.implement(L"find-file-read-only-other-window", [e, findExistingFileBuffer](const CallContext& c) {
+    const std::wstring path = e->expandPath(substituteTypedPath(c.string(L"path")));
+    Window& w = e->otherWindowForDisplay(findExistingFileBuffer(path));
+    e->selectWindow(w.id);
+    Buffer& b = e->findFile(path);
+    e->setReadOnly(b, true);
+    return Value::string(b.name);
+  });
+  ffro.collect = ed.askString(L"path", askOtherWindowFile(L"Find file read-only in other window: "));
+
+  auto askOtherWindowBuffer = [e](const std::wstring& prefix) {
+    return [e, prefix](const std::optional<long long>&, Value args, const std::function<void(Value)>& proceed) {
+      if (args.get(L"name")) {
+        proceed(std::move(args));
+        return;
+      }
+      Buffer* other = e->otherBuffer();
+      const std::wstring fallback = other ? other->name : std::wstring(L"*scratch*");
+      MinibufferRequest r;
+      r.prompt = prefix + L" (default " + fallback + L"): ";
+      r.history = L"buffer";
+      r.complete = e->bufferCompleter();
+      auto cont = proceed;
+      r.done = [args, cont, fallback](const std::wstring& in) mutable {
+        args.set(L"name", Value::string(in.empty() ? fallback : in));
+        cont(args);
+      };
+      e->read(std::move(r));
+    };
+  };
+  Command& sbow = ed.implement(L"switch-to-buffer-other-window", [e](const CallContext& c) {
+    Buffer& b = e->getOrCreate(c.string(L"name"));
+    Window& w = e->otherWindowForDisplay(b.id);
+    e->selectWindow(w.id);
+    e->switchToBuffer(b);
+    return Value::string(b.name);
+  });
+  sbow.collect = askOtherWindowBuffer(L"Switch to buffer in other window");
+
+  Command& dbuf = ed.implement(L"display-buffer", [e](const CallContext& c) {
+    Buffer& b = e->getOrCreate(c.string(L"name"));
+    Window& w = e->otherWindowForDisplay(b.id);
+    e->showInWindow(w, b);
+    return Value::string(b.name);
+  });
+  dbuf.collect = askOtherWindowBuffer(L"Display buffer");
+
   ed.implement(L"buffer-menu-this-window", [e](const CallContext&) {
     Buffer& b = e->working();
     const auto* rows = b.get<std::vector<BufferId>>(L"buffer-menu-rows");

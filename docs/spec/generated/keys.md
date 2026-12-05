@@ -85,6 +85,13 @@
 | `C-x 1` | `delete-other-windows` |
 | `C-x 2` | `split-window-below` |
 | `C-x 3` | `split-window-right` |
+| `C-x 4 0` | `kill-buffer-and-window` |
+| `C-x 4 C-f` | `find-file-other-window` |
+| `C-x 4 C-o` | `display-buffer` |
+| `C-x 4 b` | `switch-to-buffer-other-window` |
+| `C-x 4 d` | `dired-other-window` |
+| `C-x 4 f` | `find-file-other-window` |
+| `C-x 4 r` | `find-file-read-only-other-window` |
 | `C-x 5 0` | `delete-frame` |
 | `C-x 5 1` | `delete-other-frames` |
 | `C-x 5 2` | `make-frame` |
