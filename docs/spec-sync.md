@@ -2,13 +2,13 @@
 
 共通仕様の置き場は **1 か所**（nem.mac の `docs/spec/`。nem.win には `docs/spec/` にバイト単位の写しがある）で、OS ニュートラルである。OS の差分は各実装の `docs/osdepend/` にある。したがって、この表は「どちらの仕様が正か」を追う表ではなく、**各実装が共通仕様にどこまで適合しているか**（共通仕様に入っているが、ある実装が未適合の物）を 1 件 1 行で追う表である。内部の作り方は載せない。表の「Mac → Win」は **nem.win が追う物**、「Win → Mac」は **nem.mac が追う物**（共通仕様に入っている決定）と読む。
 
-## この表の基準（2026-12-02 の時点）
+## この表の基準（2026-12-05 の時点）
 
 | もの | 版 |
 |---|---|
-| nem.mac の最新（この表が調べた所まで） | `main` の [2294b02](https://github.com/ShinichiOkas/nem.mac/commit/2294b02) |
-| nem.win が合わせている nem.mac の版 | [2294b02](https://github.com/ShinichiOkas/nem.mac/commit/2294b02)（`main` の submodule の pin。`docs/spec/` の写しと共有 JS〔`Resources/modes`〕はこの版。nem.win の検査が比べるのは `docs/spec/` の写しだけ） |
-| nem.win の起動版 | `nem 0.1.39`（`*Packages*` の `g`・`r` = `revert-buffer`（S-91）・`C-s C-w`（S-80）・`nem.generate`・`M-x doctor`・パッケージ（S-71〜S-76）を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
+| nem.mac の最新（この表が調べた所まで） | `main` の [2068d3c](https://github.com/ShinichiOkas/nem.mac/commit/2068d3c) |
+| nem.win が合わせている nem.mac の版 | [2068d3c](https://github.com/ShinichiOkas/nem.mac/commit/2068d3c)（`main` の submodule の pin。`docs/spec/` の写しと共有 JS〔`Resources/modes`〕はこの版。nem.win の検査が比べるのは `docs/spec/` の写しだけ） |
+| nem.win の起動版 | `nem 0.1.64`（`find-file` のパス途中 `~` 補完・`C-x 4` 系統 6 コマンド・起動時の窓位置デフォルト化を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
 
@@ -19,8 +19,8 @@
 | **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
 | **Win → Mac**（決定済み。nem.win が先に実装した・実装の決定がある。nem.mac は未反映で、Mac も同じにする） | 64 | [2](#2-win--mac-の反映が要る決定済み) |
 | **未決**（大原則・共通仕様・Emacs の慣習で決まらない物だけ。決まるまで両版とも今のまま） | 1 | [3](#3-未決) |
-| 反映が済んでいるもの | 18 | [4](#4-反映が済んでいるもの) |
-| Windows 固有（nem.mac は対象外） | 10 | [5](#5-windows-固有nemmac-は対象外) |
+| 反映が済んでいるもの | 20 | [4](#4-反映が済んでいるもの) |
+| Windows 固有（nem.mac は対象外） | 11 | [5](#5-windows-固有nemmac-は対象外) |
 
 状態の語は [末尾](#追記の仕方)。issue は nem.win の [GitHub Issues](https://github.com/ShinichiOkas/nem.win/issues)。「mac」の付いた commit は nem.mac のもの。
 
@@ -132,6 +132,8 @@ nem.mac で変え、nem.win の起動版に入っているもの。nem.win の�
 | [S-53](#s-53) | 12-01 | Mac | Markdown のプレビューの直し（リスト・脚注・GitHub の注記・参照の形のリンク・`\` のエスケープ・表の中の `\\|`・文書内のリンク） | [features §18][fe18] | 起動版（画面の外の窓で見え方と、文書内のリンク・外のリンクを押した時の移り方を確かめた。ブラウザで開く所は未確認） | 反映済み | [#40](https://github.com/ShinichiOkas/nem.win/issues/40)・[4b81c2b](https://github.com/ShinichiOkas/nem.win/commit/4b81c2b)・mac [1b1d69c][m-1b1d69c]・[0107dc2][m-0107dc2] | 0.2 候補 |
 | [S-64](#s-64) | 12-02 | Mac | C 系の字下げを書き直し。`defineMajorMode` の新しい鍵 `electricWhen`、台本 `23-indent` | [options-modes §4.2][om42]・[§4.1][om41]・[§2.9][om29]・[台本 23][conf23] | 起動版（台本 23 が合格） | 反映済み | [#39](https://github.com/ShinichiOkas/nem.win/issues/39)・[4b81c2b](https://github.com/ShinichiOkas/nem.win/commit/4b81c2b)・mac [39c27ee][m-39c27ee]・[f4b99df][m-f4b99df] | 0.2 候補 |
 | [S-65](#s-65) | 12-02 | Mac | `prog-mode` の説明文を実際の動きに合わせた（振る舞いは変えていない） | [生成物 modes][genmodes] | 起動版 | 反映済み | [#41](https://github.com/ShinichiOkas/nem.win/issues/41)・[4b81c2b](https://github.com/ShinichiOkas/nem.win/commit/4b81c2b)・mac [1fdafda][m-1fdafda] | 0.2 候補 |
+| S-97 | 12-05 | Win | ファイル名補完のパス置換（Emacs の `substitute-in-file-name`）と `~` の `TAB` 補完（`~/` へ置換）を決定・仕様化 | `docs/spec/concepts.md` §9.2 | 起動版（`files-state-test.ps1` 合格） | 仕様書反映済み（実装は未反映） | [50a069d](https://github.com/ShinichiOkas/nem.win/commit/50a069d)・mac [0593243](https://github.com/ShinichiOkas/nem.mac/commit/0593243) | 0.1 |
+| S-98 | 12-05 | Win | `C-x 4` 系統（`find-file-other-window`・`find-file-read-only-other-window`・`switch-to-buffer-other-window`・`display-buffer`・`dired-other-window`・`kill-buffer-and-window`、6 コマンド・7 割り当て）を決定・仕様化 | `docs/spec/concepts.md` §7.4・`commands.md` §11.2・台本 `61-other-window` | 起動版（台本 61・`iface-diff` 合格） | 仕様書・`bindings.js` 反映済み（実装は未反映） | [e0cfa01](https://github.com/ShinichiOkas/nem.win/commit/e0cfa01)・mac [5752836](https://github.com/ShinichiOkas/nem.mac/commit/5752836)・[2068d3c](https://github.com/ShinichiOkas/nem.mac/commit/2068d3c) | 0.1 |
 
 ## 5. Windows 固有（nem.mac は対象外）
 
@@ -149,6 +151,7 @@ Windows だけの違いで、利用者に見えるもの。「仮」「確定」
 | S-10 | 11-30 | Win | Dired の権限の欄と自然順・クリップボードの改行などの細かい扱い | [W-19・W-20][wdec] | 起動版（仮） | 対象外 | — | 対象外 |
 | [S-35](#s-35) | 11-30 | Win | メニューの構成と、OS への登録（関連付けなど。起動の時に登録） | [OS 連携の対応表][os]・[W-24][wdec] | 一部 | 対象外 | — | 対象外 |
 | [S-49](#s-49) | 12-01 | Win | ホイール 1 目盛りの量・IME の変換中の折り返し直し | [W-32][wdec]・[display §10][d10] | 起動版（仮） | 対象外 | — | 対象外 |
+| S-99 | 12-05 | Win | 起動時の窓の位置と大きさを既定で保存・復元しない（マルチヘッド環境での安全策。既定の大きさ＋プライマリ画面中央で開く） | `docs/osdepend/files-state.md` §1.9 | 起動版（決定） | 対象外 | [9b0ee49](https://github.com/ShinichiOkas/nem.win/commit/9b0ee49) | 対象外 |
 
 ## 番号ごとの補足
 

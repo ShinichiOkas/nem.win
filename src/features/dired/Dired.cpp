@@ -394,7 +394,12 @@ void registerDired(Editor& ed) {
   Command& dw = ed.implement(L"dired-other-window", [e](const CallContext& c) {
     const std::wstring dir = e->expandPath(substituteTypedPath(c.string(L"directory")));
     if (!isDirectory(dir)) throw NemError(L"ディレクトリではありません: " + c.string(L"directory"));
-    Window& w = e->otherWindowForDisplay({});
+    BufferId existing{};
+    for (Buffer* x : e->bufferList()) {
+      DiredState* st = stateOf(*x);
+      if (st && samePath(st->directory, dir)) { existing = x->id; break; }
+    }
+    Window& w = e->otherWindowForDisplay(existing);
     e->selectWindow(w.id);
     return Value::string(diredCommand(*e, dir).name);
   });
