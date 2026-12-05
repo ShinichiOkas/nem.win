@@ -65,7 +65,7 @@ type kill-
 keys TAB
 js nem.call('buffer-list').some(b=>b.name==='*Completions*')+'' => true
 js nem.call('window-list').map(w=>w.buffer).join(',') => c-m-test,*Completions*
-js nem.call('buffer-lines',{buffer:'*Completions*'}).includes('6 possible completions:')+'' => true
+js nem.call('buffer-lines',{buffer:'*Completions*'}).includes('7 possible completions:')+'' => true
 type w
 keys TAB
 text "kill-word"
@@ -111,7 +111,7 @@ js nem.call('completing-read-candidates',{kind:'file',input:'al'}).join(',') => 
 js nem.call('completing-read-candidates',{kind:'file',input:'z'}).join(',').toLowerCase() => zed.md
 js nem.call('completing-read-candidates',{kind:'file',input:''}).join(',').split('\\').join('/') => alpha.txt,alps.txt,sub/,Zed.md
 js nem.call('completing-read-candidates',{kind:'file',input:'.'}).join(',').split('\\').join('/') => .hidden
-js nem.call('completing-read-candidates',{kind:'command',input:'kill-'}).join(',') => kill-buffer,kill-compilation,kill-line,kill-region,kill-ring-save,kill-word
+js nem.call('completing-read-candidates',{kind:'command',input:'kill-'}).join(',') => kill-buffer,kill-buffer-and-window,kill-compilation,kill-line,kill-region,kill-ring-save,kill-word
 js nem.call('completing-read-candidates',{kind:'buffer',input:'c-m'}).join(',') => c-m-test
 fail completing-read-candidates {"kind":"x"} => kind は command・buffer・file のどれか: x
 keys C-x C-f
