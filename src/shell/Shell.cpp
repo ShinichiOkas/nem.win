@@ -313,7 +313,7 @@ struct Shell::Impl {
       width = std::min<int>(width, work.right - work.left);
       height = std::min<int>(height, work.bottom - work.top);
     }
-    // 最初の窓は覚えた位置と大きさ。無ければ画面の中央（nem.mac の openWindow）。2 つ目からは OS がずらして重ねる。
+    // 最初の窓は既定の大きさとプライマリ画面の中央（docs/osdepend/files-state.md §1.9。試験で NEM_TEST_WINDOW_STATE=1 のときだけ復元）。2 つ目からは OS がずらして重ねる。
     p->primary = id.v == 0;
     int x = CW_USEDEFAULT, y = CW_USEDEFAULT;
     WINDOWPLACEMENT saved{};
@@ -1104,7 +1104,9 @@ Status Shell::start() {
   p.capturePath = envValue(L"NEM_SNAPSHOT");
   p.osDumpPath = envValue(L"NEM_OS_DUMP");
   p.offscreen = envValue(L"NEM_SHELL_OFFSCREEN") == L"1" || envValue(L"NEM_NO_ACTIVATE") == L"1" || !p.capturePath.empty();
-  p.rememberPlacement = !p.offscreen || envValue(L"NEM_TEST_WINDOW_STATE") == L"1";
+  // Windows の既定では前のセッションの窓の位置と大きさを保存・復元しない（マルチヘッド環境での安全策。docs/osdepend/files-state.md §1.9）。
+  // 試験で記憶経路を確かめる時だけ NEM_TEST_WINDOW_STATE=1 で有効にする。
+  p.rememberPlacement = envValue(L"NEM_TEST_WINDOW_STATE") == L"1";
   if (p.offscreen) {  // 試験の形だけ: NEM_TEST_SCALE=<百分率> の拡大率で描く（OS の設定は変えない）
     const int percent = _wtoi(envValue(L"NEM_TEST_SCALE").c_str());
     if (percent >= 100 && percent <= 400) setTestDpi(static_cast<UINT>(MulDiv(96, percent, 100)));
