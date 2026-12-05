@@ -106,7 +106,7 @@ dump notnumber
         "prefix-mx" = @("mb: 5 M-x ", "ascii-input")
         "nomatch" = @("mb: M-x zzzz [No match]")
         "cleared" = @("mb: M-x zzzza", "![No match]")
-        "completions" = @("6 possible completions:", "*Completions*", "(Completion List)")
+        "completions" = @("7 possible completions:", "*Completions*", "(Completion List)")
         "closed" = @("!*Completions*", "echo: Quit")
         "def" = @("(Fundamental Def)", "echo: Defining kbd macro...")
         "hist-begin" = @("[Beginning of history; no preceding item]")
@@ -146,7 +146,7 @@ dump restored
 "@ ([ordered]@{
         "secret" = @("•••••••••", "!secret123")
         "history" = @("mb: M-x llm-set-api-key", "!secret123")
-        "borrow" = @("kill-buffer       kill-compilation`n| kill-line         kill-region")
+        "borrow" = @("7 possible completions:`n| kill-buffer`n| kill-buffer-and-window")
         "restored" = @("!*Completions*")
     })
 
@@ -350,7 +350,7 @@ dump killed
     Run-Case "notices" @"
 sleep 1800
 key M-x
-type kill-b
+type kill-l
 key TAB
 dump sole
 key C-g
@@ -373,7 +373,7 @@ key M-p
 dump nohistory
 key C-g
 "@ ([ordered]@{
-        "sole" = @("mb: M-x kill-buffer [Sole completion]"); "notunique" = @("mb: M-x yank [Complete, but not unique]")
+        "sole" = @("mb: M-x kill-line [Sole completion]"); "notunique" = @("mb: M-x yank [Complete, but not unique]")
         "incomplete" = @("mb: M-x kill- [Incomplete]", "possible completions:"); "nohistory" = @("[No history]")
     })
 
