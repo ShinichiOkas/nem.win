@@ -706,14 +706,16 @@ void Editor::minibufferComplete(bool word) {
     return;
   }
   const bool ignoreCase = impl_->mb->completingFiles;
+  const std::wstring effectiveInput = impl_->mb->completingFiles ? substituteTypedPath(input) : input;
+  const bool substituted = effectiveInput != input;
   std::wstring p = commonPrefix(c, ignoreCase);
-  if (word && p.size() > input.size()) {
+  if (word && p.size() > effectiveInput.size()) {
     // 入力の後ろの最初の区切り（文字・数字でない字）まで
-    std::size_t i = input.size();
+    std::size_t i = effectiveInput.size();
     while (i < p.size() && iswalnum(p[i])) ++i;
     if (i < p.size()) p.resize(i + 1);
   }
-  if (p.size() > input.size() || (c.size() == 1 && p != input)) {
+  if (p.size() > effectiveInput.size() || substituted || (c.size() == 1 && p != input)) {
     setMinibufferInput(p);
     const bool directory = !p.empty() && (p.back() == L'\\' || p.back() == L'/');
     if (c.size() == 1 && p == c.front() && !directory) impl_->mbNotice = L" [Sole completion]";
@@ -815,6 +817,10 @@ Completer Editor::fileCompleter(bool directoriesOnly) {
   return [base, directoriesOnly](const std::wstring& rawInput) {
     std::vector<std::wstring> r;
     const std::wstring input = substituteTypedPath(rawInput);
+    if (input.size() == 1 && input.front() == L'~') {
+      if (!homeDirectory().empty()) r.push_back(L"~/");
+      return r;
+    }
     const std::size_t slash = input.find_last_of(L"\\/");
     const std::wstring dir = slash == std::wstring::npos ? std::wstring() : input.substr(0, slash + 1);
     const std::wstring leaf = slash == std::wstring::npos ? input : input.substr(slash + 1);

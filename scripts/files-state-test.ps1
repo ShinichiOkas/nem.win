@@ -125,6 +125,42 @@ key RET
 sleep 500
 dump js-alive
 "@ @("C-g", "JS を読み込み直しました", "| ALIVE")
+    # ---- find-file のパス入力で ~ を打って TAB 補完: 行頭以外でもパスが置換されて ~/ になる（Emacs の substitute-in-file-name）
+    Run-Case "find-file-tilde-tab" @"
+sleep 1500
+key C-x
+key C-f
+key C-a
+key C-k
+type {W}\dir\a.txt
+key RET
+key C-x
+key C-f
+type ~
+key TAB
+dump mid-tilde
+key C-g
+key C-x
+key C-f
+key C-a
+key C-k
+type ~
+key TAB
+dump head-tilde
+key C-g
+key C-x
+key C-f
+type ~/
+key TAB
+dump mid-tilde-slash
+key C-g
+key C-x
+key C-f
+type a~
+key TAB
+dump non-sep-tilde
+key C-g
+"@ @("mb: Find file: ~/", "a~ [No match]")
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
