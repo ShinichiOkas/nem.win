@@ -105,7 +105,7 @@ std::wstring sessionEndBlockReason(Editor& ed) {
 view::SnapshotPtr Editor::buildSnapshot() {
   auto s = std::make_shared<view::Snapshot>();
   s->version = ++impl_->snapshotVersion;
-  s->dark = dark_;
+  s->dark = dark();
   s->exit = exitRequested_;
   s->sessionEndBlockReason = sessionEndBlockReason(*this);
   s->previews = previews_;

@@ -30,6 +30,15 @@
 
 16 色の 0・7・15 は、アプリのテーマ（明・暗）で同じように変える。
 
+## アプリの明暗テーマ（Windows 固有・2026-12-05 決定）
+
+- Emacs の `reverse-video` に相当する明暗の切り替えを、Windows のシステム設定（個人用設定 → 色 → モードを選ぶ）の選択肢に合わせた設定項目 `window-theme`（`group: display`・`scope: global`・`type: string`・既定 `"system"`）として持つ。
+- 選択肢:
+  - `"system"`（既定）: Windows の設定（`HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` の `AppsUseLightTheme`）に追従し、`WM_SETTINGCHANGE` で動的に切り替える。
+  - `"light"`: OS の設定に関わらずライトテーマ固定。
+  - `"dark"`: OS の設定に関わらずダークテーマ固定。
+- 切り替えると本文・タイトルバー（`DWMWA_USE_IMMERSIVE_DARK_MODE`）・メニューバー・プレビュー窓・端末の既定色に即座に反映される。`M-x customize` / `M-x customize-option` で補完選択・`custom.json` への保存ができる。
+
 ## 正規表現（§3.9・§3.3）
 
 - OS の ICU（`icu.dll` の `uregex_*`）を使い、同じ方言・オプションにする（W-13。ICU の版は揃えない）。`std::regex`（ECMAScript）は後読みが無いので使わない。
@@ -46,9 +55,10 @@
 
 ## 差の宣言（機械検査。形式は docs/spec-audit/iface-families.md §3）
 
-現在、OS の性能を生かす差の宣言は無い。`grep-command` の既定は仕様の既定（`grep -rnHI --exclude-dir=.git -e`）で、Windows に標準の grep が無いことは nem 自身の grep（`src/features/compile/NativeGrep.cpp`。外部の道具に頼らない）が解く（features.md §3。仕様の既定のまま、PATH に grep が無いときだけ内蔵が走らせる）。
+Windows 固有のテーマ追従設定 `window-theme` を宣言する。`grep-command` の既定は仕様の既定（`grep -rnHI --exclude-dir=.git -e`）で、Windows に標準の grep が無いことは nem 自身の grep（`src/features/compile/NativeGrep.cpp`。外部の道具に頼らない）が解く（features.md §3。仕様の既定のまま、PATH に grep が無いときだけ内蔵が走らせる）。
 
 <!-- iface-diff:begin -->
 | ID | IF 名 | 差の内容 | OS の性能を生かす根拠 | 出典 |
 |---|---|---|---|---|
+| `win:options.extra.window-theme` | `options/window-theme` | Windows 固有の設定項目 `window-theme`（`"system"` / `"light"` / `"dark"`、既定 `"system"`） | Windows の DWM ダークタイトルバー（`DWMWA_USE_IMMERSIVE_DARK_MODE`）・ダークメニュー・`AppsUseLightTheme` の `WM_SETTINGCHANGE` 追従を OS の選択肢に合わせて制御するネイティブ OS 連携 | 2026-12-05 利用者の決定・`docs/osdepend/options-modes.md` |
 <!-- iface-diff:end -->

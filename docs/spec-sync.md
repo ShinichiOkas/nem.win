@@ -20,7 +20,7 @@
 | **Win → Mac**（決定済み。nem.win が先に実装した・実装の決定がある。nem.mac は未反映で、Mac も同じにする） | 64 | [2](#2-win--mac-の反映が要る決定済み) |
 | **未決**（大原則・共通仕様・Emacs の慣習で決まらない物だけ。決まるまで両版とも今のまま） | 1 | [3](#3-未決) |
 | 反映が済んでいるもの | 20 | [4](#4-反映が済んでいるもの) |
-| Windows 固有（nem.mac は対象外） | 11 | [5](#5-windows-固有nemmac-は対象外) |
+| Windows 固有（nem.mac は対象外） | 12 | [5](#5-windows-固有nemmac-は対象外) |
 
 状態の語は [末尾](#追記の仕方)。issue は nem.win の [GitHub Issues](https://github.com/ShinichiOkas/nem.win/issues)。「mac」の付いた commit は nem.mac のもの。
 
@@ -152,6 +152,7 @@ Windows だけの違いで、利用者に見えるもの。「仮」「確定」
 | [S-35](#s-35) | 11-30 | Win | メニューの構成と、OS への登録（関連付けなど。起動の時に登録） | [OS 連携の対応表][os]・[W-24][wdec] | 一部 | 対象外 | — | 対象外 |
 | [S-49](#s-49) | 12-01 | Win | ホイール 1 目盛りの量・IME の変換中の折り返し直し | [W-32][wdec]・[display §10][d10] | 起動版（仮） | 対象外 | — | 対象外 |
 | S-99 | 12-05 | Win | 起動時の窓の位置と大きさを既定で保存・復元しない（マルチヘッド環境での安全策。既定の大きさ＋プライマリ画面中央で開く） | `docs/osdepend/files-state.md` §1.9 | 起動版（決定） | 対象外 | [9b0ee49](https://github.com/ShinichiOkas/nem.win/commit/9b0ee49) | 対象外 |
+| S-100 | 12-05 | Win | 画面の明暗テーマ追従設定 `window-theme`（`"system"` / `"light"` / `"dark"`、既定 `"system"`。OS の選択肢に合わせて選択可能） | `docs/osdepend/options-modes.md` | 起動版（決定） | 対象外 | — | 対象外 |
 
 ## 番号ごとの補足
 

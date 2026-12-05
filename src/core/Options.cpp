@@ -115,6 +115,9 @@ void OptionRegistry::setOption(const std::wstring& name, const Value& v, bool lo
     const OptionDecl* d = find(name);
     if (!d) throw NemError(L"設定項目がありません: " + name);
     if (!v.matchesType(d->type)) throw NemError(name + L" は " + d->type + L" です（" + v.jsonString() + L"）");
+    if (name == L"window-theme" && v.isString() && v.s != L"system" && v.s != L"light" && v.s != L"dark") {
+        throw NemError(L"window-theme は \"system\"・\"light\"・\"dark\" のいずれかです: " + v.s);
+    }
     if (local) {
         if (d->scope != OptionScope::Buffer) throw NemError(name + L" はバッファごとに設定できません");
         if (buffer) local_[buffer][name] = v;
@@ -409,6 +412,9 @@ void registerCoreOptions(OptionRegistry& o) {
               L"ミニバッファの履歴（M-x・ファイル名・grep・AI の依頼など）を ~/.nem/history.json に残し、次に起動したときも M-p で使えるようにする", S::Global, L"editing"});
     o.define({L"shell-command-timeout", L"integer", Value::integer(30), L"M-! と M-| がコマンドの終わりを待つ秒数（過ぎたら止める）", S::Global, L"shell"});
     o.define({L"tab-width", L"integer", Value::integer(8), L"タブ文字の幅（桁数）", S::Buffer, L"editing"});
+    // Windows 固有のテーマ追従設定（docs/osdepend/options-modes.md）。OS の設定選択肢（system / light / dark）に合わせる
+    o.define({L"window-theme", L"string", Value::string(L"system"),
+              L"画面の明暗テーマ（\"system\"=OS に追従、\"light\"=ライト固定、\"dark\"=ダーク固定。Windows 固有）", S::Global, L"display"});
 }
 
 void registerBundledModeOptions(OptionRegistry& o) {

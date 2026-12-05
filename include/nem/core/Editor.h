@@ -565,8 +565,15 @@ class Editor {
   void handleEvent(const PositionedEvent& ev);
   bool inMouseRelease() const;  // いま処理しているのはボタンを離した事象（handleEvent の間だけ真）
   void handleResize(const input::ResizeEvent& e);
-  void setDark(bool dark) { dark_ = dark; }
-  bool dark() const { return dark_; }
+  void setDark(bool dark) { systemDark_ = dark; dirty = true; }
+  bool dark() const {
+    const Value v = options_.value(L"window-theme", BufferId{});
+    if (v.isString()) {
+      if (v.s == L"light") return false;
+      if (v.s == L"dark") return true;
+    }
+    return systemDark_;
+  }
   input::Seq processedSeq = 0;
   void startup();                              // 起動の順（js-api §5）
   void loadJsPackages(std::vector<std::wstring>& others, bool& declarationsLoaded, bool& facesLoaded);  // built-in → user → init.js を読む（起動と recoverJs）
@@ -609,7 +616,7 @@ class Editor {
   unsigned long long runSerial_ = 0;
   std::optional<long long> prefix_;
   bool exitRequested_ = false;
-  bool dark_ = false;
+  bool systemDark_ = false;
 };
 
 // キー状態のコマンドを登録する（ad1-commands §5.1。isearch・query-replace・y-or-n-p・universal-argument・kmacro-repeat が共通に使う）。

@@ -472,6 +472,28 @@ class Customize {
       ed_.message(item.name + L" を変えました（C-c C-c で保存）");
       return;
     }
+    if (item.name == L"window-theme") {
+      MinibufferRequest r;
+      r.prompt = L"Set window-theme (system/light/dark): ";
+      r.initial = cur.isString() ? cur.s : L"system";
+      r.history = L"minibuffer";
+      r.complete = Editor::listCompleter({L"dark", L"light", L"system"});
+      r.requireMatch = true;
+      r.asciiOnly = true;
+      Editor* e = &ed_;
+      r.done = [this, e](const std::wstring& input) {
+        try {
+          const Value v = Value::string(input);
+          ed_.options().setOption(L"window-theme", v, false, ed_.working().id);
+          ed_.message(L"window-theme = " + v.description() + L"（C-c C-c で保存）");
+        } catch (const NemError& err) {
+          e->message(err.message);
+          e->beep();
+        }
+      };
+      ed_.read(std::move(r));
+      return;
+    }
     ask(L"Set " + item.name + L" (" + d->type + L"): ", cur.isString() ? cur.s : valueText(cur),
         [this, name = item.name](const std::wstring& input) {
           const OptionDecl* decl = ed_.options().find(name);
