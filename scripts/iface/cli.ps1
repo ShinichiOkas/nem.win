@@ -52,6 +52,71 @@ if ($Party -eq "spec") {
         if ($cell -match '`-InstallDir` ＞ 環境変数 `AGENT_INSTALL_DIR` ＞ 既定') { Add-Rec "install.dir.order" @{ order = "-InstallDir>AGENT_INSTALL_DIR>default" }; Add-Rec "env/AGENT_INSTALL_DIR" @{ role = "install-dir" } }
         else { Add-Unx "files-state §5.1 置き先の決め方（-InstallDir ＞ AGENT_INSTALL_DIR ＞ 既定）" }
     }
+    # --- cli.md（起動の引数の章）: §2 オプションの表・§4 --help・§5 --version・§6.2 誤りの文・§8 付属の実行ファイルの --help
+    $cm = (Read-Utf8 (Join-Path $Ctx.Root "docs\spec\cli.md")) -split "\r?\n"
+    function Get-Section([string[]]$ls, [string]$headPat) {
+        $s = -1; for ($k = 0; $k -lt $ls.Count; $k++) { if ($ls[$k] -match $headPat) { $s = $k; break } }
+        if ($s -lt 0) { return $null }
+        $e = $ls.Count; for ($k = $s + 1; $k -lt $ls.Count; $k++) { if ($ls[$k] -match '^## ') { $e = $k; break } }
+        return @($ls[$s..($e - 1)])
+    }
+    function Get-Fenced([string[]]$sec) {
+        $bl = New-Object System.Collections.ArrayList; $cur = $null
+        foreach ($l in $sec) {
+            if ($l -match '^```') { if ($null -eq $cur) { $cur = New-Object System.Collections.ArrayList } else { [void]$bl.Add(($cur -join "`n") + "`n"); $cur = $null } }
+            elseif ($null -ne $cur) { [void]$cur.Add($l) }
+        }
+        return $bl.ToArray()
+    }
+    function Get-Sha8([string]$s) { $sha = [System.Security.Cryptography.SHA1]::Create(); -join ($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($s))[0..3] | ForEach-Object { $_.ToString("x2") }) }
+    # §2 の表
+    $s2 = Get-Section $cm '^## 2\. '
+    $nOpt = 0
+    if ($s2) {
+        foreach ($l in $s2) {
+            if ($l -notmatch '^\|') { continue }
+            $cells = @(($l.Trim().Trim('|') -split '\|') | ForEach-Object { $_.Trim() })
+            if ($cells.Count -lt 5 -or $cells[0] -eq '短形' -or $cells[0] -match '^-+$') { continue }
+            $val = if ($cells[2] -eq 'なし') { "none" } else { "value" }
+            $cmd = if ($cells[3] -match '`(load-file|eval-expression)') { $Matches[1] } elseif ($cells[3] -match '^そのコマンド') { "call" } else { "none" }
+            foreach ($c in @($cells[0], $cells[1])) {
+                foreach ($m in [regex]::Matches($c, '`([^`]+)`')) {
+                    $sp = ($m.Groups[1].Value -split ' ')[0]
+                    if ($sp -match '^--?[A-Za-z][A-Za-z-]*$') { Add-Rec "opt/$sp" @{ value = $val; command = $cmd }; $nOpt++ }
+                }
+            }
+        }
+    }
+    if ($nOpt -lt 14) { Add-Unx "cli.md §2 オプションの表（綴り 14 個: 取れた数 $nOpt）" }
+    # §4 --help（最初のコードブロック）
+    $s4 = Get-Section $cm '^## 4\. '
+    $b4 = @(if ($s4) { Get-Fenced $s4 })
+    if ($b4.Count -ge 1) { Add-Rec "output/nem--help" @{ exit = "0"; stderr = ""; stdout = (Get-Sha8 $b4[0]) } } else { Add-Unx "cli.md §4 --help の文のコードブロック" }
+    # §5 --version（形）
+    $s5 = Get-Section $cm '^## 5\. '
+    $vform = $null
+    if ($s5) { foreach ($l in $s5) { if ($l -match '（features\.md §22 の `(nem <大版>[^`]+)` と LF）') { $vform = $Matches[1] } } }
+    if ($vform) { Add-Rec "output/nem--version" @{ exit = "0"; stderr = ""; form = $vform } } else { Add-Unx "cli.md §5 --version の版の表記の形" }
+    # §6.2 誤りの文
+    $s6 = Get-Section $cm '^## 6\. '
+    $errKey = @{ "知らないオプション" = "unknown-option"; "値の要るオプション" = "missing-value"; "値を取らない" = "extra-value" }
+    $nErr = 0
+    if ($s6) {
+        foreach ($l in $s6) {
+            if ($l -notmatch '^\|') { continue }
+            $cells = @(($l.Trim().Trim('|') -split '\|') | ForEach-Object { $_.Trim() })
+            if ($cells.Count -lt 2) { continue }
+            foreach ($k in $errKey.Keys) { if ($cells[0].StartsWith($k) -and $cells[1] -match '^`(nem: [^`]+)`$') { Add-Rec ("output/error/" + $errKey[$k]) @{ exit = "2"; stdout = ""; stderr = ($Matches[1] + "`n") }; $nErr++ } }
+        }
+    }
+    if ($nErr -ne 3) { Add-Unx "cli.md §6.2 構文の誤りの文（3 つ: 取れた数 $nErr）" }
+    # §8 付属の実行ファイルの --help（nem-mcp・nem-agent の順）
+    $s8 = Get-Section $cm '^## 8\. '
+    $b8 = @(if ($s8) { Get-Fenced $s8 })
+    if ($b8.Count -ge 2) {
+        Add-Rec "output/nem-mcp--help" @{ exit = "0"; stderr = ""; stdout = (Get-Sha8 $b8[0]) }
+        Add-Rec "output/nem-agent--help" @{ exit = "0"; stderr = ""; stdout = (Get-Sha8 $b8[1]) }
+    } else { Add-Unx "cli.md §8 付属の実行ファイルの --help のコードブロック（2 つ: 取れた数 $($b8.Count)）" }
     return $out.ToArray()
 }
 
@@ -78,8 +143,11 @@ if ($entryText.Count -eq 0) { throw "起動の入口（main・wmain）を持つ�
 
 # ---- 静的: 起動の引数（入口のファイルの引数の形の文字列）
 $flagNames = @($entryText | ForEach-Object { [regex]::Matches($_, '(?<![A-Za-z0-9_-])[Lu8]*"(--?[A-Za-z][A-Za-z-]*)"') } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
-$quickFlags = @([regex]::Matches($main, 'const bool quick = [^;]+;') | ForEach-Object { $_.Value })
-$quickSet = @(); if ($quickFlags) { $quickSet = @([regex]::Matches($quickFlags[0], 'L"(--?[A-Za-z][A-Za-z-]*)"') | ForEach-Object { $_.Groups[1].Value }) }
+# 引数の解釈の表（src\features\os\CommandLine.cpp の kSpecs: {綴り, Opt::種類, 値を取るか}）。-q の綴りは Opt::Quick の行
+$cmdLine = Read-Utf8 (Join-Path $src "features\os\CommandLine.cpp")
+$optTable = @([regex]::Matches($cmdLine, '\{L"(--?[A-Za-z][A-Za-z-]*)",\s*Opt::(\w+),\s*(true|false)\}') | ForEach-Object { @{ name = $_.Groups[1].Value; kind = $_.Groups[2].Value; takes = ($_.Groups[3].Value -eq "true") } })
+if ($optTable.Count -eq 0) { throw "CommandLine.cpp の引数の表（kSpecs）が読めない" }
+$quickSet = @($optTable | Where-Object { $_.kind -eq "Quick" } | ForEach-Object { $_.name })
 $handoffNo = ($main -match 'const bool handoff = !quick &&')
 $saveErr = $null
 foreach ($f in $allSrc.Keys) { if ($allSrc[$f] -match 'L"(-q で起動しているので custom\.json に保存しません)"') { $saveErr = $Matches[1]; break } }
@@ -151,6 +219,50 @@ foreach ($n in ($envNames.Keys | Sort-Object)) {
     Add-Rec "env/$n" @{ role = $(if ($n -eq "NEM_SCRIPT") { "verification" } elseif ($n -eq "NEM_SOCKET") { "socket-path" } else { "<n/a>" }) }
 }
 # NEM_SCRIPT: 子へ漏らさない物としてソースにある（検査用の変数）
+# ---- 静的: オプションの表（cli.md §2）。呼ぶコマンドは、要求の列を実行する側（OpenRequest.cpp）が実際に呼んでいる名前で確かめる
+$allText = ($allSrc.Values -join "`n")
+$cmdOf = @{
+    Help = "none"; Version = "none"; Quick = "none"; Chdir = "none"
+    Load = $(if ($allText -match 'L"load-file"') { "load-file" } else { "<無>" })
+    Eval = $(if ($allText -match 'L"eval-expression"') { "eval-expression" } else { "<無>" })
+    Funcall = $(if ($allText -match 'ed\.call\(q\.text, Value::obj\(\)\)') { "call" } else { "<無>" })
+}
+foreach ($o in $optTable) { Add-Rec ("opt/" + $o.name) @{ value = $(if ($o.takes) { "value" } else { "none" }); command = $cmdOf[$o.kind] } }
+# ---- 実機: 窓を作らない出力（--help・--version・構文の誤り・付属の実行ファイルの --help）。引数を渡して標準出力・標準エラー・終了コードを見る
+function Invoke-CliProc([string]$Exe, [string[]]$ArgList) {
+    $info = New-Object System.Diagnostics.ProcessStartInfo($Exe)
+    foreach ($a in $ArgList) { [void]$info.ArgumentList.Add($a) }
+    $info.UseShellExecute = $false; $info.RedirectStandardOutput = $true; $info.RedirectStandardError = $true; $info.CreateNoWindow = $true
+    $info.StandardOutputEncoding = New-Object System.Text.UTF8Encoding($false); $info.StandardErrorEncoding = New-Object System.Text.UTF8Encoding($false)
+    $info.EnvironmentVariables["NEM_HOME"] = (Join-Path $Ctx.OutDir "cli-probe-home")
+    $info.EnvironmentVariables.Remove("NEM_SOCKET")
+    $pr = [System.Diagnostics.Process]::Start($info)
+    $so = $pr.StandardOutput.ReadToEndAsync(); $se = $pr.StandardError.ReadToEndAsync()
+    if (-not $pr.WaitForExit(30000)) { try { $pr.Kill() } catch {}; return @{ exit = -1; stdout = "<時間切れ>"; stderr = "<時間切れ>" } }
+    return @{ exit = $pr.ExitCode; stdout = $so.Result; stderr = $se.Result }
+}
+function Get-Sha8([string]$s) { $sha = [System.Security.Cryptography.SHA1]::Create(); -join ($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($s))[0..3] | ForEach-Object { $_.ToString("x2") }) }
+$binDir = Split-Path $Ctx.Exe -Parent
+$r = Invoke-CliProc $Ctx.Exe @("--help")
+Add-Rec "output/nem--help" @{ exit = [string]$r.exit; stderr = $r.stderr; stdout = (Get-Sha8 $r.stdout) }
+$r = Invoke-CliProc $Ctx.Exe @("--version")
+$vform = "<形が違う: " + ($r.stdout -replace "`n", "\n") + ">"
+if ($r.stdout -match '^nem \d+\.\d+\.\d+ \(spec \d+\.\d+\.\d+, [^,()]+, \d{4}-\d{2}-\d{2} \d{2}:\d{2}\)\n$') { $vform = "nem <大版>.<小版>.<修正番号> (spec <仕様の版>, <commit>, <ビルドの日時（分まで）>)" }
+Add-Rec "output/nem--version" @{ exit = [string]$r.exit; stderr = $r.stderr; form = $vform }
+# 誤りの文: 打った綴りを仕様の置き換え名（<引数>・<名前>）へ戻して比べる
+foreach ($e in @(@("unknown-option", @("--bogus"), "--bogus", "<引数>"), @("missing-value", @("--load"), "--load", "<名前>"), @("extra-value", @("--help=1"), "--help", "<名前>"))) {
+    $r = Invoke-CliProc $Ctx.Exe $e[1]
+    $argText = $e[1][0]
+    $norm = $r.stderr.Replace(": " + $argText + "（", ": <引数>（")
+    if ($e[0] -ne "unknown-option") { $norm = $r.stderr.Replace("オプション " + $e[2] + " ", "オプション <名前> ") }
+    Add-Rec ("output/error/" + $e[0]) @{ exit = [string]$r.exit; stdout = $r.stdout; stderr = $norm }
+}
+foreach ($n in @("nem-mcp", "nem-agent")) {
+    $x = Join-Path $binDir ($n + ".exe")
+    if (-not (Test-Path -LiteralPath $x)) { Add-Rec "output/$n--help" @{ exit = "<実行ファイルが無い>"; stderr = ""; stdout = "" }; continue }
+    $r = Invoke-CliProc $x @("--help")
+    Add-Rec "output/$n--help" @{ exit = [string]$r.exit; stderr = $r.stderr; stdout = (Get-Sha8 $r.stdout) }
+}
 # ---- 静的: インストーラ（install.ps1 の param と置き先の決め方）
 $inst = Read-Utf8 (Join-Path $Ctx.Root "install.ps1")
 $pm = [regex]::Match($inst, '(?s)\nparam\((.*?)\n\)')

@@ -40,9 +40,10 @@ function Test-FsG3Struct([hashtable]$Ctx) {
     Put "shape:OpenRequest" @{ keys = (($keys | Sort-Object) -join ",") }
     $opr = (Read-Utf8 (Join-Path $Ctx.Root "src\features\os\OpenRequest.cpp")) + "`n" + (Read-Utf8 (Join-Path $Ctx.Root "src\features\os\CommandLine.cpp"))   # 引数の解釈（+N）は CommandLine.cpp
     $plus = $opr -match "L'\+'" -or $opr -match '"\+"' -or $opr -match "L`"\+`""
+    $plusCol = $plus -and ($opr -match "L':'")   # +行:桁（cli.md §3）の桁の区切りを読む
     $specForm = ""
-    foreach ($l in ($md -split "\r?\n")) { if ($l -match '^\s*nem \[\+行\] ファイル') { $specForm = ($l.Trim() -replace "\s+", " ") } }
-    Put "cli:nem-usage" @{ form = $(if ($plus -and $specForm) { $specForm } else { "（+行 の引数を読まない）" }) }
+    foreach ($l in ($md -split "\r?\n")) { if ($l -match '^\s*nem \[\+行(\[:桁\])?\] ファイル') { $specForm = ($l.Trim() -replace "\s+", " ") } }
+    Put "cli:nem-usage" @{ form = $(if ($plusCol -and $specForm) { $specForm } else { "（+行[:桁] の引数を読まない）" }) }
     $urlForm = ""
     foreach ($l in ($md -split "\r?\n")) { if ($l -match '^nemac://open\?path=') { $urlForm = $l.Trim() } }
     $hasUrl = ($opr -match "nemac" -and $opr -match "column")

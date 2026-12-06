@@ -89,6 +89,18 @@ try {
     $r11 = Fresh "c5"; Edit (Join-Path $r11 "docs\osdepend\platform.md") '| `win:cli.extra.flag/--drive` | `nem.exe --drive <台本> <出力>` | platform.md §1「自己検査」「実装が持つ検査と撮影の道具」 |' '| `win:cli.extra.flag/--drive` | `nem.exe --drive <台本> <出力>` | 未記入 |'
     Ok ((Run $r11) -eq 1 -and $out -match "仕様の委任の根拠が検証できない: win:cli.extra.flag/--drive") "cli: 委任の根拠の未記入（検証できない根拠）を検出する"
 
+    # 2b. cli.md（起動の引数の章）の抽出: オプションの表・--help の文・--version の形・誤りの文・実機の出力
+    $c6 = Fresh "c6"; Edit (Join-Path $c6 "docs\spec\cli.md") '| `-l FILE` | `--load FILE` | パス |' '| `-l FILE` | `--load FILE` | なし |'
+    Ok ((Run $c6) -eq 1 -and $out -match "win:cli.attr.opt/--load.value") "cli: cli.md §2 のオプションの値の違いを検出する"
+    $c7 = Fresh "c7"; Edit (Join-Path $c7 "docs\spec\cli.md") '終了コード: 0 正常・1 実行できなかった・2 使い方の誤り' '終了コード: 0 正常・1 実行できなかった・3 使い方の誤り'
+    Ok ((Run $c7) -eq 1 -and $out -match "win:cli.attr.output/nem--help.stdout") "cli: cli.md §4 の --help の文の違いを検出する"
+    $c8 = Fresh "c8"; Edit-Live $c8 "cli" "output/error/missing-value" "exit" "1"
+    Ok ((Run $c8) -eq 1 -and $out -match "win:cli.attr.output/error/missing-value.exit") "cli: 実機の誤りの終了コードの違いを検出する"
+    $c9 = Fresh "c9"; Edit (Join-Path $c9 "docs\spec\cli.md") '`nem: 不明なオプション: <引数>（nem --help で一覧）`' '`nem: 未知のオプション: <引数>（nem --help で一覧）`'
+    Ok ((Run $c9) -eq 1 -and $out -match "win:cli.attr.output/error/unknown-option.stderr") "cli: cli.md §6.2 の誤りの文の違いを検出する"
+    $c10 = Fresh "c10"; Edit-Live $c10 "cli" "output/nem--version" "form" "<形が違う>"
+    Ok ((Run $c10) -eq 1 -and $out -match "win:cli.attr.output/nem--version.form") "cli: 実機の --version の形の違いを検出する"
+
     # 3. external-open: 仕様の表・文・コードブロックの違い、実機の観測の違い
     $r12 = Fresh "e1"; Edit (Join-Path $r12 "docs\spec\files-state.md") '| ホスト | `open` だけ' '| ホスト | `run` だけ'
     Ok ((Run $r12) -eq 1 -and $out -match "表: ホスト|url.host") "external-open: 仕様の URL のホストの違いを検出する"

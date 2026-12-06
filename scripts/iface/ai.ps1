@@ -191,7 +191,7 @@ foreach ($n in ($envImpl.Keys | Sort-Object)) { Add (New-IfaceRec -Family $fam -
 
 # nem-agent の既定の提供元（引数が無いときの値。使う式そのものを読む）
 $agentMain = Read-Utf8 (Join-Path $Ctx.Root "src\nem-agent\main.cpp")
-$am = [regex]::Match($agentMain, 'argc > 3 \? argv\[3\] : L"([A-Za-z]+)"')
+$am = [regex]::Match($agentMain, 'L"provider", nem::Value::string\(pos\.size\(\) > 2 \? pos\[2\] : L"([A-Za-z]+)"')   # 3 つ目の位置の引数（cli.md §8 で位置の引数は line.positional に集まる）
 Add (New-IfaceRec -Family $fam -Id "default-provider:agent" -Attrs @{ value = $(if ($am.Success) { $am.Groups[1].Value.ToLower() } else { "<読めない>" }) })
 
 # 設定のキー（ソースの文字列。<…> を含むキーは前置きで探す）。実装にあるものだけ出す

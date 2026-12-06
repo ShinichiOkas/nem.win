@@ -71,8 +71,9 @@ function Test-FsG8Launch([hashtable]$Ctx) {
     Write-F (Join-Path $w "f999.txt") "p`nq`nr`ns`n"
     Write-B (Join-Path $w "bad.txt") ([byte[]](0xFF, 0xFF, 0xFF, 0x41))
     Write-F (Join-Path $w "after.txt") "after`n"
+    Write-F (Join-Path $w "fc.txt") "abcde`nfghij`nklmno`n"
     Write-F (Join-Path $d "home\init.js") (New-FsObsInit (Join-Path $d "home\nem.sock") (Join-Path $d "obs.json"))
-    $a = Invoke-FsLaunch $Ctx $d @("+3", "f1.txt", "f2.txt", "+0", "f0.txt", "+999", "f999.txt", "dir1", "nonexist.txt", "bad.txt", "after.txt") @{} (Join-Path $d "obs.json") $w
+    $a = Invoke-FsLaunch $Ctx $d @("+3", "f1.txt", "f2.txt", "+0", "f0.txt", "+999", "f999.txt", "dir1", "nonexist.txt", "+2:3", "fc.txt", "bad.txt", "after.txt") @{} (Join-Path $d "obs.json") $w
     $script:G8.a = @{ o = $a; work = $w; dir = $d; scriptsDir = (Test-Path -LiteralPath (Join-Path $d "home\scripts")) }
     # --- URL（先頭の 1 つだけ読む）: 各 1 回
     $urls = [ordered]@{}

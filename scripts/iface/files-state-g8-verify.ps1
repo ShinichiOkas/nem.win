@@ -42,13 +42,25 @@ function Test-FsG8ZVerify([hashtable]$Ctx) {
     $scratchOnlyNone = (@(Names $nrb) -join ",") -eq "*scratch*"
     $nl = $false
     $pwdOk = ([string]$A.pwd).TrimEnd("\", "/").Replace("\", "/") -ieq $script:G8.a.work.TrimEnd("\", "/").Replace("\", "/")
-    Ver "§4.2#1" "dee01b58" ($f1.line -eq 3 -and $f2.line -eq 1) "f1=$($f1.line) f2=$($f2.line)"
-    Ver "§4.2#2" "9e964215" ($f1 -and ([string]$f1.file) -match "^[A-Za-z]:") "f1.file=$($f1.file)"
-    Ver "§4.2#3" "22c132f6" (($blob -match "WM_COPYDATA") -and ($blob -match "CreateMutexW")) "単一インスタンス（ミューテックス・WM_COPYDATA）がソースに無い（静的。起動中の nem へ渡す実機の確かめは、利用者の nem に触れないため撃たない）"
-    Ver "§4.2#4" "d2ca11b7" ($scratchOnlyNone) "引数なしの起動で *scratch* 以外が開く: $((Names $nrb) -join ',')"
-    Ver "§4.2#5" "3119624e" $pwdOk "pwd=$($A.pwd) work=$($script:G8.a.work)"
-    Ver "§4.2#6" "bdbd2bdb" ($ne -and $ne.size -eq 0) "nonexist=$($ne | ConvertTo-Json -Compress)"
-    Ver "§4.2#7" "9264ef09" (Osd "4.2") "osdepend に §4.2 が無い"
+    # §4.2 の 1 項目目は「引数の構文は cli.md が定める」の指し先の文。実機の `nem.exe --help` が cli.md §4 の使い方（先頭行・終了コード 0）を出すことで確かめる（全文の照合は cli の種類）
+    $helpOut = ""; $helpExit = -1
+    try {
+        $hi = New-Object System.Diagnostics.ProcessStartInfo($Ctx.Exe, "--help")
+        $hi.UseShellExecute = $false; $hi.RedirectStandardOutput = $true; $hi.RedirectStandardError = $true; $hi.CreateNoWindow = $true
+        $hi.StandardOutputEncoding = New-Object System.Text.UTF8Encoding($false)
+        $hp = [System.Diagnostics.Process]::Start($hi)
+        $helpOut = $hp.StandardOutput.ReadToEnd()
+        if ($hp.WaitForExit(15000)) { $helpExit = $hp.ExitCode } else { $hp.Kill() }
+    } catch { $helpOut = "" }
+    $fc = Buf $A "fc.txt"
+    Ver "§4.2#1" "99876a6a" ($helpExit -eq 0 -and $helpOut.StartsWith("使い方: nem [オプション] [+行[:桁]] [ファイル]...")) "nem --help: exit=$helpExit out=$(($helpOut -split "`n")[0])"
+    Ver "§4.2#2" "9fa3018b" ($f1.line -eq 3 -and $f2.line -eq 1 -and $fc -and $fc.line -eq 2 -and $fc.column -eq 2) "f1=$($f1.line) f2=$($f2.line) fc=$($fc | ConvertTo-Json -Compress)"
+    Ver "§4.2#3" "9e964215" ($f1 -and ([string]$f1.file) -match "^[A-Za-z]:") "f1.file=$($f1.file)"
+    Ver "§4.2#4" "22c132f6" (($blob -match "WM_COPYDATA" -or $blob -match "forwardToInstance") -and ($blob -match "CreateMutexW")) "単一インスタンス（ミューテックス・取り次ぎ）がソースに無い（静的。起動中の nem へ渡す実機の確かめは、利用者の nem に触れないため撃たない）"
+    Ver "§4.2#5" "d2ca11b7" ($scratchOnlyNone) "引数なしの起動で *scratch* 以外が開く: $((Names $nrb) -join ',')"
+    Ver "§4.2#6" "3119624e" $pwdOk "pwd=$($A.pwd) work=$($script:G8.a.work)"
+    Ver "§4.2#7" "bdbd2bdb" ($ne -and $ne.size -eq 0) "nonexist=$($ne | ConvertTo-Json -Compress)"
+    Ver "§4.2#8" "be5ef3ba" (Osd "4.2") "osdepend に §4.2 が無い"
     # §4.3
     $run = $script:G8.run.o; $rel = $script:G8.relative.o; $fi = $script:G8.file.o; $up = $script:G8.upper.o; $unc = $script:G8.unc.o
     $onlyScratch = { param($o) (@(Names $o) -join ",") -eq "*scratch*" }

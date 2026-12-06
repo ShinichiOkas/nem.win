@@ -60,7 +60,7 @@ if ($Party -eq "spec") {
     $i = Find-Line $fs '^### 4\.2'
     if ($i -lt 0) { Add-Unx "files-state §4.2 の節" } else {
         $t = ($fs[$i..([Math]::Min($i + 25, $fs.Count - 1))]) -join "`n"
-        if ($t -match '`\+N`（N は 10 進の整数）は\*\*直後の 1 つのファイル\*\*の行。次のファイルには引き継がない') { Add-Rec "nem.arg.plus-line" @{ scope = "next-file-only" } } else { Add-Unx "files-state §4.2 +N は直後の 1 つのファイルだけ" }
+        if ($t -match '`\+N`（N は 10 進の整数）・`\+N:M`（M は桁）は\*\*直後の 1 つのファイル\*\*の行・桁。次のファイルには引き継がない') { Add-Rec "nem.arg.plus-line" @{ scope = "next-file-only" } } else { Add-Unx "files-state §4.2 +N は直後の 1 つのファイルだけ" }
         if ($t -match '相対パスはコマンドを打ったディレクトリから絶対パスにする') { Add-Rec "nem.arg.relative" @{ base = "cwd" } } else { Add-Unx "files-state §4.2 相対パスはコマンドを打ったディレクトリから" }
         if ($t -match '存在しないファイルでもよい（新しいバッファになる）') { Add-Rec "nem.arg.missing-file" @{ as = "new-buffer"; created = "false" } } else { Add-Unx "files-state §4.2 存在しないファイルは新しいバッファ" }
         if ($t -match '`\*scratch\*` のカレントディレクトリはコマンドを打ったディレクトリ') { Add-Rec "nem.scratch-cwd" @{ dir = "invocation" } } else { Add-Unx "files-state §4.2 *scratch* のカレントディレクトリ" }
