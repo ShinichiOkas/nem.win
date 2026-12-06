@@ -163,12 +163,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
     cwd = chdirBase;
   }
-  if (std::any_of(line.actions.begin(), line.actions.end(), [](const nem::os::LaunchAction& a) { return a.kind != nem::os::LaunchAction::Kind::Open; })) {
-    nem::os::writeStd(nem::os::StdStream::Err, L"nem: 未実装: -l・-f・--eval（#135）\n");
-    return 1;
-  }
   const bool quick = line.quick;  // -q・--no-init-file（packages §5.2）: custom.json・user package・init.js を読まずに起動する
-  const std::vector<nem::os::OpenRequest> requests = nem::os::resolveOpenActions(line.actions, cwd);
+  const std::vector<nem::os::LaunchRequest> requests = nem::os::resolveLaunchRequests(line.actions, cwd);  // 相対パスは --chdir（無ければ打ったディレクトリ）から
 
   // 起動の口（files-state §4.2）: nem が起動していれば、そこへ渡して終わる。
   // 試験の形では受け渡しをしない（ほかの試験の窓に渡さない）。確かめる時は NEM_HOME を分けて NEM_TEST_HANDOFF=1。
@@ -244,10 +240,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
   nem::startupTrace("configured");
   core.start();
-  // 引数のファイルは起動の最後（JS の読み込みの後）に開く。中核の列は起動の後に順に処理される。
-  auto open = [&core](std::vector<nem::os::OpenRequest> list) {
+  // 引数のファイル・-l・-f・--eval は、起動の最後（JS の読み込みの後・files-state §1.3 の 8）に並べた順に実行する（cli.md §7）。
+  auto open = [&core](std::vector<nem::os::LaunchRequest> list) {
     if (list.empty()) return;
-    core.editor().post([&core, list = std::move(list)] { nem::os::openRequests(core.editor(), list); });
+    core.editor().post([&core, list = std::move(list)] { nem::os::runRequests(core.editor(), list); });
   };
   open(requests);
   shell.setLaunchHandler([open](const std::string& payload) { open(nem::os::decodeRequests(payload)); });

@@ -54,3 +54,14 @@
 ### 起動して戻るか（cli.md §6.4）
 
 - `nem.exe` は窓を閉じるまで戻らない（窓の実行ファイルなので、起動した端末のコマンドは終了を待たない場合がある。上の「既知の振る舞い」）。窓を閉じて正常に終われば 0。
+
+### 起動中の nem への取り次ぎ（cli.md §7・#135）
+
+- **起動中の nem の見つけ方・単一インスタンス**: 名前付きミューテックス `Local\nem[.<NEM_HOME のハッシュ>].instance`（`src/shell/ShellLaunch.cpp`。files-state.md §4.2・W-23。`NEM_HOME` を分けた起動は別の口）。ミューテックスを持つ nem が起動中の nem。`-q` は取り次がず新しい nem を起動する。
+- **要求の列の渡し方**: **本人だけが開ける名前付きパイプ** `\.\pipe\nem[.<ハッシュ>].s<セッション>.launch`（`ShellLaunch.cpp` の `LaunchServer`・`forwardToInstance`）。1 通 = 先頭 `NEM1\n` の次に、要求を 1 行 1 JSON（UTF-8）で並べた物。受けた側は 1 バイトで答える（1 = 受け取った・0 = 起動の途中でまだ受けられない。送り手は 10 秒まで 100ms 間隔で繰り返す）。送り手は「渡せた」時点で終了コード 0 で戻る（結果は待たない。cli.md §6.4）。
+- **§7 の 4 の 3 条件**:
+  1. `nemac://` の URL に載せない: URL 起動の引数は先頭の 1 つだけを読む（`parseCommandLine`）ので、URL から `-l`・`-f`・`--eval` は作れない。URL で受けるのは開く要求だけのまま。
+  2. 打った本人だけが送れる口: パイプの DACL は**本人の SID だけ**（`D:P(A;;GRGW;;;<本人の SID>)`。SYSTEM・Administrators にも与えない）・`PIPE_REJECT_REMOTE_CLIENTS`・最初のインスタンスを `FILE_FLAG_FIRST_PIPE_INSTANCE` で作る（同じ名前を先に取られたら受け口を作らない）。送り手は、接続したパイプの相手のプロセス（`GetNamedPipeServerProcessId`）が同じ利用者か確かめてから渡し、違えば渡さずに自分で起動する。本人の DACL を作れなければ受け口を作らない。**以前の WM_COPYDATA による受け渡しは廃止した**（窓のメッセージは同じセッションの他の利用者のプロセスも送れて、`-l`・`--eval` を運べないため。受け口は UI のスレッドへ「1 通届いた」と知らせるだけの内部メッセージで、中身は受け口のスレッドが置いた 1 通だけを読む）。
+  3. 外の口（`nem.sock`）の `remote-allow-write`・`neverCommands`・`readCommands` に関係なく実行する: 実行は `Editor::call` で登録簿のコマンドを直に呼ぶ（外の口の許可の道を通らない。打った本人の起動）。
+- **実行**: 起動の最後（files-state.md §1.3 の 8）に、並べた順に 1 件ずつ（`runRequests`）。ファイルを開く → `find-file {path, line?, column?}`、`-l` → `load-file {path}`、`-f` → 名前のコマンドを引数なしの非対話の `call`、`--eval` → `eval-expression {code}`。誤り（無いファイル・知らないコマンド・JS の例外）は 1 件ごとにエコー領域へ出して残りを続け、起動用のコマンドの終了コードには出さない。
+- 確かめ: `scripts\open-test.ps1`（`NEM_HOME` を分けた 2 つの nem で、取り次ぎ・順序・`--chdir`・新しく起動する nem での実行）。

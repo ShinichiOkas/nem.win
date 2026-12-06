@@ -51,6 +51,7 @@ constexpr wchar_t kFrameClass[] = L"NemFrame";
 constexpr wchar_t kWakeClass[] = L"NemShellWake";
 constexpr UINT WM_NEM_SNAPSHOT = WM_APP + 1;
 constexpr UINT WM_NEM_TASK = WM_APP + 3;
+constexpr UINT WM_NEM_LAUNCH = WM_APP + 4;  // 起動の口（LaunchServer）が受けた要求の列を、UI のスレッドで開く（ShellLaunch.h）
 constexpr UINT_PTR kUncloakTimer = 1;
 constexpr UINT_PTR kTestDropTimer = 2;
 constexpr UINT_PTR kTestCompositionTimer = 3;
@@ -205,6 +206,10 @@ struct Shell::Impl {
   bool exiting = false;
   std::wstring launchName;  // 起こし用の窓の題（2 つ目の起動が探す名前。空なら受けない）
   std::function<void(const std::string&)> launchHandler;
+  std::unique_ptr<LaunchServer> launchServer;  // 本人だけが開けるパイプの受け口（cli.md §7 の 4）
+  std::mutex launchMutex;
+  std::string launchSlot;  // 受け口のスレッドから UI のスレッドへ渡す 1 通（launchMutex の下）
+  bool launchHas = false;
   std::wstring capturePath;
   FILE* log = nullptr;
   ShellPerf perf;  // 速さの測定の口（NEM_PERF_LOG・試験の形だけ）
@@ -611,10 +616,15 @@ struct Shell::Impl {
   }
 
   // ---- 2 つ目の起動から届いた要求（起動の口）
-  LRESULT onLaunch(const COPYDATASTRUCT* data) {
-    if (!data || data->dwData != static_cast<ULONG_PTR>(kLaunchMagic) || !launchHandler || exiting) return 0;
+  LRESULT onLaunch() {
+    // 渡し口は 1 通ずつ（受け口のスレッドが SendMessage で待つ）。ほかのプロセスがこのメッセージを送っても、受け口が置いた 1 通が無ければ何もしない
     std::string payload;
-    if (data->lpData && data->cbData) payload.assign(static_cast<const char*>(data->lpData), data->cbData);
+    {
+      std::lock_guard<std::mutex> lock(launchMutex);
+      if (!launchHandler || exiting || !launchHas) return 0;
+      payload.swap(launchSlot);
+      launchHas = false;
+    }
     launchHandler(payload);
     if (!offscreen && !frames.empty()) {  // 窓を前へ
       FrameWindow* front = frames.front().get();
@@ -1049,7 +1059,7 @@ struct Shell::Impl {
   }
 
   static LRESULT CALLBACK wakeWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg == WM_COPYDATA && instance) return instance->onLaunch(reinterpret_cast<const COPYDATASTRUCT*>(lp));
+    if (msg == WM_NEM_LAUNCH && instance) return instance->onLaunch();
     if (msg == WM_NEM_TASK && instance) {
       instance->runTasks();
       return 0;
@@ -1086,6 +1096,7 @@ Shell::~Shell() {
   if (p.hook) UnhookWindowsHookEx(p.hook);
   p.hook = nullptr;
   p.exiting = true;
+  p.launchServer.reset();  // 受け口のスレッドを止める（窓を壊す前）
   while (!p.frames.empty()) p.destroyFrame(p.frames.size() - 1);
   p.ime.stop();
   if (p.deviceThread.joinable()) p.deviceThread.join();
@@ -1175,6 +1186,23 @@ Status Shell::start() {
   p.hook = SetWindowsHookExW(WH_KEYBOARD, Impl::keyboardHook, nullptr, GetCurrentThreadId());
 
   p.wake.store(wake);
+  if (!p.launchName.empty()) {  // 起動の口: 2 つ目の起動の要求を、本人だけが開けるパイプで受ける
+    Impl* impl = &p;
+    p.launchServer = std::make_unique<LaunchServer>(p.launchName, [impl, wake](const std::string& payload) {
+      {
+        std::lock_guard<std::mutex> lock(impl->launchMutex);
+        impl->launchSlot = payload;
+        impl->launchHas = true;
+      }
+      DWORD_PTR result = 0;
+      if (!SendMessageTimeoutW(wake, WM_NEM_LAUNCH, 0, 0, SMTO_ABORTIFHUNG, 5000, &result) || result != 1) {
+        std::lock_guard<std::mutex> lock(impl->launchMutex);
+        impl->launchHas = false;  // 渡せなかった 1 通は捨てる（送り手が「まだ」と答えられて、繰り返す）
+        return false;
+      }
+      return true;
+    });
+  }
   if (p.offscreen && (!envValue(L"NEM_TEST_DROP").empty() || !envValue(L"NEM_TEST_DROP_FILES").empty())) SetTimer(first->hwnd, kTestDropTimer, std::max(1, _wtoi(envValue(L"NEM_TEST_DROP_MS").c_str())) == 1 ? 4000 : static_cast<UINT>(_wtoi(envValue(L"NEM_TEST_DROP_MS").c_str())), nullptr);   // 既定 4 秒。NEM_TEST_DROP_MS で遅くできる（起動が遅い負荷の高い PC の確かめ用）
   if (p.offscreen && !envValue(L"NEM_TEST_COMPOSITION").empty()) {
     const int ms = _wtoi(envValue(L"NEM_TEST_COMPOSITION_MS").c_str());
@@ -1192,7 +1220,10 @@ Status Shell::start() {
 bool Shell::testMode() const { return impl_->offscreen; }
 
 void Shell::setLaunchName(std::wstring name) { impl_->launchName = std::move(name); }
-void Shell::setLaunchHandler(std::function<void(const std::string&)> handler) { impl_->launchHandler = std::move(handler); }
+void Shell::setLaunchHandler(std::function<void(const std::string&)> handler) {
+  std::lock_guard<std::mutex> lock(impl_->launchMutex);  // 受け口のスレッドと UI のスレッドが読む
+  impl_->launchHandler = std::move(handler);
+}
 
 void Shell::publish(view::SnapshotPtr snapshot) {
   Impl& p = *impl_;

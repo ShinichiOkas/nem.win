@@ -92,6 +92,66 @@ try {
         $names = @((Ask "buffer-list").result | ForEach-Object { if ($_ -is [string]) { $_ } else { $_.name } })
         Check "b.txt opened, -flag not (cli.md: an unknown option is an error, nothing opened)" (($names -contains "b.txt") -and -not ($names -contains "-flag") -and -not ($names -contains "unknown-option-file.txt")) ($names -join ",")
         Check "missing file not created" (-not (Test-Path -LiteralPath (Join-Path $work "new-file.txt")))
+        # 2b) -l・-f・--eval・--chdir の取り次ぎ（cli.md §2・§7・#135）。起動中の nem が、並べた順に実行する（登録簿のコマンドを呼ぶだけ）
+        $wslash = $work.Replace([string][char]92, '/')
+        [System.IO.File]::WriteAllText((Join-Path $work "load-me.js"), "nem.call('find-file', {path: '$wslash/loaded-by-l.txt'});", $utf8)
+        $code = Start-Second @("-l", "load-me.js")
+        Check "-l: exit 0" ($code -eq 0) "exit $code"
+        $names = @((Ask "buffer-list").result | ForEach-Object { if ($_ -is [string]) { $_ } else { $_.name } })
+        Check "-l: load-file ran the JS (relative path from the typed directory)" ($names -contains "loaded-by-l.txt") ($names -join ",")
+        $code = Start-Second @("a.txt", "--eval", "nem.call('find-file', {path: '$wslash/ord-eval.txt'})", "b.txt")
+        $n = Where-Now
+        $names = @((Ask "buffer-list").result | ForEach-Object { if ($_ -is [string]) { $_ } else { $_.name } })
+        Check "--eval: ran (file, eval, file in the order given; the last file is shown)" (($names -contains "ord-eval.txt") -and $n.buffer -eq "b.txt") ($names -join "," + " / " + $n.buffer)
+        $code = Start-Second @("--execute=nem.call('find-file', {path: '$wslash/ord-execute.txt'})")
+        $names = @((Ask "buffer-list").result | ForEach-Object { if ($_ -is [string]) { $_ } else { $_.name } })
+        Check "--execute is the same as --eval" ($names -contains "ord-execute.txt") ($names -join ",")
+        $null = Start-Second @("+5", "b.txt")
+        $code = Start-Second @("-f", "beginning-of-buffer")
+        $n = Where-Now
+        Check "-f: the named command ran without arguments (beginning-of-buffer)" ($code -eq 0 -and $n.buffer -eq "b.txt" -and $n.point -eq 0) ("exit $code $($n.buffer) $($n.point)")
+        $code = Start-Second @("-f", "no-such-command-xyz", "--chdir", (Join-Path $work "sub dir"), "rel-after-chdir.txt")
+        Check "-f unknown command: exit 0 (the error is in the echo area) and the rest continues" ($code -eq 0) "exit $code"
+        $bl = (Ask "buffer-list").result
+        $rel = @($bl | Where-Object { (-not ($_ -is [string])) -and $_.name -eq "rel-after-chdir.txt" })
+        $relFile = if ($rel.Count) { [string]$rel[0].file } else { "" }
+        Check "--chdir: relative file is based on the given directory, not the typed one" ($relFile -ieq (Join-Path (Join-Path $work "sub dir") "rel-after-chdir.txt")) $relFile
+        $msgs = (Ask "buffer-lines" @{ buffer = "*Messages*"; start = 1; count = 200 }).result
+        Check "-f unknown command: reported in the running nem (*Messages*)" ($msgs -match "no-such-command-xyz") ""
+        # 2c) 起動中の nem が無いとき（新しく起動する nem）: 同じ列を起動の最後に実行し、--chdir が *scratch* のディレクトリと相対パスの基準になる（cli.md §2・§7）
+        $sub = Join-Path $work "sub dir"
+        [System.IO.File]::WriteAllText((Join-Path $sub "load-me2.js"), "nem.call('find-file', {path: '$wslash/loaded2.txt'});", $utf8)
+        $home2 = Join-Path $tmp "h2"
+        New-Item -ItemType Directory -Force -Path $home2 | Out-Null
+        $savedHome = $home_
+        $fresh = $null
+        try {
+            [Environment]::SetEnvironmentVariable("NEM_HOME", $home2)
+            $home_ = $home2
+            $fresh = Start-Process -FilePath $Exe -ArgumentList @("--chdir", ('"' + $sub + '"'), "-l", "load-me2.js", "--eval", ("`"nem.call('find-file', {path: '$wslash/ev2.txt'})`""), "rel2.txt") -WorkingDirectory $tmp -PassThru
+            $null = $fresh.Handle
+            $up2 = $false
+            for ($i = 0; $i -lt 100; $i++) {
+                Start-Sleep -Milliseconds 200
+                if (Test-Path -LiteralPath (Join-Path $home2 "nem.sock")) {
+                    try { if ((Where-Now).buffer -eq "rel2.txt") { $up2 = $true; break } } catch { }
+                }
+            }
+            Check "fresh nem: runs -l and --eval and opens the file (in order), --chdir applied" $up2
+            if ($up2) {
+                $names2 = @((Ask "buffer-list").result | ForEach-Object { if ($_ -is [string]) { $_ } else { $_.name } })
+                Check "fresh nem: -l and --eval ran" (($names2 -contains "loaded2.txt") -and ($names2 -contains "ev2.txt")) ($names2 -join ",")
+                $f2 = @((Ask "buffer-list").result | Where-Object { (-not ($_ -is [string])) -and $_.name -eq "rel2.txt" })
+                Check "fresh nem: relative file is based on --chdir" ($f2.Count -eq 1 -and ([string]$f2[0].file) -ieq (Join-Path $sub "rel2.txt")) ($f2 | ForEach-Object { $_.file })
+                $null = Ask "switch-to-buffer" @{ name = "*scratch*" }
+                $pwd2 = [string](Ask "pwd").result
+                Check "fresh nem: *scratch* directory is the --chdir directory" ($pwd2.TrimEnd("\") -ieq $sub) $pwd2
+            }
+        } finally {
+            if ($fresh -and -not $fresh.HasExited) { $fresh.Kill(); $fresh.WaitForExit(5000) | Out-Null }
+            [Environment]::SetEnvironmentVariable("NEM_HOME", $savedHome)
+            $home_ = $savedHome
+        }
         $null = Start-Second @("+999", "b.txt")
         $n = Where-Now
         Check "+N past the end goes to the last line" ($n.buffer -eq "b.txt" -and $n.point -eq (Pos-Of 31 1)) ($n.buffer + " " + $n.point)

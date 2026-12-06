@@ -118,39 +118,77 @@ std::optional<OpenRequest> parseUrl(const std::wstring& url) {
   return r;
 }
 
-std::vector<OpenRequest> resolveOpenActions(const std::vector<LaunchAction>& actions, const std::wstring& base) {
-  std::vector<OpenRequest> out;
+std::vector<LaunchRequest> resolveLaunchRequests(const std::vector<LaunchAction>& actions, const std::wstring& base) {
+  std::vector<LaunchRequest> out;
   for (const auto& a : actions) {
-    if (a.kind != LaunchAction::Kind::Open) continue;
+    LaunchRequest q;
+    switch (a.kind) {
+      case LaunchAction::Kind::Load:
+        q.kind = LaunchRequest::Kind::Load;
+        q.text = core::absolutePath(a.text, base);
+        out.push_back(std::move(q));
+        continue;
+      case LaunchAction::Kind::Funcall:
+        q.kind = LaunchRequest::Kind::Funcall;
+        q.text = a.text;
+        out.push_back(std::move(q));
+        continue;
+      case LaunchAction::Kind::Eval:
+        q.kind = LaunchRequest::Kind::Eval;
+        q.text = a.text;
+        out.push_back(std::move(q));
+        continue;
+      case LaunchAction::Kind::Open: break;
+    }
     const std::wstring head = lower(a.text.substr(0, 6));
     if (head == L"nemac:" || head.rfind(L"file:", 0) == 0) {
       if (auto r = parseUrl(a.text)) {
         if (a.line && !r->line) r->line = a.line;
         if (a.column && !r->column) r->column = a.column;
-        out.push_back(*r);
+        q.open = *r;
+        out.push_back(std::move(q));
       }
     } else {
-      out.push_back(OpenRequest{core::absolutePath(a.text, base), a.line, a.column});
+      q.open = OpenRequest{core::absolutePath(a.text, base), a.line, a.column};
+      out.push_back(std::move(q));
     }
   }
   return out;
 }
 
-std::string encodeRequests(const std::vector<OpenRequest>& requests) {
+std::string encodeRequests(const std::vector<LaunchRequest>& requests) {
   std::string out;
-  for (const auto& r : requests) {
+  for (const auto& q : requests) {
     Value a = Value::obj();
-    a.set(L"path", Value::string(r.path));
-    if (r.line) a.set(L"line", Value::integer(*r.line));
-    if (r.column) a.set(L"column", Value::integer(*r.column));
-    if (!r.refused.empty()) a.set(L"refused", Value::string(r.refused));
+    switch (q.kind) {
+      case LaunchRequest::Kind::Open: {
+        const OpenRequest& r = q.open;
+        a.set(L"path", Value::string(r.path));
+        if (r.line) a.set(L"line", Value::integer(*r.line));
+        if (r.column) a.set(L"column", Value::integer(*r.column));
+        if (!r.refused.empty()) a.set(L"refused", Value::string(r.refused));
+        break;
+      }
+      case LaunchRequest::Kind::Load:
+        a.set(L"kind", Value::string(L"load"));
+        a.set(L"path", Value::string(q.text));
+        break;
+      case LaunchRequest::Kind::Funcall:
+        a.set(L"kind", Value::string(L"funcall"));
+        a.set(L"command", Value::string(q.text));
+        break;
+      case LaunchRequest::Kind::Eval:
+        a.set(L"kind", Value::string(L"eval"));
+        a.set(L"code", Value::string(q.text));
+        break;
+    }
     out += wideToUtf8(a.jsonString()) + "\n";
   }
   return out;
 }
 
-std::vector<OpenRequest> decodeRequests(const std::string& payload) {
-  std::vector<OpenRequest> out;
+std::vector<LaunchRequest> decodeRequests(const std::string& payload) {
+  std::vector<LaunchRequest> out;
   for (std::size_t pos = 0; pos < payload.size();) {
     std::size_t nl = payload.find('\n', pos);
     if (nl == std::string::npos) nl = payload.size();
@@ -159,13 +197,38 @@ std::vector<OpenRequest> decodeRequests(const std::string& payload) {
     if (row.empty()) continue;
     try {
       const Value v = Value::parseJson(utf8ToWide(row));
-      const Value* p = v.get(L"path");
-      if (!p || !p->isString() || !isWindowsAbsolute(p->s)) continue;
-      OpenRequest r{p->s, std::nullopt, std::nullopt};
-      if (const Value* l = v.get(L"line"); l && l->isInt()) r.line = l->i;
-      if (const Value* c = v.get(L"column"); c && c->isInt()) r.column = c->i;
-      if (const Value* no = v.get(L"refused"); no && no->isString()) r.refused = no->s;
-      out.push_back(std::move(r));
+      LaunchRequest q;
+      const Value* kind = v.get(L"kind");
+      const std::wstring k = kind && kind->isString() ? kind->s : std::wstring();
+      auto str = [&v](const wchar_t* key) -> const Value* {
+        const Value* s = v.get(key);
+        return s && s->isString() ? s : nullptr;
+      };
+      if (k == L"load") {
+        const Value* p = str(L"path");
+        if (!p || !isWindowsAbsolute(p->s)) continue;
+        q.kind = LaunchRequest::Kind::Load;
+        q.text = p->s;
+      } else if (k == L"funcall") {
+        const Value* c = str(L"command");
+        if (!c) continue;
+        q.kind = LaunchRequest::Kind::Funcall;
+        q.text = c->s;
+      } else if (k == L"eval") {
+        const Value* c = str(L"code");
+        if (!c) continue;
+        q.kind = LaunchRequest::Kind::Eval;
+        q.text = c->s;
+      } else {
+        const Value* p = str(L"path");
+        if (!p || !isWindowsAbsolute(p->s)) continue;
+        OpenRequest r{p->s, std::nullopt, std::nullopt};
+        if (const Value* l = v.get(L"line"); l && l->isInt()) r.line = l->i;
+        if (const Value* c = v.get(L"column"); c && c->isInt()) r.column = c->i;
+        if (const Value* no = str(L"refused")) r.refused = no->s;
+        q.open = std::move(r);
+      }
+      out.push_back(std::move(q));
     } catch (const NemError&) {
       // 読めない行は捨てる
     }
@@ -187,6 +250,24 @@ void openRequests(core::Editor& ed, const std::vector<OpenRequest>& requests) {
         if (r.column) args.set(L"column", Value::integer(*r.column));
       }
       ed.call(L"find-file", args);
+    } catch (const NemError& e) {
+      ed.message(e.message);
+    }
+  }
+  ed.dirty = true;
+}
+
+void runRequests(core::Editor& ed, const std::vector<LaunchRequest>& requests) {
+  for (const auto& q : requests) {
+    if (q.kind == LaunchRequest::Kind::Open) {
+      openRequests(ed, {q.open});  // 誤りはエコーに出して続ける
+      continue;
+    }
+    try {
+      // どれも登録簿の名前付きコマンドを名前で呼ぶだけ（AD-1。cli.md §0・§2）
+      if (q.kind == LaunchRequest::Kind::Load) ed.call(L"load-file", Value::obj({{L"path", Value::string(q.text)}}));
+      else if (q.kind == LaunchRequest::Kind::Eval) ed.call(L"eval-expression", Value::obj({{L"code", Value::string(q.text)}}));
+      else ed.call(q.text, Value::obj());  // -f: 引数なし・非対話。必須の引数があるコマンドは登録簿の検査で誤りになる
     } catch (const NemError& e) {
       ed.message(e.message);
     }
