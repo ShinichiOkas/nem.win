@@ -1,6 +1,6 @@
 # nem.win 作り直しの TODO（大きい機能の単位）
 
-**更新: 12-05・起動版: `nem 0.1.66`（12-05 に置いた。`auto-revert-buffer-mode`・`window-theme`・窓位置デフォルト化・`C-x 4` 系統・`find-file` の `~` 補完を含む）。** 版ごとの変更の記録は `out\nem\CHANGES.txt`。
+**更新: 12-06 17:22・起動版: `nem 0.1.67 (spec 0.1.1, 9e61b87, 17:22)`（共通仕様 0.1.1 に追従: `M-x version`・`nem.specVersion`・nem-mcp の serverInfo.version・登録簿の specVersion が仕様の版を出す。built-in の置き場は nem.mac の `Resources/scripts`）。前の版 `nem 0.1.66` の内容: （12-05 に置いた。`auto-revert-buffer-mode`・`window-theme`・窓位置デフォルト化・`C-x 4` 系統・`find-file` の `~` 補完を含む）。** 版ごとの変更の記録は `out\nem\CHANGES.txt`。
 
 > ⚠ **下の表の各行（#1〜#42）は 0.1.41（12-03 08:18）時点の記録のまま。0.1.60 では項目ごとに確かめ直していない。** 0.1.41 → 0.1.60 の間に main へ 112 コミットが入った（isearch・query-replace の残り・iface-diff・台本の抜け・regress の穴 #115〜#124 の直しなど。要点は `out\nem\CHANGES.txt`）。表の「使える」は 0.1.41 で確かめた意味で読む。
 
