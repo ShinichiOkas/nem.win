@@ -1,6 +1,6 @@
 # nem 共通仕様
 
-共通仕様の版: **0.1**（`nem.specVersion` が返す値） ／ 文書の版: **1**（2026-11-29。下の変更の記録の「版」の列。共通仕様の版とは別物） ／ 登録簿の形式: `nem-registry/1` ／ 正: この `docs/spec/`（機械出力 `generated/` と台本 `conformance/` を含む）
+共通仕様の版: **0.1.1**（正は [`VERSION`](VERSION)・`nem.specVersion` が返す値） ／ 登録簿の形式: `nem-registry/1` ／ 正: この `docs/spec/`（機械出力 `generated/` と台本 `conformance/` を含む）
 
 ## 目的
 
@@ -44,11 +44,11 @@ nem は「ネイティブの Emacs 系エディタ」である。OS ごとにネ
 
 | もの | 中身 |
 |---|---|
-| `docs/spec/`（この文書群） | 章と、機械出力 `generated/`・振る舞いの台本 `conformance/*.json` |
+| `docs/spec/`（この文書群） | 版番号 `VERSION`・各章・機械出力 `generated/`・振る舞いの台本 `conformance/*.json` |
 | `docs/architecture.md` | アーキテクチャの決定 AD-1〜AD-6（コマンドの面・マクロと AI のツール・MCP・端末・コアと JS の境界・AI の三つの道） |
 | `docs/design-principles.md` | 設計思想（大原則と AD の原文の引用・判定の質問） |
 | `docs/survival.md` | 基本の操作（GNU Emacs Survival Card v31）の対応と、保留の一覧 |
-| **同梱の JS `Resources/modes/*.js`** | 共有物。全実装は**このファイルをそのまま読む**（書き写さない。OS で違う中身は `nem.platform` の分岐としてこのファイルの中に置く）。言語モード・プロジェクトの種類・AI の組・grep の既定を宣言する。どれがコアの宣言でどれが JS の宣言かは options-modes.md §7 |
+| **同梱の JS `Resources/scripts/*.js`** | 共有物。全実装は**このファイルをそのまま読む**（書き写さない。OS で違う中身は `nem.platform` の分岐としてこのファイルの中に置く）。言語モード・プロジェクトの種類・AI の組・grep の既定を宣言する。どれがコアの宣言でどれが JS の宣言かは options-modes.md §7 |
 
 ## 章
 
@@ -72,6 +72,7 @@ nem は「ネイティブの Emacs 系エディタ」である。OS ごとにネ
 | [platform.md](platform.md) | 固有（実装が決める）の一覧と、揃えること（必須） |
 | [conformance.md](conformance.md) | 揃っていることの確かめ方: 登録簿の突き合わせ（spec-diff）と振る舞いの台本 |
 | [conformance-js-engine.md](conformance-js-engine.md) | 画面・JS エンジンの適合の台本（見た目の読み出しの口は不要） |
+| [sync-spec.md](sync-spec.md) | 仕様書バージョン（[`VERSION`](VERSION)）ごとの同期記録と、各実装が追従すべき項目 |
 | [generated/](generated/) | **機械出力**（実装の登録簿の出力）: コマンド・設定項目・モード・顔・フック・キー割り当ての表と registry.json |
 
 OS の差分は各実装の `docs/osdepend/<章>.md` にある。
@@ -87,7 +88,7 @@ OS の差分は各実装の `docs/osdepend/<章>.md` にある。
 3. **コアと JS の境界は「何度も走るか」**（AD-5）。
    - コア: 一打ごと・描画ごとに走るもの、処理の本体、OS・秘密・プロセスに触れるもの。ネイティブで書く。
    - JS: 宣言（設定値・文法・キー割り当て・テーマ）と、たまにしか走らない処理（言語モード・プロジェクトの種類・AI の組）。
-   - 境界はどの実装でも同じにする。同梱の JS（`Resources/modes/*.js`）は仕様の一部で、**全実装が同じファイルを読む**（必須。「仕様の範囲」）。
+   - 境界はどの実装でも同じにする。同梱の JS（`Resources/scripts/*.js`）は仕様の一部で、**全実装が同じファイルを読む**（必須。「仕様の範囲」）。
 4. **JS の API**（グローバル `nem`、別名 `ne`）は名前・引数・意味を揃える。JS エンジンは何でもよい（固有）。
 5. **状態の置き場の形式**（init.js・custom.json・macros.json・compile-commands.json・history.json）を揃える。ある実装で作った設定を、別の実装へ写して使えるようにする。
 6. **外部操作の口**（AD-3）。
@@ -122,9 +123,10 @@ OS の差分は各実装の `docs/osdepend/<章>.md` にある。
 - コマンド・設定項目・モード・キーを変えたら、実装の道具で `generated/` を作り直してコミットする。
   - 生成物は手で直さない。
   - 差分がそのまま全実装への変更通知になる。
-- 振る舞いを変えたら、該当の章を直す。
-  - 文書の版（変更の記録の「版」の列）を上げるのは、互換が壊れる変更（名前の変更・形の変更）のときだけ。共通仕様の版（`0.1`）は大.小で、`nem.specVersion` と一致させる。
-  - 変更は下の「変更の記録」に 1 行足す。
+- 振る舞いや仕様を変えたら、該当の章を直し、実装間へ同期する区切りで `docs/spec/VERSION` を上げ、[`sync-spec.md`](sync-spec.md) に差分と各実装が追うことを記述する。
+  - 共通仕様の版は **`大.小.改訂`**（正は `docs/spec/VERSION`、1 行・LF）。`大.小` は大きな区切り（いまは `0.1`）、`改訂` は `docs/spec/*` を同期する単位の改訂ごとに 1 つ上げる（`大.小` が上がったら 0 に戻す）。
+  - 各実装は、自分が準拠している仕様の版を `nem.specVersion`・`M-x version`（`(spec <仕様の版>, ...)`）・`nem-mcp` の `serverInfo.version`・`registry.json`（`specVersion`）に出す。
+  - 変更は下の「変更の記録」にもその版で 1 行足す（過去の行の `1` は旧「文書の版」の履歴）。
 - ある実装が先に良い形を見つけたら、仕様に提案して全実装を直す（片方だけを変えない）。
 - 仕様に OS 名・OS の API・実装のソースへの参照を書かない。OS の差分は osdepend、実装メモは各実装の文書へ。
 
@@ -167,3 +169,6 @@ OS の差分は各実装の `docs/osdepend/<章>.md` にある。
 | 2026-12-05 | 1 | **ファイル名補完のパス置換とホームを指す記号の補完を明記した**（concepts.md §9.2）: 入力の途中にパスの区切りに続いて絶対パスの始まりやホームを指す記号（直後が末尾またはパスの区切り）が現れたときはそこから後ろを有効な入力として扱い（Emacs の `substitute-in-file-name`）、有効な入力がホームを指す記号のみのときは「ホームを指す記号＋パスの区切り」を候補とする。`TAB` でパス置換が起きたときは共通の頭が元の入力より短くても置換後のパスでミニバッファを置き換える |
 | 2026-12-05 | 1 | **`C-x 4` 系統（別の窓で開く・閉じる）を足した**（concepts.md §7.4・commands.md §11.2・`bindings.js`・`generated/`・台本 `61-other-window`）: `find-file-other-window`（`C-x 4 f`・`C-x 4 C-f`）・`find-file-read-only-other-window`（`C-x 4 r`）・`switch-to-buffer-other-window`（`C-x 4 b`）・`display-buffer`（`C-x 4 C-o`）・`dired-other-window`（`C-x 4 d`）・`kill-buffer-and-window`（`C-x 4 0`）の 6 コマンド・7 割り当て。**実装が追うこと**: 6 コマンドの実装と同梱 `bindings.js` の取り込み・台本 `61-other-window` の通過 |
 | 2026-12-05 | 1 | **コーディングエージェント連携用の `auto-revert-buffer-mode` を足した**（files-state.md §3.7・`generated/`・台本 `62-auto-revert-buffer-mode`）: 読み取り専用（`read-only-mode`）かつ `text-mode` 派生（`text-mode`・`markdown-mode` 等）のファイルバッファで、ディスク上の更新を自動で読み直すマイナーモード（`lighter: "ARev"`・フック `auto-revert-buffer-mode-hook`）。**実装が追うこと**: マイナーモードと自動読み直しの実装・台本 `62-auto-revert-buffer-mode` の通過 |
+| 2026-12-05 | 1 | **built-in package の置き場を `scripts` へ一本化**（packages.md §1・§2.1・S-79）: ソース・配布物の同梱 JS ディレクトリを `Resources/modes/` から `Resources/scripts/` に改名し、`modes` の名称を廃止した（`options-modes.md`・`js-api.md`・`features.md`・`platform.md`・`ai.md`・`generated/options.md`・`registry.json`）。各実装は配布物の `scripts` のみを読む |
+| 2026-12-06 | 0.1.0 | **仕様書バージョン管理の基点（ベースライン）**（`docs/spec/VERSION`・`sync-spec.md`）: 2026-12-05 時点までの共通仕様を `0.1.0` として基点化（旧「文書の版: 1」を廃止し、`docs/spec/VERSION` の `大.小.改訂` に一本化） |
+| 2026-12-06 | 0.1.1 | **バージョンに仕様書バージョンを含める新仕様**（`sync-spec.md`・features.md §22・packages.md §4/§6.2/§7・js-api.md §3.12・remote-mcp.md §3.2・conformance.md §1・台本 `24-version`・`26-packages`）: ① `nem.specVersion` を `大.小.改訂`（`"0.1.1"`、`docs/spec/VERSION` と一致）にする（`Package-Requires: nem 0.1` は後方互換） ② `M-x version` の版の表記を `nem <大版>.<小版>.<修正番号> (spec <仕様の版>, <commit>, <ビルドの日時（分まで）>)` にする ③ `nem-mcp` の `serverInfo.version` を `<大版>.<小版>.<修正番号>+spec.<仕様の版>` にする ④ `generated/registry.json` に `"specVersion"` を出力する。**実装が追うこと**: `sync-spec.md` 0.1.1 の ①〜⑥ と台本 `24-version`・`26-packages` の通過 |

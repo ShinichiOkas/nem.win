@@ -6908,7 +6908,7 @@
       "returnType" : "null"
     },
     {
-      "doc" : "動いている nem の版（版の番号・ビルドした commit と日時・実行ファイルの場所）と、起動の後に同じ場所の実行ファイルが置き換えられていないかを出す。置かれている版より後に作られた版があるかは分からない",
+      "doc" : "動いている nem の版（版の番号・準拠する共通仕様の版・ビルドした commit と日時・実行ファイルの場所）と、起動の後に同じ場所の実行ファイルが置き換えられていないかを出す。置かれている版より後に作られた版があるかは分からない",
       "implemented" : true,
       "interactive" : false,
       "name" : "version",
@@ -8626,8 +8626,24 @@
     ],
     "terminal-char" : [
       {
+        "command" : null,
+        "key" : "<f10>"
+      },
+      {
+        "command" : null,
+        "key" : "C-c"
+      },
+      {
+        "command" : null,
+        "key" : "C-x"
+      },
+      {
         "command" : "terminal-paste",
         "key" : "C-y"
+      },
+      {
+        "command" : null,
+        "key" : "M-x"
       },
       {
         "command" : "terminal-paste",
@@ -9513,7 +9529,7 @@
     },
     {
       "default" : "default",
-      "doc" : "M-x ai の組（指示とツール。nem.defineAIPreset で定義。同梱は Resources\/modes\/ai-presets.js）",
+      "doc" : "M-x ai の組（指示とツール。nem.defineAIPreset で定義。同梱は Resources\/scripts\/ai-presets.js）",
       "group" : "ai",
       "name" : "ai-preset",
       "scope" : "global",
@@ -9770,5 +9786,6 @@
       "terminal-screen",
       "window-list"
     ]
-  }
+  },
+  "specVersion" : "0.1.1"
 }

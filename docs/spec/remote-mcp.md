@@ -219,11 +219,12 @@ M-x set-option RET remote-allow-write RET t RET
 ← {"jsonrpc":"2.0","id":1,"result":{
     "protocolVersion":"2025-06-18",
     "capabilities":{"tools":{"listChanged":false}},
-    "serverInfo":{"name":"nem","version":"0.1.0"},
+    "serverInfo":{"name":"nem","version":"0.1.3+spec.0.1.1"},
     "instructions":"These tools are the commands of \"nem\", an Emacs-like editor the user has open on <OS>. They act on the user's live editor state (buffers, windows). Read large buffers partially with buffer-lines {start, count, buffer} and search-lines {regexp, buffer}; buffer-list shows open buffers. Write commands appear only when the user allowed them (M-x set-option remote-allow-write t in nem)."}}
 ```
 
 - **必須**: `serverInfo.name` は `"nem"`（インストーラは旧版の見分けにこの名前を使う。旧名は `"ne"`）。
+- **必須**: `serverInfo.version` は `<大版>.<小版>.<修正番号>+spec.<仕様の版>`（実装の版の番号と、準拠している `docs/spec/VERSION` の版。features.md §22）。
 - **推奨**: `instructions` は上の英文と同じ。`<OS>` には実装が動く OS の名前を入れる（**固有**。値は osdepend）。
 - `capabilities.tools.listChanged` は `false`（§3.6）。resources・prompts は出さない。
 

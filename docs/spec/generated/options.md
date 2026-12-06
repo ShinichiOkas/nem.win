@@ -5,7 +5,7 @@
 | 名前 | 型 | 既定値 | 範囲 | 群 | 説明 |
 |---|---|---|---|---|---|
 | `ai-max-steps` | integer | `40` | global | ai | M-x ai が LLM と往復する回数の上限 |
-| `ai-preset` | string | `"default"` | global | ai | M-x ai の組（指示とツール。nem.defineAIPreset で定義。同梱は Resources/modes/ai-presets.js） |
+| `ai-preset` | string | `"default"` | global | ai | M-x ai の組（指示とツール。nem.defineAIPreset で定義。同梱は Resources/scripts/ai-presets.js） |
 | `c-basic-offset` | integer | `4` | buffer | c | C 系のモードの字下げの幅（桁数） |
 | `compilation-error-regexp` | string | `"^(?:\s*-->\s*)?((?:[A-Za-z]:)?[^\s:][^:\n]*?)[:(](\d+)(?:[:,](\d+))?\)?(?::|\s|$)"` | global | compile | *compilation* でエラーの場所の行を見分ける正規表現（ICU）。組 1 ファイル・2 行・3 桁（任意） |
 | `delete-by-moving-to-trash` | boolean | `true` | global | dired | Dired の x で消すとき、ゴミ箱へ移す（nil ならすぐ消す） |

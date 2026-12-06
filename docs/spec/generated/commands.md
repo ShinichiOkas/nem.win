@@ -360,7 +360,7 @@
 | `universal-argument` | `C-u` |  | `null`  | write |  |  | 前置引数を始める（C-u: 4、C-u C-u: 16、C-u 数字） |
 | `universal-argument-more` | `C-u (universal-argument)` |  | `null`  | write |  |  | 前置引数の入力の途中だけ。C-u を続けて打った（数字・- が無ければ 4 倍。あれば数字の入力を終える）（universal-argument-map の C-u） |
 | `upcase-word` | `M-u` |  | `null`  | write |  |  | （未実装）未実装 |
-| `version` |  |  | `string` エコーに出す文と同じ文字列 | write | ✓ |  | 動いている nem の版（版の番号・ビルドした commit と日時・実行ファイルの場所）と、起動の後に同じ場所の実行ファイルが置き換えられていないかを出す。置かれている版より後に作られた版があるかは分からない |
+| `version` |  |  | `string` エコーに出す文と同じ文字列 | write | ✓ |  | 動いている nem の版（版の番号・準拠する共通仕様の版・ビルドした commit と日時・実行ファイルの場所）と、起動の後に同じ場所の実行ファイルが置き換えられていないかを出す。置かれている版より後に作られた版があるかは分からない |
 | `where-is` | `<f1> w` | **name**:string | `string\|null` キー列か null | write |  | ✓ | コマンドに割り当てられたキーを示す |
 | `window-list` |  |  | `array` [{index, buffer, point, selected, hscroll}] | read |  |  | 窓の一覧を返す |
 | `write-file` | `C-x C-w` | **path**:string | `null`  | write | ✓ | ✓ | バッファを path に保存し、以後そのファイルにする |

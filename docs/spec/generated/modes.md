@@ -28,7 +28,7 @@
 | `tetris-mode` | `special-mode` | Tetris |  |  | ✓ |  |  |  |
 | `text-mode` | `fundamental-mode` | Text |  |  |  |  | `\.txt$` `\.text$` | 文章の編集の親。M-q で段落を詰め直す。auto-fill-mode で打ちながら折り返せる |
 
-## マイナーモード（3 個）
+## マイナーモード（4 個）
 
 | 名前 | 表示名 | 全体 | 導出 | 説明 |
 |---|---|---|---|---|

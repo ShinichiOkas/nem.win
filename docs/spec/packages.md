@@ -161,7 +161,7 @@ nem.packages()
 
 | 名前 | 意味 | 版 |
 |---|---|---|
-| `nem` | 共通仕様の版（Emacs の `emacs`。疑似パッケージ） | `大.小`（README.md の先頭の共通仕様の版と同じ番号＝同じ仕様）。**その版以上**で満たす |
+| `nem` | 共通仕様の版（Emacs の `emacs`。疑似パッケージ） | `大.小.改訂`（正は `docs/spec/VERSION`。`nem 0.1` のように 2 桁で書いても欠けた桁は 0 とみなす）。**その版以上**で満たす |
 | 機能名（例 `generate`） | その機能（API のまとまり）の版 | `大.小`。**大版が同じで、小版がその版以上**で満たす（§4.3） |
 
 書き方: `// Package-Requires: nem 0.1, generate 1`（`generate 1` は `generate 1.0` の略。版の欠けた桁は 0 とみなす）。
@@ -202,7 +202,7 @@ js-api.md §3 の節のまとまりを機能にする。**この名前と版は�
 ### 4.5 `nem.features()`・`nem.specVersion`（必須）
 
 - `nem.features(): object` — `{機能名: "大.小"}`。実装が知っている全部（§4.4 の表）。呼ぶたびに新しいオブジェクト（書き換えても実装は変わらない）。
-- `nem.specVersion: string` — 共通仕様の版（`"0.1"`）。値のプロパティで書き換えられない（代入しても変わらない・例外にもならない。`nem.platform` と同じ）。全実装で同じ値（README.md の先頭の共通仕様の版）。
+- `nem.specVersion: string` — この実装が準拠している共通仕様の版（`大.小.改訂`、いまは `"0.1.1"`。正は `docs/spec/VERSION`）。値のプロパティで書き換えられない（代入しても変わらない・例外にもならない。`nem.platform` と同じ）。同じ仕様の版に追従した実装は同じ値を返す。
 
 ### 4.6 満たさないときの動き（必須）
 
@@ -284,7 +284,7 @@ Emacs の `package-load-list`（既定 `(all)`。`(foo nil)` で foo を止め�
 Emacs と同名。`list-packages` と、その表示は**同梱の JS（built-in package の `packages.js`）として書く**（全実装で同じファイル。js-api.md §7.10）。ヘッダの最初の実例にもなる（`// Package-Requires: nem 0.1, package 1, mode 1.1`）。
 
 - **`M-x list-packages`**: バッファ `*Packages*`（メジャーモード `package-menu-mode`。`special-mode` から導く＝読み取り専用）。
-  - 先頭に 1 行（**必須**）: `nem <実装の版>（共通仕様 <大.小>）  built-in <n>・user <m>`（実装の版は `version` コマンドの答えの先頭 `nem 大.小.修正 (…)` から。取れなければ `nem`）。次の行に `user package の置き場: <user-scripts-directory を絶対パスにした物>（user-scripts-directory。無ければ作って *.js を置く）`（読むだけで、フォルダは作らない）。コアは、この置き場を返す問い合わせ `package-user-directory`（引数なし・戻り値は文字列）を持つ。
+  - 先頭に 1 行（**必須**）: `nem <実装の版>（共通仕様 <仕様の版>）  built-in <n>・user <m>`（実装の版は `version` コマンドの答えの先頭 `nem 大.小.修正 (…)` から。取れなければ `nem`）。次の行に `user package の置き場: <user-scripts-directory を絶対パスにした物>（user-scripts-directory。無ければ作って *.js を置く）`（読むだけで、フォルダは作らない）。コアは、この置き場を返す問い合わせ `package-user-directory`（引数なし・戻り値は文字列）を持つ。
   - その後に列の見出しと、1 行 1 パッケージ。**列の順（必須）**: 名前・版（無ければ `-`）・状態（`loaded`・`skipped`・`error`・`disabled`）・由来（`built-in`・`user`）・説明（読んでいない物は `※ 理由` を足す）。**空白の数と見出しの飾りは推奨**。
   - 並びは名前の順（built-in と user を分けない。同名の 2 行は由来で見分け、両方を出す）。
   - **キー（必須。Emacs の `package-menu-mode-map` と同じ）**: `RET`・`?`（その行を `package-menu-describe-package`）・`r`（`revert-buffer`）。`g`（`revert-buffer`）・`q`（`quit-window`）は親の `special-mode` から受け継ぐ。**一覧の読み直しは `revert-buffer`** で、`package-menu-mode` が宣言する `revert`（JS の関数）が行う（下の `revert`）。`package-menu-refresh` は Emacs でも `revert-buffer` の旧名なので持たない。
@@ -307,8 +307,8 @@ Emacs での位置づけ: `M-x list-packages` は「パッケージメニュー�
 
 | # | 層 | 何 | 版 | 変えたとき何をするか | 版を上げる条件 |
 |---|---|---|---|---|---|
-| ① | **実装本体（コア）** | ネイティブのコード。窓・描画・OS・コマンド・`nem.*` の本体 | `大.小.修正` + commit + ビルド日時（features.md §22） | **作り直して配る**（配り方は**固有**） | **コアを変えたとき**だけ修正番号を上げる。JS だけの変更では上げない |
-| ② | **共通仕様の版** | `大.小`。全実装で同じ番号＝同じ仕様 | `nem.specVersion`・`M-x version` の `大.小` | 仕様書と台本の変更。項目ごとに追跡表で決める | 版に含める項目に全実装が対応したとき（README.md） |
+| ① | **実装本体（コア）** | ネイティブのコード。窓・描画・OS・コマンド・`nem.*` の本体 | `大.小.修正` + 準拠仕様の版 + commit + ビルド日時（features.md §22） | **作り直して配る**（配り方は**固有**） | **コアを変えたとき**だけ修正番号を上げる。JS だけの変更では上げない |
+| ② | **共通仕様の版** | `大.小.改訂`（正は `docs/spec/VERSION`）。同じ番号＝同じ仕様 | `nem.specVersion`・`M-x version` の `(spec <仕様の版>, ...)`・`nem-mcp` の `serverInfo.version`・`registry.json` の `specVersion` | 仕様書と台本の変更。同期の区切りで改訂番号を上げる | 仕様を他実装へ同期する区切りで改訂番号を +1。`大.小` が上がったら改訂は 0 に戻す（README.md） |
 | ③ | **機能の版** | API のまとまり（§4.4）の `大.小` | `nem.features()` | 仕様書（js-api.md）の変更とコアの変更 | §4.3 の条件（互換を保つ追加は小・壊す変更は大）。**共通仕様の一部**で、全実装で同じ番号 |
 | ④ | **built-in package** | 同梱の JS。実装間で共通の物は**共通のファイルを 1 バイトも変えずに使う**。実装だけの物はその実装の資源に置く | 各ファイルの `Version:`（ヘッダ無しは「不明」） | JS を直し、**ファイルを置き換えて配る**（配り方は**固有**。再ビルドは要らない実装もあれば、署名した配布物の更新になる実装もある） | そのファイルの `Version:`（書いてあるなら）。**実装本体の版は上げない** |
 | ⑤ | **user package** | `user-scripts-directory` の JS（利用者が置く・配られた物） | 各ファイルの `Version:` | **ファイルをコピーする**だけ（実装・署名・ビルドに触れない） | そのファイルの `Version:` |
@@ -332,7 +332,8 @@ Emacs での位置づけ: `M-x list-packages` は「パッケージメニュー�
 | 共通の built-in の JS | しない（または配布物の更新） | 上げない | 同上 |
 | user package | しない | — | `<状態の置き場>/scripts/` にコピーする |
 | 機能の版（API が増えた） | する（コアが変わる） | 上げる | 機能の版も上げる（§4.3） |
-| 共通仕様の版 | — | 0 に戻す（features.md §22） | 追跡表で項目を決めてから |
+| 共通仕様の版（大.小） | — | 0 に戻す（features.md §22） | 追跡表で項目を決めてから |
+| 共通仕様の版（改訂） | コアが変わればする | コアが変われば上げる | `docs/spec/VERSION` を同期し、追従後に実装の準拠仕様版を揃える |
 
 ### 7.3 `M-x version` と一覧の見せ方
 
@@ -408,7 +409,7 @@ Emacs の `package.el` には次の物がある:
 | 2 | **同名**: built-in と同じ名前の user の JS。両方走り、後（user）の定義が勝つ。`nem.packages()` に 2 行（`origin` が違う） |
 | 3 | **ヘッダの読み取り**: `Version`・`Package-Requires`・`Keywords`・`URL`・続きの行・大小の違う鍵・知らない鍵・同じ鍵の 2 回目。`nem.packages()` の各鍵が表（§3.2）のとおり。ヘッダ無し・1 行目だけ・`Version` が壊れている（版 null で読む・注記）・`Package-Requires` が壊れている（読まず `skipped`・理由の文言） |
 | 4 | **要求を満たさないと読まない**: `nem 99`・`generate 1`（満たす）・`generate 1.9`（足りない）・`generate 2`（大版が違う）・`nosuch 1`（知らない）。**読まない物の本文は評価されない**（`globalThis.X` が立たない）。`reason` の文言（§4.6）。起動の知らせ（§2.3。`current-message`） |
-| 5 | **`nem.features()`・`nem.specVersion`**: §4.4 の表のキーを持つ。値が `"大.小"`。`specVersion` を書き換えても変わらない。呼ぶたびに別のオブジェクト |
+| 5 | **`nem.features()`・`nem.specVersion`**: §4.4 の表のキーを持つ。値が `"大.小"`（`specVersion` は `"大.小.改訂"`）。`specVersion` を書き換えても変わらない。呼ぶたびに別のオブジェクト |
 | 6 | **`-q`**（`setup.args: ["-q"]`）: `init.js`・`custom.json`・`scripts` が走らない／読まれない（`ORDER` が built-in だけ）。`nem.packages()` に user が `disabled`・理由。`save-options` が誤り（§5.2。台本は「誤りになる」まで） |
 | 7 | **`package-load-list`**（`custom.json` に `["all","!b"]` と `["a"]`）: 読む／読まない。理由の文言。built-in は影響を受けない |
 | 8 | **ファイルの扱い**: 下位のフォルダの `*.js` は読まない。`.#a.js`・`#a.js`・`a.js` の末尾にチルダが付いた名前・`a.txt` は読まない。`scripts` が無いのは誤りにならない。誤りのある JS は他を止めない（`JS の読み込みで誤り: <ファイル名>: …`） |

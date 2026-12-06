@@ -1,9 +1,18 @@
 {
-  "doc" : "M-x version: 引数なし・戻り値は文字列で誤りにならない（文は commit・日時・場所でビルドごとに違うので expect は書かない。features.md §22）",
+  "doc" : "M-x version: 引数なし・戻り値は文字列で誤りにならない。spec <nem.specVersion> を含む（commit・日時・場所はビルドごとに違うので全文は比べない。features.md §22）",
   "name" : "24-version",
   "steps" : [
     {
-      "call" : "version"
+      "call" : "version",
+      "check" : [
+        {
+          "args" : {
+            "code" : "var v = nem.call('version'); typeof v === 'string' && v.indexOf('spec ' + nem.specVersion + ', ') >= 0"
+          },
+          "call" : "eval-expression",
+          "expect" : "true"
+        }
+      ]
     }
   ]
 }

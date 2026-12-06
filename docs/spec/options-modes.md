@@ -1,7 +1,7 @@
 # 設定項目・モード・色付け
 
 AD-5 の界面 1（設定項目）・2（モードの仕組み）・3（色付け・字下げ）・9（顔）について、各実装が共通に守ることを定める。
-仕組み（登録簿・値の引き方・キーの優先順位・フック・色付けの処理本体）はコア、各モードの中身（キー・既定値・字下げ・文法）は JS で宣言する。この分担そのものが**必須**である（各実装が同梱の `Resources/modes/*.js` をそのまま読めること）。
+仕組み（登録簿・値の引き方・キーの優先順位・フック・色付けの処理本体）はコア、各モードの中身（キー・既定値・字下げ・文法）は JS で宣言する。この分担そのものが**必須**である（各実装が同梱の `Resources/scripts/*.js` をそのまま読めること）。
 
 一覧表は機械出力を正とし、ここには写さない:
 - 設定項目の一覧（名前・型・既定値・範囲・群・説明）: `docs/spec/generated/options.md`
@@ -118,7 +118,7 @@ nem.getOption("tab-width");               // → 2（いまのバッファでの
 - ファイルが無いときは何もしない（誤りではない）。先頭の BOM は読み飛ばし、空白だけのファイルは空のオブジェクトとして読む。
 - **読めないとき**（読み出せない・UTF-8 でない・JSON でない・オブジェクトでない）は中身を使わず、起動の知らせの「`読めなかったもの:`」に `custom.json` を並べる（files-state.md §1.3）。そして**上書きしない**: その起動の間の `save-options`・customize の保存は誤り「`custom.json に書けません: 起動のときに読めなかったので上書きしません（直して nem を起動し直す）`」。起動の後にファイルが読めなくなったときも、保存の時に読み直して誤り「`custom.json に書けません: いまのファイルが読めないので上書きしません`」。
 
-**読み込みの順（必須）**: 既定値（登録時）→ `<状態の置き場>/custom.json` → 同梱のモード（`Resources/modes/*.js` を名前の順に・built-in package）→ user package（`user-scripts-directory` の `*.js` を名前の順に）→ `<状態の置き場>/init.js`。後のものが上書きする（手書きの `init.js` が最後に勝つ）。custom.json の値は、項目が後から登録されても効く。`-q` の起動では custom.json を読まず、書かない（files-state.md §1.3）。
+**読み込みの順（必須）**: 既定値（登録時）→ `<状態の置き場>/custom.json` → built-in package（`Resources/scripts/*.js` を `bindings.js`・`faces.js`・残りの名前の順に）→ user package（`user-scripts-directory` の `*.js` を名前の順に）→ `<状態の置き場>/init.js`。後のものが上書きする（手書きの `init.js` が最後に勝つ）。custom.json の値は、項目が後から登録されても効く。`-q` の起動では custom.json を読まず、書かない（files-state.md §1.3）。
 
 **パッケージの設定項目**（宣言はコア・群 `package`）: `user-scripts-directory`（string・既定は状態の置き場の `scripts`）と `package-load-list`（array・既定 `["all"]`。要素は `"all"`・`"<名前>"`・`"!<名前>"`。`"all"` があれば `!` の物だけ除き、無ければ名前を挙げた物だけ読む。`!` が当たれば読まない。user package にだけ効く。読まなかった物の理由は `package-load-list で除外されている`／`package-load-list に無い`）。どちらも user package より前に要るので、**効くのは custom.json の値だけ**（変えたら起動し直す）。
 
@@ -454,7 +454,7 @@ nem.setFace("my-face", {fg: "@accent", bg: "@code-bg", underline: true});   // �
 
 ### 3.8 例: 同梱のモードの規則
 
-`c-mode`（Resources/modes/c-family.js）:
+`c-mode`（Resources/scripts/c-family.js）:
 
 ```js
 const cSyntax = {
@@ -470,7 +470,7 @@ const cSyntax = {
 
 `#include <stdio.h>` の `#include` は `preprocessor`、`/* a` から ` b */` までは `comment`、`int x = 42;` は `int` が `type`・`42` が `number`、`"q\"if"` は全部 `string`、`f(1)` の `f` は `function-name`（`return` は第 1 段で `keyword` になり、第 2 段の `function-name` に上書きされない）。
 
-`markdown-mode`（Resources/modes/markdown.js）は `numbers: false`・`exclusive: true`・`alignTables: true`（display.md §6）・`blockComment: ["<!--", "-->"]`・`codeBlock`（§3.5）と、行内コード → リンク → 見出し → 水平線 → 引用 → チェックボックス・リスト → 強調（`***` の太字の斜体〈顔 `bold-italic`〉を `**` より先に）→ 表・タグ の順の `patterns`。
+`markdown-mode`（Resources/scripts/markdown.js）は `numbers: false`・`exclusive: true`・`alignTables: true`（display.md §6）・`blockComment: ["<!--", "-->"]`・`codeBlock`（§3.5）と、行内コード → リンク → 見出し → 水平線 → 引用 → チェックボックス・リスト → 強調（`***` の太字の斜体〈顔 `bold-italic`〉を `**` より先に）→ 表・タグ の順の `patterns`。
 
 ### 3.9 正規表現の方言 — 必須
 
@@ -505,7 +505,7 @@ const cSyntax = {
 - 誤り（親が無い・正規表現が読めない・規則の誤り）は JS の例外になり、モードは登録されない。
 - `indent` の中の JS の例外は、`TAB`・`RET`・electric の文字ではエコー「`indent: JS error: …`」になり、コマンドは止まらない（§2.9。`TAB` はタブ文字を挿入する）。`preview` の中の例外は `preview-buffer` の誤り（「JS error: …」）になる。
 
-### 4.2 例: C 系（Resources/modes/c-family.js）
+### 4.2 例: C 系（Resources/scripts/c-family.js）
 
 ```js
 nem.defineOption({name: "c-basic-offset", type: "integer", default: 4, scope: "buffer", group: "c",
@@ -549,7 +549,7 @@ nem.defineMajorMode({name: "js-mode", lighter: "JavaScript", parent: "c-mode",
 - ブロックコメントの中: `*` で始まる行は開きの `*` の下（`*` を打った時点でそろう）。ほかの字のある行は動かさない。行をまたぐ文字列の中と `#define` の続きの行も動かさない。`#` で始まる行（C・C++）は 0 桁。
 - 読んだ状態を 200 行ごとに覚え、変わった行の手前から読み直す（結果は先頭から読んだときと同じ）。
 
-### 4.3 例: Markdown（Resources/modes/markdown.js）
+### 4.3 例: Markdown（Resources/scripts/markdown.js）
 
 ```js
 nem.defineCommand("markdown-insert-bold", function () { mdWrap("**", "**"); });
@@ -564,10 +564,10 @@ nem.defineMajorMode({
 
 ### 4.4 読み込み — 必須
 
-- 同梱のモードは、配布物の `modes` ディレクトリの `*.js` を**ファイル名の順**に読む（`ai-presets.js` → `c-family.js` → `grep.js` → `markdown.js` → `project-types.js` → `survival-card.js`）。各実装は同じファイルを同じ順で読む（同梱の JS は仕様の一部。README「仕様の範囲」）。
+- built-in package（同梱の JS）は、配布物の `scripts` ディレクトリの `*.js` を **`bindings.js`・`faces.js` の順に最初に、続けてファイル名の順**に読む（`bindings.js` → `faces.js` → `ai-presets.js` → `c-family.js` → `doctor.js` → `grep.js` → `markdown.js` → `occur.js` → `packages.js` → `project-types.js` → `survival-card.js` → `tetris.js`）。各実装は同じファイルを同じ順で読む（同梱の JS は仕様の一部。README「仕様の範囲」）。
 - 1 つのファイルの例外は記録して次のファイルへ進む（起動は止めない）。init.js まで読んだ後、起動のまとめの文言に「`JS の読み込みで誤り: <ファイル名>: <誤り> / <ファイル名>: <誤り>`」（init.js の誤りも入る。ほかの知らせとは `／` でつなぐ。files-state.md §1.3・js-api.md）。
-- 利用者のモードは `<状態の置き場>/init.js`（同梱の後）や `load-file` で、同梱と同じ API で書ける。
-- 固有: 同梱のモードの置き場所（実装が決める）。
+- 利用者のモードは user package（`user-scripts-directory`）・`<状態の置き場>/init.js`（同梱の後）や `load-file` で、同梱と同じ API で書ける。
+- 固有: built-in package の置き場所（実装が決める。ディレクトリ名は `scripts`）。
 
 ---
 
@@ -588,7 +588,7 @@ nem.defineMajorMode({
 
 ## 7. コアの宣言と同梱の JS の宣言の振り分け — 必須
 
-各実装はコアの宣言を自分のネイティブのコードで作り、同梱の JS の宣言は**同じファイル**（`Resources/modes/*.js`）を読んで作る（README「仕様の範囲」）。どちらで宣言するかを違えると、登録の順（ファイル名の規則の優先・プロジェクトの種類の順）や、registry.json の出し方が食い違う。次の表は registry.json（同梱の JS を読んだ後の登録簿）と `Resources/modes/*.js` の宣言を突き合わせて分けたもの（2026-11-29 時点）。表に無いものはすべてコアの宣言。
+各実装はコアの宣言を自分のネイティブのコードで作り、同梱の JS の宣言は**同じファイル**（`Resources/scripts/*.js`）を読んで作る（README「仕様の範囲」）。どちらで宣言するかを違えると、登録の順（ファイル名の規則の優先・プロジェクトの種類の順）や、registry.json の出し方が食い違う。次の表は registry.json（同梱の JS を読んだ後の登録簿）と `Resources/scripts/*.js` の宣言を突き合わせて分けたもの（2026-11-29 時点）。表に無いものはすべてコアの宣言。
 
 | 種類 | 同梱の JS が宣言するもの（ファイル） | コアが宣言するもの |
 |---|---|---|
@@ -605,5 +605,5 @@ nem.defineMajorMode({
 | AI の組（preset） | `default`（ai-presets.js） | なし（組の仕組みだけ） |
 | 操作一覧（`<f1> t`）の中身 | 全部（survival-card.js・`nem.setSurvivalCard`） | なし（本文の組み立てとキーの引き方だけ） |
 
-- 機械的な分け方: registry.json の項目のうち、名前が `Resources/modes/*.js` の `nem.defineOption`・`defineMajorMode`・`defineMinorMode`・`defineCommand`・`defineProjectType`・`defineAIPreset`・`setModeSyntax`・`setSurvivalCard` に出てくるものが JS の宣言（モードと同じ名前のコマンドはモードに付く）。
+- 機械的な分け方: registry.json の項目のうち、名前が `Resources/scripts/*.js` の `nem.defineOption`・`defineMajorMode`・`defineMinorMode`・`defineCommand`・`defineProjectType`・`defineAIPreset`・`setModeSyntax`・`setSurvivalCard` に出てくるものが JS の宣言（モードと同じ名前のコマンドはモードに付く）。
 - 同梱の JS を書き換えたら、この表と registry.json を同じコミットで直す。
