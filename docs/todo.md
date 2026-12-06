@@ -69,6 +69,8 @@
 
 抜けの確かめ（キー・コマンド単位）は [survival-todo.md](survival-todo.md)（☑ 193 / 211 の記録は 04:28 の起動版までのもの。夜間の変更の後の項目ごとの再確認は未）。
 
+**配布パッケージ**（zip を展開して `install.bat`。ビルド環境が無い PC に入る）: `dist/nem-win-x64`・0.1.67・12-07 00:30。作り方と使い方は [package.md](package.md)。作った役とは別のレビュー役の確認は進行中。
+
 分かっている不具合・課題は GitHub Issues で管理する: https://github.com/ShinichiOkas/nem.win/issues 。**開いている課題 78 件**（12-04 実測。12-03 08:18 以降に閉じた: #100〜#114・#121〜#124・#15・#20・#78・#80・#82）。内訳のうち新しい 30 件は、regress・試験基盤 12 件（#115〜#120・#125〜#130）、IME の作り直し 16 件（親 #84・#85〜#99）、#79、#83。残りの 48 件は未整理。夜の作業のまとめは [morning-report.md](morning-report.md)。
 
 仕様の追加・変更を Windows 版と Mac 版のどちらで行ったか、相手側に反映したかは [spec-sync.md](spec-sync.md)。
