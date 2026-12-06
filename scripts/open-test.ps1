@@ -83,12 +83,14 @@ try {
         $fc = (Ask "get-option" @{ name = "fill-column" }).result
         Check "command line files open after init.js (its find-file-hook applies)" ($fc -eq 12) "fill-column $fc"
         # 2) 2 つ目の起動は渡して終わる。+N は直後の 1 つだけ。相対はコマンドの場所から
-        $code = Start-Second @("+2", "b.txt", "-flag", "new-file.txt")
+        $code = Start-Second @("+2", "b.txt", "--", "new-file.txt")
         Check "second instance exits 0" ($code -eq 0) "exit $code"
+        $bad = Start-Second @("-flag", "unknown-option-file.txt")
+        Check "unknown option: exit 2 and nothing opened (cli.md 6.2)" ($bad -eq 2) "exit $bad"
         $n = Where-Now
-        Check "flags skipped, missing file becomes a buffer, last one shown" ($n.buffer -eq "new-file.txt" -and $n.point -eq 0) ($n.buffer + " " + $n.point)
+        Check "missing file becomes a buffer, last one shown" ($n.buffer -eq "new-file.txt" -and $n.point -eq 0) ($n.buffer + " " + $n.point)
         $names = @((Ask "buffer-list").result | ForEach-Object { if ($_ -is [string]) { $_ } else { $_.name } })
-        Check "b.txt opened, -flag not" (($names -contains "b.txt") -and -not ($names -contains "-flag")) ($names -join ",")
+        Check "b.txt opened, -flag not (cli.md: an unknown option is an error, nothing opened)" (($names -contains "b.txt") -and -not ($names -contains "-flag") -and -not ($names -contains "unknown-option-file.txt")) ($names -join ",")
         Check "missing file not created" (-not (Test-Path -LiteralPath (Join-Path $work "new-file.txt")))
         $null = Start-Second @("+999", "b.txt")
         $n = Where-Now

@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "CommandLine.h"
+
 namespace nem::core {
 class Editor;
 }
@@ -18,9 +20,9 @@ struct OpenRequest {
   std::wstring refused{};           // 空でなければ開かず、この理由をエコーに出す（path には触れない）
 };
 
-// argv（argv[0] を除く）。`+N` は直後の 1 つのファイルの行。`-` で始まる物は飛ばす。相対パスは cwd から。
-// 先頭が nemac: の起動（リンクからの起動）は先頭の 1 つだけを読む: リンクの中の " で引数を足されても、コマンドラインの扱いにしない。
-std::vector<OpenRequest> parseArguments(const std::vector<std::wstring>& args, const std::wstring& cwd);
+// 起動の引数（CommandLine.h が解釈した物）のうち、ファイルを開く要求だけを絶対パスにする。相対パスは base（--chdir か打ったディレクトリ）から。
+// `+N` の位置は LaunchAction が持っている。先頭が nemac: の起動（リンク）は parseCommandLine が先頭の 1 つだけにしている。
+std::vector<OpenRequest> resolveOpenActions(const std::vector<LaunchAction>& actions, const std::wstring& base);
 // `nemac://open?path=…&line=…&column=…`（open だけ・絶対パスだけ）と `file://`
 // nemac: のネットワーク上の場所（\\ホスト\共有 などの \\ で始まるパス）は refused に理由を入れて返す（#6。file:・コマンドライン・ドロップは開く）
 std::optional<OpenRequest> parseUrl(const std::wstring& url);

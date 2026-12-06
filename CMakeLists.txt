@@ -190,6 +190,9 @@ target_link_libraries(nem-term-spec PRIVATE NemBoundary icu)
 add_executable(nem-package-test EXCLUDE_FROM_ALL tests/packages/main.cpp src/core/Packages.cpp)
 target_include_directories(nem-package-test PRIVATE "${NEM_INCLUDE}")
 
+# 起動の引数の解釈（cli.md §1〜§3・§6・§8）の単体の確かめ（Win32 も窓も要らない）。build.ps1 -Target nem-cli-test の時だけ作る
+add_executable(nem-cli-test EXCLUDE_FROM_ALL tests/cli/main.cpp src/features/os/CommandLine.cpp)
+
 # 罫線（display.md §11・§11.2）の線の位置の観測（矩形だけを見る。窓も描画も要らない）。build.ps1 -Target nem-box-test の時だけ作る
 add_executable(nem-box-test EXCLUDE_FROM_ALL tests/box/main.cpp)
 target_link_libraries(nem-box-test PRIVATE NemBoundary)

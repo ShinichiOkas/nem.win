@@ -1,5 +1,5 @@
 // nem の入口: 部品をつなぐだけ（窓 = Shell・中核 = Core・JS = JsHost）。
-//   nem [-q|--no-init-file] [ファイル…]   -q は custom.json・user package・init.js を読まない（packages §5.2）
+//   nem [オプション | +行[:桁] | ファイル]...   引数は cli.md（-h・-V・-q・-l・-f・--eval・--chdir・--）。解釈は src/features/os/CommandLine.cpp
 //   nem --conformance <出力> <台本.json…>  共通仕様の振る舞いの台本を流す（窓を出さない。scripts\conformance.ps1）
 //   nem --dump-registry <パス>   登録簿（commands[] の name・implemented など）を JSON で書いて終わる（窓を出さない）
 #include <windows.h>
@@ -15,7 +15,9 @@
 
 #include "../core/Core.h"
 #include "../features/preview/window/PreviewWindow.h"
+#include "../features/os/CommandLine.h"
 #include "../features/os/OpenRequest.h"
+#include "../features/os/StdOutput.h"
 #include "../features/os/ShellIntegration.h"
 #include "../shell/Shell.h"
 #include "../shell/ShellLaunch.h"
@@ -23,6 +25,7 @@
 #include "Drive.h"
 #include "nem/core/FileIO.h"
 #include "nem/core/RegistryDump.h"
+#include "nem/core/VersionText.h"
 #include "nem/FakeProcess.h"
 #include "nem/StartupTrace.h"
 
@@ -129,21 +132,43 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     return nem::app::conformance(args[1], std::vector<std::wstring>(args.begin() + 2, args.end()), resourceDirectory());
   // 引数の足りない確かめの口は、ここで誤りで終わる（普通の起動に落ちて、画面に窓を出さない）
   if (!args.empty() && (args[0] == L"--conformance" || args[0] == L"--dump-registry" || (args[0] == L"--drive" && args.size() < 3))) return 2;
-  // -q・--no-init-file（packages §5.2）: custom.json・user package・init.js を読まずに起動する（Emacs と同じ名前）
-  const bool quick = std::any_of(args.begin(), args.end(), [](const std::wstring& a) { return a == L"-q" || a == L"--no-init-file"; });
   if (args.size() >= 3 && args[0] == L"--drive") {
     auto driven = nem::js::createWebView2Host();
     nem::core::EditorConfig c;
-    c.quick = quick;
+    c.quick = std::any_of(args.begin(), args.end(), [](const std::wstring& a) { return a == L"-q" || a == L"--no-init-file"; });
     c.resourceDirectory = resourceDirectory();
     c.startDirectory = nem::core::startupDirectory();
     return nem::app::drive(args[1], args[2], c, *driven);
   }
 
+  // 起動の引数（cli.md）。--help・--version・誤りは、窓・取り次ぎ・設定の読み込みの前に済ませて終わる（出会った順。§6.1）
+  const nem::os::CommandLine line = nem::os::parseCommandLine(args);
+  switch (line.outcome) {
+    case nem::os::CommandLine::Outcome::Help: nem::os::writeStd(nem::os::StdStream::Out, nem::os::usageText(nem::os::Program::Nem)); return 0;
+    case nem::os::CommandLine::Outcome::Version: nem::os::writeStd(nem::os::StdStream::Out, nem::core::runningVersionLine() + L"\n"); return 0;
+    case nem::os::CommandLine::Outcome::Error: nem::os::writeStd(nem::os::StdStream::Err, line.message + L"\n"); return 2;
+    default: break;
+  }
   wchar_t cwdBuf[32768];
   const DWORD cwdLen = GetCurrentDirectoryW(32768, cwdBuf);
-  const std::wstring cwd(cwdBuf, cwdLen);
-  const std::vector<nem::os::OpenRequest> requests = nem::os::parseArguments(args, cwd);
+  std::wstring cwd(cwdBuf, cwdLen);
+  // --chdir・--cwd: 打ったディレクトリとして扱う（相対パスの基準・新しい nem の *scratch* のディレクトリ）。行全体に効く
+  std::wstring chdirBase;
+  if (line.chdir) {
+    chdirBase = nem::core::absolutePath(*line.chdir, cwd);
+    const DWORD attr = GetFileAttributesW(chdirBase.c_str());
+    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
+      nem::os::writeStd(nem::os::StdStream::Err, L"nem: --chdir のディレクトリがありません: " + chdirBase + L"\n");
+      return 1;
+    }
+    cwd = chdirBase;
+  }
+  if (std::any_of(line.actions.begin(), line.actions.end(), [](const nem::os::LaunchAction& a) { return a.kind != nem::os::LaunchAction::Kind::Open; })) {
+    nem::os::writeStd(nem::os::StdStream::Err, L"nem: 未実装: -l・-f・--eval（#135）\n");
+    return 1;
+  }
+  const bool quick = line.quick;  // -q・--no-init-file（packages §5.2）: custom.json・user package・init.js を読まずに起動する
+  const std::vector<nem::os::OpenRequest> requests = nem::os::resolveOpenActions(line.actions, cwd);
 
   // 起動の口（files-state §4.2）: nem が起動していれば、そこへ渡して終わる。
   // 試験の形では受け渡しをしない（ほかの試験の窓に渡さない）。確かめる時は NEM_HOME を分けて NEM_TEST_HANDOFF=1。
@@ -166,7 +191,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
   nem::core::EditorConfig config;
   config.resourceDirectory = resourceDirectory();
-  config.startDirectory = nem::core::startupDirectory();
+  config.startDirectory = line.chdir ? chdirBase : nem::core::startupDirectory();
   config.quick = quick;
   config.scratchText = L"// nem — Windows ネイティブの Emacs 系エディタ\n// M-x でコマンド、M-: で JavaScript を評価します。\n\n";
 

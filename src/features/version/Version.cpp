@@ -11,6 +11,7 @@
 
 #include "build_info.h"
 #include "nem/core/Editor.h"
+#include "nem/core/VersionText.h"
 #include "nem_version.h"
 
 namespace nem::core {
@@ -151,9 +152,13 @@ std::wstring stampText(const BuildStamp& stamp) {
   return stamp.version + L" (spec " + (stamp.spec.empty() ? L"不明" : stamp.spec) + L", " + commitText(stamp.commit) + L", " + stamp.time.substr(0, 16) + L")";
 }
 
+BuildStamp runningStamp() {
+  return BuildStamp{NEM_WIDE(NEM_VERSION), NEM_WIDE(NEM_SPEC_VERSION), NEM_WIDE(NEM_BUILD_COMMIT), NEM_WIDE(NEM_BUILD_TIME)};
+}
+
 // エコーは 1 行で右が切れるので、版と状態を前に、場所を後ろに置く
 std::wstring versionText() {
-  const BuildStamp running{NEM_WIDE(NEM_VERSION), NEM_WIDE(NEM_SPEC_VERSION), NEM_WIDE(NEM_BUILD_COMMIT), NEM_WIDE(NEM_BUILD_TIME)};
+  const BuildStamp running = runningStamp();
   const std::wstring path = runningExePath();
   const std::wstring own = L"nem " + stampText(running);
   std::wstring why;
@@ -167,6 +172,8 @@ std::wstring versionText() {
 }
 
 }  // namespace
+
+std::wstring runningVersionLine() { return L"nem " + stampText(runningStamp()); }
 
 void registerVersion(Editor& ed) {
   Editor* e = &ed;

@@ -38,7 +38,7 @@ function Test-FsG3Struct([hashtable]$Ctx) {
     $om = [regex]::Match($oh, '(?s)struct OpenRequest\s*\{(.*?)\};')
     $keys = @(); foreach ($l in ($om.Groups[1].Value -split "\r?\n")) { if ($l -match '^\s*std::(?:wstring|optional<[^>]+>)\s+(\w+)') { if ($Matches[1] -ne "refused") { $keys += $Matches[1] } } }
     Put "shape:OpenRequest" @{ keys = (($keys | Sort-Object) -join ",") }
-    $opr = Read-Utf8 (Join-Path $Ctx.Root "src\features\os\OpenRequest.cpp")
+    $opr = (Read-Utf8 (Join-Path $Ctx.Root "src\features\os\OpenRequest.cpp")) + "`n" + (Read-Utf8 (Join-Path $Ctx.Root "src\features\os\CommandLine.cpp"))   # 引数の解釈（+N）は CommandLine.cpp
     $plus = $opr -match "L'\+'" -or $opr -match '"\+"' -or $opr -match "L`"\+`""
     $specForm = ""
     foreach ($l in ($md -split "\r?\n")) { if ($l -match '^\s*nem \[\+行\] ファイル') { $specForm = ($l.Trim() -replace "\s+", " ") } }

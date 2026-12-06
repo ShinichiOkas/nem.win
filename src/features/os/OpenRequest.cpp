@@ -118,32 +118,22 @@ std::optional<OpenRequest> parseUrl(const std::wstring& url) {
   return r;
 }
 
-std::vector<OpenRequest> parseArguments(const std::vector<std::wstring>& args, const std::wstring& cwd) {
+std::vector<OpenRequest> resolveOpenActions(const std::vector<LaunchAction>& actions, const std::wstring& base) {
   std::vector<OpenRequest> out;
-  std::optional<long long> line;
-  const bool fromLink = !args.empty() && lower(args.front().substr(0, 6)) == L"nemac:";
-  for (const auto& a : args) {
-    if (fromLink && &a != &args.front()) break;
-    if (a.empty()) continue;
-    if (a[0] == L'+') {
-      if (auto n = parseNumber(a.substr(1))) {
-        line = n;
-        continue;
-      }
-    }
-    if (a[0] == L'-') continue;
-    const std::wstring head = lower(a.substr(0, 6));
+  for (const auto& a : actions) {
+    if (a.kind != LaunchAction::Kind::Open) continue;
+    const std::wstring head = lower(a.text.substr(0, 6));
     if (head == L"nemac:" || head.rfind(L"file:", 0) == 0) {
-      if (auto r = parseUrl(a)) {
-        if (line && !r->line) r->line = line;
+      if (auto r = parseUrl(a.text)) {
+        if (a.line && !r->line) r->line = a.line;
+        if (a.column && !r->column) r->column = a.column;
         out.push_back(*r);
       }
     } else {
-      out.push_back(OpenRequest{core::absolutePath(a, cwd), line, std::nullopt});
+      out.push_back(OpenRequest{core::absolutePath(a.text, base), a.line, a.column});
     }
-    line.reset();
   }
-  return out;  // 末尾の `+N` だけなら捨てる
+  return out;
 }
 
 std::string encodeRequests(const std::vector<OpenRequest>& requests) {

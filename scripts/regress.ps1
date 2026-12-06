@@ -17,6 +17,9 @@
 # EXCLUDE: tests/packages/samples.ps1 | パッケージの見本を作る手動の道具（合否を出さない。packages の自動の確かめは scripts\packages-test.ps1）
 # EXCLUDE: tests/display-shots/flake-check.ps1 | 負荷の下で撮影の揺れを調べる調査の道具（意図して負荷を掛ける。合否の回帰ではない）。揺れの取り直しは verify.ps1 が持つ
 # EXCLUDE: tests/doctor/live/40-doctor-live.json | クラウドの LLM を使う実機の台本（方針で regress から使わない。偽の提供元の確かめは scripts\doctor-test.ps1）
+# EXCLUDE: scripts/make-package.ps1 | 配布パッケージ dist\nem-win-x64 と zip を作る道具（本体のビルドを丸ごとやり直す。配る版を決めた時だけ走らせる。docs\package.md）
+# EXCLUDE: scripts/package-privacy-scan.ps1 | 配布物の個人・PC 情報の混入検査。make-package.ps1 が走らせる部品（単独では -Dir が要る手動の道具）
+# EXCLUDE: scripts/package-test.ps1 | 配布 zip を展開して install・起動・uninstall を通す試験。zip（make-package が作る）が前提で、配る版を決めた時だけ（make-package -Test から）走る
 param([string]$Exe = "")
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -195,6 +198,7 @@ Invoke-Stage "files-state-test" "FAIL files-state-test（scripts\files-state-tes
 Invoke-Stage "state-test" "FAIL state-test（~/.nem の状態〔起動の知らせ・読み込み・書き出し〕。scripts\state-test.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "state-test.ps1") -Exe $Exe }
 Invoke-Stage "packages-test" "FAIL packages-test（packages.md の読み込みの順・要求・誤り・list-packages。scripts\packages-test.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "packages-test.ps1") -Exe $Exe }
 Invoke-Stage "open-test" "FAIL open-test（起動の口〔+行・nemac://〕。scripts\open-test.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "open-test.ps1") -Exe $Exe }
+Invoke-Stage "cli-test" "FAIL cli-test（起動の引数 --help・--version・誤り・終了コード。共通仕様 conformance/cli の台本を実行ファイルで。scriptsi-test.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "cli-test.ps1") -Exe $Exe }
 Invoke-Stage "audit-features" "FAIL audit-features（features.md の必須を窓なしの打鍵で。scripts\audit-features.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "audit-features.ps1") -Exe $Exe }
 Invoke-Stage "spec-test" "FAIL spec-test（振る舞いの台本〔JS API・options・modes・highlight ほか〕。scripts\spec-test.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "spec-test.ps1") -Exe $Exe }
 Invoke-Stage "version-test" "FAIL version-test（M-x version と起動中の exe の入れ替え。scripts\version-test.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "version-test.ps1") -Exe $Exe }
