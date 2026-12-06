@@ -1,6 +1,6 @@
 ﻿# nem.win の配布パッケージを作る（ビルド環境の無い PC へ入れる物。zip を展開して install.bat を流すだけ）。
 #   powershell -File scripts\make-package.ps1 [-BuildDir out\pkg] [-NoBuild] [-NoZip] [-Test] [-Release]
-# -Release: 配る版。未コミットの変更が無いこと（git status が空）を先に確かめ、exe の版に -dirty が付いていれば失敗にする（commit の名乗りが実物と一致する）
+# -Release: 配る版。今の作業ツリーでなく HEAD の clean なコピー（git worktree: out\pkg-src）から組む。exe の版に HEAD の commit が入り -dirty が付かない（付けば失敗）
 # 作る物:
 #   dist\nem-win-x64\          ← git に入れる（nem.exe・nem-mcp.exe・nem-agent.exe・nem-resources\scripts\*.js・nem-package.txt と、
 #                                 手で書いた install.bat・install.ps1・uninstall.bat・README.txt）。この中身がそのまま展開した姿
@@ -26,13 +26,28 @@ function Step([string]$m) { Write-Host "[package] $m" }
 function Fail([string]$m) { Write-Host "[package] FAIL: $m"; exit 1 }
 $exeNames = @("nem.exe", "nem-mcp.exe", "nem-agent.exe")
 
+$buildScript = Join-Path $root "build.ps1"
 if ($Release) {
-    $dirty = @(& git -C $root --no-optional-locks status --porcelain)
-    if ($dirty.Count) { Fail "-Release needs a clean working tree (commit first; $($dirty.Count) change(s))" }
+    # 配る版は、今の作業ツリー（他の人の未コミットの変更があるかもしれない）でなく HEAD の clean なコピーから作る（git worktree。out\pkg-src）。
+    # exe の版の commit が実物と一致し、-dirty が付かない。作業ツリーのコピーは使い回す（2 回目からは差分のビルドだけ）
+    $head = (& git -C $root rev-parse HEAD).Trim()
+    $w = Join-Path $root "out\pkg-src"
+    if (-not (Test-Path -LiteralPath (Join-Path $w ".git"))) { & git -C $root worktree add --detach $w $head 2>&1 | Out-Host } else { & git -C $w checkout -q -f --detach $head 2>&1 | Out-Host }
+    if ($LASTEXITCODE -ne 0) { Fail "could not prepare the clean worktree $w" }
+    if (-not (Test-Path -LiteralPath (Join-Path $w "external\nem.mac\docs\spec\README.md"))) {
+        & git -C $w -c protocol.file.allow=always submodule update --init --reference (Join-Path $root "external\nem.mac") 2>&1 | Out-Host
+        if ($LASTEXITCODE -ne 0) { Fail "could not initialize the submodule in $w" }
+    }
+    $sdk = Join-Path $root "external\webview2-sdk"
+    if (-not (Test-Path -LiteralPath (Join-Path $sdk "build\native\include\WebView2.h"))) { Fail "external\webview2-sdk is missing in the main tree (run install.bat once)" }
+    if (-not (Test-Path -LiteralPath (Join-Path $w "external\webview2-sdk"))) { New-Item -ItemType Junction -Path (Join-Path $w "external\webview2-sdk") -Target $sdk | Out-Null }
+    $buildScript = Join-Path $w "build.ps1"
+    $BuildDir = Join-Path $w "build"
+    Step "-Release: building HEAD $($head.Substring(0, 7)) from the clean worktree $w"
 }
 Step "[1/6] build ($BuildDir)"
 if (-not $NoBuild) {
-    & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "build.ps1") -NoInstall -BuildDir $BuildDir
+    & $ps -NoProfile -ExecutionPolicy Bypass -File $buildScript -NoInstall -BuildDir $BuildDir
     if ($LASTEXITCODE -ne 0) { Fail "build failed" }
 }
 foreach ($n in $exeNames) { if (-not (Test-Path -LiteralPath (Join-Path $BuildDir $n) -PathType Leaf)) { Fail "$n is not built under $BuildDir" } }

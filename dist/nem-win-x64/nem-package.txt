@@ -1,0 +1,19 @@
+# nem.win package (made by scripts\make-package.ps1; install.ps1 verifies every line)
+# version: 0.1.67
+# spec: 0.1.1
+# product: 0.1.67 (spec 0.1.1, aa25eaf, 2026-12-07 00:30)
+87616a852798ec944251284afd261c4659a4227d084646d9a9c9bd53837e8748  nem.exe
+026b18de986819ab62c89616cda8f1b12e737f3ffd61dcbb816d7acb6e80f011  nem-mcp.exe
+519f1f76354ecdfd98a34f8c183aea8c27653cf7ece011d0c2bdc9d073edc48d  nem-agent.exe
+d2b23ae4ca1b36da0905f680821909ad3cb73af0539eb8aef9b7af1ea6916d3a  nem-resources\scripts\ai-presets.js
+ead6596451a06b1efe254b16b52a5c91855dcb90afdbc83263c09606bf1e7593  nem-resources\scripts\bindings.js
+02e59ce82b7cbf5877c0f6c4782ed0ffc8bf234a277d2358e638f8c60ad2c179  nem-resources\scripts\c-family.js
+a954b9ba9b351019ce3c7358a79626c6e086e22c9c31cb614eb9c1113cfbddfa  nem-resources\scripts\doctor.js
+8c26f0f026f923aab9dce64f82296010e9efc1dee1bd5f3d6478027f72a54014  nem-resources\scripts\faces.js
+ddead9776c62862caf849d2538599ce2cc75959a8096a8fa72b95712f4041c8d  nem-resources\scripts\grep.js
+5d0589878b67e3a538b2290ac2c0c0b2945e365145018a009679a3aa0c564249  nem-resources\scripts\markdown.js
+825eed77c5f59cc44e8330cbd7d5d91675dc939afc9d1c1824ed7a36f38f6afc  nem-resources\scripts\occur.js
+0c8c1d5a4089e33bbbcafb665f8d67e18e71726fd490dbc584b53ac3beb23594  nem-resources\scripts\packages.js
+c8b11a0f5cf6220d596f38b0a2ba1ba9721c55cd9703b5379d9250bde3d580b3  nem-resources\scripts\project-types.js
+0064f892fa680034d4cce99460e86388d1b6e343a7668c7cee137a8307e54547  nem-resources\scripts\survival-card.js
+b44eec29a52916587bfce44189eb65e6d5760cfaf820541745aa63a871c8a389  nem-resources\scripts\tetris.js
