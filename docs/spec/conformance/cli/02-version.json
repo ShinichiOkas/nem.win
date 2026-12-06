@@ -1,0 +1,40 @@
+{
+  "name": "02-version",
+  "doc": "cli.md §5: --version・-V は版の表記 1 行（features.md §22）を標準出力に出して終了コード 0。commit・日時はビルドごとに違うので正規表現で比べる",
+  "steps": [
+    {
+      "argv": [
+        "--version"
+      ],
+      "exit": 0,
+      "stdoutRegex": "nem \\d+\\.\\d+\\.\\d+ \\(spec {specVersion}, [^,\\n]+, \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\)\\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "-V"
+      ],
+      "exit": 0,
+      "stdoutRegex": "nem \\d+\\.\\d+\\.\\d+ \\(spec {specVersion}, [^,\\n]+, \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\)\\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "-q",
+        "-V"
+      ],
+      "exit": 0,
+      "stdoutRegex": "nem \\d+\\.\\d+\\.\\d+ \\(spec {specVersion}, [^,\\n]+, \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\)\\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "--version",
+        "--bogus"
+      ],
+      "exit": 0,
+      "stdoutRegex": "nem \\d+\\.\\d+\\.\\d+ \\(spec {specVersion}, [^,\\n]+, \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\)\\n",
+      "stderr": ""
+    }
+  ]
+}

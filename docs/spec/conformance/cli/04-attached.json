@@ -1,0 +1,87 @@
+{
+  "name": "04-attached",
+  "doc": "cli.md §8: 付属の実行ファイル nem-mcp・nem-agent の --help・--version・誤り",
+  "steps": [
+    {
+      "exe": "nem-mcp",
+      "argv": [
+        "--help"
+      ],
+      "exit": 0,
+      "stdout": "使い方: nem-mcp [オプション]\n\n標準入出力で MCP（JSON-RPC・1 行 1 メッセージ）を話し、起動中の nem へ取り次ぐ。\n引数なしで起動して、MCP クライアントにつなぐ。\n\nオプション:\n  -h, --help     この説明を出して終わる\n  -V, --version  版を出して終わる\n\nつなぎ先: 環境変数 NEM_SOCKET（無ければ既定の場所。files-state.md §1.8）\n終了コード: 0 正常・2 使い方の誤り\n",
+      "stderr": ""
+    },
+    {
+      "exe": "nem-mcp",
+      "argv": [
+        "-h"
+      ],
+      "exit": 0,
+      "stdout": "使い方: nem-mcp [オプション]\n\n標準入出力で MCP（JSON-RPC・1 行 1 メッセージ）を話し、起動中の nem へ取り次ぐ。\n引数なしで起動して、MCP クライアントにつなぐ。\n\nオプション:\n  -h, --help     この説明を出して終わる\n  -V, --version  版を出して終わる\n\nつなぎ先: 環境変数 NEM_SOCKET（無ければ既定の場所。files-state.md §1.8）\n終了コード: 0 正常・2 使い方の誤り\n",
+      "stderr": ""
+    },
+    {
+      "exe": "nem-mcp",
+      "argv": [
+        "--version"
+      ],
+      "exit": 0,
+      "stdoutRegex": "nem-mcp \\d+\\.\\d+\\.\\d+\\+spec\\.{specVersion}\\n",
+      "stderr": ""
+    },
+    {
+      "exe": "nem-mcp",
+      "argv": [
+        "-V"
+      ],
+      "exit": 0,
+      "stdoutRegex": "nem-mcp \\d+\\.\\d+\\.\\d+\\+spec\\.{specVersion}\\n",
+      "stderr": ""
+    },
+    {
+      "exe": "nem-mcp",
+      "argv": [
+        "--bogus"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem-mcp: 不明なオプション: --bogus（nem-mcp --help で一覧）\n"
+    },
+    {
+      "exe": "nem-agent",
+      "argv": [
+        "--help"
+      ],
+      "exit": 0,
+      "stdout": "使い方: nem-agent [オプション] <作業ディレクトリ> \"<やってほしいこと>\" [提供元] [モデル]\n\n画面なしで M-x ai を走らせ、終わったら *AI* の中身・往復の回数と秒・開いているバッファを出す。\n同梱の JS だけを読む（custom.json・init.js は読まず、外の口は開かない）。\n\nオプション:\n  -h, --help     この説明を出して終わる\n  -V, --version  版を出して終わる\n\n終了コード: 0 正常・1 実行の誤り・2 使い方の誤り\n",
+      "stderr": ""
+    },
+    {
+      "exe": "nem-agent",
+      "argv": [
+        "-h"
+      ],
+      "exit": 0,
+      "stdout": "使い方: nem-agent [オプション] <作業ディレクトリ> \"<やってほしいこと>\" [提供元] [モデル]\n\n画面なしで M-x ai を走らせ、終わったら *AI* の中身・往復の回数と秒・開いているバッファを出す。\n同梱の JS だけを読む（custom.json・init.js は読まず、外の口は開かない）。\n\nオプション:\n  -h, --help     この説明を出して終わる\n  -V, --version  版を出して終わる\n\n終了コード: 0 正常・1 実行の誤り・2 使い方の誤り\n",
+      "stderr": ""
+    },
+    {
+      "exe": "nem-agent",
+      "argv": [
+        "--version"
+      ],
+      "exit": 0,
+      "stdoutRegex": "nem-agent \\d+\\.\\d+\\.\\d+ \\(spec {specVersion}, [^,\\n]+, \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}\\)\\n",
+      "stderr": ""
+    },
+    {
+      "exe": "nem-agent",
+      "argv": [
+        "--bogus"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem-agent: 不明なオプション: --bogus（nem-agent --help で一覧）\n"
+    }
+  ]
+}

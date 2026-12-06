@@ -1,0 +1,128 @@
+{
+  "name": "03-errors",
+  "doc": "cli.md §6.2: 構文の誤りは標準エラーに 1 行・終了コード 2・標準出力は空。左から出会った順（誤りが先なら --help・--version は読まない）。-- の後ろは読まない（ファイル名）",
+  "steps": [
+    {
+      "argv": [
+        "--bogus"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: 不明なオプション: --bogus（nem --help で一覧）\n"
+    },
+    {
+      "argv": [
+        "-x"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: 不明なオプション: -x（nem --help で一覧）\n"
+    },
+    {
+      "argv": [
+        "-qV"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: 不明なオプション: -qV（nem --help で一覧）\n"
+    },
+    {
+      "argv": [
+        "-"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: 不明なオプション: -（nem --help で一覧）\n"
+    },
+    {
+      "argv": [
+        "--vers"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: 不明なオプション: --vers（nem --help で一覧）\n"
+    },
+    {
+      "argv": [
+        "--foo=bar"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: 不明なオプション: --foo=bar（nem --help で一覧）\n"
+    },
+    {
+      "argv": [
+        "--bogus",
+        "--help"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: 不明なオプション: --bogus（nem --help で一覧）\n"
+    },
+    {
+      "argv": [
+        "--bogus",
+        "--version"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: 不明なオプション: --bogus（nem --help で一覧）\n"
+    },
+    {
+      "argv": [
+        "--load"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: オプション --load には値が必要です（nem --help で一覧）\n"
+    },
+    {
+      "argv": [
+        "-f"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: オプション -f には値が必要です（nem --help で一覧）\n"
+    },
+    {
+      "argv": [
+        "--eval"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: オプション --eval には値が必要です（nem --help で一覧）\n"
+    },
+    {
+      "argv": [
+        "--chdir"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: オプション --chdir には値が必要です（nem --help で一覧）\n"
+    },
+    {
+      "argv": [
+        "--help=1"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: オプション --help は値を取りません（nem --help で一覧）\n"
+    },
+    {
+      "argv": [
+        "--version=x"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: オプション --version は値を取りません（nem --help で一覧）\n"
+    },
+    {
+      "argv": [
+        "-q=1"
+      ],
+      "exit": 2,
+      "stdout": "",
+      "stderr": "nem: 不明なオプション: -q=1（nem --help で一覧）\n"
+    }
+  ]
+}

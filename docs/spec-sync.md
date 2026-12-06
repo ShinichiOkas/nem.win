@@ -6,8 +6,8 @@
 
 | もの | 版 |
 |---|---|
-| nem.mac の最新（この表が調べた所まで） | `main` の [935f011](https://github.com/ShinichiOkas/nem.mac/commit/935f011)（仕様書バージョン 0.1.1） |
-| nem.win が合わせている nem.mac の版 | [935f011](https://github.com/ShinichiOkas/nem.mac/commit/935f011)（`main` の submodule の pin。仕様書バージョン 0.1.1〔`docs/spec/VERSION`。`M-x version`・`nem.specVersion`・nem-mcp の `serverInfo.version`・登録簿の `specVersion` に出る〕。`docs/spec/` の写しと共有 JS〔`Resources/scripts`〕はこの版。nem.win の検査が比べるのは `docs/spec/` の写しだけ） |
+| nem.mac の最新（この表が調べた所まで） | `main` の [1497421](https://github.com/ShinichiOkas/nem.mac/commit/1497421)（仕様書バージョン 0.1.1。起動の引数の章 `cli.md` は 0.1.2 で要る・版は実装の追従時に上げる） |
+| nem.win が合わせている nem.mac の版 | [1497421](https://github.com/ShinichiOkas/nem.mac/commit/1497421)（`main` の submodule の pin。起動の引数の章 `cli.md` と台本 `conformance/cli/` を含む写し〔仕様の版は 0.1.1 のまま。実装は未追従〕。仕様書バージョン 0.1.1〔`docs/spec/VERSION`。`M-x version`・`nem.specVersion`・nem-mcp の `serverInfo.version`・登録簿の `specVersion` に出る〕。`docs/spec/` の写しと共有 JS〔`Resources/scripts`〕はこの版。nem.win の検査が比べるのは `docs/spec/` の写しだけ） |
 | nem.win の起動版 | `nem 0.1.67`（spec 0.1.1 に追従。以前の内容: `find-file` のパス途中 `~` 補完・`C-x 4` 系統 6 コマンド・起動時の窓位置デフォルト化・テーマ追従設定 `window-theme`・`auto-revert-buffer-mode` を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
@@ -16,7 +16,7 @@
 
 | 向き | 件数 | 表 |
 |---|---:|---|
-| **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 0 | [1](#1-mac--win-の反映が要る) |
+| **Mac → Win**（nem.mac で変えた。nem.win の反映が要る） | 1 | [1](#1-mac--win-の反映が要る) |
 | **Win → Mac**（決定済み。nem.win が先に実装した・実装の決定がある。nem.mac は未反映で、Mac も同じにする） | 64 | [2](#2-win--mac-の反映が要る決定済み) |
 | **未決**（大原則・共通仕様・Emacs の慣習で決まらない物だけ。決まるまで両版とも今のまま） | 1 | [3](#3-未決) |
 | 反映が済んでいるもの | 21 | [4](#4-反映が済んでいるもの) |
@@ -26,7 +26,11 @@
 
 ## 1. Mac → Win の反映が要る
 
-今は無い。nem.mac の[変更の記録（nem.win が追うこと）][readme-log]の 72bc637 までの行は、[4](#4-反映が済んでいるもの) に移した。
+nem.mac の[変更の記録（nem.win が追うこと）][readme-log]の 72bc637 までの行は、[4](#4-反映が済んでいるもの) に移した。以降は次の 1 件。
+
+| 番号 | 日付 | 側 | 何を追加・変更したか | 仕様書 | nem.win | nem.mac | issue・commit | 仕様の版 |
+|---|---|---|---|---|---|---|---|---|
+| S-102 | 12-07 | 両方（決定） | **起動の引数（コマンドライン）の章 `cli.md` を新設**: `--help`/`-h`・`--version`/`-V`（固定の文・版の表記 1 行を標準出力へ・終了コード 0）・不明なオプションと値の誤り（標準エラーに 1 行・終了コード 2）・`-q`・`-l`/`--load`・`-f`/`--funcall`・`--eval`/`--execute`・`--chdir`/`--cwd`・`+N[:M]`・`--`。オプションは AD-1 のコマンドへの口で、起動中の nem へ並べた順に取り次ぐ（`nemac://` に載せない）。`nem-mcp`・`nem-agent` も `--help`・`--version`。台本 `conformance/cli/*.json`（実行器は未対応） | 仕様: nem.mac [cli.md](https://github.com/ShinichiOkas/nem.mac/blob/1497421/docs/spec/cli.md)・[sync-spec 0.1.2](https://github.com/ShinichiOkas/nem.mac/blob/1497421/docs/spec/sync-spec.md) | 未実装（今の `parseArguments` は `-` 始まりを黙って飛ばす・`-q` と内部用の引数だけ） | 未実装（起動用のコマンドは `-q` だけ） | [#134][i134]・[#135][i135]・[#136][i136] | 0.1.2 |
 
 ## 2. Win → Mac の反映が要る（決定済み）
 
@@ -554,7 +558,7 @@ nem.win だけの built-in の置き場は根の `resources/scripts/`（nem.mac 
 
 **何を書くか。**
 
-- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-94。
+- 番号は通し番号で、**一度付けたら変えない・使い回さない**。行を別の表へ移しても番号は同じ。次の新しい番号は S-103。
 - 日付は、変更・決定した日（未決は記録した日）。2026 年は月日だけを書く。
 - 「側」は **Win**（nem.win で変えた・気づいて違えた）、**Mac**（nem.mac で変えた）、**両方（決定）**（両版に効く決定。どちらもまだ変えていない物を含む）、**両方（未決）**（どちらもまだ変えていない。利用者が決めていない）。根拠（commit か文書）が無ければ「不明」と書き、推測で埋めない。
 - 仕様書があれば、節までのリンクを付ける。nem.mac の文書は commit を固定した URL、nem.win の文書は相対リンク。無ければ「仕様書なし」。
@@ -720,3 +724,6 @@ nem.win だけの built-in の置き場は根の `resources/scripts/`（nem.mac 
 [i55]: https://github.com/ShinichiOkas/nem.win/issues/55
 [i56]: https://github.com/ShinichiOkas/nem.win/issues/56
 [i83]: https://github.com/ShinichiOkas/nem.win/issues/83
+[i134]: https://github.com/ShinichiOkas/nem.win/issues/134
+[i135]: https://github.com/ShinichiOkas/nem.win/issues/135
+[i136]: https://github.com/ShinichiOkas/nem.win/issues/136

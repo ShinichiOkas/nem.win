@@ -1,0 +1,50 @@
+{
+  "name": "01-help",
+  "doc": "cli.md §4・§6.1: --help・-h は使い方を標準出力に出して終了コード 0。ほかの正しいオプション（値つきの -l の値を含む）の前後でも使い方になり、--help の後ろの誤りは読まない",
+  "steps": [
+    {
+      "argv": [
+        "--help"
+      ],
+      "exit": 0,
+      "stdout": "使い方: nem [オプション] [+行[:桁]] [ファイル]...\n\nファイルを開く。起動中の nem があればそこで開き、無ければ起動する。\nファイルを与えなければ、nem を起動する（か前に出す）だけ。\n\nオプション:\n  -h, --help             この説明を出して終わる\n  -V, --version          版を出して終わる\n  -q, --no-init-file     custom.json・user package・init.js を読まずに、新しい nem を起動する\n  -l, --load FILE        JS のファイルを読む（load-file）\n  -f, --funcall COMMAND  コマンドを引数なしで実行する\n      --eval JS          JS の式を評価する（eval-expression）。別名 --execute\n      --chdir DIR        DIR を打ったディレクトリとして扱う。別名 --cwd\n  --                     これより後ろは、- や + で始まるものもすべてファイル名\n\n位置:\n  +N                     直後のファイルの N 行目（1 始まり）を開く\n  +N:M                   直後のファイルの N 行目・M 桁目（1 始まり）を開く\n\n-l・-f・--eval とファイルは、並べた順に実行する。\n終了コード: 0 正常・1 実行できなかった・2 使い方の誤り\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "-h"
+      ],
+      "exit": 0,
+      "stdout": "使い方: nem [オプション] [+行[:桁]] [ファイル]...\n\nファイルを開く。起動中の nem があればそこで開き、無ければ起動する。\nファイルを与えなければ、nem を起動する（か前に出す）だけ。\n\nオプション:\n  -h, --help             この説明を出して終わる\n  -V, --version          版を出して終わる\n  -q, --no-init-file     custom.json・user package・init.js を読まずに、新しい nem を起動する\n  -l, --load FILE        JS のファイルを読む（load-file）\n  -f, --funcall COMMAND  コマンドを引数なしで実行する\n      --eval JS          JS の式を評価する（eval-expression）。別名 --execute\n      --chdir DIR        DIR を打ったディレクトリとして扱う。別名 --cwd\n  --                     これより後ろは、- や + で始まるものもすべてファイル名\n\n位置:\n  +N                     直後のファイルの N 行目（1 始まり）を開く\n  +N:M                   直後のファイルの N 行目・M 桁目（1 始まり）を開く\n\n-l・-f・--eval とファイルは、並べた順に実行する。\n終了コード: 0 正常・1 実行できなかった・2 使い方の誤り\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "-q",
+        "--help"
+      ],
+      "exit": 0,
+      "stdout": "使い方: nem [オプション] [+行[:桁]] [ファイル]...\n\nファイルを開く。起動中の nem があればそこで開き、無ければ起動する。\nファイルを与えなければ、nem を起動する（か前に出す）だけ。\n\nオプション:\n  -h, --help             この説明を出して終わる\n  -V, --version          版を出して終わる\n  -q, --no-init-file     custom.json・user package・init.js を読まずに、新しい nem を起動する\n  -l, --load FILE        JS のファイルを読む（load-file）\n  -f, --funcall COMMAND  コマンドを引数なしで実行する\n      --eval JS          JS の式を評価する（eval-expression）。別名 --execute\n      --chdir DIR        DIR を打ったディレクトリとして扱う。別名 --cwd\n  --                     これより後ろは、- や + で始まるものもすべてファイル名\n\n位置:\n  +N                     直後のファイルの N 行目（1 始まり）を開く\n  +N:M                   直後のファイルの N 行目・M 桁目（1 始まり）を開く\n\n-l・-f・--eval とファイルは、並べた順に実行する。\n終了コード: 0 正常・1 実行できなかった・2 使い方の誤り\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "--help",
+        "--bogus"
+      ],
+      "exit": 0,
+      "stdout": "使い方: nem [オプション] [+行[:桁]] [ファイル]...\n\nファイルを開く。起動中の nem があればそこで開き、無ければ起動する。\nファイルを与えなければ、nem を起動する（か前に出す）だけ。\n\nオプション:\n  -h, --help             この説明を出して終わる\n  -V, --version          版を出して終わる\n  -q, --no-init-file     custom.json・user package・init.js を読まずに、新しい nem を起動する\n  -l, --load FILE        JS のファイルを読む（load-file）\n  -f, --funcall COMMAND  コマンドを引数なしで実行する\n      --eval JS          JS の式を評価する（eval-expression）。別名 --execute\n      --chdir DIR        DIR を打ったディレクトリとして扱う。別名 --cwd\n  --                     これより後ろは、- や + で始まるものもすべてファイル名\n\n位置:\n  +N                     直後のファイルの N 行目（1 始まり）を開く\n  +N:M                   直後のファイルの N 行目・M 桁目（1 始まり）を開く\n\n-l・-f・--eval とファイルは、並べた順に実行する。\n終了コード: 0 正常・1 実行できなかった・2 使い方の誤り\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "-l",
+        "a.js",
+        "-h"
+      ],
+      "exit": 0,
+      "stdout": "使い方: nem [オプション] [+行[:桁]] [ファイル]...\n\nファイルを開く。起動中の nem があればそこで開き、無ければ起動する。\nファイルを与えなければ、nem を起動する（か前に出す）だけ。\n\nオプション:\n  -h, --help             この説明を出して終わる\n  -V, --version          版を出して終わる\n  -q, --no-init-file     custom.json・user package・init.js を読まずに、新しい nem を起動する\n  -l, --load FILE        JS のファイルを読む（load-file）\n  -f, --funcall COMMAND  コマンドを引数なしで実行する\n      --eval JS          JS の式を評価する（eval-expression）。別名 --execute\n      --chdir DIR        DIR を打ったディレクトリとして扱う。別名 --cwd\n  --                     これより後ろは、- や + で始まるものもすべてファイル名\n\n位置:\n  +N                     直後のファイルの N 行目（1 始まり）を開く\n  +N:M                   直後のファイルの N 行目・M 桁目（1 始まり）を開く\n\n-l・-f・--eval とファイルは、並べた順に実行する。\n終了コード: 0 正常・1 実行できなかった・2 使い方の誤り\n",
+      "stderr": ""
+    }
+  ]
+}

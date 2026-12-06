@@ -68,6 +68,7 @@ nem は「ネイティブの Emacs 系エディタ」である。OS ごとにネ
 | [terminal.md](terminal.md) | バッファの中の端末（AD-4）: 制御列・キー・マウス・画面の写し方 |
 | [display.md](display.md) | 画面: 桁（全角は 2）・折り返しと横スクロール・上下の移動・行番号・表の桁揃え |
 | [files-state.md](files-state.md) | 状態の置き場の中身と JSON の形・文字コードと改行・起動の口・インストール |
+| [cli.md](cli.md) | 起動の引数（コマンドライン）: オプションの構文・`--help`・`--version`・誤りと終了コード・起動中の nem への取り次ぎ |
 | [features.md](features.md) | 機能ごとの振る舞い: Dired・compile・grep・shell-command・マクロ・検索と置換・ヘルプ・customize ほか |
 | [platform.md](platform.md) | 固有（実装が決める）の一覧と、揃えること（必須） |
 | [conformance.md](conformance.md) | 揃っていることの確かめ方: 登録簿の突き合わせ（spec-diff）と振る舞いの台本 |
@@ -172,3 +173,4 @@ OS の差分は各実装の `docs/osdepend/<章>.md` にある。
 | 2026-12-05 | 1 | **built-in package の置き場を `scripts` へ一本化**（packages.md §1・§2.1・S-79）: ソース・配布物の同梱 JS ディレクトリを `Resources/modes/` から `Resources/scripts/` に改名し、`modes` の名称を廃止した（`options-modes.md`・`js-api.md`・`features.md`・`platform.md`・`ai.md`・`generated/options.md`・`registry.json`）。各実装は配布物の `scripts` のみを読む |
 | 2026-12-06 | 0.1.0 | **仕様書バージョン管理の基点（ベースライン）**（`docs/spec/VERSION`・`sync-spec.md`）: 2026-12-05 時点までの共通仕様を `0.1.0` として基点化（旧「文書の版: 1」を廃止し、`docs/spec/VERSION` の `大.小.改訂` に一本化） |
 | 2026-12-06 | 0.1.1 | **バージョンに仕様書バージョンを含める新仕様**（`sync-spec.md`・features.md §22・packages.md §4/§6.2/§7・js-api.md §3.12・remote-mcp.md §3.2・conformance.md §1・台本 `24-version`・`26-packages`）: ① `nem.specVersion` を `大.小.改訂`（`"0.1.1"`、`docs/spec/VERSION` と一致）にする（`Package-Requires: nem 0.1` は後方互換） ② `M-x version` の版の表記を `nem <大版>.<小版>.<修正番号> (spec <仕様の版>, <commit>, <ビルドの日時（分まで）>)` にする ③ `nem-mcp` の `serverInfo.version` を `<大版>.<小版>.<修正番号>+spec.<仕様の版>` にする ④ `generated/registry.json` に `"specVersion"` を出力する。**実装が追うこと**: `sync-spec.md` 0.1.1 の ①〜⑥ と台本 `24-version`・`26-packages` の通過 |
+| 2026-12-07 | 0.1.2（予定） | **起動の引数（コマンドライン）の章 `cli.md` を新設**（`cli.md`・`conformance/cli/*.json`・files-state.md §4.2 の参照・conformance.md §2 の参照・`sync-spec.md` の 0.1.2）: `--help`・`-h`／`--version`・`-V`（出力の文と出力先・終了コード 0）・不明なオプションと値の誤り（標準エラーに 1 行・終了コード 2）・`-q`・`-l`/`--load`・`-f`/`--funcall`・`--eval`/`--execute`・`--chdir`/`--cwd`・`+N[:M]`・`--`。オプションは AD-1 のコマンド（`load-file`・`call`・`eval-expression`・`find-file`）への口で、起動中の nem へ並べた順に取り次ぐ（`nemac://` に載せない）。`nem-mcp`・`nem-agent` も `--help`・`--version` を受ける。**実装が追うこと**: sync-spec.md の 0.1.2。版（`docs/spec/VERSION`）は実装が追従するときに 0.1.2 へ上げる |

@@ -8,6 +8,38 @@
 
 ---
 
+## 0.1.2（予定。2026-12-07 に仕様を決定。版を上げるのは各実装が追従するとき）— 起動の引数（コマンドライン）の章 `cli.md`
+
+### 背景と目的
+
+`nem` には `--help`・`--version` などのコマンドラインオプションが無かった（`-q` と `+行` ファイルだけ）。利用者が最初に打つ引数と、起動中の nem へ渡す `-l`・`-f`・`--eval` を、共通仕様として 1 つの章（`cli.md`）に定めた。オプションは AD-1 のコマンドへの口とし、新しいコマンド・設定項目は足さない。
+
+**版は 0.1.1 のまま**。`docs/spec/VERSION`・`nem.specVersion`・`M-x version`・`nem-mcp` の版・実装の版情報は、各実装の自己検査が互いの一致を見るので、実装が追従する commit で 0.1.2 へ同時に上げる（その commit が、この節を完了にする）。
+
+### 新仕様の内容
+
+| 項目 | 仕様 | 該当章 |
+|---|---|---|
+| 構文 | 完全一致の綴りだけ・短形は束ねない・値は `--名前=値` か次の引数・`--` 以降はすべてファイル・`-` 単独は不明・空の引数は無視 | cli.md §1 |
+| オプション | `-h`/`--help`・`-V`/`--version`・`-q`/`--no-init-file`・`-l`/`--load FILE`・`-f`/`--funcall COMMAND`・`--eval JS`（別名 `--execute`）・`--chdir DIR`（別名 `--cwd`）・`+N`・`+N:M`・`--` | cli.md §2・§3 |
+| `--help` | 固定の文（cli.md §4）を標準出力へ・終了コード 0。窓を作らず取り次がない | cli.md §4 |
+| `--version` | 版の表記 1 行（features.md §22）を標準出力へ・終了コード 0。`version` コマンドの戻り値の先頭 `nem <版>` と同じ | cli.md §5 |
+| 誤り | 標準エラーに 1 行（`nem: 不明なオプション: <引数>（nem --help で一覧）` ほか 3 種）・終了コード 2・左から出会った順（誤りが `--help` より先なら誤り） | cli.md §6 |
+| 取り次ぎ | `-q` 以外は起動中の nem へ。要求の列（`find-file`・`load-file`・`call`・`eval-expression`）を**並べた順に**起動の最後（files-state.md §1.3 の 8）で実行。`nemac://` に載せない・本人だけの口・`remote-allow-write` に関係なく | cli.md §7 |
+| 付属 | `nem-mcp`・`nem-agent` も `--help`・`--version`（`nem-mcp <serverInfo.version>` ほか） | cli.md §8 |
+| 適合 | 台本 `conformance/cli/01-help`〜`04-attached`（引数・stdout・stderr・終了コードを比べる別の形。実行器は未対応） | cli.md §12 |
+
+### 各実装が追うこと
+
+1. 起動の引数の解析を cli.md §1〜§3 のとおりにする。**今の実装は `-` で始まる引数を黙って飛ばす**（不明なオプションは終了コード 2・標準エラーに 1 行にする。OS が付ける引数だけを osdepend に列挙して飛ばす）。`+N:M` を読む。
+2. `--help`・`--version`・誤りを cli.md §4〜§6 のとおりに出す（窓を作る前に処理し、UTF-8・LF・端末の文字コードによらない）。窓を持つ実行ファイルが呼び出した端末へ出す方法は固有（`docs/osdepend/cli.md` に書く）。
+3. `-l`・`-f`・`--eval`・`--chdir` を実装し、起動中の nem へ並べた順に取り次ぐ（口は固有。cli.md §7 の 4 の 3 条件）。
+4. `nem-mcp`・`nem-agent` に `--help`・`--version` を足す。
+5. `conformance/cli/*.json` の実行器を作り、台本を通す。
+6. 全部そろったら `docs/spec/VERSION` を `0.1.2` にし、`nem.specVersion`・`M-x version`・`nem-mcp` の `serverInfo.version`・`registry.json` の `specVersion`・実装の版情報を揃える。
+
+---
+
 ## 0.1.1（2026-12-06）— バージョン表記・API・MCP・登録簿に仕様書バージョンを含める
 
 ### 背景と目的
