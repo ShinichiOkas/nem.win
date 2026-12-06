@@ -6,8 +6,8 @@
 
 | もの | 版 |
 |---|---|
-| nem.mac の最新（この表が調べた所まで） | `main` の [1497421](https://github.com/ShinichiOkas/nem.mac/commit/1497421)（仕様書バージョン 0.1.1。起動の引数の章 `cli.md` は 0.1.2 で要る・版は実装の追従時に上げる） |
-| nem.win が合わせている nem.mac の版 | [1497421](https://github.com/ShinichiOkas/nem.mac/commit/1497421)（`main` の submodule の pin。起動の引数の章 `cli.md` と台本 `conformance/cli/` を含む写し〔仕様の版は 0.1.1 のまま。実装は未追従〕。仕様書バージョン 0.1.1〔`docs/spec/VERSION`。`M-x version`・`nem.specVersion`・nem-mcp の `serverInfo.version`・登録簿の `specVersion` に出る〕。`docs/spec/` の写しと共有 JS〔`Resources/scripts`〕はこの版。nem.win の検査が比べるのは `docs/spec/` の写しだけ） |
+| nem.mac の最新（この表が調べた所まで） | `main` の [6484b00](https://github.com/ShinichiOkas/nem.mac/commit/6484b00)（仕様書バージョン 0.1.1。起動の引数の章 `cli.md` は 0.1.2 で要る・版は実装の追従時に上げる） |
+| nem.win が合わせている nem.mac の版 | [6484b00](https://github.com/ShinichiOkas/nem.mac/commit/6484b00)（`main` の submodule の pin。起動の引数の章 `cli.md` と台本 `conformance/cli/` を含む写し〔仕様の版は 0.1.1 のまま。実装は未追従〕。仕様書バージョン 0.1.1〔`docs/spec/VERSION`。`M-x version`・`nem.specVersion`・nem-mcp の `serverInfo.version`・登録簿の `specVersion` に出る〕。`docs/spec/` の写しと共有 JS〔`Resources/scripts`〕はこの版。nem.win の検査が比べるのは `docs/spec/` の写しだけ） |
 | nem.win の起動版 | `nem 0.1.67`（spec 0.1.1 に追従。以前の内容: `find-file` のパス途中 `~` 補完・`C-x 4` 系統 6 コマンド・起動時の窓位置デフォルト化・テーマ追従設定 `window-theme`・`auto-revert-buffer-mode` を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
@@ -30,7 +30,7 @@ nem.mac の[変更の記録（nem.win が追うこと）][readme-log]の 72bc637
 
 | 番号 | 日付 | 側 | 何を追加・変更したか | 仕様書 | nem.win | nem.mac | issue・commit | 仕様の版 |
 |---|---|---|---|---|---|---|---|---|
-| S-102 | 12-07 | 両方（決定） | **起動の引数（コマンドライン）の章 `cli.md` を新設**: `--help`/`-h`・`--version`/`-V`（固定の文・版の表記 1 行を標準出力へ・終了コード 0）・不明なオプションと値の誤り（標準エラーに 1 行・終了コード 2）・`-q`・`-l`/`--load`・`-f`/`--funcall`・`--eval`/`--execute`・`--chdir`/`--cwd`・`+N[:M]`・`--`。オプションは AD-1 のコマンドへの口で、起動中の nem へ並べた順に取り次ぐ（`nemac://` に載せない）。`nem-mcp`・`nem-agent` も `--help`・`--version`。台本 `conformance/cli/*.json`（実行器は未対応） | 仕様: nem.mac [cli.md](https://github.com/ShinichiOkas/nem.mac/blob/1497421/docs/spec/cli.md)・[sync-spec 0.1.2](https://github.com/ShinichiOkas/nem.mac/blob/1497421/docs/spec/sync-spec.md) | 未実装（今の `parseArguments` は `-` 始まりを黙って飛ばす・`-q` と内部用の引数だけ） | 未実装（起動用のコマンドは `-q` だけ） | [#134][i134]・[#135][i135]・[#136][i136] | 0.1.2 |
+| S-102 | 12-07 | 両方（決定） | **起動の引数（コマンドライン）の章 `cli.md` を新設**: `--help`/`-h`・`--version`/`-V`（固定の文・版の表記 1 行を標準出力へ・終了コード 0）・不明なオプションと値の誤り（標準エラーに 1 行・終了コード 2）・`-q`・`-l`/`--load`・`-f`/`--funcall`・`--eval`/`--execute`・`--chdir`/`--cwd`・`+N[:M]`・`--`。オプションは AD-1 のコマンドへの口で、起動中の nem へ並べた順に取り次ぐ（`nemac://` に載せない）。`nem-mcp`・`nem-agent` も `--help`・`--version`。台本 `conformance/cli/*.json`（実行器は未対応） | 仕様: nem.mac [cli.md](https://github.com/ShinichiOkas/nem.mac/blob/6484b00/docs/spec/cli.md)・[sync-spec 0.1.2](https://github.com/ShinichiOkas/nem.mac/blob/6484b00/docs/spec/sync-spec.md) | 未実装（今の `parseArguments` は `-` 始まりを黙って飛ばす・`-q` と内部用の引数だけ） | 未実装（起動用のコマンドは `-q` だけ） | [#134][i134]・[#135][i135]・[#136][i136] | 0.1.2 |
 
 ## 2. Win → Mac の反映が要る（決定済み）
 
