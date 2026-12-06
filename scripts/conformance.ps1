@@ -21,6 +21,9 @@ $Out = (Resolve-Path $Out).Path
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-spec-" + $PID)
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $envs = @{ "NEM_HOME" = (Join-Path $tmp "nemhome"); "USERPROFILE" = $tmp; "LOCALAPPDATA" = (Join-Path $tmp "local"); "NEM_NO_SHELL_REGISTER" = "1"; "NEM_NO_CLIPBOARD" = "1"; "NEM_SHELL_OFFSCREEN" = "1" }
+# 実行したシェルの PATH に GNU grep（Git for Windows の usr\bin）があると grep-command の既定がそれになり、出力が ./a.txt:1 の形で台本と合わない（#131・#133）。
+# 台本は nem 自身の grep を確かめるので、grep.exe のあるフォルダを実行器の子の PATH から外す（呼び出し元の PATH は戻る）
+$envs["PATH"] = (@($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path -LiteralPath (Join-Path $_ "grep.exe")) }) -join ';')
 $saved = @{}
 foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 . (Join-Path $PSScriptRoot "lock.ps1")
