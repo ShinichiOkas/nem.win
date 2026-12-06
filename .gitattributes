@@ -8,3 +8,6 @@ resources/scripts/*.js -text
 *.ico binary
 # 共通仕様の写し（nem.mac の docs/spec のバイト単位の完全コピー。改行・BOM を git に変えさせない）
 docs/spec/** -text
+# 配布パッケージ（dist\nem-win-x64。scripts\make-package.ps1 が作る。バイナリ・built-in の JS はバイトのまま）
+dist/nem-win-x64/*.exe binary
+dist/nem-win-x64/nem-resources/** -text

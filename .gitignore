@@ -7,3 +7,6 @@ external/webview2-sdk/
 .vs/
 *.deleteme
 ~*
+
+# 配布 zip は生成物（scripts\make-package.ps1 が dist\ に作る。git に入れるのは dist\nem-win-x64\ の中身）
+dist/*.zip

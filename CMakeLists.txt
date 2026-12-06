@@ -24,8 +24,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
 
-add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX WINRT_NO_SOURCE_LOCATION)  # C++/WinRT が check_hresult に source_location（ソースの絶対パス）を焼かない
 add_compile_options(/utf-8 /W4 /EHsc /permissive-)
+# exe にソースの絶対パス（__FILE__・source_location・PDB の道。置き場に利用者名や PC の道が入りうる）を焼かない。配布するバイナリ
+# （dist\）に個人・PC の情報が入らないため。ソースの根を固定の名前に写す（scripts\make-package.ps1 が焼かれていないことを検査する）
+file(TO_NATIVE_PATH "${CMAKE_CURRENT_SOURCE_DIR}" nem_src_native)
+add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/experimental:deterministic>" "$<$<COMPILE_LANGUAGE:CXX>:/pathmap:${nem_src_native}=nem.win>")  # /pathmap は /experimental:deterministic が要る
 
 set(NEM_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
