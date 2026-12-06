@@ -163,6 +163,11 @@ $r = Invoke-Stage "conformance-spec" "FAIL conformance（共通仕様との差�
 if ($r.Failed) { $confFailed = $true }
 $r = Invoke-Stage "conformance-setup" "FAIL conformance-setup（setup.home・setup.args の台本。scripts\conformance.ps1 -ScriptDir tests\conformance-setup の出力を見る）" -Soft -PassThru { & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance.ps1") -Exe $Exe -SkipRegistry -ScriptDir (Join-Path $root "tests\conformance-setup") -CoverageOut (Join-Path $covDir "setup.txt") }
 if ($r.Failed) { $confFailed = $true }
+# 起動の引数の適合台本（docs\spec\conformance\cli\*.json。cli.md §12.1。引数を渡して標準出力・標準エラー・終了コードを比べる別の形）: 実行器 scripts\conformance-cli.ps1。
+# 上の conformance.ps1 は cli\ を読まない。本物の exe（nem・nem-mcp・nem-agent）を起こす。実行器自身の試験は偽の実行ファイル（tests\conformance-cli）で確かめる
+Invoke-Stage "tests-conformance-cli-run" "FAIL conformance-cli の試験（実行器が差・時間切れ・台本の誤りを見逃す。tests\conformance-cli\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\conformance-cli\run.ps1") }
+$r = Invoke-Stage "conformance-cli" "FAIL conformance-cli（起動の引数が共通仕様と違う。scripts\conformance-cli.ps1 の出力を見る。#134・#135）" -Soft -PassThru { & $ps -NoProfile -File (Join-Path $PSScriptRoot "conformance-cli.ps1") -Exe $Exe }
+if ($r.Failed) { $confFailed = $true }
 # 外部コマンドの失敗の案内（別の行）・場所の行の形（S-11・S-16）: 偽の子で確かめる
 Invoke-Stage "external-test" "FAIL external-test（S-11・S-16。scripts/external-test.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "external-test.ps1") -Exe $Exe }
 # pattern を渡す grep の非同期（S-29）: 外の口が応答を保留し、待つあいだも主スレッドが他の要求に答え、同時 2 本が独立に走り、C-g で取り消せる（本物の口・偽の子）
@@ -183,7 +188,7 @@ foreach ($d in "files-state", "display-table", "remote") {
 # 上の実行器が書いた一覧（build\coverage\*.txt）を束ねて、今の exe の登録簿（--dump-registry）と突き合わせる
 Invoke-Stage "script-coverage" "FAIL script-coverage（台本で確かめていないコマンドがある。scripts\script-coverage.ps1 の出力を見て、台本の段に expect・error・check を足す）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "script-coverage.ps1") -Exe $Exe -Files ((Get-ChildItem -LiteralPath $covDir -Filter "*.txt").FullName -join ",") }
 Invoke-Stage "tests-script-coverage-run" "FAIL script-coverage の試験（検査が欠けた一覧・走っただけの一覧を見逃す）" { & $ps -NoProfile -File (Join-Path $root "tests\script-coverage\run.ps1") -Exe $Exe }
-if ($confFailed) { Write-Host "FAIL 台本（上の conformance・conformance-setup・ad1-state・files-state・display-table・remote のどれかが落ちた。落ちた台本のコマンドは script-coverage で「確かめていない」に数えた）"; Exit-Regress 1 }
+if ($confFailed) { Write-Host "FAIL 台本（上の conformance・conformance-cli・conformance-setup・ad1-state・files-state・display-table・remote のどれかが落ちた。落ちた台本のコマンドは script-coverage で「確かめていない」に数えた）"; Exit-Regress 1 }
 # ファイル・保存・IME・JS の回復（S-28・S-30・S-37・S-39・S-48・S-62）: 台本 tests\files-state・tests\conformance-setup と、自動の打鍵（scripts\files-state-test.ps1）
 Invoke-Stage "files-state-test" "FAIL files-state-test（scripts\files-state-test.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $PSScriptRoot "files-state-test.ps1") -Exe $Exe }
 # ---- 窓なしの試験群（#119。前は regress から呼ばれず、退行が赤にならなかった物）。どれも隔離した環境で、利用者の ~/.nem・クリップボード・前面に触れない
