@@ -16,7 +16,7 @@ function Run([string]$root, [string[]]$a) {
 }
 function Fresh([string]$name) {
     $r = Join-Path $tmp $name
-    foreach ($f in "docs\spec\js-api.md", "docs\spec\ad1-commands.md", "docs\spec\platform.md", "js\worker.js", "src\core\NemApi.cpp", "version.txt") {
+    foreach ($f in "docs\spec\js-api.md", "docs\spec\ad1-commands.md", "docs\spec\platform.md", "docs\spec\VERSION", "js\worker.js", "src\core\NemApi.cpp", "version.txt") {
         $dst = Join-Path $r $f
         New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
         Copy-Item -LiteralPath (Join-Path $repo $f) -Destination $dst
