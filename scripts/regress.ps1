@@ -232,7 +232,9 @@ if ($vr.Failed -and -not (Get-Content -LiteralPath $vr.Log -Encoding UTF8 | Wher
     $script:Retries.Add("RETRY: display-shots\verify 取り直しで通った（1 回目のログ $($vr.Name).log）")
 } elseif ($vr.Failed) { Exit-Regress 1 }
 # 端末（偽の PTY）の char・copy モードの実機の比較: 端末のキー処理を名前付きコマンドへ移す前の版（0.1.20）の絵とバイト列（基線 tests\display-shots\term-baseline）と一致
-Invoke-Stage "tests-display-shots-term-compare" "FAIL term-compare（端末の char・copy モードが変更前の版と違う。tests\display-shots\term-compare.ps1）" { & $ps -NoProfile -File (Join-Path $root "tests\display-shots\term-compare.ps1") -Exe $Exe }
+# 落ちても止めない（-Soft）: 後ろの IME・場面の段まで走らせる。失敗は最後の exit に反映する（$termFailed。#132: 基線の大きさ違いで 3 件落ち、後ろの段が走らなかった）
+$tc = Invoke-Stage "tests-display-shots-term-compare" "FAIL term-compare（端末の char・copy モードが変更前の版と違う。tests\display-shots\term-compare.ps1）" -Soft -PassThru { & $ps -NoProfile -File (Join-Path $root "tests\display-shots\term-compare.ps1") -Exe $Exe }
+$termFailed = [bool]$tc.Failed
 # IME（TSF）の検証用の台座: 本物の Ime 層を隠れた窓につなぎ、偽の TIP で TSF の合成（開始・更新・確定・取り消し・候補窓の位置・直接の挿入）を起こす（tests\ime。実入力の注入なし）
 Invoke-Stage "tests-ime-run" "FAIL ime-harness（TSF の合成の確かめ。tests\ime\run.ps1 の出力を見る）" { & $ps -NoProfile -File (Join-Path $root "tests\ime\run.ps1") }
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-regress-" + $PID)
@@ -1178,4 +1180,4 @@ if ($script:CaseFails.Count) {
     Write-Host "---- 失敗した場面の出力（全文は out\regress-logs\case-<名前>.log）"
     foreach ($f in $script:CaseFails) { Write-Host "  $f" }
 }
-Exit-Regress ([int]($script:failed -gt 0))
+Exit-Regress ([int](($script:failed -gt 0) -or $termFailed))

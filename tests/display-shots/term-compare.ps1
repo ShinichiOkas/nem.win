@@ -97,6 +97,7 @@ foreach ($c in $cases) {
     $diff = $new.Bmp.Diff($refBmp, 0, 0, $new.Bmp.W, $new.Bmp.H)
     $limit = [int]($new.Bmp.W * $new.Bmp.H * 0.01)
     if ($diff -le $limit) { Write-Host "PASS $($c.name): 絵が一致（差 $diff 画素 / 許容 $limit）" }
+    elseif ($diff -eq [int]::MaxValue) { $fail++; Write-Host "FAIL $($c.name): 絵の大きさが基線と合わない（いま $($new.Bmp.W)x$($new.Bmp.H) / 基線 $($refBmp.W)x$($refBmp.H)。窓の中身の既定は 900x700。基線は -OldExe <変更前の版> -WriteBaseline で撮り直す）" }
     else { $fail++; Write-Host "FAIL $($c.name): 絵が違う（差 $diff 画素 / 許容 $limit）" }
 }
 if ($ranCases -eq 0) { Write-Host "FAIL term-compare: 比べ終えた場面が 0 件（該当する場面が無い）"; exit 1 }
