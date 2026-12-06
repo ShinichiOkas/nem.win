@@ -19,9 +19,9 @@
     "defineProjectType", "fileExists", "readFile", "setTimeout", "clearTimeout", "clearAllTimers", "defineAIPreset", "generate", "cancelGenerate", "packages", "features"];
   eq("42 functions", [fnNames.length, Object.keys(nem).filter(function (k) { return typeof nem[k] === "function"; }).sort()], [42, fnNames.slice().sort()]);
   eq("only platform and specVersion values", Object.keys(nem).filter(function (k) { return typeof nem[k] !== "function"; }).sort(), ["platform", "specVersion"]);
-  eq("specVersion", nem.specVersion, "0.1");
+  eq("specVersion", nem.specVersion, "0.1.1");
   nem.specVersion = "x";
-  eq("specVersion read-only", nem.specVersion, "0.1");
+  eq("specVersion read-only", nem.specVersion, "0.1.1");
 
   // §1.4 console
   console.log("from", "console");

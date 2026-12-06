@@ -83,7 +83,12 @@ if ($Party -eq "spec") {
             $echo = ($text -match 'params\.protocolVersion` をそのまま返す')
             if ($def -and $echo) { Add-Rec "initialize.protocolVersion" @{ echo = "true"; default = $def } } else { Add-Unx "§3.2 protocolVersion の規則（そのまま返す・既定）" }
             Add-Rec "initialize.serverInfo.name" @{ value = [string]$r.serverInfo.name }
-            Add-Rec "initialize.serverInfo.version" @{ type = "string" }
+            # serverInfo.version の形（§3.2・features.md §22）: <大版>.<小版>.<修正番号>+spec.<仕様の版>。仕様の版は docs\spec\VERSION
+            $verShape = if ($text -match 'serverInfo\.version` は `<大版>\.<小版>\.<修正番号>\+spec\.<仕様の版>`') { "<大>.<小>.<修>+spec.<仕様>" } else { $null }
+            if (-not $verShape) { Add-Unx "§3.2 serverInfo.version の形（<大版>.<小版>.<修正番号>+spec.<仕様の版>）" }
+            $specVerPath = Join-Path $Ctx.Root "docs\spec\VERSION"
+            $specVer = if (Test-Path -LiteralPath $specVerPath) { (Read-Utf8 $specVerPath).Trim() } else { "" }
+            Add-Rec "initialize.serverInfo.version" @{ type = "string"; shape = [string]$verShape; specPart = $specVer }
             Add-Rec "initialize.capabilities.tools.listChanged" @{ value = (B $r.capabilities.tools.listChanged) }
             if ($text -match 'resources・prompts は出さない') { Add-Rec "initialize.capabilities.keys" @{ keys = "tools" } } else { Add-Unx "§3.2 capabilities は tools だけ（resources・prompts は出さない）" }
             Add-Rec "initialize.instructions" @{ text = [string]$r.instructions }
@@ -335,7 +340,9 @@ try {
     $i1 = $by["101"].result; $i2 = $by["102"].result
     Add-Rec "initialize.protocolVersion" @{ echo = (B ($i1.protocolVersion -eq "1999-01-01")); default = [string]$i2.protocolVersion }
     Add-Rec "initialize.serverInfo.name" @{ value = [string]$i1.serverInfo.name }
-    Add-Rec "initialize.serverInfo.version" @{ type = $(if ($i1.serverInfo.version -is [string]) { "string" } else { "other" }) }
+    $sv = [string]$i1.serverInfo.version
+    $svOk = ($sv -match '^\d+\.\d+\.\d+\+spec\.(\d+\.\d+\.\d+)$')
+    Add-Rec "initialize.serverInfo.version" @{ type = $(if ($i1.serverInfo.version -is [string]) { "string" } else { "other" }); shape = $(if ($svOk) { "<大>.<小>.<修>+spec.<仕様>" } else { "<解釈できない: $sv>" }); specPart = $(if ($svOk) { $Matches[1] } else { "" }) }
     Add-Rec "initialize.capabilities.tools.listChanged" @{ value = (B $i1.capabilities.tools.listChanged) }
     Add-Rec "initialize.capabilities.keys" @{ keys = (@($i1.capabilities.Keys | Sort-Object) -join ",") }
     $inst = [string]$i1.instructions

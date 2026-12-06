@@ -35,7 +35,7 @@ try {
     $sub = Join-Path $super "external\nem.mac"
     # ---- nem.mac の代わり: 版 A（bindings.js・faces.js・crlf.js）→ 版 B（bindings.js を変え、faces.js を消し、new.js を足す）
     $null = G $tmp @("init", "-q", $mac)
-    $modes = Join-Path $mac "Resources\modes"
+    $modes = Join-Path $mac "Resources\scripts"
     New-Item -ItemType Directory -Force -Path $modes | Out-Null
     [System.IO.File]::WriteAllBytes((Join-Path $modes "bindings.js"), [System.Text.Encoding]::UTF8.GetBytes("// version A`n"))
     [System.IO.File]::WriteAllBytes((Join-Path $modes "faces.js"), [System.Text.Encoding]::UTF8.GetBytes("// faces`n"))
@@ -47,7 +47,7 @@ try {
     [System.IO.File]::WriteAllBytes((Join-Path $modes "new.js"), [System.Text.Encoding]::UTF8.GetBytes("// new in B`n"))
     $null = G $mac @("add", "-A"); $null = G $mac @("commit", "-q", "-m", "B")
     $b = G $mac @("rev-parse", "HEAD")
-    $blobB = G $mac @("rev-parse", "$b`:Resources/modes/bindings.js")
+    $blobB = G $mac @("rev-parse", "$b`:Resources/scripts/bindings.js")
     # ---- 親: pin は B、作業ツリーは A のまま（git pull の後に submodule を動かさなかった形）
     $null = G $tmp @("init", "-q", $super)
     New-Item -ItemType Directory -Force -Path (Join-Path $super "external") | Out-Null
@@ -67,7 +67,7 @@ try {
     $r = @(Copy-NemBuiltinScripts $sub $dest)
     Ok ($r.Count -eq 0) "写した物に『blob と違う』は無い"
     Ok ((Blob (Join-Path $dest "bindings.js")) -eq $blobB) "bindings.js は pin（B）の blob と 1 バイトも違わない（作業ツリーの A ではない）"
-    Ok ((Blob (Join-Path $dest "bindings.js")) -ne (Blob (Join-Path $sub "Resources\modes\bindings.js"))) "（確認）作業ツリーの bindings.js は pin の物と違う＝この試験は古い作業ツリーを再現している"
+    Ok ((Blob (Join-Path $dest "bindings.js")) -ne (Blob (Join-Path $sub "Resources\scripts\bindings.js"))) "（確認）作業ツリーの bindings.js は pin の物と違う＝この試験は古い作業ツリーを再現している"
     Ok (Test-Path -LiteralPath (Join-Path $dest "new.js")) "pin にだけ在る new.js も写す"
     Ok (-not (Test-Path -LiteralPath (Join-Path $dest "faces.js"))) "pin に無い faces.js は写さない"
     $crlf = Get-NemBuiltinBlobs $sub
@@ -101,9 +101,9 @@ try {
         $wpin = Get-NemSubmodulePin $wsub
         $oldHead = G $wsub @("rev-parse", "HEAD")
         $pinBlob = (Get-NemBuiltinBlobs $wsub)["bindings.js"]
-        $older = @((G $wsub @("log", "--format=%H", "-n", "30", $wpin, "--", "Resources/modes/bindings.js")) -split "`n" | Where-Object { $_ })
+        $older = @((G $wsub @("log", "--format=%H", "-n", "30", $wpin, "--", "Resources/scripts/bindings.js")) -split "`n" | Where-Object { $_ })
         $other = $null
-        foreach ($c in $older) { if ((G $wsub @("rev-parse", "$c`:Resources/modes/bindings.js")) -ne $pinBlob) { $other = $c; break } }
+        foreach ($c in $older) { if ((G $wsub @("rev-parse", "$c`:Resources/scripts/bindings.js")) -ne $pinBlob) { $other = $c; break } }
         if (-not $other) { Write-Host "SKIP 実機の差分ビルド: pin と bindings.js の違う古い版が見つからない" }
         else {
             try {

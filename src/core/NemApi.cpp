@@ -12,7 +12,7 @@
 
 #define NEM_WIDE2(s) L##s
 #define NEM_WIDE(s) NEM_WIDE2(s)
-#define NEM_VERSION_WIDE NEM_WIDE(NEM_VERSION)
+#define NEM_SPEC_WIDE NEM_WIDE(NEM_SPEC_VERSION)
 
 namespace nem::core {
 
@@ -722,7 +722,7 @@ class NemApiImpl final : public NemApi {
       for (const auto& [name, version] : packages::featureTable()) o.set(name, Value::string(version));
       return o;
     } else if (op == L"specVersion") {
-      return Value::string(packages::specVersionOf(NEM_VERSION_WIDE));
+      return Value::string(std::wstring(NEM_SPEC_WIDE));
     } else if (op == L"fileExists") {
       return Value::boolean(fileExists(resolvePath(str(a, 0))));
     } else if (op == L"readFile") {

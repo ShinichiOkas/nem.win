@@ -38,10 +38,19 @@ if(NOT NEM_VERSION_TEXT MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
   message(FATAL_ERROR "version.txt は 大.小.修正 の 1 行にする: '${NEM_VERSION_TEXT}'")
 endif()
 set(nem_version_commas "${CMAKE_MATCH_1},${CMAKE_MATCH_2},${CMAKE_MATCH_3},0")
+# 準拠している共通仕様の版（docs/spec/VERSION が正。手書き定数にしない。features.md §22・sync-spec.md 0.1.1）。M-x version・nem.specVersion・
+# nem-mcp の serverInfo.version・exe の版の情報に同じ値を入れる
+set(nem_spec_file "${CMAKE_CURRENT_SOURCE_DIR}/docs/spec/VERSION")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${nem_spec_file}")
+file(STRINGS "${nem_spec_file}" NEM_SPEC_VERSION_TEXT LIMIT_COUNT 1)
+if(NOT NEM_SPEC_VERSION_TEXT MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+  message(FATAL_ERROR "docs/spec/VERSION は 大.小.改訂 の 1 行にする: '${NEM_SPEC_VERSION_TEXT}'")
+endif()
 file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/nem_version.h" CONTENT
 "#define NEM_VERSION \"@NEM_VERSION_TEXT@\"
 #define NEM_VERSION_COMMAS @nem_version_commas@
 #define NEM_VERSION_FOUR \"@NEM_VERSION_TEXT@.0\"
+#define NEM_SPEC_VERSION \"@NEM_SPEC_VERSION_TEXT@\"
 " @ONLY)
 
 # Inbox.cpp の持ち主は役 A（中核）、ShellRules.cpp の持ち主は役 B（Shell）（docs/architecture-win.md「並列に書く役の分担」）
@@ -136,7 +145,7 @@ target_link_libraries(nem PRIVATE NemCore NemJsHost NemShell NemPreview)
 # exe の版の情報（src/app/version.rc）に同じ値を入れる。値が変わるので、毎回その 2 つを作り直してリンクする
 set(nem_build_info "${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.h")
 add_custom_target(nem-build-info
-  COMMAND ${CMAKE_COMMAND} "-DNEM_REPO=${CMAKE_CURRENT_SOURCE_DIR}" "-DNEM_OUT=${nem_build_info}" "-DNEM_VERSION=${NEM_VERSION_TEXT}"
+  COMMAND ${CMAKE_COMMAND} "-DNEM_REPO=${CMAKE_CURRENT_SOURCE_DIR}" "-DNEM_OUT=${nem_build_info}" "-DNEM_VERSION=${NEM_VERSION_TEXT}" "-DNEM_SPEC=${NEM_SPEC_VERSION_TEXT}"
           -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/build-info.cmake"
   BYPRODUCTS "${nem_build_info}"
   VERBATIM)

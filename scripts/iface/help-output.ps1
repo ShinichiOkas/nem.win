@@ -68,7 +68,7 @@ function Get-Skeleton([string[]]$Lines) {
 }
 # バージョンの文: 版の表記を雛形にする
 function ConvertTo-VerTemplate([string]$s) {
-    $t = [regex]::Replace($s, "nem \d+\.\d+\.\d+ \([^,]+, \d{4}-\d\d-\d\d \d\d:\d\d\)", "nem <大版>.<小版>.<修正番号> (<commit>, <ビルドの日時>)")
+    $t = [regex]::Replace($s, "nem \d+\.\d+\.\d+ \(spec [^,]+, [^,]+, \d{4}-\d\d-\d\d \d\d:\d\d\)", "nem <大版>.<小版>.<修正番号> (spec <仕様の版>, <commit>, <ビルドの日時>)")
     $t
 }
 $verSpecTemplate = $verFormat -replace "<ビルドの日時（分まで）>", "<ビルドの日時>"
@@ -104,8 +104,8 @@ function Get-VersionStates([hashtable]$Ctx, [int]$Wait = 9000) {
     Copy-Item -LiteralPath $exe -Destination $exeCopy
     Copy-Item -LiteralPath (Join-Path (Split-Path $exe -Parent) "nem-resources") -Destination (Join-Path $app "nem-resources") -Recurse
     $pv = [string](Get-Item -LiteralPath $exeCopy).VersionInfo.ProductVersion
-    if ($pv -notmatch '^(\S+) \((\S+), (\d{4}-\d\d-\d\d \d\d:\d\d)\)$') { throw "版の情報が読めない: $pv" }
-    $time = $Matches[3]
+    if ($pv -notmatch '^(\S+) \(spec (\S+), (\S+), (\d{4}-\d\d-\d\d \d\d:\d\d)\)$') { throw "版の情報が読めない: $pv" }
+    $time = $Matches[4]
     $text = [System.Text.Encoding]::Unicode.GetString([System.IO.File]::ReadAllBytes($exeCopy))
     $m = [regex]::Match($text, [regex]::Escape($time) + ':\d\d')
     if (-not $m.Success) { $text = [System.Text.Encoding]::Unicode.GetString([System.IO.File]::ReadAllBytes($exeCopy), 1, (Get-Item -LiteralPath $exeCopy).Length - 1); $m = [regex]::Match($text, [regex]::Escape($time) + ':\d\d') }
@@ -240,9 +240,9 @@ $hc = Get-HelpRows "help-command"
 if ($hc.Count -gt 0) { Add (New-IfaceRec -Family help-output -Id "help:describe-command.skeleton" -Attrs @{ lines = (Get-Skeleton $hc) }) }
 # version
 $v = Get-ObsEcho "version"
-if ($v -match "^nem \d+\.\d+\.\d+ \([^,]+, \d{4}-\d\d-\d\d \d\d:\d\d\)") { Add (New-IfaceRec -Family help-output -Id "version:format" -Attrs @{ template = (ConvertTo-VerTemplate ($Matches[0])) }) }
+if ($v -match "^nem \d+\.\d+\.\d+ \(spec [^,]+, [^,]+, \d{4}-\d\d-\d\d \d\d:\d\d\)") { Add (New-IfaceRec -Family help-output -Id "version:format" -Attrs @{ template = (ConvertTo-VerTemplate ($Matches[0])) }) }
 # 状態 1（同じ版）: 動いている版と置かれた版が同じ。<版>・<場所> を雛形に戻す
-if ($v -match "^nem (\d+\.\d+\.\d+ \([^,]+, \d{4}-\d\d-\d\d \d\d:\d\d\)) 置かれた版と同じ (.+)$") { Add (New-IfaceRec -Family help-output -Id "version:state1" -Attrs @{ template = "nem <版> 置かれた版と同じ <場所>" }) }
+if ($v -match "^nem (\d+\.\d+\.\d+ \(spec [^,]+, [^,]+, \d{4}-\d\d-\d\d \d\d:\d\d\)) 置かれた版と同じ (.+)$") { Add (New-IfaceRec -Family help-output -Id "version:state1" -Attrs @{ template = "nem <版> 置かれた版と同じ <場所>" }) }
 # 版の文の状態 2〜4（実行ファイルの差し替えを --drive の握手で作る）
 $vs = $null
 foreach ($w in 9000, 20000, 45000) { $vs = Get-VersionStates $Ctx $w; if ($vs) { break } }

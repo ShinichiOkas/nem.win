@@ -6,9 +6,9 @@
 
 | もの | 版 |
 |---|---|
-| nem.mac の最新（この表が調べた所まで） | `main` の [9ef2a67](https://github.com/ShinichiOkas/nem.mac/commit/9ef2a67) |
-| nem.win が合わせている nem.mac の版 | [9ef2a67](https://github.com/ShinichiOkas/nem.mac/commit/9ef2a67)（`main` の submodule の pin。`docs/spec/` の写しと共有 JS〔`Resources/modes`〕はこの版。nem.win の検査が比べるのは `docs/spec/` の写しだけ） |
-| nem.win の起動版 | `nem 0.1.66`（`find-file` のパス途中 `~` 補完・`C-x 4` 系統 6 コマンド・起動時の窓位置デフォルト化・テーマ追従設定 `window-theme`・`auto-revert-buffer-mode` を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
+| nem.mac の最新（この表が調べた所まで） | `main` の [935f011](https://github.com/ShinichiOkas/nem.mac/commit/935f011)（仕様書バージョン 0.1.1） |
+| nem.win が合わせている nem.mac の版 | [935f011](https://github.com/ShinichiOkas/nem.mac/commit/935f011)（`main` の submodule の pin。仕様書バージョン 0.1.1〔`docs/spec/VERSION`。`M-x version`・`nem.specVersion`・nem-mcp の `serverInfo.version`・登録簿の `specVersion` に出る〕。`docs/spec/` の写しと共有 JS〔`Resources/scripts`〕はこの版。nem.win の検査が比べるのは `docs/spec/` の写しだけ） |
+| nem.win の起動版 | `nem 0.1.67`（spec 0.1.1 に追従。以前の内容: `find-file` のパス途中 `~` 補完・`C-x 4` 系統 6 コマンド・起動時の窓位置デフォルト化・テーマ追従設定 `window-theme`・`auto-revert-buffer-mode` を含む。置いた時刻と commit は docs/todo.md の起動版の行） |
 
 範囲は nem.win の作り直し（2026-11-30 以降）を中心にし、それより前に足して今も片側だけの物も入れた。nem.mac の 2026-11-30 の最初の固定の版（abb8b0b）より前の仕様は、両版の出発点なので載せていない。仕様書の nem.mac へのリンクは、すべて 72bc637 に固定してある。
 

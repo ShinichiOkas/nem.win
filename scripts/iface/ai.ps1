@@ -251,10 +251,10 @@ foreach ($m in [regex]::Matches($st, 'L"(\w+)"')) { Add (New-IfaceRec -Family $f
 
 # 同梱の組 default のツール（実機が持つ ai-presets.js）と JS が無いときの組（AiCommands.cpp）
 $presetFile = $null
-foreach ($c in @((Join-Path (Split-Path $Ctx.Exe -Parent) "nem-resources\scripts\ai-presets.js"), (Join-Path $Ctx.Root "out\nem\nem-resources\scripts\ai-presets.js"), (Join-Path $Ctx.Root "resources\scripts\ai-presets.js"), (Join-Path $Ctx.Root "external\nem.mac\Resources\modes\ai-presets.js"))) {
+foreach ($c in @((Join-Path (Split-Path $Ctx.Exe -Parent) "nem-resources\scripts\ai-presets.js"), (Join-Path $Ctx.Root "out\nem\nem-resources\scripts\ai-presets.js"), (Join-Path $Ctx.Root "resources\scripts\ai-presets.js"), (Join-Path $Ctx.Root "external\nem.mac\Resources\scripts\ai-presets.js"))) {
     if (Test-Path -LiteralPath $c) { $presetFile = $c; break }
 }
-if (-not $presetFile) { throw "同梱の ai-presets.js が見つからない（nem-resources\scripts か external\nem.mac\Resources\modes）" }
+if (-not $presetFile) { throw "同梱の ai-presets.js が見つからない（nem-resources\scripts か external\nem.mac\Resources\scripts）" }
 $pj = Read-Utf8 $presetFile
 $dm = [regex]::Match($pj, '(?s)name:\s*"default".*?tools:\s*\[(.*?)\]')
 if (-not $dm.Success) { throw "ai-presets.js に default の tools が無い" }

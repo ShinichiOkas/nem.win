@@ -95,7 +95,7 @@ if (Test-Path -LiteralPath $js) {
 # ---- 置いた exe の版の情報（cmake/build-info.cmake）が、今の HEAD の commit か
 $stamp = $null
 $product = [string](Get-Item -LiteralPath (Join-Path $Dest "nem.exe")).VersionInfo.ProductVersion
-if ($product -match '^(\S+) \((\S+), \d{4}-\d\d-\d\d (\d\d:\d\d)\)$') { $stamp = @{ version = $Matches[1]; commit = $Matches[2]; time = $Matches[3] } }
+if ($product -match '^(\S+) \(spec \S+, (\S+), \d{4}-\d\d-\d\d (\d\d:\d\d)\)$') { $stamp = @{ version = $Matches[1]; commit = $Matches[2]; time = $Matches[3] } }
 $expected = (& git -C $repo rev-parse --short HEAD).Trim()
 if ($stamp -and $stamp.commit -eq $expected) { Write-Host "[deploy] 版の情報: $product（HEAD と一致）" }
 else { Write-Host "[deploy] WARN: 版の情報 '$product' が HEAD $expected と違う（commit してからビルドし直して置くこと）" }

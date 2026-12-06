@@ -119,8 +119,17 @@ int main() {
     eq("future major", unmetReason(h.needs, L"0.1", future), L"generate 1 が要る・この nem は 2.0（大版が違う）／buffer 1.4 が要る・この nem は 1.3");
   }
   // ---- 共通仕様の版
-  eq("spec version", specVersionOf(L"0.1.7"), L"0.1");
-  eq("spec version 2 parts", specVersionOf(L"0.2"), L"0.2");
+  // nem の要求は 2 桁（nem 0.1）でも 3 桁でもよく、欠けた桁は 0（packages.md §4.2・§4.5）
+  {
+    auto nemNeed = [](const wchar_t* text) {
+      const Header h = parseHeader(std::wstring(L"// a --- b\n// Package-Requires: ") + text + L"\n");
+      return unmetReason(h.needs, L"0.1.1", {});
+    };
+    eq("spec 3 parts: nem 0.1", nemNeed(L"nem 0.1"), L"");
+    eq("spec 3 parts: nem 0.1.1", nemNeed(L"nem 0.1.1"), L"");
+    eq("spec 3 parts: nem 0.1.2", nemNeed(L"nem 0.1.2"), L"nem 0.1.2 が要る・この nem は 0.1.1");
+    eq("spec 3 parts: nem 0.2", nemNeed(L"nem 0.2"), L"nem 0.2 が要る・この nem は 0.1.1");
+  }
   // ---- package-load-list（§6.3）
   {
     std::wstring r;

@@ -1,4 +1,4 @@
-﻿# 抽出器: features（機能ごとの版・共通仕様の版・版の表記）。仕様の側: packages.md §4.4 の表・README.md の共通仕様の版・features.md §22 の版の表記・
+﻿# 抽出器: features（機能ごとの版・共通仕様の版・版の表記）。仕様の側: packages.md §4.4 の表・docs\spec\VERSION（共通仕様の版）・features.md §22 の版の表記・
 #   packages.md §4.5 の値の規則。win の側: 実機の nem.features()・nem.specVersion・version（隔離した nem --drive の M-:）。-Static のときは実機の写し（out\iface\win-features.json）
 #   レコード: feature:<機能名>（version）・spec-version（値・version.txt との整合・書き換えられないこと）・version-format（版の表記の形・大.小が共通仕様の版と同じ）・features-fresh（呼ぶたびに新しい物）
 param([string]$Party, [hashtable]$Ctx)
@@ -22,17 +22,20 @@ if ($Party -eq "spec") {
         Add (New-IfaceRec -Family features -Id "feature:$name" -Attrs @{ version = $Matches[1] }); $n++
     }
     if ($n -eq 0) { Add (New-IfaceRec -Family "_unextracted:features" -Id "packages.md §4.4 の表が取れない") }
-    $readme = Read-Utf8 (Join-Path $specDir "README.md")
-    if ($readme -notmatch '共通仕様の版[:：]\s*\*\*(\d+\.\d+)\*\*') { Add (New-IfaceRec -Family "_unextracted:features" -Id "README.md の共通仕様の版"); $sv = "" } else { $sv = $Matches[1] }
+    # 共通仕様の版（大.小.改訂）の正は docs\spec\VERSION（sync-spec.md 0.1.1）
+    $verPath = Join-Path $specDir "VERSION"
+    $sv = if (Test-Path -LiteralPath $verPath) { (Read-Utf8 $verPath).Trim() } else { "" }
+    if ($sv -notmatch '^\d+\.\d+\.\d+$') { Add (New-IfaceRec -Family "_unextracted:features" -Id "docs/spec/VERSION の共通仕様の版"); $sv = "" }
+    $svMM = if ($sv -match '^(\d+\.\d+)') { $Matches[1] } else { "" }
     # 値の規則（packages.md §4.5）: 書き換えられない・呼ぶたびに新しいオブジェクト。版の表記（features.md §22）の形
     $readonly = if ($pk -match "値のプロパティで書き換えられない") { "true" } else { "" }
     $fresh = if ($pk -match "呼ぶたびに新しいオブジェクト") { "true" } else { "" }
     if (-not $readonly -or -not $fresh) { Add (New-IfaceRec -Family "_unextracted:features" -Id "packages.md §4.5 の specVersion・features の規則") }
-    Add (New-IfaceRec -Family features -Id "spec-version" -Attrs @{ value = $sv; readonly = $readonly; versionTxtMajorMinor = $sv })
+    Add (New-IfaceRec -Family features -Id "spec-version" -Attrs @{ value = $sv; readonly = $readonly; versionTxtMajorMinor = $svMM })
     Add (New-IfaceRec -Family features -Id "features-fresh" -Attrs @{ freshObject = $fresh })
     $fe = Read-Utf8 (Join-Path $specDir "features.md")
-    if ($fe -match '\*\*版の表記\*\*（必須）: `(nem <大版>\.<小版>\.<修正番号> \(<commit>, <ビルドの日時（分まで）>\))`') {
-        Add (New-IfaceRec -Family features -Id "version-format" -Attrs @{ shape = ($Matches[1] -replace "<大版>", "<大>" -replace "<小版>", "<小>" -replace "<修正番号>", "<修>" -replace "<ビルドの日時（分まで）>", "<日時>"); majorMinorEqSpecVersion = "true" })
+    if ($fe -match '\*\*版の表記\*\*（必須）: `(nem <大版>\.<小版>\.<修正番号> \(spec <仕様の版>, <commit>, <ビルドの日時（分まで）>\))`') {
+        Add (New-IfaceRec -Family features -Id "version-format" -Attrs @{ shape = ($Matches[1] -replace "<大版>", "<大>" -replace "<小版>", "<小>" -replace "<修正番号>", "<修>" -replace "<仕様の版>", "<仕様>" -replace "<ビルドの日時（分まで）>", "<日時>"); majorMinorEqSpecVersion = "true" })
     } else { Add (New-IfaceRec -Family "_unextracted:features" -Id "features.md §22 の版の表記") }
     return $out.ToArray()
 }
@@ -48,7 +51,11 @@ $vtMM = if ($vt -match '^(\d+\.\d+)') { $Matches[1] } else { $vt }
 Add (New-IfaceRec -Family features -Id "spec-version" -Attrs @{ value = [string]$r.s; readonly = [string]$r.ro; versionTxtMajorMinor = $vtMM })
 Add (New-IfaceRec -Family features -Id "features-fresh" -Attrs @{ freshObject = $(if ($r.fresh) { "true" } else { "false" }) })
 $shape = "<解釈できない: " + $r.v + ">"; $eq = "false"
-if ($r.v -match '^nem (\d+)\.(\d+)\.(\d+) \(([^,]+), ([^)]+)\)') { $shape = "nem <大>.<小>.<修> (<commit>, <日時>)"; if (("$($Matches[1]).$($Matches[2])") -eq [string]$r.s) { $eq = "true" } }
+if ($r.v -match '^nem (\d+)\.(\d+)\.(\d+) \(spec ([^,]+), ([^,]+), ([^)]+)\)') {
+    $shape = "nem <大>.<小>.<修> (spec <仕様>, <commit>, <日時>)"
+    # 大.小は仕様の版の大.小と同じ・括弧内の仕様の版は nem.specVersion と同じ
+    if ((("$($Matches[1]).$($Matches[2])") -eq (([string]$r.s -split "\.")[0..1] -join ".")) -and ($Matches[4] -eq [string]$r.s)) { $eq = "true" }
+}
 Add (New-IfaceRec -Family features -Id "version-format" -Attrs @{ shape = $shape; majorMinorEqSpecVersion = $eq })
 Save-WinCache $Ctx "features" $out
 $out.ToArray()

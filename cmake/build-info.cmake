@@ -1,6 +1,6 @@
 # ビルドの版（commit・未コミットの変更の有無・日時）を generated/build_info.h に書く。毎回のビルドで走る（CMakeLists.txt の nem-build-info）。
 # exe の版の情報（src/app/version.rc）と M-x version（src/features/version）が同じ値を使う。git が無くてもビルドは通り、commit は unknown。
-#   cmake -DNEM_REPO=<リポジトリの根> -DNEM_OUT=<build_info.h> -DNEM_VERSION=<version.txt の番号> -P build-info.cmake
+#   cmake -DNEM_REPO=<リポジトリの根> -DNEM_OUT=<build_info.h> -DNEM_VERSION=<version.txt の番号> -DNEM_SPEC=<docs/spec/VERSION の版> -P build-info.cmake
 set(commit "unknown")
 find_program(NEM_GIT git)
 if(NEM_GIT)
@@ -24,5 +24,5 @@ string(SUBSTRING "${now}" 0 16 minute)
 file(WRITE "${NEM_OUT}" "// cmake/build-info.cmake が毎回のビルドで書く
 #define NEM_BUILD_COMMIT \"${commit}\"
 #define NEM_BUILD_TIME \"${now}\"
-#define NEM_BUILD_PRODUCT_VERSION \"${NEM_VERSION} (${commit}, ${minute})\"
+#define NEM_BUILD_PRODUCT_VERSION \"${NEM_VERSION} (spec ${NEM_SPEC}, ${commit}, ${minute})\"
 ")

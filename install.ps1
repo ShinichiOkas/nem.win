@@ -91,7 +91,7 @@ if (-not $NoBuild) {
 Step "[4/6] check"
 $files = [ordered]@{ "nem.exe" = "nem.exe"; "nem-mcp.exe" = "nem-mcp.exe"; "nem-agent.exe" = "nem-agent.exe" }
 if (-not (Test-Path -LiteralPath (Join-Path $BuildDir "nem.exe") -PathType Leaf)) { Fail "nem.exe was not built under $BuildDir; nothing installed" }
-$macScriptsSource = Join-Path $repo "external\nem.mac\Resources\modes"   # nem.mac のリポジトリの側の今の置き場の名前（docs/spec-sync.md S-79 で scripts に改める）
+$macScriptsSource = Join-Path $repo "external\nem.mac\Resources\scripts"   # nem.mac のリポジトリの側の置き場の名前（pin 935f011 から scripts。以前は modes。docs/spec-sync.md S-79）
 . (Join-Path $root "scripts\copy-builtin-scripts.ps1")
 # 名前は nem.mac の pin の物（作業ツリーでなく。Copy-NemBuiltinScripts が pin の blob から写す）
 try { $pinBlobs = Get-NemBuiltinBlobs (Join-Path $repo "external\nem.mac") } catch { Fail "$($_.Exception.Message); nothing installed" }

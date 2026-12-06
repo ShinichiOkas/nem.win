@@ -22,6 +22,7 @@ BEGIN
       VALUE "FileVersion", NEM_VERSION_FOUR
       VALUE "ProductVersion", NEM_BUILD_PRODUCT_VERSION
       VALUE "NemVersion", NEM_VERSION
+      VALUE "NemSpec", NEM_SPEC_VERSION
       VALUE "NemCommit", NEM_BUILD_COMMIT
       VALUE "NemBuildTime", NEM_BUILD_TIME
     END

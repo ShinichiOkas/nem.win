@@ -92,7 +92,7 @@ std::string handleMessage(const std::wstring& socketPath, const std::string& lin
         r.set(L"capabilities", caps);
         nem::Value info = nem::Value::obj();
         info.set(L"name", nem::Value::string(L"nem"));
-        info.set(L"version", nem::Value::string(L"" NEM_VERSION));
+        info.set(L"version", nem::Value::string(L"" NEM_VERSION "+spec." NEM_SPEC_VERSION));
         r.set(L"serverInfo", info);
         r.set(L"instructions", nem::Value::string(kInstructions));
         o.set(L"result", r);

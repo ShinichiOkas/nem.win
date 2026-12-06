@@ -26,7 +26,7 @@ function Fresh([string]$name) {
     # 文言の確かめは実装の全体（src・include・js）を読むので、ソースの木ごと写す
     foreach ($d in "src", "include", "js") { if (Test-Path -LiteralPath (Join-Path $repo $d)) { Copy-Item -LiteralPath (Join-Path $repo $d) -Destination (Join-Path $r $d) -Recurse -Force } }
     # 同梱の ai-presets.js（実機の置き場のどれか）
-    foreach ($c in @("out\nem\nem-resources\scripts\ai-presets.js", "resources\scripts\ai-presets.js", "external\nem.mac\Resources\modes\ai-presets.js")) {
+    foreach ($c in @("out\nem\nem-resources\scripts\ai-presets.js", "resources\scripts\ai-presets.js", "external\nem.mac\Resources\scripts\ai-presets.js")) {
         $src = Join-Path $repo $c
         if (Test-Path -LiteralPath $src) { $dst = Join-Path $r "resources\scripts\ai-presets.js"; New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null; Copy-Item -LiteralPath $src -Destination $dst; break }
     }

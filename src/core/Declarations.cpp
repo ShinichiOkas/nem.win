@@ -362,7 +362,7 @@ const std::vector<CommandDecl>& commandDecls() {
       {L"universal-argument", L"前置引数を始める（C-u: 4、C-u C-u: 16、C-u 数字）", L"null", L"", false, false, L"write", {}},
       {L"universal-argument-more", L"前置引数の入力の途中だけ。C-u を続けて打った（数字・- が無ければ 4 倍。あれば数字の入力を終える）（universal-argument-map の C-u）", L"null", L"", false, false, L"write", {}},
       {L"upcase-word", L"未実装", L"null", L"", false, false, L"write", {}},
-      {L"version", L"動いている nem の版（版の番号・ビルドした commit と日時・実行ファイルの場所）と、起動の後に同じ場所の実行ファイルが置き換えられていないかを出す。置かれている版より後に作られた版があるかは分からない", L"string", L"エコーに出す文と同じ文字列", true, false, L"write", {}},
+      {L"version", L"動いている nem の版（版の番号・準拠する共通仕様の版・ビルドした commit と日時・実行ファイルの場所）と、起動の後に同じ場所の実行ファイルが置き換えられていないかを出す。置かれている版より後に作られた版があるかは分からない", L"string", L"エコーに出す文と同じ文字列", true, false, L"write", {}},
       {L"where-is", L"コマンドに割り当てられたキーを示す", L"string|null", L"キー列か null", false, true, L"write", {{L"name", L"string", L"コマンド名", true, L""}}},
       {L"window-list", L"窓の一覧を返す", L"array", L"[{index, buffer, point, selected}]", false, false, L"read", {}},
       {L"write-file", L"バッファを path に保存し、以後そのファイルにする", L"null", L"", true, true, L"write", {{L"path", L"string", L"ファイルのパス（ホームの省略記法可）", true, L""}}},

@@ -22,8 +22,8 @@ function Check([string]$name, [bool]$ok, [string]$detail = "") {
 }
 function Get-Stamp([string]$path) {
     $v = [string](Get-Item -LiteralPath $path).VersionInfo.ProductVersion
-    if ($v -notmatch '^(\S+) \((\S+), (\d{4}-\d\d-\d\d \d\d:\d\d)\)$') { throw "$path の版の情報が読めない: $v" }
-    $stamp = @{ version = $Matches[1]; commit = $Matches[2]; time = $Matches[3]; full = $null }
+    if ($v -notmatch '^(\S+) \(spec (\S+), (\S+), (\d{4}-\d\d-\d\d \d\d:\d\d)\)$') { throw "$path の版の情報が読めない: $v" }
+    $stamp = @{ version = $Matches[1]; spec = $Matches[2]; commit = $Matches[3]; time = $Matches[4]; full = $null }
     # 秒まで入った日時（NemBuildTime）は .NET の版の情報には出ないので、リソースのバイトから取る
     $text = [System.Text.Encoding]::Unicode.GetString([System.IO.File]::ReadAllBytes($path))
     $m = [regex]::Match($text, [regex]::Escape($stamp.time) + ':\d\d')
@@ -49,10 +49,13 @@ $exeCopy = Join-Path $app "nem.exe"
 Copy-Item -LiteralPath $Exe -Destination $exeCopy
 Copy-Item -LiteralPath (Join-Path (Split-Path $Exe -Parent) "nem-resources") -Destination (Join-Path $app "nem-resources") -Recurse
 $mine = Get-Stamp $exeCopy
-function Get-Label($stamp) { return $stamp.version + " (" + (Get-Shown $stamp.commit) + ", " + $stamp.time + ")" }
+function Get-Label($stamp) { return $stamp.version + " (spec " + $stamp.spec + ", " + (Get-Shown $stamp.commit) + ", " + $stamp.time + ")" }
 $own = "nem " + (Get-Label $mine)
 # 版の番号は根の version.txt と同じ
 $expectedNumber = ([System.IO.File]::ReadAllText((Join-Path $root "version.txt"))).Trim()
+# 仕様の版は docs\spec\VERSION と同じ（nem.specVersion・版の表記の括弧内）
+$expectedSpec = ([System.IO.File]::ReadAllText((Join-Path $root "docs\spec\VERSION"))).Trim()
+Check "spec-version" ($mine.spec -eq $expectedSpec) "$($mine.spec) / $expectedSpec"
 Check "number" ($mine.version -eq $expectedNumber -and (Get-Item -LiteralPath $Exe).VersionInfo.FileVersion -eq "$expectedNumber.0") "$($mine.version) / $expectedNumber"
 
 $ask = "key M-x`ntype version`nkey RET"
@@ -93,7 +96,7 @@ try {
                     $placed = Get-Stamp $exeCopy
                 } else {
                     Set-Aside
-                    $placed = @{ version = $mine.version; commit = $mine.commit; time = ("2999" + $mine.time.Substring(4)) }
+                    $placed = @{ version = $mine.version; spec = $mine.spec; commit = $mine.commit; time = ("2999" + $mine.time.Substring(4)) }
                     Write-Restamped $Exe $exeCopy $mine.full ("2999" + $mine.full.Substring(4))
                 }
             }

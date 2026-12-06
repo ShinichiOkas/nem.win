@@ -14,7 +14,7 @@
 
 #define NEM_WIDE2(s) L##s
 #define NEM_WIDE(s) NEM_WIDE2(s)
-#define NEM_VERSION_WIDE NEM_WIDE(NEM_VERSION)
+#define NEM_SPEC_WIDE NEM_WIDE(NEM_SPEC_VERSION)
 
 namespace nem::core {
 namespace {
@@ -89,7 +89,7 @@ void Editor::loadJsPackages(std::vector<std::wstring>& others, bool& declaration
     packages.clear();
     std::vector<std::wstring> errors;  // 「<ファイル名>: <誤り>」
     bool dead = false;
-    const std::wstring spec = packages::specVersionOf(NEM_VERSION_WIDE);
+    const std::wstring spec = std::wstring(NEM_SPEC_WIDE);
     auto asSlash = [](std::wstring p) {
       std::replace(p.begin(), p.end(), L'\\', L'/');
       return p;

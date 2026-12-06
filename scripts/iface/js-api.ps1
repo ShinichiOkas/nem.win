@@ -65,7 +65,7 @@ if ($Party -eq "spec") {
         } elseif ($l -match '^#### `nem\.(\w+): (\w+)`\s*$') {
             $a = @{ type = $Matches[2] }
             if ($Matches[1] -eq "specVersion") {
-                $m = [regex]::Match($text, '共通仕様の版（大\.小）。\*\*いまは `"([0-9.]+)"`')
+                $m = [regex]::Match($text, '共通仕様の版（[^。]*）。\*\*いまは `"([0-9.]+)"`')
                 if ($m.Success) { $a.value = $m.Groups[1].Value } else { Add-Unex "specVersion の値（§3.12 の「いまは `"x.y`"」）が読めない" }
             }
             Add-Rec (New-IfaceRec -Family $fam -Id ("value:" + $Matches[1]) -Attrs $a)
@@ -138,8 +138,8 @@ if ($Ctx.Static) {
     }
     $values["platform"] = @{ type = "string" }
     if ($js -match 'defineProperty\(nem, "specVersion"') {
-        $ver = (Read-Utf8 (Join-Path $Ctx.Root "version.txt")).Trim()
-        $values["specVersion"] = @{ type = "string"; value = (($ver -split "\.")[0..1] -join ".") }   # packages::specVersionOf(NEM_VERSION): 大.小
+        # docs\spec\VERSION をビルド時に埋め込んだ NEM_SPEC_VERSION（CMakeLists.txt）。ソース側の確かめは VERSION の値と同じであること
+        $values["specVersion"] = @{ type = "string"; value = (Read-Utf8 (Join-Path $Ctx.Root "docs\spec\VERSION")).Trim() }
     }
 } else {
     # 実機: 台本で書き出させる

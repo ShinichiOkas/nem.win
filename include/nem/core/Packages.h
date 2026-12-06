@@ -37,8 +37,7 @@ Header parseHeader(std::wstring_view source);
 // 本体が持つ機能の版の表（§5.4。順は表のとおり）。
 const std::vector<std::pair<std::wstring, std::wstring>>& featureTable();
 
-// 実行ファイルの版 "0.1.7" から共通仕様の版 "0.1" を取る。
-std::wstring specVersionOf(std::wstring_view executableVersion);
+// 共通仕様の版（nem.specVersion）は docs/spec/VERSION をビルド時に埋め込んだ NEM_SPEC_VERSION（nem_version.h）。要求の `nem 0.1` は欠けた桁を 0 とみなす
 
 // 要求を満たさない理由（§5.6）。全部満たせば空。複数は「／」でつなぐ。
 std::wstring unmetReason(const std::vector<Requirement>& needs, const std::wstring& specVersion,

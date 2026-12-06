@@ -49,4 +49,4 @@
 
 ## §22 版の表記と version
 
-- 番号は `version.txt` と exe の版の情報（**W-34**）。`<場所>` は exe のパス。
+- 番号は `version.txt` と exe の版の情報（**W-34**）。`<場所>` は exe のパス。仕様の版（`spec <仕様の版>`・`nem.specVersion`・nem-mcp の `serverInfo.version` の `+spec.`・登録簿の `specVersion`）は `docs/spec/VERSION` を CMake が読んで `nem_version.h` の `NEM_SPEC_VERSION` に入れる（手書きの定数にしない）。exe の版の情報の `NemSpec` にも入り、置き換えの検知は仕様の版も比べる。仕様の版を持たない旧い exe が置かれていたら `spec 不明` として違う版に数える。

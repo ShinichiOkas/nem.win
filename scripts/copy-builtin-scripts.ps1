@@ -6,8 +6,8 @@
 # nem.win が足した built-in の JS は resources\scripts\ に置く。Copy-NemBuiltinScripts が一緒に、バイトを変えずに写す。nem.mac の built-in と
 # 同じ名前の物があれば、何も写さずに失敗にする。
 $script:NemWinScriptsDir = Join-Path (Split-Path $PSScriptRoot -Parent) "resources\scripts"
-# nem.mac の側の置き場は今も Resources/modes（nem.mac のリポジトリの事実。nem.mac も scripts へ改める必須の対応は docs/spec-sync.md S-79）。
-# 写すのは nem.win の配布の nem-resources\scripts へで、nem.mac の名前が変わったら下の 2 か所（Get-NemBuiltinBlobs・Copy-NemBuiltinScripts の Resources/modes）だけ直す。
+# nem.mac の側の置き場は Resources/scripts（pin 935f011 から。以前は Resources/modes。docs/spec-sync.md S-79）。
+# 写すのは nem.win の配布の nem-resources\scripts へで、nem.mac の名前が変わったらGet-NemBuiltinBlobs の Resources/scripts/ だけ直す。
 function Get-NemWinBuiltinScripts { @(Get-ChildItem -LiteralPath $script:NemWinScriptsDir -File -Filter "*.js" -ErrorAction SilentlyContinue) }
 function Get-NemBlobId([byte[]]$bytes) {
     $header = [System.Text.Encoding]::ASCII.GetBytes("blob $($bytes.Length)`0")
@@ -52,11 +52,11 @@ function Get-NemSubmodulePin([string]$submodule) {
     if ($c.Code -ne 0) { throw "pin $($pin.Substring(0, 7)) のコミットが $submodule に無い。git submodule update --init external/nem.mac を流す（取り込みが要る）" }
     return $pin
 }
-# pin の Resources/modes/ の blob（名前 -> blob の SHA-1）
+# pin の Resources/scripts/ の blob（名前 -> blob の SHA-1）
 function Get-NemBuiltinBlobs([string]$submodule) {
     $pin = Get-NemSubmodulePin $submodule
     $blobs = @{}
-    $r = Invoke-NemGitBytes $submodule @("ls-tree", $pin, "Resources/modes/")
+    $r = Invoke-NemGitBytes $submodule @("ls-tree", $pin, "Resources/scripts/")
     foreach ($line in [System.Text.Encoding]::UTF8.GetString($r.Bytes).Split("`n")) {
         if ($line -match '^\d+ blob ([0-9a-f]{40})\t(.+?)\r?$') { $blobs[(Split-Path $Matches[2] -Leaf)] = $Matches[1] }
     }

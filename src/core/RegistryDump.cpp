@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "nem/core/Editor.h"
+#include "nem_version.h"
 
 namespace nem::core {
 
@@ -60,6 +61,7 @@ Value styleValue(const view::FaceStyle& s) {
 Value fullRegistry(Editor& ed) {
   Value root = Value::obj();
   root.set(L"format", Value::string(L"nem-registry/1"));
+  root.set(L"specVersion", Value::string(L"" NEM_SPEC_VERSION));  // docs/spec/VERSION のビルド時の値（conformance.md §1）
   root.set(L"implementation", Value::string(L"nem.win"));
   root.set(L"commands", ed.commands().registryCommands());
 

@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $PSScriptRoot '..'
 $old = Get-Content (Join-Path $root 'docs\archive\survival-todo-oldcode.md') -Encoding UTF8
-$card = Get-Content (Join-Path $Spec 'Resources\modes\survival-card.js') -Raw -Encoding UTF8
+$card = Get-Content (Join-Path $Spec 'Resources\scripts\survival-card.js') -Raw -Encoding UTF8
 $reg = Get-Content (Join-Path $Spec 'docs\spec\generated\registry.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 
 $checked = @{}

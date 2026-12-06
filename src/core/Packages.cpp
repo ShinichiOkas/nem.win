@@ -201,13 +201,6 @@ const std::vector<std::pair<std::wstring, std::wstring>>& featureTable() {
   return table;
 }
 
-std::wstring specVersionOf(std::wstring_view v) {
-  const std::size_t a = v.find(L'.');
-  if (a == std::wstring_view::npos) return std::wstring(v);
-  const std::size_t b = v.find(L'.', a + 1);
-  return std::wstring(v.substr(0, b));
-}
-
 std::wstring unmetReason(const std::vector<Requirement>& needs, const std::wstring& specVersion,
                          const std::vector<std::pair<std::wstring, std::wstring>>& features) {
   std::wstring out;

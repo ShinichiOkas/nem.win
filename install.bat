@@ -19,8 +19,8 @@ echo [2/%N%] git submodule update --init --recursive
 git submodule update --init --recursive
 if errorlevel 1 goto :fail_submodule
 if not exist "external\nem.mac\docs\spec\README.md" goto :fail_submodule_empty
-REM nem.mac keeps its built-in JavaScript under Resources\modes (nem.mac repository fact); nem.win installs it as nem-resources\scripts.
-if not exist "external\nem.mac\Resources\modes\*.js" goto :fail_submodule_empty
+REM nem.mac keeps its built-in JavaScript under Resources\scripts (since pin 935f011; it was Resources\modes before); nem.win installs it as nem-resources\scripts.
+if not exist "external\nem.mac\Resources\scripts\*.js" goto :fail_submodule_empty
 REM docs\spec is a byte-exact mirror of nem.mac docs/spec (see docs\spec\SYNCED-FROM-NEM-MAC.txt). Sync it from the pinned submodule commit.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\sync-spec.ps1"
 if errorlevel 1 goto :fail_spec

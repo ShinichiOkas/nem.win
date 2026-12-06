@@ -16,7 +16,7 @@ $dir = Join-Path $PSScriptRoot "spec-tests"
 $gen = Join-Path ([System.IO.Path]::GetTempPath()) ("nem-spectest-" + $PID)
 New-Item -ItemType Directory -Force -Path $gen | Out-Null
 $harness = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $dir "_harness.js")
-$builtinSource = (Join-Path $root "external\nem.mac\Resources\modes").Replace("\", "/")
+$builtinSource = (Join-Path $root "external\nem.mac\Resources\scripts").Replace("\", "/")
 $examples = (Join-Path $root "external\nem.mac\docs\examples").Replace("\", "/")
 try {
     $tests = @(Get-ChildItem -LiteralPath $dir -Filter *.js | Where-Object { $_.Name -ne "_harness.js" } | Sort-Object Name)

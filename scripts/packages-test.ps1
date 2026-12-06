@@ -55,7 +55,7 @@ function New-Home([string]$name) {
     Write-Text (Join-Path $s "w.txt") "globalThis.TEMP_RAN = true;`n"
     Write-Text (Join-Path $s "sub\s.js") "globalThis.TEMP_RAN = true;`n"
     # 同名（built-in と同じ名前）。doctor.js の写しにヘッダを付けない（バイトは同じ）
-    Copy-Item -LiteralPath (Join-Path $repo "external\nem.mac\Resources\modes\doctor.js") -Destination (Join-Path $s "doctor.js")
+    Copy-Item -LiteralPath (Join-Path $repo "external\nem.mac\Resources\scripts\doctor.js") -Destination (Join-Path $s "doctor.js")
     Write-Text (Join-Path $home1 "home\init.js") "globalThis.ORDER = (globalThis.ORDER || []).concat(['init']);`n"
     return $home1
 }
@@ -116,7 +116,7 @@ try {
         $iSkip = $out.IndexOf("パッケージを読み込まなかった: ")
         Check "default.startup-error" ($iErr -ge 0) "知らせに e.js の誤りが無い"
         Check "default.startup-skipped-after-error" ($iSkip -gt $iErr -and $iErr -ge 0) "順が違う"
-        foreach ($s in @("c（nosuch 1 が要る・この nem には無い／nem 9 が要る・この nem は 0.1）", "d（Package-Requires の形が読めない: (emacs `"27`")）", "g（generate 2 が要る・この nem は 1.0（大版が違う））", "h（generate 1.9 が要る・この nem は 1.0）")) {
+        foreach ($s in @("c（nosuch 1 が要る・この nem には無い／nem 9 が要る・この nem は 0.1.1）", "d（Package-Requires の形が読めない: (emacs `"27`")）", "g（generate 2 が要る・この nem は 1.0（大版が違う））", "h（generate 1.9 が要る・この nem は 1.0）")) {
             Check "default.startup-skipped $s" $out.Contains($s) "知らせに無い"
         }
         # 読み込みの順: built-in → a → b → f → init（名前の順・init.js が最後）。読まない物は評価されない
@@ -174,7 +174,7 @@ try {
         $expr = "[nem.specVersion, (function () { nem.specVersion = 'x'; return nem.specVersion; })(), Object.keys(nem.features()).slice(0, 6).join(','), Object.keys(nem.features()).slice(6).join(','), nem.features().generate, nem.features() !== nem.features(), typeof nem.packages, nem.packages()[0].file.indexOf(String.fromCharCode(92)) < 0].join('\n')"
         $out = Invoke-Drive $d (Eval-Lines $expr)
         $flat = ($out -replace " *<cursor 0>", "") -replace "[\r\n]+\| ", "/"
-        Check "api.values" $flat.Contains("/0.1/0.1/buffer,command,option,mode,hook,face/project,timer,ai-preset,platform,generate,package/1.0/true/function/true") "nem.specVersion・features: $flat"
+        Check "api.values" $flat.Contains("/0.1.1/0.1.1/buffer,command,option,mode,hook,face/project,timer,ai-preset,platform,generate,package/1.0/true/function/true") "nem.specVersion・features: $flat"
     }
 
     Run-Scenario "describe" {
@@ -197,7 +197,7 @@ try {
         $lines = @("key M-x", "type list-packages", "key RET", "dump", "key ?", "dump", "key q", "dump")
         $out = Invoke-Drive $d $lines
         Check "list.mode" ($out.Contains("(Packages)") -and $out.Contains("*Packages*")) "モード名・バッファ名"
-        Check "list.header" ($out -match "nem 0\.1\.\d+ \([^)]*\)（共通仕様 0\.1）  built-in \d+・user \d+") "先頭の要約の行"
+        Check "list.header" ($out -match "nem 0\.1\.\d+ \([^)]*\)（共通仕様 0\.1\.1）  built-in \d+・user \d+") "先頭の要約の行"
         Check "list.columns" $out.Contains("名前") "列の見出し"
         Check "list.user-dir-line" $out.Contains("user package の置き場: ") "user package の置き場の行（user-scripts-directory の絶対パス）"
         Check "list.describe-key" $out.Contains("パッケージ ") "? で説明が出ない"

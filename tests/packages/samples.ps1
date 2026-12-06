@@ -9,5 +9,5 @@ function New-SampleScripts([string]$scripts, [string]$repo) {
     & $w "brokenreq.js" "// brokenreq --- 壊れた Package-Requires（読まれない）`n// Package-Requires: (emacs `"27`")`n"
     & $w "brokenver.js" "// brokenver --- 壊れた Version（版は不明として読む）`n// Version: 1.x`n"
     & $w "syntax.js" "this is a syntax error (`n"
-    Copy-Item -LiteralPath (Join-Path $repo "external\nem.mac\Resources\modes\doctor.js") -Destination (Join-Path $scripts "doctor.js")
+    Copy-Item -LiteralPath (Join-Path $repo "external\nem.mac\Resources\scripts\doctor.js") -Destination (Join-Path $scripts "doctor.js")
 }
