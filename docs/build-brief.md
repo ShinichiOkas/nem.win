@@ -45,6 +45,11 @@
 - **20〜30 分ごとに、ビルドが通る状態で** commit し、`git pull --rebase origin rewrite` → `git push origin HEAD:rewrite`。main には push しない。壊れた状態を push しない。
 - コミット文の末尾に `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`。
 
+## 作業ツリーを分ける（作る・共有物を渡す・片付ける。2026-12-07）
+
+- 役が作業ツリーを分けるときは **`scripts\worktree.ps1` だけ**を使う: `-New <名前>`（`<本体の親>\_wt\<名前>` に枝つきで作り、submodule を本体の物の参照で取り、`external\webview2-sdk` を junction で本体から渡す）／`-Remove <名前>`（junction を先に外してから木を消し、`git worktree prune` で登録も消す。`-DeleteBranch` で統合済みの枝も消す）／`-List`。
+- **素の `git worktree remove --force`・`Remove-Item -Recurse`（Windows PowerShell 5.1）・`rd /s` を、junction を含む木に撃たない。** Git for Windows 2.52 の `git worktree remove --force` は junction をたどってリンク先の中身まで消す（実測。作業ツリーの junction で渡した本体の `external\webview2-sdk` が空になり、次のビルドが JS の動かない stub になった事故の原因）。木を消す他の場面は `scripts\lib\remove-nem-tree.ps1` の `Remove-NemTree`。
+- 試験: `tests\worktree\run.ps1`（隔離した一時フォルダで、作る→junction→片付けても本体の共有物・リンク先の実体が残る。5.1 と 7 の両方。regress が走らせる）。
 ## ビルド
 
 - 作業の PC の空きメモリは約 11 GB。ビルドは名前付きミューテックス `Global\nem-win-build` を取ってから走らせ、終わったら放す。並列数は 12 まで。

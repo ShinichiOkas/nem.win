@@ -131,6 +131,8 @@ Invoke-Stage "tests-builtin-bytes-check" "FAIL builtin-bytes（built-in の JS �
 Invoke-Stage "tests-install-run" "FAIL インストーラの試験（tests\install\run.ps1）" { & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\install\run.ps1") }
 # 木の削除の部品 Remove-NemTree（scripts\lib\remove-nem-tree.ps1）: junction を含む木を消してもリンク先が残る（隔離した一時フォルダ・Windows PowerShell 5.1 と pwsh 7 の両方。tests\remove-tree\run.ps1）
 Invoke-Stage "tests-remove-tree-run" "FAIL Remove-NemTree の試験（junction を含む木を消してリンク先が消える・消えない木で止まる。tests\remove-tree\run.ps1）" { & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\remove-tree\run.ps1") }
+# 作業ツリーの標準の入口 scripts\worktree.ps1（作る・junction で共有物を渡す・junction を先に外して片付ける。素の git worktree remove --force は junction の先を消す）。隔離した一時フォルダ・5.1 と pwsh 7 の両方。tests\worktree\run.ps1
+Invoke-Stage "tests-worktree-run" "FAIL worktree.ps1 の試験（作業ツリーを片付けても junction の先の実体が残る。tests\worktree\run.ps1）" { & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\worktree\run.ps1") }
 # 絞り込み（-Only・-Family・-Select）の入口が偽の合格を出さない（存在しない名前・引用符つきの 2 語で失敗する）と、撮影の一時フォルダの掃除（tests\only-filter\run.ps1）
 Invoke-Stage "tests-only-filter-run" "FAIL 絞り込みの試験（該当する場面が 0 件でも合格になる入口がある。tests\only-filter\run.ps1）" { & $ps -NoProfile -File (Join-Path $root "tests\only-filter\run.ps1") -Exe $Exe }
 # 共通仕様が OS ニュートラルであること（OS 名・OS の API・実装名・OS 流の表記・実装のソース参照が無い。検査の本体は nem.mac の scripts/spec-neutral-check.py）。
