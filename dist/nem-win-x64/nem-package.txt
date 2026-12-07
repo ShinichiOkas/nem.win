@@ -1,10 +1,10 @@
 # nem.win package (made by scripts\make-package.ps1; install.ps1 verifies every line)
-# version: 0.1.67
+# version: 0.1.69
 # spec: 0.1.1
-# product: 0.1.67 (spec 0.1.1, aa25eaf, 2026-12-07 00:30)
-87616a852798ec944251284afd261c4659a4227d084646d9a9c9bd53837e8748  nem.exe
-026b18de986819ab62c89616cda8f1b12e737f3ffd61dcbb816d7acb6e80f011  nem-mcp.exe
-519f1f76354ecdfd98a34f8c183aea8c27653cf7ece011d0c2bdc9d073edc48d  nem-agent.exe
+# product: 0.1.69 (spec 0.1.1, 4029e454, 2026-12-07 18:15)
+766bf456e8d7137726985f3c565f92fa0afe31e2ac7c77c7664e48d92a2faed1  nem.exe
+6b33a97873882cf3fb64feeda661a9c516c4779a93f48e3e4f934db0c75c6081  nem-mcp.exe
+f40114394b90db16426243184f7ae3a27d53ad01aa633dbee8f258524f64112b  nem-agent.exe
 d2b23ae4ca1b36da0905f680821909ad3cb73af0539eb8aef9b7af1ea6916d3a  nem-resources\scripts\ai-presets.js
 ead6596451a06b1efe254b16b52a5c91855dcb90afdbc83263c09606bf1e7593  nem-resources\scripts\bindings.js
 02e59ce82b7cbf5877c0f6c4782ed0ffc8bf234a277d2358e638f8c60ad2c179  nem-resources\scripts\c-family.js

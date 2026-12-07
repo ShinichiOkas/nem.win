@@ -34,10 +34,9 @@ if ($Release) {
     $w = Join-Path $root "out\pkg-src"
     if (-not (Test-Path -LiteralPath (Join-Path $w ".git"))) { & git -C $root worktree add --detach $w $head 2>&1 | Out-Host } else { & git -C $w checkout -q -f --detach $head 2>&1 | Out-Host }
     if ($LASTEXITCODE -ne 0) { Fail "could not prepare the clean worktree $w" }
-    if (-not (Test-Path -LiteralPath (Join-Path $w "external\nem.mac\docs\spec\README.md"))) {
-        & git -C $w -c protocol.file.allow=always submodule update --init --reference (Join-Path $root "external\nem.mac") 2>&1 | Out-Host
-        if ($LASTEXITCODE -ne 0) { Fail "could not initialize the submodule in $w" }
-    }
+    # submodule は毎回 HEAD の pin に合わせる（前回の版のまま残ると exe の版に -dirty が付く）
+    & git -C $w -c protocol.file.allow=always submodule update --init --reference (Join-Path $root "external\nem.mac") 2>&1 | Out-Host
+    if ($LASTEXITCODE -ne 0) { Fail "could not initialize the submodule in $w" }
     $sdk = Join-Path $root "external\webview2-sdk"
     if (-not (Test-Path -LiteralPath (Join-Path $sdk "build\native\include\WebView2.h"))) { Fail "external\webview2-sdk is missing in the main tree (run install.bat once)" }
     if (-not (Test-Path -LiteralPath (Join-Path $w "external\webview2-sdk"))) { New-Item -ItemType Junction -Path (Join-Path $w "external\webview2-sdk") -Target $sdk | Out-Null }
