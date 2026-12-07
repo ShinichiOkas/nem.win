@@ -69,7 +69,7 @@
 
 抜けの確かめ（キー・コマンド単位）は [survival-todo.md](survival-todo.md)（☑ 193 / 211 の記録は 04:28 の起動版までのもの。夜間の変更の後の項目ごとの再確認は未）。
 
-**配布パッケージ**（zip を展開して `install.bat`。ビルド環境が無い PC に入る）: `dist/nem-win-x64`・0.1.67・12-07 00:30。作り方と使い方は [package.md](package.md)。別のレビュー役の確認は合格（混入 0・install の流れ・SHA 一致）。
+**配布パッケージ**（zip を展開して `install.bat`。ビルド環境が無い PC に入る）: `dist/nem-win-x64`・0.1.69（CLI 入り）・12-07 18:15。リポジトリの根の `install.bat` は、ビルド環境（MSVC・CMake・git・`.git`）が無ければ自動でこのバイナリを入れる（`-Binary`／`-Dev` で明示も可・W-44）。作り方と使い方は [package.md](package.md)。別のレビュー役の確認は合格（混入 0・ビルド環境の無い PC の再現・SHA 一致）。別の PC での実機確認は未。
 
 **起動の引数（コマンドライン。共通仕様 cli.md）**: 起動版 0.1.69（12-07 01:51）で `--help`/`-h`・`--version`/`-V`・不明オプションの終了コード 2・`nem-mcp`/`nem-agent` の同じ引数（#134）と、`-l`/`-f`/`--eval`/`--chdir` と起動中の nem への取り次ぎ（#135）が使える。regress 全体の確認待ち。`conformance/cli` の実行器は入った（#136）。
 
