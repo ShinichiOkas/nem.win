@@ -37,7 +37,8 @@ function Read-NonCommentText([string]$Path) {
 $script:OrphanRunners = @("python", "python3", "py", "pwsh", "powershell", "powershell.exe", "pwsh.exe", "cmd", "cmd.exe", "start-process", "start", "node", "cscript", "wscript")
 function Get-CallText([string]$Path, [ref]$ParseError) {
     $tok = $null; $err = $null
-    $ast = [System.Management.Automation.Language.Parser]::ParseFile($Path, [ref]$tok, [ref]$err)
+    # ParseFile は BOM の無い UTF-8 を、Windows PowerShell 5.1 では ANSI（cp932）で読み、全角括弧の後ろの引用符を飲んで「構文の誤り」にする（#138）。読みを UTF-8 に固定して ParseInput へ渡す
+    $ast = [System.Management.Automation.Language.Parser]::ParseInput([System.IO.File]::ReadAllText($Path), $Path, [ref]$tok, [ref]$err)
     if ($err -and $err.Count -gt 0) { $ParseError.Value = $err[0].Message }
     $isCall = {
         param($n)
