@@ -55,6 +55,10 @@ REM ================= dev route: build environment =================
 :route_dev
 set N=6
 echo [1/%N%] install route: dev - %REASON%
+REM fail fast with a clear reason (-Dev on a PC without git, or on a folder without .git such as a Download ZIP)
+where git.exe >nul 2>&1
+if errorlevel 1 goto :fail_no_git
+if not exist "%~dp0.git" goto :fail_no_repo
 
 echo [2/%N%] cleaning leftovers (*.deleteme, ~*)
 del /q "*.deleteme" >nul 2>&1
@@ -124,6 +128,14 @@ echo FAIL: the prebuilt package is missing (dist\nem-win-x64\install.ps1, nem-pa
 exit /b 1
 :fail_pkg_install
 echo FAIL: dist\nem-win-x64\install.ps1 failed (see the message above)
+exit /b 1
+:fail_no_git
+echo FAIL: git not found (the dev route needs git, MSVC and CMake). Install: winget install Git.Git
+echo   (or run install.bat -Binary to install the prebuilt package without a build environment)
+exit /b 1
+:fail_no_repo
+echo FAIL: this folder is not a git checkout (no .git folder; a Download ZIP has none), so the dev route cannot run. Use git clone,
+echo   or run install.bat -Binary to install the prebuilt package without a build environment
 exit /b 1
 :fail_submodule
 echo FAIL: git submodule update failed (check network and .gitmodules)

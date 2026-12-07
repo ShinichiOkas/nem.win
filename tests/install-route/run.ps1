@@ -104,6 +104,10 @@ try {
     Copy-Item -LiteralPath (Join-Path $root "scripts\lib\install-route.ps1") -Destination (Join-Path $broken "scripts\lib")
     $o = Invoke-Native "$env:SystemRoot\System32\cmd.exe" "/c `"`"$(Join-Path $broken 'install.bat')`" -Binary -InstallDir `"$inst`" -NoPath -NoShortcut`""
     Check "dist が無い木: exit 1・prebuilt package is missing" (($o.code -eq 1) -and ($o.out -match 'prebuilt package is missing') -and -not (Test-Path -LiteralPath (Join-Path $inst "nem.exe"))) $o.out
+
+    # ---- 6. -Dev をビルド環境の無い木（.git が無い）で指定したら、何も始めず 1 行の理由で exit 1（git が無い PC でも同じ）
+    $o = Invoke-Native "$env:SystemRoot\System32\cmd.exe" "/c `"`"$bat`" -Dev -InstallDir `"$inst`" -NoPath -NoShortcut`""
+    Check "-Dev を .git の無い木で: exit 1・git が無い／git checkout ではないと言う・何も置かない" (($o.code -eq 1) -and ($o.out -match 'FAIL: (git not found|this folder is not a git checkout)') -and -not (Test-Path -LiteralPath (Join-Path $inst "nem.exe"))) $o.out
 } finally {
     foreach ($k in $envs.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
     try { . (Join-Path $root "scripts\lib\remove-nem-tree.ps1"); if (Test-Path -LiteralPath $work) { Remove-NemTree $work | Out-Null } } catch { Write-Host "WARN: cleanup $work : $($_.Exception.Message)" }
