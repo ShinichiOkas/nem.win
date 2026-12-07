@@ -4,13 +4,15 @@ Windows 専用・ネイティブの Emacs 系エディタ。[nem.mac](https://gi
 
 ## ビルドとインストール
 
-必要なもの: Visual Studio 2022 Build Tools（C++ ワークロードと CMake）。
+開発（ビルド）に必要なもの: Visual Studio 2022 Build Tools（C++ ワークロードと CMake）と git。
 
 ```
 winget install Microsoft.VisualStudio.2022.BuildTools --override "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 ```
 
-clone と `git pull` の後は `install.bat` だけで整う（submodule → WebView2 SDK の取得 → 道具の確認 → ビルド → `nem.exe`・`nem-mcp.exe`・`nem-agent.exe` と `nem-resources\` の配置 → 置いた物の確かめ → スタートメニュー）。
+**ビルド環境が無い人**（Build Tools・CMake・git が無い PC）は、リポジトリを clone するか GitHub の Download ZIP で展開して、根の `install.bat` を流すだけ。ビルド環境が検出できなければ自動で、`dist\nem-win-x64\` の事前ビルド済みを入れる（ビルドも submodule も不要。W-44・[docs/package.md](docs/package.md)）。`install.bat -Binary` で明示、`install.bat -Dev` で下の開発環境の道。
+
+clone と `git pull` の後は、ビルド環境がある PC では `install.bat` だけで整う（submodule → WebView2 SDK の取得 → 道具の確認 → ビルド → `nem.exe`・`nem-mcp.exe`・`nem-agent.exe` と `nem-resources\` の配置 → 置いた物の確かめ → スタートメニュー）。
 
 ```
 install.bat

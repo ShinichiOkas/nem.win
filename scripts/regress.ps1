@@ -129,6 +129,8 @@ Invoke-Stage "tests-build-dep-run" "FAIL build-dep（built-in の JS の出ど�
 Invoke-Stage "tests-builtin-bytes-check" "FAIL builtin-bytes（built-in の JS が pin の blob と違う。tests\builtin-bytes\check.ps1 の出力を見る）" { & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\builtin-bytes\check.ps1") }
 # インストーラ（files-state.md 5.1）: 稼働中の nem は止めずに致命・自己検査が失敗なら配置しない・消してから置く（隔離・ビルドしない。tests\install\run.ps1）
 Invoke-Stage "tests-install-run" "FAIL インストーラの試験（tests\install\run.ps1）" { & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\install\run.ps1") }
+# 根の install.bat の道（ビルド環境が無い PC は dist\nem-win-x64 の事前ビルド済みを入れる。道の自動選択・.git の無い木で install.bat だけで入る・--version・再実行・uninstall。隔離。tests\install-route\run.ps1・scripts\install-route.ps1）
+Invoke-Stage "tests-install-route-run" "FAIL 根の install.bat の道の試験（tests\install-route\run.ps1）" { & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\install-route\run.ps1") }
 # 木の削除の部品 Remove-NemTree（scripts\lib\remove-nem-tree.ps1）: junction を含む木を消してもリンク先が残る（隔離した一時フォルダ・Windows PowerShell 5.1 と pwsh 7 の両方。tests\remove-tree\run.ps1）
 Invoke-Stage "tests-remove-tree-run" "FAIL Remove-NemTree の試験（junction を含む木を消してリンク先が消える・消えない木で止まる。tests\remove-tree\run.ps1）" { & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "tests\remove-tree\run.ps1") }
 # 作業ツリーの標準の入口 scripts\worktree.ps1（作る・junction で共有物を渡す・junction を先に外して片付ける。素の git worktree remove --force は junction の先を消す）。隔離した一時フォルダ・5.1 と pwsh 7 の両方。tests\worktree\run.ps1
